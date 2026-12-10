@@ -106,6 +106,11 @@ enum StringCatalogAudit {
         return violations
     }
 
+    private struct EntryExpectations {
+        let placeholders: [Int: String]
+        let pluralArgs: Set<Int>
+    }
+
     private static func auditEntry(
         key: String,
         entry: StringCatalogEntry,
@@ -114,9 +119,13 @@ enum StringCatalogAudit {
         violations: inout [StringCatalogViolation]
     ) {
         let localizations = entry.localizations ?? [:]
-        let expectedPlaceholders = localizations[sourceLanguage].map {
-            effectivePlaceholders(in: $0, fallbackKey: key)
-        } ?? extractPlaceholders(from: key)
+        let sourceLocalization = localizations[sourceLanguage]
+        let expectations = EntryExpectations(
+            placeholders: sourceLocalization.map {
+                effectivePlaceholders(in: $0, fallbackKey: key)
+            } ?? extractPlaceholders(from: key),
+            pluralArgs: sourceLocalization.map(pluralArgPositions(in:)) ?? []
+        )
 
         for language in requiredLanguages {
             guard let localization = localizations[language] else {
@@ -127,7 +136,7 @@ enum StringCatalogAudit {
                 key: key,
                 language: language,
                 localization: localization,
-                expectedPlaceholders: expectedPlaceholders,
+                expectations: expectations,
                 violations: &violations
             )
         }
@@ -137,7 +146,7 @@ enum StringCatalogAudit {
         key: String,
         language: String,
         localization: StringCatalogLocalization,
-        expectedPlaceholders: [Int: String],
+        expectations: EntryExpectations,
         violations: inout [StringCatalogViolation]
     ) {
         let leafValues = collectLeafValues(from: localization)
@@ -151,17 +160,42 @@ enum StringCatalogAudit {
                 violations.append(.forbiddenSelfBuildOrWebLink(key: key, language: language, token: token))
             }
         }
-        auditPluralForms(key: key, language: language, localization: localization, violations: &violations)
+        auditPluralForms(
+            key: key,
+            language: language,
+            localization: localization,
+            sourcePluralArgs: expectations.pluralArgs,
+            violations: &violations
+        )
         let actualPlaceholders = effectivePlaceholders(in: localization, fallbackKey: nil)
-        if actualPlaceholders != expectedPlaceholders {
+        if actualPlaceholders != expectations.placeholders {
             violations.append(.placeholderMismatch(key: key, language: language))
         }
+    }
+
+    private static func pluralArgPositions(in localization: StringCatalogLocalization) -> Set<Int> {
+        var positions: Set<Int> = []
+        if localization.variations?.plural != nil {
+            positions.insert(1)
+        }
+        if let substitutions = localization.substitutions {
+            let refs = localization.stringUnit.map { extractSubstitutionRefs(from: $0.value) } ?? []
+            for (name, substitution) in substitutions where substitution.variations?.plural != nil {
+                if let argNum = substitution.argNum {
+                    positions.insert(argNum)
+                } else if let refPos = refs.first(where: { $0.1 == name })?.0 {
+                    positions.insert(refPos)
+                }
+            }
+        }
+        return positions
     }
 
     private static func auditPluralForms(
         key: String,
         language: String,
         localization: StringCatalogLocalization,
+        sourcePluralArgs: Set<Int>,
         violations: inout [StringCatalogViolation]
     ) {
         let requiredForms = requiredPluralForms(for: language)
@@ -178,6 +212,14 @@ enum StringCatalogAudit {
                         .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
                         violations.append(.missingPluralForm(key: key, language: language, form: form))
                     }
+                }
+            }
+        }
+        if requiredForms.count > 1, !sourcePluralArgs.isEmpty {
+            let coveredArgs = pluralArgPositions(in: localization)
+            if !sourcePluralArgs.isSubset(of: coveredArgs) {
+                for form in requiredForms {
+                    violations.append(.missingPluralForm(key: key, language: language, form: form))
                 }
             }
         }

@@ -106,6 +106,16 @@ struct StringCatalogTests {
         )
         #expect(
             violations.contains(
+                .missingPluralForm(key: "Connect to %@ (%lld routes)", language: "de", form: "one")
+            )
+        )
+        #expect(
+            violations.contains(
+                .missingPluralForm(key: "%lld files", language: "fr", form: "one")
+            )
+        )
+        #expect(
+            violations.contains(
                 .placeholderMismatch(key: "Connect to %@ (%lld routes)", language: "ja")
             )
         )
@@ -148,7 +158,32 @@ struct StringCatalogTests {
             },
             "ja": {
               "stringUnit": { "state": "translated", "value": "%1$@ に接続" }
+            },
+            "de": {
+              "stringUnit": { "state": "translated", "value": "Mit %1$@ verbinden (%2$lld Routen)" }
             }
+          }
+        },
+        "%lld files": {
+          "localizations": {
+            "en-GB": {
+              "variations": {
+                "plural": {
+                  "one": { "stringUnit": { "state": "translated", "value": "%lld file" } },
+                  "other": { "stringUnit": { "state": "translated", "value": "%lld files" } }
+                }
+              }
+            },
+            "fr": { "stringUnit": { "state": "translated", "value": "%lld fichiers" } },
+            "de": {
+              "variations": {
+                "plural": {
+                  "one": { "stringUnit": { "state": "translated", "value": "%lld Datei" } },
+                  "other": { "stringUnit": { "state": "translated", "value": "%lld Dateien" } }
+                }
+              }
+            },
+            "ja": { "stringUnit": { "state": "translated", "value": "%lld件のファイル" } }
           }
         },
         "App Title": {
