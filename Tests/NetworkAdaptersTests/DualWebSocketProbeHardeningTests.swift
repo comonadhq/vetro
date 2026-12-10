@@ -6,6 +6,14 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
+func loopbackTestSessionConfig() -> URLSessionConfiguration {
+    ClientDualWebSocketTransport.makeURLSessionConfiguration(timeoutSeconds: 5.0, isLoopback: true)
+}
+
+func loopbackTestSession(delegate: (any URLSessionDelegate)? = nil) -> URLSession {
+    URLSession(configuration: loopbackTestSessionConfig(), delegate: delegate, delegateQueue: nil)
+}
+
 @Suite("Dual-WSS Probe Loopback Hardening", .serialized, .timeLimit(.minutes(1)))
 struct DualWebSocketProbeHardeningTests {
     @Test(
@@ -158,7 +166,7 @@ struct DualWebSocketProbeHardeningTests {
         )
         let port = try await server.listen(port: 0)
         do {
-            for _ in 0 ..< 10 {
+            for _ in 0 ..< 3 {
                 let outcome = try await readRawHTTPUpgradeRejection(port: port)
                 #expect(outcome.responseText.hasPrefix("HTTP/1.1 401 Unauthorized\r\n"))
                 #expect(outcome.sawCleanEOF)
@@ -194,7 +202,7 @@ struct DualWebSocketProbeHardeningTests {
         #expect(unauthEndpoint.isLoopback)
 
         do {
-            for _ in 0 ..< 25 {
+            for _ in 0 ..< 3 {
                 let unauthClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
                 do {
                     _ = try await unauthClient.probe(

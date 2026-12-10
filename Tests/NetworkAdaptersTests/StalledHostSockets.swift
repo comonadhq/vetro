@@ -14,7 +14,7 @@ struct StalledHostSockets {
         try await waitUntilConnectionReady(raw, queue: DispatchQueue(label: "uk.co.comonad.vetro.test.stalled-raw"))
         let openObserver = WebSocketOpenObserver()
         mediaOpened = openObserver.opened
-        urlSession = URLSession(configuration: .ephemeral, delegate: openObserver, delegateQueue: nil)
+        urlSession = URLSession(configuration: loopbackTestSessionConfig(), delegate: openObserver, delegateQueue: nil)
         media = try urlSession.webSocketTask(with: #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/media")))
         media.resume()
     }

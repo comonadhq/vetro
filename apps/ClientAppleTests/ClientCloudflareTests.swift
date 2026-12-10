@@ -418,6 +418,11 @@ private struct LoopbackOriginWebSignInProvider: CloudflareAccessWebSignInProvidi
             throw .invalidHostname
         }
         let config = URLSessionConfiguration.ephemeral
+        config.connectionProxyDictionary = [:]
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.waitsForConnectivity = false
         let session = URLSession(configuration: config, delegate: ClientNoRedirectDelegate(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: originURL, timeoutInterval: 5.0)

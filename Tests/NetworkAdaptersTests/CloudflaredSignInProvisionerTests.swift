@@ -266,7 +266,7 @@ import TransportCore
 
             let wsURL = try #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/control"))
             let openDelegate = WebSocketOpenWaitDelegate()
-            let session = URLSession(configuration: .ephemeral, delegate: openDelegate, delegateQueue: nil)
+            let session = loopbackTestSession(delegate: openDelegate)
             defer { session.invalidateAndCancel() }
             let wsTask = session.webSocketTask(with: wsURL)
             wsTask.resume()

@@ -426,8 +426,7 @@ private final class NoRedirectSessionDelegate: NSObject, URLSessionTaskDelegate,
 }
 
 private func fetchWithoutRedirect(url: URL, headers: [String: String]) async throws -> HTTPURLResponse {
-    let config = URLSessionConfiguration.ephemeral
-    config.httpShouldSetCookies = false
+    let config = loopbackTestSessionConfig()
     let session = URLSession(configuration: config, delegate: NoRedirectSessionDelegate(), delegateQueue: nil)
     defer { session.invalidateAndCancel() }
     var request = URLRequest(url: url, timeoutInterval: 5.0)

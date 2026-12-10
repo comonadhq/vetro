@@ -261,7 +261,7 @@ private extension TransportIntegrationFailoverTests {
             prologue: HostQuicConfiguration.protocolPrologue
         )
         let urlSession = URLSession(
-            configuration: .ephemeral,
+            configuration: loopbackTestSessionConfig(),
             delegate: DualWebSocketSessionDelegate(isQuickTunnel: false),
             delegateQueue: nil
         )
