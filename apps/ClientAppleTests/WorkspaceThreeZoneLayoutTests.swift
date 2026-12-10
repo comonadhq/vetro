@@ -216,6 +216,7 @@ struct WorkspaceThreeZoneLayoutTests {
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852)) { window in
             let splitMeasured = try await measureWorkspace(
                 store: store,
+                foldObservation: .unavailable,
                 deckVisibility: nil,
                 in: window
             ) { frames in
@@ -232,12 +233,45 @@ struct WorkspaceThreeZoneLayoutTests {
             )
             let fullMeasured = try await measureWorkspace(
                 store: store,
+                foldObservation: .unavailable,
                 deckVisibility: .hidden,
                 in: window
             ) { frames in
                 frames.floatingBarFrame.height > 20 && frames.statusBannerFrame.height > 20
             }
             #expect(fullMeasured.statusBannerFrame.minY >= fullMeasured.floatingBarFrame.maxY)
+        }
+    }
+
+    @Test("Vertical split status banner stays inside video pane clear of crease and deck controls")
+    func verticalSplitStatusBannerStaysInsideVideoPaneClearOfCreaseAndControls() async throws {
+        let store = makeConnectedWorkspaceStore()
+        store.productivity.dictationState = .listening(volatileText: "Vertical split")
+        let crease = CGRect(x: 338, y: 0, width: 24, height: 420)
+        let observation = FoldObservation(
+            hingePosture: .fullyOpen,
+            hingeAngleDegrees: 180,
+            divisionRegion: FoldDivisionRegion(frame: crease, isActive: true)
+        )
+
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 700, height: 420)) { window in
+            let measured = try await measureWorkspace(
+                store: store,
+                foldObservation: observation,
+                deckVisibility: nil,
+                in: window
+            ) { frames in
+                frames.videoFrame.width > 100
+                    && frames.controlsFrame.width > 100
+                    && frames.statusBannerFrame.height > 20
+            }
+
+            let banner = measured.statusBannerFrame
+            #expect(!banner.intersects(crease), "banner \(banner) overlaps crease \(crease)")
+            #expect(!banner.intersects(measured.utilityStripFrame), "banner \(banner) overlaps strip")
+            #expect(!banner.intersects(measured.controlsFrame), "banner \(banner) overlaps controls")
+            #expect(banner.minX >= measured.videoFrame.minX - 0.5)
+            #expect(banner.maxX <= measured.videoFrame.maxX + 0.5)
         }
     }
 
@@ -257,6 +291,7 @@ struct WorkspaceThreeZoneLayoutTests {
 
     private func measureWorkspace(
         store: WorkspaceStore,
+        foldObservation: FoldObservation,
         deckVisibility: WorkspaceDeckVisibility?,
         in window: UIWindow,
         ready: (WorkspaceMeasuredFrames) -> Bool
@@ -265,7 +300,7 @@ struct WorkspaceThreeZoneLayoutTests {
         let host = UIHostingController(
             rootView: WorkspaceRootView(
                 store: store,
-                foldObservationOverride: .unavailable,
+                foldObservationOverride: foldObservation,
                 deckVisibilityOverride: deckVisibility,
                 onMeasuredFramesChange: { measured = $0 }
             )

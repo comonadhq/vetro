@@ -140,23 +140,26 @@ extension WorkspaceRootView {
                 .zIndex(1)
             }
 
-            WorkspaceStatusBannersOverlay(
-                store: store,
-                topOffset: Self.statusBannerTopOffset(for: layout)
-            )
-            .frame(width: containerSize.width, height: containerSize.height, alignment: .top)
-            .zIndex(5)
+            let bannerFrame = Self.statusBannerContainerFrame(for: layout, containerSize: containerSize)
+            WorkspaceStatusBannersOverlay(store: store)
+                .frame(width: bannerFrame.width, height: bannerFrame.height, alignment: .top)
+                .offset(x: bannerFrame.minX, y: bannerFrame.minY)
+                .zIndex(5)
         }
     }
 
-    private static func statusBannerTopOffset(for layout: WorkspaceLayoutRects) -> CGFloat {
+    private static func statusBannerContainerFrame(
+        for layout: WorkspaceLayoutRects,
+        containerSize: CGSize
+    ) -> CGRect {
         switch layout.pose {
         case .fullScreen:
-            48
-        case .standard, .compact, .vertical:
-            layout.utilityStripFrame.height > 0 ? layout.utilityStripFrame.maxY : 0
-        case .tabletop:
-            0
+            return CGRect(x: 0, y: 48, width: containerSize.width, height: max(0, containerSize.height - 48))
+        case .standard, .compact:
+            let top = layout.utilityStripFrame.height > 0 ? layout.utilityStripFrame.maxY : 0
+            return CGRect(x: 0, y: top, width: containerSize.width, height: max(0, containerSize.height - top))
+        case .vertical, .tabletop:
+            return layout.videoFrame
         }
     }
 
@@ -293,7 +296,6 @@ private struct WorkspaceVideoRegionView: View {
 
 struct WorkspaceStatusBannersOverlay: View {
     let store: WorkspaceStore
-    var topOffset: CGFloat = 0
 
     var body: some View {
         if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
@@ -343,7 +345,6 @@ struct WorkspaceStatusBannersOverlay: View {
                 .background(measureBannerFrame)
             Spacer(minLength: 0)
         }
-        .padding(.top, topOffset)
         .zIndex(5)
     }
 
