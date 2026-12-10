@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreProtocol
+import Foundation
 import SwiftUI
 import Testing
 import TransportCore
@@ -178,5 +179,65 @@ struct WorkspaceThreeZoneLayoutTests {
         pill.triggerReadOnlyTap()
         #expect(openedCheck == 1)
         #expect(openedUpgrade == 1)
+    }
+
+    @Test("Full-screen bar centers status pill on portrait iPhone without overlapping side controls")
+    func fullScreenBarCentersStatusPillOnPortraitIPhone() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false
+        )
+        let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
+        store.connectionState = .connected(
+            hostName: "Studio Mac",
+            displays: [display],
+            hostInputEnabled: true
+        )
+        store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
+
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852)) { window in
+            var measured = WorkspaceMeasuredFrames()
+            let root = WorkspaceRootView(
+                store: store,
+                foldObservationOverride: .unavailable,
+                deckVisibilityOverride: .hidden,
+                onMeasuredFramesChange: { measured = $0 }
+            )
+            let host = UIHostingController(rootView: root)
+            host.safeAreaRegions = []
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+
+            try await waitForLayout {
+                window.layoutIfNeeded()
+                return measured.floatingBarFrame.width > 100 && measured.fullScreenStatusPillFrame.width > 40
+            }
+
+            let pill = measured.fullScreenStatusPillFrame
+            #expect(
+                abs(pill.midX - window.bounds.midX) <= 2.0,
+                "pill midX \(pill.midX) vs center \(window.bounds.midX)"
+            )
+            #expect(pill.minX >= 12 + 36)
+            #expect(pill.maxX <= window.bounds.width - 12 - 120)
+        }
+    }
+
+    private func waitForLayout(
+        timeoutSeconds: Double = 2.0,
+        condition: () -> Bool
+    ) async throws {
+        let deadline = Date().addingTimeInterval(timeoutSeconds)
+        while Date() < deadline {
+            if condition() {
+                return
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(condition(), "Condition not satisfied before timeout")
     }
 }

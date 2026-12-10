@@ -160,9 +160,10 @@ extension WorkspaceRootView {
             .connectionCheck
         ]
             + (store.workspaceSignInAction != nil ? [.signIn] : [])
-        let leadingSlotWidth: CGFloat? = containerWidth >= 560 ? 124 : nil
+        let trailingClusterWidth: CGFloat = 36 * 3 + 6 * 2
+        let leadingSlotWidth: CGFloat? = containerWidth >= 360 ? trailingClusterWidth : nil
 
-        return HStack(spacing: 8) {
+        return HStack(spacing: 6) {
             WorkspaceDisconnectButton(size: 36) {
                 Task { await WorkspaceTopStripActions.disconnectImmediately(store: store) }
             }
@@ -176,9 +177,10 @@ extension WorkspaceRootView {
                 onTap: openConnectionCheck,
                 onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
             )
+            .background(measureRegionFrame { WorkspaceMeasuredFrames(fullScreenStatusPillFrame: $0) })
             .layoutPriority(-1)
             Spacer(minLength: 0)
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 WorkspaceFullScreenTrackpadButton(store: store, size: 36)
                 showDeckButton(showsKeyboardAction: showsKeyboardAction)
                 TailnetActionScope(
