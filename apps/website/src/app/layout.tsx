@@ -3,6 +3,7 @@ import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
+import { PlausibleAnalytics } from "@/components/plausible-analytics";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
           {children}
           <SiteFooter />
         </ThemeProvider>
+        <PlausibleAnalytics />
       </body>
     </html>
   );

@@ -21,7 +21,7 @@ export const site = {
   advisoriesUrl: "https://github.com/comonadhq/vetro/security/advisories/new",
   comonadUrl: "https://comonad.co.uk",
   securityEmail: "security@comonad.co.uk",
-  homeUpdated: "2026-12-09",
+  homeUpdated: "2026-12-10",
   appStoreName: "Vetro: Mac Remote Control",
   entityDefinition:
     "Vetro is an open-source remote control for macOS by Comonad Limited. Vetro for Mac runs on the Mac, and the Vetro app on iPhone and iPad shows the Mac's screen with a Mac trackpad, keyboard and touch controls. It connects over home Wi-Fi, over Tailscale built into the app, or, with Vetro Personal, through a Cloudflare Tunnel, and every frame and keystroke is end-to-end encrypted on the Mac with the Noise protocol. Vetro for Mac is free for one Mac; Vetro Personal adds more Macs and tunnels.",
