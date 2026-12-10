@@ -180,11 +180,11 @@ struct ClientTailnetJoinTests {
 
         let sentHelloNames = await transport.sentFrames.compactMap { frame -> String? in
             guard frame.channel == .control,
-                  case let .hello(_, deviceName, _)? = try? ControlMessage.decode(frame.payload)
+                  case let .hello(hello)? = try? ControlMessage.decode(frame.payload)
             else {
                 return nil
             }
-            return deviceName
+            return hello.deviceName
         }
         #expect(sentHelloNames == ["Alex " + String(repeating: "\u{E9}", count: 61)])
         await store.disconnect(reason: "test finished")

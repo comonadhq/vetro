@@ -228,8 +228,8 @@ extension HostSessionController {
             return
         }
         switch message {
-        case let .hello(_, deviceName, supportsHEVC):
-            await handleHello(deviceName: deviceName, supportsHEVC: supportsHEVC, sessionID: sessionID, on: host)
+        case let .hello(hello):
+            await handleHello(hello, sessionID: sessionID, on: host)
         case .requestKeyframe:
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         case let .ping(timestampMs):
@@ -300,13 +300,19 @@ extension HostSessionController {
         }
     }
 
+    func activeNegotiatedFeatures() async -> ProtocolFeatureSet? {
+        guard let sessionID = activeSessionID, let sessionArbiter else {
+            return nil
+        }
+        return await sessionArbiter.negotiatedFeatures(for: sessionID)
+    }
+
     private func handleHello(
-        deviceName: String,
-        supportsHEVC: Bool,
+        _ hello: HelloPayload,
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
-        activePeerName = deviceName
+        activePeerName = hello.deviceName
         let displays = await listAdvertisedDisplays(for: sessionID) ?? []
         guard isHosting, activeSessionID == sessionID else {
             return
@@ -314,7 +320,7 @@ extension HostSessionController {
         let welcomeGate = WelcomeFrameGate()
         let initialOutcome = await startInitialSurfaceForSession(
             sessionID: sessionID,
-            codec: supportsHEVC ? .hevc : .h264,
+            codec: hello.supportsHEVC ? .hevc : .h264,
             welcomeGate: welcomeGate
         )
         var preparedInputEnabled: Bool?
@@ -330,10 +336,13 @@ extension HostSessionController {
         let welcomeInputEnabled = advertisedInputPolicyEnabled
         do {
             let welcomePayload = try ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: hostDisplayName,
-                displays: displays,
-                inputEnabled: welcomeInputEnabled
+                WelcomePayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    hostName: hostDisplayName,
+                    displays: displays,
+                    inputEnabled: welcomeInputEnabled,
+                    features: localProtocolFeatures
+                )
             ).encode()
             try await host.sendFrame(WireFrame(channel: .control, payload: welcomePayload), forSession: sessionID)
             let surfacePayload = try ControlMessage.surfaceChanged(initialOutcome).encode()

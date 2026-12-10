@@ -31,15 +31,19 @@ struct ClipboardAndShortcutPolicyTests {
             #expect(try ControlMessage.decode(encoded) == entry.message)
         }
 
-        let helloV7 = try ControlMessage.hello(protocolVersion: 7, deviceName: "iPhone", supportsHEVC: true).encode()
+        let helloV7 = try ControlMessage.hello(
+            HelloPayload(protocolVersion: 7, deviceName: "iPhone", supportsHEVC: true)
+        ).encode()
         #expect(throws: ProtocolError.unsupportedProtocolVersion(7)) {
             _ = try ControlMessage.decode(helloV7)
         }
         let welcomeV7 = try ControlMessage.welcome(
-            protocolVersion: 7,
-            hostName: "Mac",
-            displays: [],
-            inputEnabled: true
+            WelcomePayload(
+                protocolVersion: 7,
+                hostName: "Mac",
+                displays: [],
+                inputEnabled: true
+            )
         ).encode()
         #expect(throws: ProtocolError.unsupportedProtocolVersion(7)) {
             _ = try ControlMessage.decode(welcomeV7)
@@ -78,9 +82,11 @@ struct ClipboardAndShortcutPolicyTests {
         try verifyDirectionAndNegotiation(
             role: .host,
             negotiationMessage: .hello(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                deviceName: "iPhone",
-                supportsHEVC: true
+                HelloPayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    deviceName: "iPhone",
+                    supportsHEVC: true
+                )
             ),
             allowed: clientOnly,
             forbidden: hostOnly,
@@ -89,10 +95,12 @@ struct ClipboardAndShortcutPolicyTests {
         try verifyDirectionAndNegotiation(
             role: .client,
             negotiationMessage: .welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "Mac",
-                displays: [],
-                inputEnabled: true
+                WelcomePayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    hostName: "Mac",
+                    displays: [],
+                    inputEnabled: true
+                )
             ),
             allowed: hostOnly,
             forbidden: clientOnly,

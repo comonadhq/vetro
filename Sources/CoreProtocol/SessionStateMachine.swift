@@ -32,16 +32,24 @@ public enum SessionAction: Equatable, Sendable {
 public struct SessionStateMachine: Equatable, Sendable {
     public let role: SessionRole
     public let requiresNegotiation: Bool
+    public let localFeatures: ProtocolFeatureSet
     public private(set) var hasExchangedHello = false
+    public private(set) var peerFeatures: ProtocolFeatureSet?
+    public private(set) var negotiatedFeatures: ProtocolFeatureSet?
     public private(set) var phase: SessionPhase
 
     public var isNegotiated: Bool {
         hasExchangedHello || !requiresNegotiation
     }
 
-    public init(role: SessionRole = .host, requiresNegotiation: Bool = false) {
+    public init(
+        role: SessionRole = .host,
+        requiresNegotiation: Bool = false,
+        localFeatures: ProtocolFeatureSet = .v1Baseline
+    ) {
         self.role = role
         self.requiresNegotiation = requiresNegotiation
+        self.localFeatures = localFeatures
         phase = .awaitingHandshake
     }
 
@@ -72,6 +80,8 @@ public struct SessionStateMachine: Equatable, Sendable {
 
     public mutating func close(reason: String) {
         phase = .closed(reason: reason)
+        peerFeatures = nil
+        negotiatedFeatures = nil
     }
 
     public mutating func handleIncomingFrame(_ frame: WireFrame) throws(ProtocolError) -> SessionAction {
@@ -111,17 +121,23 @@ public struct SessionStateMachine: Equatable, Sendable {
         try validateControlDirection(message)
         try validateNegotiationPhase(message)
         switch message {
-        case let .hello(version, _, _), let .welcome(version, _, _, _):
-            guard version == ControlMessage.currentProtocolVersion else {
-                throw .unsupportedProtocolVersion(version)
-            }
-            hasExchangedHello = true
-            return .acceptControl(message)
+        case let .hello(hello):
+            return try applyNegotiation(
+                version: hello.protocolVersion,
+                remoteFeatures: hello.features,
+                message: message
+            )
+        case let .welcome(welcome):
+            return try applyNegotiation(
+                version: welcome.protocolVersion,
+                remoteFeatures: welcome.features,
+                message: message
+            )
         case let .setInputEnabled(nextEnabled):
             phase = .active(peerID: peerID, inputEnabled: nextEnabled, activeDisplayID: displayID)
             return .acceptControl(message)
         case let .revokeSession(reason):
-            phase = .closed(reason: reason.label)
+            close(reason: reason.label)
             return .terminate(reason: reason)
         case .selectDisplay, .focusWindow, .requestKeyframe, .ping, .pong,
              .clipboardFromHost, .configureVirtualDisplay, .displaysUpdated,
@@ -134,6 +150,23 @@ public struct SessionStateMachine: Equatable, Sendable {
              .confirmCarePreview, .cancelCarePreview, .careActionResult:
             return .acceptControl(message)
         }
+    }
+
+    private mutating func applyNegotiation(
+        version: UInt16,
+        remoteFeatures: ProtocolFeatureSet,
+        message: ControlMessage
+    ) throws(ProtocolError) -> SessionAction {
+        guard !hasExchangedHello else {
+            throw .invalidState(expected: "awaitingNegotiation", actual: "negotiated")
+        }
+        guard version == ControlMessage.currentProtocolVersion else {
+            throw .unsupportedProtocolVersion(version)
+        }
+        hasExchangedHello = true
+        peerFeatures = remoteFeatures
+        negotiatedFeatures = ProtocolFeatureSet.negotiateFeatures(localFeatures, remoteFeatures)
+        return .acceptControl(message)
     }
 
     private func validateControlDirection(_ message: ControlMessage) throws(ProtocolError) {

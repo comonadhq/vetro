@@ -33,6 +33,7 @@
     "docs/reference/b16-s1-energy-method.md",
     "docs/reference/b10-s3-cloudflare-signin-contract.md",
     "docs/reference/workspace-ux-menu-trackpad-contract.md",
+    "docs/reference/b06-s1-security-audit.md",
     "docs/reference/b16-s2-voiceover-localization-contract.md"
   ],
   "tests": [
@@ -160,6 +161,9 @@
     "apps/ClientAppleTests/WorkspaceMenuStabilityTests.swift",
     "apps/ClientAppleTests/WorkspaceThreeZoneLayoutTests.swift",
     "apps/ClientAppleTests/FullScreenTrackpadModeTests.swift",
+    "Tests/NetworkAdaptersTests/DualWebSocketProbeHardeningTests.swift",
+    "Tests/CoreProtocolTests/ProtocolFeatureNegotiationTests.swift",
+    "Tests/NetworkAdaptersTests/ProtocolVersion11HandshakeTests.swift",
     "apps/ClientAppleTests/StringCatalogTests.swift",
     "apps/ClientAppleTests/RouteDiagnosticCopyTests.swift",
     "apps/ClientAppleTests/VoiceOverAccessibilityTests.swift",
@@ -1079,6 +1083,33 @@
         "fullscreen-trackpad-mode-switch-cancel",
         "fullscreen-trackpad-view-only",
         "fullscreen-trackpad-indirect-and-exit"
+      ]
+    },
+    {
+      "criterion": "CF-FLAKE-1",
+      "controls": [
+        "cf-loopback-probe-hardening"
+      ]
+    },
+    {
+      "criterion": "PROTO-V11-1",
+      "controls": [
+        "proto-v11-version-gate",
+        "proto-v11-handshake-gate"
+      ]
+    },
+    {
+      "criterion": "PROTO-FEAT-1",
+      "controls": [
+        "proto-feature-roundtrip",
+        "proto-feature-negotiation",
+        "proto-arbiter-feature-negotiation"
+      ]
+    },
+    {
+      "criterion": "B06-AUDIT-1",
+      "controls": [
+        "revoke-waits-for-pairing-save"
       ]
     },
     {

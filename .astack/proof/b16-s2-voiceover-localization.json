@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "b16-s2-voiceover-localization",
-  "base": "1a579de5e1f9bff85d98f27bba0f1e229a92af3a",
+  "base": "bdcc169c15cd89687f10a189ac53e2483c76df24",
   "scope": [
     {
       "path": ".astack/matrix.json",

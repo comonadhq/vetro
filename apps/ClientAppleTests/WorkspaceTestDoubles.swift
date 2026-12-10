@@ -146,10 +146,7 @@ actor GatedOrderTransport: ClientTransportSession {
             initialFramesQueued = true
             let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
             let payload = (try? ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "Gated Mac",
-                displays: [display],
-                inputEnabled: true
+                WelcomePayload(hostName: "Gated Mac", displays: [display], inputEnabled: true)
             ).encode()) ?? Data()
             if let frame = try? WireFrame(channel: .control, payload: payload) {
                 inboundQueue.append(frame)
@@ -272,10 +269,7 @@ actor GatedPairingTransport: ClientTransportSession {
             welcomeDelivered = true
             let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
             let payload = (try? ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "Saved Mac",
-                displays: [display],
-                inputEnabled: true
+                WelcomePayload(hostName: "Saved Mac", displays: [display], inputEnabled: true)
             ).encode()) ?? Data()
             if let frame = try? WireFrame(channel: .control, payload: payload) {
                 return frame
@@ -406,10 +400,7 @@ final class LoopbackLANHostFixture: Sendable {
             case .acceptControl(.hello):
                 let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
                 if let payload = try? ControlMessage.welcome(
-                       protocolVersion: ControlMessage.currentProtocolVersion,
-                       hostName: hostName,
-                       displays: [display],
-                       inputEnabled: true
+                       WelcomePayload(hostName: hostName, displays: [display], inputEnabled: true)
                    ).encode(),
                    let frame = try? WireFrame(channel: .control, payload: payload) {
                     try? await server.sendFrame(frame, forSession: sessionID)

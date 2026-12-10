@@ -155,7 +155,11 @@ struct HostCareTransportRevocationTests {
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: fixture.hostKey.publicKey)
         let sessionID = try #require(await waitForSessionID(on: fixture.arbiter))
         let hello = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+            HelloPayload(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                deviceName: "iPhone",
+                supportsHEVC: true
+            )
         ).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: hello))
         try await waitUntil { fixture.negotiated.withLock { $0.contains(sessionID) } }
@@ -185,7 +189,11 @@ struct HostCareTransportRevocationTests {
 
     private func sendHello(on client: ClientDualWebSocketTransport) async throws {
         let hello = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+            HelloPayload(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                deviceName: "iPhone",
+                supportsHEVC: true
+            )
         ).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: hello))
     }

@@ -60,7 +60,7 @@ struct HostArbiterSleepGuardTests {
         ) == .sessionUnavailable)
 
         let hello = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+            HelloPayload(deviceName: "iPhone", supportsHEVC: true)
         ).encode()
         try await first.sendFrame(WireFrame(channel: .control, payload: hello))
         try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(firstID) } })
@@ -94,7 +94,7 @@ struct HostArbiterSleepGuardTests {
         defer { Task { await first.close() } }
         let firstID = try #require(await h.arbiter.activeSessionID)
         let hello = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+            HelloPayload(deviceName: "iPhone", supportsHEVC: true)
         ).encode()
         try await first.sendFrame(WireFrame(channel: .control, payload: hello))
         try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(firstID) } })
@@ -174,7 +174,7 @@ struct HostArbiterSleepGuardTests {
         defer { Task { await first.close() } }
         let firstID = try #require(await h.arbiter.activeSessionID)
         let hello = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+            HelloPayload(deviceName: "iPhone", supportsHEVC: true)
         ).encode()
         try await first.sendFrame(WireFrame(channel: .control, payload: hello))
         try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(firstID) } })
@@ -378,7 +378,7 @@ private extension HostArbiterSleepGuardTests {
         defer { Task { await client.close() } }
         let sessionID = try #require(await h.arbiter.activeSessionID)
         let hello = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+            HelloPayload(deviceName: "iPhone", supportsHEVC: true)
         ).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: hello))
         try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(sessionID) } })
@@ -443,7 +443,7 @@ private extension HostArbiterSleepGuardTests {
         defer { Task { await client.close() } }
         let sessionID = try #require(await h.arbiter.activeSessionID)
         let hello = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+            HelloPayload(deviceName: "iPhone", supportsHEVC: true)
         ).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: hello))
         try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(sessionID) } })

@@ -125,7 +125,7 @@ extension HostDualWebSocketServer {
         )
     }
 
-    func sendUpgradeRejection(_ error: NetworkAdapterError, on stream: LoopbackWebSocketStream) async {
+    func sendUpgradeRejectionAndClose(_ error: NetworkAdapterError, on stream: LoopbackWebSocketStream) async {
         let response: Data = switch error {
         case let .cloudflareAccessUnauthorized(reason):
             WebSocketHTTPCodec.errorResponse(statusCode: 401, reason: "Unauthorized", body: reason)
@@ -142,7 +142,7 @@ extension HostDualWebSocketServer {
         default:
             WebSocketHTTPCodec.errorResponse(statusCode: 403, reason: "Forbidden")
         }
-        try? await stream.sendRawBytes(response)
+        await stream.sendFinalRawBytesAndClose(response)
     }
 
     func handleAuthCallbackRequest(
@@ -150,23 +150,22 @@ extension HostDualWebSocketServer {
         on stream: LoopbackWebSocketStream,
         connectionID: UUID
     ) async {
-        defer {
-            inFlightStreams.removeValue(forKey: connectionID)
-            Task { await stream.close() }
-        }
+        inFlightStreams.removeValue(forKey: connectionID)
         guard case let .namedTunnel(accessValidator) = routeMode, let validator = accessValidator else {
-            try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 404, reason: "Not Found"))
+            await stream.sendFinalRawBytesAndClose(
+                WebSocketHTTPCodec.errorResponse(statusCode: 404, reason: "Not Found")
+            )
             return
         }
         guard let rawJWT = CloudflareAccessJWKSValidator.extractJWT(fromHeaders: request.headers) else {
             let err = NetworkAdapterError.cloudflareAccessUnauthorized("missing Cf-Access-Jwt-Assertion header")
-            await sendUpgradeRejection(err, on: stream)
+            await sendUpgradeRejectionAndClose(err, on: stream)
             return
         }
         do throws(NetworkAdapterError) {
             _ = try await validator.validate(jwt: rawJWT)
         } catch {
-            await sendUpgradeRejection(error, on: stream)
+            await sendUpgradeRejectionAndClose(error, on: stream)
             return
         }
         guard let components = URLComponents(string: "https://vetro.invalid\(request.rawTarget)"),
@@ -177,11 +176,13 @@ extension HostDualWebSocketServer {
               Self.isValidCallbackNonce(nonce),
               let encodedJWT = rawJWT.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
         else {
-            try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request"))
+            await stream.sendFinalRawBytesAndClose(
+                WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request")
+            )
             return
         }
         let location = "\(Self.allowedAuthCallbackRedirect)#cf_authorization=\(encodedJWT)&nonce=\(nonce)"
-        try? await stream.sendRawBytes(WebSocketHTTPCodec.redirectResponse(location: location))
+        await stream.sendFinalRawBytesAndClose(WebSocketHTTPCodec.redirectResponse(location: location))
     }
 
     static func isValidCallbackNonce(_ nonce: String) -> Bool {

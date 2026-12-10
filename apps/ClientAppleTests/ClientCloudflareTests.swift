@@ -376,10 +376,7 @@ private func installWelcomeHandler(on arbiter: HostSessionArbiter, hostName: Str
         if case .acceptControl(.hello) = action {
             let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
             if let payload = try? ControlMessage.welcome(
-                   protocolVersion: ControlMessage.currentProtocolVersion,
-                   hostName: hostName,
-                   displays: [display],
-                   inputEnabled: true
+                   WelcomePayload(hostName: hostName, displays: [display], inputEnabled: true)
                ).encode(),
                let frame = try? WireFrame(channel: .control, payload: payload) {
                 try? await arbiter.sendFrame(frame, forSession: sessionID)
@@ -421,6 +418,11 @@ private struct LoopbackOriginWebSignInProvider: CloudflareAccessWebSignInProvidi
             throw .invalidHostname
         }
         let config = URLSessionConfiguration.ephemeral
+        config.connectionProxyDictionary = [:]
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.waitsForConnectivity = false
         let session = URLSession(configuration: config, delegate: ClientNoRedirectDelegate(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: originURL, timeoutInterval: 5.0)

@@ -72,12 +72,10 @@ extension WorkspaceStore {
             return
         }
         switch message {
-        case let .welcome(_, hostName, displays, inputEnabled):
+        case let .welcome(welcome):
             await applyWelcomeControl(
-                hostName: hostName,
+                welcome,
                 fallbackHostName: fallbackHostName,
-                displays: displays,
-                inputEnabled: inputEnabled,
                 token: token
             )
         case let .setInputEnabled(enabled):
@@ -139,14 +137,12 @@ extension WorkspaceStore {
     }
 
     private func applyWelcomeControl(
-        hostName: String,
+        _ welcome: WelcomePayload,
         fallbackHostName: String,
-        displays: [DisplayDescriptor],
-        inputEnabled: Bool,
         token: UUID
     ) async {
-        try? sessionStateMachine.setInputEnabled(inputEnabled)
-        activeDisplayID = displays.first?.id
+        try? sessionStateMachine.setInputEnabled(welcome.inputEnabled)
+        activeDisplayID = welcome.displays.first?.id
         if activeConnectToken == token {
             activeConnectToken = nil
             pendingConnectAttempt = nil
@@ -155,12 +151,12 @@ extension WorkspaceStore {
             }
         }
         connectionState = .connected(
-            hostName: hostName.isEmpty ? fallbackHostName : hostName,
-            displays: displays,
-            hostInputEnabled: inputEnabled
+            hostName: welcome.hostName.isEmpty ? fallbackHostName : welcome.hostName,
+            displays: welcome.displays,
+            hostInputEnabled: welcome.inputEnabled
         )
         _ = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
-        if !inputEnabled {
+        if !welcome.inputEnabled {
             cancelDictationSynchronously(reason: .viewOnly)
             await releaseHeldInputsForHostViewOnly()
         }

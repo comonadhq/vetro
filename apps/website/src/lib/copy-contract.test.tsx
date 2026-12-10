@@ -160,11 +160,12 @@ function protocolVersion(swiftSource: string): number {
   return Number(match[1]);
 }
 
-test("the Mac download and current Vetro source use the same protocol [control:site-offer-protocol]", () => {
+test("the download offers the released protocol 10 Mac build while the in-tree Client is protocol 11 [control:site-offer-protocol]", () => {
   const protocolSource = "Sources/CoreProtocol/ControlMessage.swift";
   const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
   const current = readFileSync(join("..", "..", protocolSource), "utf8");
-  assert.equal(protocolVersion(released), protocolVersion(current));
+  assert.equal(protocolVersion(released), 10);
+  assert.equal(protocolVersion(current), 11);
   const releaseLinks = (markup: string) =>
     [...markup.matchAll(/href="([^"]*\/releases\/[^"]*)"/g)].map((match) => match[1]);
   const dmg = `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`;

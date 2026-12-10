@@ -298,15 +298,21 @@ private extension MessageCodecLawTests {
         }
         return [
             .hello(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                deviceName: "Alex iPhone",
-                supportsHEVC: true
+                HelloPayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    deviceName: "Alex iPhone",
+                    supportsHEVC: true,
+                    features: .v1Baseline
+                )
             ),
             .welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "Studio Mac",
-                displays: [DisplayDescriptor(id: 1, name: "Main", width: 2560, height: 1440, scaleFactor: 2)],
-                inputEnabled: true
+                WelcomePayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    hostName: "Studio Mac",
+                    displays: [DisplayDescriptor(id: 1, name: "Main", width: 2560, height: 1440, scaleFactor: 2)],
+                    inputEnabled: true,
+                    features: .v1Baseline
+                )
             ),
             .selectDisplay(requestID: requestID, displayID: 42),
             .focusWindow(requestID: requestID, identity: nil),

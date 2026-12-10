@@ -109,6 +109,10 @@ final class WorkspaceStore {
     }
 
     var activeShortAuthenticationString: String?
+    var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
+    var negotiatedProtocolFeatures: ProtocolFeatureSet? {
+        sessionStateMachine.negotiatedFeatures
+    }
 
     var cursorState = PredictedCursorState()
     var trackpadEngine = TrackpadGestureEngine()
@@ -286,15 +290,6 @@ final class WorkspaceStore {
         )
     }
 
-    func setClientDeviceName(_ name: String) {
-        tailnetSettings.setDeviceName(name)
-        clientDeviceName = Self.clientDeviceName(in: tailnetSettings)
-    }
-
-    private static func clientDeviceName(in settings: ClientTailnetSettings) -> String {
-        settings.deviceName ?? ClientTailnetSettings.deviceModelName()
-    }
-
     func startDiscoveryAndLoad() async {
         await loadPairedHosts()
         await loadDeviceGroups()
@@ -379,6 +374,15 @@ final class WorkspaceStore {
 }
 
 extension WorkspaceStore {
+    func setClientDeviceName(_ name: String) {
+        tailnetSettings.setDeviceName(name)
+        clientDeviceName = Self.clientDeviceName(in: tailnetSettings)
+    }
+
+    static func clientDeviceName(in settings: ClientTailnetSettings) -> String {
+        settings.deviceName ?? ClientTailnetSettings.deviceModelName()
+    }
+
     func toggleOnScreenModifier(_ modifier: KeyModifiers) {
         keyboardForwarder.toggleOnScreenModifier(modifier)
     }

@@ -46,6 +46,7 @@ struct ClientRouteDialer: Sendable {
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
     let tailnetDialEndpoint: TailnetDialEndpointResolver
     let cloudflareAuthProvider: ConnectionCheckEngine.CloudflareAuthProvider
+    var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
 
     func runFailoverCycle(context: FailoverCycleContext) async -> FailoverCycleOutcome {
         guard await context.isValid(), !Task.isCancelled else {

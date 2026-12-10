@@ -356,10 +356,7 @@ actor ProductivityTransportDouble: ClientTransportSession {
             initialSent = true
             let display = DisplayDescriptor(id: 1, name: "Studio", width: 640, height: 360, scaleFactor: 2)
             if let welcome = try? ControlMessage.welcome(
-                   protocolVersion: ControlMessage.currentProtocolVersion,
-                   hostName: "Studio Mac",
-                   displays: [display],
-                   inputEnabled: hostInputEnabled
+                   WelcomePayload(hostName: "Studio Mac", displays: [display], inputEnabled: hostInputEnabled)
                ).encode(),
                let frame = try? WireFrame(channel: .control, payload: welcome) {
                 inboundQueue.append(frame)

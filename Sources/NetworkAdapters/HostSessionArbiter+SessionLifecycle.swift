@@ -275,7 +275,7 @@ extension HostSessionArbiter {
     }
 
     private func makeSessionStateMachine(peerID: String) throws(NetworkAdapterError) -> SessionStateMachine {
-        var machine = SessionStateMachine()
+        var machine = SessionStateMachine(localFeatures: localProtocolFeatures)
         do {
             try machine.completeHandshake(peerID: peerID, inputEnabled: defaultInputEnabled)
         } catch {
