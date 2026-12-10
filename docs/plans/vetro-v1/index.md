@@ -63,7 +63,7 @@ Done when. iPhone and iPad Clients control the macOS Host over all 3 transports 
 | D17 | | Graduated to ADR 0010 D2 | | | | |
 | D18 | | Graduated to ADR 0010 D3 | | | | |
 | D19 | | Graduated to ADR 0010 D4 | | | | |
-| D20 | rule | Before v1.0, each wire change raises `currentProtocolVersion` by 1 at merge. ADR 0011 of B15/S1 holds the reserved tags and values, and each later wire session adds a dated amend block. 1 wire PR merges at a time, and the second rebases. Codec bodies and handlers go in new files | A version picked at branch time, or a capability field | two-way | delegated | plan |
+| D20 | | Graduated to ADR 0011 D2 | | | | |
 | D21 | goal | v1.0 (M1 to M3) ships the control loop, 3 BYO transports, B13, B15, B16, B14/S1, B14/S2 and B19 (#81, #82). Widgets, Siri, Relay, PWA, wake, the Lock Screen probe and #63 ship in M4 (B07, B08, B17, B18) | Pull wake or the probe into M3, or drop B13 to B16 | two-way | user R3 | plan |
 | D22 | rule | Keep `home: repo` with no GitHub mirror export, and run an open-issue coverage audit on each resume | Export 45 mirror issues and duplicate M3/M4 milestones to GitHub | two-way | user R3 | plan |
 | D23 | rule | Launch v1.0 with a dated 7-day early-bird Lifetime price (such as $19.99 for launch week before $39.99) that keeps each early unlock (B06/S3) | A static $39.99 from day one | two-way | user R4 | plan |
@@ -74,6 +74,7 @@ Done when. iPhone and iPad Clients control the macOS Host over all 3 transports 
 | D28 | rule | Ship the v1.0 App Store listing in the same nine languages as the Client, with British English screenshots (B06/S3) | Ship the App Store listing in British English only | two-way | user R4 | plan |
 | D29 | rule | Open the standard Apple EULA from the #76 Terms of Use entry (B06/S3) | Draft a custom Vetro terms page | two-way | user R4 | plan |
 | D30 | goal | Defer #62 (B16/S1 energy measurement and hidden-picture video pause) out of M3 and v1.0 because a live iPhone Session works cleanly for the owner (B16 D20). Keep `docs/reference/b16-s1-energy-method.md` ready if battery issues appear later | Block v1.0 and B16/S2 on #62 battery runs | two-way | user R5 | plan |
+| D31 | rule | Run owner device walks as 4 batched walks on shared builds (Walk A, Walk B, Walk C, Release Walk) plus a separate B16/S2 VoiceOver walk | One walk per session (about 12 walks), or unit tests only for B14 and B15 | two-way | user R5 | plan |
 
 ## Milestones
 
@@ -103,7 +104,7 @@ Blocks.
 - B15 Give the Client touch gestures that act like a Mac trackpad (#53, #54, #56, #57, #58, #60). Lane. c. Depends on. B12. Brief. B15.md.
 - B16 Add VoiceOver and nine languages (#61), with #62 battery work deferred out of M3 (D30). Lane. c. Depends on. B05, B12, B14, B15. Brief. B16.md.
 - B19 Rename apps to Vetro and Vetro for Mac, and add Client 1.0 version, privacy manifest and notices (#81, #82). Lane. d. Brief. B19.md.
-- B06 Audit the final protocol, fix critical or high findings, and ship v1.0.0 Host and v1.0 Client (#10, #16, #17, #76). Lane. d. Depends on. B05, B10, B11, B12, B13, B14, B15, B19. Brief. stub.
+- B06 Audit the final protocol, fix critical or high findings, and ship v1.0.0 Host and v1.0 Client (#10, #16, #17, #76, #122). Lane. d. Depends on. B05, B10, B11, B12, B13, B14, B15, B19. Brief. B06.md.
 
 ### M4 Tunnels Plan E2EE Relay, OS Surfaces, and WebCodecs Client
 
@@ -121,10 +122,6 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 
 - Launch-week early-bird Lifetime price window and promo codes.
 - M4 multi-region VPS provider, idle relay slot timeout, App Intents and Control Center toggles.
-- B06 stub notes:
-  - B06/S1 audits the final protocol and cites REVOKE-1, after each M3 wire session, B10/S3 and B13/S2 (B16 D12). It starts with `hello` and `welcome` features (D24) and runs the internal audit gate (D26).
-  - B06/S2 merges 1 fix PR per critical or high finding. B06/S3 waits on B06/S2, B10/S4, B11/S2, B12/S4, B16/S2 and B19.
-  - B06/S3 runs the release walk, final #10 (D25) and App Review video. For #76 it opens the Apple EULA (D29) and adds tested links, a sitemap policy page and the App Store URL after owner text approval.
 - B07 stub notes. B07/S1 relay ADR and service, B07/S2 relay route, B07/S3 Tunnels product (B16 D14).
 - B08 stub notes. B08/S1 waits on M3 only. Its Lock Screen widget shows a generic label (B16 D18).
 - B17 stub notes. B17/S1 waits on B06/S3 and B10/S3 (draft, question 5). Browser cipher passes Noise vectors.
@@ -145,5 +142,4 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 1. Should the M4 Comonad E2EE relay use Go? A. Go, which reuses the Go toolchain, CI gates and UDP relay code of `Packages/VetroTailnet/go`. B. Rust, for steady memory with no GC pauses. Recommended. A, because CI already builds and tests Go (principle subtract before you add). Rejected. B, which adds a toolchain. Binds. B07/S1. Decide by. M4.
 2. Should v1.0 keep the Lock Screen rule, with the #63 probe and its safe form before any stored-password exception in M4? A. Yes. B. Grant the exception in M3 with an ADR and 7 text edits. C. Keep the rule and close #63. Recommended. A, because the bot text of #63 is no owner grant, and no probe shows Lock Screen frames yet. Rejected. B adds an unproven unlock before the audit. C drops the #63 need. Binds. B18. Decide by. M4.
 3. Should wake send Wake-on-LAN from a Client on the same network, after the owner asks Apple for the multicast entitlement? A. Yes. B. Network wake through a sleep proxy only. C. Both. Recommended. A, because it needs no second device and gives a clear failure. Rejected. B needs a proxy device. C doubles the walks. Binds. B18. Decide by. M4.
-4. Should the owner walks run as 4 batched walks on shared builds? A. Walk A runs on the first TestFlight build after PR #75 merges. It holds B10/S4 step 1, B11/S2 step 2, #24, #39, a #69 expiry run, 3 #70 bursts and a #10 LAN baseline. B15/S4 holds walk B, B14/S3 walk C and B06/S3 the release walk. The B16/S2 VoiceOver walk stays separate. Each wire walk needs 1 beta Host tag. B. One walk for each session, approximately 12 walks. C. Unit tests only for B14 and B15. Recommended. A, because each feature still gets a device run within 2 waves. Rejected. B costs 8 more walks. C ships gestures that no device ran. Binds. B13/S4, B14/S3, B15/S4. Decide by. M3.
-5. Should the Host serve the browser Client through the own Cloudflare Tunnel of the user, at no cost and with no B07 dependency? A. Yes. B. Comonad hosts it for Tunnels plan users only. C. A first, then B after B07. Recommended. A, because B needs an account, and the website says "No Vetro account". Rejected. B needs a plan proof with no account. C builds two paths. Binds. B17. Decide by. M4.
+4. Should the Host serve the browser Client through the own Cloudflare Tunnel of the user, at no cost and with no B07 dependency? A. Yes. B. Comonad hosts it for Tunnels plan users only. C. A first, then B after B07. Recommended. A, because B needs an account, and the website says "No Vetro account". Rejected. B needs a plan proof with no account. C builds two paths. Binds. B17. Decide by. M4.
