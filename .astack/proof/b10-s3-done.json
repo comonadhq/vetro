@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "change": "b10-s3-mark-done",
+  "base": "b35a116dbcba31d81f8b1ac2ccf2ba5292756b7a",
+  "scope": [
+    {
+      "path": ".astack/proof/**",
+      "obligation": "CF-SIGNIN-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B10.md",
+      "obligation": "CF-SIGNIN-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/TransportCore/CloudflareSignIn.swift",
+      "symbol": "CloudflareSignInState"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session",
+      "Transport Route"
+    ],
+    "invariants": [
+      {
+        "name": "Cloudflare Access JWKS validation gates Noise handshakes and live Access policy activation evicts pre-policy Named Tunnel Sessions",
+        "modelRef": "AccessGateBeforeNoise"
+      },
+      {
+        "name": "Ephemeral cloudflared cert.pem is removed outside active staging and zero Cloudflare API tokens are persisted",
+        "modelRef": "ZeroAPITokenPersisted"
+      },
+      {
+        "name": "Shared HostSessionArbiter maintains at most one active Session across QUIC and Dual-WSS transports",
+        "modelRef": "SingleActiveSessionAcrossTransports"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0005-pricing-tiers-and-e2ee-relay.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CF-SIGNIN-1",
+        "CF-SIGNIN-2",
+        "CF-HOST-SIGNIN-1",
+        "CF-CLIENT-SETTINGS-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Documentation-only plan update in docs/plans/vetro-v1/B10.md collapsing completed B10/S3 to done after PR #112, PR #113, and live #27 verification, checked by astack check plan --all --strict, astack check adr --base origin/main, and astack check ste, with unchanged CloudflareSignIn and CloudflareDualWSSSafety.tla preservation evidence"
+    },
+    "objects": [
+      {
+        "name": "CloudflareSignInState",
+        "link": {
+          "path": "Sources/TransportCore/CloudflareSignIn.swift",
+          "symbol": "CloudflareSignInState"
+        }
+      },
+      {
+        "name": "CloudflareSetupStep",
+        "link": {
+          "path": "Sources/TransportCore/CloudflareSignIn.swift",
+          "symbol": "CloudflareSetupStep"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "cloudflareSetupStep",
+        "from": "CloudflareSignInState",
+        "to": "CloudflareSetupStep",
+        "link": {
+          "path": "Sources/TransportCore/CloudflareSignIn.swift",
+          "symbol": "cloudflareSetupStep"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Exact plan syntax and STE conformance in docs/plans/vetro-v1/B10.md verified by astack check plan --all --strict and astack check ste, alongside unchanged Equatable value equality on CloudflareSignInState and CloudflareSetupStep",
+    "laws": [],
+    "typedWitness": "Sources/TransportCore/CloudflareSignIn.swift"
+  },
+  "abstraction": {
+    "hides": "Completed B10/S3 step table details and completed domain step entries behind a collapsed State. done session record in docs/plans/vetro-v1/B10.md while preserving the CloudflareSignIn invariants, laws, and B10/S4 owner walk session",
+    "callersKnow": [
+      "B10/S3 is collapsed to State. done in docs/plans/vetro-v1/B10.md after PR #112, PR #113, and closed issue #27",
+      "B10/S4 remains the single active owner walk session in B10.md with tracker issue #31 open",
+      "All CloudflareSignIn invariants (CF1, CF2, CF3) and laws (L1, L2, L3) remain intact in B10.md and verified in code and formal/CloudflareDualWSSSafety.tla"
+    ],
+    "deletionTest": "Reverting this plan update leaves completed B10/S3 marked State. now alongside active B10/S4, causing astack plan state and programme resumption to report finished Cloudflare sign-in work as pending.",
+    "alternatives": [
+      {
+        "name": "Keep B10/S3 marked State. now until B10/S4 Tailscale owner walks complete",
+        "rejectedBecause": "B10/S3 shipped in PR #112 and PR #113, passed live D40 and 5G cellular verification on real hardware, and closed #27; B10 D44 separates completed sessions from remaining owner-gate sessions"
+      },
+      {
+        "name": "Delete the entire Domain and effects block from B10.md when collapsing B10/S3",
+        "rejectedBecause": "B12.md and B14.md retain aggregate, invariants, capabilities, and laws after collapsing code sessions to done while dropping only active step lines"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+          "symbol": "signInAndProvision"
+        },
+        "modelAction": "CompleteCloudflareSignIn"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostDualWebSocketServer.swift",
+          "symbol": "setRouteMode"
+        },
+        "modelAction": "ApplyAccessPolicyLive"
+      }
+    ],
+    "omitted": [
+      "Preservation evidence: this PR edits zero Swift, Go, or TLA+ source files; formal/CloudflareDualWSSSafety.tla confirms all Cloudflare sign-in and live Access eviction invariants remain intact, while astack check plan --all --strict, astack check adr --base origin/main, and astack check ste verify the docs/plans/vetro-v1/B10.md update."
+    ]
+  },
+  "model": {
+    "module": "formal/CloudflareDualWSSSafety.tla",
+    "config": "formal/CloudflareDualWSSSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two peers, two quick tunnel attempt IDs, four transports, four media bind states, three pending named-tunnel upgrade states, three sign-in staging phases, bounded nonces 0..3, and boolean Access policy and ephemeral token flags"
+    ],
+    "fairness": [
+      "WF_vars(DeliverControlFrame)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "AccessGateBeforeNoise",
+      "ZeroAPITokenPersisted",
+      "QuickTunnelGuardEnforced",
+      "SingleActiveSessionAcrossTransports",
+      "MediaBindAndNonceMonotonic"
+    ],
+    "properties": [
+      "ControlAvailableDuringMediaStall"
+    ]
+  },
+  "negative": {
+    "file": "formal/CloudflareDualWSSSafety.tla",
+    "action": "CompleteCloudflareSignIn",
+    "original": "    /\\ certStaged' = FALSE\n    /\\ apiTokenPersisted' = FALSE\n",
+    "replacement": "    /\\ certStaged' = FALSE\n    /\\ apiTokenPersisted' = TRUE\n",
+    "defect": "Setting apiTokenPersisted' to TRUE in CompleteCloudflareSignIn persists the ephemeral Cloudflare API token from cert.pem, violating ZeroAPITokenPersisted",
+    "expect": {
+      "kind": "invariant",
+      "name": "ZeroAPITokenPersisted"
+    }
+  },
+  "limits": [
+    "Preservation evidence: this PR changes zero Swift, Go, or TLA+ files; formal/CloudflareDualWSSSafety.tla verifies existing Cloudflare sign-in, ephemeral cert cleanup, and Access policy eviction invariants stay intact.",
+    "Plan validity, ADR conformance, and STE compliance for docs/plans/vetro-v1/B10.md are verified directly by astack check plan --all --strict, astack check adr --base origin/main, and astack check ste --surface doc --mode deny."
+  ]
+}
