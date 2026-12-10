@@ -35087,7 +35087,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$#@items@ entfernt (%2$@), %3$lld übersprungen."
+            "value" : "%1$#@items@ entfernt (%2$@), %3$#@skipped@."
           },
           "substitutions" : {
             "items" : {
@@ -35109,13 +35109,33 @@
                   }
                 }
               }
+            },
+            "skipped" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg übersprungen"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg übersprungen"
+                    }
+                  }
+                }
+              }
             }
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Removed %1$#@items@ (%2$@), skipped %3$lld."
+            "value" : "Removed %1$#@items@ (%2$@), %3$#@skipped@."
           },
           "substitutions" : {
             "items" : {
@@ -35137,13 +35157,33 @@
                   }
                 }
               }
+            },
+            "skipped" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "skipped %arg"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "skipped %arg"
+                    }
+                  }
+                }
+              }
             }
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$#@items@ (%2$@), %3$lld omitidos."
+            "value" : "%1$#@items@ (%2$@), %3$#@skipped@."
           },
           "substitutions" : {
             "items" : {
@@ -35165,13 +35205,33 @@
                   }
                 }
               }
+            },
+            "skipped" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg omitido"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg omitidos"
+                    }
+                  }
+                }
+              }
             }
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$#@items@ (%2$@), %3$lld ignorés."
+            "value" : "%1$#@items@ (%2$@), %3$#@skipped@."
           },
           "substitutions" : {
             "items" : {
@@ -35193,13 +35253,33 @@
                   }
                 }
               }
+            },
+            "skipped" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg ignoré"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg ignorés"
+                    }
+                  }
+                }
+              }
             }
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$#@items@ (%2$@), %3$lld ignorati."
+            "value" : "%1$#@items@ (%2$@), %3$#@skipped@."
           },
           "substitutions" : {
             "items" : {
@@ -35217,6 +35297,26 @@
                     "stringUnit" : {
                       "state" : "translated",
                       "value" : "Rimossi %arg elementi"
+                    }
+                  }
+                }
+              }
+            },
+            "skipped" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg ignorato"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg ignorati"
                     }
                   }
                 }
@@ -35239,7 +35339,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$#@items@ (%2$@), %3$lld ignorados."
+            "value" : "%1$#@items@ (%2$@), %3$#@skipped@."
           },
           "substitutions" : {
             "items" : {
@@ -35257,6 +35357,26 @@
                     "stringUnit" : {
                       "state" : "translated",
                       "value" : "%arg itens removidos"
+                    }
+                  }
+                }
+              }
+            },
+            "skipped" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg ignorado"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg ignorados"
                     }
                   }
                 }

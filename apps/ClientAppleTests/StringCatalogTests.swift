@@ -73,7 +73,10 @@ struct StringCatalogTests {
         "Catalog audit rejects missing language, empty string, self-build text, bad placeholders, and missing plurals"
     )
     func catalogAuditRejectsDefects() throws {
-        let catalog = try JSONDecoder().decode(StringCatalogFile.self, from: Data(Self.defectiveCatalogJSON.utf8))
+        let catalog = try JSONDecoder().decode(
+            StringCatalogFile.self,
+            from: Data(StringCatalogTestFixtures.defectiveCatalogJSON.utf8)
+        )
         let violations = StringCatalogAudit.audit(
             catalog: catalog,
             requiredLanguages: ["en-GB", "fr", "ja", "de"],
@@ -121,7 +124,167 @@ struct StringCatalogTests {
         )
     }
 
-    private static let defectiveCatalogJSON = """
+    @Test("British English fallback resolves development string for unsupported locale and translates French")
+    func britishEnglishFallbackResolvesForUnsupportedLocale() {
+        let english = String(
+            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "en-GB"), bundle: .main)
+        )
+        let french = String(
+            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "fr"), bundle: .main)
+        )
+        let fallback = String(
+            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "nl"), bundle: .main)
+        )
+        #expect(english == "Disconnect")
+        #expect(french == "Déconnecter")
+        #expect(fallback == english)
+    }
+
+    @Test("Plural resources resolve singular and plural forms in British English and French")
+    func pluralResourcesResolveInBritishEnglishAndFrench() {
+        let enLocale = Locale(identifier: "en-GB")
+        let frLocale = Locale(identifier: "fr")
+
+        let enOneMac = String(
+            localized: LocalizedStringResource("\(1) Macs", locale: enLocale, bundle: .main)
+        )
+        let enTwoMacs = String(
+            localized: LocalizedStringResource("\(2) Macs", locale: enLocale, bundle: .main)
+        )
+        let frOneDay = String(
+            localized: LocalizedStringResource("Sign-in expires in \(1) days", locale: frLocale, bundle: .main)
+        )
+        let frThreeDays = String(
+            localized: LocalizedStringResource("Sign-in expires in \(3) days", locale: frLocale, bundle: .main)
+        )
+        let enOneItem = String(
+            localized: LocalizedStringResource(
+                "Removed \(1) items and freed \("4 MB").",
+                locale: enLocale,
+                bundle: .main
+            )
+        )
+        let enTwoItems = String(
+            localized: LocalizedStringResource(
+                "Removed \(2) items and freed \("4 MB").",
+                locale: enLocale,
+                bundle: .main
+            )
+        )
+
+        #expect(enOneMac == "1 Mac")
+        #expect(enTwoMacs == "2 Macs")
+        #expect(frOneDay == "La connexion expire dans 1 jour")
+        #expect(frThreeDays == "La connexion expire dans 3 jours")
+        #expect(enOneItem == "Removed 1 item and freed 4 MB.")
+        #expect(enTwoItems == "Removed 2 items and freed 4 MB.")
+    }
+
+    @Test("Partial cleanup skipped count uses singular and plural forms in French and Spanish")
+    func partialCleanupSkippedCountResolvesSingularAndPlural() {
+        let frLocale = Locale(identifier: "fr")
+        let esLocale = Locale(identifier: "es")
+        let frOne = String(
+            localized: LocalizedStringResource(
+                "Removed \(1) items (\("4 MB")), skipped \(1).",
+                locale: frLocale,
+                bundle: .main
+            )
+        )
+        let frTwo = String(
+            localized: LocalizedStringResource(
+                "Removed \(2) items (\("4 MB")), skipped \(2).",
+                locale: frLocale,
+                bundle: .main
+            )
+        )
+        let esOne = String(
+            localized: LocalizedStringResource(
+                "Removed \(1) items (\("4 MB")), skipped \(1).",
+                locale: esLocale,
+                bundle: .main
+            )
+        )
+        let esTwo = String(
+            localized: LocalizedStringResource(
+                "Removed \(2) items (\("4 MB")), skipped \(2).",
+                locale: esLocale,
+                bundle: .main
+            )
+        )
+        #expect(frOne == "1 élément supprimé (4 MB), 1 ignoré.")
+        #expect(frTwo == "2 éléments supprimés (4 MB), 2 ignorés.")
+        #expect(esOne == "Se eliminó 1 elemento (4 MB), 1 omitido.")
+        #expect(esTwo == "Se eliminaron 2 elementos (4 MB), 2 omitidos.")
+    }
+
+    @Test("Every revoke reason, gesture guide, and accessibility copy key exists in Localizable.xcstrings")
+    func coreModelKeysExistInLocalizableCatalog() throws {
+        let localizableURL = repositoryRootURL().appendingPathComponent("apps/ClientApple/Localizable.xcstrings")
+        let localizable = try StringCatalogFile.load(from: localizableURL)
+
+        var keys: [String] = []
+        keys.append(contentsOf: RevokeSessionReason.allCases.map(\.clientMessage.key))
+        keys.append(contentsOf: TouchGestureCategory.allCases.map(\.title.key))
+        keys.append(
+            contentsOf: TouchGestureCatalog.allEntries.flatMap {
+                [$0.title.key, $0.gesture.key, $0.detail.key, $0.spokenLabel.key]
+            }
+        )
+        keys.append(contentsOf: [
+            WorkspaceAccessibilityCopy.viewOnlyInputUnavailableHint.key,
+            WorkspaceAccessibilityCopy.trackpadLabel.key,
+            WorkspaceAccessibilityCopy.videoSurfaceLabel(hostName: "Studio Mac").key,
+            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: false, isRelativeTrackpadModeActive: false)
+                .key,
+            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: true, isRelativeTrackpadModeActive: false)
+                .key,
+            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: true, isRelativeTrackpadModeActive: true)
+                .key,
+            WorkspaceAccessibilityCopy.videoSurfaceHint(isInputEnabled: true, isRelativeTrackpadModeActive: false).key,
+            WorkspaceAccessibilityCopy.videoSurfaceHint(isInputEnabled: true, isRelativeTrackpadModeActive: true).key,
+            WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: true).key,
+            WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: false).key,
+            WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
+            WorkspaceAccessibilityCopy.fullScreenTrackpadHint(isInputEnabled: true).key,
+            MacKeyboardKeyFace(role: .page(.letters)).spokenName.key,
+            MacKeyboardKeyFace(role: .page(.symbols)).spokenName.key,
+            MacKeyboardKeyFace(role: .page(.shiftedSymbols)).spokenName.key,
+            MacKeyboardKeyFace(role: .functionRowToggle).spokenName.key,
+            DisplayFocusSheetView.virtualDisplayFooter(canMutate: true).key,
+            DisplayFocusSheetView.virtualDisplayFooter(canMutate: false).key
+        ])
+        keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
+
+        for key in keys {
+            #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings entry for model key: \(key)")
+        }
+    }
+
+    private func loadUsageDescriptions(from infoPlistURL: URL) throws -> [String: String] {
+        let data = try Data(contentsOf: infoPlistURL)
+        let plist = try #require(
+            PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        )
+        var descriptions: [String: String] = [:]
+        for (key, value) in plist where key.hasSuffix("UsageDescription") {
+            if let text = value as? String {
+                descriptions[key] = text
+            }
+        }
+        return descriptions
+    }
+
+    private func repositoryRootURL() -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+}
+
+private enum StringCatalogTestFixtures {
+    static let defectiveCatalogJSON = """
     {
       "sourceLanguage": "en-GB",
       "strings": {
@@ -204,124 +367,4 @@ struct StringCatalogTests {
       "version": "1.0"
     }
     """
-
-    @Test("British English fallback resolves development string for unsupported locale and translates French")
-    func britishEnglishFallbackResolvesForUnsupportedLocale() {
-        let english = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "en-GB"), bundle: .main)
-        )
-        let french = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "fr"), bundle: .main)
-        )
-        let fallback = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "nl"), bundle: .main)
-        )
-        #expect(english == "Disconnect")
-        #expect(french == "Déconnecter")
-        #expect(fallback == english)
-    }
-
-    @Test("Plural resources resolve singular and plural forms in British English and French")
-    func pluralResourcesResolveInBritishEnglishAndFrench() {
-        let enLocale = Locale(identifier: "en-GB")
-        let frLocale = Locale(identifier: "fr")
-
-        let enOneMac = String(
-            localized: LocalizedStringResource("\(1) Macs", locale: enLocale, bundle: .main)
-        )
-        let enTwoMacs = String(
-            localized: LocalizedStringResource("\(2) Macs", locale: enLocale, bundle: .main)
-        )
-        let frOneDay = String(
-            localized: LocalizedStringResource("Sign-in expires in \(1) days", locale: frLocale, bundle: .main)
-        )
-        let frThreeDays = String(
-            localized: LocalizedStringResource("Sign-in expires in \(3) days", locale: frLocale, bundle: .main)
-        )
-        let enOneItem = String(
-            localized: LocalizedStringResource(
-                "Removed \(1) items and freed \("4 MB").",
-                locale: enLocale,
-                bundle: .main
-            )
-        )
-        let enTwoItems = String(
-            localized: LocalizedStringResource(
-                "Removed \(2) items and freed \("4 MB").",
-                locale: enLocale,
-                bundle: .main
-            )
-        )
-
-        #expect(enOneMac == "1 Mac")
-        #expect(enTwoMacs == "2 Macs")
-        #expect(frOneDay == "La connexion expire dans 1 jour")
-        #expect(frThreeDays == "La connexion expire dans 3 jours")
-        #expect(enOneItem == "Removed 1 item and freed 4 MB.")
-        #expect(enTwoItems == "Removed 2 items and freed 4 MB.")
-    }
-
-    @Test("Every revoke reason, gesture guide, and accessibility copy key exists in Localizable.xcstrings")
-    func coreModelKeysExistInLocalizableCatalog() throws {
-        let localizableURL = repositoryRootURL().appendingPathComponent("apps/ClientApple/Localizable.xcstrings")
-        let localizable = try StringCatalogFile.load(from: localizableURL)
-
-        var keys: [String] = []
-        keys.append(contentsOf: RevokeSessionReason.allCases.map(\.clientMessage.key))
-        keys.append(contentsOf: TouchGestureCategory.allCases.map(\.title.key))
-        keys.append(
-            contentsOf: TouchGestureCatalog.allEntries.flatMap {
-                [$0.title.key, $0.gesture.key, $0.detail.key, $0.spokenLabel.key]
-            }
-        )
-        keys.append(contentsOf: [
-            WorkspaceAccessibilityCopy.viewOnlyInputUnavailableHint.key,
-            WorkspaceAccessibilityCopy.trackpadLabel.key,
-            WorkspaceAccessibilityCopy.videoSurfaceLabel(hostName: "Studio Mac").key,
-            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: false, isRelativeTrackpadModeActive: false)
-                .key,
-            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: true, isRelativeTrackpadModeActive: false)
-                .key,
-            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: true, isRelativeTrackpadModeActive: true)
-                .key,
-            WorkspaceAccessibilityCopy.videoSurfaceHint(isInputEnabled: true, isRelativeTrackpadModeActive: false).key,
-            WorkspaceAccessibilityCopy.videoSurfaceHint(isInputEnabled: true, isRelativeTrackpadModeActive: true).key,
-            WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: true).key,
-            WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: false).key,
-            WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
-            WorkspaceAccessibilityCopy.fullScreenTrackpadHint(isInputEnabled: true).key,
-            MacKeyboardKeyFace(role: .page(.letters)).spokenName.key,
-            MacKeyboardKeyFace(role: .page(.symbols)).spokenName.key,
-            MacKeyboardKeyFace(role: .page(.shiftedSymbols)).spokenName.key,
-            MacKeyboardKeyFace(role: .functionRowToggle).spokenName.key,
-            DisplayFocusSheetView.virtualDisplayFooter(canMutate: true).key,
-            DisplayFocusSheetView.virtualDisplayFooter(canMutate: false).key
-        ])
-        keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
-
-        for key in keys {
-            #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings entry for model key: \(key)")
-        }
-    }
-
-    private func loadUsageDescriptions(from infoPlistURL: URL) throws -> [String: String] {
-        let data = try Data(contentsOf: infoPlistURL)
-        let plist = try #require(
-            PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-        )
-        var descriptions: [String: String] = [:]
-        for (key, value) in plist where key.hasSuffix("UsageDescription") {
-            if let text = value as? String {
-                descriptions[key] = text
-            }
-        }
-        return descriptions
-    }
-
-    private func repositoryRootURL() -> URL {
-        URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-    }
 }
