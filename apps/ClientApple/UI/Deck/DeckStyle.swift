@@ -11,14 +11,16 @@ enum DeckPalette {
 enum DeckMetrics {
     static let barHeight: CGFloat = 44
     static let spacing: CGFloat = 6
-    static let barSpacing: CGFloat = 8
-    static let clusterGap: CGFloat = 16
+    static let barSpacing: CGFloat = 6
+    static let clusterGap: CGFloat = 12
+    static let centerGap: CGFloat = 8
     static let signInMaxWidth: CGFloat = 260
     static let inputSwitchInset: CGFloat = 3
     static let inputSwitchSegmentSpacing: CGFloat = 2
     static let panelRadius: CGFloat = 20
     private static let minimumBarHeight: CGFloat = 24
-    private static let wideItemAspect: CGFloat = 1.3
+    private static let inputSwitchAspect: CGFloat = 1.1
+    private static let zoomAspect: CGFloat = 1.2
 
     static func barHeight(forDeckHeight height: CGFloat) -> CGFloat {
         min(barHeight, max(minimumBarHeight, floor(height / 3)))
@@ -26,15 +28,21 @@ enum DeckMetrics {
 
     static func inputSwitchSegmentSize(forBarHeight height: CGFloat) -> CGSize {
         let segmentHeight = max(1, height - inputSwitchInset * 2)
-        return CGSize(width: segmentHeight * wideItemAspect, height: segmentHeight)
+        return CGSize(width: segmentHeight * inputSwitchAspect, height: segmentHeight)
     }
 
     static func zoomWidth(forBarHeight height: CGFloat) -> CGFloat {
-        height * wideItemAspect
+        height * zoomAspect
     }
 
     static func minimumWidth(of bar: DeckBar, barHeight: CGFloat) -> CGFloat {
-        clusterWidth(bar.leading, barHeight: barHeight) + clusterGap + clusterWidth(bar.trailing, barHeight: barHeight)
+        let leadingWidth = clusterWidth(bar.leading, barHeight: barHeight)
+        let trailingWidth = clusterWidth(bar.trailing, barHeight: barHeight)
+        guard !bar.center.isEmpty else {
+            return leadingWidth + clusterGap + trailingWidth
+        }
+        let centerWidth = clusterWidth(bar.center, barHeight: barHeight)
+        return leadingWidth + centerGap + centerWidth + centerGap + trailingWidth
     }
 
     private static func clusterWidth(_ items: [DeckBarItem], barHeight: CGFloat) -> CGFloat {
@@ -46,8 +54,8 @@ enum DeckMetrics {
         switch item {
         case .shortcutSlot:
             nil
-        case .more, .action(.displayFocus), .action(.hideDeck), .action(.inputCheck),
-             .action(.connectionCheck), .action(.disconnect):
+        case .more, .action(.dictation), .action(.displayFocus), .action(.hideDeck), .action(.inputCheck),
+             .action(.connectionCheck):
             barHeight
         case .action(.inputSwitch):
             inputSwitchSegmentSize(forBarHeight: barHeight).width * 2 + inputSwitchSegmentSpacing + inputSwitchInset * 2

@@ -73,15 +73,11 @@ extension WorkspaceRootView {
             hostInputEnabled: hostInputEnabled
         )
         .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-        .coordinateSpace(name: Self.workspaceCoordinateSpace)
         .onAppear {
             store.updateViewportPixels(size: proxy.size, scale: displayScale)
         }
         .onChange(of: proxy.size) { _, newSize in
             store.updateViewportPixels(size: newSize, scale: displayScale)
-        }
-        .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
-            onMeasuredFramesChange?(frames)
         }
     }
 
@@ -92,34 +88,34 @@ extension WorkspaceRootView {
         hostInputEnabled: Bool
     ) -> some View {
         ZStack(alignment: .topLeading) {
-            VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
-                .overlay {
-                    IndirectPointerCaptureView(store: store)
-                }
-                .clipShape(
-                    .rect(
-                        cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius,
-                        style: .continuous
-                    )
-                )
-                .contentShape(Rectangle())
-                .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
-                .frame(width: layout.videoFrame.width, height: layout.videoFrame.height)
-                .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY)
-                .zIndex(0)
+            WorkspaceVideoRegionView(
+                store: store,
+                isFullScreen: layout.pose == .fullScreen,
+                cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius
+            )
+            .contentShape(Rectangle())
+            .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
+            .frame(width: layout.videoFrame.width, height: layout.videoFrame.height)
+            .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY)
+            .zIndex(0)
 
             if layout.pose == .fullScreen {
                 floatingFullScreenBar(
                     hostName: hostName,
-                    hostInputEnabled: hostInputEnabled
+                    hostInputEnabled: hostInputEnabled,
+                    containerWidth: containerSize.width
                 )
-                .frame(width: containerSize.width, height: containerSize.height, alignment: .topTrailing)
+                .frame(width: containerSize.width, height: containerSize.height, alignment: .top)
                 .zIndex(2)
             } else {
-                statusPillRow(
+                WorkspaceTopStripView(
+                    store: store,
                     hostName: hostName,
-                    hostInputEnabled: hostInputEnabled,
-                    height: min(32, layout.utilityStripFrame.height)
+                    route: store.activeTransportRoute,
+                    badge: accessBadge(hostInputEnabled: hostInputEnabled),
+                    height: layout.utilityStripFrame.height,
+                    onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
+                    onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
                 )
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(utilityStripFrame: $0) })
                 .frame(width: layout.utilityStripFrame.width, height: layout.utilityStripFrame.height)
@@ -143,54 +139,93 @@ extension WorkspaceRootView {
                 .offset(x: layout.controlsFrame.minX, y: layout.controlsFrame.minY)
                 .zIndex(1)
             }
+
+            let bannerFrame = Self.statusBannerContainerFrame(for: layout, containerSize: containerSize)
+            WorkspaceStatusBannersOverlay(store: store)
+                .frame(width: bannerFrame.width, height: bannerFrame.height, alignment: .top)
+                .offset(x: bannerFrame.minX, y: bannerFrame.minY)
+                .zIndex(5)
+        }
+    }
+
+    private static func statusBannerContainerFrame(
+        for layout: WorkspaceLayoutRects,
+        containerSize: CGSize
+    ) -> CGRect {
+        switch layout.pose {
+        case .fullScreen:
+            return CGRect(x: 0, y: 48, width: containerSize.width, height: max(0, containerSize.height - 48))
+        case .standard, .compact:
+            let top = layout.utilityStripFrame.height > 0 ? layout.utilityStripFrame.maxY : 0
+            return CGRect(x: 0, y: top, width: containerSize.width, height: max(0, containerSize.height - top))
+        case .vertical, .tabletop:
+            return layout.videoFrame
         }
     }
 
     func floatingFullScreenBar(
         hostName: String,
-        hostInputEnabled: Bool
+        hostInputEnabled: Bool,
+        containerWidth: CGFloat
     ) -> some View {
         let badge = accessBadge(hostInputEnabled: hostInputEnabled)
         let showsKeyboardAction = store.inputMode == .macKeyboard || (isPadIdiom && hasHardwareInput)
+        let openConnectionCheck = activeHost.map { host in { connectionCheckHost = host } }
         let menuActions: [DeckAction] = [
             .displayFocus,
             .inputCheck,
             .connectionCheck
         ]
             + (store.workspaceSignInAction != nil ? [.signIn] : [])
-            + [.disconnect]
+        let trailingClusterWidth: CGFloat = 36 * 3 + 6 * 2
+        let leadingSlotWidth: CGFloat? = containerWidth >= 360 ? trailingClusterWidth : nil
 
-        return HStack(spacing: 8) {
+        return HStack(spacing: 6) {
+            WorkspaceDisconnectButton(size: 36) {
+                Task { await WorkspaceTopStripActions.disconnectImmediately(store: store) }
+            }
+            .frame(width: leadingSlotWidth, alignment: .leading)
+            Spacer(minLength: 0)
             WorkspaceStatusPill(
                 hostName: hostName,
                 route: store.activeTransportRoute,
                 badge: badge,
                 height: 36,
+                onTap: openConnectionCheck,
                 onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
             )
-            showDeckButton(showsKeyboardAction: showsKeyboardAction)
-            TailnetActionScope(
-                store: store,
-                retryHost: nil,
-                onUpgrade: { store.upgradePromptReason = $0 },
-                onOpenSignIn: { store.tailnetSignInSheet = $0 },
-                content: { perform in
-                    DeckMoreMenuButton(
-                        actions: menuActions,
-                        store: store,
-                        buttonSize: 36,
-                        onOpenInputCheck: { showingInputCheck = true },
-                        onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                        onHideDeck: hideDeck,
-                        performTailnetAction: perform,
-                        onOpenFileImporter: { showingFileImporter = true }
-                    )
-                }
-            )
+            .background(measureRegionFrame { WorkspaceMeasuredFrames(fullScreenStatusPillFrame: $0) })
+            .layoutPriority(-1)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                WorkspaceFullScreenTrackpadButton(store: store, size: 36)
+                showDeckButton(showsKeyboardAction: showsKeyboardAction)
+                TailnetActionScope(
+                    store: store,
+                    retryHost: nil,
+                    onUpgrade: { store.upgradePromptReason = $0 },
+                    onOpenSignIn: { store.tailnetSignInSheet = $0 },
+                    content: { perform in
+                        DeckMoreMenuButton(
+                            mode: .fullScreen,
+                            actions: menuActions,
+                            store: store,
+                            buttonSize: 36,
+                            onOpenInputCheck: { showingInputCheck = true },
+                            onOpenConnectionCheck: openConnectionCheck,
+                            onHideDeck: hideDeck,
+                            performTailnetAction: perform,
+                            onOpenFileImporter: { showingFileImporter = true }
+                        )
+                    }
+                )
+            }
         }
+        .frame(maxWidth: .infinity)
         .background(measureRegionFrame { WorkspaceMeasuredFrames(floatingBarFrame: $0) })
         .environment(\.colorScheme, .dark)
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.top, 12)
     }
 
     private func hideDeck() {
@@ -208,7 +243,7 @@ extension WorkspaceRootView {
                 hasHardwareInput: hasHardwareInput
             )
         } label: {
-            Image(systemName: showsKeyboardAction ? "keyboard" : "rectangle.and.hand.point.up.left")
+            Image(systemName: showsKeyboardAction ? "keyboard" : "arrow.down.right.and.arrow.up.left")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(palette.textBarGlyph.color)
                 .frame(width: 36, height: 36)
@@ -218,20 +253,6 @@ extension WorkspaceRootView {
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
         .accessibilityLabel(showsKeyboardAction ? "Show Keyboard" : "Show Trackpad")
         .accessibilityIdentifier("workspace.showDeckButton")
-    }
-
-    func statusPillRow(hostName: String, hostInputEnabled: Bool, height: CGFloat) -> some View {
-        HStack(spacing: 0) {
-            Spacer(minLength: 0)
-            WorkspaceStatusPill(
-                hostName: hostName,
-                route: store.activeTransportRoute,
-                badge: accessBadge(hostInputEnabled: hostInputEnabled),
-                height: height,
-                onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
-            )
-            Spacer(minLength: 0)
-        }
     }
 
     func accessBadge(hostInputEnabled: Bool) -> WorkspaceAccessBadge? {
@@ -244,7 +265,101 @@ extension WorkspaceRootView {
         }
     }
 
-    func fileTransferBanner(_ message: String) -> some View {
+    func measureRegionFrame(
+        _ build: @escaping (CGRect) -> WorkspaceMeasuredFrames
+    ) -> some View {
+        GeometryReader { regionProxy in
+            Color.clear.preference(
+                key: WorkspaceRegionFramesKey.self,
+                value: build(regionProxy.frame(in: .named(Self.workspaceCoordinateSpace)))
+            )
+        }
+    }
+}
+
+private struct WorkspaceVideoRegionView: View {
+    let store: WorkspaceStore
+    let isFullScreen: Bool
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
+            .overlay {
+                IndirectPointerCaptureView(
+                    store: store,
+                    isRelativeTrackpadModeActive: isFullScreen && store.isFullScreenTrackpadMode
+                )
+            }
+            .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
+    }
+}
+
+struct WorkspaceStatusBannersOverlay: View {
+    let store: WorkspaceStore
+
+    var body: some View {
+        if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot {
+                FailoverStatusBannerView(store: store)
+            }
+        } else if let notice = store.displayFocusState.surfaceNoticeBanner,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot {
+                surfaceNoticeBanner(notice)
+            }
+        } else if let transferText = store.fileTransferProgress.summaryText,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot {
+                fileTransferBanner(transferText)
+            }
+        } else if let dictationText = store.dictationState.bannerText,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot {
+                dictationBanner(dictationText)
+            }
+        } else if let clipText = store.clipboardPushStatus.noticeText,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot {
+                dismissibleStatusBanner(clipText, systemImage: "doc.on.clipboard") {
+                    store.dismissClipboardPushStatus()
+                }
+            }
+        } else if let powerText = store.lastPowerActionNotice,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot {
+                dismissibleStatusBanner(powerText, systemImage: "power") {
+                    store.clearPowerActionNotice()
+                }
+            }
+        }
+    }
+
+    private func bannerSlot(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            content()
+                .background(measureBannerFrame)
+            Spacer(minLength: 0)
+        }
+        .zIndex(5)
+    }
+
+    private var measureBannerFrame: some View {
+        GeometryReader { bannerProxy in
+            Color.clear.preference(
+                key: WorkspaceRegionFramesKey.self,
+                value: WorkspaceMeasuredFrames(
+                    statusBannerFrame: bannerProxy.frame(in: .named(WorkspaceRootView.workspaceCoordinateSpace))
+                )
+            )
+        }
+    }
+
+    private func fileTransferBanner(_ message: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: store.fileTransferProgress.symbolName)
                 .foregroundStyle(KitTint.blue.color)
@@ -277,7 +392,7 @@ extension WorkspaceRootView {
         .padding(.top, 6)
     }
 
-    func surfaceNoticeBanner(_ message: String) -> some View {
+    private func surfaceNoticeBanner(_ message: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "display.trianglebadge.exclamationmark")
                 .foregroundStyle(KitTint.orange.color)
@@ -301,7 +416,7 @@ extension WorkspaceRootView {
         .padding(.top, 6)
     }
 
-    func dictationBanner(_ message: String) -> some View {
+    private func dictationBanner(_ message: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: store.dictationState.isActive ? "mic.fill" : "mic.slash")
                 .foregroundStyle(store.dictationState.isActive ? KitTint.blue.color : KitTint.orange.color)
@@ -334,7 +449,7 @@ extension WorkspaceRootView {
         .padding(.top, 6)
     }
 
-    func dismissibleStatusBanner(
+    private func dismissibleStatusBanner(
         _ message: String,
         systemImage: String,
         onDismiss: @escaping () -> Void
@@ -358,16 +473,5 @@ extension WorkspaceRootView {
         .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
         .padding(.horizontal, 12)
         .padding(.top, 6)
-    }
-
-    func measureRegionFrame(
-        _ build: @escaping (CGRect) -> WorkspaceMeasuredFrames
-    ) -> some View {
-        GeometryReader { regionProxy in
-            Color.clear.preference(
-                key: WorkspaceRegionFramesKey.self,
-                value: build(regionProxy.frame(in: .named(Self.workspaceCoordinateSpace)))
-            )
-        }
     }
 }

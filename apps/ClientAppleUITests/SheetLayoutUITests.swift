@@ -48,9 +48,31 @@ final class SheetLayoutUITests: XCTestCase {
         }
     }
 
-    private func launch(_ screen: String, textSize: String) -> XCUIApplication {
+    func testStatusPillOpensConnectionCheckAndReadOnlyOpensUpgrade() {
+        let app = launch(
+            "workspace-trackpad",
+            textSize: "UICTContentSizeCategoryL",
+            extraArguments: ["--vetro-ui-test-read-only"]
+        )
+        let statusButton = app.buttons["workspace.statusPillButton"]
+        XCTAssertTrue(statusButton.waitForExistence(timeout: 10))
+        statusButton.tap()
+        XCTAssertTrue(app.staticTexts["Connection Check"].waitForExistence(timeout: 10))
+        app.buttons["Close"].tap()
+
+        let readOnlyButton = app.buttons["workspace.readOnlyBadgeButton"]
+        XCTAssertTrue(readOnlyButton.waitForExistence(timeout: 10))
+        readOnlyButton.tap()
+        XCTAssertTrue(app.staticTexts["Vetro Personal"].waitForExistence(timeout: 10))
+    }
+
+    private func launch(
+        _ screen: String,
+        textSize: String,
+        extraArguments: [String] = []
+    ) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [Self.screenArgument, screen, Self.textSizeArgument, textSize]
+        app.launchArguments = [Self.screenArgument, screen, Self.textSizeArgument, textSize] + extraArguments
         app.launch()
         XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
         return app

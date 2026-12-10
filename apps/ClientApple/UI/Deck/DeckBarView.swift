@@ -16,9 +16,19 @@ struct DeckBarView: View {
         HStack(spacing: 0) {
             cluster(bar.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Color.clear
-                .frame(width: DeckMetrics.clusterGap, height: buttonSize)
-                .accessibilityHidden(true)
+            if !bar.center.isEmpty {
+                Color.clear
+                    .frame(width: DeckMetrics.centerGap, height: buttonSize)
+                    .accessibilityHidden(true)
+                cluster(bar.center)
+                Color.clear
+                    .frame(width: DeckMetrics.centerGap, height: buttonSize)
+                    .accessibilityHidden(true)
+            } else {
+                Color.clear
+                    .frame(width: DeckMetrics.clusterGap, height: buttonSize)
+                    .accessibilityHidden(true)
+            }
             cluster(bar.trailing)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -51,12 +61,9 @@ struct DeckBarView: View {
         case .inputSwitch:
             DeckInputSwitch(mode: store.inputMode, height: buttonSize) { store.inputMode = $0 }
         case .zoom:
-            ZoomScaleControlView(
-                zoomScale: store.cursorState.zoomScale,
-                viewportCenter: store.cursorState.activeViewportCenter,
-                height: buttonSize,
-                onZoomScaleChange: { store.setZoomScale($0, centeredAt: $1) }
-            )
+            DeckZoomButton(store: store, height: buttonSize)
+        case .dictation:
+            DeckDictationButton(store: store, size: buttonSize)
         case .signIn:
             Button {
                 perform(.signIn)
@@ -73,7 +80,7 @@ struct DeckBarView: View {
             .buttonStyle(.plain)
             .glassEffect(.regular.tint(KitTint.blue.color).interactive(), in: .capsule)
             .accessibilityIdentifier("workspace.tailnetSignInButton")
-        case .displayFocus, .hideDeck, .inputCheck, .connectionCheck, .disconnect:
+        case .displayFocus, .hideDeck, .inputCheck, .connectionCheck:
             Button {
                 perform(action)
             } label: {
@@ -93,6 +100,7 @@ struct DeckBarView: View {
 
     private var moreMenu: some View {
         DeckMoreMenuButton(
+            mode: .split,
             actions: bar.more,
             store: store,
             buttonSize: buttonSize,
@@ -121,7 +129,7 @@ struct DeckBarView: View {
         switch action {
         case .displayFocus: "workspace.displayFocusButton"
         case .hideDeck: "workspace.hideDeckButton"
-        case .inputSwitch, .zoom, .inputCheck, .connectionCheck, .signIn, .disconnect:
+        case .inputSwitch, .zoom, .dictation, .inputCheck, .connectionCheck, .signIn:
             "workspace.\(action)"
         }
     }
@@ -132,159 +140,6 @@ struct DeckBarView: View {
 
     private func systemImage(of action: DeckAction) -> String {
         DeckActionRunner.systemImage(of: action, store: store)
-    }
-}
-
-struct DeckMoreMenuButton: View {
-    let actions: [DeckAction]
-    let store: WorkspaceStore
-    let buttonSize: CGFloat
-    let onOpenInputCheck: () -> Void
-    let onOpenConnectionCheck: (() -> Void)?
-    let onHideDeck: () -> Void
-    let performTailnetAction: (TailnetJoinAction) -> Void
-    var onOpenFileImporter: (() -> Void)?
-
-    var body: some View {
-        Menu {
-            Section {
-                ForEach(actions.filter { $0 != .disconnect }, id: \.self) { action in
-                    menuButton(action)
-                }
-            }
-            Section {
-                Button {
-                    store.openGestureList()
-                } label: {
-                    Label("Touch Gestures", systemImage: "hand.draw")
-                }
-                Button {
-                    store.openToolbarEditor()
-                } label: {
-                    Label("Customize Toolbar", systemImage: "slider.horizontal.3")
-                }
-                Button {
-                    store.toggleShortcutBar()
-                } label: {
-                    Label(
-                        store.isShortcutBarVisible ? "Hide Shortcut Bar" : "Show Shortcut Bar",
-                        systemImage: "command.square"
-                    )
-                }
-                Button {
-                    Task { await store.toggleDictation() }
-                } label: {
-                    Label(
-                        store.dictationState.isActive ? "Stop Dictation" : "Start Dictation",
-                        systemImage: store.dictationState.isActive ? "mic.slash" : "mic"
-                    )
-                }
-                .disabled(!store.isEffectiveInputEnabled && !store.dictationState.isActive)
-                Button {
-                    Task { await store.pushClipboardToHost() }
-                } label: {
-                    Label("Send Clipboard to Mac", systemImage: "doc.on.clipboard")
-                }
-                .disabled(!store.isEffectiveInputEnabled)
-                Button {
-                    Task { await store.setClipboardSyncEnabled(!store.isClipboardSyncEnabled) }
-                } label: {
-                    Label(
-                        store.isClipboardSyncEnabled ? "Disable Clipboard Sync" : "Enable Clipboard Sync",
-                        systemImage: store.isClipboardSyncEnabled ? "clipboard.fill" : "clipboard"
-                    )
-                }
-                Button {
-                    Task { await store.setAudioEnabled(!store.isAudioEnabled) }
-                } label: {
-                    Label(
-                        store.isAudioEnabled ? "Mute Mac Audio" : "Play Mac Audio",
-                        systemImage: store.isAudioEnabled ? "speaker.slash" : "speaker.wave.2"
-                    )
-                }
-                if store.fileTransferProgress.isActive {
-                    Button(role: .destructive) {
-                        Task { await store.cancelActiveFileTransfer() }
-                    } label: {
-                        Label("Cancel File Transfer", systemImage: "xmark.circle")
-                    }
-                    .disabled(!store.fileTransferProgress.canCancel)
-                } else if let onOpenFileImporter {
-                    Button {
-                        onOpenFileImporter()
-                    } label: {
-                        Label("Send File to Mac…", systemImage: "arrow.up.doc")
-                    }
-                    .disabled(!store.isEffectiveInputEnabled)
-                }
-            }
-            Section("Mac") {
-                Button {
-                    Task { await store.openResourceSheet() }
-                } label: {
-                    Label("Mac Resources", systemImage: "gauge.with.dots.needle.33percent")
-                }
-                if store.canControlHostPower {
-                    Button {
-                        Task { await store.requestLockMac() }
-                    } label: {
-                        Label("Lock Mac", systemImage: "lock")
-                    }
-                    Button(role: .destructive) {
-                        store.presentSleepConfirmation()
-                    } label: {
-                        Label("Sleep Mac…", systemImage: "moon.zzz")
-                    }
-                }
-                if store.canControlHostCare {
-                    Button {
-                        Task { await store.openCleanupSheet() }
-                    } label: {
-                        Label("Clear Caches…", systemImage: "trash")
-                    }
-                    Button {
-                        Task { await store.openRemoveAppSheet() }
-                    } label: {
-                        Label("Remove App…", systemImage: "app.badge.checkmark")
-                    }
-                }
-            }
-            if actions.contains(.disconnect) {
-                Section {
-                    menuButton(.disconnect)
-                }
-            }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: buttonSize * 0.4, weight: .semibold))
-                .foregroundStyle(palette.textBarGlyph.color)
-                .frame(width: buttonSize, height: buttonSize)
-                .contentShape(.circle)
-        }
-        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
-        .accessibilityLabel("More")
-        .accessibilityIdentifier("workspace.moreButton")
-    }
-
-    private func menuButton(_ action: DeckAction) -> some View {
-        Button(role: action == .disconnect ? .destructive : nil) {
-            DeckActionRunner.perform(
-                action,
-                store: store,
-                handlers: DeckActionHandlers(
-                    onOpenInputCheck: onOpenInputCheck,
-                    onOpenConnectionCheck: onOpenConnectionCheck,
-                    onHideDeck: onHideDeck,
-                    performTailnetAction: performTailnetAction
-                )
-            )
-        } label: {
-            Label(
-                DeckActionRunner.title(of: action, store: store),
-                systemImage: DeckActionRunner.systemImage(of: action, store: store)
-            )
-        }
-        .disabled(action == .connectionCheck && onOpenConnectionCheck == nil)
     }
 }
 
@@ -303,6 +158,8 @@ enum DeckActionRunner {
             store.inputMode = store.inputMode == .trackpad ? .macKeyboard : .trackpad
         case .zoom:
             store.setZoomScale(ClientZoomPolicy.nextTapZoomScale(from: store.cursorState.zoomScale), centeredAt: nil)
+        case .dictation:
+            Task { await store.toggleDictation() }
         case .displayFocus:
             store.displayFocusState.isDisplayFocusSheetPresented = true
         case .hideDeck:
@@ -315,8 +172,6 @@ enum DeckActionRunner {
             if let signIn = store.workspaceSignInAction {
                 handlers.performTailnetAction(signIn)
             }
-        case .disconnect:
-            Task { await store.disconnect(reason: "user disconnected") }
         }
     }
 
@@ -325,12 +180,12 @@ enum DeckActionRunner {
         switch action {
         case .inputSwitch: "Switch Input"
         case .zoom: "Zoom"
+        case .dictation: store.isDictationActive ? "Stop Dictation" : "Start Dictation"
         case .displayFocus: "Display & Focus"
         case .hideDeck: store.inputMode == .macKeyboard ? "Hide Keyboard" : "Hide Trackpad"
         case .inputCheck: "Input Check"
         case .connectionCheck: "Connection Check"
         case .signIn: store.workspaceSignInAction?.title ?? "Sign In"
-        case .disconnect: "Disconnect"
         }
     }
 
@@ -339,6 +194,7 @@ enum DeckActionRunner {
         switch action {
         case .inputSwitch: "rectangle.and.hand.point.up.left"
         case .zoom: "plus.magnifyingglass"
+        case .dictation: store.isDictationActive ? "mic.fill" : "mic"
         case .displayFocus: store.focusedWindowInfo != nil ? "macwindow" : "display.2"
         case .hideDeck: store.inputMode == .macKeyboard
             ? "keyboard.chevron.compact.down"
@@ -346,8 +202,48 @@ enum DeckActionRunner {
         case .inputCheck: "checkmark.shield"
         case .connectionCheck: "antenna.radiowaves.left.and.right"
         case .signIn: "point.3.connected.trianglepath.dotted"
-        case .disconnect: "xmark.circle"
         }
+    }
+}
+
+private struct DeckZoomButton: View {
+    let store: WorkspaceStore
+    let height: CGFloat
+
+    var body: some View {
+        ZoomScaleControlView(
+            zoomScale: store.cursorState.zoomScale,
+            viewportCenter: store.cursorState.activeViewportCenter,
+            height: height,
+            onZoomScaleChange: { store.setZoomScale($0, centeredAt: $1) }
+        )
+    }
+}
+
+private struct DeckDictationButton: View {
+    let store: WorkspaceStore
+    let size: CGFloat
+
+    var body: some View {
+        let isActive = store.isDictationActive
+        Button {
+            Task { await store.toggleDictation() }
+        } label: {
+            Image(systemName: isActive ? "mic.fill" : "mic")
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(isActive ? Color.white : palette.textBarGlyph.color)
+                .frame(width: size, height: size)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(
+            .regular.tint(isActive ? KitTint.blue.color : palette.barButton.color).interactive(),
+            in: .circle
+        )
+        .disabled(!store.isEffectiveInputEnabled && !isActive)
+        .accessibilityLabel(isActive ? "Stop Dictation" : "Start Dictation")
+        .accessibilityValue(isActive ? "On" : "Off")
+        .accessibilityIdentifier("workspace.deckDictationButton")
     }
 }
 

@@ -6,6 +6,10 @@ extension WorkspaceStore {
         productivity.dictationState
     }
 
+    var isDictationActive: Bool {
+        productivity.isDictationActive
+    }
+
     var currentDictationPolicy: ClientDictationPolicy {
         ClientDictationPolicy(
             isConnected: connectionState.isConnected,

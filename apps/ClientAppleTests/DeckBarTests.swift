@@ -29,7 +29,7 @@ struct DeckBarTests {
     }
 
     private static func shownActions(_ bar: DeckBar) -> [DeckAction] {
-        let barActions = (bar.leading + bar.trailing).compactMap { item -> DeckAction? in
+        let barActions = (bar.leading + bar.center + bar.trailing).compactMap { item -> DeckAction? in
             guard case let .action(action) = item else {
                 return nil
             }
@@ -50,7 +50,7 @@ struct DeckBarTests {
             enableBonjour: false
         )
         for pose in DeckPose.allCases {
-            for width in Self.narrowDeckWidths + [DeckBar.roomyWidth] {
+            for width in Self.narrowDeckWidths + [373, DeckBar.roomyWidth] {
                 let bar = deckBarItems(for: DeckContext(pose: pose, width: width, offersSignIn: true))
                 let barView = DeckBarView(
                     bar: bar,
@@ -81,6 +81,7 @@ struct DeckBarTests {
         let widths = Self.narrowDeckWidths + [393, DeckBar.roomyWidth - 1, DeckBar.roomyWidth, 1024]
         #expect(DeckAction.allCases.count == 8)
         let standardPhoneBar = deckBarItems(for: DeckContext(pose: .portrait, width: 373, offersSignIn: false))
+        #expect(standardPhoneBar.center == [.action(.dictation)])
         #expect(standardPhoneBar.trailing.contains(.action(.hideDeck)))
         for pose in DeckPose.allCases {
             for width in widths {

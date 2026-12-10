@@ -267,11 +267,7 @@ extension WorkspaceStore {
             resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
             videoRenderer.resetForNewSession()
             cursorState.resetCueAndDrag()
-            activeDisplayID = nil
-            activeShortAuthenticationString = nil
-            activeConnectedHostPublicKeyHex = nil
-            activeTransportRoute = nil
-            activeHostAccessLevel = .fullControl
+            clearConnectedSessionMetadata()
             if let transportToClose {
                 let teardownTask = enqueueSerializedTransportTeardown(
                     transport: transportToClose,
@@ -287,6 +283,15 @@ extension WorkspaceStore {
            let pending = pendingTransportTeardownsByHost[waitForHostPublicKeyHex] {
             await pending.task.value
         }
+    }
+
+    private func clearConnectedSessionMetadata() {
+        resetFullScreenTrackpadModeForSessionEnd()
+        activeDisplayID = nil
+        activeShortAuthenticationString = nil
+        activeConnectedHostPublicKeyHex = nil
+        activeTransportRoute = nil
+        activeHostAccessLevel = .fullControl
     }
 
     private func resetLocalInputStateForSessionEnd() {
@@ -360,11 +365,7 @@ extension WorkspaceStore {
         )
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
-        activeDisplayID = nil
-        activeShortAuthenticationString = nil
-        activeConnectedHostPublicKeyHex = nil
-        activeTransportRoute = nil
-        activeHostAccessLevel = .fullControl
+        clearConnectedSessionMetadata()
         lastErrorMessage = reason
         let expectedGeneration = failoverGeneration
         let postTearDownToken = activeSessionToken

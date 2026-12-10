@@ -7,6 +7,7 @@
         case workspaceMediaKeys = "workspace-media-keys"
         case workspaceFunctionKeys = "workspace-function-keys"
         case workspaceFullScreen = "workspace-fullscreen"
+        case workspaceFullScreenTrackpad = "workspace-fullscreen-trackpad"
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
         case pairMac = "pair-mac"
@@ -73,6 +74,7 @@
             case .workspaceMediaKeys: WorkspaceFixture.mediaKeys
             case .workspaceFunctionKeys: WorkspaceFixture.functionKeys
             case .workspaceFullScreen: WorkspaceFixture.fullScreen
+            case .workspaceFullScreenTrackpad: WorkspaceFixture.fullScreenTrackpad
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .pairMac: SheetFixture.pairMac

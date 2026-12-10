@@ -116,9 +116,9 @@ final class WorkspaceStore {
     let dictationBackend: any OnDeviceDictationBackend
     let clientPasteboard: any ClientPasteboardAccessing
     let productivityConfig: ClientProductivityConfiguration
-    var productivity = ClientProductivityState()
+    let productivity: ClientProductivityState
 
-    var sessionStateMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
+    @ObservationIgnored var sessionStateMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
     var activeTransport: (any ClientTransportSession)?
     var receiveLoopTask: Task<Void, Never>?
     @ObservationIgnored var sendQueueTail: Task<Void, Never>?
@@ -257,7 +257,7 @@ final class WorkspaceStore {
             creditTimeout: resolvedProductivity.fileDropCreditTimeout,
             clock: resolvedProductivity.fileDropClock
         )
-        productivity = ClientProductivityState.initial(from: resolvedProductivity)
+        productivity = ClientProductivityState(from: resolvedProductivity)
         touchAndToolbar = ClientTouchAndToolbarState.initial(from: resolvedProductivity)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
 

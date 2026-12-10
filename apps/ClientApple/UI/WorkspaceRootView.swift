@@ -128,11 +128,17 @@ struct WorkspaceRootView: View {
                 }
             #endif
 
-            statusBannersOverlay
+            if !store.connectionState.isConnected {
+                WorkspaceStatusBannersOverlay(store: store)
+            }
 
             if store.faceIDLockController.shouldBlockVideoFrames {
                 PrivacyLockOverlayView(store: store)
             }
+        }
+        .coordinateSpace(name: Self.workspaceCoordinateSpace)
+        .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
+            onMeasuredFramesChange?(frames)
         }
         .sheet(isPresented: unlockedSheetBinding($showingSettingsSheet), onDismiss: presentPendingSheet) {
             SettingsSheetView(
@@ -361,61 +367,6 @@ private extension WorkspaceRootView {
             RemoveAppSheetView(store: store, hostName: connectedHostDisplayName) {
                 Task { await store.closeCareSheet() }
             }
-        }
-    }
-
-    @ViewBuilder
-    var statusBannersOverlay: some View {
-        if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
-                FailoverStatusBannerView(store: store)
-                Spacer()
-            }
-            .zIndex(5)
-        } else if let notice = store.displayFocusState.surfaceNoticeBanner,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
-                surfaceNoticeBanner(notice)
-                Spacer()
-            }
-            .zIndex(5)
-        } else if let transferText = store.fileTransferProgress.summaryText,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
-                fileTransferBanner(transferText)
-                Spacer()
-            }
-            .zIndex(5)
-        } else if let dictationText = store.dictationState.bannerText,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
-                dictationBanner(dictationText)
-                Spacer()
-            }
-            .zIndex(5)
-        } else if let clipText = store.clipboardPushStatus.noticeText,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
-                dismissibleStatusBanner(clipText, systemImage: "doc.on.clipboard") {
-                    store.dismissClipboardPushStatus()
-                }
-                Spacer()
-            }
-            .zIndex(5)
-        } else if let powerText = store.lastPowerActionNotice,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
-                dismissibleStatusBanner(powerText, systemImage: "power") {
-                    store.clearPowerActionNotice()
-                }
-                Spacer()
-            }
-            .zIndex(5)
         }
     }
 
