@@ -67,13 +67,13 @@ struct DisplayFocusSheetView: View {
         store.displayFocusState.pendingRequestID != nil
     }
 
-    static func virtualDisplayFooter(canMutate: Bool) -> LocalizedStringResource {
+    nonisolated static func virtualDisplayFooter(canMutate: Bool) -> LocalizedStringResource {
         canMutate
             ? "Creates a private Retina display on your Mac matched to this screen or 16:10 Retina."
             : "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
     }
 
-    static func virtualDisplayUnavailableHint(canMutate: Bool) -> LocalizedStringResource? {
+    nonisolated static func virtualDisplayUnavailableHint(canMutate: Bool) -> LocalizedStringResource? {
         WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: canMutate)
     }
 
