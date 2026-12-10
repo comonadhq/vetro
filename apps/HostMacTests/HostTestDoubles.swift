@@ -367,18 +367,17 @@ func sendHelloAndAwaitWelcomeWithSurface(
     supportsHEVC: Bool
 ) async throws -> (inputEnabled: Bool, outcome: SurfaceOutcome?) {
     let payload = try ControlMessage.hello(
-        protocolVersion: ControlMessage.currentProtocolVersion,
-        deviceName: deviceName,
-        supportsHEVC: supportsHEVC
+        HelloPayload(deviceName: deviceName, supportsHEVC: supportsHEVC)
     ).encode()
     try await client.sendFrame(WireFrame(channel: .control, payload: payload))
     let reply = try await client.receiveFrame()
     #expect(reply.channel == .control)
     let message = try ControlMessage.decode(reply.payload)
-    guard case let .welcome(_, _, _, inputEnabled) = message else {
+    guard case let .welcome(welcome) = message else {
         Issue.record("Expected welcome control reply after hello, got \(message)")
         return (false, nil)
     }
+    let inputEnabled = welcome.inputEnabled
     let surfaceReply = try await client.receiveFrame()
     #expect(surfaceReply.channel == .control)
     let surfaceMessage = try ControlMessage.decode(surfaceReply.payload)

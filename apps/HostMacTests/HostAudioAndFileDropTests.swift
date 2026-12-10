@@ -270,7 +270,7 @@ private extension HostAudioAndFileDropTests {
         let client = ClientQuicTransport(clientStaticKey: clientKey)
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
         try await sendControl(
-            .hello(protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true),
+            .hello(HelloPayload(deviceName: "iPhone", supportsHEVC: true)),
             on: client
         )
         _ = try await receiveControlMatching(on: client) { message in

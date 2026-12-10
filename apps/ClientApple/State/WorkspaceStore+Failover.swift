@@ -22,14 +22,13 @@ extension WorkspaceStore {
                     return await authStore.auth(forHostname: hostname)
                 }
                 return .none
-            }
+            },
+            localProtocolFeatures: localProtocolFeatures
         )
     }
 
     func startNetworkPathMonitoring() {
-        guard networkPathTask == nil, let monitor = networkPathMonitor else {
-            return
-        }
+        guard networkPathTask == nil, let monitor = networkPathMonitor else { return }
         let stream = monitor.updates()
         networkPathTask = Task { @MainActor [weak self] in
             for await snapshot in stream {
@@ -421,6 +420,7 @@ extension WorkspaceStore {
         failoverStatus = .idle
 
         sessionStateMachine = nextMachine
+        negotiatedProtocolFeatures = nextMachine.negotiatedFeatures
         activeSessionToken = token
         activeTransport = session.transport
         activeConnectedHostPublicKeyHex = record.publicKeyHex
@@ -463,9 +463,7 @@ extension WorkspaceStore {
         routeDenial: RouteDenial?,
         fallbackDetail: String = "All reconnect attempts failed."
     ) {
-        guard failoverGeneration == generation else {
-            return
-        }
+        guard failoverGeneration == generation else { return }
         if let routeDenial {
             upgradePromptReason = upgradeReason(for: routeDenial)
         }
@@ -477,9 +475,7 @@ extension WorkspaceStore {
     }
 
     private func finishFailoverFailure(generation: UInt64, detail: String, keepTarget: Bool) {
-        guard failoverGeneration == generation else {
-            return
-        }
+        guard failoverGeneration == generation else { return }
         failoverTask = nil
         if !keepTarget {
             failoverTargetHost = nil

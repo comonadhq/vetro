@@ -393,10 +393,7 @@ private actor CellularDialRecordingTransport: ClientTransportSession {
     init(hostName: String, pauseOnLAN: Bool = false) throws {
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
         let payload = try ControlMessage.welcome(
-            protocolVersion: ControlMessage.currentProtocolVersion,
-            hostName: hostName,
-            displays: [display],
-            inputEnabled: true
+            WelcomePayload(hostName: hostName, displays: [display], inputEnabled: true)
         ).encode()
         welcomeFrame = try WireFrame(channel: .control, payload: payload)
         self.pauseOnLAN = pauseOnLAN

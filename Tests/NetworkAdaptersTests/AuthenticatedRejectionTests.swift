@@ -196,9 +196,7 @@ struct AuthenticatedRejectionTests {
             let hello = try WireFrame(
                 channel: .control,
                 payload: ControlMessage.hello(
-                    protocolVersion: ControlMessage.currentProtocolVersion,
-                    deviceName: "iPhone",
-                    supportsHEVC: true
+                    HelloPayload(deviceName: "iPhone", supportsHEVC: true)
                 ).encode()
             )
             try? await client.sendFrame(hello)

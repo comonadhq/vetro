@@ -157,6 +157,7 @@ final class HostSessionController {
     let frontmostAppObserver: any FrontmostApplicationObserving
     let gestureShortcutReader: any SymbolicHotKeyReading
     let identityStore: HostIdentityStore?
+    let localProtocolFeatures: ProtocolFeatureSet
     let pairingRegistry = PairingRegistry()
 
     var productivity = HostProductivityState()
@@ -207,6 +208,7 @@ final class HostSessionController {
     var isGestureShortcutWarningDismissed = false
     var activeSessionID: UUID?
     var activeSessionWelcomeSent = false
+    var activeNegotiatedFeatures: ProtocolFeatureSet?
     var surfaceState = HostDisplaySurfaceState()
     var activePeerPublicKey: NoisePublicKey?
     var activePeerName: String?
@@ -259,6 +261,7 @@ final class HostSessionController {
         productivityServices: HostProductivityServices = HostProductivityServices(),
         powerServices: HostPowerServices = HostPowerServices(),
         careServices: HostCareServices = HostCareServices(),
+        localProtocolFeatures: ProtocolFeatureSet = .v1Baseline,
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
@@ -300,6 +303,7 @@ final class HostSessionController {
         power = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
         self.identityStore = identityStore
+        self.localProtocolFeatures = localProtocolFeatures
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(
             injector: inputInjector,
@@ -461,7 +465,8 @@ extension HostSessionController {
             clock: clock,
             tailnetPeerVerifier: tailnetPeerVerifier,
             tailscalePeerPolicy: tailscalePeerPolicy,
-            controlHeartbeatPolicy: controlHeartbeatPolicy
+            controlHeartbeatPolicy: controlHeartbeatPolicy,
+            localProtocolFeatures: localProtocolFeatures
         )
         sessionArbiter = arbiter
         server = HostQuicServer(arbiter: arbiter, configuration: config, remoteAddressExtractor: extractor)

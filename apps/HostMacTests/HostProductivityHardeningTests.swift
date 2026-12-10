@@ -434,11 +434,7 @@ extension HostProductivityHardeningTests {
     }
 
     func negotiateV7Hello(on client: ClientQuicTransport) async throws {
-        let hello = ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion,
-            deviceName: "iPhone",
-            supportsHEVC: true
-        )
+        let hello = ControlMessage.hello(HelloPayload(deviceName: "iPhone", supportsHEVC: true))
         try await client.sendFrame(WireFrame(channel: .control, payload: hello.encode()))
         _ = try await awaitControl(on: client, timeout: .seconds(2)) {
             if case .welcome = $0 {

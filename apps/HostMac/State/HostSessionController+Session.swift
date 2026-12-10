@@ -228,8 +228,8 @@ extension HostSessionController {
             return
         }
         switch message {
-        case let .hello(_, deviceName, supportsHEVC):
-            await handleHello(deviceName: deviceName, supportsHEVC: supportsHEVC, sessionID: sessionID, on: host)
+        case let .hello(hello):
+            await handleHello(hello, sessionID: sessionID, on: host)
         case .requestKeyframe:
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         case let .ping(timestampMs):
@@ -301,12 +301,12 @@ extension HostSessionController {
     }
 
     private func handleHello(
-        deviceName: String,
-        supportsHEVC: Bool,
+        _ hello: HelloPayload,
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
-        activePeerName = deviceName
+        activePeerName = hello.deviceName
+        let negotiated = ProtocolFeatureSet.negotiateFeatures(localProtocolFeatures, hello.features)
         let displays = await listAdvertisedDisplays(for: sessionID) ?? []
         guard isHosting, activeSessionID == sessionID else {
             return
@@ -314,7 +314,7 @@ extension HostSessionController {
         let welcomeGate = WelcomeFrameGate()
         let initialOutcome = await startInitialSurfaceForSession(
             sessionID: sessionID,
-            codec: supportsHEVC ? .hevc : .h264,
+            codec: hello.supportsHEVC ? .hevc : .h264,
             welcomeGate: welcomeGate
         )
         var preparedInputEnabled: Bool?
@@ -330,10 +330,13 @@ extension HostSessionController {
         let welcomeInputEnabled = advertisedInputPolicyEnabled
         do {
             let welcomePayload = try ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: hostDisplayName,
-                displays: displays,
-                inputEnabled: welcomeInputEnabled
+                WelcomePayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    hostName: hostDisplayName,
+                    displays: displays,
+                    inputEnabled: welcomeInputEnabled,
+                    features: localProtocolFeatures
+                )
             ).encode()
             try await host.sendFrame(WireFrame(channel: .control, payload: welcomePayload), forSession: sessionID)
             let surfacePayload = try ControlMessage.surfaceChanged(initialOutcome).encode()
@@ -347,6 +350,7 @@ extension HostSessionController {
         }
         surfaceState.lastAdvertisedInputEnabled = welcomeInputEnabled
         activeSessionWelcomeSent = true
+        activeNegotiatedFeatures = negotiated
         acquireSessionHold(for: sessionID)
         refreshFileWriteAuthorityGate()
         refreshCareAuthorityGate()
@@ -374,6 +378,7 @@ extension HostSessionController {
         activeSessionID = session.sessionID
         activeTransportKind = session.transportKind
         activeSessionWelcomeSent = false
+        activeNegotiatedFeatures = nil
         surfaceState.resetForNewSession()
         activePeerPublicKey = session.peerPublicKey
         activeShortAuthenticationString = session.shortAuthenticationString
@@ -389,6 +394,7 @@ extension HostSessionController {
         surfaceState.resetForNewSession()
         isCaptureActive = false
         activeSessionWelcomeSent = false
+        activeNegotiatedFeatures = nil
         await serializeOnInputPolicyQueue { [weak self] in
             guard let self, self.activeSessionID == sessionID else {
                 return
@@ -423,6 +429,7 @@ extension HostSessionController {
         activeSessionID = nil
         activeTransportKind = .localNetwork
         activeSessionWelcomeSent = false
+        activeNegotiatedFeatures = nil
         surfaceState.resetForNewSession()
         activePeerPublicKey = nil
         activePeerName = nil

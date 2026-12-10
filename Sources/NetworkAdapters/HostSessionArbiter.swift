@@ -216,6 +216,7 @@ public actor HostSessionArbiter {
     let handshakeTimeoutSeconds: TimeInterval
     let writeTimeoutSeconds: TimeInterval
     let controlHeartbeatPolicy: ControlHeartbeatPolicy
+    let localProtocolFeatures: ProtocolFeatureSet
 
     var listenerEpochs: [UUID: ListenerEpochState] = [:]
     var activeConnection: ActiveConnection?
@@ -284,7 +285,8 @@ public actor HostSessionArbiter {
         whoisTimeoutSeconds: TimeInterval = 3.0,
         handshakeTimeoutSeconds: TimeInterval = 5.0,
         writeTimeoutSeconds: TimeInterval = 15.0,
-        controlHeartbeatPolicy: ControlHeartbeatPolicy = .default
+        controlHeartbeatPolicy: ControlHeartbeatPolicy = .default,
+        localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
     ) {
         self.hostStaticKey = hostStaticKey
         self.peerStore = peerStore
@@ -300,6 +302,7 @@ public actor HostSessionArbiter {
         self.handshakeTimeoutSeconds = max(0.05, handshakeTimeoutSeconds)
         self.writeTimeoutSeconds = max(0.05, writeTimeoutSeconds)
         self.controlHeartbeatPolicy = controlHeartbeatPolicy
+        self.localProtocolFeatures = localProtocolFeatures
     }
 
     public var activePeerPublicKey: NoisePublicKey? {
@@ -478,5 +481,14 @@ public actor HostSessionArbiter {
         pairingOfferGeneration &+= 1
         activeManualOfferID = nil
         cancelAllApprovalTasks()
+    }
+}
+
+public extension HostSessionArbiter {
+    func negotiatedFeatures(for sessionID: UUID) -> ProtocolFeatureSet? {
+        guard let active = activeConnection, active.id == sessionID else {
+            return nil
+        }
+        return active.stateMachine.negotiatedFeatures
     }
 }

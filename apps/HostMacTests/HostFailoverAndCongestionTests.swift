@@ -163,7 +163,7 @@ struct HostFailoverAndCongestionTests {
 
         await controller.handleSessionEvent(.connected(oldSession))
         await controller.handleControlMessage(
-            .hello(protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "Old", supportsHEVC: true),
+            .hello(HelloPayload(deviceName: "Old", supportsHEVC: true)),
             sessionID: oldSession.sessionID,
             on: arbiter
         )
@@ -327,11 +327,7 @@ struct HostFailoverAndCongestionTests {
     }
 
     private func completeDualWSSHello(on client: ClientDualWebSocketTransport, deviceName: String) async throws {
-        let payload = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion,
-            deviceName: deviceName,
-            supportsHEVC: true
-        ).encode()
+        let payload = try ControlMessage.hello(HelloPayload(deviceName: deviceName, supportsHEVC: true)).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: payload))
         let reply = try await client.receiveFrame()
         guard case .welcome = try ControlMessage.decode(reply.payload) else {

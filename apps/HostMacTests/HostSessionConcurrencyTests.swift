@@ -402,9 +402,7 @@ struct HostWelcomeGateTests {
         let sessionID = try #require(controller.activeSessionID)
 
         let helloPayload = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion,
-            deviceName: "ManyDisplay iPhone",
-            supportsHEVC: true
+            HelloPayload(deviceName: "ManyDisplay iPhone", supportsHEVC: true)
         ).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
         try await waitUntilMain { controller.lastErrorMessage != nil || controller.activeSessionWelcomeSent }

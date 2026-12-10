@@ -132,9 +132,14 @@ extension WorkspaceStore {
             return false
         }
 
-        var nextMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
+        var nextMachine = SessionStateMachine(
+            role: .client,
+            requiresNegotiation: true,
+            localFeatures: localProtocolFeatures
+        )
         try nextMachine.completeHandshake(peerID: draft.record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
+        negotiatedProtocolFeatures = nil
         resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
         resetDispatchedInputTracking()
         activeTransportRoute = draft.route
@@ -148,9 +153,12 @@ extension WorkspaceStore {
 
         await sendControlMessage(
             .hello(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                deviceName: clientDeviceName,
-                supportsHEVC: true
+                HelloPayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    deviceName: clientDeviceName,
+                    supportsHEVC: true,
+                    features: localProtocolFeatures
+                )
             )
         )
         guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
@@ -195,6 +203,7 @@ extension WorkspaceStore {
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
         activeHostAccessLevel = .fullControl
+        negotiatedProtocolFeatures = nil
         connectionState = .disconnected
         if case let .needsPersonal(denial) = draftAccess {
             throw ClientPairingError.routeNeedsPersonal(denial)
@@ -292,6 +301,7 @@ extension WorkspaceStore {
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
         activeHostAccessLevel = .fullControl
+        negotiatedProtocolFeatures = nil
     }
 
     private func resetLocalInputStateForSessionEnd() {
@@ -387,13 +397,20 @@ extension WorkspaceStore {
         peerID: String,
         welcome: FailoverWelcomePayload
     ) throws(ProtocolError) -> SessionStateMachine {
-        var nextMachine = SessionStateMachine(role: .client, requiresNegotiation: false)
+        var nextMachine = SessionStateMachine(
+            role: .client,
+            requiresNegotiation: false,
+            localFeatures: localProtocolFeatures
+        )
         try nextMachine.completeHandshake(peerID: peerID, inputEnabled: welcome.inputEnabled)
         let payload = try ControlMessage.welcome(
-            protocolVersion: ControlMessage.currentProtocolVersion,
-            hostName: welcome.hostName,
-            displays: welcome.displays,
-            inputEnabled: welcome.inputEnabled
+            WelcomePayload(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                hostName: welcome.hostName,
+                displays: welcome.displays,
+                inputEnabled: welcome.inputEnabled,
+                features: welcome.features
+            )
         ).encode()
         _ = try nextMachine.handleIncomingFrame(WireFrame(channel: .control, payload: payload))
         return nextMachine

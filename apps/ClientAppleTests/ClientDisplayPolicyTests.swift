@@ -194,10 +194,7 @@ private func makeSessionTransport(
         WireFrame(
             channel: .control,
             payload: ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: hostName,
-                displays: [display],
-                inputEnabled: true
+                WelcomePayload(hostName: hostName, displays: [display], inputEnabled: true)
             ).encode()
         )
     ] + TestVideoEncoderHelper.makeInitialSurfaceFrames(display: display, surfaceRevision: 1)

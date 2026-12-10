@@ -74,14 +74,16 @@ struct SessionStateMachineTests {
 
     @Test(
         "Unsupported protocol version is rejected on hello and welcome [control:vd-proto-version]",
-        arguments: [UInt16(1), 2, 3, 4, 5, 6, 7, 8, 9, 99]
+        arguments: [UInt16(1), 2, 3, 4, 5, 6, 7, 8, 9, 10, 99]
     )
     func unsupportedProtocolVersionRejected(version: UInt16) throws {
         var hostMachine = SessionStateMachine(role: .host)
         try hostMachine.completeHandshake(peerID: "iphone-1", inputEnabled: true)
         let hello = try WireFrame(
             channel: .control,
-            payload: ControlMessage.hello(protocolVersion: version, deviceName: "Other", supportsHEVC: true).encode()
+            payload: ControlMessage.hello(
+                HelloPayload(protocolVersion: version, deviceName: "Other", supportsHEVC: true)
+            ).encode()
         )
         #expect(throws: ProtocolError.unsupportedProtocolVersion(version)) {
             _ = try hostMachine.handleIncomingFrame(hello)
@@ -92,10 +94,12 @@ struct SessionStateMachineTests {
         let welcome = try WireFrame(
             channel: .control,
             payload: ControlMessage.welcome(
-                protocolVersion: version,
-                hostName: "Other Mac",
-                displays: [],
-                inputEnabled: true
+                WelcomePayload(
+                    protocolVersion: version,
+                    hostName: "Other Mac",
+                    displays: [],
+                    inputEnabled: true
+                )
             ).encode()
         )
         #expect(throws: ProtocolError.unsupportedProtocolVersion(version)) {
@@ -129,9 +133,11 @@ struct SessionStateMachineTests {
         let validHello = try WireFrame(
             channel: .control,
             payload: ControlMessage.hello(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                deviceName: "iPhone",
-                supportsHEVC: true
+                HelloPayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    deviceName: "iPhone",
+                    supportsHEVC: true
+                )
             ).encode()
         )
         _ = try hostMachine.handleIncomingFrame(validHello)
@@ -156,9 +162,11 @@ struct SessionStateMachineTests {
         let hello = try WireFrame(
             channel: .control,
             payload: ControlMessage.hello(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                deviceName: "iPhone",
-                supportsHEVC: true
+                HelloPayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    deviceName: "iPhone",
+                    supportsHEVC: true
+                )
             ).encode()
         )
 
@@ -175,10 +183,12 @@ struct SessionStateMachineTests {
         let welcome = try WireFrame(
             channel: .control,
             payload: ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "Studio Mac",
-                displays: [],
-                inputEnabled: true
+                WelcomePayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    hostName: "Studio Mac",
+                    displays: [],
+                    inputEnabled: true
+                )
             ).encode()
         )
         _ = try clientMachine.handleIncomingFrame(welcome)

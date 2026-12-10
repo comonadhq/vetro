@@ -235,9 +235,12 @@ extension ClientRouteDialer {
     private func encodeHelloFrame() throws(NetworkAdapterError) -> WireFrame {
         do {
             let payload = try ControlMessage.hello(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                deviceName: clientDeviceName,
-                supportsHEVC: true
+                HelloPayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    deviceName: clientDeviceName,
+                    supportsHEVC: true,
+                    features: localProtocolFeatures
+                )
             ).encode()
             return try WireFrame(channel: .control, payload: payload)
         } catch {
@@ -267,12 +270,17 @@ extension ClientRouteDialer {
                 return .failed("Protocol error: \(error)")
             }
             switch message {
-            case let .welcome(version, hostName, displays, inputEnabled):
-                guard version == ControlMessage.currentProtocolVersion else {
-                    return .incompatibleProtocolVersion(version)
+            case let .welcome(welcome):
+                guard welcome.protocolVersion == ControlMessage.currentProtocolVersion else {
+                    return .incompatibleProtocolVersion(welcome.protocolVersion)
                 }
                 return .welcome(
-                    FailoverWelcomePayload(hostName: hostName, displays: displays, inputEnabled: inputEnabled),
+                    FailoverWelcomePayload(
+                        hostName: welcome.hostName,
+                        displays: welcome.displays,
+                        inputEnabled: welcome.inputEnabled,
+                        features: welcome.features
+                    ),
                     framesBeforeWelcome: framesBeforeWelcome
                 )
             case let .revokeSession(reason):

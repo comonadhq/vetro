@@ -6,7 +6,7 @@ import Testing
 struct CareControlCodecTests {
     @Test("Protocol v10 tags 33 to 39 round-trip and reject malformed or over-cap payloads [control:wire-b14-s2-v10]")
     func careControlMessagesRoundTripAndEnforceBounds() throws {
-        #expect(ControlMessage.currentProtocolVersion == 10)
+        #expect(ControlMessage.currentProtocolVersion >= 10)
         let cases = try Self.makeRoundTripCases(requestID: UUID(), previewID: UUID())
 
         for (expectedTag, message) in cases {
@@ -26,19 +26,14 @@ struct CareControlCodecTests {
             }
         }
 
-        let helloV9 = try ControlMessage.hello(protocolVersion: 9, deviceName: "iPhone", supportsHEVC: true).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(9)) {
-            _ = try ControlMessage.decode(helloV9)
-        }
-        let welcomeV9 = try ControlMessage.welcome(
-            protocolVersion: 9,
-            hostName: "Mac",
-            displays: [],
-            inputEnabled: true
+        let helloV9 = try ControlMessage.hello(
+            HelloPayload(protocolVersion: 9, deviceName: "iPhone", supportsHEVC: true)
         ).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(9)) {
-            _ = try ControlMessage.decode(welcomeV9)
-        }
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(9)) { _ = try ControlMessage.decode(helloV9) }
+        let welcomeV9 = try ControlMessage.welcome(
+            WelcomePayload(protocolVersion: 9, hostName: "Mac", displays: [], inputEnabled: true)
+        ).encode()
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(9)) { _ = try ControlMessage.decode(welcomeV9) }
     }
 
     private static func makeRoundTripCases(requestID: UUID, previewID: UUID) throws -> [(UInt8, ControlMessage)] {
@@ -239,11 +234,7 @@ struct CareControlCodecTests {
         }
         let hello = try WireFrame(
             channel: .control,
-            payload: ControlMessage.hello(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                deviceName: "iPhone",
-                supportsHEVC: true
-            ).encode()
+            payload: ControlMessage.hello(HelloPayload(deviceName: "iPhone", supportsHEVC: true)).encode()
         )
         _ = try host.handleIncomingFrame(hello)
         for msg in clientOnly {
@@ -281,10 +272,7 @@ struct CareControlCodecTests {
         let welcome = try WireFrame(
             channel: .control,
             payload: ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "Mac",
-                displays: [],
-                inputEnabled: true
+                WelcomePayload(hostName: "Mac", displays: [], inputEnabled: true)
             ).encode()
         )
         _ = try client.handleIncomingFrame(welcome)

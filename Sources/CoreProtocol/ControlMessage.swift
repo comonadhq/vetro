@@ -17,15 +17,15 @@ public struct DisplayDescriptor: Equatable, Sendable {
 }
 
 public enum ControlMessage: Equatable, Sendable {
-    public static let currentProtocolVersion: UInt16 = 10
+    public static let currentProtocolVersion: UInt16 = 11
     public static let maxDisplays = 16
     public static let maxWindows = 64
     public static let maxNameBytes = 128
     public static let maxClipboardBytes = 32 * 1024
     public static let maxSignInURLBytes = 2048
 
-    case hello(protocolVersion: UInt16, deviceName: String, supportsHEVC: Bool)
-    case welcome(protocolVersion: UInt16, hostName: String, displays: [DisplayDescriptor], inputEnabled: Bool)
+    case hello(HelloPayload)
+    case welcome(WelcomePayload)
     case selectDisplay(requestID: UUID, displayID: UInt32)
     case focusWindow(requestID: UUID, identity: WindowIdentity?)
     case setInputEnabled(Bool)

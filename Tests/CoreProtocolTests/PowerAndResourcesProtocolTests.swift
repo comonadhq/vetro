@@ -57,19 +57,16 @@ struct PowerAndResourcesProtocolTests {
             }
         }
 
-        let helloV8 = try ControlMessage.hello(protocolVersion: 8, deviceName: "iPhone", supportsHEVC: true).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(8)) {
-            _ = try ControlMessage.decode(helloV8)
-        }
-        let welcomeV8 = try ControlMessage.welcome(
+        let helloV8 = try ControlMessage.hello(HelloPayload(
             protocolVersion: 8,
-            hostName: "Mac",
-            displays: [],
-            inputEnabled: true
+            deviceName: "iPhone",
+            supportsHEVC: true
+        )).encode()
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(8)) { _ = try ControlMessage.decode(helloV8) }
+        let welcomeV8 = try ControlMessage.welcome(
+            WelcomePayload(protocolVersion: 8, hostName: "Mac", displays: [], inputEnabled: true)
         ).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(8)) {
-            _ = try ControlMessage.decode(welcomeV8)
-        }
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(8)) { _ = try ControlMessage.decode(welcomeV8) }
     }
 
     @Test("Typed revokeSession codes round-trip with 0 free text [control:revoke-reason-codes]")
@@ -177,9 +174,11 @@ struct PowerAndResourcesProtocolTests {
         let hello = try WireFrame(
             channel: .control,
             payload: ControlMessage.hello(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                deviceName: "iPhone",
-                supportsHEVC: true
+                HelloPayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    deviceName: "iPhone",
+                    supportsHEVC: true
+                )
             ).encode()
         )
         _ = try host.handleIncomingFrame(hello)
@@ -220,10 +219,12 @@ struct PowerAndResourcesProtocolTests {
         let welcome = try WireFrame(
             channel: .control,
             payload: ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "Mac",
-                displays: [],
-                inputEnabled: true
+                WelcomePayload(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    hostName: "Mac",
+                    displays: [],
+                    inputEnabled: true
+                )
             ).encode()
         )
         _ = try client.handleIncomingFrame(welcome)
