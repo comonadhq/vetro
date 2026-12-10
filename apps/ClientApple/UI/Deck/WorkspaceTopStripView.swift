@@ -64,6 +64,34 @@ struct WorkspaceDisconnectButton: View {
     }
 }
 
+struct WorkspaceFullScreenTrackpadButton: View {
+    let store: WorkspaceStore
+    let size: CGFloat
+
+    var body: some View {
+        let isOn = store.isFullScreenTrackpadMode
+        Button {
+            store.toggleFullScreenTrackpadMode()
+        } label: {
+            Image(systemName: isOn ? "rectangle.and.hand.point.up.left.fill" : "rectangle.and.hand.point.up.left")
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(isOn ? Color.white : palette.textBarGlyph.color)
+                .frame(width: size, height: size)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(
+            .regular.tint(isOn ? KitTint.blue.color : palette.barButton.color).interactive(),
+            in: .circle
+        )
+        .accessibilityLabel("Trackpad Mode")
+        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityHint("Uses relative trackpad gestures across the full screen instead of direct touch")
+        .accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .accessibilityIdentifier("workspace.fullScreenTrackpadButton")
+    }
+}
+
 struct WorkspaceMacMenuButton: View {
     let store: WorkspaceStore
     let buttonSize: CGFloat

@@ -94,6 +94,7 @@ extension WorkspaceRootView {
         ZStack(alignment: .topLeading) {
             WorkspaceVideoRegionView(
                 store: store,
+                isFullScreen: layout.pose == .fullScreen,
                 cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius
             )
             .contentShape(Rectangle())
@@ -174,6 +175,7 @@ extension WorkspaceRootView {
             .layoutPriority(-1)
             Spacer(minLength: 0)
             HStack(spacing: 8) {
+                WorkspaceFullScreenTrackpadButton(store: store, size: 36)
                 showDeckButton(showsKeyboardAction: showsKeyboardAction)
                 TailnetActionScope(
                     store: store,
@@ -254,12 +256,16 @@ extension WorkspaceRootView {
 
 private struct WorkspaceVideoRegionView: View {
     let store: WorkspaceStore
+    let isFullScreen: Bool
     let cornerRadius: CGFloat
 
     var body: some View {
         VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
             .overlay {
-                IndirectPointerCaptureView(store: store)
+                IndirectPointerCaptureView(
+                    store: store,
+                    isRelativeTrackpadModeActive: isFullScreen && store.isFullScreenTrackpadMode
+                )
             }
             .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
     }

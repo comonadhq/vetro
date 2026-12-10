@@ -4,13 +4,18 @@ import UIKit
 
 struct IndirectPointerCaptureView: UIViewRepresentable {
     let store: WorkspaceStore
+    var isRelativeTrackpadModeActive = false
 
     func makeUIView(context _: Context) -> IndirectPointerCaptureUIView {
-        IndirectPointerCaptureUIView(store: store)
+        IndirectPointerCaptureUIView(
+            store: store,
+            isRelativeTrackpadModeActive: isRelativeTrackpadModeActive
+        )
     }
 
     func updateUIView(_ uiView: IndirectPointerCaptureUIView, context _: Context) {
         uiView.store = store
+        uiView.isRelativeTrackpadModeActive = isRelativeTrackpadModeActive
     }
 }
 
@@ -27,19 +32,32 @@ enum PinchZoomPhase: Equatable, Sendable {
 @MainActor
 final class IndirectPointerCaptureUIView: UIView {
     var store: WorkspaceStore
+    var isRelativeTrackpadModeActive: Bool {
+        didSet {
+            if oldValue != isRelativeTrackpadModeActive {
+                cancelActiveDirectTouchesForModeSwitch(wasRelativeTrackpad: oldValue)
+            }
+        }
+    }
+
     private(set) var pinchPhase: PinchZoomPhase = .idle
-    private var directTouchIdentifiers: [ObjectIdentifier: Int] = [:]
-    private var suppressedDirectTouches: Set<ObjectIdentifier> = []
-    private var nextDirectTouchID = 1
-    private var activeDirectTouchSurfaceRevision: UInt64?
-    private var activeDragSurfaceRevision: UInt64?
+    var directTouchIdentifiers: [ObjectIdentifier: Int] = [:]
+    var suppressedDirectTouches: Set<ObjectIdentifier> = []
+    var nextDirectTouchID = 1
+    var activeDirectTouchSurfaceRevision: UInt64?
+    var activeDragSurfaceRevision: UInt64?
+    var isDragPriorityTouchSequence = false
+    var relativeHoldTimer: Timer?
+    let relativeHoldFeedback = UIImpactFeedbackGenerator(style: .medium)
+    let relativeReleaseFeedback = UIImpactFeedbackGenerator(style: .light)
     private(set) lazy var pinchGestureRecognizer = UIPinchGestureRecognizer(
         target: self,
         action: #selector(handleScreenPinch(_:))
     )
 
-    init(store: WorkspaceStore) {
+    init(store: WorkspaceStore, isRelativeTrackpadModeActive: Bool = false) {
         self.store = store
+        self.isRelativeTrackpadModeActive = isRelativeTrackpadModeActive
         super.init(frame: .zero)
         isMultipleTouchEnabled = true
         clipsToBounds = true
@@ -63,7 +81,12 @@ final class IndirectPointerCaptureUIView: UIView {
             )
             store.enqueueIndirectPointerBegan(location: location, in: size, buttons: buttons)
         }
-        handleDirectTouchesBegan(directTouches, timestamp: event?.timestamp ?? CACurrentMediaTime())
+        let timestamp = event?.timestamp ?? CACurrentMediaTime()
+        if isRelativeTrackpadModeActive {
+            handleRelativeTrackpadTouchesBegan(directTouches, timestamp: timestamp)
+        } else {
+            handleDirectTouchesBegan(directTouches, timestamp: timestamp)
+        }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -77,7 +100,12 @@ final class IndirectPointerCaptureUIView: UIView {
                 : PhysicalPointerClassifier.buttons(fromRawMask: rawMask, defaultToPrimary: false)
             store.enqueueIndirectPointerMoved(location: location, in: size, activeButtons: activeButtons)
         }
-        handleDirectTouchesMoved(directTouches, timestamp: event?.timestamp ?? CACurrentMediaTime())
+        let timestamp = event?.timestamp ?? CACurrentMediaTime()
+        if isRelativeTrackpadModeActive {
+            handleRelativeTrackpadTouchesMoved(directTouches, timestamp: timestamp)
+        } else {
+            handleDirectTouchesMoved(directTouches, timestamp: timestamp)
+        }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -99,7 +127,12 @@ final class IndirectPointerCaptureUIView: UIView {
                 : []
             store.enqueueIndirectPointerEnded(location: location, in: size, remainingButtons: remaining)
         }
-        handleDirectTouchesEnded(directTouches, timestamp: event?.timestamp ?? CACurrentMediaTime())
+        let timestamp = event?.timestamp ?? CACurrentMediaTime()
+        if isRelativeTrackpadModeActive {
+            handleRelativeTrackpadTouchesEnded(directTouches, timestamp: timestamp)
+        } else {
+            handleDirectTouchesEnded(directTouches, timestamp: timestamp)
+        }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -108,7 +141,27 @@ final class IndirectPointerCaptureUIView: UIView {
         if !indirectTouches.isEmpty {
             store.enqueueCancelIndirectPointerButtons()
         }
-        handleDirectTouchesCancelled(directTouches)
+        if isRelativeTrackpadModeActive {
+            handleRelativeTrackpadTouchesCancelled(directTouches)
+        } else {
+            handleDirectTouchesCancelled(directTouches)
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            invalidateRelativeHoldTimer()
+        }
+    }
+
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer === pinchGestureRecognizer,
+           isRelativeTrackpadModeActive,
+           hasRelativeDragPinchPriority {
+            return false
+        }
+        return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }
 
     private func installSurfaceGestures() {
@@ -119,6 +172,7 @@ final class IndirectPointerCaptureUIView: UIView {
         scrollPan.allowedTouchTypes = []
         addGestureRecognizer(scrollPan)
         pinchGestureRecognizer.cancelsTouchesInView = false
+        pinchGestureRecognizer.delegate = self
         addGestureRecognizer(pinchGestureRecognizer)
     }
 
@@ -187,11 +241,20 @@ final class IndirectPointerCaptureUIView: UIView {
     }
 
     private func beginPinch(at location: CGPoint, touchCount: Int, canZoom: Bool) {
+        if isRelativeTrackpadModeActive, hasRelativeDragPinchPriority {
+            isDragPriorityTouchSequence = true
+            pinchPhase = .idle
+            return
+        }
         guard canZoom, bounds.width > 0, bounds.height > 0 else {
             pinchPhase = .idle
             return
         }
-        suppressAndCancelDirectPictureTouches()
+        if isRelativeTrackpadModeActive {
+            suppressAndCancelRelativeTrackpadTouches(emitScrollCancel: true)
+        } else {
+            suppressAndCancelDirectPictureTouches()
+        }
         let anchorHostPoint = store.cursorState.normalizedPoint(
             for: location,
             in: bounds.size,
@@ -258,6 +321,8 @@ final class IndirectPointerCaptureUIView: UIView {
         return (normalized, CGSize(width: 1, height: 1))
     }
 }
+
+extension IndirectPointerCaptureUIView: UIGestureRecognizerDelegate {}
 
 private extension IndirectPointerCaptureUIView {
     func handleDirectTouchesBegan(_ directTouches: [UITouch], timestamp: TimeInterval) {
@@ -381,38 +446,6 @@ private extension IndirectPointerCaptureUIView {
         store.dispatchCancelledTouchOutput(output, scrollSource: .directPicture)
     }
 
-    func suppressAndCancelDirectPictureTouches(emitScrollCancel: Bool = true) {
-        store.cancelScrollMomentum(emitEndedIfDispatched: true)
-        for key in directTouchIdentifiers.keys {
-            suppressedDirectTouches.insert(key)
-        }
-        directTouchIdentifiers.removeAll()
-        activeDirectTouchSurfaceRevision = nil
-        activeDragSurfaceRevision = nil
-        let output = store.pictureTouchEngine.cancelActiveTouches(
-            cursor: &store.cursorState,
-            emitScrollCancel: emitScrollCancel
-        )
-        store.dispatchCancelledTouchOutput(output, scrollSource: .directPicture)
-    }
-
-    func suppressDirectTouches(_ touches: [UITouch]) {
-        for touch in touches {
-            suppressedDirectTouches.insert(ObjectIdentifier(touch))
-        }
-    }
-
-    func extractUnsuppressedDirectTouches(from touches: [UITouch]) -> [UITouch] {
-        var unsuppressed: [UITouch] = []
-        for touch in touches {
-            let key = ObjectIdentifier(touch)
-            if suppressedDirectTouches.remove(key) == nil, directTouchIdentifiers[key] != nil {
-                unsuppressed.append(touch)
-            }
-        }
-        return unsuppressed
-    }
-
     func dispatchDirectTouchEndOutput(
         _ output: TrackpadGestureOutput,
         wasDragging: Bool,
@@ -459,29 +492,5 @@ private extension IndirectPointerCaptureUIView {
             }
         }
         return (direct, indirect)
-    }
-
-    func makeDirectSamples(from touches: [UITouch]) -> [TrackpadTouchSample] {
-        touches.map { touch in
-            let key = ObjectIdentifier(touch)
-            let identifier: Int
-            if let existing = directTouchIdentifiers[key] {
-                identifier = existing
-            } else {
-                identifier = nextDirectTouchID
-                nextDirectTouchID += 1
-                directTouchIdentifiers[key] = identifier
-            }
-            return TrackpadTouchSample(id: identifier, location: touch.location(in: self))
-        }
-    }
-
-    func removeDirectIdentifiers(for touches: [UITouch]) {
-        for touch in touches {
-            directTouchIdentifiers.removeValue(forKey: ObjectIdentifier(touch))
-        }
-        if directTouchIdentifiers.isEmpty {
-            activeDirectTouchSurfaceRevision = nil
-        }
     }
 }

@@ -1,0 +1,315 @@
+import CoreProtocol
+import UIKit
+
+extension IndirectPointerCaptureUIView {
+    func suppressAndCancelDirectPictureTouches(emitScrollCancel: Bool = true) {
+        store.cancelScrollMomentum(emitEndedIfDispatched: true)
+        for key in directTouchIdentifiers.keys {
+            suppressedDirectTouches.insert(key)
+        }
+        directTouchIdentifiers.removeAll()
+        activeDirectTouchSurfaceRevision = nil
+        activeDragSurfaceRevision = nil
+        let output = store.pictureTouchEngine.cancelActiveTouches(
+            cursor: &store.cursorState,
+            emitScrollCancel: emitScrollCancel
+        )
+        store.dispatchCancelledTouchOutput(output, scrollSource: .directPicture)
+    }
+
+    func suppressDirectTouches(_ touches: [UITouch]) {
+        for touch in touches {
+            suppressedDirectTouches.insert(ObjectIdentifier(touch))
+        }
+    }
+
+    func extractUnsuppressedDirectTouches(from touches: [UITouch]) -> [UITouch] {
+        var unsuppressed: [UITouch] = []
+        for touch in touches {
+            let key = ObjectIdentifier(touch)
+            if suppressedDirectTouches.remove(key) == nil, directTouchIdentifiers[key] != nil {
+                unsuppressed.append(touch)
+            }
+        }
+        return unsuppressed
+    }
+
+    func makeDirectSamples(from touches: [UITouch]) -> [TrackpadTouchSample] {
+        touches.map { touch in
+            let key = ObjectIdentifier(touch)
+            let identifier: Int
+            if let existing = directTouchIdentifiers[key] {
+                identifier = existing
+            } else {
+                identifier = nextDirectTouchID
+                nextDirectTouchID += 1
+                directTouchIdentifiers[key] = identifier
+            }
+            return TrackpadTouchSample(id: identifier, location: touch.location(in: self))
+        }
+    }
+
+    func removeDirectIdentifiers(for touches: [UITouch]) {
+        for touch in touches {
+            directTouchIdentifiers.removeValue(forKey: ObjectIdentifier(touch))
+        }
+        if directTouchIdentifiers.isEmpty {
+            isDragPriorityTouchSequence = false
+            activeDirectTouchSurfaceRevision = nil
+        }
+    }
+
+    var hasRelativeDragPinchPriority: Bool {
+        isDragPriorityTouchSequence || store.trackpadEngine.isHoldCueArmed || store.trackpadEngine.isDragging
+    }
+
+    func evaluateRelativeHoldTimer(at timestamp: TimeInterval) {
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        let surfaceMatches = activeDirectTouchSurfaceRevision != nil
+            && activeDirectTouchSurfaceRevision == currentOutcomeRevision
+        guard isRelativeTrackpadModeActive,
+              pinchPhase == .idle,
+              store.isWorkspaceFocused,
+              store.isEffectiveInputEnabled,
+              surfaceMatches
+        else {
+            return
+        }
+        let output = store.trackpadEngine.evaluateHoldTimer(at: timestamp, cursor: &store.cursorState)
+        syncRelativeDragPinchPriority()
+        dispatchRelativeTrackpadOutput(output)
+    }
+
+    func cancelActiveDirectTouchesForModeSwitch(wasRelativeTrackpad: Bool) {
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        let surfaceMatches = activeDirectTouchSurfaceRevision != nil
+            && activeDirectTouchSurfaceRevision == currentOutcomeRevision
+        if wasRelativeTrackpad {
+            suppressAndCancelRelativeTrackpadTouches(emitScrollCancel: surfaceMatches)
+        } else {
+            suppressAndCancelDirectPictureTouches(emitScrollCancel: surfaceMatches)
+        }
+    }
+
+    func handleRelativeTrackpadTouchesBegan(_ directTouches: [UITouch], timestamp: TimeInterval) {
+        guard !directTouches.isEmpty else {
+            return
+        }
+        store.cancelScrollMomentum(emitEndedIfDispatched: true)
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        if directTouchIdentifiers.isEmpty {
+            guard pinchPhase == .idle,
+                  store.isWorkspaceFocused,
+                  store.isEffectiveInputEnabled,
+                  let readyRevision = store.readyInputSurfaceRevision
+            else {
+                suppressDirectTouches(directTouches)
+                return
+            }
+            activeDirectTouchSurfaceRevision = readyRevision
+        } else if pinchPhase != .idle
+            || !store.isWorkspaceFocused
+            || !store.isEffectiveInputEnabled
+            || activeDirectTouchSurfaceRevision == nil
+            || activeDirectTouchSurfaceRevision != currentOutcomeRevision {
+            suppressDirectTouches(directTouches)
+            suppressAndCancelRelativeTrackpadTouches(emitScrollCancel: false)
+            return
+        }
+        let samples = makeDirectSamples(from: directTouches)
+        let output = store.trackpadEngine.touchesBegan(
+            samples,
+            at: timestamp,
+            surfaceSize: bounds.size,
+            cursor: &store.cursorState
+        )
+        syncRelativeDragPinchPriority()
+        scheduleRelativeHoldTimerIfNeeded()
+        dispatchRelativeTrackpadOutput(output)
+    }
+
+    func handleRelativeTrackpadTouchesMoved(_ directTouches: [UITouch], timestamp: TimeInterval) {
+        let activeDirect = directTouches.filter { !suppressedDirectTouches.contains(ObjectIdentifier($0)) }
+        guard !activeDirect.isEmpty else {
+            return
+        }
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        let surfaceMatches = activeDirectTouchSurfaceRevision != nil
+            && activeDirectTouchSurfaceRevision == currentOutcomeRevision
+        guard pinchPhase == .idle,
+              store.isWorkspaceFocused,
+              store.isEffectiveInputEnabled,
+              surfaceMatches
+        else {
+            suppressDirectTouches(activeDirect)
+            suppressAndCancelRelativeTrackpadTouches(emitScrollCancel: surfaceMatches)
+            return
+        }
+        let wasDragging = store.trackpadEngine.isDragging
+        let samples = makeDirectSamples(from: activeDirect)
+        let output = store.trackpadEngine.touchesMoved(
+            samples,
+            at: timestamp,
+            surfaceSize: bounds.size,
+            cursor: &store.cursorState
+        )
+        if !wasDragging, store.trackpadEngine.isDragging {
+            activeDragSurfaceRevision = activeDirectTouchSurfaceRevision ?? store.readyInputSurfaceRevision
+        }
+        syncRelativeDragPinchPriority()
+        dispatchRelativeTrackpadOutput(output)
+    }
+
+    func handleRelativeTrackpadTouchesEnded(_ directTouches: [UITouch], timestamp: TimeInterval) {
+        guard !directTouches.isEmpty else {
+            return
+        }
+        let sequenceRevision = activeDirectTouchSurfaceRevision
+        let unsuppressed = extractUnsuppressedDirectTouches(from: directTouches)
+        let samples = makeDirectSamples(from: unsuppressed)
+        removeDirectIdentifiers(for: directTouches)
+        cancelRelativeHoldTimerIfIdle()
+        guard !samples.isEmpty else {
+            return
+        }
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        guard let sequenceRevision, sequenceRevision == currentOutcomeRevision else {
+            suppressAndCancelRelativeTrackpadTouches(emitScrollCancel: false)
+            return
+        }
+        let wasDragging = store.trackpadEngine.isDragging
+        let dragRevision = activeDragSurfaceRevision
+        let output = store.trackpadEngine.touchesEnded(
+            samples,
+            at: timestamp,
+            surfaceSize: bounds.size,
+            cursor: &store.cursorState
+        )
+        if !store.trackpadEngine.isDragging {
+            activeDragSurfaceRevision = nil
+        }
+        dispatchRelativeTrackpadEndOutput(output, wasDragging: wasDragging, dragRevision: dragRevision)
+    }
+
+    func handleRelativeTrackpadTouchesCancelled(_ directTouches: [UITouch]) {
+        guard !directTouches.isEmpty else {
+            return
+        }
+        let sequenceRevision = activeDirectTouchSurfaceRevision
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        let surfaceMatches = sequenceRevision != nil && sequenceRevision == currentOutcomeRevision
+        for touch in directTouches {
+            suppressedDirectTouches.remove(ObjectIdentifier(touch))
+        }
+        removeDirectIdentifiers(for: directTouches)
+        activeDragSurfaceRevision = nil
+        invalidateRelativeHoldTimer()
+        let output = store.trackpadEngine.cancelActiveTouches(
+            cursor: &store.cursorState,
+            emitScrollCancel: surfaceMatches
+        )
+        triggerRelativeHaptic(output.haptic)
+        store.dispatchCancelledTouchOutput(output, scrollSource: .trackpad)
+    }
+
+    func suppressAndCancelRelativeTrackpadTouches(emitScrollCancel: Bool) {
+        store.cancelScrollMomentum(emitEndedIfDispatched: true)
+        for key in directTouchIdentifiers.keys {
+            suppressedDirectTouches.insert(key)
+        }
+        directTouchIdentifiers.removeAll()
+        isDragPriorityTouchSequence = false
+        activeDirectTouchSurfaceRevision = nil
+        activeDragSurfaceRevision = nil
+        invalidateRelativeHoldTimer()
+        let output = store.trackpadEngine.cancelActiveTouches(
+            cursor: &store.cursorState,
+            emitScrollCancel: emitScrollCancel
+        )
+        triggerRelativeHaptic(output.haptic)
+        store.dispatchCancelledTouchOutput(output, scrollSource: .trackpad)
+    }
+
+    func invalidateRelativeHoldTimer() {
+        relativeHoldTimer?.invalidate()
+        relativeHoldTimer = nil
+    }
+}
+
+private extension IndirectPointerCaptureUIView {
+    func syncRelativeDragPinchPriority() {
+        if store.trackpadEngine.isHoldCueArmed || store.trackpadEngine.isDragging {
+            isDragPriorityTouchSequence = true
+        }
+    }
+
+    func scheduleRelativeHoldTimerIfNeeded() {
+        invalidateRelativeHoldTimer()
+        guard directTouchIdentifiers.count == 1 else {
+            return
+        }
+        relativeHoldFeedback.prepare()
+        relativeHoldTimer = Timer.scheduledTimer(
+            withTimeInterval: TrackpadGestureEngine.holdCueDurationSeconds,
+            repeats: false
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.evaluateRelativeHoldTimer(at: CACurrentMediaTime())
+            }
+        }
+    }
+
+    func cancelRelativeHoldTimerIfIdle() {
+        if directTouchIdentifiers.isEmpty {
+            invalidateRelativeHoldTimer()
+        }
+    }
+
+    func triggerRelativeHaptic(_ haptic: TrackpadHapticCue?) {
+        guard let haptic else {
+            return
+        }
+        switch haptic {
+        case .dragCueArmed:
+            relativeHoldFeedback.impactOccurred()
+        case .dragEnded:
+            relativeReleaseFeedback.impactOccurred()
+        }
+    }
+
+    func dispatchRelativeTrackpadOutput(_ output: TrackpadGestureOutput) {
+        triggerRelativeHaptic(output.haptic)
+        guard !output.events.isEmpty || output.momentumCoast != nil else {
+            return
+        }
+        store.enqueueTrackpadOutput(output, scrollSource: .trackpad)
+    }
+
+    func dispatchRelativeTrackpadEndOutput(
+        _ output: TrackpadGestureOutput,
+        wasDragging: Bool,
+        dragRevision: UInt64?
+    ) {
+        triggerRelativeHaptic(output.haptic)
+        guard wasDragging else {
+            store.enqueueTrackpadOutput(output, scrollSource: .trackpad)
+            return
+        }
+        var ordinaryEvents: [InputEvent] = []
+        var releaseEvents: [InputEvent] = []
+        for event in output.events {
+            if case .pointerButton(_, isDown: false, _, _) = event {
+                releaseEvents.append(event)
+            } else {
+                ordinaryEvents.append(event)
+            }
+        }
+        if !ordinaryEvents.isEmpty {
+            store.enqueueTrackpadOutput(
+                TrackpadGestureOutput(events: ordinaryEvents, haptic: nil),
+                scrollSource: .trackpad
+            )
+        }
+        store.enqueueButtonReleases(releaseEvents, preferredSurfaceRevision: dragRevision)
+    }
+}

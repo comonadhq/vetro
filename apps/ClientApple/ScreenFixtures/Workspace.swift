@@ -9,6 +9,7 @@
         case mediaKeys
         case functionKeys
         case fullScreen
+        case fullScreenTrackpad
         case tabletop
         case surfaceNotice
 
@@ -18,7 +19,7 @@
 
         fileprivate var inputMode: WorkspaceInputSurfaceMode {
             switch self {
-            case .trackpad, .surfaceNotice: .trackpad
+            case .trackpad, .surfaceNotice, .fullScreenTrackpad: .trackpad
             case .keyboard, .mediaKeys, .functionKeys, .fullScreen, .tabletop: .macKeyboard
             }
         }
@@ -27,7 +28,7 @@
             switch self {
             case .mediaKeys: .mediaControls
             case .functionKeys: .functionKeys
-            case .trackpad, .keyboard, .fullScreen, .tabletop, .surfaceNotice: .systemActions
+            case .trackpad, .keyboard, .fullScreen, .fullScreenTrackpad, .tabletop, .surfaceNotice: .systemActions
             }
         }
     }
@@ -46,7 +47,7 @@
                 WorkspaceRootView(
                     store: store,
                     foldObservationOverride: foldObservation(in: proxy.size),
-                    deckVisibilityOverride: fixture == .fullScreen ? .hidden : nil
+                    deckVisibilityOverride: (fixture == .fullScreen || fixture == .fullScreenTrackpad) ? .hidden : nil
                 )
             }
             .environment(\.trackpadPreviewTouch, fixture == .trackpad ? UnitPoint(x: 0.62, y: 0.44) : nil)
@@ -87,6 +88,9 @@
             store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
             store.inputMode = fixture.inputMode
+            if fixture == .fullScreenTrackpad {
+                store.setFullScreenTrackpadMode(true)
+            }
             if fixture == .surfaceNotice {
                 store.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
             }
