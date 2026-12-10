@@ -96,11 +96,11 @@
   "abstraction": {
     "hides": "Fixed physical iPhone energy baseline constraints behind docs/reference/b16-s1-energy-method.md while deferring B16/S1 out of M3 via B16 D20 and index D30",
     "callersKnow": [
-      "B16/S1 (#62) is deferred out of M3 to State. later by owner decision B16 D20 and index D30",
-      "B16/S2 (#61 VoiceOver and nine languages) is promoted to State. now and unblocked on astack board",
+      "B16/S1 (#62) is deferred out of M3 to State. later by owner decision B16 D20 and index D30, with instructions to restore its step table from PR #111 if reopened",
+      "B16/S2 (#61 VoiceOver and nine languages) is promoted to State. now and unblocked on astack board, and B06 drops the block-level B16 dependency while B06/S3 keeps waiting on B16/S2",
       "docs/reference/b16-s1-energy-method.md and scripts/verify-b16-energy-method.sh remain intact and verified if #62 reopens later"
     ],
-    "deletionTest": "Removing B16 D20 and index D30 leaves B16/S1 blocking B16/S2 and M3 release work despite the owner decision to defer #62.",
+    "deletionTest": "Restoring B16/S1 in B16/S2 Depends on. moves B16/S2 back to Blocked (waits on B16/S1) in astack board, and restoring B16 in B06 Depends on. removes B06 from Write the brief next even when B16/S2 and all other M3 sessions are done.",
     "alternatives": [
       {
         "name": "Delete docs/reference/b16-s1-energy-method.md and scripts/verify-b16-energy-method.sh when deferring #62",
