@@ -74,8 +74,7 @@ struct DualWebSocketProbeHardeningTests {
         let state = Mutex(ProbeState())
 
         await LoopbackWebSocketStream.sendFinalPayloadAndDrain(
-            sendTimeoutSeconds: 2.0,
-            drainTimeoutSeconds: 0.02,
+            budget: .sendThenDrain(sendSeconds: 2.0, drainSeconds: 0.02),
             abort: {
                 let pending: CheckedContinuation<Void, Never>? = state.withLock { current in
                     if !current.sendCompleted {
@@ -116,6 +115,36 @@ struct DualWebSocketProbeHardeningTests {
         #expect(snapshot.1)
         #expect(snapshot.2)
         #expect(snapshot.3 == 1)
+        #expect(
+            LoopbackWebSocketStream.httpRejectionCloseBudget
+                == .sendThenDrain(sendSeconds: 5.0, drainSeconds: 0.15)
+        )
+    }
+
+    @Test("Graceful WebSocket close keeps a single 150 ms total deadline so revocation never stalls")
+    func gracefulCloseKeepsSingleTotalDeadlineForStalledSend() async {
+        #expect(LoopbackWebSocketStream.gracefulCloseBudget == .boundedTotal(seconds: 0.15))
+
+        struct CloseState: Sendable {
+            var aborted = false
+            var sendCompleted = false
+            var drainStarted = false
+        }
+        let state = Mutex(CloseState())
+        await LoopbackWebSocketStream.sendFinalPayloadAndDrain(
+            budget: .boundedTotal(seconds: 0.02),
+            abort: { state.withLock { $0.aborted = true } },
+            send: {
+                try await Task.sleep(for: .milliseconds(80))
+                state.withLock { $0.sendCompleted = true }
+            },
+            drain: { state.withLock { $0.drainStarted = true } }
+        )
+
+        let snapshot = state.withLock { $0 }
+        #expect(snapshot.aborted)
+        #expect(!snapshot.sendCompleted)
+        #expect(!snapshot.drainStarted)
     }
 
     @Test("HTTP 401 upgrade rejection delivers full response and clean TCP FIN without reset")

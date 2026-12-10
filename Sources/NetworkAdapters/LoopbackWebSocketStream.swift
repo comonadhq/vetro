@@ -181,47 +181,22 @@ actor LoopbackWebSocketStream {
             return
         }
         let closeFrame = try? WebSocketFrameCodec.encodeFrame(opcode: .close, payload: Data())
-        await sendFinalBytesAndDrainClose(closeFrame)
+        await sendFinalBytesAndDrainClose(closeFrame, budget: Self.gracefulCloseBudget)
     }
 
     func sendFinalRawBytesAndClose(_ data: Data) async {
         guard !isClosed else {
             return
         }
-        await sendFinalBytesAndDrainClose(data)
+        await sendFinalBytesAndDrainClose(data, budget: Self.httpRejectionCloseBudget)
     }
 
-    static let finalSendTimeoutSeconds: TimeInterval = 5.0
-    static let finalDrainTimeoutSeconds: TimeInterval = 0.15
-
-    static func sendFinalPayloadAndDrain(
-        sendTimeoutSeconds: TimeInterval = finalSendTimeoutSeconds,
-        drainTimeoutSeconds: TimeInterval = finalDrainTimeoutSeconds,
-        abort: @escaping @Sendable () -> Void,
-        send: @escaping @Sendable () async throws -> Void,
-        drain: @escaping @Sendable () async -> Void
-    ) async {
-        let sendLifetime = CompositeSocketLifetime()
-        sendLifetime.register(abort: abort)
-        do {
-            try await withSocketDeadline(deadlineFromNow(seconds: sendTimeoutSeconds), lifetime: sendLifetime) {
-                try await send()
-            }
-        } catch {
-            return
-        }
-        let drainLifetime = CompositeSocketLifetime()
-        drainLifetime.register(abort: abort)
-        _ = try? await withSocketDeadline(deadlineFromNow(seconds: drainTimeoutSeconds), lifetime: drainLifetime) {
-            await drain()
-        }
-    }
-
-    private func sendFinalBytesAndDrainClose(_ finalBytes: Data?) async {
+    private func sendFinalBytesAndDrainClose(_ finalBytes: Data?, budget: FinalCloseBudget) async {
         markClosedAndNotify()
         if let finalBytes {
             let connection = connection
             await Self.sendFinalPayloadAndDrain(
+                budget: budget,
                 abort: { connection.cancel() },
                 send: { try await Self.sendFinalPayload(finalBytes, on: connection) },
                 drain: { await Self.drainUntilPeerCloses(on: connection) }
@@ -320,5 +295,52 @@ actor LoopbackWebSocketStream {
         let handler = disconnectHandler
         disconnectHandler = nil
         handler?()
+    }
+}
+
+extension LoopbackWebSocketStream {
+    enum FinalCloseBudget: Equatable, Sendable {
+        case boundedTotal(seconds: TimeInterval)
+        case sendThenDrain(sendSeconds: TimeInterval, drainSeconds: TimeInterval)
+    }
+
+    static let finalSendTimeoutSeconds: TimeInterval = 5.0
+    static let finalDrainTimeoutSeconds: TimeInterval = 0.15
+    static let gracefulCloseBudget: FinalCloseBudget = .boundedTotal(seconds: finalDrainTimeoutSeconds)
+    static let httpRejectionCloseBudget: FinalCloseBudget = .sendThenDrain(
+        sendSeconds: finalSendTimeoutSeconds,
+        drainSeconds: finalDrainTimeoutSeconds
+    )
+
+    static func sendFinalPayloadAndDrain(
+        budget: FinalCloseBudget,
+        abort: @escaping @Sendable () -> Void,
+        send: @escaping @Sendable () async throws -> Void,
+        drain: @escaping @Sendable () async -> Void
+    ) async {
+        switch budget {
+        case let .boundedTotal(seconds):
+            let lifetime = CompositeSocketLifetime()
+            lifetime.register(abort: abort)
+            _ = try? await withSocketDeadline(deadlineFromNow(seconds: seconds), lifetime: lifetime) {
+                try await send()
+                await drain()
+            }
+        case let .sendThenDrain(sendSeconds, drainSeconds):
+            let sendLifetime = CompositeSocketLifetime()
+            sendLifetime.register(abort: abort)
+            do {
+                try await withSocketDeadline(deadlineFromNow(seconds: sendSeconds), lifetime: sendLifetime) {
+                    try await send()
+                }
+            } catch {
+                return
+            }
+            let drainLifetime = CompositeSocketLifetime()
+            drainLifetime.register(abort: abort)
+            _ = try? await withSocketDeadline(deadlineFromNow(seconds: drainSeconds), lifetime: drainLifetime) {
+                await drain()
+            }
+        }
     }
 }
