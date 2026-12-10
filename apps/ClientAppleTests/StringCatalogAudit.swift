@@ -69,12 +69,11 @@ enum StringCatalogAudit {
 
     static let forbiddenPatterns: [String] = [
         #"\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\."#
-            + #"(?:com|org|net|io|app|dev|co\.uk|uk|de|fr|es|it|br|jp|kr|cn|ai|gg|me|xyz|page|site|info|link|example"#
-            + #"|cloud|tech|to|sh)\b"#,
+            + #"[a-z]{2,15}(?:/[^\s]*)?\b"#,
         #"auto-?compil\w*|selbst\s*(?:bauen|kompilier\w*|gebaut\w*)"#,
-        #"\b(?:compilez?|compilar(?:e)?|kompilier\w*|construisez?|build)\b.{0,32}\b"#
+        #"\b(?:compil\w*|kompilier\w*|construi\w*|build\w*|bauen)\b.{0,32}\b"#
             + #"(?:l['’]app|vetro|source|sources|quellcode|código|sorgente|gratuit\w*|kostenlos|gratis"#
-            + #"|débloquer|freischalt\w*|desbloquear|sbloccare)\b"#,
+            + #"|débloquer|freischalt\w*|desbloquear|sbloccare|vous-?même|selbst|yourself)\b"#,
         #"(?:depuis\s+les\s+sources|aus\s+dem\s+quellcode|desde\s+el\s+código\s+fuente"#
             + #"|dal\s+codice\s+sorgente|do\s+código-?fonte)"#,
         #"(?:facturation\s+désactivée|sans\s+facturation|abrechnung\s+deaktiviert|ohne\s+abrechnung"#

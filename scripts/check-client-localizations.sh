@@ -59,8 +59,7 @@ forbidden_regexes = [
         "bare web address",
         re.compile(
             r"\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\."
-            r"(?:com|org|net|io|app|dev|co\.uk|uk|de|fr|es|it|br|jp|kr|cn|ai|gg|me|xyz|page|site|info|link|example"
-            r"|cloud|tech|to|sh)\b",
+            r"[a-z]{2,15}(?:/[^\s]*)?\b",
             re.I,
         ),
     ),
@@ -69,9 +68,9 @@ forbidden_regexes = [
         re.compile(
             r"(?:"
             r"auto-?compil\w*|selbst\s*(?:bauen|kompilier\w*|gebaut\w*)|"
-            r"\b(?:compilez?|compilar(?:e)?|kompilier\w*|construisez?|build)\b.{0,32}\b"
+            r"\b(?:compil\w*|kompilier\w*|construi\w*|build\w*|bauen)\b.{0,32}\b"
             r"(?:l['’]app|vetro|source|sources|quellcode|código|sorgente|gratuit\w*|kostenlos|gratis"
-            r"|débloquer|freischalt\w*|desbloquear|sbloccare)\b|"
+            r"|débloquer|freischalt\w*|desbloquear|sbloccare|vous-?même|selbst|yourself)\b|"
             r"(?:depuis\s+les\s+sources|aus\s+dem\s+quellcode|desde\s+el\s+código\s+fuente"
             r"|dal\s+codice\s+sorgente|do\s+código-?fonte)|"
             r"(?:facturation\s+désactivée|sans\s+facturation|abrechnung\s+deaktiviert|ohne\s+abrechnung"
@@ -346,7 +345,7 @@ import plistlib, sys
 p = sys.argv[1]
 with open(p, "rb") as f:
     doc = plistlib.load(f)
-doc["Disconnect"] = "Siehe vetro.example/build"
+doc["Disconnect"] = "Consultez vetro.eu/guide."
 with open(p, "wb") as f:
     plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
 PY
@@ -355,7 +354,7 @@ PY
     echo "Expected planted bare web address negative control to fail" >&2
     exit 1
   fi
-  if [[ "$bare_url_err" != *"forbidden bare web address"* ]] || [[ "$bare_url_err" != *"vetro.example"* ]]; then
+  if [[ "$bare_url_err" != *"forbidden bare web address"* ]] || [[ "$bare_url_err" != *"vetro.eu/guide"* ]]; then
     echo "Expected bare web address error, got: $bare_url_err" >&2
     exit 1
   fi
@@ -369,7 +368,7 @@ import plistlib, sys
 p = sys.argv[1]
 with open(p, "rb") as f:
     doc = plistlib.load(f)
-doc["Disconnect"] = "Compilez Vetro pour débloquer les fonctions payantes."
+doc["Disconnect"] = "Vous pouvez compiler Vetro vous-même."
 with open(p, "wb") as f:
     plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
 PY
