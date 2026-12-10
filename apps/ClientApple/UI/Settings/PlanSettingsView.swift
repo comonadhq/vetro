@@ -69,11 +69,13 @@ struct PlanSettingsView: View {
                 subtitle: localizedSubtitle
             )
         } else {
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "sparkles", tint: .purple),
-                verbatimTitle: store.entitlementSnapshot.tier.displayName,
-                verbatimSubtitle: "Self-built binary with billing disabled."
-            )
+            #if VETRO_DISABLE_BILLING
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "sparkles", tint: .purple),
+                    verbatimTitle: store.entitlementSnapshot.tier.displayName,
+                    verbatimSubtitle: "Self-built binary with billing disabled."
+                )
+            #endif
         }
     }
 

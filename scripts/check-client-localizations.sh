@@ -199,6 +199,21 @@ for entry in sorted(os.listdir(app_dir)):
         scan_forbidden(entry, pairs)
         scanned_values += len(pairs)
 
+binary_path = os.path.join(app_dir, "VetroClient")
+if not os.path.isfile(binary_path):
+    sys.exit(f"missing StoreKit executable in bundle: {binary_path}")
+with open(binary_path, "rb") as f:
+    binary_lower = f.read().lower()
+binary_forbidden = [
+    "Self-built binary with billing disabled",
+    "Self-built client ready",
+    "VETRO_DISABLE_BILLING",
+    "docs/self-building",
+]
+for marker in binary_forbidden:
+    if marker.lower().encode("utf-8") in binary_lower:
+        sys.exit(f"forbidden self-build string {marker!r} in StoreKit executable: {binary_path}")
+
 print(
     f"AUDIT_OK lproj={len(lproj_dirs)} keys_per_language={len(base_keys)} "
     f"usage_keys={len(required_usage_keys)} scanned_values={scanned_values}"
@@ -267,6 +282,21 @@ PY
   fi
   if [[ "$web_url_err" != *"forbidden self-build word or web URL"* ]] || [[ "$web_url_err" != *"https://"* ]]; then
     echo "Expected web URL error, got: $web_url_err" >&2
+    exit 1
+  fi
+
+  # Negative control 4: planted self-build string in StoreKit executable must fail
+  local exec_self_build_app="$TMP_ROOT/neg_exec_self_build.app"
+  rm -rf "$exec_self_build_app"
+  cp -R "$source_app" "$exec_self_build_app"
+  printf '\nSelf-built binary with billing disabled.\n' >> "$exec_self_build_app/VetroClient"
+  local exec_err=""
+  if exec_err=$(audit_app_bundle "$exec_self_build_app" 2>&1); then
+    echo "Expected StoreKit executable self-build string negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$exec_err" != *"forbidden self-build string"* ]] || [[ "$exec_err" != *"Self-built binary with billing disabled"* ]]; then
+    echo "Expected executable self-build string error, got: $exec_err" >&2
     exit 1
   fi
 }
