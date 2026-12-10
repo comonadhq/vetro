@@ -191,16 +191,41 @@ actor LoopbackWebSocketStream {
         await sendFinalBytesAndDrainClose(data)
     }
 
+    static let finalSendTimeoutSeconds: TimeInterval = 5.0
+    static let finalDrainTimeoutSeconds: TimeInterval = 0.15
+
+    static func sendFinalPayloadAndDrain(
+        sendTimeoutSeconds: TimeInterval = finalSendTimeoutSeconds,
+        drainTimeoutSeconds: TimeInterval = finalDrainTimeoutSeconds,
+        abort: @escaping @Sendable () -> Void,
+        send: @escaping @Sendable () async throws -> Void,
+        drain: @escaping @Sendable () async -> Void
+    ) async {
+        let sendLifetime = CompositeSocketLifetime()
+        sendLifetime.register(abort: abort)
+        do {
+            try await withSocketDeadline(deadlineFromNow(seconds: sendTimeoutSeconds), lifetime: sendLifetime) {
+                try await send()
+            }
+        } catch {
+            return
+        }
+        let drainLifetime = CompositeSocketLifetime()
+        drainLifetime.register(abort: abort)
+        _ = try? await withSocketDeadline(deadlineFromNow(seconds: drainTimeoutSeconds), lifetime: drainLifetime) {
+            await drain()
+        }
+    }
+
     private func sendFinalBytesAndDrainClose(_ finalBytes: Data?) async {
         markClosedAndNotify()
         if let finalBytes {
             let connection = connection
-            let lifetime = CompositeSocketLifetime()
-            lifetime.register(abort: { connection.cancel() })
-            _ = try? await withSocketDeadline(deadlineFromNow(seconds: 0.15), lifetime: lifetime) {
-                try await Self.sendFinalPayload(finalBytes, on: connection)
-                await Self.drainUntilPeerCloses(on: connection)
-            }
+            await Self.sendFinalPayloadAndDrain(
+                abort: { connection.cancel() },
+                send: { try await Self.sendFinalPayload(finalBytes, on: connection) },
+                drain: { await Self.drainUntilPeerCloses(on: connection) }
+            )
         }
         connection.cancel()
     }

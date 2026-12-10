@@ -2,6 +2,7 @@ import CryptoKit
 import CryptoNoise
 import Foundation
 import Network
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
@@ -52,6 +53,62 @@ struct DualWebSocketProbeHardeningTests {
 
         let idleDelegate = DualWebSocketSessionDelegate(isQuickTunnel: false)
         #expect(idleDelegate.recordedFailure(fallback: .requestTimedOut) == .requestTimedOut)
+    }
+
+    @Test("Final HTTP response send uses full write budget before starting short drain deadline")
+    func finalPayloadSendCompletesBeforeShortDrainDeadlineStarts() async {
+        struct ProbeState {
+            var abortedDuringSend = false
+            var sendCompleted = false
+            var drainStarted = false
+            var abortCount = 0
+            var drainContinuation: CheckedContinuation<Void, Never>?
+        }
+        let state = Mutex(ProbeState())
+
+        await LoopbackWebSocketStream.sendFinalPayloadAndDrain(
+            sendTimeoutSeconds: 2.0,
+            drainTimeoutSeconds: 0.02,
+            abort: {
+                let pending: CheckedContinuation<Void, Never>? = state.withLock { current in
+                    if !current.sendCompleted {
+                        current.abortedDuringSend = true
+                    }
+                    current.abortCount += 1
+                    let continuation = current.drainContinuation
+                    current.drainContinuation = nil
+                    return continuation
+                }
+                pending?.resume()
+            },
+            send: {
+                try await Task.sleep(for: .milliseconds(80))
+                state.withLock { $0.sendCompleted = true }
+            },
+            drain: {
+                await withCheckedContinuation { continuation in
+                    let shouldResume = state.withLock { current -> Bool in
+                        current.drainStarted = true
+                        if current.abortCount > 0 {
+                            return true
+                        }
+                        current.drainContinuation = continuation
+                        return false
+                    }
+                    if shouldResume {
+                        continuation.resume()
+                    }
+                }
+            }
+        )
+
+        let snapshot = state.withLock {
+            ($0.abortedDuringSend, $0.sendCompleted, $0.drainStarted, $0.abortCount)
+        }
+        #expect(!snapshot.0)
+        #expect(snapshot.1)
+        #expect(snapshot.2)
+        #expect(snapshot.3 == 1)
     }
 
     @Test("HTTP 401 upgrade rejection delivers full response and clean TCP FIN without reset")
