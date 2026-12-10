@@ -175,11 +175,11 @@ struct DeckMoreMenuButton: View {
                     Task { await store.toggleDictation() }
                 } label: {
                     Label(
-                        store.dictationState.isActive ? "Stop Dictation" : "Start Dictation",
-                        systemImage: store.dictationState.isActive ? "mic.slash" : "mic"
+                        store.isDictationActive ? "Stop Dictation" : "Start Dictation",
+                        systemImage: store.isDictationActive ? "mic.slash" : "mic"
                     )
                 }
-                .disabled(!store.isEffectiveInputEnabled && !store.dictationState.isActive)
+                .disabled(!store.isEffectiveInputEnabled && !store.isDictationActive)
                 Button {
                     Task { await store.pushClipboardToHost() }
                 } label: {
@@ -202,20 +202,23 @@ struct DeckMoreMenuButton: View {
                         systemImage: store.isAudioEnabled ? "speaker.slash" : "speaker.wave.2"
                     )
                 }
-                if store.fileTransferProgress.isActive {
+                switch store.fileTransferMenuMode {
+                case .cancelEnabled, .cancelDisabled:
                     Button(role: .destructive) {
                         Task { await store.cancelActiveFileTransfer() }
                     } label: {
                         Label("Cancel File Transfer", systemImage: "xmark.circle")
                     }
-                    .disabled(!store.fileTransferProgress.canCancel)
-                } else if let onOpenFileImporter {
-                    Button {
-                        onOpenFileImporter()
-                    } label: {
-                        Label("Send File to Mac…", systemImage: "arrow.up.doc")
+                    .disabled(store.fileTransferMenuMode == .cancelDisabled)
+                case .send:
+                    if let onOpenFileImporter {
+                        Button {
+                            onOpenFileImporter()
+                        } label: {
+                            Label("Send File to Mac…", systemImage: "arrow.up.doc")
+                        }
+                        .disabled(!store.isEffectiveInputEnabled)
                     }
-                    .disabled(!store.isEffectiveInputEnabled)
                 }
             }
             Section("Mac") {

@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import Observation
 
 struct ClientProductivityConfiguration: @unchecked Sendable {
     let audioLeaseInterval: Duration
@@ -41,45 +42,79 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     }
 }
 
-struct ClientProductivityState {
+enum ClientFileTransferMenuMode: Equatable, Sendable {
+    case send
+    case cancelEnabled
+    case cancelDisabled
+
+    init(progress: ClientFileTransferProgress) {
+        if progress.isActive {
+            self = progress.canCancel ? .cancelEnabled : .cancelDisabled
+        } else {
+            self = .send
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class ClientProductivityState {
     var isAudioEnabled = false
     var hostAudioState: AudioStreamState = .silent(.notRequested)
-    var audioToggleEpoch: UInt64 = 0
-    var audioLeaseEpoch: UInt64 = 0
-    var audioLeaseTask: Task<Void, Never>?
-    var fileTransferProgress: ClientFileTransferProgress = .idle
+    @ObservationIgnored var audioToggleEpoch: UInt64 = 0
+    @ObservationIgnored var audioLeaseEpoch: UInt64 = 0
+    @ObservationIgnored var audioLeaseTask: Task<Void, Never>?
+    var fileTransferProgress: ClientFileTransferProgress = .idle {
+        didSet {
+            let nextMode = ClientFileTransferMenuMode(progress: fileTransferProgress)
+            if fileTransferMenuMode != nextMode {
+                fileTransferMenuMode = nextMode
+            }
+        }
+    }
+
+    private(set) var fileTransferMenuMode: ClientFileTransferMenuMode = .send
     var isClipboardSyncEnabled = false
-    var clipboardSyncGeneration: UInt64 = 0
-    var activeClipboardSyncGeneration: UInt64 = 0
-    var lastAppliedHostClipboardRevision: UInt64 = 0
+    @ObservationIgnored var clipboardSyncGeneration: UInt64 = 0
+    @ObservationIgnored var activeClipboardSyncGeneration: UInt64 = 0
+    @ObservationIgnored var lastAppliedHostClipboardRevision: UInt64 = 0
     var droppedHostClipboardCount = 0
     var clipboardPushStatus: ClientClipboardPushStatus = .idle
     var frontmostAppBundleID: FrontmostAppBundleID?
     var activeShortcutPreset: ShortcutPreset = .universal
     var isShortcutBarVisible = false
-    var dictationState: ClientDictationState = .idle
-    var dictationEpoch: UInt64 = 0
-    var activeDictationSession: (any DictationTranscribingSession)?
-    var dictationStartTask: Task<Void, Never>?
-    var dictationTask: Task<Void, Never>?
+    var dictationState: ClientDictationState = .idle {
+        didSet {
+            let nextActive = dictationState.isActive
+            if isDictationActive != nextActive {
+                isDictationActive = nextActive
+            }
+        }
+    }
+
+    private(set) var isDictationActive = false
+    @ObservationIgnored var dictationEpoch: UInt64 = 0
+    @ObservationIgnored var activeDictationSession: (any DictationTranscribingSession)?
+    @ObservationIgnored var dictationStartTask: Task<Void, Never>?
+    @ObservationIgnored var dictationTask: Task<Void, Never>?
     var isSleepConfirmationPresented = false
-    var pendingPowerActionRequestID: UUID?
-    var pendingSleepRequestID: UUID?
+    @ObservationIgnored var pendingPowerActionRequestID: UUID?
+    @ObservationIgnored var pendingSleepRequestID: UUID?
     var lastPowerActionNotice: String?
-    var suppressAutoFailoverForSleepToken: UUID?
+    @ObservationIgnored var suppressAutoFailoverForSleepToken: UUID?
     var isResourceSheetPresented = false
-    var isResourceWatchActive = false
+    @ObservationIgnored var isResourceWatchActive = false
     var latestResourceSnapshot: HostResourceSnapshot?
-    var careGeneration: UInt64 = 0
+    @ObservationIgnored var careGeneration: UInt64 = 0
     var care = ClientCareState()
 
-    static func initial(from config: ClientProductivityConfiguration) -> Self {
-        var state = Self()
-        state.isAudioEnabled = config.audioDefaults?.bool(forKey: ClientAudioPreference.storageKey) ?? false
-        state.isClipboardSyncEnabled = config.clipboardDefaults?.bool(
+    init() {}
+
+    init(from config: ClientProductivityConfiguration) {
+        isAudioEnabled = config.audioDefaults?.bool(forKey: ClientAudioPreference.storageKey) ?? false
+        isClipboardSyncEnabled = config.clipboardDefaults?.bool(
             forKey: ClientClipboardPreference.storageKey
         ) ?? false
-        return state
     }
 }
 
@@ -99,6 +134,10 @@ extension WorkspaceStore {
 
     var fileTransferProgress: ClientFileTransferProgress {
         productivity.fileTransferProgress
+    }
+
+    var fileTransferMenuMode: ClientFileTransferMenuMode {
+        productivity.fileTransferMenuMode
     }
 
     var currentAudioPolicy: ClientAudioPolicy {

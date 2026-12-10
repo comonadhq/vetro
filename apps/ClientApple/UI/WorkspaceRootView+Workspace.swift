@@ -92,21 +92,15 @@ extension WorkspaceRootView {
         hostInputEnabled: Bool
     ) -> some View {
         ZStack(alignment: .topLeading) {
-            VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
-                .overlay {
-                    IndirectPointerCaptureView(store: store)
-                }
-                .clipShape(
-                    .rect(
-                        cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius,
-                        style: .continuous
-                    )
-                )
-                .contentShape(Rectangle())
-                .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
-                .frame(width: layout.videoFrame.width, height: layout.videoFrame.height)
-                .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY)
-                .zIndex(0)
+            WorkspaceVideoRegionView(
+                store: store,
+                cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius
+            )
+            .contentShape(Rectangle())
+            .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
+            .frame(width: layout.videoFrame.width, height: layout.videoFrame.height)
+            .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY)
+            .zIndex(0)
 
             if layout.pose == .fullScreen {
                 floatingFullScreenBar(
@@ -244,7 +238,89 @@ extension WorkspaceRootView {
         }
     }
 
-    func fileTransferBanner(_ message: String) -> some View {
+    func measureRegionFrame(
+        _ build: @escaping (CGRect) -> WorkspaceMeasuredFrames
+    ) -> some View {
+        GeometryReader { regionProxy in
+            Color.clear.preference(
+                key: WorkspaceRegionFramesKey.self,
+                value: build(regionProxy.frame(in: .named(Self.workspaceCoordinateSpace)))
+            )
+        }
+    }
+}
+
+private struct WorkspaceVideoRegionView: View {
+    let store: WorkspaceStore
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
+            .overlay {
+                IndirectPointerCaptureView(store: store)
+            }
+            .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
+    }
+}
+
+struct WorkspaceStatusBannersOverlay: View {
+    let store: WorkspaceStore
+
+    var body: some View {
+        if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                FailoverStatusBannerView(store: store)
+                Spacer()
+            }
+            .zIndex(5)
+        } else if let notice = store.displayFocusState.surfaceNoticeBanner,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                surfaceNoticeBanner(notice)
+                Spacer()
+            }
+            .zIndex(5)
+        } else if let transferText = store.fileTransferProgress.summaryText,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                fileTransferBanner(transferText)
+                Spacer()
+            }
+            .zIndex(5)
+        } else if let dictationText = store.dictationState.bannerText,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                dictationBanner(dictationText)
+                Spacer()
+            }
+            .zIndex(5)
+        } else if let clipText = store.clipboardPushStatus.noticeText,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                dismissibleStatusBanner(clipText, systemImage: "doc.on.clipboard") {
+                    store.dismissClipboardPushStatus()
+                }
+                Spacer()
+            }
+            .zIndex(5)
+        } else if let powerText = store.lastPowerActionNotice,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                dismissibleStatusBanner(powerText, systemImage: "power") {
+                    store.clearPowerActionNotice()
+                }
+                Spacer()
+            }
+            .zIndex(5)
+        }
+    }
+
+    private func fileTransferBanner(_ message: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: store.fileTransferProgress.symbolName)
                 .foregroundStyle(KitTint.blue.color)
@@ -277,7 +353,7 @@ extension WorkspaceRootView {
         .padding(.top, 6)
     }
 
-    func surfaceNoticeBanner(_ message: String) -> some View {
+    private func surfaceNoticeBanner(_ message: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "display.trianglebadge.exclamationmark")
                 .foregroundStyle(KitTint.orange.color)
@@ -301,7 +377,7 @@ extension WorkspaceRootView {
         .padding(.top, 6)
     }
 
-    func dictationBanner(_ message: String) -> some View {
+    private func dictationBanner(_ message: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: store.dictationState.isActive ? "mic.fill" : "mic.slash")
                 .foregroundStyle(store.dictationState.isActive ? KitTint.blue.color : KitTint.orange.color)
@@ -334,7 +410,7 @@ extension WorkspaceRootView {
         .padding(.top, 6)
     }
 
-    func dismissibleStatusBanner(
+    private func dismissibleStatusBanner(
         _ message: String,
         systemImage: String,
         onDismiss: @escaping () -> Void
@@ -358,16 +434,5 @@ extension WorkspaceRootView {
         .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
         .padding(.horizontal, 12)
         .padding(.top, 6)
-    }
-
-    func measureRegionFrame(
-        _ build: @escaping (CGRect) -> WorkspaceMeasuredFrames
-    ) -> some View {
-        GeometryReader { regionProxy in
-            Color.clear.preference(
-                key: WorkspaceRegionFramesKey.self,
-                value: build(regionProxy.frame(in: .named(Self.workspaceCoordinateSpace)))
-            )
-        }
     }
 }

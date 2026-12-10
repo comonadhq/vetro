@@ -292,8 +292,8 @@ extension WorkspaceStore {
     }
 
     func receiveTailnetState(_ state: TailnetNodeState) async {
-        tailnetNodeState = state.expiredWhenSignInIsStored(tailnetSettings.hasStoredSignIn)
-        if state == .awaitingApproval {
+        setTailnetNodeStateIfChanged(state.expiredWhenSignInIsStored(tailnetSettings.hasStoredSignIn))
+        if state == .awaitingApproval, !tailnetSettings.isApprovalPending {
             tailnetSettings.setApprovalPending(true)
         }
         if state.endsTailnetSessions {
@@ -303,13 +303,23 @@ extension WorkspaceStore {
             forgetTailnetStatus()
             return
         }
-        tailnetSettings.setHasStoredSignIn(true)
-        tailnetSettings.setApprovalPending(false)
+        if !tailnetSettings.hasStoredSignIn {
+            tailnetSettings.setHasStoredSignIn(true)
+        }
+        if tailnetSettings.isApprovalPending {
+            tailnetSettings.setApprovalPending(false)
+        }
         guard let snapshot = try? await clientTailnet.statusSnapshot() else {
             return
         }
         tailnetStatus = snapshot
         testUntestedTailnetRoutes(now: snapshot.readAt)
+    }
+
+    private func setTailnetNodeStateIfChanged(_ next: TailnetNodeState) {
+        if tailnetNodeState != next {
+            tailnetNodeState = next
+        }
     }
 
     private func applyTailnetPolicy() async {
@@ -320,7 +330,10 @@ extension WorkspaceStore {
         let presence = tailnetPresence
         let remoteAccessOn = isRemoteAccessOn
         let hasStoredSignIn = tailnetSettings.hasStoredSignIn
-        tailnetCommand = clientNodeCommand(TailnetClientContext(presence: presence, isRemoteAccessOn: remoteAccessOn))
+        let nextCommand = clientNodeCommand(TailnetClientContext(presence: presence, isRemoteAccessOn: remoteAccessOn))
+        if tailnetCommand != nextCommand {
+            tailnetCommand = nextCommand
+        }
         if tailnetCommand == .stop {
             forgetTailnetStatus()
             if tailnetSignInPhase != .idle {
@@ -358,7 +371,7 @@ extension WorkspaceStore {
         do throws(TailnetDriverError) {
             try await clientTailnet.resetState()
         } catch {
-            tailnetNodeState = ClientTailnet.state(afterFailedStart: error)
+            setTailnetNodeStateIfChanged(ClientTailnet.state(afterFailedStart: error))
             return false
         }
         return true
@@ -368,7 +381,7 @@ extension WorkspaceStore {
         do throws(TailnetDriverError) {
             try await command()
         } catch {
-            tailnetNodeState = ClientTailnet.state(afterFailedStart: error)
+            setTailnetNodeStateIfChanged(ClientTailnet.state(afterFailedStart: error))
         }
     }
 
@@ -388,8 +401,12 @@ extension WorkspaceStore {
     }
 
     private func forgetTailnetStatus() {
-        tailnetStatus = nil
-        tailnetRouteTests = [:]
+        if tailnetStatus != nil {
+            tailnetStatus = nil
+        }
+        if !tailnetRouteTests.isEmpty {
+            tailnetRouteTests = [:]
+        }
     }
 
     private func tailnetSessionRoute(for host: PairedHostRecord) -> TailnetSessionRoute {
