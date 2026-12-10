@@ -68,11 +68,11 @@ enum StringCatalogAudit {
     ]
 
     static let forbiddenPatterns: [String] = [
-        #"\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\."#
-            + #"[a-z]{2,15}(?:/[^\s]*)?\b"#,
-        #"auto-?compil\w*|selbst\s*(?:bauen|kompilier\w*|gebaut\w*)"#,
-        #"\b(?:compil\w*|kompilier\w*|construi\w*|build\w*|bauen)\b.{0,32}\b"#
-            + #"(?:l['’]app|vetro|source|sources|quellcode|código|sorgente|gratuit\w*|kostenlos|gratis"#
+        #"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"#
+            + #"[a-z\u00c0-\u024f\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]{2,15}(?:/[^\s。，、；：！？]*)?"#,
+        #"auto-?compil\w*|\bcompil\w*|\bkompilier\w*|selbst\s*(?:bauen|gebaut\w*)"#,
+        #"\b(?:construi\w*|build\w*|bauen)\b.{0,32}\b"#
+            + #"(?:l['’]app\w*|application|vetro|source|sources|quellcode|código|sorgente|gratuit\w*|kostenlos|gratis"#
             + #"|débloquer|freischalt\w*|desbloquear|sbloccare|vous-?même|selbst|yourself)\b"#,
         #"(?:depuis\s+les\s+sources|aus\s+dem\s+quellcode|desde\s+el\s+código\s+fuente"#
             + #"|dal\s+codice\s+sorgente|do\s+código-?fonte)"#,

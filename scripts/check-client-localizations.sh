@@ -58,8 +58,8 @@ forbidden_regexes = [
     (
         "bare web address",
         re.compile(
-            r"\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\."
-            r"[a-z]{2,15}(?:/[^\s]*)?\b",
+            r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+            r"[a-z\u00c0-\u024f\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]{2,15}(?:/[^\s。，、；：！？]*)?",
             re.I,
         ),
     ),
@@ -67,9 +67,9 @@ forbidden_regexes = [
         "localized self-build phrase",
         re.compile(
             r"(?:"
-            r"auto-?compil\w*|selbst\s*(?:bauen|kompilier\w*|gebaut\w*)|"
-            r"\b(?:compil\w*|kompilier\w*|construi\w*|build\w*|bauen)\b.{0,32}\b"
-            r"(?:l['’]app|vetro|source|sources|quellcode|código|sorgente|gratuit\w*|kostenlos|gratis"
+            r"auto-?compil\w*|\bcompil\w*|\bkompilier\w*|selbst\s*(?:bauen|gebaut\w*)|"
+            r"\b(?:construi\w*|build\w*|bauen)\b.{0,32}\b"
+            r"(?:l['’]app\w*|application|vetro|source|sources|quellcode|código|sorgente|gratuit\w*|kostenlos|gratis"
             r"|débloquer|freischalt\w*|desbloquear|sbloccare|vous-?même|selbst|yourself)\b|"
             r"(?:depuis\s+les\s+sources|aus\s+dem\s+quellcode|desde\s+el\s+código\s+fuente"
             r"|dal\s+codice\s+sorgente|do\s+código-?fonte)|"
@@ -336,16 +336,16 @@ PY
     exit 1
   fi
 
-  # Negative control 5: planted bare web address must fail
+  # Negative control 5: planted bare web address (including IDN TLD) must fail
   local bare_url_app="$TMP_ROOT/neg_bare_url.app"
   rm -rf "$bare_url_app"
   cp -R "$source_app" "$bare_url_app"
-  python3 - "$bare_url_app/de.lproj/Localizable.strings" <<'PY'
+  python3 - "$bare_url_app/zh-Hans.lproj/Localizable.strings" <<'PY'
 import plistlib, sys
 p = sys.argv[1]
 with open(p, "rb") as f:
     doc = plistlib.load(f)
-doc["Disconnect"] = "Consultez vetro.eu/guide."
+doc["Disconnect"] = "请访问 vetro.中国/guide。"
 with open(p, "wb") as f:
     plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
 PY
@@ -354,7 +354,7 @@ PY
     echo "Expected planted bare web address negative control to fail" >&2
     exit 1
   fi
-  if [[ "$bare_url_err" != *"forbidden bare web address"* ]] || [[ "$bare_url_err" != *"vetro.eu/guide"* ]]; then
+  if [[ "$bare_url_err" != *"forbidden bare web address"* ]] || [[ "$bare_url_err" != *"vetro.中国/guide"* ]]; then
     echo "Expected bare web address error, got: $bare_url_err" >&2
     exit 1
   fi
@@ -368,7 +368,7 @@ import plistlib, sys
 p = sys.argv[1]
 with open(p, "rb") as f:
     doc = plistlib.load(f)
-doc["Disconnect"] = "Vous pouvez compiler Vetro vous-même."
+doc["Disconnect"] = "Vous pouvez vous-même compiler l’application."
 with open(p, "wb") as f:
     plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
 PY

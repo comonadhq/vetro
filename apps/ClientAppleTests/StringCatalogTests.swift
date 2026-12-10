@@ -468,11 +468,11 @@ private enum StringCatalogTestFixtures {
         "BareLink": {
           "localizations": {
             "en-GB": { "stringUnit": { "state": "translated", "value": "Vetro" } },
-            "de": { "stringUnit": { "state": "translated", "value": "Consultez vetro.eu/guide." } },
+            "de": { "stringUnit": { "state": "translated", "value": "请访问 vetro.中国/guide。" } },
             "fr": {
               "stringUnit": {
                 "state": "translated",
-                "value": "Vous pouvez compiler Vetro vous-même."
+                "value": "Vous pouvez vous-même compiler l’application."
               }
             },
             "ja": { "stringUnit": { "state": "translated", "value": "Vetro" } }
