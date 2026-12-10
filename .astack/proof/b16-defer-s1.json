@@ -96,7 +96,7 @@
   "abstraction": {
     "hides": "Fixed physical iPhone energy baseline constraints behind docs/reference/b16-s1-energy-method.md while deferring B16/S1 out of M3 via B16 D20 and index D30",
     "callersKnow": [
-      "B16/S1 (#62) is deferred out of M3 to State. later by owner decision B16 D20 and index D30, with instructions to restore its step table from PR #111 if reopened",
+      "B16/S1 (#62) is deferred out of M3 to State. later by owner decision B16 D20 and index D30, with instructions to restore the full B16/S1 section and Domain and effects block from PR #111 when lane c is free and run astack session start before the Step 2 checkpoint",
       "B16/S2 (#61 VoiceOver and nine languages) is promoted to State. now and unblocked on astack board, and B06 drops the block-level B16 dependency while B06/S3 keeps waiting on B16/S2",
       "docs/reference/b16-s1-energy-method.md and scripts/verify-b16-energy-method.sh remain intact and verified if #62 reopens later"
     ],
