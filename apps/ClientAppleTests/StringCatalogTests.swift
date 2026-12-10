@@ -121,6 +121,11 @@ struct StringCatalogTests {
         )
         #expect(
             violations.contains(
+                .missingPluralForm(key: "Removed %lld (%@), %lld.", language: "fr", form: "one")
+            )
+        )
+        #expect(
+            violations.contains(
                 .placeholderMismatch(key: "Connect to %@ (%lld routes)", language: "ja")
             )
         )
@@ -362,6 +367,88 @@ private enum StringCatalogTestFixtures {
               }
             },
             "ja": { "stringUnit": { "state": "translated", "value": "%lld件のファイル" } }
+          }
+        },
+        "Removed %lld (%@), %lld.": {
+          "localizations": {
+            "en-GB": {
+              "stringUnit": { "state": "translated", "value": "Removed %1$#@items@ (%2$@), %3$#@skipped@." },
+              "substitutions": {
+                "items": {
+                  "argNum": 1,
+                  "formatSpecifier": "lld",
+                  "variations": {
+                    "plural": {
+                      "one": { "stringUnit": { "state": "translated", "value": "%arg item" } },
+                      "other": { "stringUnit": { "state": "translated", "value": "%arg items" } }
+                    }
+                  }
+                },
+                "skipped": {
+                  "argNum": 3,
+                  "formatSpecifier": "lld",
+                  "variations": {
+                    "plural": {
+                      "one": { "stringUnit": { "state": "translated", "value": "skipped %arg" } },
+                      "other": { "stringUnit": { "state": "translated", "value": "skipped %arg" } }
+                    }
+                  }
+                }
+              }
+            },
+            "fr": {
+              "stringUnit": { "state": "translated", "value": "%1$#@items@ (%2$@), %3$lld ignorés." },
+              "substitutions": {
+                "items": {
+                  "argNum": 1,
+                  "formatSpecifier": "lld",
+                  "variations": {
+                    "plural": {
+                      "one": { "stringUnit": { "state": "translated", "value": "%arg élément" } },
+                      "other": { "stringUnit": { "state": "translated", "value": "%arg éléments" } }
+                    }
+                  }
+                },
+                "skipped": {
+                  "argNum": 3,
+                  "formatSpecifier": "lld",
+                  "variations": {
+                    "plural": {
+                      "one": { "stringUnit": { "state": "translated", "value": "%arg ignoré" } },
+                      "other": { "stringUnit": { "state": "translated", "value": "%arg ignorés" } }
+                    }
+                  }
+                }
+              }
+            },
+            "de": {
+              "stringUnit": { "state": "translated", "value": "%1$#@items@ (%2$@), %3$#@skipped@." },
+              "substitutions": {
+                "items": {
+                  "argNum": 1,
+                  "formatSpecifier": "lld",
+                  "variations": {
+                    "plural": {
+                      "one": { "stringUnit": { "state": "translated", "value": "%arg Objekt" } },
+                      "other": { "stringUnit": { "state": "translated", "value": "%arg Objekte" } }
+                    }
+                  }
+                },
+                "skipped": {
+                  "argNum": 3,
+                  "formatSpecifier": "lld",
+                  "variations": {
+                    "plural": {
+                      "one": { "stringUnit": { "state": "translated", "value": "%arg übersprungen" } },
+                      "other": { "stringUnit": { "state": "translated", "value": "%arg übersprungen" } }
+                    }
+                  }
+                }
+              }
+            },
+            "ja": {
+              "stringUnit": { "state": "translated", "value": "%1$lld件(%2$@)、%3$lld件スキップ" }
+            }
           }
         },
         "App Title": {

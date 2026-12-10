@@ -218,13 +218,10 @@ enum StringCatalogAudit {
         if localization.variations?.plural != nil {
             positions.insert(1)
         }
-        if let substitutions = localization.substitutions {
-            let refs = localization.stringUnit.map { extractSubstitutionRefs(from: $0.value) } ?? []
-            for (name, substitution) in substitutions where substitution.variations?.plural != nil {
-                if let argNum = substitution.argNum {
-                    positions.insert(argNum)
-                } else if let refPos = refs.first(where: { $0.1 == name })?.0 {
-                    positions.insert(refPos)
+        if let unit = localization.stringUnit, let substitutions = localization.substitutions {
+            for (refPos, name) in extractSubstitutionRefs(from: unit.value) {
+                if let substitution = substitutions[name], substitution.variations?.plural != nil {
+                    positions.insert(substitution.argNum ?? refPos)
                 }
             }
         }
