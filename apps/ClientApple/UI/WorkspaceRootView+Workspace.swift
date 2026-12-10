@@ -90,6 +90,7 @@ extension WorkspaceRootView {
         ZStack(alignment: .topLeading) {
             WorkspaceVideoRegionView(
                 store: store,
+                hostName: hostName,
                 isFullScreen: layout.pose == .fullScreen,
                 cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius
             )
@@ -279,6 +280,7 @@ extension WorkspaceRootView {
 
 private struct WorkspaceVideoRegionView: View {
     let store: WorkspaceStore
+    let hostName: String
     let isFullScreen: Bool
     let cornerRadius: CGFloat
 
@@ -287,7 +289,10 @@ private struct WorkspaceVideoRegionView: View {
             .overlay {
                 IndirectPointerCaptureView(
                     store: store,
-                    isRelativeTrackpadModeActive: isFullScreen && store.isFullScreenTrackpadMode
+                    hostName: hostName,
+                    isRelativeTrackpadModeActive: isFullScreen && store.isFullScreenTrackpadMode,
+                    isInputEnabled: store.isEffectiveInputEnabled,
+                    hasRenderedFrame: store.videoRenderer.renderedFrameCount > 0
                 )
             }
             .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))

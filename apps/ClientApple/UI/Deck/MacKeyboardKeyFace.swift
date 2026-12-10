@@ -257,6 +257,7 @@ struct HoldableKeyboardKeyView<Overlay: View>: View {
     let isActive: Bool
     let spokenLabel: LocalizedStringResource
     let accessibilityValue: LocalizedStringResource
+    let accessibilityHint: LocalizedStringResource?
     let holdActionTitle: LocalizedStringResource
     let frameReporter: Overlay
     let onTouchDown: () -> Void
@@ -308,6 +309,7 @@ struct HoldableKeyboardKeyView<Overlay: View>: View {
             .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
             .accessibilityLabel(Text(spokenLabel))
             .accessibilityValue(Text(accessibilityValue))
+            .accessibilityHint(accessibilityHint.map { Text($0) } ?? Text(""))
             .accessibilityAction {
                 onAccessibleTap()
             }

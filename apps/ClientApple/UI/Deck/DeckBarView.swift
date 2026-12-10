@@ -247,6 +247,12 @@ private struct DeckDictationButton: View {
         .disabled(!store.isEffectiveInputEnabled && !isActive)
         .accessibilityLabel(isActive ? "Stop Dictation" : "Start Dictation")
         .accessibilityValue(isActive ? "On" : "Off")
+        .accessibilityHint(
+            Text(WorkspaceAccessibilityCopy.dictationHint(
+                isInputEnabled: store.isEffectiveInputEnabled,
+                isActive: isActive
+            ))
+        )
         .accessibilityIdentifier("workspace.deckDictationButton")
     }
 }
@@ -270,6 +276,7 @@ private struct DeckInputSwitch: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Input")
         .accessibilityValue(Text(mode.localizedTitle))
+        .accessibilityHint("Switches between Trackpad and Mac Keyboard")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction {
             onSelect(mode == .trackpad ? .macKeyboard : .trackpad)

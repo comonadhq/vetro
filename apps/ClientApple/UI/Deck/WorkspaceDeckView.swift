@@ -65,7 +65,7 @@ struct WorkspaceDeckView: View {
     private var inputPanel: some View {
         switch store.inputMode {
         case .trackpad:
-            TrackpadSurfaceView(store: store)
+            TrackpadSurfaceView(store: store, isInputEnabled: store.isEffectiveInputEnabled)
         case .macKeyboard:
             MacKeyboardView(store: store)
         }

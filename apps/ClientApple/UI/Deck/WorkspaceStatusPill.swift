@@ -128,6 +128,7 @@ struct WorkspaceStatusPill: View {
                 .padding(.horizontal, 5)
                 .padding(.vertical, 3)
                 .background(palette.badge.color, in: .capsule)
+                .accessibilityHidden(true)
         } else {
             Label {
                 Text(title)

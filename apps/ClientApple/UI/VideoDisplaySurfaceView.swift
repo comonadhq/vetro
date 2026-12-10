@@ -51,6 +51,7 @@ struct VideoDisplaySurfaceView: View {
                 }
             }
             .clipped()
+            .accessibilityHidden(true)
         }
     }
 }
@@ -88,6 +89,8 @@ final class PredictedCursorIndicatorUIView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
         backgroundColor = .clear
         accessibilityIdentifier = "predicted-cursor"
         layer.cornerRadius = 14

@@ -54,6 +54,10 @@ struct ShortcutBarView: View {
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
         .disabled(!store.isEffectiveInputEnabled)
         .accessibilityLabel(Text("\(localizedTitle) \(binding.keyLegend)"))
+        .accessibilityHint(
+            WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
+                .map { Text($0) } ?? Text("")
+        )
         .accessibilityIdentifier("workspace.shortcut.\(binding.action.rawValue)")
     }
 
@@ -75,6 +79,13 @@ struct ShortcutBarView: View {
             in: .capsule
         )
         .disabled(!store.isEffectiveInputEnabled && !isActive)
+        .accessibilityLabel(isActive ? "Stop Dictation" : "Start Dictation")
+        .accessibilityHint(
+            Text(WorkspaceAccessibilityCopy.dictationHint(
+                isInputEnabled: store.isEffectiveInputEnabled,
+                isActive: isActive
+            ))
+        )
         .accessibilityIdentifier("workspace.dictationButton")
     }
 
@@ -92,6 +103,10 @@ struct ShortcutBarView: View {
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
         .disabled(!store.isEffectiveInputEnabled)
+        .accessibilityHint(
+            WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
+                .map { Text($0) } ?? Text("")
+        )
         .accessibilityIdentifier("workspace.pushClipboardButton")
     }
 }

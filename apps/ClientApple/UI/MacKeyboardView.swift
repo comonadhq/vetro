@@ -104,6 +104,9 @@ struct MacKeyboardView: View {
         let active = isActive(key.role)
         let holdAction = store.toolbarConfiguration.holdAction(forKeyID: key.id)
         let spokenLabel = Self.accessibilityLabel(tapName: face.spokenName, holdAction: holdAction)
+        let unavailableHint = sendsRemoteInput(key.role)
+            ? WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
+            : nil
         if holdAction == .none {
             Button {
                 press(key.role, widthClass: widthClass)
@@ -114,6 +117,7 @@ struct MacKeyboardView: View {
             .background(keyFrameReporter(for: face.frameName))
             .accessibilityLabel(Text(spokenLabel))
             .accessibilityValue(Text(accessibilityValue(for: key.role)))
+            .accessibilityHint(unavailableHint.map { Text($0) } ?? Text(""))
             .accessibilityAddTraits(active ? .isSelected : [])
         } else {
             HoldableKeyboardKeyView(
@@ -123,6 +127,7 @@ struct MacKeyboardView: View {
                 isActive: active,
                 spokenLabel: spokenLabel,
                 accessibilityValue: accessibilityValue(for: key.role),
+                accessibilityHint: unavailableHint,
                 holdActionTitle: holdAction.accessibilityActionTitle,
                 frameReporter: keyFrameReporter(for: face.frameName),
                 onTouchDown: { handleHoldTouchDown(keyID: key.id, holdAction: holdAction) },
@@ -138,6 +143,15 @@ struct MacKeyboardView: View {
                 onAccessibleTap: { press(key.role, widthClass: widthClass) },
                 onAccessibleHold: { performAccessibleHold(holdAction) }
             )
+        }
+    }
+
+    private func sendsRemoteInput(_ role: Role) -> Bool {
+        switch role {
+        case .type, .modifier, .system:
+            true
+        case .page, .functionRowToggle:
+            false
         }
     }
 

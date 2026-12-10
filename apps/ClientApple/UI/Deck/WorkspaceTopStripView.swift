@@ -60,6 +60,7 @@ struct WorkspaceDisconnectButton: View {
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
         .accessibilityLabel("Disconnect")
+        .accessibilityHint("Ends the active Session")
         .accessibilityIdentifier("workspace.disconnectButton")
     }
 }
@@ -86,7 +87,9 @@ struct WorkspaceFullScreenTrackpadButton: View {
         )
         .accessibilityLabel("Trackpad Mode")
         .accessibilityValue(isOn ? "On" : "Off")
-        .accessibilityHint("Uses relative trackpad gestures across the full screen instead of direct touch")
+        .accessibilityHint(
+            Text(WorkspaceAccessibilityCopy.fullScreenTrackpadHint(isInputEnabled: store.isEffectiveInputEnabled))
+        )
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
         .accessibilityIdentifier("workspace.fullScreenTrackpadButton")
     }
@@ -108,6 +111,7 @@ struct WorkspaceMacMenuButton: View {
         }
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
         .accessibilityLabel("Mac")
+        .accessibilityHint("Opens Mac resources, power, and care controls")
         .accessibilityIdentifier("workspace.macMenuButton")
     }
 }

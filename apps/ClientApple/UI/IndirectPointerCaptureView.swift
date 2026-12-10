@@ -1,23 +1,5 @@
 import CoreProtocol
-import SwiftUI
 import UIKit
-
-struct IndirectPointerCaptureView: UIViewRepresentable {
-    let store: WorkspaceStore
-    var isRelativeTrackpadModeActive = false
-
-    func makeUIView(context _: Context) -> IndirectPointerCaptureUIView {
-        IndirectPointerCaptureUIView(
-            store: store,
-            isRelativeTrackpadModeActive: isRelativeTrackpadModeActive
-        )
-    }
-
-    func updateUIView(_ uiView: IndirectPointerCaptureUIView, context _: Context) {
-        uiView.store = store
-        uiView.isRelativeTrackpadModeActive = isRelativeTrackpadModeActive
-    }
-}
 
 enum PinchZoomPhase: Equatable, Sendable {
     case idle
@@ -32,10 +14,12 @@ enum PinchZoomPhase: Equatable, Sendable {
 @MainActor
 final class IndirectPointerCaptureUIView: UIView {
     var store: WorkspaceStore
+    var accessibilityHostName: String
     var isRelativeTrackpadModeActive: Bool {
         didSet {
             if oldValue != isRelativeTrackpadModeActive {
                 cancelActiveDirectTouchesForModeSwitch(wasRelativeTrackpad: oldValue)
+                syncAccessibility()
             }
         }
     }
@@ -55,14 +39,20 @@ final class IndirectPointerCaptureUIView: UIView {
         action: #selector(handleScreenPinch(_:))
     )
 
-    init(store: WorkspaceStore, isRelativeTrackpadModeActive: Bool = false) {
+    init(
+        store: WorkspaceStore,
+        isRelativeTrackpadModeActive: Bool = false,
+        hostName: String = ""
+    ) {
         self.store = store
+        accessibilityHostName = hostName
         self.isRelativeTrackpadModeActive = isRelativeTrackpadModeActive
         super.init(frame: .zero)
         isMultipleTouchEnabled = true
         clipsToBounds = true
         backgroundColor = .clear
         installSurfaceGestures()
+        syncAccessibility()
     }
 
     @available(*, unavailable)
