@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { VetroMark } from "@/components/vetro-mark";
 import { guidePath, guides } from "@/lib/guides";
-import { trademarkCredit } from "@/lib/page-copy";
+import { trademarkCredit, websiteAnalyticsNote } from "@/lib/page-copy";
 import { site } from "@/lib/site";
 
 export function SiteFooter() {
@@ -94,7 +94,8 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="mx-auto max-w-6xl border-t border-border px-4 py-6 md:px-6">
-        <p className="text-xs leading-5 text-muted-foreground">{trademarkCredit}</p>
+        <p className="text-xs leading-5 text-muted-foreground">{websiteAnalyticsNote}</p>
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">{trademarkCredit}</p>
       </div>
     </footer>
   );
