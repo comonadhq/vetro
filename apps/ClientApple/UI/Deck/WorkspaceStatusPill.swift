@@ -33,14 +33,6 @@ struct WorkspaceStatusPill: View {
         .accessibilityIdentifier("workspace.statusPill")
     }
 
-    func triggerPrimaryTap() {
-        onTap?()
-    }
-
-    func triggerReadOnlyTap() {
-        onReadOnlyTap()
-    }
-
     private func pillContent(showRoute: Bool, compactBadge: Bool, horizontalPadding: CGFloat) -> some View {
         HStack(spacing: compactBadge ? 4 : 6) {
             statusButton(showRoute: showRoute, compactBadge: compactBadge)

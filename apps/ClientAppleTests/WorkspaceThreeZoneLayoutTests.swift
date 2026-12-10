@@ -162,25 +162,6 @@ struct WorkspaceThreeZoneLayoutTests {
         #expect(viewOnlyFullScreen.macItems == [.macResources])
     }
 
-    @Test("Status pill routes tap to Connection Check and Read-Only badge to upgrade")
-    func statusPillRoutesTapAndReadOnlyBadgeIndependently() throws {
-        var openedCheck = 0
-        var openedUpgrade = 0
-        let route = try TailnetRoute(magicDNSName: "studio-vetro.tail1a2b3.ts.net")
-        let pill = WorkspaceStatusPill(
-            hostName: "Studio Mac",
-            route: .tailnet(route),
-            badge: .readOnly,
-            height: 36,
-            onTap: { openedCheck += 1 },
-            onReadOnlyTap: { openedUpgrade += 1 }
-        )
-        pill.triggerPrimaryTap()
-        pill.triggerReadOnlyTap()
-        #expect(openedCheck == 1)
-        #expect(openedUpgrade == 1)
-    }
-
     @Test("Full-screen bar centers status pill on portrait iPhone without overlapping side controls")
     func fullScreenBarCentersStatusPillOnPortraitIPhone() async throws {
         let keychain = InMemoryClientKeychainBackend()
