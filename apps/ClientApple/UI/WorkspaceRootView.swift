@@ -128,11 +128,17 @@ struct WorkspaceRootView: View {
                 }
             #endif
 
-            WorkspaceStatusBannersOverlay(store: store)
+            if !store.connectionState.isConnected {
+                WorkspaceStatusBannersOverlay(store: store)
+            }
 
             if store.faceIDLockController.shouldBlockVideoFrames {
                 PrivacyLockOverlayView(store: store)
             }
+        }
+        .coordinateSpace(name: Self.workspaceCoordinateSpace)
+        .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
+            onMeasuredFramesChange?(frames)
         }
         .sheet(isPresented: unlockedSheetBinding($showingSettingsSheet), onDismiss: presentPendingSheet) {
             SettingsSheetView(

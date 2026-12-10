@@ -8,6 +8,7 @@ struct WorkspaceMeasuredFrames: Equatable, Sendable {
     var controlsFrame: CGRect = .zero
     var floatingBarFrame: CGRect = .zero
     var fullScreenStatusPillFrame: CGRect = .zero
+    var statusBannerFrame: CGRect = .zero
 }
 
 struct WorkspaceRegionFramesKey: PreferenceKey {
@@ -29,6 +30,9 @@ struct WorkspaceRegionFramesKey: PreferenceKey {
         }
         if !next.fullScreenStatusPillFrame.isEmpty {
             value.fullScreenStatusPillFrame = next.fullScreenStatusPillFrame
+        }
+        if !next.statusBannerFrame.isEmpty {
+            value.statusBannerFrame = next.statusBannerFrame
         }
     }
 }

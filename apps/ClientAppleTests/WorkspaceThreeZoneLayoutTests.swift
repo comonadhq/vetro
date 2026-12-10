@@ -227,6 +227,79 @@ struct WorkspaceThreeZoneLayoutTests {
         }
     }
 
+    @Test("Connected status banners clear top controls in Split and Full-Screen modes")
+    func connectedStatusBannersClearTopControlsInSplitAndFullScreen() async throws {
+        let store = makeConnectedWorkspaceStore()
+        store.productivity.dictationState = .listening(volatileText: "Testing dictation")
+
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852)) { window in
+            let splitMeasured = try await measureWorkspace(
+                store: store,
+                deckVisibility: nil,
+                in: window
+            ) { frames in
+                frames.utilityStripFrame.height > 20 && frames.statusBannerFrame.height > 20
+            }
+            #expect(splitMeasured.statusBannerFrame.minY >= splitMeasured.utilityStripFrame.maxY)
+
+            store.productivity.dictationState = .idle
+            store.productivity.fileTransferProgress = .sending(
+                transferID: FileTransferID(UUID()),
+                fileName: "report.pdf",
+                bytesSent: 512,
+                totalBytes: 2048
+            )
+            let fullMeasured = try await measureWorkspace(
+                store: store,
+                deckVisibility: .hidden,
+                in: window
+            ) { frames in
+                frames.floatingBarFrame.height > 20 && frames.statusBannerFrame.height > 20
+            }
+            #expect(fullMeasured.statusBannerFrame.minY >= fullMeasured.floatingBarFrame.maxY)
+        }
+    }
+
+    private func makeConnectedWorkspaceStore() -> WorkspaceStore {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false
+        )
+        let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
+        store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
+        store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
+        return store
+    }
+
+    private func measureWorkspace(
+        store: WorkspaceStore,
+        deckVisibility: WorkspaceDeckVisibility?,
+        in window: UIWindow,
+        ready: (WorkspaceMeasuredFrames) -> Bool
+    ) async throws -> WorkspaceMeasuredFrames {
+        var measured = WorkspaceMeasuredFrames()
+        let host = UIHostingController(
+            rootView: WorkspaceRootView(
+                store: store,
+                foldObservationOverride: .unavailable,
+                deckVisibilityOverride: deckVisibility,
+                onMeasuredFramesChange: { measured = $0 }
+            )
+        )
+        host.safeAreaRegions = []
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        try await waitForLayout {
+            window.layoutIfNeeded()
+            return ready(measured)
+        }
+        return measured
+    }
+
     private func waitForLayout(
         timeoutSeconds: Double = 2.0,
         condition: () -> Bool

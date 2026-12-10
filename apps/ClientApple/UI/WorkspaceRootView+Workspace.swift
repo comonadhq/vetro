@@ -73,15 +73,11 @@ extension WorkspaceRootView {
             hostInputEnabled: hostInputEnabled
         )
         .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-        .coordinateSpace(name: Self.workspaceCoordinateSpace)
         .onAppear {
             store.updateViewportPixels(size: proxy.size, scale: displayScale)
         }
         .onChange(of: proxy.size) { _, newSize in
             store.updateViewportPixels(size: newSize, scale: displayScale)
-        }
-        .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
-            onMeasuredFramesChange?(frames)
         }
     }
 
@@ -143,6 +139,24 @@ extension WorkspaceRootView {
                 .offset(x: layout.controlsFrame.minX, y: layout.controlsFrame.minY)
                 .zIndex(1)
             }
+
+            WorkspaceStatusBannersOverlay(
+                store: store,
+                topOffset: Self.statusBannerTopOffset(for: layout)
+            )
+            .frame(width: containerSize.width, height: containerSize.height, alignment: .top)
+            .zIndex(5)
+        }
+    }
+
+    private static func statusBannerTopOffset(for layout: WorkspaceLayoutRects) -> CGFloat {
+        switch layout.pose {
+        case .fullScreen:
+            48
+        case .standard, .compact, .vertical:
+            layout.utilityStripFrame.height > 0 ? layout.utilityStripFrame.maxY : 0
+        case .tabletop:
+            0
         }
     }
 
@@ -279,58 +293,68 @@ private struct WorkspaceVideoRegionView: View {
 
 struct WorkspaceStatusBannersOverlay: View {
     let store: WorkspaceStore
+    var topOffset: CGFloat = 0
 
     var body: some View {
         if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
+            bannerSlot {
                 FailoverStatusBannerView(store: store)
-                Spacer()
             }
-            .zIndex(5)
         } else if let notice = store.displayFocusState.surfaceNoticeBanner,
                   store.connectionState.isConnected,
                   !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
+            bannerSlot {
                 surfaceNoticeBanner(notice)
-                Spacer()
             }
-            .zIndex(5)
         } else if let transferText = store.fileTransferProgress.summaryText,
                   store.connectionState.isConnected,
                   !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
+            bannerSlot {
                 fileTransferBanner(transferText)
-                Spacer()
             }
-            .zIndex(5)
         } else if let dictationText = store.dictationState.bannerText,
                   store.connectionState.isConnected,
                   !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
+            bannerSlot {
                 dictationBanner(dictationText)
-                Spacer()
             }
-            .zIndex(5)
         } else if let clipText = store.clipboardPushStatus.noticeText,
                   store.connectionState.isConnected,
                   !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
+            bannerSlot {
                 dismissibleStatusBanner(clipText, systemImage: "doc.on.clipboard") {
                     store.dismissClipboardPushStatus()
                 }
-                Spacer()
             }
-            .zIndex(5)
         } else if let powerText = store.lastPowerActionNotice,
                   store.connectionState.isConnected,
                   !store.faceIDLockController.shouldBlockVideoFrames {
-            VStack {
+            bannerSlot {
                 dismissibleStatusBanner(powerText, systemImage: "power") {
                     store.clearPowerActionNotice()
                 }
-                Spacer()
             }
-            .zIndex(5)
+        }
+    }
+
+    private func bannerSlot(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            content()
+                .background(measureBannerFrame)
+            Spacer(minLength: 0)
+        }
+        .padding(.top, topOffset)
+        .zIndex(5)
+    }
+
+    private var measureBannerFrame: some View {
+        GeometryReader { bannerProxy in
+            Color.clear.preference(
+                key: WorkspaceRegionFramesKey.self,
+                value: WorkspaceMeasuredFrames(
+                    statusBannerFrame: bannerProxy.frame(in: .named(WorkspaceRootView.workspaceCoordinateSpace))
+                )
+            )
         }
     }
 
