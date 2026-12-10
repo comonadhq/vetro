@@ -397,7 +397,7 @@ private enum StringCatalogTestFixtures {
               }
             },
             "fr": {
-              "stringUnit": { "state": "translated", "value": "%1$#@items@ (%2$@), %3$lld ignorés." },
+              "stringUnit": { "state": "translated", "value": "%1$#@items@ (%2$@), %3$lld ignorés. (%%3$#@skipped@)" },
               "substitutions": {
                 "items": {
                   "argNum": 1,

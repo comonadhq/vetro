@@ -315,17 +315,18 @@ enum StringCatalogAudit {
     }
 
     private static func extractSubstitutionRefs(from text: String) -> [(Int, String)] {
+        let sanitized = text.replacingOccurrences(of: "%%", with: "")
         let pattern = #"%(\d+)\$#@([A-Za-z0-9_]+)@"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             return []
         }
-        let range = NSRange(text.startIndex ..< text.endIndex, in: text)
+        let range = NSRange(sanitized.startIndex ..< sanitized.endIndex, in: sanitized)
         var results: [(Int, String)] = []
-        for match in regex.matches(in: text, range: range) {
-            if let posRange = Range(match.range(at: 1), in: text),
-               let nameRange = Range(match.range(at: 2), in: text),
-               let pos = Int(text[posRange]) {
-                results.append((pos, String(text[nameRange])))
+        for match in regex.matches(in: sanitized, range: range) {
+            if let posRange = Range(match.range(at: 1), in: sanitized),
+               let nameRange = Range(match.range(at: 2), in: sanitized),
+               let pos = Int(sanitized[posRange]) {
+                results.append((pos, String(sanitized[nameRange])))
             }
         }
         return results
