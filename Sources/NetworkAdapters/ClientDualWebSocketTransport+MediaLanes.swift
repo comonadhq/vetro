@@ -25,10 +25,14 @@ extension ClientDualWebSocketTransport {
         timeoutSeconds: TimeInterval = 5.0
     ) async throws(NetworkAdapterError) -> DualWebSocketProbeResult {
         let clampedTimeout = max(0.05, timeoutSeconds)
+        let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
+        let session = makeURLSession(
+            delegate: sessionDelegate,
+            timeoutSeconds: clampedTimeout,
+            isLoopback: endpoint.isLoopback
+        )
         let startedAt = ContinuousClock.now
         let deadline = deadlineFromNow(seconds: clampedTimeout)
-        let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
-        let session = makeURLSession(delegate: sessionDelegate, timeoutSeconds: clampedTimeout)
         let lifetime = CompositeSocketLifetime()
         lifetime.register(abort: { session.invalidateAndCancel() })
         defer { session.invalidateAndCancel() }
@@ -43,8 +47,12 @@ extension ClientDualWebSocketTransport {
             lifetime: lifetime
         )
 
-        return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
-            try await self.executeProbe(context)
+        do throws(NetworkAdapterError) {
+            return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
+                try await self.executeProbe(context)
+            }
+        } catch {
+            throw sessionDelegate.recordedFailure(fallback: error)
         }
     }
 
@@ -57,8 +65,8 @@ extension ClientDualWebSocketTransport {
             path: HostDualWebSocketServer.controlPath,
             timeoutSeconds: context.timeoutSeconds
         )
-        context.lifetime.register(abort: { controlWS.cancel(with: .normalClosure, reason: nil) })
-        defer { controlWS.cancel(with: .normalClosure, reason: nil) }
+        context.lifetime.register(abort: { (controlWS as URLSessionTask).cancel() })
+        defer { (controlWS as URLSessionTask).cancel() }
 
         var handshake = try makeClientHandshakeState(
             pattern: .ik,
@@ -94,8 +102,8 @@ extension ClientDualWebSocketTransport {
             path: HostDualWebSocketServer.mediaPath,
             timeoutSeconds: context.timeoutSeconds
         )
-        context.lifetime.register(abort: { mediaWS.cancel(with: .normalClosure, reason: nil) })
-        defer { mediaWS.cancel(with: .normalClosure, reason: nil) }
+        context.lifetime.register(abort: { (mediaWS as URLSessionTask).cancel() })
+        defer { (mediaWS as URLSessionTask).cancel() }
         _ = try await bindMediaLane(
             subsession: finalized.mediaSubsession,
             mode: .probe,

@@ -74,38 +74,43 @@ struct ClientCloudflareSettingsTests {
             jwk: jwk,
             clientPublicKey: clientIdentity.key.publicKey
         )
-        defer { Task { await loopback.server.stop() } }
-
-        let store = makeSelfBuiltCloudflareStore(keychain: keychain, loopbackPort: loopback.port)
-        await store.refreshEntitlement()
-        let host = PairedHostRecord(
-            hostName: "Cloud Mac",
-            publicKeyHex: loopback.hostKey.publicKey.hexString,
-            endpoints: ["cf://cloud-mac.example.com"],
-            pairedAtUnixSeconds: 1_800_000_000,
-            lastConnectedAtUnixSeconds: nil
-        )
-
-        await store.runConnectionCheck(for: host)
-        let failedResult = try #require(store.diagnosticResults.first)
-        if case let .authFailed(reason) = failedResult.status {
-            #expect(!reason.isEmpty)
-        } else {
-            Issue.record(
-                Comment(rawValue: "expected authFailed when Access credentials are missing, got \(failedResult.status)")
+        do {
+            let store = makeSelfBuiltCloudflareStore(keychain: keychain, loopbackPort: loopback.port)
+            await store.refreshEntitlement()
+            let host = PairedHostRecord(
+                hostName: "Cloud Mac",
+                publicKeyHex: loopback.hostKey.publicKey.hexString,
+                endpoints: ["cf://cloud-mac.example.com"],
+                pairedAtUnixSeconds: 1_800_000_000,
+                lastConnectedAtUnixSeconds: nil
             )
-        }
 
-        let jwt = try jwk.signOwnerJWT(email: "owner@comonad.co.uk")
-        try await store.saveCloudflareAccessJWT(jwt, forHostname: "cloud-mac.example.com")
-        await store.runConnectionCheck(for: host)
-        let passedResult = try #require(store.diagnosticResults.first)
-        guard case .reachable = passedResult.status else {
-            Issue.record(
-                Comment(rawValue: "expected reachable after saving Access JWT, got \(passedResult.status)")
-            )
-            return
+            await store.runConnectionCheck(for: host)
+            let failedResult = try #require(store.diagnosticResults.first)
+            if case let .authFailed(reason) = failedResult.status {
+                #expect(!reason.isEmpty)
+            } else {
+                Issue.record(
+                    Comment(
+                        rawValue: "expected authFailed when Access credentials are missing, got \(failedResult.status)"
+                    )
+                )
+            }
+
+            let jwt = try jwk.signOwnerJWT(email: "owner@comonad.co.uk")
+            try await store.saveCloudflareAccessJWT(jwt, forHostname: "cloud-mac.example.com")
+            await store.runConnectionCheck(for: host)
+            let passedResult = try #require(store.diagnosticResults.first)
+            if case .reachable = passedResult.status {} else {
+                Issue.record(
+                    Comment(rawValue: "expected reachable after saving Access JWT, got \(passedResult.status)")
+                )
+            }
+        } catch {
+            await loopback.server.stop()
+            throw error
         }
+        await loopback.server.stop()
     }
 
     @Test("Cellular initial connect skips unreachable LAN route and dials Cloudflare Tunnel immediately")

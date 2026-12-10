@@ -341,9 +341,12 @@ private extension HostDualWebSocketServer {
         } catch {
             inFlightStreams.removeValue(forKey: connectionID)
             if !isStopped, error != .requestTimedOut, error != .connectionClosed {
-                try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request"))
+                await stream.sendFinalRawBytesAndClose(
+                    WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request")
+                )
+            } else {
+                await stream.close()
             }
-            await stream.close()
             return
         }
         if request.path == Self.authCallbackPath {
@@ -365,17 +368,19 @@ private extension HostDualWebSocketServer {
         acceptedListenEpoch: UInt64
     ) async {
         guard request.path == Self.controlPath || request.path == Self.mediaPath else {
-            try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 404, reason: "Not Found"))
             inFlightStreams.removeValue(forKey: connectionID)
-            await stream.close()
+            await stream.sendFinalRawBytesAndClose(
+                WebSocketHTTPCodec.errorResponse(statusCode: 404, reason: "Not Found")
+            )
             return
         }
         do throws(NetworkAdapterError) {
             try WebSocketHTTPCodec.validateUpgradeHeaders(request.headers)
         } catch {
-            try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request"))
             inFlightStreams.removeValue(forKey: connectionID)
-            await stream.close()
+            await stream.sendFinalRawBytesAndClose(
+                WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request")
+            )
             return
         }
         let authEpoch = serverEpoch
@@ -383,9 +388,8 @@ private extension HostDualWebSocketServer {
         do throws(NetworkAdapterError) {
             routeContext = try await authorizeUpgrade(headers: request.headers, acceptedEpoch: authEpoch)
         } catch {
-            await sendUpgradeRejection(error, on: stream)
             inFlightStreams.removeValue(forKey: connectionID)
-            await stream.close()
+            await sendUpgradeRejectionAndClose(error, on: stream)
             return
         }
         guard !isStopped, acceptedListenEpoch == listenEpoch, authEpoch == serverEpoch else {
@@ -394,9 +398,10 @@ private extension HostDualWebSocketServer {
             return
         }
         guard let wsKey = request.webSocketKey else {
-            try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request"))
             inFlightStreams.removeValue(forKey: connectionID)
-            await stream.close()
+            await stream.sendFinalRawBytesAndClose(
+                WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request")
+            )
             return
         }
         do throws(NetworkAdapterError) {

@@ -180,23 +180,35 @@ actor LoopbackWebSocketStream {
         guard !isClosed else {
             return
         }
+        let closeFrame = try? WebSocketFrameCodec.encodeFrame(opcode: .close, payload: Data())
+        await sendFinalBytesAndDrainClose(closeFrame)
+    }
+
+    func sendFinalRawBytesAndClose(_ data: Data) async {
+        guard !isClosed else {
+            return
+        }
+        await sendFinalBytesAndDrainClose(data)
+    }
+
+    private func sendFinalBytesAndDrainClose(_ finalBytes: Data?) async {
         markClosedAndNotify()
-        if let closeFrame = try? WebSocketFrameCodec.encodeFrame(opcode: .close, payload: Data()) {
+        if let finalBytes {
             let connection = connection
             let lifetime = CompositeSocketLifetime()
             lifetime.register(abort: { connection.cancel() })
             _ = try? await withSocketDeadline(deadlineFromNow(seconds: 0.15), lifetime: lifetime) {
-                try await Self.sendFinalCloseFrame(closeFrame, on: connection)
+                try await Self.sendFinalPayload(finalBytes, on: connection)
                 await Self.drainUntilPeerCloses(on: connection)
             }
         }
         connection.cancel()
     }
 
-    private static func sendFinalCloseFrame(_ closeFrame: Data, on connection: NWConnection) async throws {
+    private static func sendFinalPayload(_ payload: Data, on connection: NWConnection) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             connection.send(
-                content: closeFrame,
+                content: payload,
                 contentContext: .finalMessage,
                 isComplete: true,
                 completion: .contentProcessed { error in
