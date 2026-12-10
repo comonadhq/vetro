@@ -103,7 +103,7 @@
     "callersKnow": [
       "B10/S3 is collapsed to State. done in docs/plans/vetro-v1/B10.md after PR #112, PR #113, and closed issue #27",
       "B10/S4 remains the single active owner walk session in B10.md with tracker issue #31 open",
-      "All CloudflareSignIn invariants (CF1, CF2, CF3) and laws (L1, L2, L3) remain intact in B10.md: formal/CloudflareDualWSSSafety.tla checks AccessGateBeforeNoise (CF3/L3) and ZeroAPITokenPersisted (CF1/L1), while the cf-zero-api-token Swift control and the cf-login-url-pinned Swift control in Tests/TransportCoreTests/CloudflareSignInTests.swift check concrete cert.pem cleanup (L1) and pinned sign-in URL validation (CF2/L2)"
+      "All CloudflareSignIn invariants (CF1, CF2, CF3) and laws (L1, L2, L3) remain intact in B10.md: formal/CloudflareDualWSSSafety.tla checks AccessGateBeforeNoise (CF3/L3) and ZeroAPITokenPersisted (CF1/L1), Tests/NetworkAdaptersTests/CloudflaredSignInProvisionerTests.swift (cf-zero-api-token) checks concrete cert.pem cleanup (L1), and Tests/TransportCoreTests/CloudflareSignInTests.swift (cf-login-url-pinned) checks pinned sign-in URL validation (CF2/L2)"
     ],
     "deletionTest": "Reverting this plan update leaves completed B10/S3 marked State. now alongside active B10/S4, causing astack plan state and programme resumption to report finished Cloudflare sign-in work as pending.",
     "alternatives": [
