@@ -292,7 +292,7 @@ private struct WorkspaceVideoRegionView: View {
                     hostName: hostName,
                     isRelativeTrackpadModeActive: isFullScreen && store.isFullScreenTrackpadMode,
                     isInputEnabled: store.isEffectiveInputEnabled,
-                    hasRenderedFrame: store.videoRenderer.renderedFrameCount > 0
+                    hasRenderedFrame: store.videoRenderer.hasRenderedFrame
                 )
             }
             .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))

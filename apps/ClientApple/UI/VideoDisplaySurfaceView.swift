@@ -31,7 +31,7 @@ struct VideoDisplaySurfaceView: View {
                     .frame(width: fittedRect.width, height: fittedRect.height, alignment: .topLeading)
                     .offset(x: fittedRect.origin.x, y: fittedRect.origin.y)
                 }
-                if renderer.renderedFrameCount == 0 {
+                if !renderer.hasRenderedFrame {
                     VStack(spacing: 8) {
                         Image(systemName: "display")
                             .font(.system(size: 28, weight: .regular))

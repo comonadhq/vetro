@@ -92,6 +92,10 @@
       "obligation": "VO-1"
     },
     {
+      "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+      "obligation": "VO-1"
+    },
+    {
       "path": "apps/ClientAppleTests/VoiceOverAccessibilityTests.swift",
       "obligation": "VO-1"
     },

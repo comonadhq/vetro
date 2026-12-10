@@ -87,7 +87,7 @@ extension IndirectPointerCaptureUIView {
         }
         let resolvedName = resolvedAccessibilityHostName()
         let effectiveInput = isInputEnabled ?? store.isEffectiveInputEnabled
-        let rendered = hasRenderedFrame ?? (store.videoRenderer.renderedFrameCount > 0)
+        let rendered = hasRenderedFrame ?? store.videoRenderer.hasRenderedFrame
         isAccessibilityElement = true
         accessibilityIdentifier = "workspace.videoSurface"
         accessibilityTraits = [.allowsDirectInteraction]
