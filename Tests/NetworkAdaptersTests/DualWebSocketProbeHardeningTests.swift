@@ -1,4 +1,3 @@
-import CryptoKit
 import CryptoNoise
 import Foundation
 import Network
@@ -121,8 +120,8 @@ struct DualWebSocketProbeHardeningTests {
 
     @Test("HTTP 401 upgrade rejection delivers full response and clean TCP FIN without reset")
     func upgradeRejectionSendsCleanFINWithoutReset() async throws {
-        let fixture = try makeProbeHardeningES256Fixture(kid: "probe-fin-1")
-        let validator = try makeProbeHardeningValidator(fixture: fixture)
+        let fixture = try makeIntegrationES256Fixture(kid: "probe-fin-1")
+        let validator = try makeIntegrationAccessValidator(fixture: fixture)
         let server = HostDualWebSocketServer(
             hostStaticKey: NoisePrivateKey(),
             peerStore: InMemoryPeerStore(),
@@ -145,8 +144,8 @@ struct DualWebSocketProbeHardeningTests {
 
     @Test("Repeated Access-protected loopback probes report 401 and recover with JWT cleanly")
     func repeatedAccessProtectedLoopbackProbesPassWithoutTimeouts() async throws {
-        let fixture = try makeProbeHardeningES256Fixture(kid: "probe-repeat-1")
-        let validator = try makeProbeHardeningValidator(fixture: fixture)
+        let fixture = try makeIntegrationES256Fixture(kid: "probe-repeat-1")
+        let validator = try makeIntegrationAccessValidator(fixture: fixture)
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
@@ -270,61 +269,4 @@ private func receiveRawTCPChunk(on connection: NWConnection) async -> RawTCPChun
             continuation.resume(returning: RawTCPChunk(data: data, isComplete: isComplete, error: error))
         }
     }
-}
-
-private struct ProbeHardeningStaticJWKSFetcher: CloudflareJWKSFetcher {
-    let data: Data
-    func fetchJWKS(from _: URL) async throws(NetworkAdapterError) -> Data {
-        data
-    }
-}
-
-private struct ProbeHardeningES256Fixture {
-    let jwk: [String: String]
-    let signJWT: ([String: Any]) throws -> String
-
-    func signOwnerJWT(email: String) throws -> String {
-        try signJWT([
-            "iss": "https://comonad.cloudflareaccess.com",
-            "aud": ["vetro-aud"],
-            "exp": 1_800_000_900,
-            "email": email
-        ])
-    }
-}
-
-private func makeProbeHardeningES256Fixture(kid: String) throws -> ProbeHardeningES256Fixture {
-    let privateKey = P256.Signing.PrivateKey()
-    let rawPub = privateKey.publicKey.rawRepresentation
-    let jwk: [String: String] = [
-        "kid": kid,
-        "kty": "EC",
-        "crv": "P-256",
-        "alg": "ES256",
-        "x": NoiseEncoding.encodeBase64URL(Data(rawPub.prefix(32))),
-        "y": NoiseEncoding.encodeBase64URL(Data(rawPub.suffix(32)))
-    ]
-    return ProbeHardeningES256Fixture(jwk: jwk) { claims in
-        let headerData = try JSONSerialization.data(withJSONObject: ["alg": "ES256", "kid": kid, "typ": "JWT"])
-        let payloadData = try JSONSerialization.data(withJSONObject: claims)
-        let signingInput = "\(NoiseEncoding.encodeBase64URL(headerData)).\(NoiseEncoding.encodeBase64URL(payloadData))"
-        let sig = try privateKey.signature(for: Data(signingInput.utf8)).rawRepresentation
-        return "\(signingInput).\(NoiseEncoding.encodeBase64URL(sig))"
-    }
-}
-
-private func makeProbeHardeningValidator(
-    fixture: ProbeHardeningES256Fixture
-) throws -> CloudflareAccessJWKSValidator {
-    let jwksData = try JSONSerialization.data(withJSONObject: ["keys": [fixture.jwk]])
-    let policy = CloudflareAccessPolicy(
-        teamDomain: "comonad.cloudflareaccess.com",
-        requiredAudience: "vetro-aud",
-        allowedEmails: ["owner@comonad.co.uk"]
-    )
-    return try CloudflareAccessJWKSValidator(
-        policy: policy,
-        fetcher: ProbeHardeningStaticJWKSFetcher(data: jwksData),
-        clock: { 1_800_000_000 }
-    )
 }
