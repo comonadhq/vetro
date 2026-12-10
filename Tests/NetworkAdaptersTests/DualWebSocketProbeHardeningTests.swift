@@ -137,22 +137,43 @@ struct DualWebSocketProbeHardeningTests {
             var aborted = false
             var sendCompleted = false
             var drainStarted = false
+            var sendContinuation: CheckedContinuation<Void, any Error>?
         }
         let state = Mutex(CloseState())
         await LoopbackWebSocketStream.sendFinalPayloadAndDrain(
             budget: .boundedTotal(seconds: 0.02),
-            abort: { state.withLock { $0.aborted = true } },
+            abort: {
+                let pending: CheckedContinuation<Void, any Error>? = state.withLock { current in
+                    current.aborted = true
+                    let continuation = current.sendContinuation
+                    current.sendContinuation = nil
+                    return continuation
+                }
+                pending?.resume(throwing: NetworkAdapterError.connectionClosed)
+            },
             send: {
-                try await Task.sleep(for: .milliseconds(80))
+                try await withCheckedThrowingContinuation { continuation in
+                    let alreadyAborted = state.withLock { current -> Bool in
+                        if current.aborted {
+                            return true
+                        }
+                        current.sendContinuation = continuation
+                        return false
+                    }
+                    if alreadyAborted {
+                        continuation.resume(throwing: NetworkAdapterError.connectionClosed)
+                    }
+                }
                 state.withLock { $0.sendCompleted = true }
             },
             drain: { state.withLock { $0.drainStarted = true } }
         )
 
-        let snapshot = state.withLock { $0 }
-        #expect(snapshot.aborted)
-        #expect(!snapshot.sendCompleted)
-        #expect(!snapshot.drainStarted)
+        let (aborted, sendCompleted) = state.withLock { ($0.aborted, $0.sendCompleted) }
+        let drainStarted = state.withLock { $0.drainStarted }
+        #expect(aborted)
+        #expect(!sendCompleted)
+        #expect(!drainStarted)
     }
 
     @Test("HTTP 401 upgrade rejection delivers full response and clean TCP FIN without reset")
