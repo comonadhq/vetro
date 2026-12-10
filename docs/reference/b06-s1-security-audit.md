@@ -157,7 +157,7 @@ Findings on Surface 6: `#129` (High), `#138` (Medium), `#148` (Low).
 - Loopback Dual-WSS probes bypass system proxy XPC, create `URLSession` before probe deadlines, preserve HTTP 401 or 403 errors, and send clean TCP FIN. Repeated `ClientCloudflareSettingsTests` runs pass with 0 failures, 0 sleeps, and 0 retries [criterion:CF-FLAKE-1].
 - Protocol version 11 rejects version 10 `hello`, `welcome`, and handshake readiness tags with `unsupportedProtocolVersion(10)` and rejects truncated or trailing-byte version 11 frames [criterion:PROTO-V11-1].
 - `ControlMessage.hello` and `ControlMessage.welcome` round-trip known and unknown `ProtocolFeatureSet` bits, and `ProtocolFeatureSet.negotiateFeatures` obeys intersection laws. `SessionStateMachine` negotiates features once per Session, clears them on close or revocation, and wires them across Host, Client, and failover [criterion:PROTO-FEAT-1].
-- The internal security audit covers all 6 surfaces, cites `REVOKE-1`, and passes STE with 0 deny findings. It records a release-gate verdict and files one severity-tagged GitHub issue per concrete finding (`#123` to `#149`) [criterion:AUDIT-1].
+- The internal security audit covers all 6 surfaces, cites `REVOKE-1`, and passes STE with 0 deny findings. It records a release-gate verdict and files one severity-tagged GitHub issue per concrete finding (`#123` to `#149`) [criterion:B06-AUDIT-1].
 
 ## Controls
 
@@ -165,10 +165,11 @@ Findings on Surface 6: `#129` (High), `#138` (Medium), `#148` (Low).
 |---|---|---|---|
 | CF-FLAKE-1 | `cf-loopback-probe-hardening` | `Tests/NetworkAdaptersTests/DualWebSocketProbeHardeningTests.swift` | "Loopback Dual-WSS probe bypasses proxy XPC, sends clean TCP FIN, and preserves HTTP auth errors" |
 | PROTO-V11-1 | `proto-v11-version-gate` | `Tests/CoreProtocolTests/ProtocolFeatureNegotiationTests.swift` | "Protocol v11 rejects v10 wire frames and malformed v11 feature payloads" |
-| PROTO-V11-1 | `proto-v11-version-gate` | `Tests/NetworkAdaptersTests/ProtocolVersion11HandshakeTests.swift` | "HandshakeConfirmation rejects v10 readiness tags and accepts v11 tags" |
-| PROTO-FEAT-1 | `proto-feature-negotiation` | `Tests/CoreProtocolTests/ProtocolFeatureNegotiationTests.swift` | "Hello and Welcome round-trip known and unknown future feature bits" and "ProtocolFeatureSet.negotiateFeatures satisfies intersection laws" |
-| PROTO-FEAT-1 | `proto-feature-negotiation` | `Tests/NetworkAdaptersTests/ProtocolVersion11HandshakeTests.swift` | "HostSessionArbiter intersects local and peer features over loopback QUIC" |
-| AUDIT-1 | `revoke-race-fence` | `Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift` | "Pairing and peer revocation race fence checks (`REVOKE-1`)" |
+| PROTO-V11-1 | `proto-v11-handshake-gate` | `Tests/NetworkAdaptersTests/ProtocolVersion11HandshakeTests.swift` | "HandshakeConfirmation rejects v10 readiness tags and accepts v11 tags" |
+| PROTO-FEAT-1 | `proto-feature-roundtrip` | `Tests/CoreProtocolTests/ProtocolFeatureNegotiationTests.swift` | "Hello and Welcome round-trip known and unknown future feature bits" |
+| PROTO-FEAT-1 | `proto-feature-negotiation` | `Tests/CoreProtocolTests/ProtocolFeatureNegotiationTests.swift` | "ProtocolFeatureSet.negotiateFeatures satisfies intersection laws" |
+| PROTO-FEAT-1 | `proto-arbiter-feature-negotiation` | `Tests/NetworkAdaptersTests/ProtocolVersion11HandshakeTests.swift` | "HostSessionArbiter intersects local and peer features over loopback QUIC" |
+| B06-AUDIT-1 | `revoke-waits-for-pairing-save` | `Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift` | "Revoke waits for a held pairing save and its rollback before returning" |
 
 ## Formal Model
 

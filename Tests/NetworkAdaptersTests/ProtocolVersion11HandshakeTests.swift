@@ -6,7 +6,7 @@ import Testing
 
 @Suite("Protocol v11 Handshake Confirmation and Arbiter Feature Negotiation")
 struct ProtocolVersion11HandshakeTests {
-    @Test("HandshakeConfirmation rejects v10 readiness tags and accepts v11 tags [control:proto-v11-version-gate]")
+    @Test("HandshakeConfirmation rejects v10 readiness tags and accepts v11 tags [control:proto-v11-handshake-gate]")
     func handshakeConfirmationRejectsV10AndAcceptsV11() throws {
         #expect(HandshakeConfirmation.serverReadyTag == Data("vetro-ready-v11".utf8))
         #expect(HandshakeConfirmation.mediaReadyTag == Data("vetro-media-ready-v11".utf8))
@@ -52,7 +52,7 @@ struct ProtocolVersion11HandshakeTests {
     }
 
     @Test(
-        "HostSessionArbiter intersects local and peer features over loopback QUIC [control:proto-feature-negotiation]"
+        "HostSessionArbiter intersects features over loopback QUIC [control:proto-arbiter-feature-negotiation]"
     )
     func arbiterNegotiatesFeaturesAndRejectsSecondHelloOverQUIC() async throws {
         let hostKey = NoisePrivateKey()

@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "change": "b06-s1-protocol-features-audit",
+  "base": "1a579de5e1f9bff85d98f27bba0f1e229a92af3a",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B06.md",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/index.md",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/reference/b06-s1-security-audit.md",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
+      "obligation": "PROTO-V11-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "PROTO-FEAT-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/**",
+      "obligation": "PROTO-FEAT-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport.swift",
+      "obligation": "CF-FLAKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+Handshake.swift",
+      "obligation": "CF-FLAKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+MediaLanes.swift",
+      "obligation": "CF-FLAKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/DualWebSocketSessionDelegate.swift",
+      "obligation": "CF-FLAKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostDualWebSocketServer.swift",
+      "obligation": "CF-FLAKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostDualWebSocketServer+Media.swift",
+      "obligation": "CF-FLAKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/LoopbackWebSocketStream.swift",
+      "obligation": "CF-FLAKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "obligation": "PROTO-FEAT-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+      "obligation": "PROTO-FEAT-1"
+    },
+    {
+      "path": "apps/HostMac/State/**",
+      "obligation": "PROTO-FEAT-1"
+    },
+    {
+      "path": "apps/ClientApple/State/**",
+      "obligation": "PROTO-FEAT-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "PROTO-FEAT-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/DualWebSocketProbeHardeningTests.swift",
+      "obligation": "CF-FLAKE-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/ProtocolVersion11HandshakeTests.swift",
+      "obligation": "PROTO-V11-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "PROTO-FEAT-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "PROTO-FEAT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientCloudflareSettingsTests.swift",
+      "obligation": "CF-FLAKE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "PROTO-FEAT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+      "symbol": "SessionStateMachine"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session",
+      "Transport Route",
+      "Dual-WSS",
+      "Tailnet Node",
+      "Session Hold"
+    ],
+    "invariants": [
+      {
+        "name": "Active Host Sessions admit only paired peers and revoke terminates active peers",
+        "modelRef": "ActivePeerIsAuthorized"
+      },
+      {
+        "name": "Host Session Holds exist only while the matching Session is active",
+        "modelRef": "NoHoldWithoutActiveSession"
+      },
+      {
+        "name": "Pairing tickets are single-use and never accepted after consumption",
+        "modelRef": "SingleUsePairingTicket"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CF-FLAKE-1",
+        "PROTO-V11-1",
+        "PROTO-FEAT-1",
+        "B06-AUDIT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "ProtocolFeatureSet",
+        "link": {
+          "path": "Sources/CoreProtocol/ProtocolFeatureSet.swift",
+          "symbol": "ProtocolFeatureSet"
+        }
+      },
+      {
+        "name": "HelloPayload",
+        "link": {
+          "path": "Sources/CoreProtocol/ProtocolFeatureSet.swift",
+          "symbol": "HelloPayload"
+        }
+      },
+      {
+        "name": "WelcomePayload",
+        "link": {
+          "path": "Sources/CoreProtocol/ProtocolFeatureSet.swift",
+          "symbol": "WelcomePayload"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "negotiateFeatures",
+        "from": "ProtocolFeatureSet",
+        "to": "ProtocolFeatureSet",
+        "link": {
+          "path": "Sources/CoreProtocol/ProtocolFeatureSet.swift",
+          "symbol": "negotiateFeatures"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on ProtocolFeatureSet, HelloPayload, WelcomePayload, and ControlMessage",
+    "laws": [],
+    "typedWitness": "Sources/CoreProtocol/ProtocolFeatureSet.swift"
+  },
+  "abstraction": {
+    "hides": "Big-endian ProtocolFeatureSet wire framing in hello and welcome, one-time per-Session intersection inside SessionStateMachine, loopback URLSession proxy bypass and clean TCP FIN framing on Dual-WSS HTTP rejections, and the six-surface internal security audit register behind typed payloads and docs/reference/b06-s1-security-audit.md",
+    "callersKnow": [
+      "ControlMessage.currentProtocolVersion is 11; version 10 hello, welcome, and Noise readiness tags fail with unsupportedProtocolVersion(10)",
+      "ProtocolFeatureSet carries a 64-bit mask where bits 0 to 8 are v1Baseline and bits 9 to 63 round-trip untouched so Sparkle Host updates intersect cleanly with App-Review-delayed Clients",
+      "SessionStateMachine computes negotiatedFeatures once per Session, rejects a second hello or welcome in the same Session, and clears peerFeatures and negotiatedFeatures on close or revocation",
+      "Loopback Dual-WSS probes bypass system proxy XPC, create URLSession before starting the probe deadline, preserve HTTP 401 or 403 status codes over outer deadlines, and receive clean TCP FIN closures",
+      "The internal security audit in docs/reference/b06-s1-security-audit.md records 0 critical, 7 high (#123 to #129 for B06/S2), 9 medium (#130 to #138), and 11 low (#139 to #149) findings"
+    ],
+    "deletionTest": "Removing ProtocolFeatureNegotiationTests, ProtocolVersion11HandshakeTests, and DualWebSocketProbeHardeningTests allows version 10 frames to decode as truncated instead of unsupportedProtocolVersion, lets duplicate hello frames mutate negotiatedFeatures mid-Session, and reintroduces loopback proxy XPC stalls on ClientCloudflareSettingsTests.",
+    "alternatives": [
+      {
+        "name": "Use string-named capability lists in hello and welcome",
+        "rejectedBecause": "A fixed 8-byte UInt64 OptionSet gives zero-allocation O(1) intersection, bounded wire size, trivial fuzzing, and deterministic forward preservation of unknown bits 9 to 63"
+      },
+      {
+        "name": "Keep inline 5-tuple associated values on ControlMessage.hello and ControlMessage.welcome",
+        "rejectedBecause": "SwiftLint strict enum_case_associated_values_count warns at 5 values; typed HelloPayload and WelcomePayload structs match CarePreviewPayload and PowerActionResult cleanly"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+          "symbol": "applyNegotiation"
+        },
+        "modelAction": "PairClient"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+          "symbol": "close"
+        },
+        "modelAction": "DisconnectActive"
+      }
+    ],
+    "omitted": [
+      "HostSession.tla models Host peer authorization, single-use pairing tickets, Session holds, and revocation; it does not model UInt64 ProtocolFeatureSet bitmask wire framing, loopback URLSession proxy configuration, or Dual-WSS HTTP FIN framing. ProtocolFeatureNegotiationTests, ProtocolVersion11HandshakeTests, DualWebSocketProbeHardeningTests, HostFeatureNegotiationTests, ClientFeatureNegotiationTests, and VetroFuzz verify those concrete invariants."
+    ]
+  },
+  "model": {
+    "module": "formal/HostSession.tla",
+    "config": "formal/HostSession.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two Clients (c1, c2), two TicketIds (1, 2), pairedPeers, pendingReconnects, activePeer, sessionHold, and inputEnabled"
+    ],
+    "fairness": [
+      "WF_vars(ExpireTicket)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "ActivePeerIsAuthorized",
+      "NoHoldWithoutActiveSession",
+      "SingleUsePairingTicket"
+    ],
+    "properties": [
+      "TicketEventuallyEnds"
+    ]
+  },
+  "negative": {
+    "file": "formal/HostSession.tla",
+    "action": "RevokePeer",
+    "original": "    /\\ activePeer' = IF activePeer = c THEN \"none\" ELSE activePeer\n",
+    "replacement": "    /\\ activePeer' = activePeer\n",
+    "defect": "Leaving activePeer unchanged in RevokePeer keeps a revoked peer active after removing it from pairedPeers, violating ActivePeerIsAuthorized",
+    "expect": {
+      "kind": "invariant",
+      "name": "ActivePeerIsAuthorized"
+    }
+  },
+  "limits": [
+    "HostSession.tla verifies peer authorization, Session hold coupling, and single-use ticket invariants at the abstract Host level; B06/S1 audit findings #124 and #130 document concrete code divergences scheduled for remediation in B06/S2 and follow-up tickets.",
+    "Protocol v11 wire framing, feature-set algebraic laws, one-time Session negotiation, and loopback Dual-WSS probe determinism are verified by SwiftPM unit tests, Host and Client Xcode tests, and 25000-iteration release VetroFuzz.",
+    "All 7 high internal audit findings (#123 to #129) block v1.0.0 and execute in B06/S2 before the B06/S3 Release Walk."
+  ]
+}

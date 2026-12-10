@@ -54,7 +54,7 @@ struct ProtocolFeatureNegotiationTests {
     }
 
     @Test(
-        "Hello and Welcome round-trip known and unknown future feature bits [control:proto-feature-negotiation]",
+        "Hello and Welcome round-trip known and unknown future feature bits [control:proto-feature-roundtrip]",
         arguments: [
             ProtocolFeatureSet([]),
             ProtocolFeatureSet.v1Baseline,
