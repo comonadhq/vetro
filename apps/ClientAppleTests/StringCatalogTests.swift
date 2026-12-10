@@ -104,6 +104,7 @@ struct StringCatalogTests {
         )
         #expect(hasForbiddenViolation(in: violations, key: "BareLink", language: "de"))
         #expect(hasForbiddenViolation(in: violations, key: "BareLink", language: "fr"))
+        #expect(hasForbiddenViolation(in: violations, key: "BareLink", language: "ja"))
         #expect(
             violations.contains(
                 .missingPluralForm(key: "Connect to %@ (%lld routes)", language: "fr", form: "one")
@@ -468,14 +469,14 @@ private enum StringCatalogTestFixtures {
         "BareLink": {
           "localizations": {
             "en-GB": { "stringUnit": { "state": "translated", "value": "Vetro" } },
-            "de": { "stringUnit": { "state": "translated", "value": "请访问 vetro.中国/guide。" } },
+            "de": { "stringUnit": { "state": "translated", "value": "请访问 示例.中国/guide。" } },
             "fr": {
               "stringUnit": {
                 "state": "translated",
                 "value": "Vous pouvez vous-même compiler l’application."
               }
             },
-            "ja": { "stringUnit": { "state": "translated", "value": "Vetro" } }
+            "ja": { "stringUnit": { "state": "translated", "value": "vetro.рф/guide" } }
           }
         }
       },

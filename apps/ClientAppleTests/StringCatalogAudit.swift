@@ -68,8 +68,8 @@ enum StringCatalogAudit {
     ]
 
     static let forbiddenPatterns: [String] = [
-        #"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"#
-            + #"[a-z\u00c0-\u024f\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]{2,15}(?:/[^\s。，、；：！？]*)?"#,
+        #"(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+"#
+            + #"\p{L}{2,15}(?:/[^\s。，、；：！？]*)?"#,
         #"auto-?compil\w*|\bcompil\w*|\bkompilier\w*|selbst\s*(?:bauen|gebaut\w*)"#,
         #"\b(?:construi\w*|build\w*|bauen)\b.{0,32}\b"#
             + #"(?:l['’]app\w*|application|vetro|source|sources|quellcode|código|sorgente|gratuit\w*|kostenlos|gratis"#

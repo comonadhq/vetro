@@ -58,8 +58,7 @@ forbidden_regexes = [
     (
         "bare web address",
         re.compile(
-            r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
-            r"[a-z\u00c0-\u024f\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]{2,15}(?:/[^\s。，、；：！？]*)?",
+            r"(?:[^\W_](?:[^\W_-]{0,61}[^\W_])?\.)+[^\W\d_]{2,15}(?:/[^\s。，、；：！？]*)?",
             re.I,
         ),
     ),
@@ -336,7 +335,7 @@ PY
     exit 1
   fi
 
-  # Negative control 5: planted bare web address (including IDN TLD) must fail
+  # Negative control 5: planted bare web addresses (non-ASCII label + Cyrillic TLD) must fail
   local bare_url_app="$TMP_ROOT/neg_bare_url.app"
   rm -rf "$bare_url_app"
   cp -R "$source_app" "$bare_url_app"
@@ -345,17 +344,35 @@ import plistlib, sys
 p = sys.argv[1]
 with open(p, "rb") as f:
     doc = plistlib.load(f)
-doc["Disconnect"] = "请访问 vetro.中国/guide。"
+doc["Disconnect"] = "请访问 示例.中国/guide。"
 with open(p, "wb") as f:
     plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
 PY
   local bare_url_err=""
   if bare_url_err=$(audit_app_bundle "$bare_url_app" 2>&1); then
-    echo "Expected planted bare web address negative control to fail" >&2
+    echo "Expected planted non-ASCII IDN web address negative control to fail" >&2
     exit 1
   fi
-  if [[ "$bare_url_err" != *"forbidden bare web address"* ]] || [[ "$bare_url_err" != *"vetro.中国/guide"* ]]; then
-    echo "Expected bare web address error, got: $bare_url_err" >&2
+  if [[ "$bare_url_err" != *"forbidden bare web address"* ]] || [[ "$bare_url_err" != *"示例.中国/guide"* ]]; then
+    echo "Expected bare IDN web address error, got: $bare_url_err" >&2
+    exit 1
+  fi
+
+  python3 - "$bare_url_app/zh-Hans.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Disconnect"] = "vetro.рф/guide"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  if bare_url_err=$(audit_app_bundle "$bare_url_app" 2>&1); then
+    echo "Expected planted Cyrillic TLD web address negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$bare_url_err" != *"forbidden bare web address"* ]] || [[ "$bare_url_err" != *"vetro.рф/guide"* ]]; then
+    echo "Expected Cyrillic TLD web address error, got: $bare_url_err" >&2
     exit 1
   fi
 
