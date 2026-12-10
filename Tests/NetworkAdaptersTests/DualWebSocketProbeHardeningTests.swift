@@ -53,6 +53,14 @@ struct DualWebSocketProbeHardeningTests {
 
         let idleDelegate = DualWebSocketSessionDelegate(isQuickTunnel: false)
         #expect(idleDelegate.recordedFailure(fallback: .requestTimedOut) == .requestTimedOut)
+
+        let mixedLaneDelegate = DualWebSocketSessionDelegate(isQuickTunnel: false)
+        mixedLaneDelegate.recordStatus(101, forTaskID: 1)
+        mixedLaneDelegate.recordStatus(401, forTaskID: 2)
+        let mixedError = mixedLaneDelegate.recordedFailure(fallback: .requestTimedOut)
+        if case .cloudflareAccessUnauthorized = mixedError {} else {
+            Issue.record("expected cloudflareAccessUnauthorized after 101 on control lane, got \(mixedError)")
+        }
     }
 
     @Test("Final HTTP response send uses full write budget before starting short drain deadline")

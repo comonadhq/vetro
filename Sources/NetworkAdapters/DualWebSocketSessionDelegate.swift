@@ -15,7 +15,7 @@ final class DualWebSocketSessionDelegate: NSObject, URLSessionWebSocketDelegate,
             if state.byTaskID[taskID] == nil {
                 state.byTaskID[taskID] = statusCode
             }
-            if state.latest == nil {
+            if state.latest == nil, mapMappableHTTPStatus(statusCode) != nil {
                 state.latest = statusCode
             }
         }
@@ -53,20 +53,24 @@ final class DualWebSocketSessionDelegate: NSObject, URLSessionWebSocketDelegate,
     }
 
     private func mapHTTPStatus(_ status: Int?, fallback: NetworkAdapterError) -> NetworkAdapterError {
-        guard let status else {
+        guard let status, let mapped = mapMappableHTTPStatus(status) else {
             return fallback
         }
+        return mapped
+    }
+
+    private func mapMappableHTTPStatus(_ status: Int) -> NetworkAdapterError? {
         switch status {
         case 301, 302, 303, 307, 308:
-            return .cloudflareAccessUnauthorized("Cloudflare Access web sign-in required")
+            .cloudflareAccessUnauthorized("Cloudflare Access web sign-in required")
         case 401:
-            return .cloudflareAccessUnauthorized("Cloudflare Access rejected missing or expired credentials")
+            .cloudflareAccessUnauthorized("Cloudflare Access rejected missing or expired credentials")
         case 403:
-            return .cloudflareAccessForbidden("Cloudflare Access policy denied access")
+            .cloudflareAccessForbidden("Cloudflare Access policy denied access")
         case 503:
-            return isQuickTunnel ? .quickTunnelExpired : .connectionFailed("Host Dual-WSS returned HTTP 503")
+            isQuickTunnel ? .quickTunnelExpired : .connectionFailed("Host Dual-WSS returned HTTP 503")
         default:
-            return fallback
+            nil
         }
     }
 }
