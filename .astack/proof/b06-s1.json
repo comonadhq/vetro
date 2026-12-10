@@ -4,6 +4,10 @@
   "base": "1a579de5e1f9bff85d98f27bba0f1e229a92af3a",
   "scope": [
     {
+      "path": ".github/workflows/ci.yml",
+      "obligation": "CF-FLAKE-1"
+    },
+    {
       "path": ".astack/matrix.json",
       "obligation": "B06-AUDIT-1"
     },
