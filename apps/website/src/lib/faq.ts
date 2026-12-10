@@ -8,147 +8,143 @@ export type FaqItem = {
 
 export const faqs = [
   {
-    question: "Where is the iPhone and iPad app?",
+    question: "Where can I get the iPhone and iPad app?",
     answer: [
-      text(`It will be listed as ${site.appStoreName}. It isn't on the App Store yet. Vetro for Mac is free to download now, and you can `),
+      text(
+        `It will be listed as ${site.appStoreName}. It isn't on the App Store yet. Vetro for Mac is free to download now, and you can `,
+      ),
       link("build the iPhone and iPad app yourself", "/guides/build-vetro-yourself"),
       text(" from GitHub."),
     ],
   },
   {
-    question: "How do I control my Mac from my iPhone?",
+    question: "What do I need to start?",
     answer: [
       text(
-        "Install Vetro for Mac, which is free and needs macOS 26 or later. Allow Screen Recording and Accessibility, click Start Hosting, and scan the QR code with Vetro on your iPhone. You see your Mac's screen and control it with a Mac trackpad and keyboard. ",
-      ),
-      link("How to control your Mac from your iPhone", "/guides/control-mac-from-iphone"),
-      text("."),
-    ],
-  },
-  {
-    question: "Can I use my Mac from an iPad without port forwarding?",
-    answer: [
-      text(
-        "Yes. At home the iPad finds your Mac on Wi-Fi. Away from home, sign in to Tailscale inside Vetro, or with Vetro Personal use a Cloudflare Tunnel that only makes outbound connections. You don't open a router port.",
+        "A Mac on macOS 26 or later, and an iPhone or iPad on iOS or iPadOS 26 or later. Install Vetro for Mac, allow Screen Recording and Accessibility, click Start Hosting, and scan the QR code with Vetro on your phone.",
       ),
     ],
   },
   {
-    question: "Do I need to open a router port or install Tailscale?",
+    question: "Do I have to open a router port?",
     answer: [
       text(
-        "No. At home, Vetro connects directly over your Wi-Fi with zero router changes. Away from home, sign in to Tailscale inside Vetro—no Tailscale app needed. With Vetro Personal, you can also use your own Cloudflare Tunnel or a Quick Tunnel.",
+        "No. At home, Vetro connects over your Wi-Fi. Away from home it uses Tailscale built into Vetro, or with Vetro Personal your own Cloudflare Tunnel. Neither needs a router port.",
       ),
     ],
   },
   {
-    question: "Is Vetro free?",
+    question: "Can I reach my Mac away from home without the Tailscale app?",
     answer: [
       text(
-        "Vetro for Mac is free, and the free tier covers one paired Mac with full controls on Wi-Fi and over Tailscale. Vetro Personal is $15.99 a year or $39.99 once in US dollars for more Macs, Device Groups, and your own Cloudflare Tunnel or Quick Tunnel. No Vetro account.",
+        "Yes. Sign in to Tailscale inside Vetro, on the Mac and then on your phone, with the same account. You need a Tailscale account, but not the Tailscale app.",
       ),
     ],
   },
   {
-    question: "Is it end-to-end encrypted, and what does Cloudflare see?",
+    question: "What does Vetro cost, and what is free?",
     answer: [
       text(
-        "Yes. Every frame and keystroke is encrypted on your Mac with Noise before it leaves—on Wi-Fi, Tailscale and Cloudflare Tunnels. Cloudflare only sees encrypted data, never your screen or typing.",
+        "Vetro for Mac is free, and one paired Mac is free over Wi-Fi or Tailscale. Vetro Personal is $15.99 a year or $39.99 once, in US dollars, and you buy it in the iPhone and iPad app. It adds unlimited Macs, Device Groups, and your own Cloudflare Tunnel.",
       ),
     ],
   },
   {
-    question: "Can Vetro unlock my Mac or see password fields?",
+    question: "Can Tailscale or Cloudflare see my session?",
     answer: [
       text(
-        "No. macOS keeps the Lock Screen, Secure Input fields and FileVault protected. Vetro's app lock hides Mac previews on your iPhone or iPad. ",
-      ),
-      link("Set up Privacy Lock", "/guides/protect-vetro-with-privacy-lock"),
-      text("."),
-    ],
-  },
-  {
-    question: "Can I control a Mac mini with no monitor?",
-    answer: [
-      text(
-        "Yes. Vetro Display creates a crisp Retina virtual screen sized to your iPhone or iPad when no monitor is plugged in, and both touch controls and physical keyboards or mice work on iPhone and iPad. ",
-      ),
-      link("Headless Mac mini guide", "/guides/control-mac-mini-without-a-monitor"),
-      text("."),
-    ],
-  },
-  {
-    question: "Can I dictate, hear Mac sound, share the clipboard or send files?",
-    answer: [
-      text(
-        "Yes. Vetro transcribes dictation on your iPhone or iPad, plays Mac sound while in the foreground and sends files up to 100 MB to Downloads. Use a session with control access to send a file or the clipboard to the Mac. ",
-      ),
-      link("Use audio, file drop, the clipboard and dictation", "/guides/mac-audio-files-and-dictation"),
-      text("."),
-    ],
-  },
-  {
-    question: "Can I check Mac load or clear caches safely?",
-    answer: [
-      text(
-        "Yes. Open Mac Resources for live CPU, memory and free disk space. Vetro shows a preview before it clears caches or moves an app to Trash. ",
-      ),
-      link("Clear caches or move an app to Trash", "/guides/clear-caches-and-remove-apps"),
-      text("."),
-    ],
-  },
-  {
-    question: "Can I keep my Mac awake, or sleep or lock it?",
-    answer: [
-      text(
-        "Yes. Vetro keeps the Mac awake during an active session. To lock the Mac or put it to sleep, use the More menu during a session with control access. ",
-      ),
-      link("Use Mac Resources and power controls", "/guides/mac-power-and-resources"),
-      text("."),
-    ],
-  },
-  {
-    question: "Does my Mac need to be on?",
-    answer: [
-      text(
-        "Your Mac must be signed in with Start Hosting enabled. Launch at Startup opens Vetro for Mac, and you still click Start Hosting before devices connect.",
+        "No. Vetro encrypts every frame and keystroke on your Mac with the Noise protocol before it leaves, on every route, including your Wi-Fi. Tailscale and Cloudflare carry encrypted traffic but can't read it.",
       ),
     ],
   },
   {
-    question: "Which devices and systems are supported?",
+    question: "Is Vetro really open source?",
     answer: [
       text(
-        `Vetro for Mac (${site.version}) requires macOS 26 or later on Apple silicon or Intel. Install via DMG or Homebrew: `,
+        "Yes. It is MIT-licensed, and the Mac app, the iPhone and iPad app and the protocol are in one repository on ",
+      ),
+      link("GitHub", site.githubUrl),
+      text(". You can read the code and build both apps yourself."),
+    ],
+  },
+  {
+    question: "Does Vetro get past the Lock Screen?",
+    answer: [
+      text(
+        "No. macOS keeps the Lock Screen, Secure Input fields and FileVault protected, and Vetro doesn't bypass them. Vetro's own app lock only hides the Mac preview on your phone.",
+      ),
+    ],
+  },
+  {
+    question: "Can I use a Mac mini that has no monitor?",
+    answer: [
+      text("Yes. "),
+      link("Vetro Display", "/guides/control-mac-mini-without-a-monitor"),
+      text(
+        " creates a Retina virtual screen sized to your phone or iPad. The Mac must be awake and signed in.",
+      ),
+    ],
+  },
+  {
+    question: "What can I send between my phone and my Mac?",
+    answer: [
+      text(
+        "Dictated text, which is transcribed on your phone. Mac audio while Vetro is in the foreground. The clipboard, in both directions. Files of up to 100 MB, which land in Downloads. Sending a file or the clipboard needs a session with control access.",
+      ),
+    ],
+  },
+  {
+    question: "Can I check disk space and clear caches from my phone?",
+    answer: [
+      text(
+        "Yes. Mac Resources shows CPU, memory and free disk space. Vetro shows a preview before it clears caches or moves an app to Trash.",
+      ),
+    ],
+  },
+  {
+    question: "What can I do about sleep, lock and keeping the Mac awake?",
+    answer: [
+      text(
+        "During a session, Vetro keeps the Mac awake. In a session with control access, use More to lock the Mac or put it to sleep.",
+      ),
+    ],
+  },
+  {
+    question: "What state does the Mac need to be in?",
+    answer: [
+      text(
+        "Signed in, with Start Hosting on. Launch at Startup opens Vetro for Mac, but you still click Start Hosting. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.",
+      ),
+    ],
+  },
+  {
+    question: "Which devices work?",
+    answer: [
+      text(
+        `Vetro for Mac ${site.version} needs macOS 26 or later, on Apple silicon or Intel. Install it from the disk image or with Homebrew: `,
       ),
       code(site.brewCommand),
-      text(". The Client requires iOS 26 or iPadOS 26+, with foldable layouts on iOS 27.1+."),
-    ],
-  },
-  {
-    question: "Is Vetro safe to use?",
-    answer: [
       text(
-        "Every frame and keystroke is encrypted on your Mac with the Noise protocol before it leaves, on every route. Pairing needs a QR code or a 6-digit code, you can revoke a paired device from the Mac, and the code is open source under the MIT licence. Vetro does not bypass the Lock Screen, Secure Input or FileVault.",
+        ". The phone app needs iOS 26 or iPadOS 26 or later, and foldable layouts need iOS 27.1 or later. Vetro is built for the Mac.",
       ),
     ],
   },
   {
-    question: "Is there a free app to control a Mac from an iPhone?",
+    question: "Do I need a Vetro account?",
     answer: [
       text(
-        "Vetro for Mac is free, and the free tier covers one Mac with full controls on Wi-Fi and over Tailscale. No Vetro account. The iPhone and iPad app isn't on the App Store yet.",
+        "No. Pairing uses a QR code, or typed details and a 6-digit code. You may need a Tailscale or Cloudflare account for those routes.",
       ),
     ],
   },
   {
-    question: "Is Vetro open source, and how do I report a security issue?",
+    question: "How do I report a security problem?",
     answer: [
-      text("Yes, under the MIT licence on "),
-      link("GitHub", site.githubUrl),
-      text(". Report vulnerabilities privately to "),
-      link(site.securityEmail, `mailto:${site.securityEmail}`),
-      text(" or via a GitHub Security Advisory; we acknowledge reports within 48 hours."),
+      text("Write to "),
+      link("the security address in the footer", `mailto:${site.securityEmail}`),
+      text(", or open a private "),
+      link("GitHub Security Advisory", site.advisoriesUrl),
+      text(". Please don't file a public issue. We acknowledge reports within 48 hours."),
     ],
   },
 ] satisfies readonly FaqItem[];

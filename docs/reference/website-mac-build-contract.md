@@ -19,7 +19,7 @@ It maps the criteria of that change to automated controls.
 - Wake stays out of the page. Index decision D21 keeps wake in M4, so the site does not offer it and does not label it.
 - `availabilityLabels` still defines `"Later"` (`apps/website/src/lib/rich-text.ts`) so a future line can use it. No current line does.
 - The copy test makes sure that `"Coming in 1.0"`, `"Later You can"` and a wake offer do not appear, and that Tailscale lines have no label [criterion:SITE-LABEL-1].
-- The iOS App Store name, decided on 8 December 2026, is `Vetro: Mac Remote Control`. The subtitle is `Trackpad & keyboard, encrypted`. The website quotes that name where it talks about the App Store listing. Bundle display names are unchanged.
+- The iOS App Store name, decided on 10 December 2026, is `Vetro: Open-Source Mac Remote`. The subtitle is `Open-source remote for Mac`. The website quotes that name where it talks about the App Store listing. Bundle display names are unchanged.
 
 ## Trademark credit
 

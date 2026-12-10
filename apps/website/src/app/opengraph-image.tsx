@@ -6,5 +6,5 @@ export const size = ogSize;
 export const contentType = ogContentType;
 
 export default function OpenGraphImage() {
-  return openGraphImage(site.h1, "Free remote control, at home or from anywhere.");
+  return openGraphImage(site.h1, "MIT-licensed. One Mac is free.");
 }

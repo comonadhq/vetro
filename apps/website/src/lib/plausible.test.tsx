@@ -71,8 +71,8 @@ test("website copy says the site uses cookieless plausible and the app privacy l
   assert.doesNotMatch(websiteAnalyticsNote, /no telemetry/i);
   assert.ok(renderToStaticMarkup(<SiteFooter />).includes(websiteAnalyticsNote));
   assert.ok(llmsTxt().includes(websiteAnalyticsNote));
-  const privacy = specsRows.find((row) => row.label === "Privacy & source");
-  assert.ok(privacy);
-  assert.match(privacy.value, /No Vetro account/);
-  assert.doesNotMatch(privacy.value, /Plausible/);
+  const account = specsRows.find((row) => row.label === "Account");
+  assert.ok(account);
+  assert.match(account.value, /None for Vetro/);
+  assert.ok(specsRows.every((row) => !/Plausible/i.test(row.value)));
 });

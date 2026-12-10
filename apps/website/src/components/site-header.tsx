@@ -6,8 +6,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { VetroMark } from "@/components/vetro-mark";
 
 const links = [
-  { href: "/#problems", label: "Why Vetro" },
-  { href: "/#screens", label: "Screens" },
+  { href: "/#code", label: "Source" },
+  { href: "/#routes", label: "Routes" },
   { href: "/#how-it-works", label: "Setup" },
   { href: "/#plans", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
