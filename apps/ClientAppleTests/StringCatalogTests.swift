@@ -254,8 +254,13 @@ struct StringCatalogTests {
             WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: true).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: false).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
-            WorkspaceAccessibilityCopy.fullScreenTrackpadHint(isInputEnabled: true).key
+            WorkspaceAccessibilityCopy.fullScreenTrackpadHint(isInputEnabled: true).key,
+            MacKeyboardKeyFace(role: .page(.letters)).spokenName.key,
+            MacKeyboardKeyFace(role: .page(.symbols)).spokenName.key,
+            MacKeyboardKeyFace(role: .page(.shiftedSymbols)).spokenName.key,
+            MacKeyboardKeyFace(role: .functionRowToggle).spokenName.key
         ])
+        keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
 
         for key in keys {
             #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings entry for model key: \(key)")
