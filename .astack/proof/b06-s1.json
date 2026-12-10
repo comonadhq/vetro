@@ -16,12 +16,36 @@
       "obligation": "B06-AUDIT-1"
     },
     {
+      "path": "docs/plans/vetro-v1/B10.md",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B11.md",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B13.md",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B14.md",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
       "path": "docs/plans/vetro-v1/index.md",
       "obligation": "B06-AUDIT-1"
     },
     {
       "path": "docs/reference/b06-s1-security-audit.md",
       "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/reference/website-mac-build-contract.md",
+      "obligation": "PROTO-V11-1"
+    },
+    {
+      "path": "apps/website/src/lib/copy-contract.test.tsx",
+      "obligation": "PROTO-V11-1"
     },
     {
       "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
