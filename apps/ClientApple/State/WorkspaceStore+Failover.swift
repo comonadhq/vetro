@@ -479,11 +479,11 @@ extension WorkspaceStore {
     }
 
     private func finishFailoverFailure(generation: UInt64, detail: LocalizedStringResource, keepTarget: Bool) {
-        guard failoverGeneration == generation else {
-            return
-        }
+        guard failoverGeneration == generation else { return }
         failoverTask = nil
-        if !keepTarget { failoverTargetHost = nil }
+        if !keepTarget {
+            failoverTargetHost = nil
+        }
         failoverStatus = .idle
         connectionState = .failed(detail)
         lastErrorMessage = detail
