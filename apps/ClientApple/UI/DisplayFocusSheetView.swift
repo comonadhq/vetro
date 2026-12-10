@@ -67,12 +67,20 @@ struct DisplayFocusSheetView: View {
         store.displayFocusState.pendingRequestID != nil
     }
 
+    static func virtualDisplayFooter(canMutate: Bool) -> LocalizedStringResource {
+        canMutate
+            ? "Creates a private Retina display on your Mac matched to this screen or 16:10 Retina."
+            : "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
+    }
+
+    static func virtualDisplayUnavailableHint(canMutate: Bool) -> LocalizedStringResource? {
+        WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: canMutate)
+    }
+
     private var virtualDisplaySection: some View {
         KitSection(
             header: "Vetro Display",
-            footer: store.canMutateVirtualDisplay
-                ? "Creates a private Retina display on your Mac matched to this screen or 16:10 Retina."
-                : "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
+            footer: Self.virtualDisplayFooter(canMutate: store.canMutateVirtualDisplay)
         ) {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "rectangle.inset.filled.and.person.filled", tint: .teal),
@@ -81,6 +89,10 @@ struct DisplayFocusSheetView: View {
                 Toggle("Vetro Display", isOn: virtualDisplayToggleBinding)
                     .labelsHidden()
                     .disabled(!store.canMutateVirtualDisplay || isRequestPending)
+                    .accessibilityHint(
+                        Self.virtualDisplayUnavailableHint(canMutate: store.canMutateVirtualDisplay)
+                            .map { Text($0) } ?? Text(verbatim: "")
+                    )
                     .accessibilityIdentifier("displayFocus.vetroDisplayToggle")
             }
             if store.isVirtualDisplayActive {
@@ -90,6 +102,10 @@ struct DisplayFocusSheetView: View {
                 }
                 .pickerStyle(.segmented)
                 .disabled(!store.canMutateVirtualDisplay || isRequestPending)
+                .accessibilityHint(
+                    Self.virtualDisplayUnavailableHint(canMutate: store.canMutateVirtualDisplay)
+                        .map { Text($0) } ?? Text(verbatim: "")
+                )
                 .accessibilityIdentifier("displayFocus.aspectPicker")
                 .padding(.horizontal, KitMetrics.rowInset)
                 .padding(.vertical, 12)

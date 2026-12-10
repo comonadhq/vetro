@@ -51137,6 +51137,65 @@
         }
       }
     },
+    "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Nur-Ansicht-Modus sind Änderungen an Vetro Display deaktiviert. Monitor- und Fensteransicht bleiben verfügbar."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo de solo lectura desactiva los cambios de Vetro Display. La visualización de monitores y ventanas sigue disponible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode Lecture seule désactive les modifications de Vetro Display. L’affichage des écrans et des fenêtres reste disponible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La modalità Sola lettura disattiva le modifiche a Vetro Display. La visualizzazione di monitor e finestre resta disponibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閲覧専用モードではVetro Displayの変更は無効です。モニターとウィンドウの表示は引き続き利用できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보기 전용 모드에서는 Vetro Display 변경이 비활성화됩니다. 모니터 및 창 보기는 계속 사용할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O modo Somente Leitura desativa alterações no Vetro Display. A visualização de monitores e janelas continua disponível."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅查看模式会停用 Vetro Display 更改。显示器和窗口查看功能仍然可用。"
+          }
+        }
+      }
+    },
     "View-Only mode does not allow Vetro Display changes." : {
       "extractionState" : "manual",
       "localizations" : {

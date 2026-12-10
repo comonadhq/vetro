@@ -258,7 +258,9 @@ struct StringCatalogTests {
             MacKeyboardKeyFace(role: .page(.letters)).spokenName.key,
             MacKeyboardKeyFace(role: .page(.symbols)).spokenName.key,
             MacKeyboardKeyFace(role: .page(.shiftedSymbols)).spokenName.key,
-            MacKeyboardKeyFace(role: .functionRowToggle).spokenName.key
+            MacKeyboardKeyFace(role: .functionRowToggle).spokenName.key,
+            DisplayFocusSheetView.virtualDisplayFooter(canMutate: true).key,
+            DisplayFocusSheetView.virtualDisplayFooter(canMutate: false).key
         ])
         keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
 
