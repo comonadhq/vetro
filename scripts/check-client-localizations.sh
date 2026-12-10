@@ -54,6 +54,37 @@ forbidden_tokens = [
     "https://",
     "www.",
 ]
+forbidden_regexes = [
+    (
+        "bare web address",
+        re.compile(
+            r"\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\."
+            r"(?:com|org|net|io|app|dev|co\.uk|uk|de|fr|es|it|br|jp|kr|cn|ai|gg|me|xyz|page|site|info|link|example"
+            r"|cloud|tech|to|sh)\b",
+            re.I,
+        ),
+    ),
+    (
+        "localized self-build phrase",
+        re.compile(
+            r"(?:"
+            r"auto-?compil\w*|selbst\s*(?:bauen|kompilier\w*|gebaut\w*)|"
+            r"\b(?:compilez?|compilar(?:e)?|kompilier\w*|construisez?|build)\b.{0,32}\b"
+            r"(?:l['’]app|vetro|source|sources|quellcode|código|sorgente|gratuit\w*|kostenlos|gratis"
+            r"|débloquer|freischalt\w*|desbloquear|sbloccare)\b|"
+            r"(?:depuis\s+les\s+sources|aus\s+dem\s+quellcode|desde\s+el\s+código\s+fuente"
+            r"|dal\s+codice\s+sorgente|do\s+código-?fonte)|"
+            r"(?:facturation\s+désactivée|sans\s+facturation|abrechnung\s+deaktiviert|ohne\s+abrechnung"
+            r"|facturación\s+desactivada|sin\s+facturación|fatturazione\s+disattivata|senza\s+fatturazione"
+            r"|cobrança\s+desativada|sem\s+cobrança)|"
+            r"セルフビルド|ソースから(?:ビルド|コンパイル)|課金を?無効|"
+            r"셀프\s*빌드|소스에서\s*빌드|직접\s*빌드|(?:결제|과금)\s*비활성화|"
+            r"自行(?:编译|构建)|从源码(?:编译|构建)|(?:禁用|停用|关闭)计费"
+            r")",
+            re.I,
+        ),
+    ),
+]
 
 info_path = os.path.join(app_dir, "Info.plist")
 if not os.path.isfile(info_path):
@@ -113,6 +144,12 @@ def scan_forbidden(origin: str, pairs):
             if tok.lower() in low:
                 sys.exit(
                     f"forbidden self-build word or web URL {tok!r} in {origin} ({key_path}): {value!r}"
+                )
+        for label, pattern in forbidden_regexes:
+            match = pattern.search(value)
+            if match:
+                sys.exit(
+                    f"forbidden {label} {match.group(0)!r} in {origin} ({key_path}): {value!r}"
                 )
 
 
@@ -299,6 +336,52 @@ PY
     echo "Expected executable self-build string error, got: $exec_err" >&2
     exit 1
   fi
+
+  # Negative control 5: planted bare web address must fail
+  local bare_url_app="$TMP_ROOT/neg_bare_url.app"
+  rm -rf "$bare_url_app"
+  cp -R "$source_app" "$bare_url_app"
+  python3 - "$bare_url_app/de.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Disconnect"] = "Siehe vetro.example/build"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local bare_url_err=""
+  if bare_url_err=$(audit_app_bundle "$bare_url_app" 2>&1); then
+    echo "Expected planted bare web address negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$bare_url_err" != *"forbidden bare web address"* ]] || [[ "$bare_url_err" != *"vetro.example"* ]]; then
+    echo "Expected bare web address error, got: $bare_url_err" >&2
+    exit 1
+  fi
+
+  # Negative control 6: planted localized French self-build instruction must fail
+  local fr_self_build_app="$TMP_ROOT/neg_fr_self_build.app"
+  rm -rf "$fr_self_build_app"
+  cp -R "$source_app" "$fr_self_build_app"
+  python3 - "$fr_self_build_app/fr.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Disconnect"] = "Compilez Vetro pour débloquer les fonctions payantes."
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local fr_self_build_err=""
+  if fr_self_build_err=$(audit_app_bundle "$fr_self_build_app" 2>&1); then
+    echo "Expected planted French self-build phrase negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$fr_self_build_err" != *"forbidden localized self-build phrase"* ]]; then
+    echo "Expected localized self-build phrase error, got: $fr_self_build_err" >&2
+    exit 1
+  fi
 }
 
 checkLocalizations() {
@@ -320,7 +403,7 @@ checkLocalizations() {
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
   verify_negative_controls "$archived_app"
   audit_app_bundle "$archived_app"
-  echo "VetroClient Release localizations verified: 9 .lproj directories, 4 usage descriptions per language, 0 self-build words or web URLs, and 3 negative controls passed."
+  echo "VetroClient Release localizations verified: 9 .lproj directories, 4 usage descriptions per language, 0 self-build words or web URLs, and 6 negative controls passed."
 }
 
 if [[ "${1:-}" == "--audit-app" ]]; then

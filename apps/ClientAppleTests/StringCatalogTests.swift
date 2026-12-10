@@ -102,6 +102,8 @@ struct StringCatalogTests {
                 .forbiddenSelfBuildOrWebLink(key: "External", language: "fr", token: "self-built")
             )
         )
+        #expect(hasForbiddenViolation(in: violations, key: "BareLink", language: "de"))
+        #expect(hasForbiddenViolation(in: violations, key: "BareLink", language: "fr"))
         #expect(
             violations.contains(
                 .missingPluralForm(key: "Connect to %@ (%lld routes)", language: "fr", form: "one")
@@ -261,6 +263,19 @@ struct StringCatalogTests {
         }
     }
 
+    private func hasForbiddenViolation(
+        in violations: [StringCatalogViolation],
+        key: String,
+        language: String
+    ) -> Bool {
+        violations.contains {
+            if case .forbiddenSelfBuildOrWebLink(key: key, language: language, token: _) = $0 {
+                return true
+            }
+            return false
+        }
+    }
+
     private func loadUsageDescriptions(from infoPlistURL: URL) throws -> [String: String] {
         let data = try Data(contentsOf: infoPlistURL)
         let plist = try #require(
@@ -360,6 +375,19 @@ private enum StringCatalogTestFixtures {
           "localizations": {
             "en-GB": { "stringUnit": { "state": "translated", "value": "Visit https://example.com" } },
             "fr": { "stringUnit": { "state": "translated", "value": "Self-built app" } },
+            "ja": { "stringUnit": { "state": "translated", "value": "Vetro" } }
+          }
+        },
+        "BareLink": {
+          "localizations": {
+            "en-GB": { "stringUnit": { "state": "translated", "value": "Vetro" } },
+            "de": { "stringUnit": { "state": "translated", "value": "Siehe vetro.example/build" } },
+            "fr": {
+              "stringUnit": {
+                "state": "translated",
+                "value": "Compilez Vetro pour débloquer les fonctions payantes."
+              }
+            },
             "ja": { "stringUnit": { "state": "translated", "value": "Vetro" } }
           }
         }

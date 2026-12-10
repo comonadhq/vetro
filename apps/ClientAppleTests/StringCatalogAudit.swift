@@ -67,6 +67,28 @@ enum StringCatalogAudit {
         "www."
     ]
 
+    static let forbiddenPatterns: [String] = [
+        #"\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\."#
+            + #"(?:com|org|net|io|app|dev|co\.uk|uk|de|fr|es|it|br|jp|kr|cn|ai|gg|me|xyz|page|site|info|link|example"#
+            + #"|cloud|tech|to|sh)\b"#,
+        #"auto-?compil\w*|selbst\s*(?:bauen|kompilier\w*|gebaut\w*)"#,
+        #"\b(?:compilez?|compilar(?:e)?|kompilier\w*|construisez?|build)\b.{0,32}\b"#
+            + #"(?:l['’]app|vetro|source|sources|quellcode|código|sorgente|gratuit\w*|kostenlos|gratis"#
+            + #"|débloquer|freischalt\w*|desbloquear|sbloccare)\b"#,
+        #"(?:depuis\s+les\s+sources|aus\s+dem\s+quellcode|desde\s+el\s+código\s+fuente"#
+            + #"|dal\s+codice\s+sorgente|do\s+código-?fonte)"#,
+        #"(?:facturation\s+désactivée|sans\s+facturation|abrechnung\s+deaktiviert|ohne\s+abrechnung"#
+            + #"|facturación\s+desactivada|sin\s+facturación|fatturazione\s+disattivata|senza\s+fatturazione"#
+            + #"|cobrança\s+desativada|sem\s+cobrança)"#,
+        #"セルフビルド|ソースから(?:ビルド|コンパイル)|課金を?無効"#
+            + #"|셀프\s*빌드|소스에서\s*빌드|직접\s*빌드|(?:결제|과금)\s*비활성화"#
+            + #"|自行(?:编译|构建)|从源码(?:编译|构建)|(?:禁用|停用|关闭)计费"#
+    ]
+
+    private static let compiledForbiddenRegexes: [NSRegularExpression] = forbiddenPatterns.compactMap {
+        try? NSRegularExpression(pattern: $0, options: [.caseInsensitive])
+    }
+
     static func requiredPluralForms(for language: String) -> [String] {
         switch language {
         case "zh-Hans", "ja", "ko":
@@ -155,10 +177,7 @@ enum StringCatalogAudit {
             violations.append(.emptyValue(key: key, language: language))
         }
         for text in leafValues {
-            let lowered = text.lowercased()
-            for token in forbiddenTokens where lowered.contains(token.lowercased()) {
-                violations.append(.forbiddenSelfBuildOrWebLink(key: key, language: language, token: token))
-            }
+            scanForbidden(key: key, language: language, text: text, violations: &violations)
         }
         auditPluralForms(
             key: key,
@@ -170,6 +189,27 @@ enum StringCatalogAudit {
         let actualPlaceholders = effectivePlaceholders(in: localization, fallbackKey: nil)
         if actualPlaceholders != expectations.placeholders {
             violations.append(.placeholderMismatch(key: key, language: language))
+        }
+    }
+
+    private static func scanForbidden(
+        key: String,
+        language: String,
+        text: String,
+        violations: inout [StringCatalogViolation]
+    ) {
+        let lowered = text.lowercased()
+        for token in forbiddenTokens where lowered.contains(token.lowercased()) {
+            violations.append(.forbiddenSelfBuildOrWebLink(key: key, language: language, token: token))
+        }
+        let range = NSRange(text.startIndex ..< text.endIndex, in: text)
+        for regex in compiledForbiddenRegexes {
+            if let match = regex.firstMatch(in: text, range: range),
+               let swiftRange = Range(match.range, in: text) {
+                violations.append(
+                    .forbiddenSelfBuildOrWebLink(key: key, language: language, token: String(text[swiftRange]))
+                )
+            }
         }
     }
 
