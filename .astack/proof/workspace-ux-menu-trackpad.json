@@ -16,6 +16,10 @@
       "obligation": "WS-MENU-1"
     },
     {
+      "path": "apps/ClientApple/Layout/WorkspaceLayoutObservers.swift",
+      "obligation": "WS-LAYOUT-1"
+    },
+    {
       "path": "apps/ClientApple/ScreenFixtures/ClientScreen.swift",
       "obligation": "WS-TRACKPAD-1"
     },
@@ -101,6 +105,10 @@
     },
     {
       "path": "apps/ClientAppleTests/WorkspaceThreeZoneLayoutTests.swift",
+      "obligation": "WS-LAYOUT-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/SheetLayoutUITests.swift",
       "obligation": "WS-LAYOUT-1"
     }
   ],
@@ -228,7 +236,7 @@
           "path": "apps/ClientApple/State/WorkspaceStore+Gestures.swift",
           "symbol": "setFullScreenTrackpadMode"
         },
-        "modelAction": "BlurWorkspace"
+        "modelAction": "EndDrag"
       },
       {
         "concrete": {
@@ -240,7 +248,7 @@
     ],
     "omitted": [
       "ClientWorkspaceSafety.tla does not model Swift Observation tracking graphs, Tailnet 2-second poll cadence, or SwiftUI Menu scroll retention; WorkspaceMenuStabilityTests verifies those invariants directly with Observation.withObservationTracking.",
-      "ClientWorkspaceSafety.tla does not model layout geometry across 153 pt to iPad widths or the distinction between DirectPictureTouchEngine and TrackpadGestureEngine coordinates; DeckBarTests, WorkspaceThreeZoneLayoutTests, and FullScreenTrackpadModeTests verify those concrete details."
+      "ClientWorkspaceSafety.tla maps active-drag release during a Trackpad mode switch to EndDrag (preserving focus, forwarding, and held keys) and does not model layout geometry, banner clearance offsets, scroll momentum cancellation, or touch coordinate transforms; DeckBarTests, WorkspaceThreeZoneLayoutTests, SheetLayoutUITests, and FullScreenTrackpadModeTests verify those concrete details."
     ]
   },
   "model": {
