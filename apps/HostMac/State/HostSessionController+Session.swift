@@ -300,13 +300,19 @@ extension HostSessionController {
         }
     }
 
+    func activeNegotiatedFeatures() async -> ProtocolFeatureSet? {
+        guard let sessionID = activeSessionID, let sessionArbiter else {
+            return nil
+        }
+        return await sessionArbiter.negotiatedFeatures(for: sessionID)
+    }
+
     private func handleHello(
         _ hello: HelloPayload,
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
         activePeerName = hello.deviceName
-        let negotiated = ProtocolFeatureSet.negotiateFeatures(localProtocolFeatures, hello.features)
         let displays = await listAdvertisedDisplays(for: sessionID) ?? []
         guard isHosting, activeSessionID == sessionID else {
             return
@@ -350,7 +356,6 @@ extension HostSessionController {
         }
         surfaceState.lastAdvertisedInputEnabled = welcomeInputEnabled
         activeSessionWelcomeSent = true
-        activeNegotiatedFeatures = negotiated
         acquireSessionHold(for: sessionID)
         refreshFileWriteAuthorityGate()
         refreshCareAuthorityGate()
@@ -378,7 +383,6 @@ extension HostSessionController {
         activeSessionID = session.sessionID
         activeTransportKind = session.transportKind
         activeSessionWelcomeSent = false
-        activeNegotiatedFeatures = nil
         surfaceState.resetForNewSession()
         activePeerPublicKey = session.peerPublicKey
         activeShortAuthenticationString = session.shortAuthenticationString
@@ -394,7 +398,6 @@ extension HostSessionController {
         surfaceState.resetForNewSession()
         isCaptureActive = false
         activeSessionWelcomeSent = false
-        activeNegotiatedFeatures = nil
         await serializeOnInputPolicyQueue { [weak self] in
             guard let self, self.activeSessionID == sessionID else {
                 return
@@ -429,7 +432,6 @@ extension HostSessionController {
         activeSessionID = nil
         activeTransportKind = .localNetwork
         activeSessionWelcomeSent = false
-        activeNegotiatedFeatures = nil
         surfaceState.resetForNewSession()
         activePeerPublicKey = nil
         activePeerName = nil

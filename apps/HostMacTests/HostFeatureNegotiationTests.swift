@@ -59,12 +59,12 @@ struct HostFeatureNegotiationTests {
         #expect(welcome.features == hostFeatures)
 
         try await waitUntilMain { controller.activeSessionWelcomeSent }
-        #expect(controller.activeNegotiatedFeatures == expected)
+        #expect(await controller.activeNegotiatedFeatures() == expected)
         let sessionID = try #require(controller.activeSessionID)
         #expect(await controller.sessionArbiter?.negotiatedFeatures(for: sessionID) == expected)
 
         await client.close()
         try await waitUntilMain { controller.activeSessionID == nil }
-        #expect(controller.activeNegotiatedFeatures == nil)
+        #expect(await controller.activeNegotiatedFeatures() == nil)
     }
 }

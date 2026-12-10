@@ -420,7 +420,6 @@ extension WorkspaceStore {
         failoverStatus = .idle
 
         sessionStateMachine = nextMachine
-        negotiatedProtocolFeatures = nextMachine.negotiatedFeatures
         activeSessionToken = token
         activeTransport = session.transport
         activeConnectedHostPublicKeyHex = record.publicKeyHex

@@ -208,7 +208,6 @@ final class HostSessionController {
     var isGestureShortcutWarningDismissed = false
     var activeSessionID: UUID?
     var activeSessionWelcomeSent = false
-    var activeNegotiatedFeatures: ProtocolFeatureSet?
     var surfaceState = HostDisplaySurfaceState()
     var activePeerPublicKey: NoisePublicKey?
     var activePeerName: String?

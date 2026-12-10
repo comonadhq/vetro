@@ -103,7 +103,9 @@ final class WorkspaceStore {
 
     var activeShortAuthenticationString: String?
     var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
-    var negotiatedProtocolFeatures: ProtocolFeatureSet?
+    var negotiatedProtocolFeatures: ProtocolFeatureSet? {
+        sessionStateMachine.negotiatedFeatures
+    }
 
     var cursorState = PredictedCursorState()
     var trackpadEngine = TrackpadGestureEngine()

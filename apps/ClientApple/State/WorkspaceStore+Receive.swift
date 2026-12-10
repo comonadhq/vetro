@@ -138,7 +138,6 @@ extension WorkspaceStore {
         token: UUID
     ) async {
         try? sessionStateMachine.setInputEnabled(welcome.inputEnabled)
-        negotiatedProtocolFeatures = sessionStateMachine.negotiatedFeatures
         activeDisplayID = welcome.displays.first?.id
         if activeConnectToken == token {
             activeConnectToken = nil

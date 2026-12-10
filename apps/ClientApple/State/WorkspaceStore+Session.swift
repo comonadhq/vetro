@@ -139,7 +139,6 @@ extension WorkspaceStore {
         )
         try nextMachine.completeHandshake(peerID: draft.record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
-        negotiatedProtocolFeatures = nil
         resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
         resetDispatchedInputTracking()
         activeTransportRoute = draft.route
@@ -203,7 +202,6 @@ extension WorkspaceStore {
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
         activeHostAccessLevel = .fullControl
-        negotiatedProtocolFeatures = nil
         connectionState = .disconnected
         if case let .needsPersonal(denial) = draftAccess {
             throw ClientPairingError.routeNeedsPersonal(denial)
@@ -301,7 +299,6 @@ extension WorkspaceStore {
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
         activeHostAccessLevel = .fullControl
-        negotiatedProtocolFeatures = nil
     }
 
     private func resetLocalInputStateForSessionEnd() {
