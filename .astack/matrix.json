@@ -31,7 +31,8 @@
     "docs/reference/b18-s2-lock-screen-probe.md",
     "docs/reference/b19-s2-client-release-contract.md",
     "docs/reference/b16-s1-energy-method.md",
-    "docs/reference/b10-s3-cloudflare-signin-contract.md"
+    "docs/reference/b10-s3-cloudflare-signin-contract.md",
+    "docs/reference/workspace-ux-menu-trackpad-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -154,7 +155,10 @@
     "Tests/TransportCoreTests/CloudflareSignInTests.swift",
     "Tests/NetworkAdaptersTests/CloudflaredSignInProvisionerTests.swift",
     "apps/HostMacTests/HostCloudflareSignInTests.swift",
-    "apps/ClientAppleTests/ClientCloudflareSettingsTests.swift"
+    "apps/ClientAppleTests/ClientCloudflareSettingsTests.swift",
+    "apps/ClientAppleTests/WorkspaceMenuStabilityTests.swift",
+    "apps/ClientAppleTests/WorkspaceThreeZoneLayoutTests.swift",
+    "apps/ClientAppleTests/FullScreenTrackpadModeTests.swift"
   ],
   "links": [
     {
@@ -1040,6 +1044,34 @@
       "criterion": "CF-CLIENT-SETTINGS-1",
       "controls": [
         "client-cf-settings"
+      ]
+    },
+    {
+      "criterion": "WS-MENU-1",
+      "controls": [
+        "workspace-more-menu-stable-on-tailnet-poll",
+        "workspace-more-menu-isolated-from-productivity"
+      ]
+    },
+    {
+      "criterion": "WS-LAYOUT-1",
+      "controls": [
+        "workspace-three-zone-deck-bar",
+        "workspace-top-strip-and-mac-menu",
+        "workspace-compact-more-menu",
+        "deck-keeps-core-actions",
+        "deck-shows-each-action-once"
+      ]
+    },
+    {
+      "criterion": "WS-TRACKPAD-1",
+      "controls": [
+        "fullscreen-trackpad-default-direct",
+        "fullscreen-trackpad-relative-move-click",
+        "fullscreen-trackpad-gestures",
+        "fullscreen-trackpad-mode-switch-cancel",
+        "fullscreen-trackpad-view-only",
+        "fullscreen-trackpad-indirect-and-exit"
       ]
     }
   ],

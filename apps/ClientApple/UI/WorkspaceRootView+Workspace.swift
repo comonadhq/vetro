@@ -106,7 +106,8 @@ extension WorkspaceRootView {
             if layout.pose == .fullScreen {
                 floatingFullScreenBar(
                     hostName: hostName,
-                    hostInputEnabled: hostInputEnabled
+                    hostInputEnabled: hostInputEnabled,
+                    containerWidth: containerSize.width
                 )
                 .frame(width: containerSize.width, height: containerSize.height, alignment: .top)
                 .zIndex(2)
@@ -147,7 +148,8 @@ extension WorkspaceRootView {
 
     func floatingFullScreenBar(
         hostName: String,
-        hostInputEnabled: Bool
+        hostInputEnabled: Bool,
+        containerWidth: CGFloat
     ) -> some View {
         let badge = accessBadge(hostInputEnabled: hostInputEnabled)
         let showsKeyboardAction = store.inputMode == .macKeyboard || (isPadIdiom && hasHardwareInput)
@@ -158,11 +160,13 @@ extension WorkspaceRootView {
             .connectionCheck
         ]
             + (store.workspaceSignInAction != nil ? [.signIn] : [])
+        let leadingSlotWidth: CGFloat? = containerWidth >= 560 ? 124 : nil
 
         return HStack(spacing: 8) {
             WorkspaceDisconnectButton(size: 36) {
                 Task { await WorkspaceTopStripActions.disconnectImmediately(store: store) }
             }
+            .frame(width: leadingSlotWidth, alignment: .leading)
             Spacer(minLength: 0)
             WorkspaceStatusPill(
                 hostName: hostName,

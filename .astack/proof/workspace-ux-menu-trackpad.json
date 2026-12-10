@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "change": "workspace-ux-menu-trackpad",
+  "base": "344c80943116f1ff75eb43e29672e68f04b5164f",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "WS-MENU-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "WS-MENU-1"
+    },
+    {
+      "path": "docs/reference/workspace-ux-menu-trackpad-contract.md",
+      "obligation": "WS-MENU-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/ClientScreen.swift",
+      "obligation": "WS-TRACKPAD-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/Workspace.swift",
+      "obligation": "WS-TRACKPAD-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Audio.swift",
+      "obligation": "WS-MENU-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Dictation.swift",
+      "obligation": "WS-MENU-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Gestures.swift",
+      "obligation": "WS-TRACKPAD-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+      "obligation": "WS-TRACKPAD-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Tailnet.swift",
+      "obligation": "WS-MENU-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore.swift",
+      "obligation": "WS-MENU-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+      "obligation": "WS-LAYOUT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckBarView.swift",
+      "obligation": "WS-LAYOUT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckMoreMenuButton.swift",
+      "obligation": "WS-MENU-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckStyle.swift",
+      "obligation": "WS-LAYOUT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/WorkspaceStatusPill.swift",
+      "obligation": "WS-LAYOUT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/WorkspaceTopStripView.swift",
+      "obligation": "WS-LAYOUT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/IndirectPointerCaptureView+TrackpadMode.swift",
+      "obligation": "WS-TRACKPAD-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/IndirectPointerCaptureView.swift",
+      "obligation": "WS-TRACKPAD-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView+Workspace.swift",
+      "obligation": "WS-LAYOUT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+      "obligation": "WS-MENU-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/DeckBarTests.swift",
+      "obligation": "WS-LAYOUT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/FullScreenTrackpadModeTests.swift",
+      "obligation": "WS-TRACKPAD-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/WorkspaceMenuStabilityTests.swift",
+      "obligation": "WS-MENU-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/WorkspaceThreeZoneLayoutTests.swift",
+      "obligation": "WS-LAYOUT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+      "symbol": "WorkspaceMoreMenuLayout"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session",
+      "Tailnet Node",
+      "Predicted Cursor"
+    ],
+    "invariants": [
+      {
+        "name": "No held drag or pointer button stays active when the workspace blurs, disconnects, enters View-Only Mode, or switches touch mode",
+        "modelRef": "NoStuckDragWhenBlurredOrDisconnected"
+      },
+      {
+        "name": "No input events forward while the Session is paused, blurred, disconnected, or view-only",
+        "modelRef": "NoForwardingWhilePausedOrDisconnected"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "WS-MENU-1",
+        "WS-LAYOUT-1",
+        "WS-TRACKPAD-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "DeckContext",
+        "link": {
+          "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+          "symbol": "DeckContext"
+        }
+      },
+      {
+        "name": "DeckBar",
+        "link": {
+          "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+          "symbol": "DeckBar"
+        }
+      },
+      {
+        "name": "WorkspaceMoreMenuContext",
+        "link": {
+          "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+          "symbol": "WorkspaceMoreMenuContext"
+        }
+      },
+      {
+        "name": "WorkspaceMoreMenuLayout",
+        "link": {
+          "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+          "symbol": "WorkspaceMoreMenuLayout"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "deckBarItems",
+        "from": "DeckContext",
+        "to": "DeckBar",
+        "link": {
+          "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+          "symbol": "deckBarItems"
+        },
+        "effects": []
+      },
+      {
+        "name": "build",
+        "from": "WorkspaceMoreMenuContext",
+        "to": "WorkspaceMoreMenuLayout",
+        "link": {
+          "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+          "symbol": "build"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on DeckContext, DeckBar, WorkspaceMoreMenuContext, WorkspaceMoreMenuLayout, and ClientFileTransferMenuMode",
+    "laws": [],
+    "typedWitness": "apps/ClientApple/UI/Deck/DeckBar.swift"
+  },
+  "abstraction": {
+    "hides": "Observation invalidation boundaries for Tailnet polls and productivity updates, responsive three-zone workspace bar sizing, and full-screen touch routing between DirectPictureTouchEngine and TrackpadGestureEngine behind WorkspaceStore, DeckBar, and IndirectPointerCaptureUIView",
+    "callersKnow": [
+      "Repeated identical 2-second Tailnet polls and unrelated productivity updates cause zero DeckMoreMenuButton observation invalidations while TailnetPageView still receives fresh peer status snapshots",
+      "The split top strip holds instant Disconnect, tappable WorkspaceStatusPill opening Connection Check, and a downward Mac menu, while the deck bar centers Dictation and Split More stays at 6 top-level rows on standard iPhone widths",
+      "Full-screen Trackpad mode defaults to off (direct touch), routes finger touches through TrackpadGestureEngine when on, cancels active drags and scrolls cleanly on mode switch or disconnect, emits zero events in View-Only Mode, and preserves physical indirect pointers and local pinch zoom"
+    ],
+    "deletionTest": "Removing repeatedIdenticalTailnetPollsCauseZeroMenuInvalidationsWhileRefreshingStatus, deckBarCentersDictationAndOverflowsOnNarrowPanes, and modeSwitchCancelsActiveDragAndScrollCleanly lets the 2-second Tailnet poll reset open menus, lets narrow panes clip deck controls, and lets full-screen Trackpad mode switches leave a stuck mouse button or scroll phase.",
+    "alternatives": [
+      {
+        "name": "Keep ClientProductivityState as a single value-type struct and deduplicate only inside SwiftUI view Equatable conformances",
+        "rejectedBecause": "A single Observable struct fires withMutation on every unrelated frontmostApp, resourceSnapshot, or byte-count change across every SwiftUI observer; converting ClientProductivityState to an Observable class with discrete menu properties eliminates invalidation at the root cause"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Gestures.swift",
+          "symbol": "setFullScreenTrackpadMode"
+        },
+        "modelAction": "BlurWorkspace"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+          "symbol": "clearConnectedSessionMetadata"
+        },
+        "modelAction": "DisconnectSession"
+      }
+    ],
+    "omitted": [
+      "ClientWorkspaceSafety.tla does not model Swift Observation tracking graphs, Tailnet 2-second poll cadence, or SwiftUI Menu scroll retention; WorkspaceMenuStabilityTests verifies those invariants directly with Observation.withObservationTracking.",
+      "ClientWorkspaceSafety.tla does not model layout geometry across 153 pt to iPad widths or the distinction between DirectPictureTouchEngine and TrackpadGestureEngine coordinates; DeckBarTests, WorkspaceThreeZoneLayoutTests, and FullScreenTrackpadModeTests verify those concrete details."
+    ]
+  },
+  "model": {
+    "module": "formal/ClientWorkspaceSafety.tla",
+    "config": "formal/ClientWorkspaceSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two physical keys, three decoder states, three delta frame outcomes, active drag boolean, workspace focus, and Host View-Only Mode toggle"
+    ],
+    "fairness": [
+      "WF_vars(ReceiveKeyframe)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoForwardingWhilePausedOrDisconnected",
+      "NoHeldKeysWhenBlurredOrDisconnected",
+      "NoStuckDragWhenBlurredOrDisconnected",
+      "SingleKeyframeRequestPerFailure"
+    ],
+    "properties": [
+      "RecoveryReachesStreaming"
+    ]
+  },
+  "negative": {
+    "file": "formal/ClientWorkspaceSafety.tla",
+    "action": "BlurWorkspace",
+    "original": "    /\\ dragActive' = FALSE\n",
+    "replacement": "    /\\ dragActive' = dragActive\n",
+    "defect": "Leaving dragActive unchanged in BlurWorkspace keeps a drag active after workspace blur, violating NoStuckDragWhenBlurredOrDisconnected",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoStuckDragWhenBlurredOrDisconnected"
+    }
+  },
+  "limits": [
+    "The finite TLA+ model proves workspace focus, Session disconnect, View-Only Mode, and active drag cleanup invariants; it does not model SwiftUI Menu scroll offsets, responsive toolbar widths, or full-screen touch coordinate transforms.",
+    "Menu observation stability on Tailnet polls and live productivity updates, three-zone layout fitting from 153 pt to iPad widths, and full-screen Trackpad mode gesture routing and cancel behavior are verified by WorkspaceMenuStabilityTests, DeckBarTests, WorkspaceThreeZoneLayoutTests, and FullScreenTrackpadModeTests.",
+    "Live two-device physical iPhone verification of menu scroll stability, three-zone ergonomics, and full-screen relative trackpad feel remains for physical-device testing after deploy."
+  ]
+}

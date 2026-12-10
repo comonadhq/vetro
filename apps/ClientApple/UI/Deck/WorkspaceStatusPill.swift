@@ -58,43 +58,52 @@ struct WorkspaceStatusPill: View {
         .padding(.horizontal, horizontalPadding)
     }
 
+    @ViewBuilder
     private func statusButton(showRoute: Bool, compactBadge: Bool) -> some View {
-        Button {
-            onTap?()
-        } label: {
-            HStack(spacing: compactBadge ? 4 : 6) {
-                Circle()
-                    .fill(KitTint.green.color)
-                    .frame(width: 7, height: 7)
-                    .accessibilityHidden(true)
-                Text(hostName)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(palette.textPrimary.color)
+        if let onTap {
+            Button(action: onTap) {
+                statusLabel(showRoute: showRoute, compactBadge: compactBadge)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(primaryAccessibilityLabel)
+            .accessibilityHint("Opens Connection Check")
+            .accessibilityIdentifier("workspace.statusPillButton")
+        } else {
+            statusLabel(showRoute: showRoute, compactBadge: compactBadge)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(primaryAccessibilityLabel)
+                .accessibilityIdentifier("workspace.statusPillButton")
+        }
+    }
+
+    private func statusLabel(showRoute: Bool, compactBadge: Bool) -> some View {
+        HStack(spacing: compactBadge ? 4 : 6) {
+            Circle()
+                .fill(KitTint.green.color)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            Text(hostName)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.textPrimary.color)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(1)
+            if showRoute, let routeName {
+                Text(routeName)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(palette.textSecondary.color)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    .layoutPriority(1)
-                if showRoute, let routeName {
-                    Text(routeName)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(palette.textSecondary.color)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .layoutPriority(0)
-                }
-                if badge == .viewOnly {
-                    badgeLabel("View-Only", systemImage: "eye.fill", compact: compactBadge)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
+                    .layoutPriority(0)
             }
-            .minimumScaleFactor(0.8)
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
+            if badge == .viewOnly {
+                badgeLabel("View-Only", systemImage: "eye.fill", compact: compactBadge)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(onTap == nil)
-        .accessibilityLabel(primaryAccessibilityLabel)
-        .accessibilityHint(onTap != nil ? "Opens Connection Check" : "")
-        .accessibilityIdentifier("workspace.statusPillButton")
+        .minimumScaleFactor(0.8)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
     }
 
     private var primaryAccessibilityLabel: String {
