@@ -42,7 +42,7 @@ struct KitCard<Content: View>: View {
 }
 
 struct KitSectionHeader: View {
-    let title: String
+    let title: LocalizedStringResource
 
     var body: some View {
         Text(title)
@@ -55,7 +55,7 @@ struct KitSectionHeader: View {
 }
 
 struct KitFooter: View {
-    let text: String
+    let text: LocalizedStringResource
 
     var body: some View {
         Text(text)

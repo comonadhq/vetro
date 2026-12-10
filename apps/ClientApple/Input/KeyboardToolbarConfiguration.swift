@@ -154,29 +154,29 @@ enum ToolbarHoldAction: Equatable, Hashable, Sendable {
         }
     }
 
-    var spokenHoldPhrase: String? {
+    var spokenHoldPhrase: LocalizedStringResource? {
         switch self {
         case .none:
             nil
         case let .modifier(modifier):
-            "Hold to keep \(String(localized: modifier.title)) pressed"
+            "Hold to keep \(modifier.title) pressed"
         case let .systemAction(action):
-            "Hold for \(String(localized: KeyboardToolbarCatalog.systemActionTitle(action)))"
+            "Hold for \(KeyboardToolbarCatalog.systemActionTitle(action))"
         case let .shortcut(preset):
-            "Hold for \(String(localized: preset.title))"
+            "Hold for \(preset.title)"
         }
     }
 
-    var accessibilityActionTitle: String {
+    var accessibilityActionTitle: LocalizedStringResource {
         switch self {
         case .none:
             ""
         case let .modifier(modifier):
-            "Toggle \(String(localized: modifier.title))"
+            "Toggle \(modifier.title)"
         case let .systemAction(action):
-            String(localized: KeyboardToolbarCatalog.systemActionTitle(action))
+            KeyboardToolbarCatalog.systemActionTitle(action)
         case let .shortcut(preset):
-            String(localized: preset.title)
+            preset.title
         }
     }
 }

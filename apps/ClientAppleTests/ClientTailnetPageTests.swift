@@ -234,16 +234,17 @@ extension ClientTailnetPageTests {
         let signOut = store.tailnetAccountChangeConfirmation(.signOut)
         let useAnotherAccount = store.tailnetAccountChangeConfirmation(.useAnotherAccount)
 
+        let names = ["Office Mac", "Studio Mac"].formatted(.list(type: .and))
         #expect(signOut.hostNames == ["Office Mac", "Studio Mac"])
         #expect(
-            signOut.message
-                == "This device loses remote access to Office Mac, Studio Mac. "
+            String(localized: signOut.message)
+                == "This device loses remote access to \(names). "
                 + "Each Mac stays paired and still connects on the same Wi-Fi."
         )
         #expect(useAnotherAccount.hostNames == ["Office Mac", "Studio Mac"])
         #expect(
-            useAnotherAccount.message
-                == "This device loses remote access to Office Mac, Studio Mac until each Mac joins the new tailnet. "
+            String(localized: useAnotherAccount.message)
+                == "This device loses remote access to \(names) until each Mac joins the new tailnet. "
                 + "Each Mac stays paired and still connects on the same Wi-Fi."
         )
     }
@@ -468,6 +469,6 @@ extension ClientTailnetPageTests {
             keyExpiry: Date(timeIntervalSince1970: TimeInterval(now + secondsLeft))
         )))
 
-        #expect(store.tailnetExpiryHint?.title == hint)
+        #expect(store.tailnetExpiryHint.map { String(localized: $0.title) } == hint)
     }
 }

@@ -16,7 +16,7 @@ enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable
         self
     }
 
-    var pageTitle: String {
+    var pageTitle: LocalizedStringResource {
         switch self {
         case .macs: "Macs"
         case .tailscale: "Tailscale"
@@ -44,11 +44,11 @@ enum SettingsSectionKind: Int, CaseIterable, Identifiable, Sendable {
 struct SettingsRow: Equatable, Identifiable, Sendable {
     let destination: SettingsDestination
     let section: SettingsSectionKind
-    let title: String
-    let subtitle: String?
+    let title: LocalizedStringResource
+    let subtitle: LocalizedStringResource?
     let systemImage: String
     let tint: KitTint
-    let keywords: [String]
+    let keywords: [LocalizedStringResource]
 
     var id: SettingsDestination {
         destination
@@ -66,7 +66,7 @@ enum ClientAppearancePreference: String, CaseIterable, Identifiable, Sendable {
         rawValue
     }
 
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
         case .system: "System"
         case .light: "Light"
@@ -226,12 +226,14 @@ enum SettingsIndex {
             return allRows
         }
         return allRows.filter { row in
-            ([row.title] + (row.subtitle.map { [$0] } ?? []) + row.keywords)
-                .contains { $0.localizedStandardContains(needle) }
+            let candidates = [row.title] + (row.subtitle.map { [$0] } ?? []) + row.keywords
+            return candidates.contains {
+                String(localized: $0).localizedStandardContains(needle) || $0.key.localizedStandardContains(needle)
+            }
         }
     }
 
-    static func emptyMessage(for query: String) -> String {
+    static func emptyMessage(for query: String) -> LocalizedStringResource {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return "No Results for “\(needle)”"
     }

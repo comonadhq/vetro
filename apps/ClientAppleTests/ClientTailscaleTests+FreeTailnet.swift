@@ -205,9 +205,9 @@ extension ClientTailscaleTests {
         _ = try await saveIncludedAndExtraHosts(in: store, extraKey: NoisePrivateKey().publicKey)
 
         #expect(store.entitlementSnapshot.tier == tier)
-        #expect(store.tailnetPageStatus().line == signInLine)
+        #expect(String(localized: store.tailnetPageStatus().line) == signInLine)
         await store.setRemoteAccessOn(false)
-        #expect(store.tailnetPageStatus().line == offLine)
+        #expect(String(localized: store.tailnetPageStatus().line) == offLine)
     }
 
     @Test("On Free, the upgrade prompt for an extra Host names the included Mac")
@@ -226,7 +226,7 @@ extension ClientTailscaleTests {
             try await store.connect(to: extra, preferredRoute: extraRoute)
         }
 
-        let headline = try #require(store.upgradePromptReason?.headline)
+        let headline = try String(localized: #require(store.upgradePromptReason?.headline))
         #expect(headline.contains("Studio Mac"), "\(headline)")
     }
 

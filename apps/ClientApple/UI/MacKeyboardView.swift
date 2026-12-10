@@ -21,7 +21,10 @@ struct MacKeyboardView: View {
     @State private var holdEngine = ToolbarKeyHoldEngine()
     @State private var holdTasks: [String: Task<Void, Never>] = [:]
 
-    nonisolated static func accessibilityLabel(tapName: String, holdAction: ToolbarHoldAction) -> String {
+    nonisolated static func accessibilityLabel(
+        tapName: LocalizedStringResource,
+        holdAction: ToolbarHoldAction
+    ) -> LocalizedStringResource {
         guard let holdPhrase = holdAction.spokenHoldPhrase else {
             return tapName
         }
@@ -109,8 +112,8 @@ struct MacKeyboardView: View {
             }
             .buttonStyle(MacKeyboardKeyCapButtonStyle(isSpecial: face.isSpecial, isActive: active))
             .background(keyFrameReporter(for: face.frameName))
-            .accessibilityLabel(spokenLabel)
-            .accessibilityValue(accessibilityValue(for: key.role))
+            .accessibilityLabel(Text(spokenLabel))
+            .accessibilityValue(Text(accessibilityValue(for: key.role)))
             .accessibilityAddTraits(active ? .isSelected : [])
         } else {
             HoldableKeyboardKeyView(
@@ -138,7 +141,7 @@ struct MacKeyboardView: View {
         }
     }
 
-    private func accessibilityValue(for role: Role) -> String {
+    private func accessibilityValue(for role: Role) -> LocalizedStringResource {
         role == .functionRowToggle ? functionRow.accessibilityTitle : ""
     }
 

@@ -7,7 +7,7 @@ struct PersonalUpgradeSheetView: View {
     let reason: UpgradePromptReason
     @Environment(\.dismiss) private var dismiss
     @State private var isBusy = false
-    @State private var statusMessage: String?
+    @State private var statusMessage: LocalizedStringResource?
 
     var body: some View {
         KitSheet(
@@ -59,7 +59,7 @@ struct PersonalUpgradeSheetView: View {
         }
     }
 
-    private var countryFooter: String? {
+    private var countryFooter: LocalizedStringResource? {
         guard case let .loaded(_, countryCode) = store.productLoad else {
             return nil
         }
@@ -85,12 +85,21 @@ struct PersonalUpgradeSheetView: View {
                     planRow(row)
                 }
             }
-        case let .failed(reason):
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
-                title: PersonalUpgradeCopy.pricesUnavailable,
-                subtitle: reason
-            )
+        case let .failed(failure):
+            switch failure {
+            case .noPlansForSale:
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    title: PersonalUpgradeCopy.pricesUnavailable,
+                    subtitle: PersonalUpgradeCopy.noPlansForSale
+                )
+            case let .storeError(detail):
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    title: PersonalUpgradeCopy.pricesUnavailable,
+                    verbatimSubtitle: detail
+                )
+            }
             KitActionRow(title: PersonalUpgradeCopy.retryLabel) {
                 Task { await store.loadStoreProducts() }
             }
@@ -104,11 +113,11 @@ struct PersonalUpgradeSheetView: View {
                 systemImage: row.productID == .personalLifetime ? "infinity" : "calendar",
                 tint: row.productID == .personalLifetime ? .purple : .blue
             ),
-            title: row.title,
+            verbatimTitle: row.title,
             subtitle: row.productID.planSubtitle,
             action: isBusy ? nil : { buy(row.productID) },
             trailing: {
-                Text(row.price)
+                Text(verbatim: row.price)
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
@@ -135,8 +144,8 @@ struct PersonalUpgradeSheetView: View {
                 statusMessage = PersonalUpgradeCopy.pendingLabel
             case .userCancelled:
                 statusMessage = nil
-            case let .failed(reason):
-                statusMessage = reason
+            case let .failed(failure):
+                statusMessage = failure.localizedMessage
             }
         }
     }

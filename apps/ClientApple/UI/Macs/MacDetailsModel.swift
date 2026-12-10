@@ -13,7 +13,7 @@ enum MacDeviceKind: String, CaseIterable, Identifiable, Sendable {
         rawValue
     }
 
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
         case .laptop: "MacBook"
         case .desktop: "Desktop Mac"
@@ -67,9 +67,9 @@ enum MacDeviceKind: String, CaseIterable, Identifiable, Sendable {
 
 struct MacRouteStatusRow: Equatable, Identifiable, Sendable {
     let route: TransportRoute
-    let title: String
+    let title: LocalizedStringResource
     let address: String
-    let stateWord: String
+    let stateWord: LocalizedStringResource
     let systemImage: String
     let tint: KitTint
 
@@ -164,7 +164,7 @@ enum MacDetailsModel {
         for route: TransportRoute,
         host: PairedHostRecord,
         in store: WorkspaceStore
-    ) -> String {
+    ) -> LocalizedStringResource {
         switch store.access(to: host, over: route) {
         case .allowed:
             "Saved"

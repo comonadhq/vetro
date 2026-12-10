@@ -57,6 +57,6 @@ struct TailnetJoinFlowMappingTests {
     )
     func joinCardStall(reach: TailnetReach, isStalled: Bool, expected: CardLine?) {
         let card = TailnetJoinCard(reach: reach, hostName: "Studio Mac", isStalled: isStalled)
-        #expect(card.map { CardLine(line: $0.line, tone: $0.tone, action: $0.action) } == expected)
+        #expect(card.map { CardLine(line: String(localized: $0.line), tone: $0.tone, action: $0.action) } == expected)
     }
 }

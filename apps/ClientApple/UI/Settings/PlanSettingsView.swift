@@ -4,7 +4,7 @@ struct PlanSettingsView: View {
     let store: WorkspaceStore
     let onOpenUpgrade: (UpgradePromptReason) -> Void
     @State private var isRestoring = false
-    @State private var restoreMessage: String?
+    @State private var restoreMessage: LocalizedStringResource?
 
     var body: some View {
         KitScrollPage {
@@ -12,11 +12,7 @@ struct PlanSettingsView: View {
                 header: "Current Plan",
                 footer: PersonalUpgradeCopy.readOnlyNote
             ) {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "sparkles", tint: .purple),
-                    title: store.entitlementSnapshot.tier.displayName,
-                    subtitle: planSubtitle
-                )
+                currentPlanRow
                 KitValueRow(
                     title: "Paired Macs",
                     value: store.entitlementSnapshot.hasUnlimitedHosts ? "Unlimited" : "1 included"
@@ -64,14 +60,31 @@ struct PlanSettingsView: View {
         }
     }
 
-    private var planSubtitle: String {
+    @ViewBuilder
+    private var currentPlanRow: some View {
+        if let localizedTier = store.entitlementSnapshot.tier.localizedDisplayName, let localizedSubtitle {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "sparkles", tint: .purple),
+                title: localizedTier,
+                subtitle: localizedSubtitle
+            )
+        } else {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "sparkles", tint: .purple),
+                verbatimTitle: store.entitlementSnapshot.tier.displayName,
+                verbatimSubtitle: "Self-built binary with billing disabled."
+            )
+        }
+    }
+
+    private var localizedSubtitle: LocalizedStringResource? {
         switch store.entitlementSnapshot.tier {
         case .free:
             "1 Mac on the local network or Tailscale."
         case .personalYearly, .personalLifetime:
             "Unlimited Macs, Device Groups, and Cloudflare Tunnel."
         case .selfBuilt:
-            "Self-built binary with billing disabled."
+            nil
         }
     }
 

@@ -14,7 +14,7 @@ enum ClientConnectionState: Equatable, Sendable {
     case connecting(hostName: String)
     case reconnecting(hostName: String)
     case connected(hostName: String, displays: [DisplayDescriptor], hostInputEnabled: Bool)
-    case failed(String)
+    case failed(LocalizedStringResource)
 
     var isConnected: Bool {
         if case .connected = self {
@@ -41,6 +41,13 @@ enum ClientConnectionState: Equatable, Sendable {
 enum WorkspaceInputSurfaceMode: String, CaseIterable, Equatable, Sendable {
     case trackpad = "Trackpad"
     case macKeyboard = "Keyboard"
+
+    var localizedTitle: LocalizedStringResource {
+        switch self {
+        case .trackpad: "Trackpad"
+        case .macKeyboard: "Keyboard"
+        }
+    }
 }
 
 enum StoreOperationState: Equatable, Sendable {
@@ -74,7 +81,7 @@ final class WorkspaceStore {
     var isSceneActive = true
     private(set) var isModalPresented = false
     var isResponderFocused = true
-    var lastErrorMessage: String?
+    var lastErrorMessage: LocalizedStringResource?
 
     var isWorkspaceFocused: Bool {
         isSceneActive
@@ -331,7 +338,7 @@ final class WorkspaceStore {
         do {
             pairedHosts = try await hostStore.loadHosts()
         } catch {
-            lastErrorMessage = "\(error)"
+            lastErrorMessage = "Could not load paired Macs: \(String(describing: error))"
         }
     }
 
@@ -357,7 +364,7 @@ final class WorkspaceStore {
         do {
             try await hostStore.removeHost(publicKeyHex: record.publicKeyHex)
         } catch {
-            lastErrorMessage = "\(error)"
+            lastErrorMessage = "Could not remove paired Mac: \(String(describing: error))"
             return
         }
         pairedHosts.removeAll { $0.publicKeyHex == record.publicKeyHex }

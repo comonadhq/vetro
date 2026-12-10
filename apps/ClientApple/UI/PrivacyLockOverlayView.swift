@@ -28,7 +28,7 @@ struct PrivacyLockOverlayView: View {
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(palette.textPrimary.color)
 
-                Text(statusMessage)
+                statusMessageText
                     .font(.subheadline)
                     .foregroundStyle(palette.textSecondary.color)
                     .multilineTextAlignment(.center)
@@ -57,14 +57,14 @@ struct PrivacyLockOverlayView: View {
         .accessibilityIdentifier("workspace.privacyLockOverlay")
     }
 
-    private var statusMessage: String {
+    private var statusMessageText: Text {
         switch store.faceIDLockController.lastAuthOutcome {
         case .cancelled:
-            presentation.cancelledMessage
+            Text(presentation.cancelledMessage)
         case let .unavailable(reason), let .failed(reason):
-            reason
+            Text(verbatim: reason)
         case .authenticated, .none:
-            "Desktop preview is hidden while locked."
+            Text("Desktop preview is hidden while locked.")
         }
     }
 

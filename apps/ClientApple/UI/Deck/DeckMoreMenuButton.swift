@@ -12,7 +12,7 @@ struct DeckMoreMenuSnapshot: Equatable, Sendable {
     let fileTransferMenuMode: ClientFileTransferMenuMode
     let isFocusedWindowActive: Bool
     let inputMode: WorkspaceInputSurfaceMode
-    let signInTitle: String?
+    let signInTitle: LocalizedStringResource?
 
     @MainActor
     init(
@@ -212,15 +212,16 @@ struct DeckMoreMenuButton: View {
                 )
             )
         } label: {
-            Label(
-                menuTitle(of: action, snapshot: snapshot),
-                systemImage: menuSystemImage(of: action, snapshot: snapshot)
-            )
+            Label {
+                Text(menuTitle(of: action, snapshot: snapshot))
+            } icon: {
+                Image(systemName: menuSystemImage(of: action, snapshot: snapshot))
+            }
         }
         .disabled(isActionDisabled(action, snapshot: snapshot))
     }
 
-    private func menuTitle(of action: DeckAction, snapshot: DeckMoreMenuSnapshot) -> String {
+    private func menuTitle(of action: DeckAction, snapshot: DeckMoreMenuSnapshot) -> LocalizedStringResource {
         switch action {
         case .inputSwitch: "Switch Input"
         case .zoom: "Zoom"

@@ -96,7 +96,7 @@ extension WorkspaceStore {
         launchFailoverTask(for: target, reason: "Network path changed")
     }
 
-    func beginAutomaticFailover(for record: PairedHostRecord, reason: String) {
+    func beginAutomaticFailover(for record: PairedHostRecord, reason: LocalizedStringResource) {
         guard !faceIDLockController.shouldBlockVideoFrames,
               pairedHosts.contains(where: { $0.publicKeyHex == record.publicKeyHex })
         else {
@@ -143,7 +143,10 @@ extension WorkspaceStore {
         )
     }
 
-    private func failOverFromActiveSession(dropReason: String, failoverReason: String) async {
+    private func failOverFromActiveSession(
+        dropReason: LocalizedStringResource,
+        failoverReason: LocalizedStringResource
+    ) async {
         guard let activeKey = activeConnectedHostPublicKeyHex,
               let record = pairedHosts.first(where: { $0.publicKeyHex == activeKey })
         else {
@@ -169,7 +172,7 @@ extension WorkspaceStore {
         beginAutomaticFailover(for: record, reason: failoverReason)
     }
 
-    private func launchFailoverTask(for record: PairedHostRecord, reason: String) {
+    private func launchFailoverTask(for record: PairedHostRecord, reason: LocalizedStringResource) {
         failoverGeneration &+= 1
         let generation = failoverGeneration
         failoverTask?.cancel()
@@ -344,7 +347,8 @@ extension WorkspaceStore {
             )
             return false
         case let .hostWideRejected(error):
-            finishFailoverFailure(generation: generation, detail: "\(error)", keepTarget: false)
+            let detail: LocalizedStringResource = "Connection failed: \(String(describing: error))"
+            finishFailoverFailure(generation: generation, detail: detail, keepTarget: false)
             return false
         case let .incompatibleProtocolVersion(version):
             finishFailoverFailure(
@@ -360,7 +364,7 @@ extension WorkspaceStore {
             return false
         case let .failed(detail, _):
             if let detail {
-                lastErrorMessage = detail
+                lastErrorMessage = "Reconnect failed: \(detail)"
             }
             return true
         }
@@ -411,7 +415,8 @@ extension WorkspaceStore {
             nextMachine = try makeNegotiatedFailoverStateMachine(peerID: record.publicKeyHex, welcome: session.welcome)
         } catch {
             Task { await session.transport.close() }
-            finishFailoverFailure(generation: generation, detail: "\(error)", keepTarget: false)
+            let detail: LocalizedStringResource = "Protocol error: \(String(describing: error))"
+            finishFailoverFailure(generation: generation, detail: detail, keepTarget: false)
             return
         }
         let token = UUID()
@@ -461,7 +466,7 @@ extension WorkspaceStore {
         for record: PairedHostRecord,
         generation: UInt64,
         routeDenial: RouteDenial?,
-        fallbackDetail: String = "All reconnect attempts failed."
+        fallbackDetail: LocalizedStringResource = "All reconnect attempts failed."
     ) {
         guard failoverGeneration == generation else {
             return
@@ -476,14 +481,10 @@ extension WorkspaceStore {
         lastErrorMessage = detail
     }
 
-    private func finishFailoverFailure(generation: UInt64, detail: String, keepTarget: Bool) {
-        guard failoverGeneration == generation else {
-            return
-        }
+    private func finishFailoverFailure(generation: UInt64, detail: LocalizedStringResource, keepTarget: Bool) {
+        guard failoverGeneration == generation else { return }
         failoverTask = nil
-        if !keepTarget {
-            failoverTargetHost = nil
-        }
+        if !keepTarget { failoverTargetHost = nil }
         failoverStatus = .idle
         connectionState = .failed(detail)
         lastErrorMessage = detail

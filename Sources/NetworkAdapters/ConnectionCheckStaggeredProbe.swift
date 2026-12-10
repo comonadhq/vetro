@@ -57,7 +57,7 @@ struct StaggeredProbeRunner {
                 return settled
             }
         }
-        return lastUnreachable ?? .unreachable(reason: "Connection timed out.")
+        return lastUnreachable ?? .unreachable(.timedOut)
     }
 
     private mutating func handle(_ event: StaggeredProbeEvent) -> RouteDiagnosticStatus? {
@@ -103,7 +103,7 @@ struct StaggeredProbeRunner {
             return nil
         }
         if Task.isCancelled {
-            return .unreachable(reason: "Connection closed before handshake completed.")
+            return .unreachable(.connectionClosedBeforeHandshake)
         }
         if case .tailnet = target.effectiveRoute {
             let expectedIndex = nextIndex
@@ -124,11 +124,11 @@ struct StaggeredProbeRunner {
 
     private mutating func startHostProbe(at index: Int) -> RouteDiagnosticStatus? {
         if Task.isCancelled {
-            return .unreachable(reason: "Connection closed before handshake completed.")
+            return .unreachable(.connectionClosedBeforeHandshake)
         }
         let remaining = remainingSeconds()
         guard remaining > 0 else {
-            return lastUnreachable ?? .unreachable(reason: "Connection timed out.")
+            return lastUnreachable ?? .unreachable(.timedOut)
         }
         let host = target.dialHosts[index]
         nextIndex = index + 1

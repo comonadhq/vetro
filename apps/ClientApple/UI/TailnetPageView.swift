@@ -73,12 +73,12 @@ struct TailnetPageView: View {
     }
 
     private func statusTint(for status: TailnetPageStatus) -> KitTint {
-        switch status.word {
-        case "Connected":
+        switch status.tone {
+        case .connected:
             .green
-        case "Expired", "Waiting for approval", "Offline":
+        case .attention:
             .orange
-        default:
+        case .neutral:
             .blue
         }
     }
@@ -100,7 +100,7 @@ struct TailnetPageView: View {
         }
     }
 
-    private var deviceNameFooter: String {
+    private var deviceNameFooter: LocalizedStringResource {
         if let snapshot = store.tailnetStatus {
             return tailnetDeviceNameFooter(
                 savedName: store.tailnetSettings.nodeName,
@@ -120,21 +120,27 @@ struct TailnetPageView: View {
     @ViewBuilder
     private func nodeSections(_ snapshot: TailnetStatusSnapshot) -> some View {
         KitSection(header: "Connection") {
-            ForEach(tailnetConnectionRows(from: snapshot), id: \.title) { row in
-                KitValueRow(title: row.title, value: row.value)
+            ForEach(tailnetConnectionRows(from: snapshot)) { row in
+                switch row.value {
+                case let .localized(value):
+                    KitValueRow(title: row.title, value: value)
+                case let .verbatim(value):
+                    KitValueRow(title: row.title, verbatimValue: value)
+                }
             }
         }
         let hosts = store.tailnetPageHosts
         if !hosts.isEmpty {
             KitSection(
                 header: "Paired Macs",
-                footer: "Direct is a straight path to the Mac, and it is the fastest. "
-                    + "Peer relay means that another of your devices carries the traffic. "
-                    + "Relay means that a Tailscale relay server carries the traffic. "
-                    + "Idle means that no traffic flows now. Offline means that the Mac is not on the tailnet."
+                footer: """
+                Direct is a straight path to the Mac, and it is the fastest. Peer relay means that another of your \
+                devices carries the traffic. Relay means that a Tailscale relay server carries the traffic. Idle means \
+                that no traffic flows now. Offline means that the Mac is not on the tailnet.
+                """
             ) {
                 ForEach(hosts) { host in
-                    KitValueRow(title: host.nodeName, value: host.pathWord)
+                    KitValueRow(verbatimTitle: host.nodeName, value: host.pathWord)
                 }
             }
         }

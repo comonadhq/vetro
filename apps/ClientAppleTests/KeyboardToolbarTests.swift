@@ -232,21 +232,21 @@ struct KeyboardToolbarTests {
 
     @Test("VoiceOver accessibility label speaks both the tap action and the hold action")
     func voiceOverSpeaksTapAndHoldActions() {
-        let withSystemHold = MacKeyboardView.accessibilityLabel(
+        let withSystemHold = String(localized: MacKeyboardView.accessibilityLabel(
             tapName: "Esc",
             holdAction: .systemAction(.spotlight)
-        )
+        ))
         #expect(withSystemHold.contains("Esc"))
         #expect(withSystemHold.contains("Spotlight"))
 
-        let withModifierHold = MacKeyboardView.accessibilityLabel(
+        let withModifierHold = String(localized: MacKeyboardView.accessibilityLabel(
             tapName: "Command",
             holdAction: .modifier(.command)
-        )
+        ))
         #expect(withModifierHold.contains("Command"))
         #expect(withModifierHold.localizedCaseInsensitiveContains("hold"))
 
-        let withoutHold = MacKeyboardView.accessibilityLabel(tapName: "Tab", holdAction: .none)
+        let withoutHold = String(localized: MacKeyboardView.accessibilityLabel(tapName: "Tab", holdAction: .none))
         #expect(withoutHold == "Tab")
     }
 

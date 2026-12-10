@@ -15,7 +15,7 @@ enum TailnetJoinAction: Equatable, Sendable {
 
     static let adminConsoleURL = URL(string: "https://login.tailscale.com/admin/machines")
 
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
         case .upgrade:
             "Upgrade to Vetro Personal"
@@ -49,8 +49,8 @@ enum TailnetJoinTone: Equatable, Sendable {
 }
 
 struct TailnetJoinCard: Equatable, Sendable {
-    let title: String
-    let line: String
+    let title: LocalizedStringResource
+    let line: LocalizedStringResource
     let tone: TailnetJoinTone
     let action: TailnetJoinAction?
 

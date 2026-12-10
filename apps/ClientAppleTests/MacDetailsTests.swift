@@ -231,9 +231,9 @@ struct MacDetailsTests {
 
         try? await store.connect(to: host)
 
-        #expect(store.lastErrorMessage?.contains("Keychain locked") == true)
+        #expect(store.lastErrorMessage.map { String(localized: $0).contains("Keychain locked") } == true)
         if case let .failed(message) = store.connectionState {
-            #expect(message.contains("Keychain locked"))
+            #expect(String(localized: message).contains("Keychain locked"))
         } else {
             Issue.record("Expected failed connectionState, got \(store.connectionState)")
         }

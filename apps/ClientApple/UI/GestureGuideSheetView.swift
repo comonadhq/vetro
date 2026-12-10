@@ -6,20 +6,20 @@ struct GestureGuideSheetView: View {
 
     var body: some View {
         KitSheet(
-            title: String(localized: mode.title),
-            subtitle: String(localized: mode.subtitle),
+            title: mode.title,
+            subtitle: mode.subtitle,
             onClose: onDismiss
         ) {
             KitScrollPage {
                 ForEach(TouchGestureCategory.allCases) { category in
-                    KitSection(header: String(localized: category.title)) {
+                    KitSection(header: category.title) {
                         ForEach(TouchGestureCatalog.entries(in: category)) { entry in
                             gestureRow(entry)
                         }
                     }
                 }
                 if mode == .firstRunGuide {
-                    KitPrimaryButton(title: String(localized: "Got It"), action: onDismiss)
+                    KitPrimaryButton(title: "Got It", action: onDismiss)
                         .accessibilityIdentifier("gestureGuide.dismissButton")
                 }
             }
@@ -29,8 +29,8 @@ struct GestureGuideSheetView: View {
     private func gestureRow(_ entry: TouchGestureEntry) -> some View {
         KitRow(
             glyph: KitRowGlyph(systemImage: entry.systemImage, tint: entry.tint),
-            title: String(localized: entry.title),
-            subtitle: "\(String(localized: entry.gesture)). \(String(localized: entry.detail))"
+            title: entry.title,
+            subtitle: "\(entry.gesture). \(entry.detail)"
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(entry.spokenLabel))

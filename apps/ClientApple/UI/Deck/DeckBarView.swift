@@ -68,14 +68,18 @@ struct DeckBarView: View {
             Button {
                 perform(.signIn)
             } label: {
-                Label(title(of: .signIn), systemImage: systemImage(of: .signIn))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .padding(.horizontal, 14)
-                    .frame(maxWidth: DeckMetrics.signInMaxWidth)
-                    .frame(height: buttonSize)
-                    .contentShape(.capsule)
+                Label {
+                    Text(title(of: .signIn))
+                } icon: {
+                    Image(systemName: systemImage(of: .signIn))
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .frame(maxWidth: DeckMetrics.signInMaxWidth)
+                .frame(height: buttonSize)
+                .contentShape(.capsule)
             }
             .buttonStyle(.plain)
             .glassEffect(.regular.tint(KitTint.blue.color).interactive(), in: .capsule)
@@ -93,7 +97,7 @@ struct DeckBarView: View {
             .buttonStyle(.plain)
             .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
             .disabled(action == .connectionCheck && onOpenConnectionCheck == nil)
-            .accessibilityLabel(title(of: action))
+            .accessibilityLabel(Text(title(of: action)))
             .accessibilityIdentifier(accessibilityID(of: action))
         }
     }
@@ -134,7 +138,7 @@ struct DeckBarView: View {
         }
     }
 
-    private func title(of action: DeckAction) -> String {
+    private func title(of action: DeckAction) -> LocalizedStringResource {
         DeckActionRunner.title(of: action, store: store)
     }
 
@@ -176,7 +180,7 @@ enum DeckActionRunner {
     }
 
     @MainActor
-    static func title(of action: DeckAction, store: WorkspaceStore) -> String {
+    static func title(of action: DeckAction, store: WorkspaceStore) -> LocalizedStringResource {
         switch action {
         case .inputSwitch: "Switch Input"
         case .zoom: "Zoom"
@@ -265,7 +269,7 @@ private struct DeckInputSwitch: View {
         .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Input")
-        .accessibilityValue(mode.rawValue)
+        .accessibilityValue(Text(mode.localizedTitle))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction {
             onSelect(mode == .trackpad ? .macKeyboard : .trackpad)

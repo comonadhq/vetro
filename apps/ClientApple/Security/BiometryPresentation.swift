@@ -1,3 +1,4 @@
+import Foundation
 import LocalAuthentication
 
 enum LAContextBiometryType: Equatable, CaseIterable, Sendable {
@@ -23,14 +24,14 @@ enum LAContextBiometryType: Equatable, CaseIterable, Sendable {
 }
 
 struct BiometryPresentation: Equatable, Sendable {
-    let displayName: String
+    let displayName: LocalizedStringResource
     let systemImage: String
-    let toggleTitle: String
-    let unlockButtonTitle: String
-    let verifyingButtonTitle: String
-    let cancelledMessage: String
-    let unavailableMessage: String
-    let failedMessage: String
+    let toggleTitle: LocalizedStringResource
+    let unlockButtonTitle: LocalizedStringResource
+    let verifyingButtonTitle: LocalizedStringResource
+    let cancelledMessage: LocalizedStringResource
+    let unavailableMessage: LocalizedStringResource
+    let failedMessage: LocalizedStringResource
 }
 
 func biometryPresentation(_ biometryType: LAContextBiometryType) -> BiometryPresentation {

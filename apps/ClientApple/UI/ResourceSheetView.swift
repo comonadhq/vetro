@@ -4,9 +4,9 @@ import SwiftUI
 
 struct ResourceDisplayMetric: Equatable, Identifiable, Sendable {
     let id: String
-    let title: String
+    let title: LocalizedStringResource
     let value: String
-    let subtitle: String?
+    let subtitle: LocalizedStringResource?
     let systemImage: String
     let tint: KitTint
 }
@@ -106,15 +106,17 @@ struct ResourceSheetView: View {
     var body: some View {
         KitSheet(
             title: "Mac Resources",
-            subtitle: hostName,
+            verbatimSubtitle: hostName,
             onClose: onDismiss
         ) {
             KitScrollPage {
                 if let snapshot = store.latestResourceSnapshot {
                     KitSection(
                         header: "Live System Load",
-                        footer: "Updates every 2 seconds while this sheet is open. " +
-                            "Counters only, with no files or process lists."
+                        footer: """
+                        Updates every 2 seconds while this sheet is open. \
+                        Counters only, with no files or process lists.
+                        """
                     ) {
                         ForEach(ResourceSheetFormatter.metrics(for: snapshot)) { metric in
                             KitRow(
@@ -122,7 +124,7 @@ struct ResourceSheetView: View {
                                 title: metric.title,
                                 subtitle: metric.subtitle
                             ) {
-                                Text(metric.value)
+                                Text(verbatim: metric.value)
                                     .font(.body.monospacedDigit())
                                     .foregroundStyle(KitPalette.standard.textPrimary.color)
                             }

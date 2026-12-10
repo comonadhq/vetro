@@ -100,7 +100,7 @@ final class ClientProductivityState {
     var isSleepConfirmationPresented = false
     @ObservationIgnored var pendingPowerActionRequestID: UUID?
     @ObservationIgnored var pendingSleepRequestID: UUID?
-    var lastPowerActionNotice: String?
+    var lastPowerActionNotice: LocalizedStringResource?
     @ObservationIgnored var suppressAutoFailoverForSleepToken: UUID?
     var isResourceSheetPresented = false
     @ObservationIgnored var isResourceWatchActive = false

@@ -28,7 +28,7 @@ struct ConnectionCheckEngineTests {
             timeoutSeconds: 0.1
         )
         #expect(dnsReturned.withLock { $0 } == false)
-        #expect(result.status == .unreachable(reason: "Connection timed out."))
+        #expect(result.status == .unreachable(.timedOut))
 
         let probeLatch = UncancellableReleaseLatch()
         defer { probeLatch.release() }
@@ -58,7 +58,7 @@ struct ConnectionCheckEngineTests {
         if let recordedTimeout {
             #expect(recordedTimeout < 0.56)
         }
-        #expect(combinedResult.status == .unreachable(reason: "Connection timed out."))
+        #expect(combinedResult.status == .unreachable(.timedOut))
     }
 
     @Test("ConnectionCheckEngine resumes caller at deadline before slow synchronous cancellation handler finishes")
@@ -87,7 +87,7 @@ struct ConnectionCheckEngineTests {
             hostAllowance: .personal,
             timeoutSeconds: 0.05
         )
-        #expect(result.status == .unreachable(reason: "Connection timed out."))
+        #expect(result.status == .unreachable(.timedOut))
         #expect(cancelFinished.withLock { $0 } == false)
         let enteredCancel = await cancelEnteredGate.waitUntilEntered(timeoutSeconds: 1.5)
         #expect(enteredCancel == true)

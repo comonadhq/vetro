@@ -56,7 +56,7 @@ struct SettingsSheetView: View {
         SettingsIndex.settingsSearch(query)
     }
 
-    private var sheetTitle: String {
+    private var sheetTitle: LocalizedStringResource {
         if activeDestination == .about, showingThirdPartyNotices {
             return "Third-Party Licenses"
         }
@@ -181,7 +181,7 @@ struct SettingsSheetView: View {
                 .foregroundStyle(palette.textSecondary.color)
         case .cloudflare:
             Text(
-                CloudflareSettingsSummary.rowStatusWord(
+                CloudflareSettingsSummary.localizedRowStatusWord(
                     hosts: store.pairedHosts,
                     isCloudflareUnlocked: store.entitlementSnapshot.hasUnlimitedHosts
                 )
@@ -196,12 +196,17 @@ struct SettingsSheetView: View {
             Text(store.faceIDLockController.isLockEnabled ? "On" : "Off")
                 .foregroundStyle(palette.textSecondary.color)
         case .plan:
-            Text(store.entitlementSnapshot.tier.displayName)
-                .foregroundStyle(palette.textSecondary.color)
+            if let localizedTier = store.entitlementSnapshot.tier.localizedDisplayName {
+                Text(localizedTier)
+                    .foregroundStyle(palette.textSecondary.color)
+            } else {
+                Text(verbatim: store.entitlementSnapshot.tier.displayName)
+                    .foregroundStyle(palette.textSecondary.color)
+            }
         case .diagnostics:
             EmptyView()
         case .about:
-            Text(aboutContent.version)
+            Text(verbatim: aboutContent.version)
                 .foregroundStyle(palette.textSecondary.color)
         }
     }

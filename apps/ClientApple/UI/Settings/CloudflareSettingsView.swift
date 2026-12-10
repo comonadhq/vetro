@@ -9,7 +9,7 @@ enum CloudflareCredentialState: Equatable, Sendable {
     case none
     case quickTunnel
 
-    var label: String {
+    var localizedLabel: LocalizedStringResource {
         switch self {
         case .serviceToken:
             "Service Token"
@@ -20,6 +20,10 @@ enum CloudflareCredentialState: Equatable, Sendable {
         case .quickTunnel:
             "Quick Tunnel"
         }
+    }
+
+    var label: String {
+        String(localized: localizedLabel)
     }
 }
 
@@ -33,15 +37,33 @@ struct CloudflarePairedTunnelRow: Equatable, Identifiable, Sendable {
 }
 
 struct CloudflareSettingsSummary: Equatable, Sendable {
-    static let footerDisclaimer = "Vetro is not made by Cloudflare."
+    static let localizedFooterDisclaimer: LocalizedStringResource = "Vetro is not made by Cloudflare."
+    static var footerDisclaimer: String {
+        String(localized: localizedFooterDisclaimer)
+    }
 
-    let statusWord: String
-    let title: String
-    let subtitle: String
+    let localizedStatusWord: LocalizedStringResource
+    let localizedTitle: LocalizedStringResource
+    let localizedSubtitle: LocalizedStringResource
     let rows: [CloudflarePairedTunnelRow]
     let requiresPersonal: Bool
 
-    static func rowStatusWord(hosts: [PairedHostRecord], isCloudflareUnlocked: Bool) -> String {
+    var statusWord: String {
+        String(localized: localizedStatusWord)
+    }
+
+    var title: String {
+        String(localized: localizedTitle)
+    }
+
+    var subtitle: String {
+        String(localized: localizedSubtitle)
+    }
+
+    static func localizedRowStatusWord(
+        hosts: [PairedHostRecord],
+        isCloudflareUnlocked: Bool
+    ) -> LocalizedStringResource {
         guard isCloudflareUnlocked else {
             return "Personal"
         }
@@ -53,14 +75,14 @@ struct CloudflareSettingsSummary: Equatable, Sendable {
                 }
             }
         }
-        switch matchingHosts.count {
-        case 0:
+        if matchingHosts.isEmpty {
             return "Off"
-        case 1:
-            return "1 Mac"
-        default:
-            return "\(matchingHosts.count) Macs"
         }
+        return "\(matchingHosts.count) Macs"
+    }
+
+    static func rowStatusWord(hosts: [PairedHostRecord], isCloudflareUnlocked: Bool) -> String {
+        String(localized: localizedRowStatusWord(hosts: hosts, isCloudflareUnlocked: isCloudflareUnlocked))
     }
 
     static func build(
@@ -69,29 +91,32 @@ struct CloudflareSettingsSummary: Equatable, Sendable {
         credentialsByHostname: [String: StoredCloudflareCredential]
     ) -> CloudflareSettingsSummary {
         let rows = buildRows(hosts: hosts, credentialsByHostname: credentialsByHostname)
-        let word = rowStatusWord(hosts: hosts, isCloudflareUnlocked: isCloudflareUnlocked)
+        let word = localizedRowStatusWord(hosts: hosts, isCloudflareUnlocked: isCloudflareUnlocked)
         if !isCloudflareUnlocked {
             return CloudflareSettingsSummary(
-                statusWord: word,
-                title: "Cloudflare Tunnel requires Vetro Personal",
-                subtitle: "Upgrade to connect over your Cloudflare domain and manage Access credentials.",
+                localizedStatusWord: word,
+                localizedTitle: "Cloudflare Tunnel requires Vetro Personal",
+                localizedSubtitle: "Upgrade to connect over your Cloudflare domain and manage Access credentials.",
                 rows: rows,
                 requiresPersonal: true
             )
         }
         if rows.isEmpty {
             return CloudflareSettingsSummary(
-                statusWord: word,
-                title: "No Cloudflare Tunnels",
-                subtitle: "Set up Cloudflare Tunnel in Vetro for Mac, then scan its pairing code from this device.",
+                localizedStatusWord: word,
+                localizedTitle: "No Cloudflare Tunnels",
+                localizedSubtitle: """
+                Set up Cloudflare Tunnel in Vetro for Mac, \
+                then scan its pairing code from this device.
+                """,
                 rows: [],
                 requiresPersonal: false
             )
         }
         return CloudflareSettingsSummary(
-            statusWord: word,
-            title: "Cloudflare Tunnel Ready",
-            subtitle: "Manage Cloudflare Access credentials and run Connection Check for your paired Macs.",
+            localizedStatusWord: word,
+            localizedTitle: "Cloudflare Tunnel Ready",
+            localizedSubtitle: "Manage Cloudflare Access credentials and run Connection Check for your paired Macs.",
             rows: rows,
             requiresPersonal: false
         )
@@ -170,7 +195,7 @@ struct CloudflareSettingsView: View {
                     }
                 }
             }
-            KitFooter(text: CloudflareSettingsSummary.footerDisclaimer)
+            KitFooter(text: CloudflareSettingsSummary.localizedFooterDisclaimer)
         }
         .background(palette.canvas.color.ignoresSafeArea())
         .task(id: store.pairedHosts.map(\.endpoints)) {
@@ -185,8 +210,8 @@ struct CloudflareSettingsView: View {
                     systemImage: "cloud.fill",
                     tint: summary.requiresPersonal ? .orange : (summary.rows.isEmpty ? .gray : .green)
                 ),
-                title: summary.title,
-                subtitle: summary.subtitle
+                title: summary.localizedTitle,
+                subtitle: summary.localizedSubtitle
             )
             if summary.requiresPersonal {
                 KitActionRow(title: "Upgrade to Vetro Personal") {
@@ -211,10 +236,10 @@ struct CloudflareSettingsView: View {
                 systemImage: row.isQuickTunnel ? "bolt.horizontal.circle.fill" : "desktopcomputer",
                 tint: row.isQuickTunnel ? .orange : .blue
             ),
-            title: row.host.hostName,
-            subtitle: row.route.canonicalString
+            verbatimTitle: row.host.hostName,
+            verbatimSubtitle: row.route.canonicalString
         ) {
-            Text(row.credentialState.label)
+            Text(row.credentialState.localizedLabel)
                 .font(.subheadline)
                 .foregroundStyle(palette.textSecondary.color)
         }

@@ -8,7 +8,7 @@ extension WorkspaceStore {
         do {
             deviceGroups = try await groupStore.loadGroups()
         } catch {
-            lastErrorMessage = "\(error)"
+            lastErrorMessage = "Could not load Device Groups: \(String(describing: error))"
         }
     }
 
@@ -132,7 +132,7 @@ extension WorkspaceStore {
             deviceGroups = try await groupStore.loadGroups()
             return group
         } catch {
-            lastErrorMessage = "\(error)"
+            lastErrorMessage = "Could not create Device Group: \(String(describing: error))"
             return nil
         }
     }
@@ -151,7 +151,7 @@ extension WorkspaceStore {
             deviceGroups = try await groupStore.loadGroups()
             await loadPairedHosts()
         } catch {
-            lastErrorMessage = "\(error)"
+            lastErrorMessage = "Could not delete Device Group: \(String(describing: error))"
         }
     }
 
@@ -164,7 +164,7 @@ extension WorkspaceStore {
             try await hostStore.updateGroupID(publicKeyHex: host.publicKeyHex, groupID: groupID)
             await loadPairedHosts()
         } catch {
-            lastErrorMessage = "\(error)"
+            lastErrorMessage = "Could not update Device Group: \(String(describing: error))"
         }
     }
 

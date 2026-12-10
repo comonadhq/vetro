@@ -15,7 +15,7 @@ struct InputCheckCounters: Equatable, Sendable {
     var pointerEventsCount = 0
     var scrollEventsCount = 0
     var systemActionsCount = 0
-    var lastEventSummary = "None"
+    var lastEventSummary: LocalizedStringResource = "None"
 }
 
 enum OutboundPhysicalKeyDown: Equatable, Sendable {
@@ -251,22 +251,22 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         }
     }
 
-    private static func describeEvent(_ event: InputEvent) -> String {
+    private static func describeEvent(_ event: InputEvent) -> LocalizedStringResource {
         switch event {
         case let .pointerMove(x, y):
-            String(format: "Move (%.2f, %.2f)", x, y)
+            "Move (\(String(format: "%.2f", x)), \(String(format: "%.2f", y)))"
         case let .pointerButton(button, isDown, _, _):
-            "\(button) \(isDown ? "down" : "up")"
+            isDown ? "\(String(describing: button)) down" : "\(String(describing: button)) up"
         case let .scroll(dx, dy, _, _):
-            String(format: "Scroll (%.1f, %.1f)", dx, dy)
+            "Scroll (\(String(format: "%.1f", dx)), \(String(format: "%.1f", dy)))"
         case let .key(scancode, isDown, _):
-            "Key \(isDown ? "down" : "up") 0x\(String(scancode, radix: 16))"
+            isDown ? "Key down 0x\(String(scancode, radix: 16))" : "Key up 0x\(String(scancode, radix: 16))"
         case .dictatedText:
             "Dictated text"
         case let .systemAction(action):
-            "Action \(action)"
+            "Action \(String(describing: action))"
         case let .contentZoom(phase, delta):
-            String(format: "Zoom %@ (%.2f)", String(describing: phase), delta)
+            "Zoom \(String(describing: phase)) (\(String(format: "%.2f", delta)))"
         }
     }
 }

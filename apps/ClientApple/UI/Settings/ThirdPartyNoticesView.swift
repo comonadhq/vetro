@@ -62,7 +62,7 @@ struct ThirdPartyNoticesView: View {
         }
     }
 
-    private func noticeSection(header: String, items: [ThirdPartyNoticeEntry]) -> some View {
+    private func noticeSection(header: LocalizedStringResource, items: [ThirdPartyNoticeEntry]) -> some View {
         KitSection(header: header) {
             ForEach(items) { entry in
                 Button {
@@ -138,16 +138,16 @@ struct ThirdPartyNoticeDetailSheet: View {
 
     var body: some View {
         KitSheet(
-            title: entry.name,
-            subtitle: "\(entry.version) · \(entry.license)",
+            verbatimTitle: entry.name,
+            verbatimSubtitle: "\(entry.version) · \(entry.license)",
             onClose: onClose,
             content: {
                 KitScrollPage {
                     if let sourceModule = entry.sourceModule, sourceModule != "std" {
                         KitSection(header: "Library") {
-                            KitValueRow(title: "Module", value: sourceModule)
-                            KitValueRow(title: "Version", value: entry.version)
-                            KitValueRow(title: "License", value: entry.license)
+                            KitValueRow(title: "Module", verbatimValue: sourceModule)
+                            KitValueRow(title: "Version", verbatimValue: entry.version)
+                            KitValueRow(title: "License", verbatimValue: entry.license)
                         }
                     }
                     KitSection(header: "License Text") {

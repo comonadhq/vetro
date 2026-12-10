@@ -14,12 +14,17 @@ enum DictationCancellationReason: Equatable, Sendable {
     case audioUnavailable
 }
 
+enum ClientDictationBanner: Equatable, Sendable {
+    case localized(LocalizedStringResource)
+    case verbatim(String)
+}
+
 enum ClientDictationState: Equatable, Sendable {
     case idle
     case preparing
     case listening(volatileText: String)
     case finalizing
-    case failed(String)
+    case failed(LocalizedStringResource)
 
     var isActive: Bool {
         switch self {
@@ -30,18 +35,33 @@ enum ClientDictationState: Equatable, Sendable {
         }
     }
 
-    var bannerText: String? {
+    var banner: ClientDictationBanner? {
         switch self {
         case .idle:
             nil
         case .preparing:
-            "Preparing on-device dictation…"
+            .localized("Preparing on-device dictation…")
         case let .listening(volatileText):
-            volatileText.isEmpty ? "Listening on device…" : volatileText
+            if volatileText.isEmpty {
+                .localized("Listening on device…")
+            } else {
+                .verbatim(volatileText)
+            }
         case .finalizing:
-            "Finishing dictation…"
+            .localized("Finishing dictation…")
         case let .failed(message):
-            message
+            .localized(message)
+        }
+    }
+
+    var bannerText: String? {
+        switch banner {
+        case nil:
+            nil
+        case let .localized(resource):
+            String(localized: resource)
+        case let .verbatim(text):
+            text
         }
     }
 }

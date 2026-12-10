@@ -93,7 +93,12 @@ struct TailnetExpiryFailoverTests {
             #expect(store.activeTransportRoute == lanRoute)
         case let .exhausted(detail):
             #expect(failoverStartedInThatUpdate)
-            #expect(store.failoverStatus == .exhausted(hostName: "Studio Mac", detail: detail))
+            if case let .exhausted(hostName, actualDetail) = store.failoverStatus {
+                #expect(hostName == "Studio Mac")
+                #expect(String(localized: actualDetail) == detail)
+            } else {
+                Issue.record("Expected exhausted failover status, got \(String(describing: store.failoverStatus))")
+            }
         case .keptTailnetSession, .keptLANSession:
             #expect(!failoverStartedInThatUpdate)
             #expect(store.connectionState.isConnected)

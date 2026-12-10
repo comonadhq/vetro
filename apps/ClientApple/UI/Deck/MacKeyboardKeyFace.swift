@@ -8,7 +8,7 @@ struct MacKeyboardKeyFace {
     let systemImage: String?
     let caption: String?
     let isSpecial: Bool
-    let spokenName: String
+    let spokenName: LocalizedStringResource
     let frameName: String
 
     init(role: MacKeyboardView.Role) {
@@ -26,16 +26,16 @@ struct MacKeyboardKeyFace {
             systemImage = named?.systemImage
             caption = named?.caption
             isSpecial = named != nil || cap.label.count > 1
-            spokenName = named?.spoken ?? cap.label
+            spokenName = named?.spoken ?? LocalizedStringResource(stringLiteral: cap.label)
             frameName = cap.label
         case let .modifier(key):
-            let word = Self.modifierWord(key.modifier)
+            let spec = Self.modifierSpec(key.modifier)
             text = ""
-            systemImage = word
-            caption = word
+            systemImage = spec.word
+            caption = spec.word
             isSpecial = true
-            spokenName = word.capitalized
-            frameName = word
+            spokenName = spec.spoken
+            frameName = spec.word
         case let .system(action):
             let names = Self.systemActionNames(action)
             text = ""
@@ -43,7 +43,7 @@ struct MacKeyboardKeyFace {
             caption = nil
             isSpecial = true
             spokenName = names.spoken
-            frameName = names.spoken
+            frameName = names.frameName
         case let .page(page):
             let names = Self.pageNames(page)
             text = names.face
@@ -65,7 +65,7 @@ struct MacKeyboardKeyFace {
     private struct NamedKey {
         let systemImage: String
         let caption: String?
-        let spoken: String
+        let spoken: LocalizedStringResource
     }
 
     private static let namedKeys: [String: NamedKey] = [
@@ -78,54 +78,112 @@ struct MacKeyboardKeyFace {
         "↓": NamedKey(systemImage: "arrow.down", caption: nil, spoken: "Down Arrow")
     ]
 
-    private static func modifierWord(_ modifier: KeyModifiers) -> String {
+    private static func modifierSpec(_ modifier: KeyModifiers) -> (word: String, spoken: LocalizedStringResource) {
         if modifier == .control {
-            "control"
+            ("control", "Control")
         } else if modifier == .option {
-            "option"
+            ("option", "Option")
         } else if modifier == .command {
-            "command"
+            ("command", "Command")
         } else {
-            "shift"
+            ("shift", "Shift")
         }
     }
 
-    private static func systemActionNames(_ action: SystemAction) -> (systemImage: String, spoken: String) {
+    private struct SystemActionFace {
+        let systemImage: String
+        let spoken: LocalizedStringResource
+        let frameName: String
+    }
+
+    private static func systemActionNames(_ action: SystemAction) -> SystemActionFace {
         if let media = mediaActionNames(action) {
             return media
         }
         switch action {
-        case .spotlight: return ("magnifyingglass", "Spotlight")
-        case .missionControl: return ("rectangle.3.group", "Mission Control")
-        case .spaceLeft: return ("arrow.left.square", "Previous Space")
-        case .spaceRight: return ("arrow.right.square", "Next Space")
-        case .appSwitcher: return ("square.on.square", "App Switcher")
-        case .appExpose: return ("rectangle.on.rectangle", "App Exposé")
-        case .showDesktop: return ("macwindow.on.rectangle", "Show Desktop")
-        case .showApps: return ("square.grid.3x3", "Apps")
+        case .spotlight: return SystemActionFace(
+                systemImage: "magnifyingglass",
+                spoken: "Spotlight",
+                frameName: "Spotlight"
+            )
+        case .missionControl: return SystemActionFace(
+                systemImage: "rectangle.3.group",
+                spoken: "Mission Control",
+                frameName: "Mission Control"
+            )
+        case .spaceLeft: return SystemActionFace(
+                systemImage: "arrow.left.square",
+                spoken: "Previous Space",
+                frameName: "Previous Space"
+            )
+        case .spaceRight: return SystemActionFace(
+                systemImage: "arrow.right.square",
+                spoken: "Next Space",
+                frameName: "Next Space"
+            )
+        case .appSwitcher: return SystemActionFace(
+                systemImage: "square.on.square",
+                spoken: "App Switcher",
+                frameName: "App Switcher"
+            )
+        case .appExpose: return SystemActionFace(
+                systemImage: "rectangle.on.rectangle",
+                spoken: "App Exposé",
+                frameName: "App Exposé"
+            )
+        case .showDesktop: return SystemActionFace(
+                systemImage: "macwindow.on.rectangle",
+                spoken: "Show Desktop",
+                frameName: "Show Desktop"
+            )
+        case .showApps: return SystemActionFace(systemImage: "square.grid.3x3", spoken: "Apps", frameName: "Apps")
         case .brightnessDown, .brightnessUp, .mediaPrevious, .mediaPlayPause,
              .mediaNext, .volumeMute, .volumeDown, .volumeUp:
             preconditionFailure("Unhandled media system action \(action)")
         }
     }
 
-    private static func mediaActionNames(_ action: SystemAction) -> (systemImage: String, spoken: String)? {
+    private static func mediaActionNames(_ action: SystemAction) -> SystemActionFace? {
         switch action {
-        case .brightnessDown: ("sun.min", "Brightness Down")
-        case .brightnessUp: ("sun.max", "Brightness Up")
-        case .mediaPrevious: ("backward.fill", "Previous Track")
-        case .mediaPlayPause: ("playpause.fill", "Play or Pause")
-        case .mediaNext: ("forward.fill", "Next Track")
-        case .volumeMute: ("speaker.slash.fill", "Mute")
-        case .volumeDown: ("speaker.wave.1.fill", "Volume Down")
-        case .volumeUp: ("speaker.wave.3.fill", "Volume Up")
+        case .brightnessDown: SystemActionFace(
+                systemImage: "sun.min",
+                spoken: "Brightness Down",
+                frameName: "Brightness Down"
+            )
+        case .brightnessUp: SystemActionFace(
+                systemImage: "sun.max",
+                spoken: "Brightness Up",
+                frameName: "Brightness Up"
+            )
+        case .mediaPrevious: SystemActionFace(
+                systemImage: "backward.fill",
+                spoken: "Previous Track",
+                frameName: "Previous Track"
+            )
+        case .mediaPlayPause: SystemActionFace(
+                systemImage: "playpause.fill",
+                spoken: "Play or Pause",
+                frameName: "Play or Pause"
+            )
+        case .mediaNext: SystemActionFace(systemImage: "forward.fill", spoken: "Next Track", frameName: "Next Track")
+        case .volumeMute: SystemActionFace(systemImage: "speaker.slash.fill", spoken: "Mute", frameName: "Mute")
+        case .volumeDown: SystemActionFace(
+                systemImage: "speaker.wave.1.fill",
+                spoken: "Volume Down",
+                frameName: "Volume Down"
+            )
+        case .volumeUp: SystemActionFace(
+                systemImage: "speaker.wave.3.fill",
+                spoken: "Volume Up",
+                frameName: "Volume Up"
+            )
         case .spotlight, .missionControl, .spaceLeft, .spaceRight,
              .appSwitcher, .appExpose, .showDesktop, .showApps:
             nil
         }
     }
 
-    private static func pageNames(_ page: MacKeyboardView.Page) -> (face: String, spoken: String) {
+    private static func pageNames(_ page: MacKeyboardView.Page) -> (face: String, spoken: LocalizedStringResource) {
         switch page {
         case .letters: ("ABC", "Letters")
         case .symbols: ("123", "Numbers and Symbols")
@@ -197,9 +255,9 @@ struct HoldableKeyboardKeyView<Overlay: View>: View {
     let width: CGFloat
     let height: CGFloat
     let isActive: Bool
-    let spokenLabel: String
-    let accessibilityValue: String
-    let holdActionTitle: String
+    let spokenLabel: LocalizedStringResource
+    let accessibilityValue: LocalizedStringResource
+    let holdActionTitle: LocalizedStringResource
     let frameReporter: Overlay
     let onTouchDown: () -> Void
     let onTouchUp: (Bool) -> Void
@@ -248,8 +306,8 @@ struct HoldableKeyboardKeyView<Overlay: View>: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
-            .accessibilityLabel(spokenLabel)
-            .accessibilityValue(accessibilityValue)
+            .accessibilityLabel(Text(spokenLabel))
+            .accessibilityValue(Text(accessibilityValue))
             .accessibilityAction {
                 onAccessibleTap()
             }

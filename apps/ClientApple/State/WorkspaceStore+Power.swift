@@ -11,7 +11,7 @@ extension WorkspaceStore {
         set { productivity.isSleepConfirmationPresented = newValue }
     }
 
-    var lastPowerActionNotice: String? {
+    var lastPowerActionNotice: LocalizedStringResource? {
         productivity.lastPowerActionNotice
     }
 

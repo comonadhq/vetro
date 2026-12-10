@@ -10,8 +10,8 @@ struct ToolbarEditorSheetView: View {
 
     var body: some View {
         KitSheet(
-            title: String(localized: "Keyboard Toolbar"),
-            subtitle: String(localized: "Arrange function and modifier keys and choose each hold action."),
+            title: "Keyboard Toolbar",
+            subtitle: "Arrange function and modifier keys and choose each hold action.",
             onClose: onDismiss
         ) {
             KitScrollPage {
@@ -25,8 +25,8 @@ struct ToolbarEditorSheetView: View {
 
                 let keyIDs = store.toolbarConfiguration.keyIDs(for: selectedRow)
                 KitSection(
-                    header: String(localized: selectedRow.sectionTitle),
-                    footer: String(localized: "The workspace deck bar stays fixed. Changes save on this device.")
+                    header: selectedRow.sectionTitle,
+                    footer: "The workspace deck bar stays fixed. Changes save on this device."
                 ) {
                     ForEach(Array(keyIDs.enumerated()), id: \.element) { index, keyID in
                         toolbarKeyRow(keyID: keyID, index: index, totalCount: keyIDs.count)
@@ -35,8 +35,8 @@ struct ToolbarEditorSheetView: View {
 
                 if selectedRow == .modifierRow {
                     KitSection(
-                        header: String(localized: "Additional Modifier Hold Actions"),
-                        footer: String(localized: "Right Option and Right Command appear on wide keyboards.")
+                        header: "Additional Modifier Hold Actions",
+                        footer: "Right Option and Right Command appear on wide keyboards."
                     ) {
                         ForEach(KeyboardToolbarCatalog.extraModifierKeyIDs, id: \.self) { keyID in
                             fixedHoldOnlyKeyRow(keyID: keyID)
@@ -45,7 +45,7 @@ struct ToolbarEditorSheetView: View {
                 }
 
                 KitSection {
-                    KitActionRow(title: String(localized: "Reset Toolbar to Defaults"), role: .destructive) {
+                    KitActionRow(title: "Reset Toolbar to Defaults", role: .destructive) {
                         store.resetToolbarConfiguration()
                     }
                     .accessibilityIdentifier("toolbarEditor.resetButton")
@@ -61,7 +61,7 @@ struct ToolbarEditorSheetView: View {
         let holdTitle = String(localized: holdAction.displayTitle)
         return KitRow(
             glyph: KitRowGlyph(systemImage: descriptor.systemImage, tint: descriptor.tint),
-            title: tapTitle,
+            title: descriptor.title,
             subtitle: "Hold: \(holdTitle)"
         ) {
             HStack(spacing: 6) {
@@ -102,7 +102,7 @@ struct ToolbarEditorSheetView: View {
         let holdTitle = String(localized: holdAction.displayTitle)
         return KitRow(
             glyph: KitRowGlyph(systemImage: descriptor.systemImage, tint: descriptor.tint),
-            title: tapTitle,
+            title: descriptor.title,
             subtitle: "Hold: \(holdTitle)"
         ) {
             holdActionMenu(keyID: keyID, tapTitle: tapTitle, current: holdAction)
@@ -121,10 +121,7 @@ struct ToolbarEditorSheetView: View {
                     Button {
                         store.setToolbarHoldAction(.modifier(modifier), forKeyID: keyID)
                     } label: {
-                        menuChoiceLabel(
-                            String(localized: modifier.title),
-                            selected: current == .modifier(modifier)
-                        )
+                        menuChoiceLabel(modifier.title, selected: current == .modifier(modifier))
                     }
                 }
             }
@@ -134,7 +131,7 @@ struct ToolbarEditorSheetView: View {
                         store.setToolbarHoldAction(.systemAction(action), forKeyID: keyID)
                     } label: {
                         menuChoiceLabel(
-                            String(localized: KeyboardToolbarCatalog.systemActionTitle(action)),
+                            KeyboardToolbarCatalog.systemActionTitle(action),
                             selected: current == .systemAction(action)
                         )
                     }
@@ -145,10 +142,7 @@ struct ToolbarEditorSheetView: View {
                     Button {
                         store.setToolbarHoldAction(.shortcut(preset), forKeyID: keyID)
                     } label: {
-                        menuChoiceLabel(
-                            String(localized: preset.title),
-                            selected: current == .shortcut(preset)
-                        )
+                        menuChoiceLabel(preset.title, selected: current == .shortcut(preset))
                     }
                 }
             }
@@ -157,6 +151,7 @@ struct ToolbarEditorSheetView: View {
                 Text("Hold")
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2.weight(.semibold))
+                    .accessibilityHidden(true)
             }
             .font(.caption.weight(.semibold))
             .foregroundStyle(current == .none ? palette.textBadge.color : palette.textAction.color)
@@ -169,10 +164,14 @@ struct ToolbarEditorSheetView: View {
             )
         }
         .accessibilityLabel("Hold action for \(tapTitle)")
-        .accessibilityValue(String(localized: current.displayTitle))
+        .accessibilityValue(Text(current.displayTitle))
     }
 
-    private func menuChoiceLabel(_ title: String, selected: Bool) -> some View {
-        Label(title, systemImage: selected ? "checkmark" : "")
+    private func menuChoiceLabel(_ title: LocalizedStringResource, selected: Bool) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: selected ? "checkmark" : "")
+        }
     }
 }

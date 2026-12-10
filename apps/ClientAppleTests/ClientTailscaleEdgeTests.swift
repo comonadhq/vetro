@@ -222,7 +222,8 @@ struct ClientTailscaleEdgeTests {
             try await store.connect(to: otherHost)
         }
         await dnsGate.release()
-        await #expect(throws: ClientPairingError.transportFailed("Could not resolve route lan://slow.local:54321.")) {
+        let expectedRoute = "lan://slow.local:54321"
+        await #expect(throws: ClientPairingError.transportFailed("Could not resolve route \(expectedRoute).")) {
             try await firstTask.value
         }
         #expect(store.operationState == .idle)
@@ -361,7 +362,7 @@ private extension ClientTailscaleEdgeTests {
             }
             await store.runConnectionCheck(for: aliasRecord, timeoutSeconds: 1.0)
             #expect(store.diagnosticResults.first?.status == .unreachable(
-                reason: "Could not resolve host mac.corp.internal."
+                .hostResolutionFailed(host: "mac.corp.internal")
             ))
         }
         #expect(await transport.pairAttempts.isEmpty)

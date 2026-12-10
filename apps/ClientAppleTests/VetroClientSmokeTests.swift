@@ -71,7 +71,7 @@ struct VetroClientSmokeTests {
             status: .refusedVetroHost
         )
         let refusalStatus = ClientCareCopy.statusMessage(for: refusalResult)
-        let strings = [lanOnlyLine, denialLabel, refusalStatus]
+        let strings = [lanOnlyLine, denialLabel, refusalStatus].map { String(localized: $0) }
         for value in strings {
             #expect(value.contains("Vetro for Mac"))
             #expect(!value.localizedCaseInsensitiveContains("Vetro Host"))

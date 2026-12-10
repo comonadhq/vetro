@@ -1,12 +1,13 @@
+import Foundation
 import TransportCore
 
 enum ClientPairingError: Error, Equatable, Sendable {
     case cameraPermissionDenied
     case invalidQRCode(String)
-    case invalidManualInput(String)
+    case invalidManualInput(LocalizedStringResource)
     case expiredPayload
     case persistenceFailed(String)
-    case transportFailed(String)
+    case transportFailed(LocalizedStringResource)
     case tailnetPeerDenied
     case tierLimitReached
     case routeNeedsPersonal(RouteDenial)
@@ -14,7 +15,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case hostAppOutdated
     case clientAppOutdated
 
-    var userMessage: String {
+    var userMessage: LocalizedStringResource {
         switch self {
         case .cameraPermissionDenied:
             "Camera access is required to scan a Mac pairing QR code."
@@ -33,8 +34,10 @@ enum ClientPairingError: Error, Equatable, Sendable {
         case .tierLimitReached:
             "Free includes 1 Mac on the local network or Tailscale. Upgrade to Vetro Personal for unlimited Macs."
         case .routeNeedsPersonal(.extraHost):
-            "Free includes Tailscale for 1 Mac. Remote access to this Mac requires Vetro Personal. "
-                + "Your local network pairings stay active."
+            """
+            Free includes Tailscale for 1 Mac. Remote access to this Mac requires Vetro Personal. \
+            Your local network pairings stay active.
+            """
         case .routeNeedsPersonal(.cloudflareTunnel):
             "Your own Cloudflare Tunnel requires Vetro Personal. Your local network pairings stay active."
         case let .cloudflareAccessRequired(hostname, reason):

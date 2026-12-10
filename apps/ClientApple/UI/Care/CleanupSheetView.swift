@@ -9,7 +9,7 @@ struct CleanupSheetView: View {
     var body: some View {
         KitSheet(
             title: "Clear Caches",
-            subtitle: hostName,
+            verbatimSubtitle: hostName,
             onClose: onDismiss
         ) {
             KitScrollPage {
@@ -60,10 +60,10 @@ struct CleanupSheetView: View {
     private func previewSummarySection(_ preview: CleanupPreviewPayload) -> some View {
         let totalText = ClientCareCopy.formatBytes(preview.totalBytes)
         let count = preview.entries.count
-        let subtitle = preview.omittedEntryCount > 0
-            ? "\(count) listed, \(preview.omittedEntryCount) more omitted for size limit."
-            : "\(count) file\(count == 1 ? "" : "s") ready to remove."
-        let footer: String = if preview.didHitTimeLimit {
+        let subtitle: LocalizedStringResource = preview.omittedEntryCount > 0
+            ? "\(count) listed, \(Int(preview.omittedEntryCount)) more omitted for size limit."
+            : "\(count) files ready to remove."
+        let footer: LocalizedStringResource = if preview.didHitTimeLimit {
             preview.entries.isEmpty
                 ? "Scan stopped at the 5-second limit. Refresh to scan again."
                 : "Scan stopped at the 5-second limit. Confirm removes only the listed files."
@@ -76,7 +76,7 @@ struct CleanupSheetView: View {
                 title: "Space to Free",
                 subtitle: subtitle
             ) {
-                Text(totalText)
+                Text(verbatim: totalText)
                     .font(.body.weight(.semibold).monospacedDigit())
                     .foregroundStyle(KitPalette.standard.textPrimary.color)
             }
@@ -103,10 +103,10 @@ struct CleanupSheetView: View {
             } else {
                 ForEach(Array(preview.entries.enumerated()), id: \.offset) { _, entry in
                     KitRow(
-                        title: URL(fileURLWithPath: entry.path).lastPathComponent,
-                        subtitle: entry.path
+                        verbatimTitle: URL(fileURLWithPath: entry.path).lastPathComponent,
+                        verbatimSubtitle: entry.path
                     ) {
-                        Text(ClientCareCopy.formatBytes(entry.sizeBytes))
+                        Text(verbatim: ClientCareCopy.formatBytes(entry.sizeBytes))
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(KitPalette.standard.textSecondary.color)
                     }
@@ -116,14 +116,14 @@ struct CleanupSheetView: View {
     }
 
     private func skippedSection(entries: [CareSkippedEntry], omittedCount: UInt32) -> some View {
-        let footer = omittedCount > 0
-            ? "\(omittedCount) more protected or unreadable path\(omittedCount == 1 ? "" : "s") skipped."
+        let footer: LocalizedStringResource = omittedCount > 0
+            ? "\(Int(omittedCount)) more protected or unreadable paths skipped."
             : "Protected, Apple-owned, symlink, and unreadable paths stay on this Mac."
         return KitSection(header: "Skipped Paths", footer: footer) {
             ForEach(Array(entries.enumerated()), id: \.offset) { _, item in
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "hand.raised", tint: .gray),
-                    title: item.path,
+                    verbatimTitle: item.path,
                     subtitle: ClientCareCopy.denialReasonLabel(item.reason)
                 )
             }
@@ -133,9 +133,9 @@ struct CleanupSheetView: View {
     private func actionButtonsSection(_ preview: CleanupPreviewPayload) -> some View {
         let fileCount = preview.entries.count
         let sizeText = ClientCareCopy.formatBytes(preview.totalBytes)
-        let confirmTitle = store.careState.isConfirming
+        let confirmTitle: LocalizedStringResource = store.careState.isConfirming
             ? "Removing Listed Files…"
-            : "Remove \(fileCount) File\(fileCount == 1 ? "" : "s") (\(sizeText))"
+            : "Remove \(fileCount) Files (\(sizeText))"
         let tappedPreviewID = preview.previewID
         return KitSection {
             if !preview.entries.isEmpty {
@@ -157,7 +157,7 @@ struct CleanupSheetView: View {
         }
     }
 
-    private func previewStatusBannerSection(message: String) -> some View {
+    private func previewStatusBannerSection(message: LocalizedStringResource) -> some View {
         KitSection(header: "Notice") {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
@@ -167,7 +167,7 @@ struct CleanupSheetView: View {
         }
     }
 
-    private func resultSection(message: String) -> some View {
+    private func resultSection(message: LocalizedStringResource) -> some View {
         let isSuccess = store.careState.lastResult?.status == .done
         return KitSection(header: isSuccess ? "Result" : "Notice") {
             KitRow(

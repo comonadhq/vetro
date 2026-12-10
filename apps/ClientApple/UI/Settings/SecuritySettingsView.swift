@@ -18,7 +18,7 @@ struct SecuritySettingsView: View {
                     title: presentation.toggleTitle
                 ) {
                     Toggle(
-                        presentation.toggleTitle,
+                        String(localized: presentation.toggleTitle),
                         isOn: Binding(
                             get: { store.faceIDLockController.isLockEnabled },
                             set: { _ = store.faceIDLockController.setLockEnabled($0) }
@@ -43,7 +43,7 @@ struct SecuritySettingsView: View {
                 KitCard {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
-                        title: reason
+                        verbatimTitle: reason
                     )
                 }
             }
