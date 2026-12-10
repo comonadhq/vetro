@@ -1,0 +1,301 @@
+#!/usr/bin/env bash
+# [control:client-localization-export]
+set -euo pipefail
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
+cd "$REPO_ROOT"
+
+TMP_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/vetro-client-l10n-check.XXXXXX")
+cleanup() {
+  rm -rf "$TMP_ROOT"
+}
+trap cleanup EXIT
+
+audit_app_bundle() {
+  local app_dir=$1
+  local catalog_path=${2:-$REPO_ROOT/apps/ClientApple/Localizable.xcstrings}
+
+  python3 - "$app_dir" "$catalog_path" <<'PY'
+import json, os, plistlib, re, subprocess, sys
+
+app_dir, catalog_path = sys.argv[1:3]
+expected_langs = [
+    "en-GB",
+    "zh-Hans",
+    "ja",
+    "ko",
+    "de",
+    "fr",
+    "es",
+    "pt-BR",
+    "it",
+]
+non_cjk_langs = {"en-GB", "de", "es", "fr", "it", "pt-BR"}
+required_usage_keys = {
+    "NSCameraUsageDescription",
+    "NSFaceIDUsageDescription",
+    "NSLocalNetworkUsageDescription",
+    "NSMicrophoneUsageDescription",
+}
+forbidden_tokens = [
+    "VETRO_DISABLE_BILLING",
+    "self-build",
+    "self-built",
+    "self-building",
+    "billing disabled",
+    "comonadhq",
+    "vetro.comonad",
+    "comonad.co.uk",
+    "homebrew",
+    "sparkle",
+    "github",
+    "http://",
+    "https://",
+    "www.",
+]
+
+info_path = os.path.join(app_dir, "Info.plist")
+if not os.path.isfile(info_path):
+    sys.exit(f"missing Info.plist in bundle: {info_path}")
+
+with open(info_path, "rb") as f:
+    info = plistlib.load(f)
+
+dev_region = info.get("CFBundleDevelopmentRegion")
+if dev_region != "en-GB":
+    sys.exit(f"unexpected CFBundleDevelopmentRegion: {dev_region!r} (expected 'en-GB')")
+
+bundle_langs = info.get("CFBundleLocalizations")
+if bundle_langs != expected_langs:
+    sys.exit(f"unexpected CFBundleLocalizations: {bundle_langs!r} (expected {expected_langs!r})")
+
+lproj_dirs = sorted(
+    entry[:-6]
+    for entry in os.listdir(app_dir)
+    if entry.endswith(".lproj") and os.path.isdir(os.path.join(app_dir, entry))
+)
+if sorted(expected_langs) != lproj_dirs:
+    missing = sorted(set(expected_langs) - set(lproj_dirs))
+    extra = sorted(set(lproj_dirs) - set(expected_langs))
+    sys.exit(f"unexpected .lproj directories: missing={missing} extra={extra} found={lproj_dirs}")
+
+
+def load_plist_file(path: str):
+    with open(path, "rb") as f:
+        raw = f.read()
+    try:
+        return plistlib.loads(raw)
+    except Exception:
+        xml_bytes = subprocess.check_output(["plutil", "-convert", "xml1", "-o", "-", path])
+        return plistlib.loads(xml_bytes)
+
+
+def collect_strings(obj, path_prefix: str):
+    results = []
+    if isinstance(obj, str):
+        results.append((path_prefix, obj))
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            if k in ("NSStringFormatSpecTypeKey", "NSStringFormatValueTypeKey"):
+                continue
+            results.extend(collect_strings(v, f"{path_prefix}.{k}" if path_prefix else str(k)))
+    elif isinstance(obj, list):
+        for idx, v in enumerate(obj):
+            results.extend(collect_strings(v, f"{path_prefix}[{idx}]"))
+    return results
+
+
+def scan_forbidden(origin: str, pairs):
+    for key_path, value in pairs:
+        low = value.lower()
+        for tok in forbidden_tokens:
+            if tok.lower() in low:
+                sys.exit(
+                    f"forbidden self-build word or web URL {tok!r} in {origin} ({key_path}): {value!r}"
+                )
+
+
+per_lang_localizable_keys = {}
+scanned_values = 0
+
+for lang in expected_langs:
+    lproj = os.path.join(app_dir, f"{lang}.lproj")
+    info_strings_path = os.path.join(lproj, "InfoPlist.strings")
+    loc_strings_path = os.path.join(lproj, "Localizable.strings")
+    loc_dict_path = os.path.join(lproj, "Localizable.stringsdict")
+
+    if not os.path.isfile(info_strings_path):
+        sys.exit(f"missing {lang}.lproj/InfoPlist.strings")
+    if not os.path.isfile(loc_strings_path):
+        sys.exit(f"missing {lang}.lproj/Localizable.strings")
+
+    info_strings = load_plist_file(info_strings_path)
+    if not isinstance(info_strings, dict):
+        sys.exit(f"unexpected InfoPlist.strings format in {lang}.lproj")
+    missing_usage = sorted(required_usage_keys - set(info_strings.keys()))
+    if missing_usage:
+        sys.exit(f"missing usage descriptions in {lang}.lproj/InfoPlist.strings: {missing_usage}")
+    for usage_key in sorted(required_usage_keys):
+        val = info_strings.get(usage_key, "")
+        if not isinstance(val, str) or not val.strip():
+            sys.exit(f"empty usage description {usage_key} in {lang}.lproj/InfoPlist.strings")
+    info_pairs = collect_strings(info_strings, "InfoPlist")
+    scan_forbidden(f"{lang}.lproj/InfoPlist.strings", info_pairs)
+    scanned_values += len(info_pairs)
+
+    loc_strings = load_plist_file(loc_strings_path)
+    if not isinstance(loc_strings, dict) or not loc_strings:
+        sys.exit(f"empty or invalid {lang}.lproj/Localizable.strings")
+    loc_pairs = collect_strings(loc_strings, "Localizable")
+    for k, v in loc_strings.items():
+        if not isinstance(v, str) or not v.strip():
+            sys.exit(f"empty localized value for key {k!r} in {lang}.lproj/Localizable.strings")
+    scan_forbidden(f"{lang}.lproj/Localizable.strings", loc_pairs)
+    scanned_values += len(loc_pairs)
+
+    lang_keys = set(loc_strings.keys())
+    if os.path.isfile(loc_dict_path):
+        loc_dict = load_plist_file(loc_dict_path)
+        if not isinstance(loc_dict, dict) or not loc_dict:
+            sys.exit(f"empty or invalid {lang}.lproj/Localizable.stringsdict")
+        dict_pairs = collect_strings(loc_dict, "Localizable.stringsdict")
+        for key_path, v in dict_pairs:
+            if not v.strip():
+                sys.exit(f"empty plural value at {key_path} in {lang}.lproj/Localizable.stringsdict")
+        scan_forbidden(f"{lang}.lproj/Localizable.stringsdict", dict_pairs)
+        scanned_values += len(dict_pairs)
+        lang_keys.update(loc_dict.keys())
+    elif lang in non_cjk_langs:
+        sys.exit(f"missing {lang}.lproj/Localizable.stringsdict for plural rules")
+
+    per_lang_localizable_keys[lang] = lang_keys
+
+base_keys = per_lang_localizable_keys["en-GB"]
+with open(catalog_path, encoding="utf-8") as f:
+    catalog_doc = json.load(f)
+expected_catalog_keys = {
+    k for k, v in catalog_doc.get("strings", {}).items()
+    if v.get("shouldTranslate", True) is not False
+}
+missing_from_bundle = sorted(expected_catalog_keys - base_keys)
+if missing_from_bundle:
+    sys.exit(
+        f"en-GB.lproj missing {len(missing_from_bundle)} keys from Localizable.xcstrings: {missing_from_bundle[:5]}"
+    )
+
+for lang in expected_langs:
+    missing_keys = sorted(base_keys - per_lang_localizable_keys[lang])
+    if missing_keys:
+        sys.exit(
+            f"{lang}.lproj missing {len(missing_keys)} Localizable keys compared to en-GB: {missing_keys[:5]}"
+        )
+
+for entry in sorted(os.listdir(app_dir)):
+    if entry.endswith(".loctable"):
+        loctable_path = os.path.join(app_dir, entry)
+        loctable = load_plist_file(loctable_path)
+        pairs = collect_strings(loctable, entry)
+        scan_forbidden(entry, pairs)
+        scanned_values += len(pairs)
+
+print(
+    f"AUDIT_OK lproj={len(lproj_dirs)} keys_per_language={len(base_keys)} "
+    f"usage_keys={len(required_usage_keys)} scanned_values={scanned_values}"
+)
+PY
+}
+
+verify_negative_controls() {
+  local source_app=$1
+
+  # Negative control 1: missing .lproj directory must fail
+  local missing_lproj_app="$TMP_ROOT/neg_missing_lproj.app"
+  rm -rf "$missing_lproj_app"
+  cp -R "$source_app" "$missing_lproj_app"
+  rm -rf "$missing_lproj_app/it.lproj"
+  local missing_err=""
+  if missing_err=$(audit_app_bundle "$missing_lproj_app" 2>&1); then
+    echo "Expected missing it.lproj negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$missing_err" != *"unexpected .lproj directories"* ]] || [[ "$missing_err" != *"it"* ]]; then
+    echo "Expected missing it.lproj error, got: $missing_err" >&2
+    exit 1
+  fi
+
+  # Negative control 2: planted self-build token must fail
+  local self_build_app="$TMP_ROOT/neg_self_build.app"
+  rm -rf "$self_build_app"
+  cp -R "$source_app" "$self_build_app"
+  python3 - "$self_build_app/fr.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Disconnect"] = "Build with VETRO_DISABLE_BILLING"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local self_build_err=""
+  if self_build_err=$(audit_app_bundle "$self_build_app" 2>&1); then
+    echo "Expected planted self-build token negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$self_build_err" != *"forbidden self-build word or web URL"* ]] || [[ "$self_build_err" != *"VETRO_DISABLE_BILLING"* ]]; then
+    echo "Expected VETRO_DISABLE_BILLING error, got: $self_build_err" >&2
+    exit 1
+  fi
+
+  # Negative control 3: planted web URL must fail
+  local web_url_app="$TMP_ROOT/neg_web_url.app"
+  rm -rf "$web_url_app"
+  cp -R "$source_app" "$web_url_app"
+  python3 - "$web_url_app/de.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Disconnect"] = "Siehe https://example.com"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local web_url_err=""
+  if web_url_err=$(audit_app_bundle "$web_url_app" 2>&1); then
+    echo "Expected planted web URL negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$web_url_err" != *"forbidden self-build word or web URL"* ]] || [[ "$web_url_err" != *"https://"* ]]; then
+    echo "Expected web URL error, got: $web_url_err" >&2
+    exit 1
+  fi
+}
+
+checkLocalizations() {
+  xcodegen generate --project apps --quiet
+
+  local archive_path="$TMP_ROOT/VetroClient.xcarchive"
+  xcodebuild archive \
+    -project apps/Vetro.xcodeproj \
+    -scheme VetroClient \
+    -configuration Release \
+    -destination 'generic/platform=iOS' \
+    -archivePath "$archive_path" \
+    -derivedDataPath "$TMP_ROOT/dd" \
+    CODE_SIGNING_ALLOWED=NO \
+    CODE_SIGNING_REQUIRED=NO \
+    CODE_SIGN_IDENTITY="" \
+    -quiet
+
+  local archived_app="$archive_path/Products/Applications/VetroClient.app"
+  verify_negative_controls "$archived_app"
+  audit_app_bundle "$archived_app"
+  echo "VetroClient Release localizations verified: 9 .lproj directories, 4 usage descriptions per language, 0 self-build words or web URLs, and 3 negative controls passed."
+}
+
+if [[ "${1:-}" == "--audit-app" ]]; then
+  verify_negative_controls "$2"
+  audit_app_bundle "$2"
+else
+  checkLocalizations
+fi

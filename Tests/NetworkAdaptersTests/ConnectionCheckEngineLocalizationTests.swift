@@ -4,7 +4,7 @@ import Testing
 
 @Suite("ConnectionCheckEngine Localization Isolation")
 struct ConnectionCheckEngineLocalizationTests {
-    @Test("ConnectionCheckEngine emits typed reasons and contains zero English sentences")
+    @Test("ConnectionCheckEngine emits typed reasons [control:client-connection-check-typed-reasons]")
     func connectionCheckEngineContainsZeroEnglishSentences() throws {
         let repoRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

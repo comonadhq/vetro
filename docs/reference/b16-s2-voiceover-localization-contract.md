@@ -1,0 +1,60 @@
+# Client VoiceOver and Nine-Language Localization Contract
+
+This document gives the facts of the Client VoiceOver and localization code, each with its file.
+It maps the `B16/S2` criteria for issue `#61` to automated controls.
+`CONTEXT.md`, `docs/plans/vetro-v1/B16.md`, ADR 0003, and ADR 0004 record the decisions of this change.
+
+## String Catalogs and languages
+
+- `project.yml` sets `developmentLanguage` to `en-GB` and sets `CFBundleLocalizations` to nine languages (`en-GB`, `zh-Hans`, `ja`, `ko`, `de`, `fr`, `es`, `pt-BR`, `it`).
+- `apps/ClientApple/Localizable.xcstrings` holds all Client UI, model, error, gesture guide, and VoiceOver strings in all nine languages.
+- `apps/ClientApple/InfoPlist.xcstrings` holds all four iOS permission usage strings in all nine languages.
+- `apps/ClientApple/Localizable.xcstrings` and `apps/ClientApple/InfoPlist.xcstrings` contain zero self-build words and zero external web URLs (`D9`).
+- Legal addresses for `#76` stay outside the String Catalogs.
+- `apps/ClientAppleTests/StringCatalogTests.swift` audits both catalogues for language coverage, placeholders, plural forms, usage descriptions, and forbidden words.
+
+## Typed reasons and model localization
+
+- `Sources/NetworkAdapters/ConnectionCheckEngine.swift` and `Sources/NetworkAdapters/ConnectionCheckStaggeredProbe.swift` return typed `RouteAuthFailureReason` and `RouteUnreachableReason` values with zero English sentences (`D6`).
+- `apps/ClientApple/State/RouteDiagnosticCopy.swift` maps every `TransportRoute`, `RouteDiagnosticStatus`, `RouteUnreachableReason`, `RouteAuthFailureReason`, and `RevokeSessionReason` value to a `LocalizedStringResource`.
+- Client models in `State/`, `Pairing/`, `Security/`, `Billing/`, `Clipboard/`, `Dictation/`, `FileDrop/`, `Input/`, and `UI/` expose user-facing text as `LocalizedStringResource` values (`D7`).
+- `apps/ClientApple/Billing/StoreKitUpgradeCopy.swift` maps StoreKit product, upgrade prompt, and purchase failure copy to `LocalizedStringResource` values.
+
+## Session VoiceOver accessibility
+
+- `apps/ClientApple/UI/WorkspaceAccessibilityCopy.swift` holds shared localized VoiceOver labels, values, and View-Only Mode hints for Session controls.
+- `IndirectPointerCaptureUIView` exposes one VoiceOver element (`workspace.videoSurface`) that names the Mac and allows direct interaction (`D8`).
+- `VideoDisplaySurfaceView` and `PredictedCursorIndicatorUIView` hide raw display and cursor subviews from VoiceOver.
+- `TrackpadControlUIView` exposes `workspace.trackpadSurface` with label `"Trackpad"`, direct interaction, and a View-Only Mode unavailable hint (`D8`).
+- `MacKeyboardView`, `MacKeyboardKeyFace`, `WorkspaceTopStripView`, `WorkspaceStatusPill`, `DeckBarView`, `DeckMoreMenuButton`, `ShortcutBarView`, and `ResourceSheetView` give every control a VoiceOver label, trait, and View-Only Mode hint when input is unavailable.
+- `apps/ClientAppleUITests/VoiceOverUITests.swift` runs `performAccessibilityAudit` across trackpad, keyboard, full-screen, View-Only Mode, and sheet states with zero issues.
+
+## Release export audit
+
+- `scripts/check-client-localizations.sh` defines `checkLocalizations`, builds a Release `VetroClient` archive, and audits the compiled `.app` bundle.
+- The script checks that `CFBundleDevelopmentRegion` is `en-GB`, that `CFBundleLocalizations` lists all nine languages, and that all nine `.lproj` directories exist.
+- The script scans every compiled `.strings` and `.stringsdict` file in all nine `.lproj` directories for zero self-build words and zero web URLs.
+- The script runs negative controls for a missing `.lproj` directory, a planted self-build word, and a planted web URL before it passes.
+
+## Acceptance criteria
+
+- Both String Catalogs supply non-empty values in all nine languages with matching placeholders, plural forms, usage strings, and zero self-build words. Adapter reasons stay typed [criterion:CATALOG-1].
+- Every Session control gives VoiceOver a label, a trait, and a View-Only Mode hint. The audit finds zero issues and fails on unlabeled controls [criterion:VO-1].
+- The Release `VetroClient` archive contains all nine `.lproj` directories with zero self-build words or web URLs, and negative controls fail on planted defects [criterion:EXPORT-1].
+
+## Controls
+
+| Criterion | Control | Test file | Test |
+|---|---|---|---|
+| CATALOG-1 | `client-string-catalog` | `apps/ClientAppleTests/StringCatalogTests.swift` | "Bundle declares en-GB development language and 9 CFBundleLocalizations" |
+| CATALOG-1 | `client-connection-check-typed-reasons` | `Tests/NetworkAdaptersTests/ConnectionCheckEngineLocalizationTests.swift` | "ConnectionCheckEngine emits typed reasons" |
+| CATALOG-1 | `client-route-and-revoke-copy` | `apps/ClientAppleTests/RouteDiagnosticCopyTests.swift` | "Host RevokeSessionReason maps to localized client text" |
+| VO-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` | "VoiceOverUITests" |
+| VO-1 | `client-voiceover-direct-interaction` | `apps/ClientAppleTests/VoiceOverAccessibilityTests.swift` | "Video and trackpad allow direct interaction and view-only hints" |
+| EXPORT-1 | `client-localization-export` | `scripts/check-client-localizations.sh` | "checkLocalizations" |
+
+## Formal model
+
+- `formal/ClientWorkspaceSafety.tla` models workspace focus, active Session state, View-Only Mode transitions, held keys, and active drags.
+- `NoForwardingWhilePausedOrDisconnected`, `NoHeldKeysWhenBlurredOrDisconnected`, and `NoStuckDragWhenBlurredOrDisconnected` hold across disconnect, blur, and View-Only Mode transitions.
+- The TLA+ model omits String Catalog JSON structure, VoiceOver element trees, and compiled `.lproj` bundle layouts. The automated catalogue, VoiceOver UI, and Release export controls verify those details.

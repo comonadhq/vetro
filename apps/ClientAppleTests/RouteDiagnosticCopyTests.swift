@@ -99,7 +99,7 @@ struct RouteDiagnosticCopyTests {
         }
     }
 
-    @Test("Every Host RevokeSessionReason maps to an exact localized client message")
+    @Test("Host RevokeSessionReason maps to localized client text [control:client-route-and-revoke-copy]")
     func revokeReasonsMapToExactLocalizedMessages() {
         let expected: [(RevokeSessionReason, String)] = [
             (.peerRevoked, "This Mac revoked access for this device. Pair again to reconnect."),
