@@ -120,10 +120,10 @@ struct FullScreenTrackpadModeTests {
         let events = await transport.sentInputEvents
         #expect(events.contains(.pointerButton(button: .right, isDown: true, normalizedX: 0.5, normalizedY: 0.5)))
         #expect(events.contains(.pointerButton(button: .right, isDown: false, normalizedX: 0.5, normalizedY: 0.5)))
-        #expect(events.contains { if case .pointerButton(.left, true, _, _) = $0 { true } else { false } })
-        #expect(events.contains { if case .pointerButton(.left, false, _, _) = $0 { true } else { false } })
-        #expect(events.contains { if case .scroll(_, _, true, .active(.began)) = $0 { true } else { false } })
-        #expect(events.contains { if case .scroll(_, _, true, .active(.ended)) = $0 { true } else { false } })
+        #expect(events.contains { isLeftButton($0, isDown: true) })
+        #expect(events.contains { isLeftButton($0, isDown: false) })
+        #expect(events.contains { isActiveScroll($0, phase: .began) })
+        #expect(events.contains { isActiveScroll($0, phase: .ended) })
         let expectedSwipe = TouchGestureCatalog.swipeAction(for: .three, direction: .up)
         #expect(expectedSwipe.map { events.contains(.systemAction($0)) } == true)
     }
@@ -149,9 +149,7 @@ struct FullScreenTrackpadModeTests {
         #expect(store.pictureTouchEngine.isDragging == false)
         #expect(store.cursorState.isDragging == false)
         let afterDirectCancel = await transport.sentInputEvents
-        #expect(afterDirectCancel.last.map {
-            if case .pointerButton(.left, false, _, _) = $0 { true } else { false }
-        } == true)
+        #expect(afterDirectCancel.last.map { isLeftButton($0, isDown: false) } == true)
 
         directDrag.location = CGPoint(x: 200, y: 90)
         view.touchesMoved([directDrag], with: nil)
@@ -208,9 +206,7 @@ struct FullScreenTrackpadModeTests {
         #expect(store.trackpadEngine.isDragging == false)
         #expect(store.cursorState.isDragging == false)
         let afterCancel = await transport.sentInputEvents
-        #expect(afterCancel.last.map {
-            if case .pointerButton(.left, false, _, _) = $0 { true } else { false }
-        } == true)
+        #expect(afterCancel.last.map { isLeftButton($0, isDown: false) } == true)
 
         mover.location = CGPoint(x: 220, y: 90)
         view.touchesMoved([mover], with: nil)
@@ -305,6 +301,20 @@ struct FullScreenTrackpadModeTests {
 
         await store.disconnect(reason: "done")
         #expect(store.isFullScreenTrackpadMode == false)
+    }
+
+    private func isLeftButton(_ event: InputEvent, isDown: Bool) -> Bool {
+        if case .pointerButton(.left, isDown, _, _) = event {
+            return true
+        }
+        return false
+    }
+
+    private func isActiveScroll(_ event: InputEvent, phase: ScrollPhase) -> Bool {
+        if case .scroll(_, _, true, .active(phase)) = event {
+            return true
+        }
+        return false
     }
 
     private func makeConnectedStore() async throws -> (WorkspaceStore, GatedOrderTransport) {
