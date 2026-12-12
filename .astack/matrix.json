@@ -46,6 +46,7 @@
     "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift",
     "Tests/NetworkAdaptersTests/ClientTailnetTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationCloudflareTests.swift",
+    "Tests/NetworkAdaptersTests/CloudflaredBinaryIntegrityTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift",
     "Tests/NetworkAdaptersTests/OrderedRouteProbeTests.swift",
     "Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift",
@@ -356,6 +357,7 @@
       "criterion": "CF-WSS-1",
       "controls": [
         "cf-wss-named-tunnel",
+        "cf-binary-tunnels",
         "cf-shared-arbiter",
         "host-cf-named-tunnel",
         "client-cf-auth-and-wss",
@@ -1058,7 +1060,8 @@
     {
       "criterion": "CF-SIGNIN-2",
       "controls": [
-        "cf-zero-api-token"
+        "cf-zero-api-token",
+        "cf-binary-per-launch"
       ]
     },
     {
@@ -1129,6 +1132,13 @@
     {
       "criterion": "B06-AUDIT-1",
       "controls": [
+        "cf-binary-digest",
+        "cf-binary-private",
+        "cf-binary-links",
+        "cf-binary-bundle",
+        "cf-binary-signature",
+        "cf-binary-install",
+        "cf-binary-per-launch",
         "driver-pinned-sign-in",
         "host-pinned-sign-in",
         "client-pinned-sign-in",
