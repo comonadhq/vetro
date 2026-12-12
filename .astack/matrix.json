@@ -119,6 +119,7 @@
     "apps/ClientAppleTests/HardwareVideoRendererKeyframeTests.swift",
     "Packages/VetroTailnet/go/relay/relay_test.go",
     "Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift",
+    "Tests/NetworkAdaptersTests/PeerRevocationTests.swift",
     "apps/ClientAppleTests/WalkTraceTests.swift",
     "apps/HostMacTests/HostDefaultsCleanupTests.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift",
@@ -804,7 +805,13 @@
     {
       "criterion": "REVOKE-1",
       "controls": [
-        "revoke-waits-for-pairing-save"
+        "revoke-waits-for-pairing-save",
+        "revoke-blocked-lanes",
+        "revoke-delete-failure",
+        "revoke-mark-failure",
+        "revoke-mark-pairing",
+        "revoke-cancel-bind",
+        "revoke-store-order"
       ]
     },
     {
@@ -1115,7 +1122,9 @@
     {
       "criterion": "B06-AUDIT-1",
       "controls": [
-        "revoke-waits-for-pairing-save"
+        "revoke-waits-for-pairing-save",
+        "revoke-blocked-lanes",
+        "revoke-delete-failure"
       ]
     },
     {

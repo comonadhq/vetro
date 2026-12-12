@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "change": "b06-s2-peer-revocation",
+  "base": "0a1d2b753d6f50baaa86d6a9d2b254fce51d5986",
+  "scope": [
+    {
+      "path": ".astack/proof/**",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+PairingSaves.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostDualWebSocketChannel.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/LoopbackWebSocketStream.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/PairingRevokeTestDoubles.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/PeerRevocationTests.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "formal/HostSession.tla",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "formal/HostSession.cfg",
+      "obligation": "REVOKE-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "symbol": "HostSessionArbiter"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session",
+      "Dual-WSS",
+      "Session Hold"
+    ],
+    "invariants": [
+      {
+        "name": "Only a paired Client without a revocation mark can keep an active Session.",
+        "modelRef": "ActivePeerIsAuthorized"
+      },
+      {
+        "name": "A revoked Client cannot keep a pending reconnect request.",
+        "modelRef": "PendingPeersAreAuthorized"
+      },
+      {
+        "name": "The Host releases the Session Hold when the Session ends.",
+        "modelRef": "NoHoldWithoutActiveSession"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "REVOKE-1",
+        "B06-AUDIT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "promise-result",
+      "error": "NetworkAdapterError",
+      "observation": "Compare the first error or final keys, the order of mark operations and the stored peer records.",
+      "rejection": "A failed store operation returns its typed error. The caller must repeat an incomplete revocation."
+    },
+    "objects": [
+      {
+        "name": "NoisePublicKey",
+        "link": {
+          "path": "Sources/CryptoNoise/NoiseKeyPair.swift",
+          "symbol": "NoisePublicKey"
+        }
+      },
+      {
+        "name": "Void",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+          "symbol": "Void"
+        }
+      },
+      {
+        "name": "MarkedKeys",
+        "link": {
+          "path": "Sources/NetworkAdapters/RevokeMarks.swift",
+          "symbol": "NoisePublicKey"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "revokePeer",
+        "from": "NoisePublicKey",
+        "to": "Void",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+          "symbol": "revokePeer"
+        },
+        "effects": [
+          "network",
+          "spawn",
+          "fs-read",
+          "fs-write",
+          "random"
+        ]
+      },
+      {
+        "name": "applyPendingRevokeMarks",
+        "from": "Void",
+        "to": "Void",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+PairingSaves.swift",
+          "symbol": "applyPendingRevokeMarks"
+        },
+        "effects": [
+          "fs-read",
+          "network",
+          "spawn",
+          "random",
+          "fs-write"
+        ]
+      },
+      {
+        "name": "loadMarks",
+        "from": "Void",
+        "to": "MarkedKeys",
+        "link": {
+          "path": "Sources/NetworkAdapters/RevokeMarks.swift",
+          "symbol": "loadMarks"
+        },
+        "effects": [
+          "fs-read"
+        ]
+      }
+    ],
+    "composites": [
+      {
+        "arrows": [
+          "revokePeer",
+          "applyPendingRevokeMarks",
+          "loadMarks"
+        ],
+        "op": ">=>"
+      }
+    ],
+    "equality": "Both orders of composition return the same keys or first store error. The same mark operations occur in order. The same peer records remain.",
+    "laws": [
+      {
+        "law": "id-left",
+        "status": "witnessed",
+        "witness": "control:revoke-store-order"
+      },
+      {
+        "law": "id-right",
+        "status": "witnessed",
+        "witness": "control:revoke-store-order"
+      },
+      {
+        "law": "assoc",
+        "status": "witnessed",
+        "witness": "control:revoke-store-order"
+      },
+      {
+        "law": "monad-left",
+        "status": "witnessed",
+        "witness": "control:revoke-store-order"
+      },
+      {
+        "law": "monad-right",
+        "status": "witnessed",
+        "witness": "control:revoke-store-order"
+      },
+      {
+        "law": "monad-assoc",
+        "status": "witnessed",
+        "witness": "control:revoke-store-order"
+      }
+    ],
+    "typedWitness": "Tests/NetworkAdaptersTests/PeerRevocationTests.swift"
+  },
+  "abstraction": {
+    "hides": "The arbiter removes access, closes both lanes and cancels pending media. The Host saves the mark, waits for Pairing writes and rollback, deletes the peer and clears the mark. Replay reads all marks and removes access for all keys before the first delete. Pairing, reconnects and probes require an unmarked key.",
+    "callersKnow": [
+      "The Client can lose the active connection without a final message.",
+      "The Host returns the first store error. A durable mark blocks access until the Host completes deletion and clears the mark.",
+      "If the mark write fails, the arbiter blocks that key in memory. Repeat the revocation before the Host stops."
+    ],
+    "deletionTest": "If the Host waits for a final write, a blocked lane delays revocation. If it trusts only the peer record, a failed delete can restore access.",
+    "alternatives": [
+      {
+        "name": "Delete the peer before disconnection",
+        "rejectedBecause": "A stalled or failed delete leaves a revoked Client in control."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+PairingSaves.swift",
+          "symbol": "revokePeers"
+        },
+        "modelAction": "RevokePeer"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+          "symbol": "evictSessions"
+        },
+        "modelAction": "RevokePeer"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+          "symbol": "invalidatePendingHandshakes"
+        },
+        "modelAction": "RevokePeer"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/PeerStore.swift",
+          "symbol": "revokePeer"
+        },
+        "modelAction": "DeletePeer"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+PairingSaves.swift",
+          "symbol": "clearDurableRevokeMark"
+        },
+        "modelAction": "ClearMark"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift",
+          "symbol": "authenticatePairingPeer"
+        },
+        "modelAction": "PairClient"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift",
+          "symbol": "authenticateReconnectPeer"
+        },
+        "modelAction": "StartReconnect"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+          "symbol": "installActiveSession"
+        },
+        "modelAction": "FinishReconnect"
+      }
+    ],
+    "omitted": [
+      "The model treats each peer separately. Replay blocks every marked peer before the first store delete. Swift tests use two keys and a failed first delete.",
+      "The revoked set represents both the local block and the durable mark. A failed store operation can leave the model in the same state."
+    ]
+  },
+  "model": {
+    "module": "formal/HostSession.tla",
+    "config": "formal/HostSession.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two Clients, two tickets and one active Session. A revoked Client can retain a stored record until the delete succeeds."
+    ],
+    "fairness": [
+      "Weak fairness for ExpireTicket."
+    ],
+    "invariants": [
+      "TypeOK",
+      "ActivePeerIsAuthorized",
+      "PendingPeersAreAuthorized",
+      "NoHoldWithoutActiveSession",
+      "SingleUsePairingTicket"
+    ],
+    "properties": [
+      "TicketEventuallyEnds"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/HostSession.tla",
+      "action": "RevokePeer",
+      "original": "    /\\ activePeer' = IF activePeer = c THEN \"none\" ELSE activePeer\n    /\\ sessionHold' = IF activePeer = c THEN \"none\" ELSE sessionHold",
+      "replacement": "    /\\ UNCHANGED <<activePeer, sessionHold>>",
+      "defect": "The Host leaves the revoked peer active until the store deletes the peer.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ActivePeerIsAuthorized"
+      }
+    },
+    {
+      "file": "formal/HostSession.tla",
+      "action": "StartReconnect",
+      "original": "    /\\ c \\notin revokedPeers\n",
+      "replacement": "",
+      "defect": "A peer record permits a new reconnect request despite a revocation mark.",
+      "expect": {
+        "kind": "invariant",
+        "name": "PendingPeersAreAuthorized"
+      }
+    }
+  ],
+  "limits": [
+    "The model checks access state. Swift tests cover blocked writes, media binds, store errors, rollback and restart with a temporary mark file.",
+    "Loopback tests hold both writes at the Host. They do not measure network latency or use the live Keychain.",
+    "A failed mark write cannot survive loss of the arbiter unless the store already holds a mark. The model makes no claim about recovery in that case."
+  ]
+}

@@ -67,6 +67,7 @@ actor StoppablePeerStore: PeerStore {
         case holdBeforeSavePeer
         case stopAfterSavePeerWrite
         case stopBeforeRevokeDelete
+        case failRevokeDelete
         case stopAfterRevokeDelete
     }
 
@@ -152,6 +153,10 @@ actor StoppablePeerStore: PeerStore {
             trap = .none
             await pauseAtTrap()
         }
+        if trap == .failRevokeDelete {
+            trap = .none
+            throw .peerPersistenceFailed("delete peer")
+        }
         guard !isStopped else { throw .connectionClosed }
         await backing.revokePeer(publicKey: publicKey)
         if trap == .stopAfterRevokeDelete {
@@ -179,8 +184,16 @@ actor StoppablePeerStore: PeerStore {
 }
 
 actor StoppableRevokeMarkStore: RevokeMarkStore {
+    enum Operation: Equatable {
+        case save(NoisePublicKey)
+        case load
+        case clear(NoisePublicKey)
+    }
+
+    private(set) var operations: [Operation] = []
     private let underlying: FileRevokeMarkStore
     private var isStopped = false
+    private var saveMarkError: NetworkAdapterError?
     private var clearMarkError: NetworkAdapterError?
     private var trapOnSave = false
     private var trapOnLoad = false
@@ -237,6 +250,7 @@ actor StoppableRevokeMarkStore: RevokeMarkStore {
     }
 
     func loadMarks() async throws(NetworkAdapterError) -> [NoisePublicKey] {
+        operations.append(.load)
         if trapOnLoad {
             trapOnLoad = false
             loadEntered = true
@@ -251,7 +265,15 @@ actor StoppableRevokeMarkStore: RevokeMarkStore {
         return try await underlying.loadMarks()
     }
 
+    func setSaveMarkError(_ error: NetworkAdapterError?) {
+        saveMarkError = error
+    }
+
     func saveMark(for publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
+        operations.append(.save(publicKey))
+        if let saveMarkError {
+            throw saveMarkError
+        }
         guard !isStopped else { throw .connectionClosed }
         try await underlying.saveMark(for: publicKey)
         if trapOnSave {
@@ -275,6 +297,7 @@ actor StoppableRevokeMarkStore: RevokeMarkStore {
     }
 
     func clearMark(for publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
+        operations.append(.clear(publicKey))
         if let clearMarkError {
             throw clearMarkError
         }

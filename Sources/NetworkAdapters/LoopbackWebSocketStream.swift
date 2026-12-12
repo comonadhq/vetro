@@ -172,8 +172,21 @@ actor LoopbackWebSocketStream {
     }
 
     func close() async {
+        guard isClosed == false else { return }
         markClosedAndNotify()
         connection.cancel()
+    }
+
+    func closeWithFinalFrame(_ payload: Data) {
+        guard isClosed == false else { return }
+        markClosedAndNotify()
+        guard var bytes = try? WebSocketFrameCodec.encodeFrame(opcode: .binary, payload: payload),
+              let closeFrame = try? WebSocketFrameCodec.encodeFrame(opcode: .close, payload: Data()) else {
+            connection.cancel()
+            return
+        }
+        bytes.append(closeFrame)
+        Task { await sendFinalBytesAndDrainClose(bytes, budget: Self.gracefulCloseBudget) }
     }
 
     func closeGracefully() async {
@@ -181,6 +194,7 @@ actor LoopbackWebSocketStream {
             return
         }
         let closeFrame = try? WebSocketFrameCodec.encodeFrame(opcode: .close, payload: Data())
+        markClosedAndNotify()
         await sendFinalBytesAndDrainClose(closeFrame, budget: Self.gracefulCloseBudget)
     }
 
@@ -188,11 +202,11 @@ actor LoopbackWebSocketStream {
         guard !isClosed else {
             return
         }
+        markClosedAndNotify()
         await sendFinalBytesAndDrainClose(data, budget: Self.httpRejectionCloseBudget)
     }
 
     private func sendFinalBytesAndDrainClose(_ finalBytes: Data?, budget: FinalCloseBudget) async {
-        markClosedAndNotify()
         if let finalBytes {
             let connection = connection
             await Self.sendFinalPayloadAndDrain(

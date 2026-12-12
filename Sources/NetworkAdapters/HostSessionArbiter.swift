@@ -96,12 +96,13 @@ protocol HostSessionWireChannel: AnyObject, Sendable {
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data
     func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) async
     func close() async
+    func closeWithFinalFrame(_ ciphertext: Data) async
     func closeGracefully() async
 }
 
 extension HostSessionWireChannel {
-    func sendEncryptedFrame(_ ciphertext: Data) async throws(NetworkAdapterError) {
-        _ = try await sendEncryptedFrame(ciphertext, performAuthorizedSubmit: nil)
+    func closeWithFinalFrame(_: Data) async {
+        await close()
     }
 
     func closeGracefully() async {
@@ -117,6 +118,11 @@ struct PeerRouteContext: Sendable {
     let tailscalePeerIdentity: TailscalePeerIdentity?
     let tailscaleLocalAPIGeneration: UInt64?
     let requiresQuickTunnelApproval: Bool
+}
+
+struct PendingMedia: Sendable {
+    let transport: TransportSession
+    let rollback: @Sendable () async -> Void
 }
 
 struct MediaSubsessionRegistration: Sendable {
@@ -190,12 +196,7 @@ public actor HostSessionArbiter {
         let revocationGeneration: UInt64
         var isPersistingPeer: Bool
         var isInvalidated: Bool
-        var postReadyTransport: TransportSession?
-    }
-
-    struct InvalidatedPendingHandshake {
-        let channel: any HostSessionWireChannel
-        let postReadyTransport: TransportSession?
+        var pendingMedia: PendingMedia?
     }
 
     public let hostStaticKey: NoisePrivateKey
@@ -247,6 +248,7 @@ public actor HostSessionArbiter {
     var revocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeRevocations: [NoisePublicKey: Int] = [:]
     var activePeerRevokeCalls: [NoisePublicKey: Int] = [:]
+    var unsavedRevokeMarks: Set<NoisePublicKey> = []
     var inFlightPairingSaves: [NoisePublicKey: Int] = [:]
     var inFlightPairingSaveWaiters: [NoisePublicKey: [UUID: CheckedContinuation<Void, Never>]] = [:]
     var clearingRevokeMarks: Set<NoisePublicKey> = []
@@ -440,7 +442,7 @@ public actor HostSessionArbiter {
         publicKey: NoisePublicKey,
         reason: RevokeSessionReason = .peerRevoked
     ) async throws(NetworkAdapterError) {
-        try await revokePeerWithDurableMark(publicKey: publicKey, reason: reason)
+        try await revokePeers([publicKey], reason: reason, persistMarkFirst: true)
     }
 
     public func endActiveSession(sessionID: UUID, reason: RevokeSessionReason) async {
