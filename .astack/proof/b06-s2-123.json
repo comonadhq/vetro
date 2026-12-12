@@ -142,7 +142,7 @@
     "typedWitness": "Sources/CoreProtocol/SessionStateMachine.swift"
   },
   "abstraction": {
-    "hides": "The arbiter enforces protocol negotiation for QUIC and Dual-WSS. The controller serializes the initial surface and welcome before it runs queued application actions.",
+    "hides": "The arbiter queues each valid frame on the Session stream. Its loop awaits one handler at a time. The hello handler sends welcome and the initial surface before the next action runs.",
     "callersKnow": [
       "Every paired Session starts without a hello, including reconnects.",
       "Heartbeat and termination remain available before welcome.",
@@ -175,6 +175,13 @@
         "concrete": {
           "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
           "symbol": "dispatchDecodedFrame"
+        },
+        "modelAction": "AdmitFrame"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
+          "symbol": "enqueueOrDispatchSessionAction"
         },
         "modelAction": "AdmitFrame"
       },
