@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "change": "b06-s2-host-negotiation",
+  "base": "812993c6e39d6b907e8554bb3f9be9d6ffc28c9b",
+  "scope": [
+    {
+      "path": ".astack/proof/**",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B06.md",
+      "obligation": "B06-AUDIT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+      "symbol": "SessionStateMachine"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session",
+      "Session Hold"
+    ],
+    "invariants": [
+      {
+        "name": "Active Host Sessions admit only paired peers and revoke terminates active peers",
+        "modelRef": "ActivePeerIsAuthorized"
+      },
+      {
+        "name": "Host Session Holds exist only while the matching Session is active",
+        "modelRef": "NoHoldWithoutActiveSession"
+      },
+      {
+        "name": "Pairing tickets are single-use and never accepted after consumption",
+        "modelRef": "SingleUsePairingTicket"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "B06-AUDIT-1",
+        "PROTO-V11-1",
+        "PROTO-FEAT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "ProtocolFeatureSet",
+        "link": {
+          "path": "Sources/CoreProtocol/ProtocolFeatureSet.swift",
+          "symbol": "ProtocolFeatureSet"
+        }
+      },
+      {
+        "name": "HelloPayload",
+        "link": {
+          "path": "Sources/CoreProtocol/ProtocolFeatureSet.swift",
+          "symbol": "HelloPayload"
+        }
+      },
+      {
+        "name": "WelcomePayload",
+        "link": {
+          "path": "Sources/CoreProtocol/ProtocolFeatureSet.swift",
+          "symbol": "WelcomePayload"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "negotiateFeatures",
+        "from": "ProtocolFeatureSet",
+        "to": "ProtocolFeatureSet",
+        "link": {
+          "path": "Sources/CoreProtocol/ProtocolFeatureSet.swift",
+          "symbol": "negotiateFeatures"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on ProtocolFeatureSet, HelloPayload, WelcomePayload, and ControlMessage",
+    "laws": [],
+    "typedWitness": "Sources/CoreProtocol/ProtocolFeatureSet.swift"
+  },
+  "abstraction": {
+    "hides": "The Host binds one active Session to a paired peer. The Session owns the protocol feature intersection.",
+    "callersKnow": [
+      "Protocol 11 requires one hello and welcome per Session.",
+      "B06/S2 tracks one fix for each of the seven high findings before the public release."
+    ],
+    "deletionTest": "Without SessionStateMachine each transport must enforce the same negotiation rules separately.",
+    "alternatives": [
+      {
+        "name": "Ship before completing B06/S2",
+        "rejectedBecause": "B06 D7 requires all seven high findings to close first."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+          "symbol": "installActiveSession"
+        },
+        "modelAction": "FinishReconnect"
+      }
+    ],
+    "omitted": [
+      "The model checks paired peer authorization and Session Hold ownership. Swift tests cover version checks and feature intersection."
+    ]
+  },
+  "model": {
+    "module": "formal/HostSession.tla",
+    "config": "formal/HostSession.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two Clients (c1, c2), two TicketIds (1, 2), pairedPeers, pendingReconnects, activePeer, sessionHold, and inputEnabled"
+    ],
+    "fairness": [
+      "WF_vars(ExpireTicket)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "ActivePeerIsAuthorized",
+      "NoHoldWithoutActiveSession",
+      "SingleUsePairingTicket"
+    ],
+    "properties": [
+      "TicketEventuallyEnds"
+    ]
+  },
+  "negative": {
+    "file": "formal/HostSession.tla",
+    "action": "RevokePeer",
+    "original": "    /\\ activePeer' = IF activePeer = c THEN \"none\" ELSE activePeer\n",
+    "replacement": "    /\\ activePeer' = activePeer\n",
+    "defect": "Leaving activePeer unchanged in RevokePeer keeps a revoked peer active after removing it from pairedPeers, violating ActivePeerIsAuthorized",
+    "expect": {
+      "kind": "invariant",
+      "name": "ActivePeerIsAuthorized"
+    }
+  },
+  "limits": [
+    "The session boundary records the merged audit. The seven high findings still require separate fixes."
+  ]
+}
