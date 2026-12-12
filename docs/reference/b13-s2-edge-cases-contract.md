@@ -31,7 +31,10 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - `RevokeMarkStore` defines `loadMarks`, `saveMark(for:)`, and `clearMark(for:)` (`Sources/NetworkAdapters/RevokeMarks.swift`).
 - `FileRevokeMarkStore` stores sorted public-key hex strings atomically on disk. `HostRevokeMarks` stores them in the macOS Keychain (`apps/HostMac/Security/HostRevokeMarks.swift`).
 - `persistAndInstallPairedPeer` brackets each pairing save and rollback with `beginInFlightPairingSave` and `endInFlightPairingSave` (`Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift`).
-- `HostSessionArbiter.revokePeer` writes the durable revoke mark first, invalidates pending handshakes, and waits for in-flight pairing saves of that Client. It then deletes the peer record and clears the mark (`Sources/NetworkAdapters/HostSessionArbiter+PairingSaves.swift`).
+- `HostSessionArbiter.revokePeer` removes Session access and cancels pending handshakes before the first wait. The Host closes both lanes without a wait for a write or media setup.
+- The Host saves the mark before it waits for Pairing saves and rollbacks. It deletes the peer before it clears the mark.
+- A failed delete leaves the mark in place. Pairing, reconnects and probes reject a marked key. On restart, the Host applies all saved marks before it accepts connections.
+- If the mark write fails, the arbiter blocks the key in memory. Repeat the revocation before the Host stops.
 - `HostQuicServer.listen` and `HostDualWebSocketServer.listen` call `applyPendingRevokeMarks()` before binding listeners (`Sources/NetworkAdapters/HostQuicServer.swift`, `Sources/NetworkAdapters/HostDualWebSocketServer.swift`).
 - `HostSessionController` passes `HostRevokeMarks` for Keychain-backed Hosts and applies pending marks on `startHosting` (`apps/HostMac/State/HostSessionController.swift`, `apps/HostMac/VetroHostApp.swift`).
 
@@ -82,8 +85,9 @@ These tests also guard the criteria, with no marker:
 
 ## Formal model
 
-- `formal/HostSession.tla` stays atomic per decision D12 in `docs/plans/vetro-v1/B13.md`.
-- `ActivePeerIsAuthorized` holds: every active peer belongs to `pairedPeers`.
-- `SingleUsePairingTicket` holds: no Pairing ticket pairs more than once.
-- `RevokePeer` removes a revoked Client from `pairedPeers`, removes pending reconnects, and clears `activePeer`.
-- The gated store tests in `PairingRevokeRaceTests.swift` and `QuicLifecycleConcurrencyTests.swift` verify the split write, rollback, and simulated stop interleavings that the atomic model omits.
+- `B06 D9` changes `B13 D12` for revocation. `formal/HostSession.tla` still models a successful Pairing as one action.
+- `ActivePeerIsAuthorized` and `PendingPeersAreAuthorized` require paired peers without revocation marks for active Sessions and pending reconnects.
+- `SingleUsePairingTicket` prevents a second Pairing with the same ticket.
+- `RevokePeer` blocks the key and removes its pending reconnects. If the Client has an active Session, the Host ends it and releases the Session Hold.
+- `DeletePeer` removes the stored peer. Only then can `ClearMark` remove the block.
+- `PeerRevocationTests.swift` covers blocked writes, media setup and store failures. `PairingRevokeRaceTests.swift` and `QuicLifecycleConcurrencyTests.swift` cover concurrent saves, rollback and restart.

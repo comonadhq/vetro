@@ -8,6 +8,14 @@
       "obligation": "B06-AUDIT-1"
     },
     {
+      "path": "docs/plans/vetro-v1/B06.md",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/reference/b13-s2-edge-cases-contract.md",
+      "obligation": "REVOKE-1"
+    },
+    {
       "path": ".astack/matrix.json",
       "obligation": "REVOKE-1"
     },
