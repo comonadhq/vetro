@@ -344,6 +344,33 @@ struct HostRemoteSetupTests {
 }
 
 extension HostRemoteSetupTests {
+    @Test("Remote Setup only opens pinned sign-in pages [control:host-pinned-sign-in]", arguments: [
+        "http://login.tailscale.com/a/test",
+        "file:///a/test",
+        "https://example.org/a/test",
+        "https://login.tailscale.com/admin/machines",
+        "https://login.tailscale.com/a/test?source=other"
+    ])
+    func rejectsUntrustedSignInPage(_ text: String) async throws {
+        let rejected = try #require(URL(string: text))
+        let accepted = try #require(URL(string: "https://login.tailscale.com/a/valid_1-A"))
+        let opened = Mutex<[URL]>([])
+        let controller = try HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            openURL: { url in opened.withLock { $0.append(url) } }
+        )
+        controller.applyTailnetNodeState(.awaitingLogin(rejected, reason: .notSignedIn))
+        await controller.remoteSetupDidOpen()
+        controller.applyTailnetNodeState(.awaitingLogin(rejected, reason: .notSignedIn))
+        #expect(opened.withLock { $0 }.isEmpty)
+        #expect(controller.remoteSetup.openedSignInURL == nil)
+        controller.applyTailnetNodeState(.awaitingLogin(accepted, reason: .notSignedIn))
+        #expect(opened.withLock { $0 } == [accepted])
+    }
+
     @Test("The tailnet state key is made once as 256 bits and read back on the next launch")
     func tailnetStateKeyIsMadeOnceAndReadBack() throws {
         let backend = StubIdentityKeychainBackend()

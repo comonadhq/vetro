@@ -16,6 +16,26 @@ struct SignInApprovalSenderTests {
         hostInputEnabled: true
     )
 
+    @Test("Safari only receives a pinned sign-in page [control:client-pinned-sign-in]", arguments: [
+        "http://login.tailscale.com/a/test",
+        "file:///a/test",
+        "https://example.org/a/test",
+        "https://login.tailscale.com/admin/machines",
+        "https://login.tailscale.com/a/test?source=other"
+    ])
+    func rejectsUntrustedSignInPage(_ text: String) throws {
+        let url = try #require(URL(string: text))
+        let prompt: SafariSignInPrompt? = SafariSignInPrompt(url: url)
+        #expect(prompt == nil)
+    }
+
+    @Test("Safari receives the exact Tailscale login URL")
+    func keepsPinnedSignInURL() throws {
+        let url = try #require(URL(string: signInText))
+        let prompt: SafariSignInPrompt? = SafariSignInPrompt(url: url)
+        #expect(prompt?.url == url)
+    }
+
     @Test("On a LAN Session, the button names that Host and sends it the URL [control:approve-bind-client-sender]")
     func lanSessionSendsTheSignInURLToThatHost() async throws {
         let transport = ScriptedDisplayFocusTransport()

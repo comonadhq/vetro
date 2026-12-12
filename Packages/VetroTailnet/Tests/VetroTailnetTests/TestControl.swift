@@ -52,7 +52,8 @@ final class TestControl {
     }
 
     func completeSignIn(_ signInURL: URL) async throws {
-        var request = URLRequest(url: signInURL)
+        let approved = try checkSignInApprovalURL(signInURL.absoluteString).get()
+        var request = URLRequest(url: url.appending(path: approved.url.path()))
         request.httpMethod = "POST"
         let (_, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {

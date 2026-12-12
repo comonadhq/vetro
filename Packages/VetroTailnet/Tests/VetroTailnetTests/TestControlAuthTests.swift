@@ -22,6 +22,8 @@ struct TestControlAuthTests {
                 #expect(waiting.selfNode == nil)
                 #expect(signInURL.path().wholeMatch(of: /\/a\/[0-9a-f]+/) != nil)
                 #expect(signInURL.query() == nil && signInURL.fragment() == nil)
+                #expect(signInURL.scheme == "https")
+                #expect(signInURL.host() == "login.tailscale.com")
                 #expect(held.backendState == .needsLogin)
                 #expect(held.signInURL == signInURL)
             }

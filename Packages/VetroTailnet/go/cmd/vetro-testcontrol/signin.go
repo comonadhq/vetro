@@ -18,8 +18,6 @@ import (
 const signInPathPrefix = "/a/"
 
 type signInGate struct {
-	control *testcontrol.Server
-
 	mu       sync.Mutex
 	pending  map[string]pendingSignIn
 	signedIn map[key.NodePublic]bool
@@ -30,9 +28,8 @@ type pendingSignIn struct {
 	done    chan struct{}
 }
 
-func newSignInGate(control *testcontrol.Server) *signInGate {
+func newSignInGate() *signInGate {
 	return &signInGate{
-		control:  control,
 		pending:  map[string]pendingSignIn{},
 		signedIn: map[key.NodePublic]bool{},
 	}
@@ -82,6 +79,8 @@ func (g *signInGate) pendingSignInDone(followup string) (<-chan struct{}, bool) 
 	return signIn.done, ok
 }
 
+const signInHost = "https://login.tailscale.com"
+
 func (g *signInGate) signInURL(nodeKey key.NodePublic) (string, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -90,7 +89,7 @@ func (g *signInGate) signInURL(nodeKey key.NodePublic) (string, bool) {
 	}
 	code := rands.HexString(24)
 	g.pending[code] = pendingSignIn{nodeKey: nodeKey, done: make(chan struct{})}
-	return g.control.BaseURL() + signInPathPrefix + code, true
+	return signInHost + signInPathPrefix + code, true
 }
 
 func (g *signInGate) serveSignIn(w http.ResponseWriter, r *http.Request) {

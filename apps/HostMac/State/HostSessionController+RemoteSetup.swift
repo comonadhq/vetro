@@ -343,12 +343,13 @@ extension HostSessionController {
     private func openPendingSignInURLIfVisible() {
         guard remoteSetup.isWindowVisible,
               case let .awaitingLogin(signInURL, reason) = remoteSetup.nodeState,
-              remoteSetup.signInPage.opensByItself(signInURL, reason: reason)
+              remoteSetup.signInPage.opensByItself(signInURL, reason: reason),
+              case let .success(approved) = checkSignInApprovalURL(signInURL.absoluteString)
         else {
             return
         }
-        remoteSetup.signInPage = .opened(signInURL)
-        openURL(signInURL)
+        remoteSetup.signInPage = .opened(approved.url)
+        openURL(approved.url)
     }
 
     private func followRemoteSetupStatuses(_ statuses: AsyncStream<TailnetNodeStatus>) async {

@@ -40,13 +40,13 @@ struct TailnetSignInSheetView: View {
         return url
     }
 
-    private var browserURL: URL? {
+    private var browserPrompt: SafariSignInPrompt? {
         guard hasStarted, let url = awaitingSignInURL, url != closedSignInURL,
               store.signInApprovalOffer == nil || signInHereURL == url
         else {
             return nil
         }
-        return url
+        return SafariSignInPrompt(url: url)
     }
 
     var body: some View {
@@ -81,7 +81,7 @@ struct TailnetSignInSheetView: View {
             }
         )
         .sheet(item: signInPrompt) { prompt in
-            SafariSignInView(url: prompt.url)
+            SafariSignInView(prompt: prompt)
                 .ignoresSafeArea()
         }
         .task(id: stallKey) {
@@ -112,7 +112,7 @@ struct TailnetSignInSheetView: View {
         switch TailnetSignInLine(
             state: store.signInSheetNodeState,
             isStalled: stalledKey == stallKey,
-            isBrowserClosed: awaitingSignInURL != nil && browserURL == nil
+            isBrowserClosed: awaitingSignInURL != nil && browserPrompt == nil
         ) {
         case .continueSignIn:
             KitPrimaryButton(title: store.signInApprovalOffer == nil ? "Continue Sign-In" : "Sign In Here") {
@@ -160,9 +160,7 @@ struct TailnetSignInSheetView: View {
 
     private var signInPrompt: Binding<SafariSignInPrompt?> {
         Binding(
-            get: {
-                browserURL.map(SafariSignInPrompt.init(url:))
-            },
+            get: { browserPrompt },
             set: { prompt in
                 if prompt == nil {
                     closedSignInURL = awaitingSignInURL
@@ -183,16 +181,23 @@ struct TailnetSignInSheetView: View {
 struct SafariSignInPrompt: Identifiable, Equatable {
     let url: URL
 
+    init?(url: URL) {
+        guard case let .success(approved) = checkSignInApprovalURL(url.absoluteString) else {
+            return nil
+        }
+        self.url = approved.url
+    }
+
     var id: URL {
         url
     }
 }
 
 private struct SafariSignInView: UIViewControllerRepresentable {
-    let url: URL
+    let prompt: SafariSignInPrompt
 
     func makeUIViewController(context _: Context) -> SFSafariViewController {
-        SFSafariViewController(url: url)
+        SFSafariViewController(url: prompt.url)
     }
 
     func updateUIViewController(_: SFSafariViewController, context _: Context) {}
