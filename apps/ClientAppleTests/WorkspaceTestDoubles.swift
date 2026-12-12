@@ -46,17 +46,19 @@ enum TestWindowLease {
 }
 
 actor GatedOrderTransport: ClientTransportSession {
+    private typealias Inbound = Result<WireFrame, NetworkAdapterError>
+
     private(set) var sentInputEvents: [InputEvent] = []
     private(set) var sentSurfaceInputs: [SurfaceInput] = []
     private(set) var closed = false
     private let shouldPauseFirstInput: Bool
     private var initialFramesQueued = false
-    private var inboundQueue: [WireFrame] = []
+    private var inboundQueue: [Inbound] = []
     private var nextVideoSequence: UInt64 = 1
     private var pausedFirstInput = false
     private var firstInputPauseWaiter: CheckedContinuation<Void, Never>?
     private var firstInputResumeGate: CheckedContinuation<Void, Never>?
-    private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
+    private var receiveContinuation: CheckedContinuation<Inbound, Never>?
 
     init(pauseFirstInput: Bool = true) {
         shouldPauseFirstInput = pauseFirstInput
@@ -91,7 +93,7 @@ actor GatedOrderTransport: ClientTransportSession {
                isKeyframe: true
            ) {
             nextVideoSequence &+= 1
-            deliverInbound(keyframe)
+            enqueueInbound(keyframe)
             return
         }
         guard frame.channel == .input, let surfaceInput = try? SurfaceInput.decode(frame.payload) else {
@@ -110,15 +112,15 @@ actor GatedOrderTransport: ClientTransportSession {
     }
 
     func enqueueInbound(_ frame: WireFrame) {
-        deliverInbound(frame)
+        deliverInbound(.success(frame))
     }
 
-    private func deliverInbound(_ frame: WireFrame) {
+    private func deliverInbound(_ inbound: Inbound) {
         if let continuation = receiveContinuation {
             receiveContinuation = nil
-            continuation.resume(returning: frame)
+            continuation.resume(returning: inbound)
         } else {
-            inboundQueue.append(frame)
+            inboundQueue.append(inbound)
         }
     }
 
@@ -137,8 +139,7 @@ actor GatedOrderTransport: ClientTransportSession {
     }
 
     func simulateTransportDrop() {
-        receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
-        receiveContinuation = nil
+        deliverInbound(.failure(.connectionClosed))
     }
 
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
@@ -149,28 +150,25 @@ actor GatedOrderTransport: ClientTransportSession {
                 WelcomePayload(hostName: "Gated Mac", displays: [display], inputEnabled: true)
             ).encode()) ?? Data()
             if let frame = try? WireFrame(channel: .control, payload: payload) {
-                inboundQueue.append(frame)
+                inboundQueue.append(.success(frame))
             }
             if let surfaceFrames = try? TestVideoEncoderHelper.makeInitialSurfaceFrames(display: display) {
-                inboundQueue.append(contentsOf: surfaceFrames)
+                inboundQueue.append(contentsOf: surfaceFrames.map(Inbound.success))
             }
         }
         if !inboundQueue.isEmpty {
-            return inboundQueue.removeFirst()
+            return try inboundQueue.removeFirst().get()
         }
-        do {
-            return try await withCheckedThrowingContinuation { continuation in
-                receiveContinuation = continuation
-            }
-        } catch {
-            throw .connectionClosed
+        let inbound: Inbound = await withCheckedContinuation { continuation in
+            receiveContinuation = continuation
         }
+        return try inbound.get()
     }
 
     func close() async {
         closed = true
         resumeFirstInput()
-        receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
+        receiveContinuation?.resume(returning: .failure(.connectionClosed))
         receiveContinuation = nil
     }
 }

@@ -40,6 +40,14 @@
       "obligation": "PROTO-V11-1"
     },
     {
+      "path": "apps/ClientAppleTests/ClientPowerControlTests.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/WorkspaceTestDoubles.swift",
+      "obligation": "POWER-1"
+    },
+    {
       "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
       "obligation": "PROTO-V11-1"
     },
@@ -91,7 +99,8 @@
       "criteria": [
         "B06-AUDIT-1",
         "PROTO-V11-1",
-        "PROTO-FEAT-1"
+        "PROTO-FEAT-1",
+        "POWER-1"
       ]
     }
   },
@@ -266,6 +275,7 @@
     }
   ],
   "limits": [
+    "The Client tests deliver a sleep result before a simulated disconnect. They check for route probes after success and failure. They do not put a Mac to sleep.",
     "The Client test closes the first simulated route while the Client handles welcome. It tests audio and file transfer after the second welcome. The Host model excludes Client task order.",
     "This model covers ordering, not cryptography, timing or OS permissions. The tests use paired loopback connections and inert capture and input handlers.",
     "The model groups display, window, virtual display, input and bulk requests into one action. The tests exercise each class separately."
