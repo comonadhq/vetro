@@ -7,6 +7,50 @@ import Testing
 
 @Suite("Host peer revocation", .timeLimit(.minutes(1)))
 struct PeerRevocationTests {
+    @Test(
+        "An idle control lane delivers the authenticated revoke reason [control:revoke-idle-reason]",
+        arguments: [false, true]
+    )
+    func revokeIdleSession(dualWSS: Bool) async throws {
+        let host = NoisePrivateKey()
+        let peer = NoisePrivateKey()
+        let store = try await makeSinglePeerStore(id: "phone", name: "Phone", publicKey: peer.publicKey)
+        let arbiter = HostSessionArbiter(hostStaticKey: host, peerStore: store, controlHeartbeatPolicy: .disabled)
+        let frame: WireFrame
+        if dualWSS {
+            let server = HostDualWebSocketServer(arbiter: arbiter)
+            let client = ClientDualWebSocketTransport(clientStaticKey: peer, heartbeatPolicy: .disabled)
+            defer {
+                Task {
+                    await client.close()
+                    await server.stop()
+                }
+            }
+            let endpoint = try await DualWebSocketEndpoint(loopbackPort: server.listen(port: 0))
+            _ = try await client.connect(endpoint: endpoint, hostPublicKey: host.publicKey)
+            _ = try #require(await arbiter.waitForActiveSessionID())
+            try await arbiter.revokePeer(publicKey: peer.publicKey)
+            frame = try await client.receiveFrame()
+        } else {
+            let server = HostQuicServer(arbiter: arbiter)
+            let client = ClientQuicTransport(clientStaticKey: peer)
+            defer {
+                Task {
+                    await client.close()
+                    await server.stop()
+                }
+            }
+            let port = try await server.listen(port: 0)
+            _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: host.publicKey)
+            _ = try #require(await arbiter.waitForActiveSessionID())
+            try await arbiter.revokePeer(publicKey: peer.publicKey)
+            frame = try await client.receiveFrame()
+        }
+        #expect(frame.channel == .control)
+        #expect(try ControlMessage.decode(frame.payload) == .revokeSession(reason: .peerRevoked))
+        #expect(await arbiter.activeSessionID == nil)
+    }
+
     @Test("Revocation closes both blocked Dual-WSS lanes [control:revoke-blocked-lanes]")
     func revokeClosesBlockedLanes() async throws {
         let host = NoisePrivateKey()

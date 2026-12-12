@@ -60,8 +60,10 @@ extension HostSessionArbiter {
             sessions += evictSessions(for: publicKey)
             attempts += invalidatePendingHandshakes(for: publicKey)
         }
+        let busy = inFlightControlSends
         for session in sessions {
-            await session.channel.close()
+            let transport = busy.contains(session.id) ? nil : session.transport
+            await closeRevokedChannel(session.channel, reason: reason, transport: transport)
             await session.mediaSender?.closeMedia()
         }
         for attempt in attempts {

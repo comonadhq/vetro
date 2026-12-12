@@ -106,13 +106,26 @@ public actor QuicStreamChannel {
         _ ciphertext: Data,
         performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool {
+        let packet = try lengthPrefixedPacket(ciphertext)
+        return try await sendRawIfAuthorized(packet, performAuthorizedSubmit: performAuthorizedSubmit)
+    }
+
+    private func lengthPrefixedPacket(_ ciphertext: Data) throws(NetworkAdapterError) -> Data {
         guard ciphertext.count <= Self.maxCiphertextFrameBytes else {
             throw .messageTooLarge(maxBytes: Self.maxCiphertextFrameBytes, actual: ciphertext.count)
         }
         var packet = Data(capacity: 4 + ciphertext.count)
         packet.append(contentsOf: bigEndianUInt32(UInt32(ciphertext.count)))
         packet.append(ciphertext)
-        return try await sendRawIfAuthorized(packet, performAuthorizedSubmit: performAuthorizedSubmit)
+        return packet
+    }
+
+    func closeWithFinalFrame(_ ciphertext: Data) async {
+        guard isClosed == false else { return }
+        guard let packet = try? lengthPrefixedPacket(ciphertext) else { return close() }
+        isClosed = true
+        disconnectTracker.markDisconnected()
+        connection.closeAfterFinalPayload(packet)
     }
 
     public func readLengthPrefixedCiphertext() async throws(NetworkAdapterError) -> Data {

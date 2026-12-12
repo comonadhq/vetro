@@ -36,6 +36,10 @@
       "obligation": "REVOKE-1"
     },
     {
+      "path": "Sources/NetworkAdapters/QuicFraming.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
       "path": "Sources/NetworkAdapters/LoopbackWebSocketStream.swift",
       "obligation": "REVOKE-1"
     },
@@ -231,7 +235,7 @@
   "abstraction": {
     "hides": "The arbiter removes access, closes both lanes and cancels pending media. The Host saves the mark, waits for Pairing writes and rollback, deletes the peer and clears the mark. Replay reads all marks and removes access for all keys before the first delete. Pairing, reconnects and probes require an unmarked key.",
     "callersKnow": [
-      "The Client can lose the active connection without a final message.",
+      "An idle control lane can deliver the encrypted reason. A write in progress makes the Host close that lane without another frame.",
       "The Host returns the first store error. A durable mark blocks access until the Host completes deletion and clears the mark.",
       "If the mark write fails, the arbiter blocks that key in memory. Repeat the revocation before the Host stops."
     ],
@@ -302,7 +306,8 @@
     ],
     "omitted": [
       "The model treats each peer separately. Replay blocks every marked peer before the first store delete. Swift tests use two keys and a failed first delete.",
-      "The revoked set represents both the local block and the durable mark. A failed store operation can leave the model in the same state."
+      "The revoked set represents both the local block and the durable mark. A failed store operation can leave the model in the same state.",
+      "Access ends before notification. The Host schedules a final frame on an idle lane without a wait for delivery. The bounded send and socket close can finish after the store operation."
     ]
   },
   "model": {
@@ -353,6 +358,7 @@
   "limits": [
     "The model checks access state. Swift tests cover blocked writes, media binds, store errors, rollback and restart with a temporary mark file.",
     "Loopback tests hold both writes at the Host. They do not measure network latency or use the live Keychain.",
-    "A failed mark write cannot survive loss of the arbiter unless the store already holds a mark. The model makes no claim about recovery in that case."
+    "A failed mark write cannot survive loss of the arbiter unless the store already holds a mark. The model makes no claim about recovery in that case.",
+    "An idle loopback connection receives the reason on QUIC and Dual-WSS. The tests cannot guarantee delivery on a broken network."
   ]
 }
