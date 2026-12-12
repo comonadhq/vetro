@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "change": "b06-s2-host-negotiation",
+  "base": "812993c6e39d6b907e8554bb3f9be9d6ffc28c9b",
+  "scope": [
+    {
+      "path": ".astack/proof/**",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B06.md",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "PROTO-V11-1"
+    },
+    {
+      "path": "formal/HostNegotiation.tla",
+      "obligation": "PROTO-V11-1"
+    },
+    {
+      "path": "formal/HostNegotiation.cfg",
+      "obligation": "PROTO-V11-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "PROTO-V11-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "PROTO-V11-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientProductivityHardeningTests.swift",
+      "obligation": "PROTO-V11-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientProductivityTestDoubles.swift",
+      "obligation": "PROTO-V11-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientPowerControlTests.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/WorkspaceTestDoubles.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+      "obligation": "PROTO-V11-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "PROTO-V11-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+      "symbol": "SessionStateMachine"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session",
+      "Dual-WSS"
+    ],
+    "invariants": [
+      {
+        "name": "The Host admits no application frame until the paired Client sends a valid hello.",
+        "modelRef": "NoFrameBeforeHello"
+      },
+      {
+        "name": "The Host runs application actions only after welcome succeeds for this Session.",
+        "modelRef": "NoActionWithoutWelcome"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "B06-AUDIT-1",
+        "PROTO-V11-1",
+        "PROTO-FEAT-1",
+        "POWER-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "result",
+      "error": "ProtocolError"
+    },
+    "objects": [
+      {
+        "name": "WireFrame",
+        "link": {
+          "path": "Sources/CoreProtocol/WireFrame.swift",
+          "symbol": "WireFrame"
+        }
+      },
+      {
+        "name": "SessionAction",
+        "link": {
+          "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+          "symbol": "SessionAction"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "handleIncomingFrame",
+        "from": "WireFrame",
+        "to": "SessionAction",
+        "link": {
+          "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+          "symbol": "handleIncomingFrame"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Compare the exact typed action and the Session state. A negotiation failure closes the Session without delivering a frame to the application.",
+    "laws": [
+      {
+        "law": "monad-left",
+        "status": "witnessed",
+        "witness": "control:host-negotiation-order"
+      },
+      {
+        "law": "monad-right",
+        "status": "witnessed",
+        "witness": "control:host-negotiation-order"
+      },
+      {
+        "law": "monad-assoc",
+        "status": "witnessed",
+        "witness": "control:host-negotiation-order"
+      }
+    ],
+    "typedWitness": "Sources/CoreProtocol/SessionStateMachine.swift"
+  },
+  "abstraction": {
+    "hides": "The arbiter queues each valid frame on the Session stream. Its loop awaits one handler at a time. The hello handler sends welcome and the initial surface before the next action runs.",
+    "callersKnow": [
+      "Every paired Session starts without a hello, including reconnects.",
+      "Heartbeat and termination remain available before welcome.",
+      "A failed welcome grants no access to application actions.",
+      "The Session validates direction and negotiation before dispatch. The arbiter closes the connection on the first negotiation error."
+    ],
+    "deletionTest": "Without strict negotiation in the arbiter, application frames can reach the Host before hello. Without the controller check, a failed welcome can leave the Session able to activate capture.",
+    "alternatives": [
+      {
+        "name": "Use only negotiatedFeatures",
+        "rejectedBecause": "Feature intersection precedes the welcome write. The Host must continue to block application effects if that write fails."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+          "symbol": "makeSessionStateMachine"
+        },
+        "modelAction": "InstallSession"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+          "symbol": "applyNegotiation"
+        },
+        "modelAction": "AcceptHello"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+          "symbol": "dispatchDecodedFrame"
+        },
+        "modelAction": "AdmitFrame"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
+          "symbol": "enqueueOrDispatchSessionAction"
+        },
+        "modelAction": "AdmitFrame"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Session.swift",
+          "symbol": "handleHello"
+        },
+        "modelAction": "FinishWelcome"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Session.swift",
+          "symbol": "handleSessionAction"
+        },
+        "modelAction": "ApplyAction"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Session.swift",
+          "symbol": "handleSessionAction"
+        },
+        "modelAction": "DiscardAction"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Session.swift",
+          "symbol": "clearActiveSessionState"
+        },
+        "modelAction": "Disconnect"
+      }
+    ],
+    "omitted": [
+      "Disconnect includes rejection of an early frame. Swift tests check the rejection, exact frame values, protocol version, and the actual welcome response. Heartbeats and revocation can end or maintain a Session without running an application action."
+    ]
+  },
+  "model": {
+    "module": "formal/HostNegotiation.tla",
+    "config": "formal/HostNegotiation.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One paired peer, one active Session at a time, five phases, one pending application action and one record of an applied action. Reconnects reset both records."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoFrameBeforeHello",
+      "NoActionWithoutWelcome"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/HostNegotiation.tla",
+      "action": "AdmitFrame",
+      "original": "    /\\ phase \\in {\"preparingWelcome\", \"ready\", \"failed\"}\n",
+      "replacement": "    /\\ phase # \"closed\"\n",
+      "defect": "Making hello optional admits application frames on a new Session.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoFrameBeforeHello"
+      }
+    },
+    {
+      "file": "formal/HostNegotiation.tla",
+      "action": "ApplyAction",
+      "original": "    /\\ phase = \"ready\"\n",
+      "replacement": "    /\\ phase \\in {\"ready\", \"failed\"}\n",
+      "defect": "A failed welcome permits a queued action to change Host state.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoActionWithoutWelcome"
+      }
+    }
+  ],
+  "limits": [
+    "The Client tests deliver a sleep result before a simulated disconnect. They check for route probes after success and failure. They do not put a Mac to sleep.",
+    "The Client test closes the first simulated route while the Client handles welcome. It tests audio and file transfer after the second welcome. The Host model excludes Client task order.",
+    "This model covers ordering, not cryptography, timing or OS permissions. The tests use paired loopback connections and inert capture and input handlers.",
+    "The model groups display, window, virtual display, input and bulk requests into one action. The tests exercise each class separately."
+  ]
+}

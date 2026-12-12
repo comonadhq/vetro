@@ -190,6 +190,7 @@ final class RecordingAudioSink: AudioOutputSink {
 actor ProductivityTransportDouble: ClientTransportSession {
     private let hostInputEnabled: Bool
     private var initialSent = false
+    private var isClosed = false
     private var inboundQueue: [WireFrame] = []
     private var receiveWaiter: CheckedContinuation<WireFrame, any Error>?
     private(set) var sentControls: [ControlMessage] = []
@@ -352,6 +353,9 @@ actor ProductivityTransportDouble: ClientTransportSession {
     }
 
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        if isClosed {
+            throw .connectionClosed
+        }
         if !initialSent {
             initialSent = true
             let display = DisplayDescriptor(id: 1, name: "Studio", width: 640, height: 360, scaleFactor: 2)
@@ -377,6 +381,7 @@ actor ProductivityTransportDouble: ClientTransportSession {
     }
 
     func close() async {
+        isClosed = true
         receiveWaiter?.resume(throwing: NetworkAdapterError.connectionClosed)
         receiveWaiter = nil
     }

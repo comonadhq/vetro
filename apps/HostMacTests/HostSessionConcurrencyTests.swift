@@ -338,26 +338,6 @@ private extension HostSessionConcurrencyTests {
         )
     }
 
-    func pairInteractiveClient(
-        controller: HostSessionController,
-        hostKey: NoisePrivateKey,
-        clientName: String
-    ) async throws -> (ClientQuicTransport, UUID) {
-        try await controller.startHosting(port: 0)
-        let port = try #require(controller.listeningPort)
-        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
-        let client = ClientQuicTransport()
-        _ = try await client.pair(
-            host: "127.0.0.1",
-            port: port,
-            hostPublicKey: hostKey.publicKey,
-            preSharedKey: offer.ticket.preSharedKey,
-            clientName: clientName
-        )
-        try await waitUntilMain { controller.isSharingBadgeVisible }
-        return try (client, #require(controller.activeSessionID))
-    }
-
     func isSessionInputEnabled(_ phase: SessionPhase?) -> Bool {
         if case let .active(_, inputEnabled, _) = phase {
             return inputEnabled
@@ -366,15 +346,37 @@ private extension HostSessionConcurrencyTests {
     }
 }
 
+@MainActor
+private func pairInteractiveClient(
+    controller: HostSessionController,
+    hostKey: NoisePrivateKey,
+    clientName: String
+) async throws -> (ClientQuicTransport, UUID) {
+    try await controller.startHosting(port: 0)
+    let port = try #require(controller.listeningPort)
+    let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+    let client = ClientQuicTransport()
+    _ = try await client.pair(
+        host: "127.0.0.1",
+        port: port,
+        hostPublicKey: hostKey.publicKey,
+        preSharedKey: offer.ticket.preSharedKey,
+        clientName: clientName
+    )
+    try await waitUntilMain { controller.isSharingBadgeVisible }
+    return try (client, #require(controller.activeSessionID))
+}
+
 @Suite("HostMac Welcome Gate and Keyframe Tests")
 @MainActor
 struct HostWelcomeGateTests {
-    @Test("Failed welcome encoding keeps video gate closed, stops capture, and disables input")
+    @Test("Failed welcome blocks display selection and input [control:host-welcome-required]")
     func failedWelcomeEncodingStopsCaptureAndBlocksVideo() async throws {
         let tooManyDisplays = (1 ... 17).map { index in
             DisplayDescriptor(id: UInt32(index), name: "Display \(index)", width: 640, height: 360, scaleFactor: 1)
         }
         let captureSource = StubDisplayCaptureSource(displays: tooManyDisplays)
+        let injector = StubHIDInjector()
         let hostKey = NoisePrivateKey()
         let controller = try HostSessionController(
             hostStaticKey: hostKey,
@@ -382,36 +384,30 @@ struct HostWelcomeGateTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: captureSource,
-            inputInjector: StubHIDInjector(),
+            inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
             displayVendorNumber: { _ in 0 },
             tailnetSettings: makeIsolatedHostTailnetSettings()
         )
-        try await controller.startHosting(port: 0)
-        let port = try #require(controller.listeningPort)
-        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
-        let client = ClientQuicTransport()
-        _ = try await client.pair(
-            host: "127.0.0.1",
-            port: port,
-            hostPublicKey: hostKey.publicKey,
-            preSharedKey: offer.ticket.preSharedKey,
+        let (client, sessionID) = try await pairInteractiveClient(
+            controller: controller,
+            hostKey: hostKey,
             clientName: "ManyDisplay iPhone"
         )
-        try await waitUntilMain { controller.isSharingBadgeVisible }
-        let sessionID = try #require(controller.activeSessionID)
-
-        let helloPayload = try ControlMessage.hello(
-            HelloPayload(deviceName: "ManyDisplay iPhone", supportsHEVC: true)
-        ).encode()
-        try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
+        let hello = HelloPayload(deviceName: "ManyDisplay iPhone", supportsHEVC: true)
+        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.hello(hello).encode()))
         try await waitUntilMain { controller.lastErrorMessage != nil || controller.activeSessionWelcomeSent }
+
+        try await sendRequestsAfterFailedWelcome(on: client)
+        let response = try #require(await receiveFrameWithTimeout(on: client))
+        #expect(try ControlMessage.decode(response.payload) == .pong(timestampMs: 42))
 
         let buffer = try makeTestPixelBuffer(width: 640, height: 360)
         await captureSource.emit(buffer, timestampUs: 100_000)
 
+        #expect(injector.recordedActions().isEmpty)
         #expect(controller.isCaptureActive == false)
         #expect(controller.activeSessionWelcomeSent == false)
         #expect(controller.lastErrorMessage != nil)
@@ -425,6 +421,24 @@ struct HostWelcomeGateTests {
 
         await client.close()
         await controller.stopHosting()
+    }
+
+    private func sendRequestsAfterFailedWelcome(on client: ClientQuicTransport) async throws {
+        let controls: [ControlMessage] = [
+            .selectDisplay(requestID: UUID(), displayID: 1),
+            .listWindows(requestID: UUID()),
+            .focusWindow(requestID: UUID(), identity: nil),
+            .configureVirtualDisplay(requestID: UUID(), request: nil)
+        ]
+        for control in controls {
+            try await client.sendFrame(WireFrame(channel: .control, payload: control.encode()))
+        }
+        let cancel = BulkFrame.cancel(FileTransferID(UUID()), .cancelledByClient)
+        try await client.sendFrame(WireFrame(channel: .bulk, payload: cancel.encode()))
+        let move = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
+        try await client.sendFrame(WireFrame(channel: .input, payload: move.encode()))
+        let ping = try ControlMessage.ping(timestampMs: 42).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: ping))
     }
 
     @Test("Welcome video gate drops post-welcome delta frames until a keyframe arrives")
@@ -447,18 +461,11 @@ struct HostWelcomeGateTests {
             displayBoundsResolver: { _ in .defaultBounds },
             tailnetSettings: makeIsolatedHostTailnetSettings()
         )
-        try await controller.startHosting(port: 0)
-        let port = try #require(controller.listeningPort)
-        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
-        let client = ClientQuicTransport()
-        _ = try await client.pair(
-            host: "127.0.0.1",
-            port: port,
-            hostPublicKey: hostKey.publicKey,
-            preSharedKey: offer.ticket.preSharedKey,
+        let (client, _) = try await pairInteractiveClient(
+            controller: controller,
+            hostKey: hostKey,
             clientName: "Keyframe iPhone"
         )
-        try await waitUntilMain { controller.isSharingBadgeVisible }
         #expect(try await sendHelloAndAwaitWelcome(on: client, deviceName: "Keyframe iPhone", supportsHEVC: true))
         try await waitUntilMain { controller.activeSessionWelcomeSent }
 

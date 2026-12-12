@@ -217,6 +217,7 @@ private extension TransportIntegrationCongestionTests {
             hostPublicKey: hostKey.publicKey
         )
         let sessionID = try #require(await arbiter.waitForActiveSessionID())
+        try await negotiateTestSession(on: arbiter, send: client.sendFrame, receive: client.receiveFrame)
         let captureSource = CongestionStubCaptureSource()
         let encoderProbe = CongestionEncoderProbe()
         let coordinator = try await startCongestionCapture(

@@ -171,6 +171,14 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID else {
             return
         }
+        if !activeSessionWelcomeSent {
+            switch action {
+            case .acceptControl(.hello), .acceptControl(.ping), .acceptControl(.pong), .terminate:
+                break
+            case .acceptControl, .acceptInput, .acceptMedia:
+                return
+            }
+        }
         switch action {
         case let .acceptInput(surfaceInput):
             guard hasReadySurface, !isViewOnly, !isForcedViewOnly,

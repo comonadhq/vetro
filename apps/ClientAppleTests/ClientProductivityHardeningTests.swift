@@ -50,14 +50,20 @@ private final class NoOpAudioSessionController: AudioSessionControlling, Sendabl
 @Suite("Client Productivity Hardening", .serialized)
 @MainActor
 struct ClientProductivityHardeningTests {
-    @Test("S5: Failover records validated welcome so audioState and fileTransfer keep the Session alive")
+    @Test(
+        "Audio and file transfer survive a disconnect during welcome [control:client-welcome-failover]",
+        .timeLimit(.minutes(1))
+    )
     func failoverPreservesNegotiatedWelcomeForProductivityControls() async throws {
         let transport1 = ProductivityTransportDouble(hostInputEnabled: true)
         let transport2 = ProductivityTransportDouble(hostInputEnabled: true)
+        await transport1.pauseNextClientActivitySend()
         let store = try await makeFailoverStore(transports: [transport1, transport2])
         defer { Task { await store.disconnect(reason: "done") } }
 
+        await transport1.waitUntilClientActivitySendPaused()
         await transport1.close()
+        await transport1.resumePausedClientActivitySend()
         #expect(await waitCondition {
             let sentOnNewRoute = await !transport2.sentControls.isEmpty
             return store.connectionState.isConnected && store.failoverStatus == .idle && sentOnNewRoute

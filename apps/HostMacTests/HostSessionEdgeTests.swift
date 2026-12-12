@@ -303,8 +303,8 @@ struct HostSessionEdgeTests {
 }
 
 extension HostSessionEdgeTests {
-    @Test("Pointer input before hello is ignored until display bounds are initialized")
-    func pointerInputBeforeHelloIsBlockedUntilDisplayBoundsInitialize() async throws {
+    @Test("Early input ends the Session and a negotiated reconnect accepts input")
+    func earlyInputDisconnectsUntilNegotiatedReconnect() async throws {
         let offsetDisplay = DisplayDescriptor(id: 30, name: "Studio", width: 640, height: 360, scaleFactor: 1)
         let injector = StubHIDInjector()
         let hostKey = NoisePrivateKey()
@@ -326,8 +326,9 @@ extension HostSessionEdgeTests {
         let port = try #require(controller.listeningPort)
         let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
 
-        let client = ClientQuicTransport()
-        _ = try await client.pair(
+        let clientKey = NoisePrivateKey()
+        let earlyClient = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await earlyClient.pair(
             host: "127.0.0.1",
             port: port,
             hostPublicKey: hostKey.publicKey,
@@ -336,20 +337,20 @@ extension HostSessionEdgeTests {
         )
         try await waitUntilMain { controller.isSharingBadgeVisible }
 
-        let prematureMove = try SurfaceInput(
-            surfaceRevision: 1,
-            event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5)
-        ).encode()
-        try await client.sendFrame(WireFrame(channel: .input, payload: prematureMove))
-        try await Task.sleep(for: .milliseconds(30))
+        let move = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
+            .encode()
+        try await earlyClient.sendFrame(WireFrame(channel: .input, payload: move))
+        try await waitUntilMain { controller.activeSessionID == nil }
+        #expect(controller.isCaptureActive == false)
         #expect(injector.recordedActions().isEmpty)
 
+        await earlyClient.close()
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
         try await sendHelloAndAwaitWelcome(on: client, deviceName: "EarlyInput iPhone", supportsHEVC: true)
         try await waitUntilMain { controller.isCaptureActive }
 
-        let validMove = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
-            .encode()
-        try await client.sendFrame(WireFrame(channel: .input, payload: validMove))
+        try await client.sendFrame(WireFrame(channel: .input, payload: move))
         try await waitUntilMain { injector.recordedActions() == [.mouseMove(x: 2420, y: 350)] }
 
         await client.close()

@@ -217,6 +217,7 @@ struct DualWebSocketReliabilityTests {
             endpoint: DualWebSocketEndpoint(loopbackPort: port),
             hostPublicKey: hostKey.publicKey
         )
+        try await negotiateTestSession(on: arbiter, send: client.sendFrame, receive: client.receiveFrame)
         let selectPayload = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 1).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: selectPayload))
         let stalled = await waitForCondition(timeout: .seconds(2)) { await gate.didEnter }
@@ -274,6 +275,7 @@ struct DualWebSocketReliabilityTests {
         )
         defer { Task { await client.close() } }
 
+        try await negotiateTestSession(on: arbiter, send: client.sendFrame, receive: client.receiveFrame)
         let selectPayload = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 1).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: selectPayload))
         let stalled = await waitForCondition(timeout: .seconds(2)) { await gate.didEnter }
