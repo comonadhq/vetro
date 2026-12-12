@@ -37,6 +37,10 @@ final class DualWebSocketControlChannel: HostSessionWireChannel {
         await stream.close()
     }
 
+    func closeWithFinalFrame(_ ciphertext: Data) async {
+        await stream.closeWithFinalFrame(ciphertext)
+    }
+
     func closeGracefully() async {
         await stream.closeGracefully()
     }

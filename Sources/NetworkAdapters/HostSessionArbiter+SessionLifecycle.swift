@@ -189,15 +189,18 @@ extension HostSessionArbiter {
         }
         let remoteKey = state.transport.remoteStaticPublicKey
         var mediaReadySent = false
+        pendingHandshakes[request.attemptID]?.pendingMedia = PendingMedia(
+            transport: state.transport,
+            rollback: mediaRegistration.rollback
+        )
         do throws(NetworkAdapterError) {
             try await readyDeliverySender(request.channel, readyBytes)
             try await awaitBind()
             _ = try validateDeferredInstallPreconditions(request: request, remoteKey: remoteKey)
-            pendingHandshakes[request.attemptID]?.postReadyTransport = state.transport
             try await finishAttach()
             mediaReadySent = true
             let attempt = try validateDeferredInstallPreconditions(request: request, remoteKey: remoteKey)
-            pendingHandshakes[request.attemptID]?.postReadyTransport = nil
+            pendingHandshakes[request.attemptID]?.pendingMedia = nil
             let previous = activeConnection
             activeConnection = makeActiveConnection(
                 sessionID: sessionID,
@@ -225,18 +228,14 @@ extension HostSessionArbiter {
             }
             return makeAuthenticatedPeerSession(sessionID: sessionID, request: request, attempt: attempt, state: state)
         } catch {
+            guard let pending = pendingHandshakes[request.attemptID]?.pendingMedia else { throw error }
+            pendingHandshakes[request.attemptID]?.pendingMedia = nil
             if !mediaReadySent, error == .unauthorizedPeer || error == .hostBusy {
                 await mediaRegistration.rejectBoundMedia?(error.rejectionCode)
-            } else if mediaReadySent, error == .unauthorizedPeer,
-                      var controlTransport = takePostReadyTransport(for: request.attemptID) {
-                await sendEncryptedRevocationAndClose(
-                    reason: .peerRevoked,
-                    transport: &controlTransport,
-                    on: request.channel
-                )
+            } else if mediaReadySent, error == .unauthorizedPeer {
+                await closeRevokedChannel(request.channel, reason: .peerRevoked, transport: pending.transport)
             }
-            pendingHandshakes[request.attemptID]?.postReadyTransport = nil
-            await mediaRegistration.rollback()
+            await pending.rollback()
             throw error
         }
     }

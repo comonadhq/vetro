@@ -172,8 +172,21 @@ actor LoopbackWebSocketStream {
     }
 
     func close() async {
+        guard isClosed == false else { return }
         markClosedAndNotify()
         connection.cancel()
+    }
+
+    func closeWithFinalFrame(_ payload: Data) {
+        guard isClosed == false else { return }
+        markClosedAndNotify()
+        guard var bytes = try? WebSocketFrameCodec.encodeFrame(opcode: .binary, payload: payload),
+              let closeFrame = try? WebSocketFrameCodec.encodeFrame(opcode: .close, payload: Data()) else {
+            connection.cancel()
+            return
+        }
+        bytes.append(closeFrame)
+        connection.closeAfterFinalPayload(bytes)
     }
 
     func closeGracefully() async {
@@ -181,28 +194,52 @@ actor LoopbackWebSocketStream {
             return
         }
         let closeFrame = try? WebSocketFrameCodec.encodeFrame(opcode: .close, payload: Data())
-        await sendFinalBytesAndDrainClose(closeFrame, budget: Self.gracefulCloseBudget)
+        markClosedAndNotify()
+        await connection.sendFinalBytesAndDrainClose(closeFrame, budget: Self.gracefulCloseBudget)
     }
 
     func sendFinalRawBytesAndClose(_ data: Data) async {
         guard !isClosed else {
             return
         }
-        await sendFinalBytesAndDrainClose(data, budget: Self.httpRejectionCloseBudget)
+        markClosedAndNotify()
+        await connection.sendFinalBytesAndDrainClose(data, budget: Self.httpRejectionCloseBudget)
     }
 
-    private func sendFinalBytesAndDrainClose(_ finalBytes: Data?, budget: FinalCloseBudget) async {
-        markClosedAndNotify()
+    private func readNextFrame() async throws(NetworkAdapterError) -> WebSocketFrame {
+        while true {
+            if let decoded = try WebSocketFrameCodec.decodeNextFrame(
+                from: &readBuffer,
+                requireMasked: true,
+                maxPayloadBytes: maxFrameBytes
+            ) {
+                return decoded
+            }
+            let chunk = try await receiveChunk()
+            readBuffer.append(chunk)
+        }
+    }
+}
+
+extension NWConnection {
+    func closeAfterFinalPayload(_ payload: Data) {
+        Task { await sendFinalBytesAndDrainClose(payload, budget: LoopbackWebSocketStream.gracefulCloseBudget) }
+    }
+
+    fileprivate func sendFinalBytesAndDrainClose(
+        _ finalBytes: Data?,
+        budget: LoopbackWebSocketStream.FinalCloseBudget
+    ) async {
         if let finalBytes {
-            let connection = connection
-            await Self.sendFinalPayloadAndDrain(
+            let connection = self
+            await LoopbackWebSocketStream.sendFinalPayloadAndDrain(
                 budget: budget,
                 abort: { connection.cancel() },
                 send: { try await Self.sendFinalPayload(finalBytes, on: connection) },
                 drain: { await Self.drainUntilPeerCloses(on: connection) }
             )
         }
-        connection.cancel()
+        cancel()
     }
 
     private static func sendFinalPayload(_ payload: Data, on connection: NWConnection) async throws {
@@ -234,21 +271,9 @@ actor LoopbackWebSocketStream {
             }
         }
     }
+}
 
-    private func readNextFrame() async throws(NetworkAdapterError) -> WebSocketFrame {
-        while true {
-            if let decoded = try WebSocketFrameCodec.decodeNextFrame(
-                from: &readBuffer,
-                requireMasked: true,
-                maxPayloadBytes: maxFrameBytes
-            ) {
-                return decoded
-            }
-            let chunk = try await receiveChunk()
-            readBuffer.append(chunk)
-        }
-    }
-
+extension LoopbackWebSocketStream {
     private func receiveChunk() async throws(NetworkAdapterError) -> Data {
         guard !isClosed else {
             throw .connectionClosed

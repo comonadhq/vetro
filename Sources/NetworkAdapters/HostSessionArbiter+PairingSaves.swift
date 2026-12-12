@@ -4,17 +4,10 @@ import Foundation
 
 extension HostSessionArbiter {
     public func applyPendingRevokeMarks() async throws(NetworkAdapterError) {
-        let markedKeys = try await revokeMarkStore.loadMarks()
-        for publicKey in markedKeys {
-            guard (activePeerRevokeCalls[publicKey] ?? 0) == 0 else {
-                continue
-            }
-            try await revokePeerWithDurableMark(
-                publicKey: publicKey,
-                reason: .peerRevoked,
-                persistMarkFirst: false
-            )
+        let markedKeys = try await revokeMarkStore.loadMarks().filter {
+            activePeerRevokeCalls[$0] == nil
         }
+        try await revokePeers(markedKeys, reason: .peerRevoked, persistMarkFirst: false)
     }
 
     func setPairingRollbackObserverForTesting(
@@ -51,36 +44,54 @@ extension HostSessionArbiter {
         }
     }
 
-    func revokePeerWithDurableMark(
-        publicKey: NoisePublicKey,
+    func revokePeers(
+        _ publicKeys: [NoisePublicKey],
         reason: RevokeSessionReason,
-        persistMarkFirst: Bool = true
+        persistMarkFirst: Bool
     ) async throws(NetworkAdapterError) {
-        activePeerRevokeCalls[publicKey, default: 0] += 1
-        activeRevocations[publicKey, default: 0] += 1
-        defer { endPeerRevokeCall(for: publicKey) }
-        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
-        activeSavedPairingAttempts.removeValue(forKey: publicKey)
-        revocationGenerations[publicKey, default: 0] &+= 1
-        try await waitForRevokeMarkClear(for: publicKey)
-        if persistMarkFirst {
-            try await revokeMarkStore.saveMark(for: publicKey)
+        var sessions: [ActiveConnection] = []
+        var attempts: [PendingHandshake] = []
+        for publicKey in publicKeys {
+            activePeerRevokeCalls[publicKey, default: 0] += 1
+            activeRevocations[publicKey, default: 0] += 1
+            committedPairingRevocationGenerations.removeValue(forKey: publicKey)
+            activeSavedPairingAttempts.removeValue(forKey: publicKey)
+            revocationGenerations[publicKey, default: 0] &+= 1
+            sessions += evictSessions(for: publicKey)
+            attempts += invalidatePendingHandshakes(for: publicKey)
         }
-        for pending in invalidatePendingHandshakes(for: publicKey) {
-            await closeInvalidatedPendingHandshake(pending, reason: reason)
+        let busy = inFlightControlSends
+        for session in sessions {
+            let transport = busy.contains(session.id) ? nil : session.transport
+            await closeRevokedChannel(session.channel, reason: reason, transport: transport)
+            await session.mediaSender?.closeMedia()
         }
-        try await waitForInFlightPairingSaves(for: publicKey)
-        try await peerStore.revokePeer(publicKey: publicKey)
-        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
-        activeSavedPairingAttempts.removeValue(forKey: publicKey)
-        revocationGenerations[publicKey, default: 0] &+= 1
-        for pending in invalidatePendingHandshakes(for: publicKey) {
-            await closeInvalidatedPendingHandshake(pending, reason: reason)
+        for attempt in attempts {
+            await closeRevokedChannel(attempt.channel, reason: reason, transport: attempt.pendingMedia?.transport)
+            await attempt.pendingMedia?.rollback()
         }
-        await disconnectDisplacedSessions(for: publicKey)
-        await disconnectActiveSession(for: publicKey, reason: reason)
-        if activePeerRevokeCalls[publicKey] == 1 {
-            try await clearDurableRevokeMark(for: publicKey)
+        var remaining = publicKeys[...]
+        defer {
+            for publicKey in remaining { endPeerRevokeCall(for: publicKey) }
+        }
+        while let publicKey = remaining.popFirst() {
+            defer { endPeerRevokeCall(for: publicKey) }
+            if persistMarkFirst {
+                unsavedRevokeMarks.insert(publicKey)
+            }
+            try await waitForRevokeMarkClear(for: publicKey)
+            if persistMarkFirst {
+                try await revokeMarkStore.saveMark(for: publicKey)
+            }
+            unsavedRevokeMarks.remove(publicKey)
+            try await waitForInFlightPairingSaves(for: publicKey)
+            try await peerStore.revokePeer(publicKey: publicKey)
+            committedPairingRevocationGenerations.removeValue(forKey: publicKey)
+            activeSavedPairingAttempts.removeValue(forKey: publicKey)
+            revocationGenerations[publicKey, default: 0] &+= 1
+            if activePeerRevokeCalls[publicKey] == 1 {
+                try await clearDurableRevokeMark(for: publicKey)
+            }
         }
     }
 
@@ -200,12 +211,5 @@ extension HostSessionArbiter {
         stopControlWriter(for: active.id, cause: .connectionClosed)
         await active.mediaSender?.closeMedia()
         await active.channel.closeGracefully()
-    }
-
-    private func disconnectActiveSession(for publicKey: NoisePublicKey, reason: RevokeSessionReason) async {
-        guard let active = activeConnection, active.peerPublicKey == publicKey else {
-            return
-        }
-        await disconnectSession(sessionID: active.id, reason: reason)
     }
 }

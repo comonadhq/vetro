@@ -44,7 +44,9 @@ extension HostSessionArbiter {
                 && attempt.isPersistingPeer
                 && (attempt.isInvalidated || isPeerRevoked(publicKey, since: attempt.revocationGeneration))
         }
-        guard (activeRevocations[publicKey] ?? 0) == 0, !hasRevokedSavePendingCleanup else {
+        guard (activeRevocations[publicKey] ?? 0) == 0,
+              unsavedRevokeMarks.contains(publicKey) == false,
+              hasRevokedSavePendingCleanup == false else {
             throw .unauthorizedPeer
         }
     }
@@ -80,7 +82,7 @@ extension HostSessionArbiter {
             revocationGeneration: expectedRevocationGeneration,
             isPersistingPeer: false,
             isInvalidated: false,
-            postReadyTransport: nil
+            pendingMedia: nil
         )
         return attemptID
     }
@@ -96,51 +98,30 @@ extension HostSessionArbiter {
         }
     }
 
-    func invalidatePendingHandshakes(for publicKey: NoisePublicKey) -> [InvalidatedPendingHandshake] {
-        var invalidated: [InvalidatedPendingHandshake] = []
-        for (id, var attempt) in pendingHandshakes where attempt.peerPublicKey == publicKey {
-            let transport = attempt.postReadyTransport
-            attempt.isInvalidated = true
-            attempt.postReadyTransport = nil
-            pendingHandshakes[id] = attempt
+    func invalidatePendingHandshakes(for publicKey: NoisePublicKey) -> [PendingHandshake] {
+        var invalidated: [PendingHandshake] = []
+        for (id, attempt) in pendingHandshakes where attempt.peerPublicKey == publicKey {
+            invalidated.append(attempt)
+            pendingHandshakes[id]?.isInvalidated = true
+            pendingHandshakes[id]?.pendingMedia = nil
             activeApprovalTasks.removeValue(forKey: id)?.cancel()
-            invalidated.append(InvalidatedPendingHandshake(channel: attempt.channel, postReadyTransport: transport))
         }
         return invalidated
     }
 
-    func takePostReadyTransport(for attemptID: UUID) -> TransportSession? {
-        guard var attempt = pendingHandshakes[attemptID], let transport = attempt.postReadyTransport else {
-            return nil
-        }
-        attempt.postReadyTransport = nil
-        pendingHandshakes[attemptID] = attempt
-        return transport
-    }
-
-    func closeInvalidatedPendingHandshake(_ pending: InvalidatedPendingHandshake, reason: RevokeSessionReason) async {
-        if var controlTransport = pending.postReadyTransport {
-            await sendEncryptedRevocationAndClose(
-                reason: reason,
-                transport: &controlTransport,
-                on: pending.channel
-            )
-        } else {
-            await pending.channel.close()
-        }
-    }
-
-    func sendEncryptedRevocationAndClose(
+    func closeRevokedChannel(
+        _ channel: any HostSessionWireChannel,
         reason: RevokeSessionReason,
-        transport: inout TransportSession,
-        on channel: any HostSessionWireChannel
+        transport: TransportSession?
     ) async {
-        if let payload = try? ControlMessage.revokeSession(reason: reason).encode(),
+        if var transport,
+           let payload = try? ControlMessage.revokeSession(reason: reason).encode(),
            let frame = try? WireFrame(channel: .control, payload: payload),
            let ciphertext = try? transport.encrypt(frame.encode()) {
-            try? await channel.sendEncryptedFrame(ciphertext)
+            await channel.closeWithFinalFrame(ciphertext)
+        } else {
+            await channel.close()
         }
-        await channel.closeGracefully()
     }
 
     func invalidatePendingHandshakes(
@@ -240,18 +221,14 @@ extension HostSessionArbiter {
         }
     }
 
-    func disconnectDisplacedSessions(for publicKey: NoisePublicKey) async {
-        let matchingIDs = displacedConnections.values
+    func evictSessions(for publicKey: NoisePublicKey) -> [ActiveConnection] {
+        var matchingIDs = displacedConnections.values
             .filter { $0.peerPublicKey == publicKey }
             .map(\.id)
-        var sessionsToClose: [ActiveConnection] = []
-        for sessionID in matchingIDs {
-            sessionsToClose.append(contentsOf: evictTrackedSessionSynchronously(sessionID))
+        if let activeConnection, activeConnection.peerPublicKey == publicKey {
+            matchingIDs.append(activeConnection.id)
         }
-        for session in sessionsToClose {
-            await session.mediaSender?.closeMedia()
-            await session.channel.close()
-        }
+        return matchingIDs.flatMap(evictTrackedSessionSynchronously)
     }
 
     func disconnectSessionIfTracked(_ sessionID: UUID) async {

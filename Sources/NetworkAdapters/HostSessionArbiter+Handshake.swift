@@ -17,6 +17,13 @@ struct MediaRegistrationHooks: Sendable {
 }
 
 extension HostSessionArbiter {
+    private func requireUnmarkedPeer(_ publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
+        try ensurePeerNotRevoking(publicKey)
+        guard try await revokeMarkStore.loadMarks().contains(publicKey) == false else {
+            throw .unauthorizedPeer
+        }
+    }
+
     func authenticateClientMessage(
         _ clientMessage: HandshakeClientMessage,
         routeContext: PeerRouteContext,
@@ -70,6 +77,7 @@ extension HostSessionArbiter {
         let attemptRevocationGeneration = revocationGenerations[remoteKey] ?? 0
         let attemptID: UUID
         do throws(NetworkAdapterError) {
+            try await requireUnmarkedPeer(remoteKey)
             attemptID = try reserveHandshakeSlot(
                 for: remoteKey,
                 on: channel,
@@ -257,7 +265,7 @@ extension HostSessionArbiter {
         let expectedRevocationGeneration = revocationGenerations[remoteKey] ?? 0
         let attemptID: UUID
         do throws(NetworkAdapterError) {
-            try ensurePeerNotRevoking(remoteKey)
+            try await requireUnmarkedPeer(remoteKey)
             let peers = try await peerStore.loadPeers()
             let allowedKeys = peers.compactMap { try? $0.noisePublicKey() }
             guard responderResult.transport.isRemoteStaticAuthorized(in: allowedKeys) else {
@@ -353,7 +361,7 @@ extension HostSessionArbiter {
         let remoteKey = responderResult.transport.remoteStaticPublicKey
         let expectedRevocationGeneration = revocationGenerations[remoteKey] ?? 0
         do throws(NetworkAdapterError) {
-            try ensurePeerNotRevoking(remoteKey)
+            try await requireUnmarkedPeer(remoteKey)
             let peers = try await peerStore.loadPeers()
             let allowedKeys = peers.compactMap { try? $0.noisePublicKey() }
             guard responderResult.transport.isRemoteStaticAuthorized(in: allowedKeys) else {
