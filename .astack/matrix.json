@@ -129,6 +129,7 @@
     "Tests/CapturePipelineTests/SystemAudioPipelineTests.swift",
     "apps/HostMacTests/HostAudioAndFileDropTests.swift",
     "apps/ClientAppleTests/ClientAudioAndFileDropTests.swift",
+    "apps/ClientAppleTests/ClientProductivityHardeningTests.swift",
     "apps/ClientAppleTests/TrackpadDotFieldTests.swift",
     "Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift",
     "apps/HostMacTests/HostClipboardAndShortcutTests.swift",
@@ -1099,7 +1100,8 @@
         "proto-v11-handshake-gate",
         "host-negotiation-required",
         "host-welcome-required",
-        "host-negotiation-order"
+        "host-negotiation-order",
+        "client-welcome-failover"
       ]
     },
     {
