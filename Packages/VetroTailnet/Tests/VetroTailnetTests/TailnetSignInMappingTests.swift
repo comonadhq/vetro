@@ -1,6 +1,7 @@
 import Foundation
 import NetworkAdapters
 import Testing
+import TransportCore
 import VetroTailnet
 @testable import TailnetLive
 
@@ -9,16 +10,16 @@ struct TailnetSignInMappingTests {
     @Test(
         "The driver rejects invalid sign-in pages without disclosing the URL [control:driver-pinned-sign-in]",
         arguments: [
-            "http://login.tailscale.com/a/test",
-            "file:///a/test",
-            "https://example.org/a/test",
-            "https://login.tailscale.com/admin/machines",
-            "https://login.tailscale.com/a/test?source=other"
+            ("http://login.tailscale.com/a/test", TailnetApprovalURLRejection.notHTTPS),
+            ("file:///a/test", .notHTTPS),
+            ("https://example.org/a/test?source=other", .wrongHost),
+            ("https://login.tailscale.com/admin/machines", .wrongPath),
+            ("https://login.tailscale.com/a/test?source=other", .hasQuery)
         ]
     )
-    func rejectsInvalidReply(_ text: String) throws {
+    func rejectsInvalidReply(_ text: String, firstRejection: TailnetApprovalURLRejection) throws {
         let reply = try status(text)
-        #expect(throws: TailnetDriverError(invalidReply: "an invalid sign-in URL")) {
+        #expect(throws: TailnetDriverError(invalidReply: "an invalid sign-in URL (\(firstRejection))")) {
             _ = try TailnetNodeStatus(reply)
         }
     }

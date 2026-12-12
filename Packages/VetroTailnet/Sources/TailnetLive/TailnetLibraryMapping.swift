@@ -59,10 +59,12 @@ extension TailnetNodeStatus {
         try self.init(
             backendState: TailnetBackendState(libraryName: status.backendState),
             signInURL: status.signInURL.map { url throws(TailnetDriverError) in
-                guard case let .success(approved) = checkSignInApprovalURL(url.absoluteString) else {
-                    throw TailnetDriverError(invalidReply: "an invalid sign-in URL")
+                switch checkSignInApprovalURL(url.absoluteString) {
+                case let .success(approved):
+                    approved.url
+                case let .failure(reason):
+                    throw TailnetDriverError(invalidReply: "an invalid sign-in URL (\(reason))")
                 }
-                return approved.url
             },
             selfNode: status.selfNode.map { node throws(TailnetDriverError) in try TailnetSelf(node) },
             homeRelayRegion: status.homeRelayRegion,
