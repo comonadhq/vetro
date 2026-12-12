@@ -7,9 +7,8 @@ It maps the criteria of that change to automated controls.
 
 - `site.version` holds the version of the Mac build that the site offers (`apps/website/src/lib/site.ts`).
 - The release URL, the DMG URL and the update feed URL come from one releases URL. The release URL and the DMG URL also take that version.
-- The site offers `1.0.0-beta.4`. Tag `v1.0.0-beta.4` has protocol version 10. B06/S1 raised the in-tree source to protocol version 11 before the next Mac beta tag, so the site still offers `1.0.0-beta.4`.
-- The Homebrew cask and the update feed give `1.0.0-beta.4` as well.
-- The copy test reads `Sources/CoreProtocol/ControlMessage.swift` at the tag of `site.version` with git. It requires that tag to be protocol 10 and the current source to be protocol 11 [criterion:SITE-OFFER-1].
+- The site, the Homebrew beta cask and the beta update feed offer `1.0.0-beta.5`. This Host requires a Client that uses protocol 11.
+- The copy test reads `Sources/CoreProtocol/ControlMessage.swift` at the release tag and in the current source. It requires the Host and Client protocol versions to match [criterion:SITE-OFFER-1].
 - The website job fetches the full history, so the tags are there.
 
 ## Feature labels
@@ -31,4 +30,4 @@ It maps the criteria of that change to automated controls.
 
 - `formal/WebsiteCopyContract.tla` models a site publish behind the copy test.
 - A publish needs an offer with the Client protocol version, the required label of each feature and a credit for each named mark.
-- The model has 2 protocol versions, 3 features and 2 marks. It has no git, no release files and no rendered markup.
+- The model has 2 protocol versions, 2 features and 2 marks. It has no git, no release files and no rendered markup.

@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "change": "website-v1-0-0-beta-5",
+  "base": "7719a99624318d279baa0af89acea0991c3805cc",
+  "scope": [
+    {
+      "path": ".astack/proof/**",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "docs/reference/website-mac-build-contract.md",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "apps/website/src/lib/site.ts",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "apps/website/src/lib/copy-contract.test.tsx",
+      "obligation": "SITE-OFFER-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/website/src/lib/site.ts",
+      "symbol": "site"
+    },
+    "terms": [
+      "Host",
+      "Client"
+    ],
+    "invariants": [
+      {
+        "name": "A site publish offers a Mac build with the protocol version of the Client",
+        "modelRef": "LiveOfferMatchesClientAtPublish"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0006-host-sparkle-releases-and-homebrew-tap.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "SITE-OFFER-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The website offers the published Mac build whose tag protocol version equals the current Client protocol version"
+    },
+    "objects": [
+      {
+        "name": "SiteRelease",
+        "link": {
+          "path": "apps/website/src/lib/site.ts",
+          "symbol": "site"
+        }
+      },
+      {
+        "name": "DownloadSurface",
+        "link": {
+          "path": "apps/website/src/components/home/download-band.tsx",
+          "symbol": "DownloadBand"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "DownloadBand",
+        "from": "SiteRelease",
+        "to": "DownloadSurface",
+        "link": {
+          "path": "apps/website/src/components/home/download-band.tsx",
+          "symbol": "DownloadBand"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "The Host tag and the current Client use the same protocol version. The download and footer links match that tag.",
+    "laws": [],
+    "typedWitness": "apps/website/src/lib/copy-contract.test.tsx"
+  },
+  "abstraction": {
+    "hides": "The release tag URL and DMG download URL derived from macBuildVersion",
+    "callersKnow": [
+      "site.version names the offered Mac build, and site.releaseUrl and site.dmgUrl take that version"
+    ],
+    "deletionTest": "Without one macBuildVersion in site.ts, the download band, footer, and JSON-LD metadata each hardcode release strings that drift on version bumps",
+    "alternatives": [
+      {
+        "name": "A protocol version field in site.ts",
+        "rejectedBecause": "The field restates a fact of the tag, so a wrong value passes the test"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/website/src/lib/site.ts",
+          "symbol": "site"
+        },
+        "modelAction": "Publish"
+      },
+      {
+        "concrete": {
+          "path": "apps/website/src/lib/copy-contract.test.tsx",
+          "symbol": "protocolVersion"
+        },
+        "modelAction": "Publish"
+      }
+    ],
+    "omitted": [
+      "The model omits Git and the release assets. The website test reads the tagged source and the current source.",
+      "The website test does not fetch the disk image or consult Homebrew or Sparkle."
+    ]
+  },
+  "model": {
+    "module": "formal/WebsiteCopyContract.tla",
+    "config": "formal/WebsiteCopyContract.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two protocol versions, two features (tailscale and sleep), two marks (Apple and Tailscale), one draft and one live site"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "LiveOfferMatchesClientAtPublish",
+      "LiveLabelsMatchAvailability",
+      "LiveCreditsEachNamedMark"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/WebsiteCopyContract.tla",
+    "action": "Publish",
+    "original": "    /\\ draftOffer = clientProtocol\n",
+    "replacement": "    /\\ draftOffer \\in Protocols\n",
+    "defect": "Without a protocol check, the website can offer a Host that the current Client rejects.",
+    "expect": {
+      "kind": "invariant",
+      "name": "LiveOfferMatchesClientAtPublish"
+    }
+  },
+  "limits": [
+    "The finite model checks protocol equality at publication. It does not model a live Session.",
+    "The test reads the release tag with Git and checks the links in DownloadBand and SiteFooter.",
+    "Release availability, signatures and the update feed require separate checks on the published files."
+  ]
+}

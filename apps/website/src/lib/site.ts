@@ -1,4 +1,4 @@
-const macBuildVersion = "1.0.0-beta.4";
+const macBuildVersion = "1.0.0-beta.5";
 const releasesUrl = "https://github.com/comonadhq/vetro/releases";
 
 export const site = {
@@ -21,7 +21,7 @@ export const site = {
   advisoriesUrl: "https://github.com/comonadhq/vetro/security/advisories/new",
   comonadUrl: "https://comonad.co.uk",
   securityEmail: "security@comonad.co.uk",
-  homeUpdated: "2026-12-10",
+  homeUpdated: "2026-12-12",
   appStoreName: "Vetro: Open-Source Mac Remote",
   appStoreSubtitle: "Open-source remote for Mac",
   entityDefinition:
