@@ -58,7 +58,14 @@ extension TailnetNodeStatus {
         }
         try self.init(
             backendState: TailnetBackendState(libraryName: status.backendState),
-            signInURL: status.signInURL,
+            signInURL: status.signInURL.map { url throws(TailnetDriverError) in
+                switch checkSignInApprovalURL(url.absoluteString) {
+                case let .success(approved):
+                    approved.url
+                case let .failure(reason):
+                    throw TailnetDriverError(invalidReply: "an invalid sign-in URL (\(reason))")
+                }
+            },
             selfNode: status.selfNode.map { node throws(TailnetDriverError) in try TailnetSelf(node) },
             homeRelayRegion: status.homeRelayRegion,
             peers: peers

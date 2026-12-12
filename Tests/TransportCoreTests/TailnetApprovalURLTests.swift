@@ -49,6 +49,26 @@ struct TailnetApprovalURLTests {
         #expect(checkSignInApprovalURL(row.text).map(\.url.absoluteString) == expected)
     }
 
+    @Test("Repeated sign-in checks preserve the URL or first rejection [control:sign-in-validation-order]", arguments: [
+        ApprovalURLRow.passes("code", "https://login.tailscale.com/a/code_1-A"),
+        .fails("local", "file:///a/test", .notHTTPS),
+        .fails("wrong host before query", "https://example.org/a/test?source=other", .wrongHost)
+    ])
+    func signInValidationOrder(row: ApprovalURLRow) {
+        typealias CheckedPage = Result<TailnetApprovalURL, TailnetApprovalURLRejection>
+        let input = Result<String, TailnetApprovalURLRejection>.success(row.text)
+        let checked = checkSignInApprovalURL(row.text)
+        let recheck: (TailnetApprovalURL) -> CheckedPage = { checkSignInApprovalURL($0.url.absoluteString) }
+        #expect(input.flatMap(checkSignInApprovalURL) == checked)
+        #expect(checked.flatMap(CheckedPage.success) == checked)
+        let driverFirst = input.flatMap(checkSignInApprovalURL).flatMap(recheck)
+        let together = input.flatMap { checkSignInApprovalURL($0).flatMap(recheck) }
+        #expect(driverFirst == together)
+        let expected: Result<String, TailnetApprovalURLRejection> = row.rejection.map { .failure($0) }
+            ?? .success(row.text)
+        #expect(together.map(\.url.absoluteString) == expected)
+    }
+
     private static func approvalURL(byteCount: Int) -> String {
         let prefix = "https://login.tailscale.com/a/"
         return prefix + String(repeating: "c", count: byteCount - prefix.utf8.count)

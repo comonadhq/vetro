@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "change": "b06-s2-tailnet-sign-in",
+  "base": "a7fd1fa51314611fce25d89db030c4ccf306c670",
+  "scope": [
+    {
+      "path": ".astack/proof/**",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B06.md",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/Sources/TailnetLive/TailnetLibraryMapping.swift",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+RemoteSetup.swift",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/TailnetSignInSheetView.swift",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/go/cmd/vetro-testcontrol/main.go",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/go/cmd/vetro-testcontrol/signin.go",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/Tests/VetroTailnetTests/TestControl.swift",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/Tests/VetroTailnetTests/TestControlAuthTests.swift",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetSignInMappingTests.swift",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "Tests/TransportCoreTests/TailnetApprovalURLTests.swift",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostRemoteSetupTests.swift",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/SignInApprovalSenderTests.swift",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "formal/TailnetSignIn.tla",
+      "obligation": "APPROVE-PATH-1"
+    },
+    {
+      "path": "formal/TailnetSignIn.cfg",
+      "obligation": "APPROVE-PATH-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/TransportCore/TailnetNodeState.swift",
+      "symbol": "TailnetNodeState"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Tailnet Node"
+    ],
+    "invariants": [
+      {
+        "name": "The driver preserves a missing or pinned page and rejects every other sign-in URL.",
+        "modelRef": "ValidStatus"
+      },
+      {
+        "name": "The Host and Client can open only a pinned page with the same sign-in code.",
+        "modelRef": "OnlyPinnedPagesOpen"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0009-protocol-v3-client-sign-in-request.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "APPROVE-PATH-1",
+        "B06-AUDIT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "result",
+      "error": "TailnetApprovalURLRejection"
+    },
+    "objects": [
+      {
+        "name": "String",
+        "link": {
+          "path": "Sources/TransportCore/TailnetApprovalURL.swift",
+          "symbol": "String"
+        }
+      },
+      {
+        "name": "TailnetApprovalURL",
+        "link": {
+          "path": "Sources/TransportCore/TailnetApprovalURL.swift",
+          "symbol": "TailnetApprovalURL"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "checkSignInApprovalURL",
+        "from": "String",
+        "to": "TailnetApprovalURL",
+        "link": {
+          "path": "Sources/TransportCore/TailnetApprovalURL.swift",
+          "symbol": "checkSignInApprovalURL"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Compare the exact approved URL or the first rejection. Validation has no side effects. The Host records a page only after validation. Safari requires an approved prompt.",
+    "laws": [
+      {
+        "law": "monad-left",
+        "status": "witnessed",
+        "witness": "control:sign-in-validation-order"
+      },
+      {
+        "law": "monad-right",
+        "status": "witnessed",
+        "witness": "control:sign-in-validation-order"
+      },
+      {
+        "law": "monad-assoc",
+        "status": "witnessed",
+        "witness": "control:sign-in-validation-order"
+      }
+    ],
+    "typedWitness": "Tests/TransportCoreTests/TailnetApprovalURLTests.swift"
+  },
+  "abstraction": {
+    "hides": "One parser owns the HTTPS host, path, length and code rules. A driver error does not include the sign-in URL. The Host checks before it records or opens the page. The Client checks before it creates the Safari prompt.",
+    "callersKnow": [
+      "A missing sign-in page is a valid status. A rejected page fails the status read.",
+      "The Host still requires a visible window. The Client still honors dismissal and approval on the Mac."
+    ],
+    "deletionTest": "Without the driver check a bad page enters the node status. Without either presentation check a supplied node state can open an untrusted URL.",
+    "alternatives": [
+      {
+        "name": "Allow a local HTTP page for tests",
+        "rejectedBecause": "This would bypass the same rule that the tests need to exercise. The local control can serve the path of a pinned page."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Packages/VetroTailnet/Sources/TailnetLive/TailnetLibraryMapping.swift",
+          "symbol": "TailnetNodeStatus"
+        },
+        "modelAction": "MapStatus"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+RemoteSetup.swift",
+          "symbol": "openPendingSignInURLIfVisible"
+        },
+        "modelAction": "OpenHost"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/TailnetSignInSheetView.swift",
+          "symbol": "SafariSignInPrompt"
+        },
+        "modelAction": "PresentSafari"
+      }
+    ],
+    "omitted": [
+      "The model starts at a status read or a supplied node state. It assumes the window or sheet can open. It omits dismissal, renewal and approval on the Mac."
+    ]
+  },
+  "model": {
+    "module": "formal/TailnetSignIn.tla",
+    "config": "formal/TailnetSignIn.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One sign-in attempt at a time on either app. Two valid codes, a missing page and five rejected URL classes. A new attempt resets the result."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ValidStatus",
+      "OnlyPinnedPagesOpen"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/TailnetSignIn.tla",
+      "action": "MapStatus",
+      "original": "    /\\ mapped' = IF page \\in Pinned \\cup {\"none\"} THEN page ELSE \"rejected\"",
+      "replacement": "    /\\ mapped' = page",
+      "defect": "The driver copies an untrusted page into the node status.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ValidStatus"
+      }
+    },
+    {
+      "file": "formal/TailnetSignIn.tla",
+      "action": "OpenHost",
+      "original": "    /\\ surface = \"host\"\n    /\\ mapped \\in Pinned",
+      "replacement": "    /\\ surface = \"host\"\n    /\\ mapped \\in Pages",
+      "defect": "The Host accepts an untrusted page from the node state.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyPinnedPagesOpen"
+      }
+    },
+    {
+      "file": "formal/TailnetSignIn.tla",
+      "action": "PresentSafari",
+      "original": "    /\\ surface = \"client\"\n    /\\ mapped \\in Pinned",
+      "replacement": "    /\\ surface = \"client\"\n    /\\ mapped \\in Pages",
+      "defect": "The Client accepts an untrusted page from the node state.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyPinnedPagesOpen"
+      }
+    }
+  ],
+  "limits": [
+    "The law test checks the pure parser twice. It compares the same URL or first rejection. The Host and Client tests check the browser requests separately.",
+    "The model treats URLs as classes. The Swift parser tests cover exact text and the byte limit. The model proves safety only.",
+    "The Host test records open requests. The Client test inspects Safari prompt creation. Neither test opens a real login page or uses an account.",
+    "The integration tests send the sign-in path to the local Go control. They do not exercise a live Tailscale login."
+  ]
+}

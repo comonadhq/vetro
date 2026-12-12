@@ -64,7 +64,7 @@ func run(keyExpiryHost, keyExpiry string, requireAuth bool) error {
 	mux.Handle("/", control)
 	screenRegister := func(*http.Request) (int, string, string) { return 0, "", "" }
 	if requireAuth {
-		gate := newSignInGate(control)
+		gate := newSignInGate()
 		mux.HandleFunc(signInPathPrefix+"{code}", gate.serveSignIn)
 		screenRegister = gate.screenRegister
 	}

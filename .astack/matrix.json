@@ -71,6 +71,8 @@
     "apps/HostMacTests/HostReleaseLifecycleTests.swift",
     "apps/HostMacTests/VetroHostSmokeTests.swift",
     "apps/HostMacTests/HostTailnetNodeNameTests.swift",
+    "apps/HostMacTests/HostRemoteSetupTests.swift",
+    "Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetSignInMappingTests.swift",
     "apps/HostMacTests/HostSignInApprovalTests.swift",
     "apps/ClientAppleTests/ClientPairingTests.swift",
     "apps/ClientAppleTests/ClientTailscaleTests.swift",
@@ -518,7 +520,11 @@
     {
       "criterion": "APPROVE-PATH-1",
       "controls": [
-        "approval-url-allowlist"
+        "approval-url-allowlist",
+        "sign-in-validation-order",
+        "driver-pinned-sign-in",
+        "host-pinned-sign-in",
+        "client-pinned-sign-in"
       ]
     },
     {
@@ -1123,6 +1129,9 @@
     {
       "criterion": "B06-AUDIT-1",
       "controls": [
+        "driver-pinned-sign-in",
+        "host-pinned-sign-in",
+        "client-pinned-sign-in",
         "revoke-waits-for-pairing-save",
         "revoke-blocked-lanes",
         "revoke-delete-failure"
