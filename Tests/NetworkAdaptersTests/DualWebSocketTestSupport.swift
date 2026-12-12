@@ -1,3 +1,4 @@
+import CoreProtocol
 import Foundation
 import Testing
 @testable import NetworkAdapters
@@ -36,4 +37,26 @@ extension HostSessionArbiter {
         }
         return activeSessionID
     }
+}
+
+@discardableResult
+func negotiateTestSession(
+    on arbiter: HostSessionArbiter,
+    send: (WireFrame) async throws -> Void,
+    receive: () async throws -> WireFrame
+) async throws -> ControlMessage {
+    let sessionID = try #require(await arbiter.waitForActiveSessionID())
+    let hello = ControlMessage.hello(HelloPayload(deviceName: "iPhone", supportsHEVC: true))
+    try await send(WireFrame(channel: .control, payload: hello.encode()))
+    try await waitForNetworkTestCondition(label: "Host accepts hello") {
+        await arbiter.negotiatedFeatures(for: sessionID) == .v1Baseline
+    }
+    guard case let .active(_, enabled, _) = await arbiter.sessionPhase(for: sessionID) else {
+        throw NetworkAdapterError.connectionClosed
+    }
+    let welcome = ControlMessage.welcome(WelcomePayload(hostName: "Studio", displays: [], inputEnabled: enabled))
+    try await arbiter.sendFrame(WireFrame(channel: .control, payload: welcome.encode()), forSession: sessionID)
+    let reply = try await receive()
+    try #require(try ControlMessage.decode(reply.payload) == welcome)
+    return hello
 }

@@ -369,7 +369,7 @@ private extension HostSessionConcurrencyTests {
 @Suite("HostMac Welcome Gate and Keyframe Tests")
 @MainActor
 struct HostWelcomeGateTests {
-    @Test("Failed welcome encoding keeps video gate closed, stops capture, and disables input")
+    @Test("Failed welcome blocks display selection and input [control:host-welcome-required]")
     func failedWelcomeEncodingStopsCaptureAndBlocksVideo() async throws {
         let tooManyDisplays = (1 ... 17).map { index in
             DisplayDescriptor(id: UInt32(index), name: "Display \(index)", width: 640, height: 360, scaleFactor: 1)
@@ -408,6 +408,13 @@ struct HostWelcomeGateTests {
         ).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
         try await waitUntilMain { controller.lastErrorMessage != nil || controller.activeSessionWelcomeSent }
+
+        let selection = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 1).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: selection))
+        let ping = try ControlMessage.ping(timestampMs: 42).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: ping))
+        let response = try #require(await receiveFrameWithTimeout(on: client))
+        #expect(try ControlMessage.decode(response.payload) == .pong(timestampMs: 42))
 
         let buffer = try makeTestPixelBuffer(width: 640, height: 360)
         await captureSource.emit(buffer, timestampUs: 100_000)

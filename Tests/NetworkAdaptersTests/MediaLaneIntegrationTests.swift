@@ -337,6 +337,7 @@ private extension MediaLaneIntegrationTests {
             endpoint: DualWebSocketEndpoint(loopbackPort: port),
             hostPublicKey: hostKey.publicKey
         )
+        try await negotiateTestSession(on: arbiter, send: client.sendFrame, receive: client.receiveFrame)
         return DualWSSHarness(
             server: server,
             client: client,
@@ -358,6 +359,7 @@ private extension MediaLaneIntegrationTests {
         let port = try await server.listen(port: 0)
         let client = ClientQuicTransport(clientStaticKey: clientKey)
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        try await negotiateTestSession(on: arbiter, send: client.sendFrame, receive: client.receiveFrame)
         return QuicHarness(server: server, client: client, arbiter: arbiter, bulkCounter: bulkCounter)
     }
 

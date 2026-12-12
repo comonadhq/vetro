@@ -169,7 +169,8 @@
     "apps/ClientAppleTests/VoiceOverAccessibilityTests.swift",
     "apps/ClientAppleUITests/VoiceOverUITests.swift",
     "Tests/NetworkAdaptersTests/ConnectionCheckEngineLocalizationTests.swift",
-    "scripts/check-client-localizations.sh"
+    "scripts/check-client-localizations.sh",
+    "apps/HostMacTests/HostSessionConcurrencyTests.swift"
   ],
   "links": [
     {
@@ -1095,7 +1096,10 @@
       "criterion": "PROTO-V11-1",
       "controls": [
         "proto-v11-version-gate",
-        "proto-v11-handshake-gate"
+        "proto-v11-handshake-gate",
+        "host-negotiation-required",
+        "host-welcome-required",
+        "host-negotiation-order"
       ]
     },
     {

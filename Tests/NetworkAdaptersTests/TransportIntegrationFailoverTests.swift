@@ -183,6 +183,7 @@ private extension TransportIntegrationFailoverTests {
         _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
         defer { Task { await client.close() } }
 
+        try await negotiateTestSession(on: arbiter, send: client.sendFrame, receive: client.receiveFrame)
         try await sendHeldInputs(on: client, inputEngine: inputEngine)
         if silentBlackhole {
             await client.setDropOutboundHeartbeatPongsForTesting(true)

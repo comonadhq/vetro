@@ -424,6 +424,7 @@ extension QuicTransportTests {
         let client = ClientQuicTransport(clientStaticKey: clientKey)
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
 
+        try await negotiateTestSession(on: server.arbiter, send: client.sendFrame, receive: client.receiveFrame)
         let escalatePayload = try ControlMessage.setInputEnabled(true).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: escalatePayload))
 
