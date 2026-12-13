@@ -175,7 +175,8 @@
     "apps/ClientAppleUITests/VoiceOverUITests.swift",
     "Tests/NetworkAdaptersTests/ConnectionCheckEngineLocalizationTests.swift",
     "scripts/check-client-localizations.sh",
-    "apps/HostMacTests/HostSessionConcurrencyTests.swift"
+    "apps/HostMacTests/HostSessionConcurrencyTests.swift",
+    "apps/ClientAppleTests/ClientCloudflareKeychainCleanupTests.swift"
   ],
   "links": [
     {
@@ -1144,7 +1145,12 @@
         "client-pinned-sign-in",
         "revoke-waits-for-pairing-save",
         "revoke-blocked-lanes",
-        "revoke-delete-failure"
+        "revoke-delete-failure",
+        "client-cf-remove-host-clears-auth",
+        "client-cf-shared-hostname-preserved",
+        "client-cf-multi-route-and-stale-record",
+        "client-cf-remove-failure-preserves-auth",
+        "client-cf-cleanup-laws"
       ]
     },
     {
