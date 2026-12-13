@@ -1,0 +1,311 @@
+{
+  "version": 1,
+  "change": "b06-s2-cloudflare-keychain-cleanup",
+  "base": "fb90e8f2fde24964772b4d65046d78edb44e4768",
+  "scope": [
+    {
+      "path": ".astack/proof/**",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B06.md",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/Security/CloudflareAuthStore.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+CloudflareAuth.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientCloudflareKeychainCleanupTests.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "formal/CloudflareKeychainCleanup.tla",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "formal/CloudflareKeychainCleanup.cfg",
+      "obligation": "B06-AUDIT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/WorkspaceStore.swift",
+      "symbol": "WorkspaceStore"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Transport Route",
+      "Dual-WSS"
+    ],
+    "invariants": [
+      {
+        "name": "Removing a Host keeps Cloudflare Access credentials that another paired Host still shares or when credential cleanup aborts.",
+        "modelRef": "ActiveCredentialsPreserved"
+      },
+      {
+        "name": "Zero orphaned Cloudflare Access credentials remain at rest after Host removal or failed removal.",
+        "modelRef": "NoOrphanedCredentialAtRest"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "B06-AUDIT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "promise-result",
+      "error": "ClientKeychainError",
+      "observation": "Compare remaining paired Hosts, stored Cloudflare Access credentials, first error in lastErrorMessage and ordered Keychain mutations.",
+      "rejection": "A failed credential cleanup stops before deleting the Host so retry stays available. A failed Host delete leaves zero orphaned credentials."
+    },
+    "objects": [
+      {
+        "name": "WorkspaceStore",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "WorkspaceStore"
+        }
+      },
+      {
+        "name": "CloudflareAuthStore",
+        "link": {
+          "path": "apps/ClientApple/Security/CloudflareAuthStore.swift",
+          "symbol": "CloudflareAuthStore"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "removeHost",
+        "from": "WorkspaceStore",
+        "to": "CloudflareAuthStore",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "removeHost"
+        },
+        "effects": [
+          "fs-read",
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Host removal serializes on WorkspaceStore, reads persisted paired Hosts, subtracts remaining normalized Cloudflare Named Tunnel hostnames, clears orphaned credentials before deleting the Host, and updates Keychain in deterministic order.",
+    "laws": [
+      {
+        "law": "monad-left",
+        "status": "witnessed",
+        "witness": "control:client-cf-cleanup-laws"
+      },
+      {
+        "law": "monad-right",
+        "status": "witnessed",
+        "witness": "control:client-cf-cleanup-laws"
+      },
+      {
+        "law": "monad-assoc",
+        "status": "witnessed",
+        "witness": "control:client-cf-cleanup-laws"
+      }
+    ],
+    "typedWitness": "apps/ClientAppleTests/ClientCloudflareKeychainCleanupTests.swift"
+  },
+  "abstraction": {
+    "hides": "WorkspaceStore serializes Host removal and Cloudflare credential mutations, orders credential cleanup ahead of Host deletion, and fences stale saves with per-hostname orphan clear epochs. CloudflareAuthStore normalizes hostnames, computes orphaned hostname sets, and executes batch Keychain updates.",
+    "callersKnow": [
+      "Call WorkspaceStore.removeHost to clear orphaned Cloudflare Access credentials and remove the paired Host.",
+      "A failed credential cleanup keeps the Host paired so the user can retry. A failed Host delete leaves no orphaned credential behind."
+    ],
+    "deletionTest": "Without orphan subtraction ahead of Host deletion, Host removal leaves permanent Cloudflare Access tokens in Keychain, loses retryability after a cleanup error, or deletes credentials shared with another Host.",
+    "alternatives": [
+      {
+        "name": "Delete the Host first and persist a separate pending-cleanup Keychain record",
+        "rejectedBecause": "Clearing orphaned credentials before deleting the Host fails closed with zero new Keychain schema, keeps the Host retryable on cleanup errors, and avoids a second independent write failure."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/CloudflareAuthStore.swift",
+          "symbol": "saveAccessJWT"
+        },
+        "modelAction": "SaveCredential"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/CloudflareAuthStore.swift",
+          "symbol": "saveServiceToken"
+        },
+        "modelAction": "SaveCredential"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+CloudflareAuth.swift",
+          "symbol": "saveCloudflareAccessJWT"
+        },
+        "modelAction": "SaveCredential"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+CloudflareAuth.swift",
+          "symbol": "saveCloudflareServiceToken"
+        },
+        "modelAction": "SaveCredential"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+CloudflareAuth.swift",
+          "symbol": "signInToCloudflareAccessWeb"
+        },
+        "modelAction": "SaveCredential"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "removeHost"
+        },
+        "modelAction": "BeginRemoveHost"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "performHostRemovalKeychainSteps"
+        },
+        "modelAction": "RemoveAbsentHost"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/CloudflareAuthStore.swift",
+          "symbol": "clearAuth"
+        },
+        "modelAction": "ClearOrphanedSuccess"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "performHostRemovalKeychainSteps"
+        },
+        "modelAction": "ClearOrphanedFail"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "performHostRemovalKeychainSteps"
+        },
+        "modelAction": "DeleteHostSuccess"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "performHostRemovalKeychainSteps"
+        },
+        "modelAction": "DeleteHostFail"
+      }
+    ],
+    "omitted": [
+      "The model omits hostname letter-case normalization, Quick Tunnel routes, active Session disconnect ordering, pre-pairing credential staging before saveHost, and concurrent Pairing during Host removal."
+    ]
+  },
+  "model": {
+    "module": "formal/CloudflareKeychainCleanup.tla",
+    "config": "formal/CloudflareKeychainCleanup.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two paired Host identities and two normalized Cloudflare Named Tunnel hostnames, with all subset assignments and Keychain faults on credential cleanup or Host deletion."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ActiveCredentialsPreserved",
+      "NoOrphanedCredentialAtRest"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/CloudflareKeychainCleanup.tla",
+      "action": "ClearOrphanedSuccess",
+      "original": "       IN  /\\ creds' = creds \\ orphaned",
+      "replacement": "       IN  /\\ creds' = creds",
+      "defect": "Leave orphaned credentials in Keychain during cleanup.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoOrphanedCredentialAtRest"
+      }
+    },
+    {
+      "file": "formal/CloudflareKeychainCleanup.tla",
+      "action": "ClearOrphanedSuccess",
+      "original": "           orphaned == routes[removing] \\ ActiveNames(remaining)",
+      "replacement": "           orphaned == routes[removing]",
+      "defect": "Clear a shared Cloudflare hostname while another paired Host still uses it.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ActiveCredentialsPreserved"
+      }
+    },
+    {
+      "file": "formal/CloudflareKeychainCleanup.tla",
+      "action": "ClearOrphanedFail",
+      "original": "    /\\ UNCHANGED <<paired, routes, creds, mustKeep>>",
+      "replacement": "    /\\ paired' = paired \\ {removing}\n    /\\ UNCHANGED <<routes, creds, mustKeep>>",
+      "defect": "Delete the Host record after credential cleanup fails.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoOrphanedCredentialAtRest"
+      }
+    },
+    {
+      "file": "formal/CloudflareKeychainCleanup.tla",
+      "action": "BeginRemoveHost",
+      "original": "        /\\ phase' = \"clearing\"",
+      "replacement": "        /\\ phase' = \"cleared\"",
+      "defect": "Skip credential cleanup before deleting the Host record.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoOrphanedCredentialAtRest"
+      }
+    },
+    {
+      "file": "formal/CloudflareKeychainCleanup.tla",
+      "action": "DeleteHostSuccess",
+      "original": "    /\\ phase = \"cleared\"",
+      "replacement": "    /\\ phase \\in {\"clearing\", \"cleared\"}",
+      "defect": "Delete the Host record before credential cleanup finishes.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoOrphanedCredentialAtRest"
+      }
+    }
+  ],
+  "limits": [
+    "PairedHostStore and CloudflareAuthStore use separate Keychain items. If credential cleanup succeeds and Host deletion then fails, zero orphaned credentials remain and the Host stays visible so the user can retry removal or re-authenticate.",
+    "The model checks safety for paired-Host credential lifecycle and serialized Host removal. Pre-pairing credential staging before saveHost is permitted when no concurrent removal of that hostname occurred, while re-pairing an existing Host with a different hostname and concurrent Pairing during Host removal remain outside issue 127.",
+    "The regression tests use an in-memory recording Keychain backend with injected write and delete faults instead of live iOS Keychain hardware."
+  ]
+}

@@ -2,6 +2,37 @@ import Foundation
 import NetworkAdapters
 
 extension WorkspaceStore {
+    func bumpCloudflareOrphanClearEpoch(for hostnames: [String]) {
+        for hostname in hostnames {
+            cloudflareOrphanClearEpoch[hostname, default: 0] &+= 1
+        }
+    }
+
+    func enqueueHostKeychainOperation<T: Sendable, E: Error>(
+        _ operation: @escaping @MainActor () async throws(E) -> T
+    ) async throws(E) -> T {
+        let previous = hostKeychainTail
+        hostKeychainGeneration &+= 1
+        let generation = hostKeychainGeneration
+        let task = Task<Result<T, E>, Never> { @MainActor in
+            await previous?.value
+            do throws(E) {
+                let value = try await operation()
+                return .success(value)
+            } catch {
+                return .failure(error)
+            }
+        }
+        hostKeychainTail = Task { @MainActor in
+            _ = await task.value
+        }
+        let outcome = await task.value
+        if hostKeychainGeneration == generation {
+            hostKeychainTail = nil
+        }
+        return try outcome.get()
+    }
+
     func cloudflareAuth(forHostname hostname: String) async -> CloudflareTunnelAuth {
         await cloudflareAuthStore.auth(forHostname: hostname)
     }
@@ -15,31 +46,54 @@ extension WorkspaceStore {
         clientSecret: String,
         forHostname hostname: String
     ) async throws(ClientKeychainError) {
-        try await cloudflareAuthStore.saveServiceToken(
-            clientID: clientID,
-            clientSecret: clientSecret,
-            forHostname: hostname
-        )
+        let normalized = CloudflareAuthStore.normalizeHostname(hostname)
+        let startedEpoch = cloudflareOrphanClearEpoch[normalized, default: 0]
+        try await enqueueHostKeychainOperation { () async throws(ClientKeychainError) in
+            guard self.cloudflareOrphanClearEpoch[normalized, default: 0] == startedEpoch else {
+                throw .writeFailed("Paired Mac was removed before saving Cloudflare Access credentials.")
+            }
+            try await self.cloudflareAuthStore.saveServiceToken(
+                clientID: clientID,
+                clientSecret: clientSecret,
+                forHostname: hostname
+            )
+        }
     }
 
     func saveCloudflareAccessJWT(_ jwt: String, forHostname hostname: String) async throws(ClientKeychainError) {
-        try await cloudflareAuthStore.saveAccessJWT(jwt, forHostname: hostname)
+        let normalized = CloudflareAuthStore.normalizeHostname(hostname)
+        let startedEpoch = cloudflareOrphanClearEpoch[normalized, default: 0]
+        try await enqueueHostKeychainOperation { () async throws(ClientKeychainError) in
+            guard self.cloudflareOrphanClearEpoch[normalized, default: 0] == startedEpoch else {
+                throw .writeFailed("Paired Mac was removed before saving Cloudflare Access credentials.")
+            }
+            try await self.cloudflareAuthStore.saveAccessJWT(jwt, forHostname: hostname)
+        }
     }
 
     func clearCloudflareAuth(forHostname hostname: String) async throws(ClientKeychainError) {
-        try await cloudflareAuthStore.clearAuth(forHostname: hostname)
+        try await enqueueHostKeychainOperation { () async throws(ClientKeychainError) in
+            try await self.cloudflareAuthStore.clearAuth(forHostname: hostname)
+        }
     }
 
     @discardableResult
     func signInToCloudflareAccessWeb(hostname: String) async throws(CloudflareWebSignInError) -> String {
+        let normalized = CloudflareAuthStore.normalizeHostname(hostname)
+        let startedEpoch = cloudflareOrphanClearEpoch[normalized, default: 0]
         let jwt = try await cloudflareWebSignIn.signIn(
             hostname: hostname,
             callbackScheme: CloudflareAccessWebSignInParser.defaultCallbackScheme
         )
-        do {
-            try await cloudflareAuthStore.saveAccessJWT(jwt, forHostname: hostname)
-        } catch {
-            throw .sessionFailed("Could not save Cloudflare Access token to Keychain.")
+        try await enqueueHostKeychainOperation { () async throws(CloudflareWebSignInError) in
+            guard self.cloudflareOrphanClearEpoch[normalized, default: 0] == startedEpoch else {
+                throw .cancelled
+            }
+            do {
+                try await self.cloudflareAuthStore.saveAccessJWT(jwt, forHostname: hostname)
+            } catch {
+                throw .sessionFailed("Could not save Cloudflare Access token to Keychain.")
+            }
         }
         return jwt
     }

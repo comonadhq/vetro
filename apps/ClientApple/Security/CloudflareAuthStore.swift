@@ -80,12 +80,20 @@ actor CloudflareAuthStore {
     }
 
     func clearAuth(forHostname hostname: String) throws(ClientKeychainError) {
-        let key = Self.normalizeHostname(hostname)
-        guard !key.isEmpty else {
+        try clearAuth(forHostnames: [hostname])
+    }
+
+    func clearAuth(forHostnames hostnames: some Sequence<String>) throws(ClientKeychainError) {
+        let keys = Set(hostnames.map(Self.normalizeHostname).filter { !$0.isEmpty })
+        guard !keys.isEmpty else {
             return
         }
         var map = try loadMap()
-        guard map.removeValue(forKey: key) != nil else {
+        var didRemove = false
+        for key in keys where map.removeValue(forKey: key) != nil {
+            didRemove = true
+        }
+        guard didRemove else {
             return
         }
         if map.isEmpty {
@@ -93,6 +101,22 @@ actor CloudflareAuthStore {
         } else {
             try persist(map)
         }
+    }
+
+    static func orphanedHostnames(
+        removingHostPublicKeyHex publicKeyHex: String,
+        from existingHosts: [PairedHostRecord]
+    ) -> [String] {
+        var removed: Set<String> = []
+        var remaining: Set<String> = []
+        for host in existingHosts {
+            if host.publicKeyHex == publicKeyHex {
+                removed.formUnion(host.cloudflareNamedHostnames)
+            } else {
+                remaining.formUnion(host.cloudflareNamedHostnames)
+            }
+        }
+        return removed.subtracting(remaining).sorted()
     }
 
     private func loadMap() throws(ClientKeychainError) -> [String: StoredCloudflareCredential] {
@@ -118,5 +142,17 @@ actor CloudflareAuthStore {
 
     static func normalizeHostname(_ hostname: String) -> String {
         hostname.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+}
+
+extension PairedHostRecord {
+    var cloudflareNamedHostnames: Set<String> {
+        var result: Set<String> = []
+        for route in parsedRoutes {
+            if case let .cloudflareNamedTunnel(hostname) = route {
+                result.insert(CloudflareAuthStore.normalizeHostname(hostname))
+            }
+        }
+        return result
     }
 }
