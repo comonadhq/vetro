@@ -130,33 +130,20 @@ struct TransportIntegrationCloudflaredTests {
     }
 
     #if os(macOS)
-        @Test("CloudflaredSupervisor verifies SHA-256, keeps token in env, parses Quick URL")
+        @Test("Named and Quick Tunnels use the checked binary [control:cf-binary-tunnels]")
         func cloudflaredSupervisorChecksumEnvAndQuickTunnel() async throws {
             let tempRoot = FileManager.default.temporaryDirectory
                 .appendingPathComponent("vetro-cfd-test-\(UUID().uuidString)", isDirectory: true)
             defer { try? FileManager.default.removeItem(at: tempRoot) }
-            let archiveBytes = try makeMockCloudflaredTarball(in: tempRoot)
-            let goodDigest = DefaultCloudflaredBinaryProvider.sha256Hex(archiveBytes)
-
-            let badProvider = try makeTestBinaryProvider(
-                sha256Hex: String(repeating: "0", count: 64),
-                cacheDir: tempRoot.appendingPathComponent("bad-cache", isDirectory: true),
-                archiveBytes: archiveBytes
-            )
-            do {
+            let archive = try CloudflaredTestArchive(in: tempRoot)
+            let wrongHash = String(repeating: "0", count: 64)
+            let badProvider = try archive.provider(cache: tempRoot.appending(path: "bad-cache"), archivePin: wrongHash)
+            let mismatch = "cloudflared checksum mismatch: expected \(wrongHash), got \(archive.digest)"
+            await #expect(throws: NetworkAdapterError.cloudflaredUnavailable(mismatch)) {
                 _ = try await badProvider.resolveBinaryURL()
-                Issue.record("Expected SHA-256 mismatch to reject downloaded cloudflared archive")
-            } catch {
-                if case .cloudflaredUnavailable = error {} else {
-                    Issue.record("Unexpected error: \(error)")
-                }
             }
 
-            let goodProvider = try makeTestBinaryProvider(
-                sha256Hex: goodDigest,
-                cacheDir: tempRoot.appendingPathComponent("good-cache", isDirectory: true),
-                archiveBytes: archiveBytes
-            )
+            let goodProvider = try archive.provider(cache: tempRoot.appending(path: "good-cache"))
             let runner = RecordingCloudflaredRunner(stderrLines: [
                 "2026-12-02T11:00:00Z INF +------------------------------------------------------------+",
                 "2026-12-02T11:00:00Z INF |  https://amber-fox-42.trycloudflare.com                    |"
@@ -189,6 +176,18 @@ struct TransportIntegrationCloudflaredTests {
             #expect(quickRoute == .cloudflareQuickTunnel(hostname: "amber-fox-42.trycloudflare.com"))
             await supervisor.stop()
             #expect(await supervisor.state == .stopped)
+
+            let binary = goodProvider.cacheDirectory.appending(path: goodProvider.artifact.version + "/cloudflared")
+            try #require(runner.recordedLaunches.map(\.executableURL) == [binary, binary])
+            try Data("different bytes".utf8).write(to: binary)
+            let rejected = NetworkAdapterError.cloudflaredUnavailable("cloudflared binary checksum mismatch")
+            await #expect(throws: rejected) {
+                _ = try await supervisor.startNamedTunnel(hostname: "mac.example.com", tunnelToken: "token")
+            }
+            await #expect(throws: rejected) {
+                _ = try await supervisor.startQuickTunnel(localPort: 41779, policyGuard: enabledGuard)
+            }
+            #expect(runner.recordedLaunches.count == 2)
         }
     #endif
 
@@ -390,31 +389,6 @@ func makeLoopbackConnectionCheckEngine(
 }
 
 #if os(macOS)
-    private func makeTestBinaryProvider(
-        sha256Hex: String,
-        cacheDir: URL,
-        archiveBytes: Data
-    ) throws -> DefaultCloudflaredBinaryProvider {
-        let archiveURL = try #require(URL(string: "https://example.com/cloudflared.tgz"))
-        return DefaultCloudflaredBinaryProvider(
-            artifact: CloudflaredBinaryArtifact(
-                version: "test-1",
-                archiveURL: archiveURL,
-                archiveSHA256Hex: sha256Hex
-            ),
-            bundledURL: nil,
-            cacheDirectory: cacheDir,
-            downloader: StaticArchiveDownloader(data: archiveBytes)
-        )
-    }
-
-    private struct StaticArchiveDownloader: CloudflaredArchiveDownloader {
-        let data: Data
-        func downloadArchive(from _: URL) async throws(NetworkAdapterError) -> Data {
-            data
-        }
-    }
-
     private final class StubCloudflaredHandle: CloudflaredProcessHandle {
         let stderrLines: AsyncStream<String>
         private let exitContinuation: Mutex<CheckedContinuation<Int32, Never>?> = Mutex(nil)
@@ -465,21 +439,5 @@ func makeLoopbackConnectionCheckEngine(
             launches.withLock { $0.append(request) }
             return StubCloudflaredHandle(lines: stderrLines)
         }
-    }
-
-    private func makeMockCloudflaredTarball(in root: URL) throws -> Data {
-        let fm = FileManager.default
-        let srcDir = root.appendingPathComponent("src", isDirectory: true)
-        try fm.createDirectory(at: srcDir, withIntermediateDirectories: true)
-        let fakeBin = srcDir.appendingPathComponent("cloudflared")
-        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: fakeBin)
-        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeBin.path)
-        let archiveURL = root.appendingPathComponent("mock-cloudflared.tgz")
-        let tar = Process()
-        tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
-        tar.arguments = ["-czf", archiveURL.path, "-C", srcDir.path, "cloudflared"]
-        try tar.run()
-        tar.waitUntilExit()
-        return try Data(contentsOf: archiveURL)
     }
 #endif

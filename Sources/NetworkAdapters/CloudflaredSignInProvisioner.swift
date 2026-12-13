@@ -55,7 +55,6 @@ import TransportCore
 
     public actor CloudflaredSignInProvisioner: CloudflaredSignInProvisioning {
         private struct StagedContext {
-            let binaryURL: URL
             let certURL: URL
             let stagingDir: URL
         }
@@ -91,21 +90,11 @@ import TransportCore
             guard !Task.isCancelled else {
                 throw .signInCancelled
             }
-            let binaryURL: URL
-            do {
-                binaryURL = try await binaryProvider.resolveBinaryURL()
-            } catch {
-                throw .cloudflaredUnavailable
-            }
-            guard !Task.isCancelled else {
-                throw .signInCancelled
-            }
             let stagingDir = try createStagingDirectory()
             defer { removeStagingDirectory(stagingDir) }
 
             await onPhaseChange(.awaitingBrowserSignIn(signInURL: nil))
             try await runBrowserSignIn(
-                binaryURL: binaryURL,
                 stagingDir: stagingDir,
                 onSignInURL: onSignInURL,
                 onPhaseChange: onPhaseChange
@@ -121,7 +110,7 @@ import TransportCore
                 accountID: originCert.accountID,
                 apiToken: originCert.apiToken
             )
-            let staged = StagedContext(binaryURL: binaryURL, certURL: certURL, stagingDir: stagingDir)
+            let staged = StagedContext(certURL: certURL, stagingDir: stagingDir)
             let created = try await createTunnelWithCollisionRetry(
                 staged: staged,
                 baseName: preferredSubdomain
@@ -166,26 +155,44 @@ import TransportCore
             try? FileManager.default.removeItem(at: dir)
         }
 
+        private func launch(
+            arguments: [String],
+            environment: [String: String],
+            failureKind: CloudflareSignInFailure
+        ) async throws(CloudflareSignInFailure) -> any CloudflaredProvisioningProcessHandle {
+            guard Task.isCancelled == false else {
+                throw .signInCancelled
+            }
+            let binaryURL: URL
+            do {
+                binaryURL = try await binaryProvider.resolveBinaryURL()
+            } catch {
+                throw .cloudflaredUnavailable
+            }
+            guard Task.isCancelled == false else {
+                throw .signInCancelled
+            }
+            do {
+                return try processRunner.launch(CloudflaredProcessLaunch(
+                    executableURL: binaryURL,
+                    arguments: arguments,
+                    environment: environment
+                ))
+            } catch {
+                throw failureKind
+            }
+        }
+
         private func runBrowserSignIn(
-            binaryURL: URL,
             stagingDir: URL,
             onSignInURL: @escaping @Sendable (URL) async -> Void,
             onPhaseChange: @escaping @Sendable (CloudflareSignInState) async -> Void
         ) async throws(CloudflareSignInFailure) {
-            guard !Task.isCancelled else {
-                throw .signInCancelled
-            }
-            let launch = CloudflaredProcessLaunch(
-                executableURL: binaryURL,
+            let handle = try await launch(
                 arguments: ["tunnel", "--no-autoupdate", "login"],
-                environment: ["HOME": stagingDir.path]
+                environment: ["HOME": stagingDir.path],
+                failureKind: .cloudflaredUnavailable
             )
-            let handle: any CloudflaredProvisioningProcessHandle
-            do {
-                handle = try processRunner.launch(launch)
-            } catch {
-                throw .cloudflaredUnavailable
-            }
             let exitCode: Int32
             do {
                 exitCode = try await withTaskCancellationHandler {
@@ -250,7 +257,6 @@ import TransportCore
             for candidate in candidates {
                 let credURL = staged.stagingDir.appendingPathComponent("cred-\(candidate.rawValue).json")
                 let result = try await runCommand(
-                    binaryURL: staged.binaryURL,
                     arguments: [
                         "tunnel", "--no-autoupdate", "--origincert", staged.certURL.path,
                         "create", "--cred-file", credURL.path, "--output", "json", candidate.rawValue
@@ -283,7 +289,6 @@ import TransportCore
                 }
                 attemptedAny = true
                 let result = try await runCommand(
-                    binaryURL: staged.binaryURL,
                     arguments: [
                         "tunnel", "--no-autoupdate", "--origincert", staged.certURL.path,
                         "route", "dns", tunnelID, candidate.rawValue
@@ -299,25 +304,11 @@ import TransportCore
         }
 
         private func runCommand(
-            binaryURL: URL,
             arguments: [String],
             environment: [String: String],
             failureKind: CloudflareSignInFailure
         ) async throws(CloudflareSignInFailure) -> (lines: [String], exitCode: Int32) {
-            guard !Task.isCancelled else {
-                throw .signInCancelled
-            }
-            let launch = CloudflaredProcessLaunch(
-                executableURL: binaryURL,
-                arguments: arguments,
-                environment: environment
-            )
-            let handle: any CloudflaredProvisioningProcessHandle
-            do {
-                handle = try processRunner.launch(launch)
-            } catch {
-                throw failureKind
-            }
+            let handle = try await launch(arguments: arguments, environment: environment, failureKind: failureKind)
             let result: (lines: [String], exitCode: Int32)
             do {
                 result = try await withTaskCancellationHandler {
