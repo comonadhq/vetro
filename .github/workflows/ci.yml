@@ -150,84 +150,6 @@ jobs:
       - name: Run VetroTailnet package tests with the Go test control
         run: swift test --package-path Packages/VetroTailnet -Xswiftc -warnings-as-errors
 
-  ios-client:
-    name: VetroClient iOS Tests (macOS 26)
-    needs: changes
-    if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
-    runs-on: macos-26
-    timeout-minutes: 35
-    steps:
-      - name: Fail if change detection failed
-        if: needs.changes.result != 'success'
-        run: |
-          echo "change detection result is ${{ needs.changes.result }}" >&2
-          exit 1
-
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Install Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: Packages/VetroTailnet/go/go.mod
-          cache-dependency-path: Packages/VetroTailnet/go/go.sum
-
-      - name: Build VetroTailnetGo.xcframework for the app targets
-        run: ./scripts/build-tailnet-xcframework.sh
-
-      - name: Build VetroClient schemes while booting iOS Simulator
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-        run: |
-          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ips=[x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if 'iPhone' in x['name'] and x.get('isAvailable')]; print(ips[0] if ips else '')")
-          if [ -z "$SIM_UDID" ]; then
-            echo "No available iOS Simulator found for VetroClient tests" >&2
-            exit 1
-          fi
-          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
-          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
-          xcodegen generate --project apps
-          (xcrun simctl boot "$SIM_UDID" || true) &
-          BOOT_PID=$!
-          xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/ios-dd"
-          xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/ios-dd"
-          wait "$BOOT_PID" || true
-
-      - name: Run VetroClient tests
-        run: |
-          xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
-          boot_err="$RUNNER_TEMP/sim-boot.err"
-          booted=0
-          attempt=1
-          while [ "$attempt" -le 12 ]; do
-            if xcrun simctl boot "$SIM_UDID" 2>"$boot_err"; then
-              booted=1
-              break
-            fi
-            if grep -q "current state: Booted" "$boot_err"; then
-              booted=1
-              break
-            fi
-            attempt=$((attempt + 1))
-            sleep 5
-          done
-          if [ "$booted" -ne 1 ]; then
-            echo "simulator $SIM_UDID did not boot before uninstall" >&2
-            cat "$boot_err" >&2
-            exit 1
-          fi
-          xcrun simctl bootstatus "$SIM_UDID" -b
-          xcrun simctl uninstall "$SIM_UDID" uk.co.comonad.vetro.client
-          INSTALLED_APPS=$(xcrun simctl listapps "$SIM_UDID")
-          if grep -Fq '"uk.co.comonad.vetro.client"' <<<"$INSTALLED_APPS"; then
-            echo "uk.co.comonad.vetro.client is still installed on simulator $SIM_UDID" >&2
-            exit 1
-          fi
-          xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
-
-      - name: Verify VetroClient Release archive compliance
-        run: ./scripts/verify-client-release-archive.sh
-
   ios-client-latest:
     name: VetroClient iOS Tests (Xcode 27.2)
     needs: changes
@@ -308,3 +230,6 @@ jobs:
           fi
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -only-testing:'VetroClientTests/ClientTierAndGroupsTests/storeKitSellsPersonalAtCurrentPrices()'
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
+
+      - name: Verify VetroClient Release archive compliance
+        run: ./scripts/verify-client-release-archive.sh
