@@ -38,6 +38,20 @@ export function isAllowedUpstreamContentType(contentType: string | null): boolea
 
 const XML_NAME_START = /[A-Za-z_:]/;
 const XML_NAME_CHAR = /[A-Za-z0-9._:-]/;
+const XML_DECL_PATTERN =
+  /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(?:"1\.[0-9]+"|'1\.[0-9]+')(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(?:"[A-Za-z][A-Za-z0-9._-]*"|'[A-Za-z][A-Za-z0-9._-]*'))?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(?:"(?:yes|no)"|'(?:yes|no)'))?[ \t\r\n]*\?>$/;
+const XML_ENTITY_REF_PATTERN = /^&(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9A-Fa-f]+);/;
+
+function hasValidXmlEntities(text: string): boolean {
+  let idx = text.indexOf("&");
+  while (idx !== -1) {
+    if (!XML_ENTITY_REF_PATTERN.test(text.slice(idx))) {
+      return false;
+    }
+    idx = text.indexOf("&", idx + 1);
+  }
+  return true;
+}
 
 function isXmlWhitespace(ch: string | undefined): boolean {
   return ch === " " || ch === "\t" || ch === "\r" || ch === "\n";
@@ -79,7 +93,8 @@ function validateAppcastXmlStructure(source: string): "ok" | "doctype_forbidden"
     if (source[pos] !== "<") {
       const nextTag = source.indexOf("<", pos);
       const end = nextTag === -1 ? source.length : nextTag;
-      if (source.slice(pos, end).includes("]]>")) {
+      const chunk = source.slice(pos, end);
+      if (chunk.includes("]]>") || !hasValidXmlEntities(chunk)) {
         return "invalid_rss";
       }
       pos = end;
@@ -88,7 +103,11 @@ function validateAppcastXmlStructure(source: string): "ok" | "doctype_forbidden"
 
     if (source.startsWith("<!--", pos)) {
       const close = source.indexOf("-->", pos + 4);
-      if (close === -1 || source.slice(pos + 4, close).includes("--")) {
+      if (close === -1) {
+        return "invalid_rss";
+      }
+      const commentBody = source.slice(pos + 4, close);
+      if (commentBody.includes("--") || commentBody.endsWith("-")) {
         return "invalid_rss";
       }
       pos = close + 3;
@@ -117,7 +136,12 @@ function validateAppcastXmlStructure(source: string): "ok" | "doctype_forbidden"
       if (!target || target.next > close) {
         return "invalid_rss";
       }
-      if (target.name.toLowerCase() === "xml" && (pos !== 0 || seenPrologContent)) {
+      const instruction = source.slice(pos, close + 2);
+      if (target.name.toLowerCase() === "xml") {
+        if (pos !== 0 || seenPrologContent || !XML_DECL_PATTERN.test(instruction)) {
+          return "invalid_rss";
+        }
+      } else if (target.next !== close && !isXmlWhitespace(source[target.next])) {
         return "invalid_rss";
       }
       pos = close + 2;
@@ -205,7 +229,11 @@ function validateAppcastXmlStructure(source: string): "ok" | "doctype_forbidden"
       }
       cursor += 1;
       const valueEnd = source.indexOf(quote, cursor);
-      if (valueEnd === -1 || source.slice(cursor, valueEnd).includes("<")) {
+      if (valueEnd === -1) {
+        return "invalid_rss";
+      }
+      const attrValue = source.slice(cursor, valueEnd);
+      if (attrValue.includes("<") || !hasValidXmlEntities(attrValue)) {
         return "invalid_rss";
       }
       cursor = valueEnd + 1;
