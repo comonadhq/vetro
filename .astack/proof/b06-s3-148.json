@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "change": "b06-s3-148",
+  "base": "6deb2fde84c09f0a1941c8166f1cd8aff6b80b35",
+  "scope": [
+    {
+      "path": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift",
+      "obligation": "CLIENT-ISOLATION-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/ThirdPartyNoticeAudit+GoMod.swift",
+      "obligation": "CLIENT-ISOLATION-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/ThirdPartyNoticeAudit+Parsing.swift",
+      "obligation": "CLIENT-ISOLATION-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/ThirdPartyNoticeAudit+YAML.swift",
+      "obligation": "CLIENT-ISOLATION-1"
+    },
+    {
+      "path": "apps/ClientApple/VetroClientApp.swift",
+      "obligation": "CLIENT-ISOLATION-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "CLIENT-ISOLATION-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "CLIENT-ISOLATION-1"
+    },
+    {
+      "path": "scripts/verify-client-release-archive.sh",
+      "obligation": "CLIENT-ISOLATION-1"
+    },
+    {
+      "path": "docs/reference/b19-s2-client-release-contract.md",
+      "obligation": "CLIENT-ISOLATION-1"
+    },
+    {
+      "path": "formal/XcodeCloudReleaseConfig.tla",
+      "obligation": "CLIENT-ISOLATION-1"
+    },
+    {
+      "path": "formal/XcodeCloudReleaseConfig.cfg",
+      "obligation": "CLIENT-ISOLATION-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "CLIENT-ISOLATION-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/VetroClientApp.swift",
+      "symbol": "ClientAppBootstrap"
+    },
+    "terms": [
+      "Client",
+      "Entitlement Mode"
+    ],
+    "invariants": [
+      {
+        "name": "Production VetroClient targets exclude ThirdPartyNoticeAudit types and self-build audit tokens across Debug and Release builds.",
+        "modelRef": "ClientReleaseIsolationComplete"
+      },
+      {
+        "name": "Release VetroClient archives exclude test-only bootstrap paths (isRunningUnderTests, makeInMemoryStore, and XCTest environment checks) and self-build tokens.",
+        "modelRef": "ClientReleaseIsolationComplete"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CLIENT-ISOLATION-1",
+        "CLIENT-NOTICES-1",
+        "B06-AUDIT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Preserves StoreKit Release binary isolation by moving ThirdPartyNoticeAudit into VetroClientTests, gating ClientAppBootstrap test paths under DEBUG, and verifying archived Release binary and dSYM artifacts."
+    },
+    "objects": [
+      {
+        "name": "ClientAppBootstrap",
+        "link": {
+          "path": "apps/ClientApple/VetroClientApp.swift",
+          "symbol": "ClientAppBootstrap"
+        }
+      },
+      {
+        "name": "WorkspaceStore",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "WorkspaceStore"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "makeInitialStore",
+        "from": "ClientAppBootstrap",
+        "to": "WorkspaceStore",
+        "link": {
+          "path": "apps/ClientApple/VetroClientApp.swift",
+          "symbol": "makeInitialStore"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equivalent Release VetroClient archives satisfy identical binary and dSYM isolation predicates with zero notice audit, test bootstrap, or self-build tokens.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/ClientReleaseComplianceTests.swift"
+  },
+  "abstraction": {
+    "hides": "Build-target source placement of ThirdPartyNoticeAudit, compile-time DEBUG gating of test-host store bootstrap, and Mach-O plus dSYM archive verification.",
+    "callersKnow": [
+      "VetroClientApp.init calls ClientAppBootstrap.makeInitialStore(), which constructs only the live store in Release builds.",
+      "VetroClientTests owns ThirdPartyNoticeAudit and validates notice compliance and DEBUG bootstrap isolation.",
+      "scripts/verify-client-release-archive.sh proves Release archives exclude notice-audit symbols, test-only bootstrap paths, and Guideline 3.1.1 self-build tokens."
+    ],
+    "deletionTest": "Removing the target move, DEBUG gate, or archive checks lets test-only self-build audit strings and XCTest entitlement bypass paths compile back into App Store Client releases.",
+    "alternatives": [
+      {
+        "name": "Wrap ThirdPartyNoticeAudit in #if DEBUG inside apps/ClientApple/",
+        "rejectedBecause": "Keeping test-only go.mod and YAML parsers in the production app source folder still compiles them into Debug app targets and breaks separation between production UI code and test-only audit code."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/VetroClientApp.swift",
+          "symbol": "makeInitialStore"
+        },
+        "modelAction": "ArchiveRelease"
+      },
+      {
+        "concrete": {
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "verify_client_archive"
+        },
+        "modelAction": "ArchiveRelease"
+      }
+    ],
+    "omitted": [
+      "Mach-O string scanning, dSYM extraction, and XcodeGen project generation run in scripts/verify-client-release-archive.sh rather than inside the finite TLA+ model."
+    ]
+  },
+  "model": {
+    "module": "formal/XcodeCloudReleaseConfig.tla",
+    "config": "formal/XcodeCloudReleaseConfig.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Single Xcode project generation and Debug or Release archive lifecycle verifying signing, version 1.0, privacy manifest, third-party notices, notice-audit exclusion, and Release test-bootstrap exclusion."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoAdHocIdentityInRelease",
+      "ValidBuildNumberRequired",
+      "FrozenPackageResolutionReady",
+      "TestFlightMetadataComplete",
+      "ClientReleaseComplianceComplete",
+      "ClientReleaseIsolationComplete"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/XcodeCloudReleaseConfig.tla",
+      "action": "ArchiveRelease",
+      "original": "    /\\ noticeAuditExcluded' = TRUE",
+      "replacement": "    /\\ noticeAuditExcluded' = FALSE",
+      "defect": "Archive Release with ThirdPartyNoticeAudit still compiled into VetroClient.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ClientReleaseIsolationComplete"
+      }
+    },
+    {
+      "file": "formal/XcodeCloudReleaseConfig.tla",
+      "action": "ArchiveRelease",
+      "original": "    /\\ testBootstrapExcluded' = TRUE",
+      "replacement": "    /\\ testBootstrapExcluded' = FALSE",
+      "defect": "Archive Release with unguarded ClientAppBootstrap test paths compiled into VetroClient.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ClientReleaseIsolationComplete"
+      }
+    }
+  ],
+  "limits": [
+    "The finite TLA+ model checks Release isolation properties across Debug and Release transitions; actual Mach-O binary and dSYM symbol exclusion is verified by scripts/verify-client-release-archive.sh on Xcode 27.2."
+  ]
+}
