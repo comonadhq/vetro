@@ -55,7 +55,7 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
     var entitlementMode: EntitlementMode
     var isBusyWithLocalUpdate: Bool
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
-    var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
+    var onBeforeRelaunch: (@MainActor (UUID, HostUpdateVersionInfo) async -> Bool)?
     var onFinishRelaunchTeardown: (@MainActor (HostUpdateVersionInfo) async -> Void)?
     var onCommittedPreparationFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
     var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
@@ -67,6 +67,7 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
     var nextCheckRejection: HostUpdateFailureReason?
     var nextInstallRejection: HostUpdateFailureReason?
     var stagedCandidate: HostUpdateVersionInfo?
+    var lastAttemptID: UUID?
     var isRemoteActive = false
 
     init(
@@ -103,7 +104,7 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
         return nil
     }
 
-    func startRemoteInstall(expected: HostUpdateVersionInfo) -> HostUpdateFailureReason? {
+    func startRemoteInstall(expected: HostUpdateVersionInfo, attemptID: UUID) -> HostUpdateFailureReason? {
         if let reason = HostUpdatePolicy.unavailabilityReason(
             for: availability,
             entitlementMode: entitlementMode
@@ -120,6 +121,7 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
             }
             return nextInstallRejection
         }
+        lastAttemptID = attemptID
         installedTargets.append(expected)
         return nil
     }
@@ -151,7 +153,7 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
     func completeExtractionAndRequestRelaunch(for target: HostUpdateVersionInfo) async {
         onRemoteEvent?(.readyToInstall(target))
         onRemoteEvent?(.installing(target))
-        let allowed = await onBeforeRelaunch?(target) ?? false
+        let allowed = await onBeforeRelaunch?(lastAttemptID ?? UUID(), target) ?? false
         if allowed {
             await onFinishRelaunchTeardown?(target)
             didInvokeFinalRelaunch = true

@@ -4,12 +4,14 @@ import Sparkle
 
 extension SparkleHostUpdateController {
     func startPreflightVerificationAndAuthorizedHandoff(
+        attemptID: UUID,
         staged: HostUpdateVersionInfo,
         fileURL: URL,
         publicEDKeyBase64: String,
         edSignature: String
     ) {
         remotePhase = .preflightVerifying(expected: staged)
+        activeAttemptID = attemptID
         didCommitInstall = false
         didStartRelaunchHandoff = false
         didCancelRemote = false
@@ -36,6 +38,7 @@ extension SparkleHostUpdateController {
             let outcome = await self.preflightVerifier.downloadAndVerify(request) { [weak self] stage, percent in
                 Task { @MainActor [weak self] in
                     guard let self,
+                          self.activeAttemptID == attemptID,
                           !self.didCancelRemote,
                           self.remotePhase == .preflightVerifying(expected: staged)
                     else {
@@ -50,20 +53,30 @@ extension SparkleHostUpdateController {
                 }
             }
             guard !Task.isCancelled,
+                  self.activeAttemptID == attemptID,
                   !self.didCancelRemote,
                   self.remotePhase == .preflightVerifying(expected: staged)
             else {
                 return
             }
-            await self.handlePreflightOutcome(outcome, staged: staged, edSignature: edSignature)
+            await self.handlePreflightOutcome(
+                outcome,
+                attemptID: attemptID,
+                staged: staged,
+                edSignature: edSignature
+            )
         }
     }
 
     private func handlePreflightOutcome(
         _ outcome: HostUpdatePreflightOutcome,
+        attemptID: UUID,
         staged: HostUpdateVersionInfo,
         edSignature: String
     ) async {
+        guard activeAttemptID == attemptID else {
+            return
+        }
         switch outcome {
         case .signatureInvalid:
             didEmitTerminalRemoteEvent = true
@@ -79,6 +92,7 @@ extension SparkleHostUpdateController {
             onRemoteEvent?(.failed(.installFailed))
         case let .verified(archiveSHA256):
             await authorizeAndLaunchSilentSparkleInstall(
+                attemptID: attemptID,
                 staged: staged,
                 edSignature: edSignature,
                 archiveSHA256: archiveSHA256
@@ -87,24 +101,30 @@ extension SparkleHostUpdateController {
     }
 
     private func authorizeAndLaunchSilentSparkleInstall(
+        attemptID: UUID,
         staged: HostUpdateVersionInfo,
         edSignature: String,
         archiveSHA256: Data
     ) async {
-        let committed = await onBeforeRelaunch?(staged) ?? false
+        let committed = await onBeforeRelaunch?(attemptID, staged) ?? false
         guard committed else {
-            if !didCancelRemote, remotePhase == .preflightVerifying(expected: staged) {
+            if activeAttemptID == attemptID,
+               !didCancelRemote,
+               remotePhase == .preflightVerifying(expected: staged) {
                 finishRemoteFlowAndRestoreSettings()
             }
             return
         }
-        guard !Task.isCancelled,
+        guard activeAttemptID == attemptID,
+              !Task.isCancelled,
               !didCancelRemote,
               remotePhase == .preflightVerifying(expected: staged),
               let updater,
               let userDriver
         else {
-            finishRemoteFlowAndRestoreSettings()
+            if activeAttemptID == attemptID || activeAttemptID == nil {
+                finishRemoteFlowAndRestoreSettings()
+            }
             await onCommittedPreparationFailed?(.installFailed)
             return
         }
@@ -368,6 +388,7 @@ extension SparkleHostUpdateController {
         relaunchTeardownTask = nil
         restoreAutoDownloadSettingIfSaved()
         remotePhase = .idle
+        activeAttemptID = nil
         didCommitInstall = false
         didStartRelaunchHandoff = false
         didCancelRemote = false

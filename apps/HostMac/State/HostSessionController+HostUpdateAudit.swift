@@ -132,6 +132,9 @@ extension HostSessionController {
         peer: RemoteUpdateSessionPeer,
         action: HostAuditAction
     ) async -> Bool {
+        guard remoteUpdate.attemptID == attemptID else {
+            return false
+        }
         guard isHosting, activeSessionID == peer.sessionID, activeSessionWelcomeSent else {
             _ = await recordHostUpdateAudit(
                 action: action,
@@ -139,15 +142,29 @@ extension HostSessionController {
                 targetVersion: target,
                 peer: peer
             )
-            remoteUpdate.resetFlowState()
+            if remoteUpdate.attemptID == attemptID {
+                remoteUpdate.resetFlowState()
+            }
             return false
         }
         if !accessibilityChecker.isAccessibilityTrusted() {
             _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
-            await handleArbiterDenial(outcome: .hostDisarmed, action: action, targetVersion: target, peer: peer)
+            if remoteUpdate.attemptID == attemptID {
+                await handleArbiterDenial(outcome: .hostDisarmed, action: action, targetVersion: target, peer: peer)
+            } else if remoteUpdate.attemptID == nil {
+                await auditAndSendUpdateFailure(
+                    action: action,
+                    reason: .viewOnlyDenied,
+                    targetVersion: target,
+                    peer: peer
+                )
+            }
             return false
         }
         let outcome = await authorizeAttemptWithArbiter(attemptID: attemptID, for: peer)
+        guard remoteUpdate.attemptID == attemptID else {
+            return false
+        }
         guard outcome == .accepted,
               isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target)
         else {

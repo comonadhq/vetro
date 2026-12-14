@@ -320,7 +320,7 @@ struct HostRemoteUpdateRelaunchTests {
             updaterOverride: fakeUpdater
         )
         var recoveredReason: HostUpdateFailureReason?
-        controller.onBeforeRelaunch = { [weak controller] _ in
+        controller.onBeforeRelaunch = { [weak controller] _, _ in
             _ = controller?.cancelRemoteUpdate()
             return true
         }

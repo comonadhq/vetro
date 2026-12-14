@@ -46,7 +46,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     let entitlementMode: EntitlementMode
     var onCanCheckForUpdatesChange: ((Bool) -> Void)?
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
-    var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
+    var onBeforeRelaunch: (@MainActor (UUID, HostUpdateVersionInfo) async -> Bool)?
     var onFinishRelaunchTeardown: (@MainActor (HostUpdateVersionInfo) async -> Void)?
     var onCommittedPreparationFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
     var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
@@ -71,6 +71,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     private(set) var canCheckForUpdates = false
 
     var remotePhase: RemotePhase = .idle
+    var activeAttemptID: UUID?
     var didCommitInstall = false
     var didStartRelaunchHandoff = false
     var didCancelRemote = false
@@ -205,7 +206,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         return nil
     }
 
-    func startRemoteInstall(expected: HostUpdateVersionInfo) -> HostUpdateFailureReason? {
+    func startRemoteInstall(expected: HostUpdateVersionInfo, attemptID: UUID = UUID()) -> HostUpdateFailureReason? {
         if let unavailable = HostUpdatePolicy.unavailabilityReason(
             for: availability,
             entitlementMode: entitlementMode
@@ -246,6 +247,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
             return .signatureInvalid
         }
         startPreflightVerificationAndAuthorizedHandoff(
+            attemptID: attemptID,
             staged: staged,
             fileURL: fileURL,
             publicEDKeyBase64: publicEDKeyBase64,

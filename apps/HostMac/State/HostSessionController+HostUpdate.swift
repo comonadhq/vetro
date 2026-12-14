@@ -7,8 +7,8 @@ extension HostSessionController {
         remoteUpdate.driver.onRemoteEvent = { [weak self] event in
             self?.handleRemoteUpdateDriverEvent(event)
         }
-        remoteUpdate.driver.onBeforeRelaunch = { [weak self] target in
-            await self?.handleRemoteUpdateBeforeRelaunch(target) ?? false
+        remoteUpdate.driver.onBeforeRelaunch = { [weak self] attemptID, target in
+            await self?.handleRemoteUpdateBeforeRelaunch(attemptID: attemptID, target: target) ?? false
         }
         remoteUpdate.driver.onFinishRelaunchTeardown = { [weak self] target in
             await self?.handleRemoteUpdateFinishRelaunchTeardown(target)
@@ -186,7 +186,10 @@ extension HostSessionController {
             )
             return
         }
-        if let rejection = remoteUpdate.driver.startRemoteInstall(expected: expected) {
+        guard let attemptID = remoteUpdate.attemptID else {
+            return
+        }
+        if let rejection = remoteUpdate.driver.startRemoteInstall(expected: expected, attemptID: attemptID) {
             let auditTarget = remoteUpdate.stagedCandidate
             if rejection != .versionMismatch, rejection != .busy {
                 remoteUpdate.resetFlowState()
@@ -357,12 +360,14 @@ extension HostSessionController {
         }
     }
 
-    private func handleRemoteUpdateBeforeRelaunch(_ target: HostUpdateVersionInfo) async -> Bool {
+    private func handleRemoteUpdateBeforeRelaunch(
+        attemptID: UUID,
+        target: HostUpdateVersionInfo
+    ) async -> Bool {
         if let pendingTask = remoteUpdate.eventSendTask {
             await pendingTask.value
         }
-        guard let attemptID = remoteUpdate.attemptID,
-              let peer = remoteUpdate.activePeer,
+        guard let peer = remoteUpdate.activePeer,
               isSameInstallAttempt(attemptID: attemptID, peer: peer, target: target),
               await authorizeLiveAttempt(
                   attemptID: attemptID,

@@ -74,15 +74,21 @@ protocol HostRemoteUpdateDriving: AnyObject {
     var entitlementMode: EntitlementMode { get }
     var isBusyWithLocalUpdate: Bool { get }
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)? { get set }
-    var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)? { get set }
+    var onBeforeRelaunch: (@MainActor (UUID, HostUpdateVersionInfo) async -> Bool)? { get set }
     var onFinishRelaunchTeardown: (@MainActor (HostUpdateVersionInfo) async -> Void)? { get set }
     var onCommittedPreparationFailed: (@MainActor (HostUpdateFailureReason) async -> Void)? { get set }
     var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)? { get set }
 
     func startRemoteCheck() -> HostUpdateFailureReason?
-    func startRemoteInstall(expected: HostUpdateVersionInfo) -> HostUpdateFailureReason?
+    func startRemoteInstall(expected: HostUpdateVersionInfo, attemptID: UUID) -> HostUpdateFailureReason?
     @discardableResult
     func cancelRemoteUpdate() -> Bool
+}
+
+extension HostRemoteUpdateDriving {
+    func startRemoteInstall(expected: HostUpdateVersionInfo) -> HostUpdateFailureReason? {
+        startRemoteInstall(expected: expected, attemptID: UUID())
+    }
 }
 
 @MainActor
@@ -92,7 +98,7 @@ final class InertHostRemoteUpdateDriver: HostRemoteUpdateDriving {
     let entitlementMode: EntitlementMode
     var isBusyWithLocalUpdate = false
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
-    var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
+    var onBeforeRelaunch: (@MainActor (UUID, HostUpdateVersionInfo) async -> Bool)?
     var onFinishRelaunchTeardown: (@MainActor (HostUpdateVersionInfo) async -> Void)?
     var onCommittedPreparationFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
     var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
@@ -111,7 +117,7 @@ final class InertHostRemoteUpdateDriver: HostRemoteUpdateDriving {
         HostUpdatePolicy.unavailabilityReason(for: availability, entitlementMode: entitlementMode) ?? .unconfigured
     }
 
-    func startRemoteInstall(expected _: HostUpdateVersionInfo) -> HostUpdateFailureReason? {
+    func startRemoteInstall(expected _: HostUpdateVersionInfo, attemptID _: UUID) -> HostUpdateFailureReason? {
         HostUpdatePolicy.unavailabilityReason(for: availability, entitlementMode: entitlementMode) ?? .unconfigured
     }
 

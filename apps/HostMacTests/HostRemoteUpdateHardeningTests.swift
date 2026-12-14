@@ -3,6 +3,7 @@ import CryptoKit
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import Sparkle
 import Synchronization
 import Testing
 @testable import VetroHost
@@ -151,6 +152,113 @@ struct HostRemoteUpdateHardeningTests {
         let nextStatus = try await receiveUpdateStatus(on: client) { _ in true }
         #expect(nextStatus.state == .checking)
     }
+
+    @Test(
+        "Stale authorization resuming after cancel never clears a second install of the same build",
+        .timeLimit(.minutes(1))
+    )
+    func staleAuthorizationResumingAfterCancelPreservesSecondInstallOfSameBuild() async throws {
+        let updater = HardeningFakeUpdater()
+        let secondPreflightHold = AsyncGate()
+        let preflightCounter = Mutex(0)
+        let preflight = GatedPreflightVerifier {
+            let count = preflightCounter.withLock { value -> Int in
+                value += 1
+                return value
+            }
+            if count == 2 {
+                await secondPreflightHold.wait()
+            }
+        }
+        let sparkle = makeSparkleController(updater: updater, preflight: preflight)
+        let auditLog = InMemoryCareAuditLog()
+        let (host, client) = try await makeConnectedHost(driver: sparkle, auditLog: auditLog)
+        defer { Task { await client.close()
+            await host.stopHosting()
+        } }
+
+        let firstAuthEntered = AsyncGate()
+        let firstAuthRelease = AsyncGate()
+        let firstAuthCompleted = AsyncGate()
+        let authCallCounter = Mutex(0)
+        let originalBeforeRelaunch = sparkle.onBeforeRelaunch
+        sparkle.onBeforeRelaunch = { attemptID, target in
+            let callIndex = authCallCounter.withLock { value -> Int in
+                value += 1
+                return value
+            }
+            if callIndex == 1 {
+                await firstAuthEntered.open()
+                await firstAuthRelease.wait()
+                let result = await originalBeforeRelaunch?(attemptID, target) ?? false
+                await firstAuthCompleted.open()
+                return result
+            }
+            return await originalBeforeRelaunch?(attemptID, target) ?? false
+        }
+
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        try await startProbeAndInstall(client: client, sparkle: sparkle, target: target)
+        await firstAuthEntered.wait()
+
+        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.cancelHostUpdate.encode()))
+        _ = try await receiveUpdateStatus(on: client) { $0.state == .failed(.cancelled) }
+
+        try await startProbeAndInstall(client: client, sparkle: sparkle, target: target)
+        try await waitUntilMain { preflightCounter.withLock { $0 } == 2 }
+        let attempt2ID = try #require(host.remoteUpdate.attemptID)
+
+        await firstAuthRelease.open()
+        await firstAuthCompleted.wait()
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(host.remoteUpdate.attemptID == attempt2ID)
+        #expect(host.remoteUpdate.hasInstallRequest == true)
+        #expect(sparkle.remotePhase == .preflightVerifying(expected: target))
+
+        await secondPreflightHold.open()
+        try await waitUntilMain { updater.checkForUpdatesInBackgroundCalls == 1 }
+        #expect(host.remoteUpdate.isRelaunchCommitted == true)
+    }
+}
+
+@MainActor
+private final class HardeningFakeUpdater: SparkleUpdaterSessionDriving {
+    var canCheckForUpdates = true
+    var sessionInProgress = false
+    var allowsAutomaticUpdates = true
+    var automaticallyDownloadsUpdates = false
+    private(set) var checkForUpdatesInBackgroundCalls = 0
+    func checkForUpdates() {}
+    func checkForUpdateInformation() {}
+    func checkForUpdatesInBackground() {
+        sessionInProgress = true
+        checkForUpdatesInBackgroundCalls += 1
+    }
+}
+
+private struct HardeningAllowAuthChecker: HostUpdateInstallAuthorizationChecking {
+    func requiresAdminAuthorization(bundlePath _: String, installationType _: String) -> Bool { false }
+}
+
+private struct HardeningValidSignatureVerifier: HostUpdateSignatureVerifying {
+    func verifyStagedUpdate(_: HostUpdateStagedVerificationInput) -> HostUpdateSignatureVerificationResult {
+        .verified
+    }
+}
+
+private struct GatedPreflightVerifier: HostUpdateArchivePreflightVerifying {
+    let gate: @Sendable () async -> Void
+
+    func downloadAndVerify(
+        _: HostUpdatePreflightRequest,
+        onProgress: @escaping @Sendable (_ stage: HostUpdatePreflightStage, _ percent: UInt8) -> Void
+    ) async -> HostUpdatePreflightOutcome {
+        onProgress(.downloading, 50)
+        await gate()
+        onProgress(.extracting, 100)
+        return .verified(archiveSHA256: Data(repeating: 0x33, count: 32))
+    }
 }
 
 private actor AsyncGate {
@@ -249,5 +357,54 @@ private extension HostRemoteUpdateHardeningTests {
             }
         }
         throw NetworkAdapterError.requestTimedOut
+    }
+
+    func makeSparkleController(
+        updater: HardeningFakeUpdater,
+        preflight: any HostUpdateArchivePreflightVerifying
+    ) -> SparkleHostUpdateController {
+        let availability = HostUpdateAvailability.ready(
+            feedURL: URL(string: "https://vetro.comonad.co.uk/appcast.xml") ?? URL(fileURLWithPath: "/"),
+            publicEDKeyBase64: Data(repeating: 0xAA, count: 32).base64EncodedString()
+        )
+        return SparkleHostUpdateController(
+            currentVersion: HostReleaseVersion(marketingVersion: "1.0.0", buildNumber: "10000999"),
+            availability: availability,
+            defaultIncludesBeta: false,
+            entitlementMode: .storeKitManaged,
+            userDefaults: nil,
+            authChecker: HardeningAllowAuthChecker(),
+            signatureVerifier: HardeningValidSignatureVerifier(),
+            preflightVerifier: preflight,
+            updaterOverride: updater
+        )
+    }
+
+    func startProbeAndInstall(
+        client: ClientQuicTransport,
+        sparkle: SparkleHostUpdateController,
+        target: HostUpdateVersionInfo
+    ) async throws {
+        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.checkHostUpdate.encode()))
+        _ = try await receiveUpdateStatus(on: client) { $0.state == .checking }
+        let candidate = SparkleUpdateCandidate(
+            displayVersion: target.version,
+            buildVersion: target.build,
+            releaseNotesHTML: "<p>Notes</p>",
+            installationType: "application",
+            isInformationOnly: false,
+            edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString(),
+            fileURL: URL(string: "https://vetro.comonad.co.uk/releases/VetroHost-1.0.2.zip")
+        )
+        sparkle.handleProbedUpdateFound(candidate: candidate)
+        sparkle.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+        _ = try await receiveUpdateStatus(on: client) {
+            if case .available = $0.state { true } else { false }
+        }
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.installHostUpdate(expectedVersion: target.version, expectedBuild: target.build)
+                .encode()
+        ))
     }
 }

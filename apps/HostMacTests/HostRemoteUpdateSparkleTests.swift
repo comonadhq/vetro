@@ -171,7 +171,7 @@ struct HostRemoteUpdateSparkleTests {
         let controller = makeController(defaults: defaults, updater: fakeUpdater)
         var events: [HostRemoteUpdateEvent] = []
         controller.onRemoteEvent = { events.append($0) }
-        controller.onBeforeRelaunch = { _ in true }
+        controller.onBeforeRelaunch = { _, _ in true }
 
         #expect(controller.startRemoteCheck() == nil)
         #expect(fakeUpdater.checkForUpdateInformationCalls == 1)
@@ -269,7 +269,7 @@ extension HostRemoteUpdateSparkleTests {
 
         let deniedAuthUpdater = FakeSparkleUpdater()
         let deniedAuthController = makeController(defaults: nil, updater: deniedAuthUpdater)
-        deniedAuthController.onBeforeRelaunch = { _ in false }
+        deniedAuthController.onBeforeRelaunch = { _, _ in false }
         #expect(deniedAuthController.startRemoteCheck() == nil)
         deniedAuthController.handleProbedUpdateFound(candidate: signedCandidate)
         deniedAuthController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
@@ -286,7 +286,7 @@ extension HostRemoteUpdateSparkleTests {
         var badSigEvents: [HostRemoteUpdateEvent] = []
         badSigController.onRemoteEvent = { badSigEvents.append($0) }
         let commitCalled = Mutex(false)
-        badSigController.onBeforeRelaunch = { _ in
+        badSigController.onBeforeRelaunch = { _, _ in
             commitCalled.withLock { $0 = true }
             return true
         }
@@ -388,7 +388,7 @@ extension HostRemoteUpdateSparkleTests {
     func sparkleFailureAfterRelaunchHandoffResetsControllerState() async throws {
         let fakeUpdater = FakeSparkleUpdater()
         let controller = makeController(defaults: nil, updater: fakeUpdater)
-        controller.onBeforeRelaunch = { _ in true }
+        controller.onBeforeRelaunch = { _, _ in true }
         let reportedFailure = Mutex<HostUpdateFailureReason?>(nil)
         controller.onRelaunchHandoffFailed = { reason in
             reportedFailure.withLock { $0 = reason }
@@ -467,7 +467,7 @@ private extension HostRemoteUpdateSparkleTests {
             preflightVerifier: StubPreflightVerifier(outcome: preflightOutcome, holdGate: holdPreflight),
             updaterOverride: updater
         )
-        controller.onBeforeRelaunch = { _ in true }
+        controller.onBeforeRelaunch = { _, _ in true }
         controller.onFinishRelaunchTeardown = { _ in }
         return controller
     }
