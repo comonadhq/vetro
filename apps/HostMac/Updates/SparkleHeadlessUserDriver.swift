@@ -82,8 +82,9 @@ final class DualModeSparkleUserDriver: NSObject {
         let installType = stagedInstallationType ?? "application"
         if authChecker.requiresAdminAuthorization(bundlePath: bundlePath, installationType: installType) {
             pendingFoundReply = nil
+            didEmitTerminalRemoteEvent = true
+            resetRemoteCallbacks()
             reply(.dismiss)
-            finishRemoteSession()
             return .requiresAdminAuth
         }
         installApprovedCandidate = staged
@@ -116,7 +117,7 @@ final class DualModeSparkleUserDriver: NSObject {
             pendingReadyReply = nil
             readyReply(.skip)
         }
-        finishRemoteSession()
+        resetRemoteCallbacks()
         return true
     }
 
@@ -242,7 +243,6 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
         checkCancellation = nil
         if didCancelRemoteFlow {
             reply(.dismiss)
-            finishRemoteSession()
             return
         }
         guard !rawCandidate.isInformationOnly,
@@ -297,6 +297,9 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
         }
         checkCancellation = nil
         acknowledgement()
+        if didCancelRemoteFlow {
+            return
+        }
         if SparkleErrorClassifier.isUpToDateNoUpdateError(error as NSError) {
             emitTerminalRemoteEvent(.upToDate)
         } else {
@@ -312,6 +315,9 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
         checkCancellation = nil
         downloadCancellation = nil
         acknowledgement()
+        if didCancelRemoteFlow {
+            return
+        }
         let reason = SparkleErrorClassifier.failureReason(for: error as NSError)
         emitTerminalRemoteEvent(.failed(reason))
     }
@@ -319,6 +325,10 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
     func showDownloadInitiated(cancellation: @escaping () -> Void) {
         guard mode == .remote else {
             standardDriver.showDownloadInitiated(cancellation: cancellation)
+            return
+        }
+        if didCancelRemoteFlow {
+            cancellation()
             return
         }
         downloadCancellation = cancellation
@@ -333,12 +343,18 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
             standardDriver.showDownloadDidReceiveExpectedContentLength(expectedContentLength)
             return
         }
+        guard !didCancelRemoteFlow else {
+            return
+        }
         expectedDownloadBytes = expectedContentLength
     }
 
     func showDownloadDidReceiveData(ofLength length: UInt64) {
         guard mode == .remote else {
             standardDriver.showDownloadDidReceiveData(ofLength: length)
+            return
+        }
+        guard !didCancelRemoteFlow else {
             return
         }
         receivedDownloadBytes = receivedDownloadBytes.addingReportingOverflow(length).partialValue
@@ -362,6 +378,9 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
             return
         }
         downloadCancellation = nil
+        guard !didCancelRemoteFlow else {
+            return
+        }
         lastExtractPercent = 0
         onRemoteEvent?(.extracting(progressPercent: 0))
     }
@@ -369,6 +388,9 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
     func showExtractionReceivedProgress(_ progress: Double) {
         guard mode == .remote else {
             standardDriver.showExtractionReceivedProgress(progress)
+            return
+        }
+        guard !didCancelRemoteFlow else {
             return
         }
         let clamped = progress.isFinite ? max(0, min(1, progress)) : 0
@@ -390,7 +412,6 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
               installApprovedCandidate == candidate
         else {
             reply(.skip)
-            finishRemoteSession()
             return
         }
         let installType = stagedInstallationType ?? "application"

@@ -500,7 +500,43 @@ extension HostRemoteUpdateTests {
         )
         #expect(adminDriver.approveRemoteInstall(expected: target) == .requiresAdminAuth)
         #expect(adminFoundChoice == .dismiss)
+        #expect(adminDriver.mode == .remote)
+        adminDriver.handleUpdateCycleFinished(error: nil)
         #expect(adminDriver.mode == .local)
+    }
+
+    @Test("Cancel during extraction keeps remote mode and replies skip to late ready callback")
+    func cancelDuringExtractionKeepsRemoteModeAndSkipsReadyCallback() async throws {
+        struct StubAuthChecker: HostUpdateInstallAuthorizationChecking {
+            func requiresAdminAuthorization(bundlePath _: String, installationType _: String) -> Bool { false }
+        }
+        let driver = DualModeSparkleUserDriver(authChecker: StubAuthChecker())
+        driver.beginRemoteSession()
+        driver.handleRemoteUpdateFound(
+            candidate: SparkleUpdateCandidate(
+                displayVersion: "1.0.2",
+                buildVersion: "10001002",
+                releaseNotesHTML: nil,
+                installationType: "application",
+                isInformationOnly: false
+            ),
+            reply: { _ in }
+        )
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        #expect(driver.approveRemoteInstall(expected: target) == nil)
+        driver.showDownloadInitiated(cancellation: {})
+        driver.showDownloadDidStartExtractingUpdate()
+
+        #expect(driver.cancelRemoteSession() == true)
+        #expect(driver.mode == .remote)
+
+        var readyChoice: SPUUserUpdateChoice?
+        driver.showReady(toInstallAndRelaunch: { readyChoice = $0 })
+        #expect(readyChoice == .skip)
+        #expect(driver.mode == .remote)
+
+        driver.handleUpdateCycleFinished(error: nil)
+        #expect(driver.mode == .local)
     }
 
     private func makeConnectedUpdateController(
