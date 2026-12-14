@@ -203,15 +203,6 @@ final class HostUpdateAuthorityGate: Sendable {
         state.withLock { $0.sessionID == sessionID }
     }
 
-    func runIfArmed<T>(for sessionID: UUID, _ body: () -> T) -> T? {
-        state.withLock { current in
-            guard current.sessionID == sessionID else {
-                return nil
-            }
-            return body()
-        }
-    }
-
     func isAttemptAuthorized(
         sessionID: UUID,
         attemptID: UUID,

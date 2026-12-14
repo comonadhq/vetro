@@ -169,14 +169,19 @@ extension HostSessionController {
             return
         }
         guard let peer = await verifyHostUpdateAccess(
-            for: sessionID,
-            on: host,
-            auditAction: .hostUpdateInstall,
-            targetVersion: stagedVersion
-        ), await validateInstallPreconditions(expected: expected, peer: peer) else {
+                  for: sessionID,
+                  on: host,
+                  auditAction: .hostUpdateInstall,
+                  targetVersion: stagedVersion
+              ), await validateInstallPreconditions(expected: expected, peer: peer),
+              let attemptID = remoteUpdate.attemptID
+        else {
             return
         }
-        let outcome = await authorizeWithArbiter(for: peer)
+        let outcome = await authorizeAttemptWithArbiter(attemptID: attemptID, for: peer)
+        guard isSamePendingInstallAttempt(attemptID: attemptID, peer: peer, expected: expected) else {
+            return
+        }
         guard outcome == .accepted else {
             await handleArbiterDenial(
                 outcome: outcome,
@@ -184,9 +189,6 @@ extension HostSessionController {
                 targetVersion: remoteUpdate.stagedCandidate,
                 peer: peer
             )
-            return
-        }
-        guard let attemptID = remoteUpdate.attemptID else {
             return
         }
         if let rejection = remoteUpdate.driver.startRemoteInstall(expected: expected, attemptID: attemptID) {
@@ -249,6 +251,20 @@ extension HostSessionController {
             return false
         }
         return true
+    }
+
+    private func isSamePendingInstallAttempt(
+        attemptID: UUID,
+        peer: RemoteUpdateSessionPeer,
+        expected: HostUpdateVersionInfo
+    ) -> Bool {
+        remoteUpdate.attemptID == attemptID
+            && isHosting
+            && activeSessionID == peer.sessionID
+            && remoteUpdate.activePeer?.sessionID == peer.sessionID
+            && !remoteUpdate.hasInstallRequest
+            && !remoteUpdate.isRelaunchCommitted
+            && remoteUpdate.stagedCandidate == expected
     }
 
     private func handleCancelHostUpdate(sessionID: UUID, on host: HostSessionArbiter) async {
