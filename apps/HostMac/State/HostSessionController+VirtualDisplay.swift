@@ -13,6 +13,17 @@ enum VirtualDisplayRollbackTarget {
 struct ViewOnlyRollbackPlan {
     let invalidatedSurface: Bool
     let restoreTarget: VirtualDisplayRollbackTarget?
+    let rejection: SurfaceRejectionReason
+
+    init(
+        invalidatedSurface: Bool,
+        restoreTarget: VirtualDisplayRollbackTarget?,
+        rejection: SurfaceRejectionReason = .viewOnlyBlocked
+    ) {
+        self.invalidatedSurface = invalidatedSurface
+        self.restoreTarget = restoreTarget
+        self.rejection = rejection
+    }
 }
 
 enum VirtualDisplayMutationOutcome {
@@ -27,12 +38,34 @@ extension HostSessionController {
         case proceed(priorSurface: VirtualDisplayRollbackTarget?)
         case superseded
         case viewOnlyBlocked
+        case accessibilityLost
     }
 
     private enum VirtualMutationPostcheck {
         case current
         case superseded
         case viewOnlyBlocked
+    }
+
+    func allowVirtualDisplayRequest(
+        requestID: UUID,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        switch await evaluateInteractiveAccess(forSession: sessionID, requireWelcomeSent: false) {
+        case .sessionUnavailable:
+            return false
+        case .refusedViewOnly:
+            await rejectPreservingCurrentSurface(
+                requestID: requestID,
+                rejection: .viewOnlyBlocked,
+                sessionID: sessionID,
+                on: host
+            )
+            return false
+        case .allowed:
+            return true
+        }
     }
 
     func performSerializedVirtualDisplayMutation(
@@ -51,6 +84,12 @@ extension HostSessionController {
             return .superseded
         case .viewOnlyBlocked:
             return .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: false, restoreTarget: nil))
+        case .accessibilityLost:
+            await applyAccessibilityLoss(releaseHeldInputsOnLoss: true, notifyClient: true)
+            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+                return .superseded
+            }
+            return .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: false, restoreTarget: nil))
         case let .proceed(surface):
             priorSurface = surface
         }
@@ -68,6 +107,7 @@ extension HostSessionController {
     ) async -> VirtualMutationPrecheck {
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return .superseded }
         guard !isViewOnly, !isForcedViewOnly else { return .viewOnlyBlocked }
+        guard accessibilityChecker.isAccessibilityTrusted() else { return .accessibilityLost }
         let priorSurface: VirtualDisplayRollbackTarget? = switch surfaceState.activeOutcome?.surface {
         case let .display(info):
             .display(displayID: info.displayID, isVirtual: info.isVirtual, aspect: info.aspect)
@@ -104,33 +144,81 @@ extension HostSessionController {
         case .current:
             break
         }
+        let checker = accessibilityChecker
+        let isAuthorized: @Sendable () -> Bool = { checker.isAccessibilityTrusted() }
         guard let request else {
-            surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(ownerID: sessionID)
-            surfaceState.activeVirtualAspect = nil
-            surfaceState.activeVirtualRequest = nil
-            return isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) ? .disabled : .superseded
+            return await executeDisableVirtualDisplay(
+                sessionID: sessionID,
+                opEpoch: opEpoch,
+                rollbackTarget: rollbackTarget,
+                isAuthorized: isAuthorized
+            )
         }
-        let resolution = await virtualDisplayManager.configure(ownerID: sessionID, request: request)
+        let resolution = await virtualDisplayManager.configure(
+            ownerID: sessionID,
+            request: request,
+            isAuthorized: isAuthorized
+        )
+        let didMutate = if case .virtualDisplay = resolution { true } else { false }
         switch await checkVirtualDisplayMutationPolicy(opEpoch: opEpoch, sessionID: sessionID) {
         case .superseded:
-            await rollbackVirtualDisplayMutation(
-                sessionID: sessionID,
-                existingVirtualID: existingVirtualID,
-                previousRequest: previousRequest
-            )
+            if didMutate {
+                await rollbackVirtualDisplayMutation(
+                    sessionID: sessionID,
+                    existingVirtualID: existingVirtualID,
+                    previousRequest: previousRequest,
+                    attemptedRequest: request
+                )
+            }
             return .superseded
         case .viewOnlyBlocked:
-            await rollbackVirtualDisplayMutation(
-                sessionID: sessionID,
-                existingVirtualID: existingVirtualID,
-                previousRequest: previousRequest
-            )
+            if didMutate {
+                await rollbackVirtualDisplayMutation(
+                    sessionID: sessionID,
+                    existingVirtualID: existingVirtualID,
+                    previousRequest: previousRequest,
+                    attemptedRequest: request
+                )
+            }
             return .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: true, restoreTarget: rollbackTarget))
         case .current:
             if case .virtualDisplay = resolution {
                 surfaceState.activeVirtualRequest = request
             }
             return .configured(resolution: resolution, hadVirtualBefore: existingVirtualID != nil, request: request)
+        }
+    }
+
+    private func executeDisableVirtualDisplay(
+        sessionID: UUID,
+        opEpoch: UInt64,
+        rollbackTarget: VirtualDisplayRollbackTarget?,
+        isAuthorized: @escaping @Sendable () -> Bool
+    ) async -> VirtualDisplayMutationOutcome {
+        switch await virtualDisplayManager.releaseIfAuthorized(
+            ownerID: sessionID,
+            isAuthorized: isAuthorized
+        ) {
+        case .unauthorized:
+            _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
+            return isSurfaceOperationCurrent(opEpoch, sessionID: sessionID)
+                ? .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: true, restoreTarget: rollbackTarget))
+                : .superseded
+        case .timedOutUnstarted:
+            return isSurfaceOperationCurrent(opEpoch, sessionID: sessionID)
+                ? .viewOnlyBlocked(
+                    ViewOnlyRollbackPlan(
+                        invalidatedSurface: true,
+                        restoreTarget: rollbackTarget,
+                        rejection: .virtualDisplayUnavailable
+                    )
+                )
+                : .superseded
+        case let .released(receipt):
+            surfaceState.lastReleaseReceipt = receipt
+            surfaceState.activeVirtualAspect = nil
+            surfaceState.activeVirtualRequest = nil
+            return isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) ? .disabled : .superseded
         }
     }
 
@@ -144,14 +232,34 @@ extension HostSessionController {
         if isViewOnly || isForcedViewOnly {
             return .viewOnlyBlocked
         }
+        if !accessibilityChecker.isAccessibilityTrusted() {
+            await applyAccessibilityLoss(releaseHeldInputsOnLoss: true, notifyClient: true)
+            return isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) ? .viewOnlyBlocked : .superseded
+        }
         var check: VirtualMutationPostcheck = .superseded
+        var lostAccessibility = false
         await serializeOnInputPolicyQueue { [weak self] in
             guard let self else { return }
             guard self.isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
                 check = .superseded
                 return
             }
-            check = (self.isViewOnly || self.isForcedViewOnly) ? .viewOnlyBlocked : .current
+            if self.isViewOnly || self.isForcedViewOnly {
+                check = .viewOnlyBlocked
+                return
+            }
+            if !self.accessibilityChecker.isAccessibilityTrusted() {
+                lostAccessibility = true
+                check = .viewOnlyBlocked
+                return
+            }
+            check = .current
+        }
+        if lostAccessibility {
+            await applyAccessibilityLoss(releaseHeldInputsOnLoss: true, notifyClient: true)
+            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+                return .superseded
+            }
         }
         return check
     }
@@ -176,13 +284,14 @@ extension HostSessionController {
     private func rollbackVirtualDisplayMutation(
         sessionID: UUID,
         existingVirtualID: UInt32?,
-        previousRequest: VirtualDisplayRequest?
+        previousRequest: VirtualDisplayRequest?,
+        attemptedRequest: VirtualDisplayRequest
     ) async {
         if existingVirtualID == nil {
             surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(ownerID: sessionID)
             surfaceState.activeVirtualAspect = nil
             surfaceState.activeVirtualRequest = nil
-        } else if let previousRequest {
+        } else if let previousRequest, previousRequest != attemptedRequest {
             _ = await virtualDisplayManager.configure(ownerID: sessionID, request: previousRequest)
         }
     }
@@ -198,7 +307,7 @@ extension HostSessionController {
         guard plan.invalidatedSurface else {
             await rejectPreservingCurrentSurface(
                 requestID: requestID,
-                rejection: .viewOnlyBlocked,
+                rejection: plan.rejection,
                 sessionID: sessionID,
                 on: host
             )
@@ -209,7 +318,7 @@ extension HostSessionController {
                 requestID: requestID,
                 opEpoch: opEpoch,
                 reason: .noDisplays,
-                rejection: .viewOnlyBlocked,
+                rejection: plan.rejection,
                 sessionID: sessionID
             )
             await fallbackToAvailableDisplay(fallback, on: host)
@@ -223,7 +332,7 @@ extension HostSessionController {
                     requestID: requestID,
                     opEpoch: opEpoch,
                     sessionID: sessionID,
-                    rejection: .viewOnlyBlocked
+                    rejection: plan.rejection
                 ),
                 on: host
             )
@@ -244,12 +353,12 @@ extension HostSessionController {
                     requestID: requestID,
                     surfaceRevision: receipt.token.revision,
                     surface: receipt.surface,
-                    rejection: .viewOnlyBlocked
+                    rejection: plan.rejection
                 ) {
                     await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
                 }
             case let .failure(error):
-                let unavailable = unavailableOutcome(for: error, requestID: requestID, rejection: .viewOnlyBlocked)
+                let unavailable = unavailableOutcome(for: error, requestID: requestID, rejection: plan.rejection)
                 await publishSurfaceOutcome(unavailable, sessionID: sessionID, on: host)
             }
         }

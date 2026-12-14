@@ -52,88 +52,6 @@
         }
     }
 
-    public struct VirtualDisplayHandleInfo: Equatable, Sendable {
-        public let leaseID: UUID
-        public let displayID: UInt32
-
-        public init(leaseID: UUID, displayID: UInt32) {
-            self.leaseID = leaseID
-            self.displayID = displayID
-        }
-    }
-
-    public protocol VirtualDisplayDriver: Sendable {
-        func isAvailable() async -> Bool
-        func createDisplay(
-            name: String,
-            mode: RetinaDisplayMode,
-            serial: UInt32
-        ) async -> VirtualDisplayHandleInfo?
-        func applyMode(leaseID: UUID, mode: RetinaDisplayMode) async -> Bool
-        func releaseDisplay(leaseID: UUID) async
-        func isDisplayOnline(_ displayID: UInt32) async -> Bool
-    }
-
-    public actor CoreGraphicsVirtualDisplayDriver: VirtualDisplayDriver {
-        public static let vendorID: UInt32 = 0x5654
-        public static let productID: UInt32 = 0x0001
-
-        private let callbackQueue = DispatchQueue(label: "uk.co.comonad.vetro.virtual-display.spi")
-        private var handles: [UUID: VTVirtualDisplayHandle] = [:]
-
-        public init() {}
-
-        public func isAvailable() async -> Bool {
-            VTVirtualDisplaySPIAvailable()
-        }
-
-        public func createDisplay(
-            name: String,
-            mode: RetinaDisplayMode,
-            serial: UInt32
-        ) async -> VirtualDisplayHandleInfo? {
-            var error: NSError?
-            guard let handle = VTCreateVirtualDisplay(
-                name,
-                mode.pointWidth,
-                mode.pointHeight,
-                RetinaDisplayMode.maxPixelWidth,
-                RetinaDisplayMode.maxPixelHeight,
-                Self.vendorID,
-                Self.productID,
-                serial,
-                callbackQueue,
-                &error
-            ) else {
-                return nil
-            }
-            let leaseID = UUID()
-            handles[leaseID] = handle
-            return VirtualDisplayHandleInfo(leaseID: leaseID, displayID: handle.displayID)
-        }
-
-        public func applyMode(leaseID: UUID, mode: RetinaDisplayMode) async -> Bool {
-            guard let handle = handles[leaseID] else {
-                return false
-            }
-            var error: NSError?
-            return VTApplyVirtualDisplayMode(handle, mode.pointWidth, mode.pointHeight, &error)
-        }
-
-        public func releaseDisplay(leaseID: UUID) async {
-            guard let handle = handles.removeValue(forKey: leaseID) else {
-                return
-            }
-            VTReleaseVirtualDisplayHandle(handle)
-        }
-    }
-
-    public extension CoreGraphicsVirtualDisplayDriver {
-        nonisolated func isDisplayOnline(_ displayID: UInt32) async -> Bool {
-            VTIsDisplayOnline(displayID)
-        }
-    }
-
     public actor VetroDisplayManager: VirtualDisplayProviding {
         private struct ActiveLease {
             let leaseID: UUID
@@ -147,6 +65,7 @@
         private let serialStore: any VirtualDisplaySerialStoring
         private let removalTimeout: Duration
         private let pollInterval: Duration
+        private let now: @Sendable () -> ContinuousClock.Instant
         private var activeLease: ActiveLease?
         private var retiredOwners: Set<UUID> = []
         private var ownerReleaseGeneration: [UUID: UInt64] = [:]
@@ -157,12 +76,14 @@
             driver: any VirtualDisplayDriver = CoreGraphicsVirtualDisplayDriver(),
             serialStore: any VirtualDisplaySerialStoring = FileVirtualDisplaySerialStore(),
             removalTimeout: Duration = .milliseconds(750),
-            pollInterval: Duration = .milliseconds(25)
+            pollInterval: Duration = .milliseconds(25),
+            now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
         ) {
             self.driver = driver
             self.serialStore = serialStore
             self.removalTimeout = removalTimeout
             self.pollInterval = pollInterval
+            self.now = now
         }
 
         public var hasActiveLease: Bool {
@@ -189,7 +110,15 @@
         }
 
         public func configure(ownerID: UUID, request: VirtualDisplayRequest) async -> VirtualDisplayResolution {
-            guard !retiredOwners.contains(ownerID) else {
+            await configure(ownerID: ownerID, request: request, isAuthorized: { true })
+        }
+
+        public func configure(
+            ownerID: UUID,
+            request: VirtualDisplayRequest,
+            isAuthorized: @escaping @Sendable () -> Bool
+        ) async -> VirtualDisplayResolution {
+            guard !retiredOwners.contains(ownerID), isAuthorized() else {
                 return .physicalDisplayRequired(.ownerInvalidated)
             }
             let targetMode = RetinaDisplayMode.resolve(request)
@@ -197,9 +126,19 @@
                 guard existing.ownerID == ownerID else {
                     return .physicalDisplayRequired(.ownerConflict)
                 }
-                return await applyExistingLease(existing, targetMode: targetMode, aspect: request.aspect)
+                return await applyExistingLease(
+                    existing,
+                    targetMode: targetMode,
+                    aspect: request.aspect,
+                    isAuthorized: isAuthorized
+                )
             }
-            return await createLease(ownerID: ownerID, targetMode: targetMode, aspect: request.aspect)
+            return await createLease(
+                ownerID: ownerID,
+                targetMode: targetMode,
+                aspect: request.aspect,
+                isAuthorized: isAuthorized
+            )
         }
 
         public func release(ownerID: UUID) async -> DisplayReleaseReceipt {
@@ -257,9 +196,17 @@
         private func applyExistingLease(
             _ existing: ActiveLease,
             targetMode: RetinaDisplayMode,
-            aspect: DisplayAspect
+            aspect: DisplayAspect,
+            isAuthorized: @escaping @Sendable () -> Bool
         ) async -> VirtualDisplayResolution {
-            let applied = await driver.applyMode(leaseID: existing.leaseID, mode: targetMode)
+            guard isAuthorized() else {
+                return .unchanged(id: existing.displayID, mode: existing.mode, rejection: .ownerInvalidated)
+            }
+            let applied = await driver.applyMode(
+                leaseID: existing.leaseID,
+                mode: targetMode,
+                isAuthorized: isAuthorized
+            )
             guard !retiredOwners.contains(existing.ownerID),
                   var current = activeLease,
                   current.leaseID == existing.leaseID
@@ -267,7 +214,12 @@
                 return .physicalDisplayRequired(.ownerInvalidated)
             }
             guard applied else {
-                return .unchanged(id: current.displayID, mode: current.mode, rejection: .applyRejected)
+                let rejection: VirtualDisplayFallback = isAuthorized() ? .applyRejected : .ownerInvalidated
+                return .unchanged(id: current.displayID, mode: current.mode, rejection: rejection)
+            }
+            guard isAuthorized() else {
+                _ = await driver.applyMode(leaseID: current.leaseID, mode: existing.mode)
+                return .unchanged(id: current.displayID, mode: existing.mode, rejection: .ownerInvalidated)
             }
             current.mode = targetMode
             current.aspect = aspect
@@ -278,14 +230,19 @@
         private func createLease(
             ownerID: UUID,
             targetMode: RetinaDisplayMode,
-            aspect: DisplayAspect
+            aspect: DisplayAspect,
+            isAuthorized: @escaping @Sendable () -> Bool
         ) async -> VirtualDisplayResolution {
             let startGeneration = ownerReleaseGeneration[ownerID, default: 0]
+            guard isAuthorized() else {
+                return .physicalDisplayRequired(.ownerInvalidated)
+            }
             guard await driver.isAvailable() else {
                 return .physicalDisplayRequired(.unavailable)
             }
             guard !retiredOwners.contains(ownerID),
-                  ownerReleaseGeneration[ownerID, default: 0] == startGeneration
+                  ownerReleaseGeneration[ownerID, default: 0] == startGeneration,
+                  isAuthorized()
             else {
                 return .physicalDisplayRequired(.ownerInvalidated)
             }
@@ -302,13 +259,18 @@
             inFlightCreations[creationID] = ownerID
             defer { inFlightCreations.removeValue(forKey: creationID) }
 
-            guard let created = await driver.createDisplay(name: "Vetro Display", mode: targetMode, serial: serial)
-            else {
-                return .physicalDisplayRequired(.creationFailed)
+            guard let created = await driver.createDisplay(
+                name: "Vetro Display",
+                mode: targetMode,
+                serial: serial,
+                isAuthorized: isAuthorized
+            ) else {
+                return .physicalDisplayRequired(isAuthorized() ? .creationFailed : .ownerInvalidated)
             }
             guard !retiredOwners.contains(ownerID),
                   ownerReleaseGeneration[ownerID, default: 0] == startGeneration,
-                  activeLease == nil
+                  activeLease == nil,
+                  isAuthorized()
             else {
                 pendingRemovalDisplayIDs.insert(created.displayID)
                 await driver.releaseDisplay(leaseID: created.leaseID)
@@ -364,6 +326,153 @@
                 return inFlightCreations.values.contains(ownerID)
             }
             return !inFlightCreations.isEmpty
+        }
+    }
+
+    final class AuthorizedReleaseGate: Sendable {
+        private struct State {
+            var authorized = false
+            var expired = false
+            var timedOut = false
+        }
+
+        private let deadline: ContinuousClock.Instant
+        private let now: @Sendable () -> ContinuousClock.Instant
+        private let state = Mutex(State())
+
+        init(
+            deadline: ContinuousClock.Instant,
+            now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
+        ) {
+            self.deadline = deadline
+            self.now = now
+        }
+
+        var wasRejectedByDeadline: Bool {
+            state.withLock { $0.timedOut }
+        }
+
+        func evaluate(isAuthorized: @Sendable () -> Bool) -> Bool {
+            let canProceed: Bool = state.withLock { current in
+                guard !current.expired, now() < deadline else {
+                    current.timedOut = true
+                    return false
+                }
+                return true
+            }
+            guard canProceed else {
+                return false
+            }
+            let allowed = isAuthorized()
+            return state.withLock { current in
+                guard !current.expired, now() < deadline else {
+                    current.timedOut = true
+                    return false
+                }
+                guard allowed else {
+                    return false
+                }
+                current.authorized = true
+                return true
+            }
+        }
+
+        func evaluateOffActor(
+            isAuthorized: @escaping @Sendable () -> Bool
+        ) async -> Bool {
+            await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    continuation.resume(returning: self.evaluate(isAuthorized: isAuthorized))
+                }
+            }
+        }
+
+        func expireIfUnauthorized() -> Bool {
+            state.withLock { current -> Bool in
+                if !current.authorized {
+                    current.expired = true
+                }
+                return current.authorized
+            }
+        }
+    }
+
+    extension VetroDisplayManager {
+        public func releaseIfAuthorized(
+            ownerID: UUID,
+            isAuthorized: @escaping @Sendable () -> Bool
+        ) async -> AuthorizedDisplayReleaseResult {
+            let effectiveDeadline = now() + removalTimeout
+            if let rejection = await checkInitialReleaseAuthorization(
+                deadline: effectiveDeadline,
+                isAuthorized: isAuthorized
+            ) {
+                return rejection
+            }
+            if let existing = activeLease, existing.ownerID == ownerID {
+                let leaseID = existing.leaseID
+                let displayID = existing.displayID
+                let gate = AuthorizedReleaseGate(deadline: effectiveDeadline, now: now)
+                let driverAuth: @Sendable () -> Bool = {
+                    gate.evaluate(isAuthorized: isAuthorized)
+                }
+                let releaseTask = Task { [weak self, driver] () -> Bool in
+                    let released = await driver.releaseDisplay(leaseID: leaseID, isAuthorized: driverAuth)
+                    if released {
+                        await self?.completeAuthorizedRelease(
+                            ownerID: ownerID,
+                            leaseID: leaseID,
+                            displayID: displayID
+                        )
+                    }
+                    return released
+                }
+                guard let released = await TeardownDeadline.wait(for: releaseTask, until: effectiveDeadline) else {
+                    if gate.expireIfUnauthorized() {
+                        return .released(.pendingRemoval(pendingRemovalDisplayIDs.union([displayID])))
+                    }
+                    return .timedOutUnstarted
+                }
+                guard released else {
+                    return (gate.wasRejectedByDeadline || now() >= effectiveDeadline)
+                        ? .timedOutUnstarted
+                        : .unauthorized
+                }
+                completeAuthorizedRelease(ownerID: ownerID, leaseID: leaseID, displayID: displayID)
+            } else {
+                ownerReleaseGeneration[ownerID, default: 0] &+= 1
+            }
+            return await .released(awaitRemoval(waitForInFlightOwner: ownerID, effectiveDeadline: effectiveDeadline))
+        }
+
+        private func checkInitialReleaseAuthorization(
+            deadline: ContinuousClock.Instant,
+            isAuthorized: @escaping @Sendable () -> Bool
+        ) async -> AuthorizedDisplayReleaseResult? {
+            let gate = AuthorizedReleaseGate(deadline: deadline, now: now)
+            let authTask = Task {
+                await gate.evaluateOffActor(isAuthorized: isAuthorized)
+            }
+            guard let authorized = await TeardownDeadline.wait(for: authTask, until: deadline) else {
+                _ = gate.expireIfUnauthorized()
+                return .timedOutUnstarted
+            }
+            guard !gate.wasRejectedByDeadline, now() < deadline else {
+                return .timedOutUnstarted
+            }
+            guard authorized else {
+                return .unauthorized
+            }
+            return nil
+        }
+
+        private func completeAuthorizedRelease(ownerID: UUID, leaseID: UUID, displayID: UInt32) {
+            guard activeLease?.leaseID == leaseID else {
+                return
+            }
+            ownerReleaseGeneration[ownerID, default: 0] &+= 1
+            activeLease = nil
+            pendingRemovalDisplayIDs.insert(displayID)
         }
     }
 #endif

@@ -321,6 +321,9 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         activePeerName = hello.deviceName
+        guard await prepareAccessibilityForHello(sessionID: sessionID) else {
+            return
+        }
         let displays = await listAdvertisedDisplays(for: sessionID) ?? []
         guard isHosting, activeSessionID == sessionID else {
             return
@@ -331,50 +334,30 @@ extension HostSessionController {
             codec: hello.supportsHEVC ? .hevc : .h264,
             welcomeGate: welcomeGate
         )
-        var preparedInputEnabled: Bool?
+        guard await prepareAccessibilityForHello(sessionID: sessionID) else {
+            return
+        }
+        var syncResult = SessionInputSyncResult(inputEnabled: nil, revokedSessionID: nil, revokedGrant: nil)
         await serializeOnInputPolicyQueue { [weak self] in
             guard let self, self.isHosting else {
                 return
             }
-            preparedInputEnabled = await self.syncStableSessionInputState(for: sessionID, on: host)
+            syncResult = await self.syncStableSessionInputState(for: sessionID, on: host)
         }
-        guard preparedInputEnabled != nil, isHosting, activeSessionID == sessionID else {
-            return
-        }
-        let welcomeInputEnabled = advertisedInputPolicyEnabled
-        do {
-            let welcomePayload = try ControlMessage.welcome(
-                WelcomePayload(
-                    protocolVersion: ControlMessage.currentProtocolVersion,
-                    hostName: hostDisplayName,
-                    displays: displays,
-                    inputEnabled: welcomeInputEnabled,
-                    features: localProtocolFeatures
-                )
-            ).encode()
-            try await host.sendFrame(WireFrame(channel: .control, payload: welcomePayload), forSession: sessionID)
-            let surfacePayload = try ControlMessage.surfaceChanged(initialOutcome).encode()
-            try await host.sendFrame(WireFrame(channel: .control, payload: surfacePayload), forSession: sessionID)
-        } catch {
-            await handleWelcomeFailure(error, for: sessionID, on: host)
-            return
-        }
-        guard activeSessionID == sessionID else {
+        await finishInlineRevokedTransfer(from: syncResult, notifyClient: false)
+        guard syncResult.inputEnabled != nil, isHosting, activeSessionID == sessionID,
+              let welcomeInputEnabled = await sendAuthorizedWelcomeAndSurface(
+                  displays: displays,
+                  initialOutcome: initialOutcome,
+                  sessionID: sessionID,
+                  on: host
+              ), isHosting, activeSessionID == sessionID else {
             return
         }
         surfaceState.lastAdvertisedInputEnabled = welcomeInputEnabled
         activeSessionWelcomeSent = true
         acquireSessionHold(for: sessionID)
-        refreshFileWriteAuthorityGate()
-        refreshCareAuthorityGate()
-        if welcomeGate.markWelcomeSent() {
-            await captureCoordinator.requestKeyframe(ownerID: sessionID)
-        }
-        let currentAdvertisedInputEnabled = advertisedInputPolicyEnabled
-        if currentAdvertisedInputEnabled != welcomeInputEnabled {
-            surfaceState.lastAdvertisedInputEnabled = currentAdvertisedInputEnabled
-            await sendControl(.setInputEnabled(currentAdvertisedInputEnabled), sessionID: sessionID, on: host)
-        }
+        await finalizeHelloAuthorityAndInputPolicy(sessionID: sessionID, welcomeGate: welcomeGate, on: host)
     }
 
     private func activateIncomingSessionState(
@@ -398,7 +381,7 @@ extension HostSessionController {
         return (previousSessionID, previousGrant)
     }
 
-    private func handleWelcomeFailure(_ error: Error, for sessionID: UUID, on host: HostSessionArbiter) async {
+    func handleWelcomeFailure(_ error: Error, for sessionID: UUID, on host: HostSessionArbiter) async {
         guard activeSessionID == sessionID else {
             return
         }

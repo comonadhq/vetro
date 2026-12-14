@@ -12,39 +12,6 @@ import Synchronization
 import TransportCore
 import VirtualDisplayRuntime
 
-final class WelcomeFrameGate: Sendable {
-    private struct GateState {
-        var welcomeSent = false
-        var waitingForKeyframe = true
-        var droppedBeforeWelcome = false
-    }
-
-    private let state = Mutex<GateState>(GateState())
-
-    func shouldForwardPacket(isKeyframe: Bool) -> Bool {
-        state.withLock { current in
-            guard current.welcomeSent else {
-                current.droppedBeforeWelcome = true
-                return false
-            }
-            if current.waitingForKeyframe {
-                guard isKeyframe else {
-                    return false
-                }
-                current.waitingForKeyframe = false
-            }
-            return true
-        }
-    }
-
-    func markWelcomeSent() -> Bool {
-        state.withLock { current in
-            current.welcomeSent = true
-            return current.droppedBeforeWelcome
-        }
-    }
-}
-
 struct ManualOfferEndpoint: Equatable, Identifiable, Sendable {
     var id: String {
         value
@@ -126,6 +93,7 @@ final class HostSessionController {
     let peerStore: any PeerStore
     let revokeMarkStore: any RevokeMarkStore
     let accessibilityChecker: any AccessibilityPermissionChecking
+    let accessibilityObserver: any AccessibilityPermissionObserving
     let screenRecordingChecker: any ScreenRecordingPermissionChecking
     let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds?
     let displayVendorNumber: @Sendable (UInt32) -> UInt32
@@ -200,8 +168,19 @@ final class HostSessionController {
     var activeTransportKind: PeerTransportKind = .localNetwork
     var isSharingBadgeVisible = false
     var isCaptureActive = false
-    var isViewOnly = false
-    var isForcedViewOnly = false
+    @ObservationIgnored let interactivePolicyAllowedMirror = InteractivePolicyMirror()
+    var isViewOnly = false {
+        didSet {
+            interactivePolicyAllowedMirror.setAllowed(!isViewOnly && !isForcedViewOnly)
+        }
+    }
+
+    var isForcedViewOnly = false {
+        didSet {
+            interactivePolicyAllowedMirror.setAllowed(!isViewOnly && !isForcedViewOnly)
+        }
+    }
+
     var accessibilityPermission: HostPermissionStatus = .unchecked
     var screenRecordingPermission: HostPermissionStatus = .unchecked
     var gestureShortcutCheckResult: HostGestureShortcutCheckResult = .unchecked
@@ -237,6 +216,7 @@ final class HostSessionController {
         inputInjector: any HIDEventInjector = CGEventInjector(),
         enableNativeMagnifyEvents: Bool = false,
         accessibilityChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
+        accessibilityObserver: (any AccessibilityPermissionObserving)? = nil,
         screenRecordingChecker: any ScreenRecordingPermissionChecking = SystemScreenRecordingPermissionChecker(),
         displayBoundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds? = { DisplayBounds.resolveForDisplay($0) },
         displayVendorNumber: @escaping @Sendable (UInt32) -> UInt32 = { CGDisplayVendorNumber($0) },
@@ -267,6 +247,7 @@ final class HostSessionController {
         self.revokeMarkStore = revokeMarkStore
             ?? (peerStore is KeychainPeerStore ? HostRevokeMarks() : InMemoryRevokeMarkStore())
         self.accessibilityChecker = accessibilityChecker
+        self.accessibilityObserver = accessibilityObserver ?? SystemAccessibilityPermissionObserver()
         self.screenRecordingChecker = screenRecordingChecker
         self.displayBoundsResolver = displayBoundsResolver
         self.displayVendorNumber = displayVendorNumber
@@ -359,7 +340,7 @@ final class HostSessionController {
         }
         listeningPort = boundPort
         isHosting = true
-        installDisplayReconfigurationObserver()
+        guard await startHostingObservers(expectedEpoch: startedEpoch) else { return }
         let latestPeers = await (try? peerStore.loadPeers()) ?? []
         guard hostingEpoch == startedEpoch else { return }
         pairedPeers = latestPeers

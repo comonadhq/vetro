@@ -25,6 +25,12 @@ final class DualWebSocketControlChannel: HostSessionWireChannel {
         )
     }
 
+    func sendSelectedEncryptedFrame(
+        _ performSelectionAndSubmit: @escaping SelectedCiphertextSubmit
+    ) async throws(NetworkAdapterError) {
+        try await stream.sendBinaryMessageSelected(performSelectionAndSubmit)
+    }
+
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
         try await stream.readBinaryMessage()
     }

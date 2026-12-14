@@ -57,6 +57,15 @@ extension HostSessionController {
         }
     }
 
+    func careAuthorityRefusalAfterLiveCheck(
+        for sessionID: UUID,
+        grant: CareConfirmGrant? = nil,
+        expectedEpoch: UInt64? = nil
+    ) async -> CareActionStatus? {
+        _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
+        return careAuthorityRefusalStatus(for: sessionID, grant: grant, expectedEpoch: expectedEpoch)
+    }
+
     func careAuthorityRefusalStatus(
         for sessionID: UUID,
         grant: CareConfirmGrant? = nil,
@@ -93,11 +102,19 @@ extension HostSessionController {
             )
             return false
         }
-        guard let phase = await peer.host.resolvedSessionPhase(for: peer.sessionID),
-              isHosting,
-              activeSessionID == peer.sessionID,
-              activeSessionWelcomeSent
-        else {
+        if let status = await careRefusalStatus(
+            for: evaluateInteractiveAccess(forSession: peer.sessionID, requireWelcomeSent: true)
+        ) {
+            await refuseAndAuditCareAction(
+                action: action,
+                status: status,
+                requestID: requestID,
+                previewID: previewID,
+                peer: peer
+            )
+            return false
+        }
+        guard let phase = await peer.host.resolvedSessionPhase(for: peer.sessionID) else {
             await refuseAndAuditCareAction(
                 action: action,
                 status: .refusedNotReady,
@@ -107,7 +124,19 @@ extension HostSessionController {
             )
             return false
         }
-        guard !isViewOnly, !isForcedViewOnly, case .active(_, inputEnabled: true, _) = phase else {
+        if let status = await careRefusalStatus(
+            for: evaluateInteractiveAccess(forSession: peer.sessionID, requireWelcomeSent: true)
+        ) {
+            await refuseAndAuditCareAction(
+                action: action,
+                status: status,
+                requestID: requestID,
+                previewID: previewID,
+                peer: peer
+            )
+            return false
+        }
+        guard case .active(_, inputEnabled: true, _) = phase else {
             await refuseAndAuditCareAction(
                 action: action,
                 status: .refusedViewOnly,
@@ -119,6 +148,17 @@ extension HostSessionController {
         }
         care.authorityGate.arm(sessionID: peer.sessionID)
         return true
+    }
+
+    private func careRefusalStatus(for decision: InteractiveAccessDecision) -> CareActionStatus? {
+        switch decision {
+        case .allowed:
+            nil
+        case .refusedViewOnly:
+            .refusedViewOnly
+        case .sessionUnavailable:
+            .refusedNotReady
+        }
     }
 
     func handleConfirmCarePreview(
