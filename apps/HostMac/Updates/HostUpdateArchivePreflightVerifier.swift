@@ -96,8 +96,9 @@ struct SystemHostUpdateArchivePreflightVerifier: HostUpdateArchivePreflightVerif
         }
         onProgress(.extracting, 100)
 
-        guard let appBundleURL = findSingleMatchingAppBundle(
+        guard let appBundleURL = SystemHostUpdateSignatureVerifier.resolveUniqueSparkleAppBundle(
             in: extractDir,
+            hostBundleURL: request.hostBundleURL,
             bundleIdentifier: request.hostBundleIdentifier,
             expectedVersion: request.expectedVersion
         ), codeSignatureChecker(appBundleURL, request.hostBundleURL, request.hostBundleIdentifier) else {
@@ -197,36 +198,6 @@ struct SystemHostUpdateArchivePreflightVerifier: HostUpdateArchivePreflightVerif
                 }
             }
         }
-    }
-
-    private func findSingleMatchingAppBundle(
-        in directory: URL,
-        bundleIdentifier: String,
-        expectedVersion: HostUpdateVersionInfo
-    ) -> URL? {
-        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey]
-        guard let children = try? FileManager.default.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: keys,
-            options: [.skipsHiddenFiles]
-        ) else {
-            return nil
-        }
-        let matched = children.filter { child in
-            guard child.pathExtension.lowercased() == "app",
-                  let values = try? child.resourceValues(forKeys: Set(keys)),
-                  values.isDirectory == true,
-                  values.isSymbolicLink != true
-            else {
-                return false
-            }
-            return SystemHostUpdateSignatureVerifier.bundleMatchesExpected(
-                child,
-                bundleIdentifier: bundleIdentifier,
-                expectedVersion: expectedVersion
-            )
-        }
-        return matched.count == 1 ? matched.first : nil
     }
 }
 

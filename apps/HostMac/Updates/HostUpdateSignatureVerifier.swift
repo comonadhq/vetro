@@ -121,6 +121,7 @@ struct SystemHostUpdateSignatureVerifier: HostUpdateSignatureVerifying {
             bundleIdentifier: input.hostBundleIdentifier
         ), let staged = Self.findStagedArtifacts(
             in: root,
+            hostBundleURL: input.hostBundleURL,
             bundleIdentifier: input.hostBundleIdentifier,
             expectedVersion: input.expectedVersion,
             minimumModifiedAt: input.minimumModifiedAt
@@ -240,6 +241,7 @@ extension SystemHostUpdateSignatureVerifier {
 
     private static func findStagedArtifacts(
         in installationRoot: URL,
+        hostBundleURL: URL,
         bundleIdentifier: String,
         expectedVersion: HostUpdateVersionInfo,
         minimumModifiedAt: Date
@@ -269,6 +271,7 @@ extension SystemHostUpdateSignatureVerifier {
         for (stageDir, _) in sortedStages {
             if let artifacts = matchArtifacts(
                 inStageDirectory: stageDir,
+                hostBundleURL: hostBundleURL,
                 bundleIdentifier: bundleIdentifier,
                 expectedVersion: expectedVersion
             ) {
@@ -280,6 +283,7 @@ extension SystemHostUpdateSignatureVerifier {
 
     private static func matchArtifacts(
         inStageDirectory stageDir: URL,
+        hostBundleURL: URL,
         bundleIdentifier: String,
         expectedVersion: HostUpdateVersionInfo
     ) -> StagedArtifacts? {
@@ -306,34 +310,102 @@ extension SystemHostUpdateSignatureVerifier {
                 subdirectories.append(entry)
             }
         }
-        guard regularFiles.count == 1, let archiveURL = regularFiles.first else {
-            return nil
-        }
-        var matchedApps: [URL] = []
-        for subdir in subdirectories {
-            guard let children = try? fileManager.contentsOfDirectory(
-                at: subdir,
-                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-                options: [.skipsHiddenFiles]
-            ) else {
-                continue
-            }
-            for child in children where child.pathExtension.lowercased() == "app" {
-                guard let childValues = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-                      childValues.isDirectory == true,
-                      childValues.isSymbolicLink != true
-                else {
-                    continue
-                }
-                if bundleMatchesExpected(child, bundleIdentifier: bundleIdentifier, expectedVersion: expectedVersion) {
-                    matchedApps.append(child)
-                }
-            }
-        }
-        guard matchedApps.count == 1, let appBundleURL = matchedApps.first else {
+        guard regularFiles.count == 1,
+              let archiveURL = regularFiles.first,
+              subdirectories.count == 1,
+              let extractDir = subdirectories.first,
+              let appBundleURL = resolveUniqueSparkleAppBundle(
+                  in: extractDir,
+                  hostBundleURL: hostBundleURL,
+                  bundleIdentifier: bundleIdentifier,
+                  expectedVersion: expectedVersion
+              )
+        else {
             return nil
         }
         return StagedArtifacts(archiveURL: archiveURL, appBundleURL: appBundleURL)
+    }
+
+    static func resolveUniqueSparkleAppBundle(
+        in directory: URL,
+        hostBundleURL: URL,
+        bundleIdentifier: String,
+        expectedVersion: HostUpdateVersionInfo
+    ) -> URL? {
+        let matchNames = sparkleBundleMatchNames(for: hostBundleURL)
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .isAliasFileKey]
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory,
+            includingPropertiesForKeys: keys,
+            options: [.skipsHiddenFiles]
+        ) else {
+            return nil
+        }
+        var candidates: [(url: URL, isDirectory: Bool)] = []
+        for case let entryURL as URL in enumerator {
+            guard let values = try? entryURL.resourceValues(forKeys: Set(keys)) else {
+                continue
+            }
+            let isDir = values.isDirectory == true
+            if values.isSymbolicLink == true || values.isAliasFile == true {
+                if isDir {
+                    enumerator.skipDescendants()
+                }
+                continue
+            }
+            let ext = entryURL.pathExtension.lowercased()
+            let matchesName = matchNames.contains(entryURL.lastPathComponent)
+            let isPackage = ext == "pkg" || ext == "mpkg"
+            let isApp = ext == "app"
+            let matchesID = isDir && readBundleIdentifier(at: entryURL) == bundleIdentifier
+            if matchesName || isPackage || isApp || matchesID {
+                candidates.append((entryURL, isDir))
+                if isDir, isApp || matchesID || matchesName {
+                    enumerator.skipDescendants()
+                }
+            }
+        }
+        guard candidates.count == 1,
+              let single = candidates.first,
+              single.isDirectory,
+              single.url.pathExtension.lowercased() == "app",
+              bundleMatchesExpected(single.url, bundleIdentifier: bundleIdentifier, expectedVersion: expectedVersion)
+        else {
+            return nil
+        }
+        return single.url
+    }
+
+    private static func sparkleBundleMatchNames(for hostBundleURL: URL) -> Set<String> {
+        var names: Set<String> = []
+        if !hostBundleURL.lastPathComponent.isEmpty {
+            names.insert(hostBundleURL.lastPathComponent)
+        }
+        let ext = hostBundleURL.pathExtension
+        let infoURL = hostBundleURL
+            .appendingPathComponent("Contents", isDirectory: true)
+            .appendingPathComponent("Info.plist", isDirectory: false)
+        if let data = try? Data(contentsOf: infoURL),
+           let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+            for key in ["CFBundleDisplayName", "CFBundleName"] {
+                if let value = plist[key] as? String, !value.isEmpty {
+                    names.insert(ext.isEmpty ? value : "\(value).\(ext)")
+                }
+            }
+        }
+        return names
+    }
+
+    private static func readBundleIdentifier(at bundleURL: URL) -> String? {
+        let infoURL = bundleURL
+            .appendingPathComponent("Contents", isDirectory: true)
+            .appendingPathComponent("Info.plist", isDirectory: false)
+        guard let data = try? Data(contentsOf: infoURL),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        else {
+            return nil
+        }
+        return plist["CFBundleIdentifier"] as? String
     }
 
     static func bundleMatchesExpected(

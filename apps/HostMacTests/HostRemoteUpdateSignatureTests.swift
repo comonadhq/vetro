@@ -187,7 +187,104 @@ struct HostRemoteUpdateSignatureTests {
         #expect(await passing.downloadAndVerify(badSigRequest, onProgress: { _, _ in }) == .signatureInvalid)
     }
 
-    private struct StagedSignatureFixture {
+    @Test("Preflight and staged verifiers reject archives with ambiguous Sparkle bundle selection")
+    func verifiersRejectAmbiguousSparkleBundleSelection() async throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vetro-s2-ambig-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        let hostBundleURL = tempRoot.appendingPathComponent("VetroHost.app", isDirectory: true)
+        try writeAppBundle(at: hostBundleURL, id: "uk.co.comonad.vetro.host", version: "1.0.0", build: "10000999")
+
+        let shadowedZip = try buildAmbiguousZip(
+            in: tempRoot.appendingPathComponent("case-shadow", isDirectory: true),
+            entries: [
+                BundleSpec(
+                    relativePath: "OtherName.app",
+                    id: "uk.co.comonad.vetro.host",
+                    version: "1.0.2",
+                    build: "10001002"
+                ),
+                BundleSpec(relativePath: "VetroHost.app", id: "com.evil.shadow", version: "9.9.9", build: "999")
+            ]
+        )
+        #expect(
+            try await runPreflight(zipURL: shadowedZip, hostBundleURL: hostBundleURL, target: target)
+                == .signatureInvalid
+        )
+
+        let nestedZip = try buildAmbiguousZip(
+            in: tempRoot.appendingPathComponent("case-nested", isDirectory: true),
+            entries: [
+                BundleSpec(
+                    relativePath: "VetroHost.app",
+                    id: "uk.co.comonad.vetro.host",
+                    version: "1.0.2",
+                    build: "10001002"
+                ),
+                BundleSpec(
+                    relativePath: "nested/VetroHost.app",
+                    id: "com.evil.nested",
+                    version: "1.0.2",
+                    build: "10001002"
+                )
+            ]
+        )
+        #expect(
+            try await runPreflight(zipURL: nestedZip, hostBundleURL: hostBundleURL, target: target)
+                == .signatureInvalid
+        )
+    }
+
+    @Test("Staged verifier rejects extraction folders that also contain a package or extra app")
+    func stagedVerifierRejectsAmbiguousExtractionDirectory() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vetro-s2-stage-ambig-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        let hostBundleURL = tempRoot.appendingPathComponent("VetroHost.app", isDirectory: true)
+        try writeAppBundle(at: hostBundleURL, id: "uk.co.comonad.vetro.host", version: "1.0.0", build: "10000999")
+
+        let pkgStage = tempRoot.appendingPathComponent("stage-pkg/STAGE1", isDirectory: true)
+        let pkgExtract = pkgStage.appendingPathComponent("EXTR1", isDirectory: true)
+        try writeAppBundle(
+            at: pkgExtract.appendingPathComponent("VetroHost.app", isDirectory: true),
+            id: "uk.co.comonad.vetro.host",
+            version: "1.0.2",
+            build: "10001002"
+        )
+        try Data("pkg-bytes".utf8).write(to: pkgExtract.appendingPathComponent("VetroHost.pkg"))
+        let archiveBytes = Data("signed-archive".utf8)
+        try archiveBytes.write(to: pkgStage.appendingPathComponent("release.zip"))
+        let key = Curve25519.Signing.PrivateKey()
+        let verifier = SystemHostUpdateSignatureVerifier(
+            installationRootOverride: tempRoot.appendingPathComponent("stage-pkg", isDirectory: true),
+            codeSignatureChecker: { _, _, _ in true }
+        )
+        let stagedResult = try verifier.verifyStagedUpdate(HostUpdateStagedVerificationInput(
+            expectedVersion: target,
+            expectedEdPublicKeyBase64: key.publicKey.rawRepresentation.base64EncodedString(),
+            expectedEdSignatureBase64: key.signature(for: archiveBytes).base64EncodedString(),
+            expectedArchiveSHA256: Data(SHA256.hash(data: archiveBytes)),
+            hostBundleURL: hostBundleURL,
+            hostBundleIdentifier: "uk.co.comonad.vetro.host",
+            minimumModifiedAt: Date().addingTimeInterval(-10)
+        ))
+        #expect(stagedResult == .missingStagedArtifact)
+    }
+}
+
+private extension HostRemoteUpdateSignatureTests {
+    struct BundleSpec {
+        let relativePath: String
+        let id: String
+        let version: String
+        let build: String
+    }
+
+    struct StagedSignatureFixture {
         let tempRoot: URL
         let persistentRoot: URL
         let persistentTokenDir: URL
@@ -200,7 +297,7 @@ struct HostRemoteUpdateSignatureTests {
         let baseInput: HostUpdateStagedVerificationInput
     }
 
-    private func makeStagedSignatureFixture() throws -> StagedSignatureFixture {
+    func makeStagedSignatureFixture() throws -> StagedSignatureFixture {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("vetro-s2-sig-\(UUID().uuidString)", isDirectory: true)
         let stageDir = tempRoot.appendingPathComponent("STAGE0001", isDirectory: true)
@@ -250,7 +347,7 @@ struct HostRemoteUpdateSignatureTests {
         )
     }
 
-    private func buildUnsignedHostZip(in tempRoot: URL) throws -> URL {
+    func buildUnsignedHostZip(in tempRoot: URL) throws -> URL {
         let appContents = tempRoot.appendingPathComponent("src/VetroHost.app/Contents", isDirectory: true)
         try FileManager.default.createDirectory(at: appContents, withIntermediateDirectories: true)
         let plist: [String: Any] = [
@@ -273,5 +370,63 @@ struct HostRemoteUpdateSignatureTests {
         ditto.waitUntilExit()
         #expect(ditto.terminationStatus == 0)
         return zipURL
+    }
+
+    func writeAppBundle(at url: URL, id: String, version: String, build: String) throws {
+        let contents = url.appendingPathComponent("Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        let plist: [String: Any] = [
+            "CFBundleIdentifier": id,
+            "CFBundleName": "VetroHost",
+            "CFBundleShortVersionString": version,
+            "CFBundleVersion": build
+        ]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: contents.appendingPathComponent("Info.plist"))
+    }
+
+    func buildAmbiguousZip(in root: URL, entries: [BundleSpec]) throws -> URL {
+        let srcDir = root.appendingPathComponent("src", isDirectory: true)
+        try FileManager.default.createDirectory(at: srcDir, withIntermediateDirectories: true)
+        for entry in entries {
+            try writeAppBundle(
+                at: srcDir.appendingPathComponent(entry.relativePath, isDirectory: true),
+                id: entry.id,
+                version: entry.version,
+                build: entry.build
+            )
+        }
+        let zipURL = root.appendingPathComponent("VetroHost-1.0.2.zip")
+        let ditto = Process()
+        ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        ditto.arguments = ["-c", "-k", srcDir.path, zipURL.path]
+        try ditto.run()
+        ditto.waitUntilExit()
+        #expect(ditto.terminationStatus == 0)
+        return zipURL
+    }
+
+    func runPreflight(
+        zipURL: URL,
+        hostBundleURL: URL,
+        target: HostUpdateVersionInfo
+    ) async throws -> HostUpdatePreflightOutcome {
+        let zipBytes = try Data(contentsOf: zipURL)
+        let key = Curve25519.Signing.PrivateKey()
+        let request = try HostUpdatePreflightRequest(
+            expectedVersion: target,
+            fileURL: #require(URL(string: "https://vetro.comonad.co.uk/releases/VetroHost-1.0.2.zip")),
+            expectedEdPublicKeyBase64: key.publicKey.rawRepresentation.base64EncodedString(),
+            expectedEdSignatureBase64: key.signature(for: zipBytes).base64EncodedString(),
+            hostBundleURL: hostBundleURL,
+            hostBundleIdentifier: "uk.co.comonad.vetro.host"
+        )
+        let verifier = SystemHostUpdateArchivePreflightVerifier(
+            archiveDownloader: { _, destination in
+                (try? FileManager.default.copyItem(at: zipURL, to: destination)) != nil
+            },
+            codeSignatureChecker: { _, _, _ in true }
+        )
+        return await verifier.downloadAndVerify(request, onProgress: { _, _ in })
     }
 }
