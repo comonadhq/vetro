@@ -35,7 +35,8 @@
     "docs/reference/workspace-ux-menu-trackpad-contract.md",
     "docs/reference/b06-s1-security-audit.md",
     "docs/reference/b16-s2-voiceover-localization-contract.md",
-    "docs/reference/b06-s3-host-notices-contract.md"
+    "docs/reference/b06-s3-host-notices-contract.md",
+    "docs/reference/b06-s3-legal-links-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -185,7 +186,9 @@
     "apps/HostMacTests/HostLiveAccessibilityRaceTests.swift",
     "apps/HostMacTests/HostLiveAccessibilityEdgeTests.swift",
     "Tests/VirtualDisplayRuntimeTests/VetroDisplayManagerAuthorizationTests.swift",
-    "apps/HostMacTests/HostThirdPartyNoticesTests.swift"
+    "apps/HostMacTests/HostThirdPartyNoticesTests.swift",
+    "apps/ClientAppleTests/ClientLegalLinksTests.swift",
+    "apps/ClientAppleUITests/LegalLinksUITests.swift"
   ],
   "links": [
     {
@@ -1221,6 +1224,21 @@
       "criterion": "HOST-NOTICES-DMG-1",
       "controls": [
         "host-dmg-notices"
+      ]
+    },
+    {
+      "criterion": "CLIENT-LEGAL-LINKS-1",
+      "controls": [
+        "client-upgrade-legal-links",
+        "client-settings-privacy-link",
+        "client-legal-links-laws",
+        "client-legal-links-ui"
+      ]
+    },
+    {
+      "criterion": "SITE-PRIVACY-POLICY-1",
+      "controls": [
+        "site-privacy-policy"
       ]
     }
   ],

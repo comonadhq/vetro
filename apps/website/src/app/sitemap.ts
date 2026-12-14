@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { guidePath, guideUpdated, guides } from "@/lib/guides";
+import { privacyPolicy } from "@/lib/privacy-policy";
 import { site } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -13,6 +14,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       url: `${site.url}/guides`,
       lastModified: homeUpdated,
+    },
+    {
+      url: `${site.url}${privacyPolicy.path}`,
+      lastModified: new Date(privacyPolicy.updated),
     },
     ...guides.map((guide) => ({
       url: `${site.url}${guidePath(guide.slug)}`,

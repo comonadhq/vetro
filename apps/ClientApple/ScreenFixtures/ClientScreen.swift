@@ -55,9 +55,14 @@
         let screen: ClientScreen
 
         @Environment(\.colorScheme) private var colorScheme
+        @State private var lastOpenedURL = ""
+
+        private var capturesOpenedURLs: Bool {
+            ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-capture-urls")
+        }
 
         var body: some View {
-            fixture
+            galleryContent
                 .overlay(alignment: .topLeading) {
                     Color.clear
                         .frame(width: 1, height: 1)
@@ -65,6 +70,31 @@
                         .accessibilityIdentifier("vetro.screen.\(screen.rawValue)")
                         .accessibilityValue(colorScheme == .dark ? "dark" : "light")
                 }
+                .overlay(alignment: .topTrailing) {
+                    if capturesOpenedURLs {
+                        Color.clear
+                            .frame(width: 1, height: 1)
+                            .accessibilityElement()
+                            .accessibilityIdentifier("vetro.uiTest.lastOpenedURL")
+                            .accessibilityLabel("Last Opened URL")
+                            .accessibilityValue(lastOpenedURL)
+                    }
+                }
+        }
+
+        @ViewBuilder private var galleryContent: some View {
+            if capturesOpenedURLs {
+                fixture
+                    .environment(
+                        \.openURL,
+                        OpenURLAction { url in
+                            lastOpenedURL = url.absoluteString
+                            return .handled
+                        }
+                    )
+            } else {
+                fixture
+            }
         }
 
         @ViewBuilder private var fixture: some View {

@@ -189,7 +189,7 @@ enum SettingsIndex {
             subtitle: "App Lock",
             systemImage: "lock.fill",
             tint: .green,
-            keywords: ["App Lock", "Face ID", "Touch ID", "Optic ID", "Privacy", "Biometry"]
+            keywords: ["App Lock", "Face ID", "Touch ID", "Optic ID", "Privacy", "Privacy Policy", "Legal", "Biometry"]
         ),
         SettingsRow(
             destination: .plan,
@@ -198,7 +198,10 @@ enum SettingsIndex {
             subtitle: nil,
             systemImage: "sparkles",
             tint: .purple,
-            keywords: ["Vetro Personal", "Subscription", "Free", "Lifetime", "Upgrade", "Restore"]
+            keywords: [
+                "Vetro Personal", "Subscription", "Free", "Lifetime", "Upgrade", "Restore",
+                "Legal", "Terms of Use", "Privacy Policy"
+            ]
         ),
         SettingsRow(
             destination: .diagnostics,

@@ -260,8 +260,10 @@ struct StringCatalogTests {
             MacKeyboardKeyFace(role: .page(.shiftedSymbols)).spokenName.key,
             MacKeyboardKeyFace(role: .functionRowToggle).spokenName.key,
             DisplayFocusSheetView.virtualDisplayFooter(canMutate: true).key,
-            DisplayFocusSheetView.virtualDisplayFooter(canMutate: false).key
+            DisplayFocusSheetView.virtualDisplayFooter(canMutate: false).key,
+            ClientLegalLinks.sectionTitle.key
         ])
+        keys.append(contentsOf: ClientLegalLinks.upgradeSheetLinks.map(\.title.key))
         keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
 
         for key in keys {
