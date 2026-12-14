@@ -99,6 +99,93 @@ extension HostSessionController {
         return outcome
     }
 
+    func handleRemoteUpdateRelaunchHandoffFailed(_ reason: HostUpdateFailureReason) async {
+        guard remoteUpdate.isRelaunchCommitted || remoteUpdate.authorityGate.isRelaunchCommitted else {
+            return
+        }
+        let committedPeer = remoteUpdate.committedRelaunchPeer
+        let committedTarget = remoteUpdate.committedRelaunchTarget
+        let resume = remoteUpdate.relaunchResumeStore.consumeValid(nowUnixSeconds: clock())
+            ?? remoteUpdate.committedRelaunchResume
+        remoteUpdate.isRelaunchCommitted = false
+        remoteUpdate.committedRelaunchPeer = nil
+        remoteUpdate.committedRelaunchTarget = nil
+        remoteUpdate.committedRelaunchResume = nil
+        remoteUpdate.authorityGate.clearRelaunchCommitted()
+        remoteUpdate.resetFlowState()
+        await sessionArbiter?.resumeAcceptingNewSessionsAfterFailedUpdate()
+        if let committedPeer {
+            _ = await recordHostUpdateAudit(
+                action: .hostUpdateRelaunch,
+                result: .failure(reason),
+                targetVersion: committedTarget,
+                peer: committedPeer
+            )
+        }
+        if let resume {
+            _ = await restoreHosting(using: resume)
+        }
+    }
+
+    @discardableResult
+    func resumeHostingAfterUpdateRelaunchIfNeeded() async -> Bool {
+        guard !isHosting,
+              let pending = remoteUpdate.relaunchResumeStore.consumeValid(nowUnixSeconds: clock())
+        else {
+            return false
+        }
+        return await restoreHosting(using: pending)
+    }
+
+    func restoreHosting(using pending: PendingHostUpdateRelaunchResume) async -> Bool {
+        guard !isHosting else {
+            return true
+        }
+        do {
+            try await startHosting(port: pending.preferredPort)
+        } catch {
+            guard pending.preferredPort != 0 else {
+                return false
+            }
+            do {
+                try await startHosting(port: 0)
+            } catch {
+                return false
+            }
+        }
+        guard isHosting else {
+            return false
+        }
+        if pending.restoreTokenCloudflareNamedTunnel,
+           cloudflareState.activeRoute == nil,
+           !cloudflareState.namedHostname.isEmpty,
+           !cloudflareState.tunnelTokenDraft.isEmpty {
+            let loopbackPort = pending.cloudflareLoopbackPort ?? HostDualWebSocketServer.defaultLoopbackPort
+            _ = try? await startCloudflareNamedTunnel(loopbackPort: loopbackPort)
+        }
+        return true
+    }
+
+    @discardableResult
+    func recordPendingUpdateRelaunchResume(target: HostUpdateVersionInfo) -> PendingHostUpdateRelaunchResume {
+        let restoreTokenTunnel = if case .cloudflareNamedTunnel = cloudflareState.activeRoute,
+                                    cloudflareState.savedLocalTunnelSummary == nil {
+            true
+        } else {
+            false
+        }
+        let pending = PendingHostUpdateRelaunchResume(
+            recordedAtUnixSeconds: clock(),
+            preferredPort: listeningPort ?? 0,
+            restoreTokenCloudflareNamedTunnel: restoreTokenTunnel,
+            cloudflareLoopbackPort: restoreTokenTunnel ? cloudflareState.loopbackPort : nil,
+            targetVersion: target.version,
+            targetBuild: target.build
+        )
+        remoteUpdate.relaunchResumeStore.record(pending)
+        return pending
+    }
+
     func handleArbiterDenial(
         outcome: ActiveSessionHostUpdateOutcome,
         action: HostAuditAction,

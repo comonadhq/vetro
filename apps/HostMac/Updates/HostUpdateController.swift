@@ -45,6 +45,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     var onCanCheckForUpdatesChange: ((Bool) -> Void)?
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
     var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
+    var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
 
     var isBusyWithLocalUpdate: Bool {
         guard let updater, let userDriver else {

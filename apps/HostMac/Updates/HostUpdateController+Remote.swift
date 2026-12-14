@@ -110,7 +110,15 @@ extension SparkleHostUpdateController {
            !didCancelRemote {
             return
         }
-        if let error, !didEmitTerminalRemoteEvent, !didStartRelaunchHandoff, !didCancelRemote {
+        if didStartRelaunchHandoff {
+            let reason = error.map(SparkleErrorClassifier.failureReason(for:)) ?? .installFailed
+            finishRemoteFlowAndRestoreSettings()
+            Task { @MainActor [weak self] in
+                await self?.onRelaunchHandoffFailed?(reason)
+            }
+            return
+        }
+        if let error, !didEmitTerminalRemoteEvent, !didCancelRemote {
             let reason = SparkleErrorClassifier.failureReason(for: error)
             didEmitTerminalRemoteEvent = true
             finishRemoteFlowAndRestoreSettings()
@@ -123,9 +131,7 @@ extension SparkleHostUpdateController {
             }
             return
         }
-        if !didStartRelaunchHandoff {
-            finishRemoteFlowAndRestoreSettings()
-        }
+        finishRemoteFlowAndRestoreSettings()
     }
 
     func wireUserDriverCallbacks(_ driver: DualModeSparkleUserDriver) {
@@ -158,6 +164,7 @@ extension SparkleHostUpdateController {
         pendingImmediateInstall = nil
         restoreAutoDownloadSettingIfSaved()
         remotePhase = .idle
+        didStartRelaunchHandoff = false
         didCancelRemote = false
         allowSparkleRelaunch = false
         needsCancelStagedInstaller = false

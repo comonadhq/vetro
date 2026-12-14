@@ -56,6 +56,7 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
     var isBusyWithLocalUpdate: Bool
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
     var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
+    var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
 
     private(set) var startCheckCalls = 0
     private(set) var installedTargets: [HostUpdateVersionInfo] = []

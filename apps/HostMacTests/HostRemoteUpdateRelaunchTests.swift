@@ -174,6 +174,52 @@ struct HostRemoteUpdateRelaunchTests {
         #expect(newHost.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: "studio.example.com"))
     }
 
+    @Test("Failed Sparkle relaunch handoff clears committed state, accepts new Sessions, and restores hosting")
+    func failedRelaunchHandoffRestoresHostingAndAcceptsReconnects() async throws {
+        let suiteName = "uk.co.comonad.vetro.host.test-relaunch-fail-\(UUID().uuidString)"
+        let sharedDefaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { cleanupDefaultsSuite(suiteName, defaults: sharedDefaults) }
+
+        let ids = RelaunchIdentityFixture()
+        let auditLog = InMemoryCareAuditLog()
+        let currentVersion = try HostUpdateVersionInfo(version: "1.0.0", build: "10000999")
+        let target = try HostUpdateVersionInfo(version: "1.0.1", build: "10001000")
+        let driver = ScriptedRemoteUpdateDriver(
+            currentVersion: HostReleaseVersion(marketingVersion: "1.0.0", buildNumber: "10000999")
+        )
+        let host = try makeHost(
+            ids: ids,
+            driver: driver,
+            relaunchDefaults: sharedDefaults,
+            auditLog: auditLog,
+            clock: { 9000 }
+        )
+        defer { Task { await host.stopHosting() } }
+        try await host.startHosting(port: 0)
+        let savedPort = try #require(host.listeningPort)
+
+        try await triggerCommittedRelaunch(on: host, port: savedPort, ids: ids, driver: driver, target: target)
+        #expect(host.isHosting == false)
+        #expect(host.remoteUpdate.isRelaunchCommitted == true)
+
+        await driver.onRelaunchHandoffFailed?(.installFailed)
+
+        #expect(host.remoteUpdate.isRelaunchCommitted == false)
+        #expect(host.remoteUpdate.authorityGate.isRelaunchCommitted == false)
+        #expect(host.isHosting == true)
+        #expect(host.listeningPort == savedPort)
+        #expect(auditLog.snapshot().contains { $0.action == "host_update_relaunch" && $0.result == "install_failed" })
+
+        try await verifyPairedReconnect(
+            to: host,
+            port: savedPort,
+            ids: ids,
+            driver: driver,
+            expectedVersion: currentVersion,
+            expectedCheckCalls: 2
+        )
+    }
+
     private func triggerCommittedRelaunch(
         on host: HostSessionController,
         port: UInt16,
@@ -210,14 +256,15 @@ struct HostRemoteUpdateRelaunchTests {
         port: UInt16,
         ids: RelaunchIdentityFixture,
         driver: ScriptedRemoteUpdateDriver,
-        expectedVersion: HostUpdateVersionInfo
+        expectedVersion: HostUpdateVersionInfo,
+        expectedCheckCalls: Int = 1
     ) async throws {
         let client = ClientQuicTransport(clientStaticKey: ids.clientKey)
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: ids.hostKey.publicKey)
         _ = try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
         try await waitUntilMain { host.activeSessionWelcomeSent }
         try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.checkHostUpdate.encode()))
-        try await waitUntilMain { driver.startCheckCalls == 1 }
+        try await waitUntilMain { driver.startCheckCalls == expectedCheckCalls }
         driver.emitEvent(.upToDate)
         let confirmed = try await receiveUpdateStatus(on: client) { $0.state == .upToDate }
         #expect(confirmed.current == expectedVersion)
@@ -229,6 +276,7 @@ struct HostRemoteUpdateRelaunchTests {
         driver: ScriptedRemoteUpdateDriver,
         relaunchDefaults: UserDefaults?,
         cloudflareConfigStore: HostCloudflareConfigStore? = nil,
+        auditLog: any CareAuditLogging = InMemoryCareAuditLog(),
         clock: @escaping HostQuicServer.Clock
     ) throws -> HostSessionController {
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
@@ -245,7 +293,7 @@ struct HostRemoteUpdateRelaunchTests {
             tailnetSettings: makeIsolatedHostTailnetSettings(),
             cloudflareConfigStore: cloudflareConfigStore,
             clock: clock,
-            careServices: HostCareServices(auditLog: InMemoryCareAuditLog()),
+            careServices: HostCareServices(auditLog: auditLog),
             remoteUpdateDriver: driver,
             remoteUpdateRelaunchDefaults: relaunchDefaults
         )

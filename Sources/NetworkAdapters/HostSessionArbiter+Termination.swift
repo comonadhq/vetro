@@ -233,6 +233,10 @@ extension HostSessionArbiter {
         return .accepted
     }
 
+    public func resumeAcceptingNewSessionsAfterFailedUpdate() {
+        isRejectingNewSessionsForUpdate = false
+    }
+
     public func tryAuthorizeHostUpdateForActiveSession(
         sessionID: UUID,
         performIfAuthorized: @Sendable () -> Bool?

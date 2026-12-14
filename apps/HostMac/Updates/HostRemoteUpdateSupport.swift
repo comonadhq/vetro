@@ -25,6 +25,9 @@ struct HostRemoteUpdateState {
     var isCheckingOrInstalling = false
     var hasInstallRequest = false
     var isRelaunchCommitted = false
+    var committedRelaunchPeer: RemoteUpdateSessionPeer?
+    var committedRelaunchTarget: HostUpdateVersionInfo?
+    var committedRelaunchResume: PendingHostUpdateRelaunchResume?
     var eventSendTask: Task<Void, Never>?
 
     init(
@@ -67,6 +70,7 @@ protocol HostRemoteUpdateDriving: AnyObject {
     var isBusyWithLocalUpdate: Bool { get }
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)? { get set }
     var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)? { get set }
+    var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)? { get set }
 
     func startRemoteCheck() -> HostUpdateFailureReason?
     func startRemoteInstall(expected: HostUpdateVersionInfo) -> HostUpdateFailureReason?
@@ -82,6 +86,7 @@ final class InertHostRemoteUpdateDriver: HostRemoteUpdateDriving {
     var isBusyWithLocalUpdate = false
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
     var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
+    var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
 
     init(
         currentVersion: HostReleaseVersion = HostReleaseVersion.from(infoDictionary: Bundle.main.infoDictionary),
@@ -194,6 +199,14 @@ final class HostUpdateAuthorityGate: Sendable {
             }
             current.isRelaunchCommitted = true
             return true
+        }
+    }
+
+    func clearRelaunchCommitted() {
+        state.withLock { current in
+            current.sessionID = nil
+            current.attemptID = nil
+            current.isRelaunchCommitted = false
         }
     }
 }

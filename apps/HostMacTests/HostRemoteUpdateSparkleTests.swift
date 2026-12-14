@@ -375,6 +375,40 @@ struct HostRemoteUpdateSparkleTests {
     }
 }
 
+extension HostRemoteUpdateSparkleTests {
+    @Test("Sparkle failure after relaunch handoff clears remote state and triggers recovery")
+    func sparkleFailureAfterRelaunchHandoffResetsControllerState() async throws {
+        let fakeUpdater = FakeSparkleUpdater()
+        let controller = makeController(defaults: nil, updater: fakeUpdater)
+        controller.onBeforeRelaunch = { _ in true }
+        let reportedFailure = Mutex<HostUpdateFailureReason?>(nil)
+        controller.onRelaunchHandoffFailed = { reason in
+            reportedFailure.withLock { $0 = reason }
+        }
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        let candidate = makeCandidate(edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString())
+        #expect(controller.startRemoteCheck() == nil)
+        controller.handleProbedUpdateFound(candidate: candidate)
+        controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+        #expect(controller.startRemoteInstall(expected: target) == nil)
+
+        let invoked = Mutex(false)
+        #expect(controller.handleSilentInstallReadyForQuit(candidate: target) {
+            invoked.withLock { $0 = true }
+        } == true)
+        try await waitUntilMain { invoked.withLock { $0 } }
+        #expect(controller.didStartRelaunchHandoff == true)
+
+        let relaunchError = NSError(domain: SUSparkleErrorDomain, code: Int(SUError.relaunchError.rawValue))
+        controller.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: relaunchError)
+
+        #expect(controller.didStartRelaunchHandoff == false)
+        #expect(controller.remotePhase == .idle)
+        #expect(controller.userDriver?.mode == .local)
+        try await waitUntilMain { reportedFailure.withLock { $0 } == .installFailed }
+    }
+}
+
 private extension HostRemoteUpdateSparkleTests {
     func makeController(
         defaults: UserDefaults?,
