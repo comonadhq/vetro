@@ -287,6 +287,34 @@ extension HostRemoteUpdateTests {
         let sigError = NSError(domain: SUSparkleErrorDomain, code: Int(SUError.signatureError.rawValue))
         #expect(SparkleErrorClassifier.failureReason(for: sigError) == .signatureInvalid)
 
+        let innerValidation = NSError(domain: SUSparkleErrorDomain, code: Int(SUError.validationError.rawValue))
+        let installerBridge = NSError(
+            domain: SUSparkleErrorDomain,
+            code: 4005,
+            userInfo: [NSUnderlyingErrorKey: innerValidation]
+        )
+        let wrappedValidation = NSError(
+            domain: SUSparkleErrorDomain,
+            code: Int(SUError.installationError.rawValue),
+            userInfo: [NSUnderlyingErrorKey: installerBridge]
+        )
+        #expect(SparkleErrorClassifier.failureReason(for: wrappedValidation) == .signatureInvalid)
+
+        let wrappedUnarchiveSig = NSError(
+            domain: SUSparkleErrorDomain,
+            code: Int(SUError.unarchivingError.rawValue),
+            userInfo: [NSUnderlyingErrorKey: innerValidation]
+        )
+        #expect(SparkleErrorClassifier.failureReason(for: wrappedUnarchiveSig) == .signatureInvalid)
+
+        let cocoaWriteDenied = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+        let wrappedWriteDenied = NSError(
+            domain: SUSparkleErrorDomain,
+            code: Int(SUError.installationError.rawValue),
+            userInfo: [NSUnderlyingErrorKey: cocoaWriteDenied]
+        )
+        #expect(SparkleErrorClassifier.failureReason(for: wrappedWriteDenied) == .requiresAdminAuth)
+
         let authLater = NSError(
             domain: SUSparkleErrorDomain,
             code: Int(SUError.installationAuthorizeLaterError.rawValue)

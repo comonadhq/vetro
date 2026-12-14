@@ -209,38 +209,77 @@ enum HostRemoteUpdateReleaseNotes {
 
 enum SparkleErrorClassifier {
     static func failureReason(for error: NSError) -> HostUpdateFailureReason {
+        specificFailureReason(for: error, remainingDepth: 8) ?? .installFailed
+    }
+
+    private static func specificFailureReason(for error: NSError, remainingDepth: Int) -> HostUpdateFailureReason? {
+        if remainingDepth <= 0 {
+            return nil
+        }
         if error.domain == NSURLErrorDomain {
             return .networkError
         }
-        guard error.domain == SUSparkleErrorDomain,
-              let code = SUError(rawValue: OSStatus(error.code))
-        else {
-            if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError {
-                return failureReason(for: underlying)
-            }
-            return .installFailed
+        if error.domain == NSCocoaErrorDomain, error.code == NSFileWriteNoPermissionError {
+            return .requiresAdminAuth
         }
+        if error.domain == SUSparkleErrorDomain,
+           let code = SUError(rawValue: OSStatus(error.code)) {
+            if let direct = nonWrapperReason(for: code) {
+                return direct
+            }
+            if let nested = nestedSpecificReason(in: error, remainingDepth: remainingDepth - 1) {
+                return nested
+            }
+            return wrapperFallbackReason(for: code)
+        }
+        return nestedSpecificReason(in: error, remainingDepth: remainingDepth - 1)
+    }
+
+    private static func nestedSpecificReason(in error: NSError, remainingDepth: Int) -> HostUpdateFailureReason? {
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError,
+           let reason = specificFailureReason(for: underlying, remainingDepth: remainingDepth) {
+            return reason
+        }
+        if let multiple = error.userInfo[NSMultipleUnderlyingErrorsKey] as? [NSError] {
+            for candidate in multiple {
+                if let reason = specificFailureReason(for: candidate, remainingDepth: remainingDepth) {
+                    return reason
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func nonWrapperReason(for code: SUError) -> HostUpdateFailureReason? {
         switch code {
         case .authenticationFailure, .installationAuthorizeLaterError, .installationWriteNoPermissionError:
-            return .requiresAdminAuth
+            .requiresAdminAuth
         case .signatureError, .validationError, .insufficientSigningError, .noPublicDSAFoundError:
-            return .signatureInvalid
+            .signatureInvalid
         case .insecureFeedURLError, .invalidFeedURLError, .invalidUpdaterError,
              .invalidHostBundleIdentifierError, .invalidHostVersionError:
-            return .unconfigured
+            .unconfigured
         case .installationCanceledError:
-            return .cancelled
-        case .appcastError, .appcastParseError, .downloadError, .resumeAppcastError:
-            return .networkError
-        case .noUpdateError, .runningFromDiskImageError, .runningTranslocated,
+            .cancelled
+        case .appcastError, .appcastParseError, .downloadError, .resumeAppcastError,
+             .noUpdateError, .runningFromDiskImageError, .runningTranslocated,
              .webKitTerminationError, .releaseNotesError, .temporaryDirectoryError,
              .unarchivingError, .fileCopyFailure, .missingUpdateError,
              .missingInstallerToolError, .relaunchError, .installationError,
              .downgradeError, .notValidUpdateError, .agentInvalidationError,
              .incorrectAPIUsageError:
-            return .installFailed
+            nil
         @unknown default:
-            return .installFailed
+            nil
+        }
+    }
+
+    private static func wrapperFallbackReason(for code: SUError) -> HostUpdateFailureReason? {
+        switch code {
+        case .appcastError, .appcastParseError, .downloadError, .resumeAppcastError:
+            .networkError
+        default:
+            nil
         }
     }
 
