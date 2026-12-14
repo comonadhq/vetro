@@ -97,7 +97,7 @@ That installs `VetroHost.app` from [`Casks/vetro-host@beta.rb`](https://github.c
 
 Download [VetroHost-0.2.0-beta.2.dmg](https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.2/VetroHost-0.2.0-beta.2.dmg) from the [v0.2.0-beta.2 release](https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.2). The image contains `VetroHost.app` and a link to `/Applications`.
 
-Vetro for Mac (`VetroHost.app`) has no Dock icon. After the first launch, grant Screen Recording, Accessibility, and Local Network in System Settings, and optional App Management if you remove apps remotely. Signed builds check [the Sparkle appcast](https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml). The current feed lists `0.2.0-beta.2` and `0.2.0-beta.1` on `sparkle:channel` `beta`, with `minimumSystemVersion` `26.0`.
+Vetro for Mac (`VetroHost.app`) has no Dock icon. After the first launch, grant Screen Recording, Accessibility, and Local Network in System Settings, and optional App Management if you remove apps remotely. Signed builds check [the Sparkle appcast](https://vetro.comonad.co.uk/appcast.xml). The current feed lists `0.2.0-beta.2` and `0.2.0-beta.1` on `sparkle:channel` `beta`, with `minimumSystemVersion` `26.0`.
 
 The iPhone and iPad Client is not in the cask or the DMG. Build it from source. TestFlight and Xcode Cloud setup for `uk.co.comonad.vetro.client` is the owner checklist in [docs/reference/testflight-xcode-cloud.md](./docs/reference/testflight-xcode-cloud.md). This README has no public TestFlight or App Store URL.
 

@@ -1,10 +1,11 @@
 const macBuildVersion = "1.0.0-beta.5";
 const releasesUrl = "https://github.com/comonadhq/vetro/releases";
+const siteUrl = "https://vetro.comonad.co.uk";
 
 export const site = {
   name: "Vetro",
   productName: "Vetro for Mac",
-  url: "https://vetro.comonad.co.uk",
+  url: siteUrl,
   version: macBuildVersion,
   title: "Open-source Mac remote control for iPhone and iPad | Vetro",
   h1: "Open-source Mac remote for iPhone and iPad",
@@ -14,7 +15,7 @@ export const site = {
   releaseUrl: `${releasesUrl}/tag/v${macBuildVersion}`,
   dmgUrl: `${releasesUrl}/download/v${macBuildVersion}/VetroHost-${macBuildVersion}.dmg`,
   brewCommand: "brew install --cask comonadhq/tap/vetro-host@beta",
-  appcastUrl: `${releasesUrl}/download/appcast/appcast.xml`,
+  appcastUrl: `${siteUrl}/appcast.xml`,
   selfBuildUrl: "https://github.com/comonadhq/vetro/blob/main/docs/self-building.md",
   securityUrl: "https://github.com/comonadhq/vetro/blob/main/SECURITY.md",
   licenseUrl: "https://github.com/comonadhq/vetro/blob/main/LICENSE",

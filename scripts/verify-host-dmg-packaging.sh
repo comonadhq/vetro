@@ -1,5 +1,5 @@
 #!/bin/sh
-# [control:host-dmg-packaging] [control:host-appcast-channels] [control:host-homebrew-cask] [control:host-release-workflow] [control:host-packaging-app-names] [control:host-dmg-notices]
+# [control:host-dmg-packaging] [control:host-appcast-channels] [control:host-appcast-branch-publish] [control:host-homebrew-cask] [control:host-release-workflow] [control:host-packaging-app-names] [control:host-dmg-notices]
 set -eu
 
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -10,6 +10,7 @@ for script in \
   "$REPO_ROOT/scripts/package-host-dmg.sh" \
   "$REPO_ROOT/scripts/package-host-notices.py" \
   "$REPO_ROOT/scripts/generate-host-appcast.sh" \
+  "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
   "$REPO_ROOT/scripts/generate-homebrew-cask.sh"; do
   test -x "$script"
 done
@@ -50,7 +51,7 @@ assert_setting_in "$RELEASE_SETTINGS" "CODE_SIGN_IDENTITY" "Developer ID Applica
 assert_setting_in "$RELEASE_SETTINGS" "ENABLE_HARDENED_RUNTIME" "YES"
 assert_setting_in "$RELEASE_SETTINGS" "OTHER_CODE_SIGN_FLAGS" "--timestamp"
 assert_setting_in "$RELEASE_SETTINGS" "ASSETCATALOG_COMPILER_APPICON_NAME" "AppIcon"
-assert_setting_in "$RELEASE_SETTINGS" "VETRO_SPARKLE_FEED_URL" "https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml"
+assert_setting_in "$RELEASE_SETTINGS" "VETRO_SPARKLE_FEED_URL" "https://vetro.comonad.co.uk/appcast.xml"
 
 assert_setting_in "$SELFHOSTED_SETTINGS" "VETRO_SPARKLE_FEED_URL" ""
 assert_setting_in "$SELFHOSTED_SETTINGS" "VETRO_SPARKLE_PUBLIC_ED_KEY" ""
@@ -647,6 +648,8 @@ OTHER_PUB_KEY=$(derive_pub "$TMP_OUT/other.priv")
   --public-key "$PUB_KEY" \
   --output "$TMP_OUT/appcast.xml"
 
+cp "$TMP_OUT/appcast.xml" "$TMP_OUT/appcast-v1.xml"
+
 "$REPO_ROOT/scripts/generate-host-appcast.sh" \
   --archive "$TMP_OUT/VetroHost-0.2.0-beta.1.zip" \
   --version 0.2.0-beta.1 \
@@ -721,6 +724,103 @@ if "$REPO_ROOT/scripts/generate-host-appcast.sh" \
   exit 1
 fi
 
+REMOTE_BARE="$TMP_OUT/appcast-remote.git"
+WORK_CLONE="$TMP_OUT/appcast-work"
+git init --bare -b main "$REMOTE_BARE" >/dev/null 2>&1
+git clone "$REMOTE_BARE" "$WORK_CLONE" >/dev/null 2>&1
+git -C "$WORK_CLONE" config user.name "test-bot"
+git -C "$WORK_CLONE" config user.email "test@example.com"
+printf 'readme\n' > "$WORK_CLONE/README.md"
+git -C "$WORK_CLONE" add README.md
+git -C "$WORK_CLONE" commit -m "init main" >/dev/null 2>&1
+MAIN_SHA=$(git -C "$WORK_CLONE" rev-parse HEAD)
+git -C "$WORK_CLONE" tag appcast "$MAIN_SHA"
+git -C "$WORK_CLONE" push origin main refs/tags/appcast >/dev/null 2>&1
+
+"$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
+  --repo "$WORK_CLONE" \
+  --remote origin \
+  --branch sparkle-appcast \
+  --appcast "$TMP_OUT/appcast-v1.xml" \
+  --version v0.1.0
+
+FIRST_COMMIT=$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)
+test "$(git --git-dir="$REMOTE_BARE" rev-list --count refs/heads/sparkle-appcast)" -eq 1
+test -z "$(git --git-dir="$REMOTE_BARE" show --no-patch --format=%P refs/heads/sparkle-appcast)"
+test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/tags/appcast)" = "$MAIN_SHA"
+test "$(git --git-dir="$REMOTE_BARE" ls-tree --name-only refs/heads/sparkle-appcast)" = "appcast.xml"
+git --git-dir="$REMOTE_BARE" show refs/heads/sparkle-appcast:appcast.xml > "$TMP_OUT/published-v1.xml"
+cmp -s "$TMP_OUT/appcast-v1.xml" "$TMP_OUT/published-v1.xml"
+test "$(git -C "$WORK_CLONE" rev-parse HEAD)" = "$MAIN_SHA"
+test -z "$(git -C "$WORK_CLONE" status --porcelain)"
+
+"$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
+  --repo "$WORK_CLONE" \
+  --remote origin \
+  --branch sparkle-appcast \
+  --appcast "$TMP_OUT/appcast-v1.xml" \
+  --version v0.1.0
+test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)" = "$FIRST_COMMIT"
+
+"$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
+  --repo "$WORK_CLONE" \
+  --remote origin \
+  --branch sparkle-appcast \
+  --appcast "$TMP_OUT/appcast.xml" \
+  --version v0.2.0-beta.1
+
+SECOND_COMMIT=$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)
+test "$SECOND_COMMIT" != "$FIRST_COMMIT"
+test "$(git --git-dir="$REMOTE_BARE" rev-list --count refs/heads/sparkle-appcast)" -eq 2
+test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast^)" = "$FIRST_COMMIT"
+test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/tags/appcast)" = "$MAIN_SHA"
+git --git-dir="$REMOTE_BARE" show refs/heads/sparkle-appcast:appcast.xml > "$TMP_OUT/published-v2.xml"
+cmp -s "$TMP_OUT/appcast.xml" "$TMP_OUT/published-v2.xml"
+
+git --git-dir="$REMOTE_BARE" update-ref refs/tags/sparkle-appcast "$MAIN_SHA"
+"$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
+  --repo "$WORK_CLONE" \
+  --remote origin \
+  --branch sparkle-appcast \
+  --appcast "$TMP_OUT/appcast-v1.xml" \
+  --version v0.2.0-beta.2
+THIRD_COMMIT=$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)
+test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast^)" = "$SECOND_COMMIT"
+test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/tags/sparkle-appcast)" = "$MAIN_SHA"
+
+if "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
+  --repo "$WORK_CLONE" \
+  --remote origin \
+  --branch sparkle-appcast \
+  --appcast "$TMP_OUT/corrupt.xml" \
+  --version v0.2.0-beta.3 >/dev/null 2>&1; then
+  echo "Expected malformed appcast XML publish to fail" >&2
+  exit 1
+fi
+test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)" = "$THIRD_COMMIT"
+
+printf '<?xml version="1.0"?><rss version="2.0"><channel><title>Bad</title><item><sparkle:version xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">1</sparkle:version><sparkle:shortVersionString xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">1.0.0</sparkle:shortVersionString><enclosure url="https://example.com/a.zip" length="10" type="application/octet-stream" /></item></channel></rss>\n' > "$TMP_OUT/unsigned-appcast.xml"
+if "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
+  --repo "$WORK_CLONE" \
+  --remote origin \
+  --branch sparkle-appcast \
+  --appcast "$TMP_OUT/unsigned-appcast.xml" \
+  --version v0.2.0-beta.3 >/dev/null 2>&1; then
+  echo "Expected unsigned appcast XML publish to fail" >&2
+  exit 1
+fi
+test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)" = "$THIRD_COMMIT"
+
+if "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
+  --repo "$WORK_CLONE" \
+  --remote origin \
+  --branch main \
+  --appcast "$TMP_OUT/appcast.xml" \
+  --version v0.2.0-beta.3 >/dev/null 2>&1; then
+  echo "Expected publishing appcast to main branch to fail" >&2
+  exit 1
+fi
+
 DMG_SHA=$(awk '{print $1}' "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg.sha256")
 "$REPO_ROOT/scripts/generate-homebrew-cask.sh" \
   --version 0.2.0-beta.1 \
@@ -788,17 +888,25 @@ fi
   raise "checkout must not override ref away from workflow OIDC tag ref" if checkout.dig("with", "ref")
   parse_step = steps.find { |s| s["name"].to_s.include?("Parse SemVer tag") }
   raise "parse step must enforce refs/tags/ and GITHUB_SHA" unless parse_step["run"].to_s.include?("refs/tags/*") && parse_step["run"].to_s.include?("GITHUB_SHA")
+  generate_idx = steps.index { |s| s["name"].to_s.include?("Generate and verify multi-channel Sparkle appcast") }
   attest_idx = steps.index { |s| s["uses"] == "actions/attest@v4" }
   publish_idx = steps.index { |s| s["name"].to_s.include?("Publish GitHub Release") }
   secrets_idx = steps.index { |s| s["name"].to_s.include?("Validate required release secrets") }
   package_idx = steps.index { |s| s["name"].to_s.include?("Package, sign inside-out") }
-  raise "missing required workflow steps" unless attest_idx && publish_idx && secrets_idx && package_idx
+  raise "missing required workflow steps" unless generate_idx && attest_idx && publish_idx && secrets_idx && package_idx
   raise "secrets must validate before packaging" unless secrets_idx < package_idx
   raise "SLSA attestation must run before release publication" unless attest_idx < publish_idx
+  all_runs = steps.map { |s| s["run"].to_s }.join("\n")
+  if all_runs.match?(/gh\s+release\s+(?:view|upload|edit|create)\s+["'"'"']?appcast\b/)
+    raise "release workflow must never mutate or create the immutable appcast GitHub Release"
+  end
+  generate_run = steps[generate_idx]["run"].to_s
+  raise "appcast generation must read refs/heads/sparkle-appcast first" unless generate_run.include?("refs/heads/sparkle-appcast")
+  raise "appcast generation must keep one-time fallback to legacy appcast release" unless generate_run.include?("releases/tags/appcast")
   publish_run = steps[publish_idx]["run"].to_s
-  raise "release workflow titles must use Vetro for Mac" unless publish_run.include?("--title \"Vetro for Mac $TAG\"") && publish_run.include?("--title \"Vetro for Mac Sparkle Appcast\"")
-  appcast_upload_branch = publish_run[/if gh release view appcast.*?\n(.*?)\n\s*else\b/m, 1].to_s
-  raise "release workflow must edit existing appcast title and notes" unless appcast_upload_branch.include?("gh release edit appcast") && appcast_upload_branch.include?("--title \"Vetro for Mac Sparkle Appcast\"") && appcast_upload_branch.include?("--notes \"Shared Sparkle 2 appcast feed for stable and beta Vetro for Mac releases.\"")
+  raise "release workflow title must use Vetro for Mac" unless publish_run.include?("--title \"Vetro for Mac $TAG\"")
+  raise "release workflow must publish dist/appcast.xml to sparkle-appcast branch" unless publish_run.include?("./scripts/publish-host-appcast-branch.sh") && publish_run.include?("--branch sparkle-appcast") && publish_run.include?("--appcast dist/appcast.xml")
+  raise "release workflow must fail closed when release $TAG is immutable" unless publish_run.include?(".immutable")
   raise "release workflow must not contain Vetro Host" if publish_run.include?("Vetro Host")
   steps.each do |s|
     next unless s["run"]

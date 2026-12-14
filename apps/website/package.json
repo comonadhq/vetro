@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --test test/**/*.test.mjs && tsx --test src/lib/*.test.tsx"
+    "test": "node --test test/**/*.test.mjs && tsx --test src/lib/*.test.ts src/lib/*.test.tsx"
   },
   "engines": {
     "node": "22.x"

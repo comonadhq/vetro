@@ -46,7 +46,7 @@ struct VetroHostSmokeTests {
             #expect(feedURL.isEmpty)
             #expect(publicKey.isEmpty)
         #else
-            #expect(feedURL == "https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml")
+            #expect(feedURL == "https://vetro.comonad.co.uk/appcast.xml")
         #endif
         let sparkleFrameworkURL = Bundle.main.bundleURL
             .appendingPathComponent("Contents/Frameworks/Sparkle.framework")

@@ -20,7 +20,8 @@ VARIABLES
     appNotarizedStapled,
     archivesSignedHashed,
     slsaAttested,
-    publishedUnverified
+    publishedUnverified,
+    immutableReleaseMutated
 
 vars == <<
     inTests,
@@ -38,7 +39,8 @@ vars == <<
     appNotarizedStapled,
     archivesSignedHashed,
     slsaAttested,
-    publishedUnverified
+    publishedUnverified,
+    immutableReleaseMutated
 >>
 
 Init ==
@@ -58,10 +60,11 @@ Init ==
     /\ archivesSignedHashed = FALSE
     /\ slsaAttested = FALSE
     /\ publishedUnverified = FALSE
+    /\ immutableReleaseMutated = FALSE
 
 ConfigureHostUpdater ==
     /\ sparkleStarted' = (~inTests /\ feedIsHttps /\ keyIs32Bytes)
-    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, appNotarizedStapled, archivesSignedHashed, slsaAttested, publishedUnverified>>
+    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, appNotarizedStapled, archivesSignedHashed, slsaAttested, publishedUnverified, immutableReleaseMutated>>
 
 BeginStableRelease ==
     /\ pendingChannel = "none"
@@ -71,7 +74,7 @@ BeginStableRelease ==
     /\ appNotarizedStapled' = FALSE
     /\ archivesSignedHashed' = FALSE
     /\ slsaAttested' = FALSE
-    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, publishedUnverified>>
+    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, publishedUnverified, immutableReleaseMutated>>
 
 BeginBetaRelease ==
     /\ pendingChannel = "none"
@@ -81,20 +84,20 @@ BeginBetaRelease ==
     /\ appNotarizedStapled' = FALSE
     /\ archivesSignedHashed' = FALSE
     /\ slsaAttested' = FALSE
-    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, publishedUnverified>>
+    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, publishedUnverified, immutableReleaseMutated>>
 
 NotarizeAndStapleApp ==
     /\ pendingChannel # "none"
     /\ ~appNotarizedStapled
     /\ appNotarizedStapled' = TRUE
-    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, archivesSignedHashed, slsaAttested, publishedUnverified>>
+    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, archivesSignedHashed, slsaAttested, publishedUnverified, immutableReleaseMutated>>
 
 FinalizeArchives ==
     /\ pendingChannel # "none"
     /\ appNotarizedStapled
     /\ ~archivesSignedHashed
     /\ archivesSignedHashed' = TRUE
-    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, appNotarizedStapled, slsaAttested, publishedUnverified>>
+    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, appNotarizedStapled, slsaAttested, publishedUnverified, immutableReleaseMutated>>
 
 AttestSLSA ==
     /\ pendingChannel # "none"
@@ -102,7 +105,7 @@ AttestSLSA ==
     /\ archivesSignedHashed
     /\ ~slsaAttested
     /\ slsaAttested' = TRUE
-    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, appNotarizedStapled, archivesSignedHashed, publishedUnverified>>
+    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, appNotarizedStapled, archivesSignedHashed, publishedUnverified, immutableReleaseMutated>>
 
 PublishStableRelease ==
     /\ pendingChannel = "stable"
@@ -113,6 +116,7 @@ PublishStableRelease ==
     /\ lastStableBuild' = pendingBuild
     /\ appcastHasStable' = TRUE
     /\ stableCaskBuild' = pendingBuild
+    /\ immutableReleaseMutated' = immutableReleaseMutated
     /\ pendingChannel' = "none"
     /\ pendingBuild' = 0
     /\ appNotarizedStapled' = FALSE
@@ -131,6 +135,7 @@ PublishBetaRelease ==
     /\ betaCaskBuild' = pendingBuild
     /\ appcastHasStable' = appcastHasStable
     /\ stableCaskBuild' = stableCaskBuild
+    /\ immutableReleaseMutated' = immutableReleaseMutated
     /\ pendingChannel' = "none"
     /\ pendingBuild' = 0
     /\ appNotarizedStapled' = FALSE
@@ -167,6 +172,7 @@ TypeOK ==
     /\ archivesSignedHashed \in BOOLEAN
     /\ slsaAttested \in BOOLEAN
     /\ publishedUnverified \in BOOLEAN
+    /\ immutableReleaseMutated \in BOOLEAN
 
 UpdaterStartsOnlyWhenConfigured ==
     sparkleStarted => (~inTests /\ feedIsHttps /\ keyIs32Bytes)
@@ -179,5 +185,8 @@ StableCaskNeverOverwrittenByBeta ==
 
 AttestedAndStapledBeforePublish ==
     ~publishedUnverified /\ (slsaAttested => (appNotarizedStapled /\ archivesSignedHashed))
+
+ImmutableReleaseNeverMutated ==
+    ~immutableReleaseMutated
 
 ====

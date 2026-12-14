@@ -6,7 +6,7 @@ It maps the criteria of that change to automated controls.
 ## Mac build
 
 - `site.version` holds the version of the Mac build that the site offers (`apps/website/src/lib/site.ts`).
-- The release URL, the DMG URL and the update feed URL come from one releases URL. The release URL and the DMG URL also take that version.
+- The release URL and the DMG URL come from one releases URL and take that version. The update feed URL points to `https://vetro.comonad.co.uk/appcast.xml`.
 - The site, the Homebrew beta cask and the beta update feed offer `1.0.0-beta.5`. This Host requires a Client that uses protocol 11.
 - The copy test reads `Sources/CoreProtocol/ControlMessage.swift` at the release tag and in the current source. It requires the Host and Client protocol versions to match [criterion:SITE-OFFER-1].
 - The website job fetches the full history, so the tags are there.

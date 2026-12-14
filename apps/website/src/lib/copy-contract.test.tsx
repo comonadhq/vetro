@@ -171,9 +171,12 @@ test("the Mac download uses the same protocol as the current Client [control:sit
     [...markup.matchAll(/href="([^"]*\/releases\/[^"]*)"/g)].map((match) => match[1]);
   const dmg = `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`;
   const tag = `https://github.com/comonadhq/vetro/releases/tag/v${site.version}`;
-  const appcast = "https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml";
+  const appcast = "https://vetro.comonad.co.uk/appcast.xml";
+  assert.equal(site.appcastUrl, appcast);
   assert.deepEqual(releaseLinks(renderToStaticMarkup(<DownloadBand />)), [dmg, tag]);
-  assert.deepEqual(releaseLinks(renderToStaticMarkup(<SiteFooter />)), [dmg, tag, appcast]);
+  const footerMarkup = renderToStaticMarkup(<SiteFooter />);
+  assert.deepEqual(releaseLinks(footerMarkup), [dmg, tag]);
+  assert.match(footerMarkup, /href="https:\/\/vetro\.comonad\.co\.uk\/appcast\.xml"/);
   const filesWithReleaseLiterals = walk("src")
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
     .filter((file) => /github\.com\/comonadhq\/vetro\/releases|\d+\.\d+\.\d+-beta/.test(readFileSync(file, "utf8")));

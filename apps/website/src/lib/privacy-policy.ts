@@ -70,7 +70,7 @@ export const privacyPolicy = {
           text("Vetro for Mac updates and optional cloudflared download: Vetro for Mac automatically checks the "),
           link("HTTPS update feed", site.appcastUrl),
           text(
-            " on GitHub for signed update archives, and also checks when you ask it to check for updates. If you turn on Cloudflare Tunnel with Vetro Personal, Vetro for Mac downloads the pinned cloudflared binary from GitHub. GitHub receives standard HTTP request data, such as your IP address, to serve those files.",
+            " on this website for signed update archives hosted on GitHub, and also checks when you ask it to check for updates. If you turn on Cloudflare Tunnel with Vetro Personal, Vetro for Mac downloads the pinned cloudflared binary from GitHub. This website and GitHub receive standard HTTP request data, such as your IP address, to serve those files.",
           ),
         ],
       ],

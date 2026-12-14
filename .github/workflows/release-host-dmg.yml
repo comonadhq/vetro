@@ -136,20 +136,33 @@ jobs:
           }
           trap cleanup_key EXIT
 
-          API_ERR="$RUNNER_TEMP/appcast-api.err"
-          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/appcast" > "$RUNNER_TEMP/appcast-release.json" 2>"$API_ERR"; then
-            ASSET_ID=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print(next((str(a["id"]) for a in d.get("assets", []) if a.get("name") == "appcast.xml"), ""))' "$RUNNER_TEMP/appcast-release.json")
-            if [ -n "$ASSET_ID" ]; then
-              gh api -H "Accept: application/octet-stream" \
-                "repos/${GITHUB_REPOSITORY}/releases/assets/${ASSET_ID}" > "$RUNNER_TEMP/existing-appcast.xml"
-              EXISTING_APPCAST="$RUNNER_TEMP/existing-appcast.xml"
+          LS_ERR="$RUNNER_TEMP/appcast-branch.err"
+          LS_STATUS=0
+          git ls-remote --exit-code --heads origin refs/heads/sparkle-appcast >/dev/null 2>"$LS_ERR" || LS_STATUS=$?
+          if [ "$LS_STATUS" -eq 0 ]; then
+            git fetch --no-tags --depth=1 origin refs/heads/sparkle-appcast
+            git show FETCH_HEAD:appcast.xml > "$RUNNER_TEMP/existing-appcast.xml"
+            EXISTING_APPCAST="$RUNNER_TEMP/existing-appcast.xml"
+          elif [ "$LS_STATUS" -eq 2 ]; then
+            API_ERR="$RUNNER_TEMP/appcast-api.err"
+            if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/appcast" > "$RUNNER_TEMP/appcast-release.json" 2>"$API_ERR"; then
+              ASSET_ID=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print(next((str(a["id"]) for a in d.get("assets", []) if a.get("name") == "appcast.xml"), ""))' "$RUNNER_TEMP/appcast-release.json")
+              if [ -n "$ASSET_ID" ]; then
+                gh api -H "Accept: application/octet-stream" \
+                  "repos/${GITHUB_REPOSITORY}/releases/assets/${ASSET_ID}" > "$RUNNER_TEMP/existing-appcast.xml"
+                EXISTING_APPCAST="$RUNNER_TEMP/existing-appcast.xml"
+              fi
+            else
+              if ! grep -q "404" "$API_ERR"; then
+                cat "$API_ERR" >&2
+                echo "Failed to query legacy appcast release (non-404 error)" >&2
+                exit 1
+              fi
             fi
           else
-            if ! grep -q "404" "$API_ERR"; then
-              cat "$API_ERR" >&2
-              echo "Failed to query existing appcast release (non-404 error)" >&2
-              exit 1
-            fi
+            cat "$LS_ERR" >&2
+            echo "Failed to query refs/heads/sparkle-appcast on origin" >&2
+            exit 1
           fi
 
           SIGN_UPDATE_BIN=$(find "$RUNNER_TEMP/vetro-derived-data" -path "*artifacts/sparkle/Sparkle/bin/sign_update" -type f | head -n 1)
@@ -197,15 +210,25 @@ jobs:
             dist/VetroHost-${{ env.VERSION }}.dmg
             dist/VetroHost-${{ env.VERSION }}.zip
 
-      - name: Publish GitHub Release and update shared appcast
+      - name: Publish GitHub Release and update sparkle-appcast branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ASSETS="dist/VetroHost-${VERSION}.dmg dist/VetroHost-${VERSION}.dmg.sha256 dist/VetroHost-${VERSION}.zip dist/VetroHost-${VERSION}.zip.sha256 dist/appcast.xml"
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          RELEASE_API_ERR="$RUNNER_TEMP/release-view.err"
+          if IS_IMMUTABLE=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq '.immutable // false' 2>"$RELEASE_API_ERR"); then
+            if [ "$IS_IMMUTABLE" = "true" ]; then
+              echo "Release ${TAG} already exists and is immutable; cut a new SemVer tag instead of mutating it." >&2
+              exit 1
+            fi
             # shellcheck disable=SC2086
             gh release upload "$TAG" $ASSETS --clobber
           else
+            if ! grep -q "404" "$RELEASE_API_ERR"; then
+              cat "$RELEASE_API_ERR" >&2
+              echo "Failed to query existing release ${TAG} (non-404 error)" >&2
+              exit 1
+            fi
             if [ "$IS_PRERELEASE" = "true" ]; then
               # shellcheck disable=SC2086
               gh release create "$TAG" $ASSETS \
@@ -220,18 +243,10 @@ jobs:
             fi
           fi
 
-          if gh release view appcast >/dev/null 2>&1; then
-            gh release upload appcast dist/appcast.xml --clobber
-            gh release edit appcast \
-              --title "Vetro for Mac Sparkle Appcast" \
-              --notes "Shared Sparkle 2 appcast feed for stable and beta Vetro for Mac releases."
-          else
-            gh release create appcast dist/appcast.xml \
-              --target "$GITHUB_SHA" \
-              --title "Vetro for Mac Sparkle Appcast" \
-              --notes "Shared Sparkle 2 appcast feed for stable and beta Vetro for Mac releases." \
-              --prerelease
-          fi
+          ./scripts/publish-host-appcast-branch.sh \
+            --appcast dist/appcast.xml \
+            --branch sparkle-appcast \
+            --version "$TAG"
 
       - name: Update comonadhq/homebrew-tap Cask
         env:

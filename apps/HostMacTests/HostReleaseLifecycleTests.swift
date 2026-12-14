@@ -67,7 +67,7 @@ struct HostReleaseLifecycleTests {
     func updateConfigurationEnforcesStrictBoundaries() {
         let validKey = Data(repeating: 0xAB, count: 32).base64EncodedString()
         let shortKey = Data(repeating: 0xAB, count: 16).base64EncodedString()
-        let httpsFeed = "https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml"
+        let httpsFeed = "https://vetro.comonad.co.uk/appcast.xml"
 
         let testResult = HostUpdatePolicy.parseUpdateConfiguration(
             infoDictionary: ["SUFeedURL": httpsFeed, "SUPublicEDKey": validKey],
@@ -137,7 +137,7 @@ struct HostReleaseLifecycleTests {
             infoDictionary: [
                 "CFBundleShortVersionString": "0.2.0-beta.1",
                 "CFBundleVersion": "200201",
-                "SUFeedURL": "https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml",
+                "SUFeedURL": "https://vetro.comonad.co.uk/appcast.xml",
                 "SUPublicEDKey": validKey
             ]
         )
@@ -153,7 +153,7 @@ struct HostReleaseLifecycleTests {
     @MainActor
     func lifecycleStoreControlsUpdater() throws {
         let feedURL = try #require(
-            URL(string: "https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml")
+            URL(string: "https://vetro.comonad.co.uk/appcast.xml")
         )
         let validKey = Data(repeating: 0xEF, count: 32).base64EncodedString()
         let readyUpdater = StubHostUpdateController(

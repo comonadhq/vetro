@@ -8,6 +8,7 @@ This contract defines signing, notarization, `Sparkle` 2 updates, SLSA provenanc
 - [criterion:REL-HOST-2] `HostAppLifecycleStore` isolates `Sparkle` and `SMAppService` under tests and keeps `Sparkle` inactive unless `SUFeedURL` uses HTTPS and `SUPublicEDKey` decodes to 32 bytes. `GeneralPane` displays the app version and manages `Launch at Startup` approval and error rollback.
 - [criterion:REL-HOST-3] `scripts/parse-release-version.sh`, `scripts/package-host-dmg.sh`, and `scripts/generate-host-appcast.sh` enforce SemVer bounds and inside-out `Sparkle.framework` signing. They staple `VetroHost.app` before final `.zip` and `.dmg` hashing, verify Ed25519 keys, and keep stable appcast entries intact when beta releases publish.
 - [criterion:REL-HOST-4] `.github/workflows/release-host-dmg.yml` serializes tagged builds, checks out the tag commit, validates secrets upfront, and attests SLSA provenance (`actions/attest@v4`) before release publication. `scripts/generate-homebrew-cask.sh` generates Ruby-checked `vetro-host.rb` for stable tags and `vetro-host@beta.rb` for beta tags.
+- [criterion:REL-HOST-5] `VetroHost` reads its Sparkle 2 feed from `https://vetro.comonad.co.uk/appcast.xml`, served by `apps/website/src/app/appcast.xml/route.ts` from `refs/heads/sparkle-appcast/appcast.xml`. `scripts/publish-host-appcast-branch.sh` validates and commits `dist/appcast.xml` to the orphan `sparkle-appcast` branch with zero mutation of immutable GitHub Releases.
 
 ## Local Signed Build
 

@@ -18,7 +18,7 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 - `scripts/package-host-dmg.sh` creates the DMG with volume name "Vetro for Mac" while keeping `VetroHost.app` and `VetroHost-${VERSION}.dmg`.
 - `scripts/generate-host-appcast.sh` sets the RSS channel title to "Vetro for Mac Updates" and updates the channel description.
 - `scripts/generate-homebrew-cask.sh` sets `name "Vetro for Mac"` and `desc "End-to-end encrypted host for Vetro remote control"`, with zero platform words in `desc`.
-- `.github/workflows/release-host-dmg.yml` titles releases "Vetro for Mac $TAG" and "Vetro for Mac Sparkle Appcast".
+- `.github/workflows/release-host-dmg.yml` titles versioned releases "Vetro for Mac $TAG" and publishes `dist/appcast.xml` to `refs/heads/sparkle-appcast`.
 - Bundle IDs, Xcode targets, schemes, module names, keychain services, and defaults domains stay unchanged.
 - URL schemes, Homebrew cask tokens, download URLs, `.app` filenames, release asset names, and internal `CONTEXT.md` terms `Host` and `Client` stay unchanged.
 
