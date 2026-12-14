@@ -292,13 +292,13 @@ extension SystemHostUpdateSignatureVerifier {
         guard let entries = try? fileManager.contentsOfDirectory(
             at: stageDir,
             includingPropertiesForKeys: keys,
-            options: [.skipsHiddenFiles]
+            options: []
         ) else {
             return nil
         }
         var regularFiles: [URL] = []
         var subdirectories: [URL] = []
-        for entry in entries {
+        for entry in entries where entry.lastPathComponent != ".DS_Store" {
             guard let values = try? entry.resourceValues(forKeys: Set(keys)),
                   values.isSymbolicLink != true
             else {
@@ -337,7 +337,7 @@ extension SystemHostUpdateSignatureVerifier {
         guard let enumerator = FileManager.default.enumerator(
             at: directory,
             includingPropertiesForKeys: keys,
-            options: [.skipsHiddenFiles]
+            options: []
         ) else {
             return nil
         }
@@ -357,10 +357,14 @@ extension SystemHostUpdateSignatureVerifier {
             let matchesName = matchNames.contains(entryURL.lastPathComponent)
             let isPackage = ext == "pkg" || ext == "mpkg"
             let isApp = ext == "app"
-            let matchesID = isDir && readBundleIdentifier(at: entryURL) == bundleIdentifier
+            let matchesID = isDir && readBundleIdentifiers(at: entryURL).contains(bundleIdentifier)
             if matchesName || isPackage || isApp || matchesID {
                 candidates.append((entryURL, isDir))
-                if isDir, isApp || matchesID || matchesName {
+                if isDir, isApp, bundleMatchesExpected(
+                    entryURL,
+                    bundleIdentifier: bundleIdentifier,
+                    expectedVersion: expectedVersion
+                ) {
                     enumerator.skipDescendants()
                 }
             }
@@ -369,11 +373,21 @@ extension SystemHostUpdateSignatureVerifier {
               let single = candidates.first,
               single.isDirectory,
               single.url.pathExtension.lowercased() == "app",
+              !hasHiddenPathComponent(single.url, relativeTo: directory),
               bundleMatchesExpected(single.url, bundleIdentifier: bundleIdentifier, expectedVersion: expectedVersion)
         else {
             return nil
         }
         return single.url
+    }
+
+    private static func hasHiddenPathComponent(_ candidate: URL, relativeTo root: URL) -> Bool {
+        let rootParts = root.standardizedFileURL.pathComponents
+        let candidateParts = candidate.standardizedFileURL.pathComponents
+        guard candidateParts.count > rootParts.count else {
+            return true
+        }
+        return candidateParts[rootParts.count...].contains { $0.hasPrefix(".") }
     }
 
     private static func sparkleBundleMatchNames(for hostBundleURL: URL) -> Set<String> {
@@ -382,30 +396,45 @@ extension SystemHostUpdateSignatureVerifier {
             names.insert(hostBundleURL.lastPathComponent)
         }
         let ext = hostBundleURL.pathExtension
+        let addName: (String) -> Void = { raw in
+            guard !raw.isEmpty else { return }
+            names.insert(ext.isEmpty ? raw : "\(raw).\(ext)")
+        }
+        let displayName = (FileManager.default.displayName(atPath: hostBundleURL.path) as NSString)
+            .deletingPathExtension
+        addName(displayName)
         let infoURL = hostBundleURL
             .appendingPathComponent("Contents", isDirectory: true)
             .appendingPathComponent("Info.plist", isDirectory: false)
         if let data = try? Data(contentsOf: infoURL),
            let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
-            for key in ["CFBundleDisplayName", "CFBundleName"] {
-                if let value = plist[key] as? String, !value.isEmpty {
-                    names.insert(ext.isEmpty ? value : "\(value).\(ext)")
+            for key in ["SUBundleName", "CFBundleDisplayName", "CFBundleName"] {
+                if let value = plist[key] as? String {
+                    addName(value)
                 }
             }
         }
         return names
     }
 
-    private static func readBundleIdentifier(at bundleURL: URL) -> String? {
-        let infoURL = bundleURL
-            .appendingPathComponent("Contents", isDirectory: true)
-            .appendingPathComponent("Info.plist", isDirectory: false)
-        guard let data = try? Data(contentsOf: infoURL),
-              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-        else {
-            return nil
+    private static func readBundleIdentifiers(at bundleURL: URL) -> Set<String> {
+        var ids: Set<String> = []
+        if let id = Bundle(url: bundleURL)?.bundleIdentifier, !id.isEmpty {
+            ids.insert(id)
         }
-        return plist["CFBundleIdentifier"] as? String
+        let infoURLs = [
+            bundleURL.appendingPathComponent("Contents/Info.plist", isDirectory: false),
+            bundleURL.appendingPathComponent("Info.plist", isDirectory: false)
+        ]
+        for infoURL in infoURLs {
+            if let data = try? Data(contentsOf: infoURL),
+               let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+               let id = plist["CFBundleIdentifier"] as? String,
+               !id.isEmpty {
+                ids.insert(id)
+            }
+        }
+        return ids
     }
 
     static func bundleMatchesExpected(
@@ -423,6 +452,15 @@ extension SystemHostUpdateSignatureVerifier {
               let buildVersion = plist["CFBundleVersion"] as? String
         else {
             return false
+        }
+        if let loadedBundle = Bundle(url: bundleURL) {
+            guard loadedBundle.bundleIdentifier == bundleIdentifier,
+                  loadedBundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+                  == expectedVersion.version,
+                  loadedBundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String == expectedVersion.build
+            else {
+                return false
+            }
         }
         return id == bundleIdentifier
             && shortVersion == expectedVersion.version
