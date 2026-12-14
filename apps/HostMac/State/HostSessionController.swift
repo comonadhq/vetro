@@ -242,6 +242,7 @@ final class HostSessionController {
         powerServices: HostPowerServices = HostPowerServices(),
         careServices: HostCareServices = HostCareServices(),
         remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil,
+        remoteUpdateRelaunchDefaults: UserDefaults? = nil,
         localProtocolFeatures: ProtocolFeatureSet = .v1Baseline,
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
@@ -284,7 +285,10 @@ final class HostSessionController {
             ?? (enableBonjour ? SystemSymbolicHotKeyReader() : MatchingSymbolicHotKeyReader())
         power = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
-        remoteUpdate = HostRemoteUpdateState(driver: remoteUpdateDriver)
+        remoteUpdate = HostRemoteUpdateState(
+            driver: remoteUpdateDriver,
+            relaunchResumeDefaults: remoteUpdateRelaunchDefaults
+        )
         self.identityStore = identityStore
         self.localProtocolFeatures = localProtocolFeatures
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)

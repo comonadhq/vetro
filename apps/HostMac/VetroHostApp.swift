@@ -11,8 +11,35 @@ import VirtualDisplayRuntime
 
 @MainActor
 final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
-    weak var controller: HostSessionController?
+    var environment: [String: String] = ProcessInfo.processInfo.environment
+    weak var controller: HostSessionController? {
+        didSet {
+            triggerPendingUpdateRelaunchResumeIfReady()
+        }
+    }
+
+    private var didFinishLaunching = false
+    private var didTriggerUpdateRelaunchResume = false
     private var didCompleteShutdown = false
+
+    func applicationDidFinishLaunching(_: Notification) {
+        didFinishLaunching = true
+        triggerPendingUpdateRelaunchResumeIfReady()
+    }
+
+    private func triggerPendingUpdateRelaunchResumeIfReady() {
+        guard didFinishLaunching,
+              !didTriggerUpdateRelaunchResume,
+              !HostAppBootstrap.isRunningUnderTests(environment: environment),
+              let activeController = controller
+        else {
+            return
+        }
+        didTriggerUpdateRelaunchResume = true
+        Task { @MainActor in
+            _ = await activeController.resumeHostingAfterUpdateRelaunchIfNeeded()
+        }
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !didCompleteShutdown, let activeController = controller else {
@@ -74,6 +101,7 @@ enum HostAppBootstrap {
                 gestureShortcutReader: SystemSymbolicHotKeyReader()
             ),
             remoteUpdateDriver: remoteUpdateDriver,
+            remoteUpdateRelaunchDefaults: liveDefaults,
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
     }

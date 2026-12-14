@@ -376,6 +376,7 @@ extension HostSessionController {
             return false
         }
         remoteUpdate.isRelaunchCommitted = true
+        recordPendingUpdateRelaunchResume(target: target)
         await peer.host.beginRejectingNewSessionsForUpdate()
         await sendHostUpdateStatus(.relaunching(target), peer: peer)
         if activeSessionID == peer.sessionID {
@@ -388,6 +389,57 @@ extension HostSessionController {
         }
         await stopHosting()
         return true
+    }
+
+    @discardableResult
+    func resumeHostingAfterUpdateRelaunchIfNeeded() async -> Bool {
+        guard !isHosting,
+              let pending = remoteUpdate.relaunchResumeStore.consumeValid(nowUnixSeconds: clock())
+        else {
+            return false
+        }
+        do {
+            try await startHosting(port: pending.preferredPort)
+        } catch {
+            guard pending.preferredPort != 0 else {
+                return false
+            }
+            do {
+                try await startHosting(port: 0)
+            } catch {
+                return false
+            }
+        }
+        guard isHosting else {
+            return false
+        }
+        if pending.restoreTokenCloudflareNamedTunnel,
+           cloudflareState.activeRoute == nil,
+           !cloudflareState.namedHostname.isEmpty,
+           !cloudflareState.tunnelTokenDraft.isEmpty {
+            let loopbackPort = pending.cloudflareLoopbackPort ?? HostDualWebSocketServer.defaultLoopbackPort
+            _ = try? await startCloudflareNamedTunnel(loopbackPort: loopbackPort)
+        }
+        return true
+    }
+
+    private func recordPendingUpdateRelaunchResume(target: HostUpdateVersionInfo) {
+        let restoreTokenTunnel = if case .cloudflareNamedTunnel = cloudflareState.activeRoute,
+                                    cloudflareState.savedLocalTunnelSummary == nil {
+            true
+        } else {
+            false
+        }
+        remoteUpdate.relaunchResumeStore.record(
+            PendingHostUpdateRelaunchResume(
+                recordedAtUnixSeconds: clock(),
+                preferredPort: listeningPort ?? 0,
+                restoreTokenCloudflareNamedTunnel: restoreTokenTunnel,
+                cloudflareLoopbackPort: restoreTokenTunnel ? cloudflareState.loopbackPort : nil,
+                targetVersion: target.version,
+                targetBuild: target.build
+            )
+        )
     }
 
     private func isSameLiveRelaunchAttempt(

@@ -15,6 +15,7 @@ struct RemoteUpdateSessionPeer: Sendable {
 @MainActor
 struct HostRemoteUpdateState {
     let driver: any HostRemoteUpdateDriving
+    let relaunchResumeStore: HostUpdateRelaunchResumeStore
     let authorityGate = HostUpdateAuthorityGate()
     var attemptID: UUID?
     var activePeer: RemoteUpdateSessionPeer?
@@ -26,8 +27,12 @@ struct HostRemoteUpdateState {
     var isRelaunchCommitted = false
     var eventSendTask: Task<Void, Never>?
 
-    init(driver: (any HostRemoteUpdateDriving)? = nil) {
+    init(
+        driver: (any HostRemoteUpdateDriving)? = nil,
+        relaunchResumeDefaults: UserDefaults? = nil
+    ) {
         self.driver = driver ?? InertHostRemoteUpdateDriver()
+        relaunchResumeStore = HostUpdateRelaunchResumeStore(defaults: relaunchResumeDefaults)
     }
 
     mutating func resetFlowState() {
