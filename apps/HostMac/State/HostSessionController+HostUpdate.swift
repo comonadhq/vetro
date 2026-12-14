@@ -264,13 +264,17 @@ extension HostSessionController {
         }
         _ = remoteUpdate.driver.cancelRemoteUpdate()
         remoteUpdate.resetFlowState()
-        _ = await recordHostUpdateAudit(
-            action: .hostUpdateCancel,
-            result: .cancelled,
-            targetVersion: target,
-            peer: peer
-        )
-        await sendHostUpdateStatus(.failed(.cancelled), peer: peer)
+        let cancelTask = enqueueRemoteUpdateAuditAndSend { [weak self] in
+            guard let self else { return }
+            _ = await self.recordHostUpdateAudit(
+                action: .hostUpdateCancel,
+                result: .cancelled,
+                targetVersion: target,
+                peer: peer
+            )
+            await self.sendHostUpdateStatus(.failed(.cancelled), peer: peer)
+        }
+        await cancelTask.value
     }
 
     private func handleRemoteUpdateDriverEvent(_ event: HostRemoteUpdateEvent) {
@@ -311,11 +315,12 @@ extension HostSessionController {
             }
         case let .available(info):
             let shouldAudit = remoteUpdate.auditedAvailableCandidate != info.available
+            let generation = remoteUpdate.sendGeneration
             remoteUpdate.stagedCandidate = info.available
             remoteUpdate.stagedAvailableInfo = info
             remoteUpdate.auditedAvailableCandidate = info.available
             enqueueRemoteUpdateAuditAndSend { [weak self] in
-                guard let self else { return }
+                guard let self, self.remoteUpdate.sendGeneration == generation else { return }
                 if shouldAudit {
                     _ = await self.recordHostUpdateAudit(
                         action: .hostUpdateCheck,

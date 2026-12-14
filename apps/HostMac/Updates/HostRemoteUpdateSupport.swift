@@ -28,6 +28,7 @@ struct HostRemoteUpdateState {
     var committedRelaunchTarget: HostUpdateVersionInfo?
     var committedRelaunchResume: PendingHostUpdateRelaunchResume?
     var eventSendTask: Task<Void, Never>?
+    var sendGeneration: UInt64 = 0
 
     var isRelaunchCommitted: Bool {
         authorityGate.isRelaunchCommitted
@@ -49,6 +50,7 @@ struct HostRemoteUpdateState {
         auditedAvailableCandidate = nil
         isCheckingOrInstalling = false
         hasInstallRequest = false
+        sendGeneration &+= 1
         authorityGate.clearAttempt()
     }
 }

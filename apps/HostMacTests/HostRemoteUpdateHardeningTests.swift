@@ -1,6 +1,9 @@
 import CoreProtocol
 import CryptoKit
+import CryptoNoise
 import Foundation
+import NetworkAdapters
+import Synchronization
 import Testing
 @testable import VetroHost
 
@@ -104,6 +107,69 @@ struct HostRemoteUpdateHardeningTests {
             expectedVersion: target
         ) == nil)
     }
+
+    @Test(
+        "Cancel invalidates queued progress behind a blocked send so stale progress never follows cancelled",
+        .timeLimit(.minutes(1))
+    )
+    func cancelInvalidatesQueuedProgressBehindBlockedControlSend() async throws {
+        let driver = ScriptedRemoteUpdateDriver()
+        let auditLog = InMemoryCareAuditLog()
+        let (host, client) = try await makeConnectedHost(driver: driver, auditLog: auditLog)
+        defer { Task { await client.close()
+            await host.stopHosting()
+        } }
+
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.checkHostUpdate.encode()))
+        _ = try await receiveUpdateStatus(on: client) { $0.state == .checking }
+        try driver.emitAvailable(HostUpdateAvailableInfo(available: target, releaseNotesSummary: "Notes"))
+        _ = try await receiveUpdateStatus(on: client) {
+            if case .available = $0.state { true } else { false }
+        }
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.installHostUpdate(expectedVersion: target.version, expectedBuild: target.build)
+                .encode()
+        ))
+        try await waitUntilMain { driver.installedTargets == [target] }
+
+        let releaseBlockedSend = AsyncGate()
+        host.remoteUpdate.eventSendTask = Task { @MainActor in
+            await releaseBlockedSend.wait()
+        }
+        driver.emitEvent(.downloading(progressPercent: 50))
+        driver.emitEvent(.extracting(progressPercent: 80))
+
+        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.cancelHostUpdate.encode()))
+        try await waitUntilMain { driver.cancelCalls == 1 }
+        await releaseBlockedSend.open()
+
+        let cancelled = try await receiveUpdateStatus(on: client) { $0.state == .failed(.cancelled) }
+        #expect(cancelled.state == .failed(.cancelled))
+        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.checkHostUpdate.encode()))
+        let nextStatus = try await receiveUpdateStatus(on: client) { _ in true }
+        #expect(nextStatus.state == .checking)
+    }
+}
+
+private actor AsyncGate {
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        let pending = waiters
+        waiters.removeAll()
+        for waiter in pending {
+            waiter.resume()
+        }
+    }
 }
 
 private extension HostRemoteUpdateHardeningTests {
@@ -134,5 +200,54 @@ private extension HostRemoteUpdateHardeningTests {
         }
         try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
             .write(to: contents.appendingPathComponent("Info.plist"))
+    }
+
+    func makeConnectedHost(
+        driver: any HostRemoteUpdateDriving,
+        auditLog: any CareAuditLogging,
+        accessibilityChecker: StubAccessibilityChecker = StubAccessibilityChecker(trusted: true)
+    ) async throws -> (HostSessionController, ClientQuicTransport) {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "iphone", name: "Alex iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1000)
+        ])
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+        let host = try HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: peerStore,
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: accessibilityChecker,
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            careServices: HostCareServices(auditLog: auditLog),
+            remoteUpdateDriver: driver
+        )
+        try await host.startHosting(port: 0)
+        let port = try #require(host.listeningPort)
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        _ = try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
+        try await waitUntilMain { host.activeSessionWelcomeSent }
+        return (host, client)
+    }
+
+    func receiveUpdateStatus(
+        on client: ClientQuicTransport,
+        matching predicate: (HostUpdateStatusPayload) -> Bool
+    ) async throws -> HostUpdateStatusPayload {
+        for _ in 0 ..< 12 {
+            let frame = try await client.receiveFrame()
+            if frame.channel == .control,
+               case let .hostUpdateStatus(payload) = try ControlMessage.decode(frame.payload),
+               predicate(payload) {
+                return payload
+            }
+        }
+        throw NetworkAdapterError.requestTimedOut
     }
 }

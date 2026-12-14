@@ -199,21 +199,25 @@ extension HostSessionController {
         await (committedPeer?.host ?? sessionArbiter)?.resumeAcceptingNewSessionsAfterFailedUpdate()
         refreshRemoteUpdateAuthorityGate()
         if let committedPeer {
-            if isHosting, activeSessionID == committedPeer.sessionID {
-                await auditAndSendUpdateFailure(
-                    action: .hostUpdateRelaunch,
-                    reason: reason,
-                    targetVersion: committedTarget,
-                    peer: committedPeer
-                )
-            } else {
-                _ = await recordHostUpdateAudit(
-                    action: .hostUpdateRelaunch,
-                    result: .failure(reason),
-                    targetVersion: committedTarget,
-                    peer: committedPeer
-                )
+            let failureTask = enqueueRemoteUpdateAuditAndSend { [weak self] in
+                guard let self else { return }
+                if self.isHosting, self.activeSessionID == committedPeer.sessionID {
+                    await self.auditAndSendUpdateFailure(
+                        action: .hostUpdateRelaunch,
+                        reason: reason,
+                        targetVersion: committedTarget,
+                        peer: committedPeer
+                    )
+                } else {
+                    _ = await self.recordHostUpdateAudit(
+                        action: .hostUpdateRelaunch,
+                        result: .failure(reason),
+                        targetVersion: committedTarget,
+                        peer: committedPeer
+                    )
+                }
             }
+            await failureTask.value
         }
     }
 
@@ -345,17 +349,24 @@ extension HostSessionController {
     }
 
     func enqueueRemoteUpdateSend(_ state: HostUpdateState, peer: RemoteUpdateSessionPeer) {
+        let generation = remoteUpdate.sendGeneration
         enqueueRemoteUpdateAuditAndSend { [weak self] in
-            await self?.sendHostUpdateStatus(state, peer: peer)
+            guard let self, self.remoteUpdate.sendGeneration == generation else {
+                return
+            }
+            await self.sendHostUpdateStatus(state, peer: peer)
         }
     }
 
-    func enqueueRemoteUpdateAuditAndSend(_ operation: @escaping @MainActor () async -> Void) {
+    @discardableResult
+    func enqueueRemoteUpdateAuditAndSend(_ operation: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
         let previous = remoteUpdate.eventSendTask
-        remoteUpdate.eventSendTask = Task { @MainActor in
+        let next = Task { @MainActor in
             await previous?.value
             await operation()
         }
+        remoteUpdate.eventSendTask = next
+        return next
     }
 
     func auditAndSendUpdateFailure(
