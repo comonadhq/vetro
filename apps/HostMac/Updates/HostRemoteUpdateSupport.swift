@@ -18,6 +18,7 @@ struct HostRemoteUpdateState {
     let authorityGate = HostUpdateAuthorityGate()
     var activePeer: RemoteUpdateSessionPeer?
     var stagedCandidate: HostUpdateVersionInfo?
+    var stagedAvailableInfo: HostUpdateAvailableInfo?
     var auditedAvailableCandidate: HostUpdateVersionInfo?
     var isCheckingOrInstalling = false
     var hasInstallRequest = false
@@ -31,6 +32,7 @@ struct HostRemoteUpdateState {
     mutating func resetFlowState() {
         activePeer = nil
         stagedCandidate = nil
+        stagedAvailableInfo = nil
         auditedAvailableCandidate = nil
         isCheckingOrInstalling = false
         hasInstallRequest = false

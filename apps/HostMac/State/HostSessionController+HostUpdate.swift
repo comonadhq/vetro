@@ -103,6 +103,19 @@ extension HostSessionController {
             )
             return
         }
+        if remoteUpdate.activePeer?.sessionID == peer.sessionID,
+           !remoteUpdate.hasInstallRequest,
+           !remoteUpdate.isRelaunchCommitted,
+           let stagedAvailable = remoteUpdate.stagedAvailableInfo {
+            _ = await recordHostUpdateAudit(
+                action: .hostUpdateCheck,
+                result: .available,
+                targetVersion: stagedAvailable.available,
+                peer: peer
+            )
+            await sendHostUpdateStatus(.available(stagedAvailable), peer: peer)
+            return
+        }
         if remoteUpdate.isRelaunchCommitted
             || remoteUpdate.isCheckingOrInstalling
             || remoteUpdate.driver.isBusyWithLocalUpdate {
@@ -111,6 +124,7 @@ extension HostSessionController {
         }
         remoteUpdate.activePeer = peer
         remoteUpdate.stagedCandidate = nil
+        remoteUpdate.stagedAvailableInfo = nil
         remoteUpdate.auditedAvailableCandidate = nil
         remoteUpdate.hasInstallRequest = false
         remoteUpdate.isCheckingOrInstalling = true
@@ -287,6 +301,7 @@ extension HostSessionController {
         case let .available(info):
             let shouldAudit = remoteUpdate.auditedAvailableCandidate != info.available
             remoteUpdate.stagedCandidate = info.available
+            remoteUpdate.stagedAvailableInfo = info
             remoteUpdate.auditedAvailableCandidate = info.available
             enqueueRemoteUpdateAuditAndSend { [weak self] in
                 guard let self else { return }

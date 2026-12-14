@@ -139,6 +139,10 @@ struct HostRemoteUpdateTests {
         driver.emitAvailable(availableInfo)
         #expect(try await receiveHostUpdateStatus(on: client).state == .available(availableInfo))
 
+        try await sendControl(.checkHostUpdate, on: client)
+        #expect(try await receiveHostUpdateStatus(on: client).state == .available(availableInfo))
+        #expect(driver.startCheckCalls == 1)
+
         try await sendControl(.installHostUpdate(expectedVersion: "1.0.1", expectedBuild: "10001000"), on: client)
         try await waitUntilMain { driver.installedTargets == [target] }
 
