@@ -33,6 +33,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         case idle
         case probingCheck
         case awaitingInstallApproval(SparkleUpdateCandidate, HostUpdateVersionInfo)
+        case preflightVerifying(expected: HostUpdateVersionInfo)
         case silentInstalling(expected: HostUpdateVersionInfo)
         case cancellingStagedInstaller
     }
@@ -58,6 +59,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     let hostBundleIdentifier: String
     private let authChecker: any HostUpdateInstallAuthorizationChecking
     let signatureVerifier: any HostUpdateSignatureVerifying
+    let preflightVerifier: any HostUpdateArchivePreflightVerifying
     private let userDefaults: UserDefaults?
     let betaChannelLock: Mutex<Bool>
     var userDriver: DualModeSparkleUserDriver?
@@ -73,9 +75,10 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     var needsCancelStagedInstaller = false
     var installStartedAt: Date?
     var expectedEdSignatureBase64: String?
+    var expectedArchiveSHA256: Data?
+    var deferredHandoffFailureReason: HostUpdateFailureReason?
     var savedAutoDownloadSetting: Bool?
-    var pendingImmediateInstall: SendableRelaunchBox?
-    var relaunchPrepTask: Task<Void, Never>?
+    var preflightTask: Task<Void, Never>?
 
     var includesBetaChannel: Bool {
         get {
@@ -96,6 +99,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         hostBundle: Bundle = .main,
         authChecker: any HostUpdateInstallAuthorizationChecking = SystemHostUpdateAuthChecker(),
         signatureVerifier: any HostUpdateSignatureVerifying = SystemHostUpdateSignatureVerifier(),
+        preflightVerifier: any HostUpdateArchivePreflightVerifying = SystemHostUpdateArchivePreflightVerifier(),
         updaterOverride: (any SparkleUpdaterSessionDriving)? = nil
     ) {
         self.currentVersion = currentVersion
@@ -106,6 +110,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         hostBundleIdentifier = hostBundle.bundleIdentifier ?? "uk.co.comonad.vetro.host"
         self.authChecker = authChecker
         self.signatureVerifier = signatureVerifier
+        self.preflightVerifier = preflightVerifier
         let initialBeta = if let userDefaults, userDefaults.object(forKey: Self.betaChannelDefaultsKey) != nil {
             userDefaults.bool(forKey: Self.betaChannelDefaultsKey)
         } else {
@@ -198,7 +203,10 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         ) {
             return unavailable
         }
-        guard let updater, let userDriver else {
+        guard case let .ready(_, publicEDKeyBase64) = availability,
+              let updater,
+              userDriver != nil
+        else {
             return .unconfigured
         }
         guard case let .awaitingInstallApproval(candidate, staged) = remotePhase,
@@ -220,43 +228,35 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
             finishRemoteFlowAndRestoreSettings()
             return .requiresAdminAuth
         }
-        guard SystemHostUpdateSignatureVerifier.isValidBase64Ed25519Signature(candidate.edSignatureBase64) else {
+        guard let fileURL = candidate.fileURL,
+              fileURL.scheme?.lowercased() == "https",
+              let edSignature = candidate.edSignatureBase64,
+              SystemHostUpdateSignatureVerifier.isValidBase64Ed25519Signature(edSignature)
+        else {
             finishRemoteFlowAndRestoreSettings()
             return .signatureInvalid
         }
-        savedAutoDownloadSetting = updater.automaticallyDownloadsUpdates
-        updater.automaticallyDownloadsUpdates = true
-        installStartedAt = Date()
-        expectedEdSignatureBase64 = candidate.edSignatureBase64
-        remotePhase = .silentInstalling(expected: staged)
-        didCancelRemote = false
-        didEmitTerminalRemoteEvent = false
-        allowSparkleRelaunch = false
-        needsCancelStagedInstaller = false
-        userDriver.beginRemoteSession(.silentInstall)
-        updater.checkForUpdatesInBackground()
+        startPreflightVerificationAndAuthorizedHandoff(
+            staged: staged,
+            fileURL: fileURL,
+            publicEDKeyBase64: publicEDKeyBase64,
+            edSignature: edSignature
+        )
         return nil
     }
 
     @discardableResult
     func cancelRemoteUpdate() -> Bool {
-        guard remotePhase != .idle || userDriver?.isRemoteActive == true else {
+        guard !didStartRelaunchHandoff,
+              remotePhase != .idle || userDriver?.isRemoteActive == true
+        else {
             return false
         }
         didCancelRemote = true
-        relaunchPrepTask?.cancel()
-        relaunchPrepTask = nil
-        if let handler = pendingImmediateInstall {
-            pendingImmediateInstall = nil
-            restoreAutoDownloadSettingIfSaved()
-            allowSparkleRelaunch = false
-            needsCancelStagedInstaller = true
-            handler.invoke()
-            return true
-        }
-        if case .awaitingInstallApproval = remotePhase, updater?.sessionInProgress != true {
+        preflightTask?.cancel()
+        preflightTask = nil
+        if updater?.sessionInProgress != true {
             finishRemoteFlowAndRestoreSettings()
-            return true
         }
         return true
     }

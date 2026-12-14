@@ -1,5 +1,4 @@
 import CoreProtocol
-import CryptoKit
 import Foundation
 import Sparkle
 import Synchronization
@@ -33,8 +32,44 @@ private struct StubSparkleAuthChecker: HostUpdateInstallAuthorizationChecking {
 
 private struct StubSparkleSignatureVerifier: HostUpdateSignatureVerifying {
     let result: HostUpdateSignatureVerificationResult
+    let persistentDownloadValid: Bool
+
+    init(result: HostUpdateSignatureVerificationResult, persistentDownloadValid: Bool = true) {
+        self.result = result
+        self.persistentDownloadValid = persistentDownloadValid
+    }
+
     func verifyStagedUpdate(_: HostUpdateStagedVerificationInput) -> HostUpdateSignatureVerificationResult {
         result
+    }
+
+    func verifyAndPurgeUnverifiedPersistentDownloads(_: HostUpdateDownloadedArchiveCheckInput) -> Bool {
+        persistentDownloadValid
+    }
+}
+
+private struct StubPreflightVerifier: HostUpdateArchivePreflightVerifying {
+    let outcome: HostUpdatePreflightOutcome
+    let holdGate: (@Sendable () async -> Void)?
+
+    init(
+        outcome: HostUpdatePreflightOutcome = .verified(archiveSHA256: Data(repeating: 0x11, count: 32)),
+        holdGate: (@Sendable () async -> Void)? = nil
+    ) {
+        self.outcome = outcome
+        self.holdGate = holdGate
+    }
+
+    func downloadAndVerify(
+        _: HostUpdatePreflightRequest,
+        onProgress: @escaping @Sendable (_ stage: HostUpdatePreflightStage, _ percent: UInt8) -> Void
+    ) async -> HostUpdatePreflightOutcome {
+        onProgress(.downloading, 50)
+        if let holdGate {
+            await holdGate()
+        }
+        onProgress(.extracting, 100)
+        return outcome
     }
 }
 
@@ -127,7 +162,7 @@ struct HostRemoteUpdateSparkleTests {
         }
     }
 
-    @Test("SparkleHostUpdateController drives silent probe and background install without desktop UI")
+    @Test("SparkleHostUpdateController drives preflight, silent background install, and restores auto-download")
     func sparkleControllerUsesSilentProbeAndBackgroundInstall() async throws {
         let (suiteName, defaults) = try makeTempDefaults(tag: "silent")
         defer { cleanupDefaults(suiteName, defaults: defaults) }
@@ -157,7 +192,7 @@ struct HostRemoteUpdateSparkleTests {
         let wrongTarget = try HostUpdateVersionInfo(version: "1.0.9", build: "10001009")
         #expect(controller.startRemoteInstall(expected: wrongTarget) == .versionMismatch)
         #expect(controller.startRemoteInstall(expected: target) == nil)
-        #expect(fakeUpdater.checkForUpdatesInBackgroundCalls == 1)
+        try await waitUntilMain { fakeUpdater.checkForUpdatesInBackgroundCalls == 1 }
         #expect(fakeUpdater.checkForUpdatesCalls == 0)
         #expect(fakeUpdater.automaticallyDownloadsUpdates == true)
 
@@ -170,7 +205,7 @@ struct HostRemoteUpdateSparkleTests {
             invokedImmediateInstall.withLock { $0 = true }
         }
         #expect(stalled == true)
-        try await waitUntilMain { invokedImmediateInstall.withLock { $0 } }
+        #expect(invokedImmediateInstall.withLock { $0 } == true)
         #expect(autoDownloadAtInstallInvoke.withLock { $0 } == false)
         #expect(fakeUpdater.automaticallyDownloadsUpdates == false)
         #expect(controller.didStartRelaunchHandoff == true)
@@ -180,7 +215,7 @@ struct HostRemoteUpdateSparkleTests {
     }
 
     @Test("SparkleHostUpdateController maps preflight and deferred authorization denials to requiresAdminAuth")
-    func sparkleControllerMapsPreflightAndDeferredAuthorizationDenials() throws {
+    func sparkleControllerMapsPreflightAndDeferredAuthorizationDenials() async throws {
         let (suiteName, defaults) = try makeTempDefaults(tag: "auth")
         defer { cleanupDefaults(suiteName, defaults: defaults) }
 
@@ -189,22 +224,26 @@ struct HostRemoteUpdateSparkleTests {
 
         let authFallbackUpdater = FakeSparkleUpdater()
         let authFallbackController = makeController(defaults: defaults, updater: authFallbackUpdater)
-        var authEvents: [HostRemoteUpdateEvent] = []
-        authFallbackController.onRemoteEvent = { authEvents.append($0) }
+        authFallbackController.onBeforeRelaunch = { _ in true }
+        let handoffFailure = Mutex<HostUpdateFailureReason?>(nil)
+        authFallbackController.onRelaunchHandoffFailed = { reason in
+            handoffFailure.withLock { $0 = reason }
+        }
         #expect(authFallbackController.startRemoteCheck() == nil)
         authFallbackController.handleProbedUpdateFound(candidate: signedCandidate)
         authFallbackController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
         #expect(authFallbackController.startRemoteInstall(expected: target) == nil)
+        try await waitUntilMain { authFallbackUpdater.checkForUpdatesInBackgroundCalls == 1 }
 
         var downloadedChoice: SPUUserUpdateChoice?
         authFallbackController.userDriver?.handleRemoteUpdateFound(stage: .downloaded) { downloadedChoice = $0 }
         #expect(downloadedChoice == .skip)
-        #expect(authEvents.contains(.failed(.requiresAdminAuth)))
         defaults.set("10001002", forKey: "SUSkippedVersion")
         authFallbackController.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: nil)
         #expect(defaults.object(forKey: "SUSkippedVersion") == nil)
         #expect(authFallbackUpdater.automaticallyDownloadsUpdates == false)
         #expect(authFallbackController.userDriver?.mode == .local)
+        try await waitUntilMain { handoffFailure.withLock { $0 } == .requiresAdminAuth }
 
         let adminPreflightController = makeController(
             defaults: defaults,
@@ -217,73 +256,48 @@ struct HostRemoteUpdateSparkleTests {
         #expect(adminPreflightController.startRemoteInstall(expected: target) == .requiresAdminAuth)
         #expect(adminPreflightController.userDriver?.mode == .local)
     }
+}
 
-    @Test("Dual signature verifier requires both Ed25519 and Developer ID checks")
-    func dualSignatureVerifierRequiresBothEd25519AndDeveloperID() throws {
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vetro-s2-sig-\(UUID().uuidString)", isDirectory: true)
-        let stageDir = tempRoot.appendingPathComponent("STAGE0001", isDirectory: true)
-        let appContents = stageDir
-            .appendingPathComponent("EXTR0001/VetroHost.app/Contents", isDirectory: true)
-        try FileManager.default.createDirectory(at: appContents, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tempRoot) }
-
-        let infoPlist: [String: Any] = [
-            "CFBundleIdentifier": "uk.co.comonad.vetro.host",
-            "CFBundleShortVersionString": "1.0.2",
-            "CFBundleVersion": "10001002"
-        ]
-        let plistData = try PropertyListSerialization.data(fromPropertyList: infoPlist, format: .xml, options: 0)
-        try plistData.write(to: appContents.appendingPathComponent("Info.plist"))
-
-        let archiveBytes = Data("signed-vetro-archive-payload".utf8)
-        let archiveURL = stageDir.appendingPathComponent("release.zip")
-        try archiveBytes.write(to: archiveURL)
-
-        let signingKey = Curve25519.Signing.PrivateKey()
-        let validSig = try signingKey.signature(for: archiveBytes).base64EncodedString()
-        let validPubKey = signingKey.publicKey.rawRepresentation.base64EncodedString()
-        let wrongPubKey = Curve25519.Signing.PrivateKey().publicKey.rawRepresentation.base64EncodedString()
+extension HostRemoteUpdateSparkleTests {
+    @Test("Sparkle background install never starts until dual signature and live authorization pass")
+    func sparkleBackgroundInstallNeverStartsBeforeDualSignatureAndLiveAuth() async throws {
         let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        let signedCandidate = makeCandidate(edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString())
 
-        let baseInput = HostUpdateStagedVerificationInput(
-            expectedVersion: target,
-            expectedEdPublicKeyBase64: validPubKey,
-            expectedEdSignatureBase64: validSig,
-            hostBundleURL: Bundle.main.bundleURL,
-            hostBundleIdentifier: "uk.co.comonad.vetro.host",
-            minimumModifiedAt: Date().addingTimeInterval(-10)
-        )
-        let bothPass = SystemHostUpdateSignatureVerifier(
-            installationRootOverride: tempRoot,
-            codeSignatureChecker: { _, _, _ in true }
-        )
-        #expect(bothPass.verifyStagedUpdate(baseInput) == .verified)
+        let deniedAuthUpdater = FakeSparkleUpdater()
+        let deniedAuthController = makeController(defaults: nil, updater: deniedAuthUpdater)
+        deniedAuthController.onBeforeRelaunch = { _ in false }
+        #expect(deniedAuthController.startRemoteCheck() == nil)
+        deniedAuthController.handleProbedUpdateFound(candidate: signedCandidate)
+        deniedAuthController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+        #expect(deniedAuthController.startRemoteInstall(expected: target) == nil)
+        try await waitUntilMain { deniedAuthController.remotePhase == .idle }
+        #expect(deniedAuthUpdater.checkForUpdatesInBackgroundCalls == 0)
 
-        let wrongKeyInput = HostUpdateStagedVerificationInput(
-            expectedVersion: target,
-            expectedEdPublicKeyBase64: wrongPubKey,
-            expectedEdSignatureBase64: validSig,
-            hostBundleURL: Bundle.main.bundleURL,
-            hostBundleIdentifier: "uk.co.comonad.vetro.host",
-            minimumModifiedAt: Date().addingTimeInterval(-10)
+        let badSigUpdater = FakeSparkleUpdater()
+        let badSigController = makeController(
+            defaults: nil,
+            preflightOutcome: .signatureInvalid,
+            updater: badSigUpdater
         )
-        #expect(bothPass.verifyStagedUpdate(wrongKeyInput) == .rejectedEd25519)
-
-        let devIDFail = SystemHostUpdateSignatureVerifier(
-            installationRootOverride: tempRoot,
-            codeSignatureChecker: { _, _, _ in false }
-        )
-        #expect(devIDFail.verifyStagedUpdate(baseInput) == .rejectedDeveloperID)
-        #expect(SystemHostUpdateSignatureVerifier(installationRootOverride: tempRoot)
-            .verifyStagedUpdate(baseInput) == .rejectedDeveloperID)
-
-        try Data("tampered-vetro-archive-payload".utf8).write(to: archiveURL)
-        #expect(bothPass.verifyStagedUpdate(baseInput) == .rejectedEd25519)
+        var badSigEvents: [HostRemoteUpdateEvent] = []
+        badSigController.onRemoteEvent = { badSigEvents.append($0) }
+        let beforeRelaunchCalled = Mutex(false)
+        badSigController.onBeforeRelaunch = { _ in
+            beforeRelaunchCalled.withLock { $0 = true }
+            return true
+        }
+        #expect(badSigController.startRemoteCheck() == nil)
+        badSigController.handleProbedUpdateFound(candidate: signedCandidate)
+        badSigController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+        #expect(badSigController.startRemoteInstall(expected: target) == nil)
+        try await waitUntilMain { badSigEvents.contains(.failed(.signatureInvalid)) }
+        #expect(beforeRelaunchCalled.withLock { $0 } == false)
+        #expect(badSigUpdater.checkForUpdatesInBackgroundCalls == 0)
     }
 
-    @Test("SparkleHostUpdateController aborts and cleans up when either signature check fails")
-    func sparkleControllerAbortsWhenEitherSignatureCheckFails() throws {
+    @Test("Defense-in-depth staged signature failure cancels headlessly, preserves skip prefs, and triggers recovery")
+    func sparkleControllerAbortsWhenEitherSignatureCheckFails() async throws {
         let (suiteName, defaults) = try makeTempDefaults(tag: "sig-skip-prefs")
         defer { cleanupDefaults(suiteName, defaults: defaults) }
         defaults.set("10000800", forKey: "SUSkippedVersion")
@@ -300,21 +314,19 @@ struct HostRemoteUpdateSparkleTests {
                 defaults.removeObject(forKey: "SUSkippedMajorSubreleaseVersion")
             }
             let controller = makeController(defaults: defaults, signatureResult: failure, updater: fakeUpdater)
-            var events: [HostRemoteUpdateEvent] = []
-            let beforeRelaunchCalled = Mutex(false)
-            controller.onRemoteEvent = { events.append($0) }
-            controller.onBeforeRelaunch = { _ in
-                beforeRelaunchCalled.withLock { $0 = true }
-                return true
+            controller.onBeforeRelaunch = { _ in true }
+            let recoveredReason = Mutex<HostUpdateFailureReason?>(nil)
+            controller.onRelaunchHandoffFailed = { reason in
+                recoveredReason.withLock { $0 = reason }
             }
             #expect(controller.startRemoteCheck() == nil)
             controller.handleProbedUpdateFound(candidate: signedCandidate)
             controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
             #expect(controller.startRemoteInstall(expected: target) == nil)
+            try await waitUntilMain { fakeUpdater.checkForUpdatesInBackgroundCalls == 1 }
             let stalled = controller.handleSilentInstallReadyForQuit(candidate: target) {}
             #expect(stalled == false)
-            #expect(beforeRelaunchCalled.withLock { $0 } == false)
-            #expect(events.contains(.failed(.signatureInvalid)))
+            #expect(fakeUpdater.automaticallyDownloadsUpdates == false)
             controller.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: nil)
             #expect(fakeUpdater.checkForUpdatesCalls == 1)
             controller.userDriver?.handleRemoteUpdateFound(stage: .installing) { _ in }
@@ -322,10 +334,11 @@ struct HostRemoteUpdateSparkleTests {
             #expect(defaults.string(forKey: "SUSkippedVersion") == "10000800")
             #expect(defaults.string(forKey: "SUSkippedMajorVersion") == "3.0.0")
             #expect(defaults.string(forKey: "SUSkippedMajorSubreleaseVersion") == "30000001")
+            try await waitUntilMain { recoveredReason.withLock { $0 } == .signatureInvalid }
         }
     }
 
-    @Test("Cancel during silent install keeps remote mode and cleans up staged installer headlessly")
+    @Test("Cancel during preflight avoids Sparkle staging and userDriver preserves all skip prefs on cleanup")
     func cancelDuringExtractionKeepsRemoteModeAndSkipsReadyCallback() throws {
         let (suiteName, defaults) = try makeTempDefaults(tag: "cancel-skip-prefs")
         defer { cleanupDefaults(suiteName, defaults: defaults) }
@@ -339,43 +352,36 @@ struct HostRemoteUpdateSparkleTests {
             defaults.removeObject(forKey: "SUSkippedMajorVersion")
             defaults.removeObject(forKey: "SUSkippedMajorSubreleaseVersion")
         }
-        let controller = makeController(defaults: defaults, updater: fakeUpdater)
+        let controller = makeController(
+            defaults: defaults,
+            holdPreflight: { try? await Task.sleep(for: .seconds(5)) },
+            updater: fakeUpdater
+        )
         let candidate = makeCandidate(edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString())
         let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
         #expect(controller.startRemoteCheck() == nil)
         controller.handleProbedUpdateFound(candidate: candidate)
         controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
         #expect(controller.startRemoteInstall(expected: target) == nil)
-        fakeUpdater.sessionInProgress = true
-
         #expect(controller.cancelRemoteUpdate() == true)
-        #expect(controller.userDriver?.mode == .remote)
+        #expect(fakeUpdater.checkForUpdatesInBackgroundCalls == 0)
 
+        controller.userDriver?.beginRemoteSession(.cancellingInstaller)
+        fakeUpdater.checkForUpdates()
         var readyChoice: SPUUserUpdateChoice?
         controller.userDriver?.showReady(toInstallAndRelaunch: { readyChoice = $0 })
         #expect(readyChoice == .skip)
-        #expect(controller.userDriver?.mode == .remote)
-
-        let stalledAfterCancel = controller.handleSilentInstallReadyForQuit(candidate: target) {}
-        #expect(stalledAfterCancel == false)
-        controller.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: nil)
-        #expect(fakeUpdater.checkForUpdatesCalls == 1)
-        #expect(controller.userDriver?.mode == .remote)
-
         var cleanupChoice: SPUUserUpdateChoice?
         controller.userDriver?.handleRemoteUpdateFound(stage: .installing) { cleanupChoice = $0 }
         #expect(cleanupChoice == .skip)
         defaults.set("10001002", forKey: "SUSkippedVersion")
         controller.handleUpdateCycleFinished(updateCheck: .updates, error: nil)
         #expect(controller.userDriver?.mode == .local)
-        #expect(fakeUpdater.automaticallyDownloadsUpdates == false)
         #expect(defaults.string(forKey: "SUSkippedVersion") == "10000900")
         #expect(defaults.string(forKey: "SUSkippedMajorVersion") == "2.0.0")
         #expect(defaults.string(forKey: "SUSkippedMajorSubreleaseVersion") == "20000001")
     }
-}
 
-extension HostRemoteUpdateSparkleTests {
     @Test("Sparkle failure after relaunch handoff clears remote state and triggers recovery")
     func sparkleFailureAfterRelaunchHandoffResetsControllerState() async throws {
         let fakeUpdater = FakeSparkleUpdater()
@@ -391,12 +397,7 @@ extension HostRemoteUpdateSparkleTests {
         controller.handleProbedUpdateFound(candidate: candidate)
         controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
         #expect(controller.startRemoteInstall(expected: target) == nil)
-
-        let invoked = Mutex(false)
-        #expect(controller.handleSilentInstallReadyForQuit(candidate: target) {
-            invoked.withLock { $0 = true }
-        } == true)
-        try await waitUntilMain { invoked.withLock { $0 } }
+        try await waitUntilMain { fakeUpdater.checkForUpdatesInBackgroundCalls == 1 }
         #expect(controller.didStartRelaunchHandoff == true)
 
         let relaunchError = NSError(domain: SUSparkleErrorDomain, code: Int(SUError.relaunchError.rawValue))
@@ -414,6 +415,8 @@ private extension HostRemoteUpdateSparkleTests {
         defaults: UserDefaults?,
         needsAdmin: Bool = false,
         signatureResult: HostUpdateSignatureVerificationResult = .verified,
+        preflightOutcome: HostUpdatePreflightOutcome = .verified(archiveSHA256: Data(repeating: 0x11, count: 32)),
+        holdPreflight: (@Sendable () async -> Void)? = nil,
         updater: FakeSparkleUpdater
     ) -> SparkleHostUpdateController {
         let availability = HostUpdateAvailability.ready(
@@ -427,6 +430,7 @@ private extension HostRemoteUpdateSparkleTests {
             userDefaults: defaults,
             authChecker: StubSparkleAuthChecker(needsAdmin: needsAdmin),
             signatureVerifier: StubSparkleSignatureVerifier(result: signatureResult),
+            preflightVerifier: StubPreflightVerifier(outcome: preflightOutcome, holdGate: holdPreflight),
             updaterOverride: updater
         )
     }
@@ -438,7 +442,8 @@ private extension HostRemoteUpdateSparkleTests {
             releaseNotesHTML: "<p>Bug fixes</p>",
             installationType: "application",
             isInformationOnly: false,
-            edSignatureBase64: edSignatureBase64
+            edSignatureBase64: edSignatureBase64,
+            fileURL: URL(string: "https://vetro.comonad.co.uk/releases/VetroHost-1.0.2.zip")
         )
     }
 

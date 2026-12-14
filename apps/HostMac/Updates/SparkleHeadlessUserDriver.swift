@@ -10,6 +10,7 @@ struct SparkleUpdateCandidate: Equatable, Sendable {
     let isInformationOnly: Bool
     let isMajorUpgrade: Bool
     let edSignatureBase64: String?
+    let fileURL: URL?
 
     init(
         displayVersion: String,
@@ -18,7 +19,8 @@ struct SparkleUpdateCandidate: Equatable, Sendable {
         installationType: String,
         isInformationOnly: Bool,
         isMajorUpgrade: Bool = false,
-        edSignatureBase64: String? = nil
+        edSignatureBase64: String? = nil,
+        fileURL: URL? = nil
     ) {
         self.displayVersion = displayVersion
         self.buildVersion = buildVersion
@@ -27,6 +29,7 @@ struct SparkleUpdateCandidate: Equatable, Sendable {
         self.isInformationOnly = isInformationOnly
         self.isMajorUpgrade = isMajorUpgrade
         self.edSignatureBase64 = edSignatureBase64
+        self.fileURL = fileURL
     }
 
     init(item: SUAppcastItem) {
@@ -39,7 +42,8 @@ struct SparkleUpdateCandidate: Equatable, Sendable {
             installationType: item.installationType,
             isInformationOnly: item.isInformationOnlyUpdate,
             isMajorUpgrade: item.isMajorUpgrade,
-            edSignatureBase64: edSignature
+            edSignatureBase64: edSignature,
+            fileURL: item.fileURL
         )
     }
 }
