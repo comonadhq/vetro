@@ -7,6 +7,15 @@ struct SecuritySettingsView: View {
         store.faceIDLockController.lockPresentation
     }
 
+    private var authFailureMessage: String? {
+        switch store.faceIDLockController.lastAuthOutcome {
+        case let .unavailable(reason), let .failed(reason):
+            reason
+        case .cancelled, .authenticated, .none:
+            nil
+        }
+    }
+
     var body: some View {
         KitScrollPage {
             KitSection(
@@ -21,14 +30,22 @@ struct SecuritySettingsView: View {
                         String(localized: presentation.toggleTitle),
                         isOn: Binding(
                             get: { store.faceIDLockController.isLockEnabled },
-                            set: { _ = store.faceIDLockController.setLockEnabled($0) }
+                            set: { nextValue in
+                                if nextValue {
+                                    _ = store.faceIDLockController.enableLock()
+                                } else {
+                                    Task {
+                                        _ = await store.disableAppLockWithFaceID()
+                                    }
+                                }
+                            }
                         )
                     )
                     .labelsHidden()
                     .disabled(
                         store.faceIDLockController.isLocked
-                            ||
-                            (!store.faceIDLockController.isLockEnabled && !store.faceIDLockController
+                            || store.faceIDLockController.isAuthenticating
+                            || (!store.faceIDLockController.isLockEnabled && !store.faceIDLockController
                                 .canUseBiometrics)
                     )
                 }
@@ -39,11 +56,11 @@ struct SecuritySettingsView: View {
                 KitValueRow(title: "App Lock Status", value: store.faceIDLockController.isLockEnabled ? "On" : "Off")
             }
 
-            if case let .unavailable(reason) = store.faceIDLockController.lastAuthOutcome {
+            if let authFailureMessage {
                 KitCard {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
-                        verbatimTitle: reason
+                        verbatimTitle: authFailureMessage
                     )
                 }
             }

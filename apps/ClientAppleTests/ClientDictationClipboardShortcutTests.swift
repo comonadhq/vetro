@@ -126,7 +126,7 @@ struct ClientDictationClipboardShortcutTests {
             authPort: StubDictationBiometricPort(succeeds: true),
             preferences: InMemoryClientPreferenceBackend()
         )
-        lockController.setLockEnabled(true)
+        lockController.enableLock()
         let store = try await makeConnectedStore(
             transport: transport,
             pasteboard: pasteboard,
@@ -258,7 +258,7 @@ struct ClientDictationClipboardShortcutTests {
             authPort: StubDictationBiometricPort(succeeds: true),
             preferences: InMemoryClientPreferenceBackend()
         )
-        lockController.setLockEnabled(true)
+        lockController.enableLock()
         let store = try await makeConnectedStore(
             transport: transport,
             pasteboard: pasteboard,

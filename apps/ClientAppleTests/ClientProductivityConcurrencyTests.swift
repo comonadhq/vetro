@@ -16,7 +16,7 @@ struct ClientProductivityConcurrencyTests {
             authPort: StubDictationBiometricPort(succeeds: true),
             preferences: InMemoryClientPreferenceBackend()
         )
-        lockController.setLockEnabled(true)
+        lockController.enableLock()
 
         let (store, record) = try await makePreparedStore(
             transport: transport,
@@ -119,7 +119,7 @@ struct ClientProductivityConcurrencyTests {
             authPort: StubDictationBiometricPort(succeeds: true),
             preferences: InMemoryClientPreferenceBackend()
         )
-        lockController.setLockEnabled(true)
+        lockController.enableLock()
 
         let (store, record) = try await makePreparedStore(
             transport: transport,

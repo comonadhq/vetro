@@ -55,9 +55,62 @@ final class PrivacySnapshotUITests: XCTestCase {
 
         protectedApp.activate()
         let unlockButton = protectedApp.buttons["Unlock with Face ID"]
+        let statusPill = protectedApp.descendants(matching: .any)["workspace.statusPillButton"]
         XCTAssertTrue(unlockButton.waitForExistence(timeout: 10))
+        XCTAssertTrue(protectedApp.staticTexts["Vetro Locked"].exists)
+        XCTAssertFalse(protectedApp.otherElements["workspace.videoSurface"].exists)
+        XCTAssertFalse(protectedApp.otherElements["workspace.trackpadSurface"].exists)
+        XCTAssertFalse(protectedApp.buttons["workspace.disconnectButton"].exists)
+        XCTAssertFalse(statusPill.exists)
+        XCTAssertFalse(protectedApp.buttons["workspace.macMenuButton"].exists)
+        XCTAssertFalse(protectedApp.buttons["workspace.moreButton"].exists)
         unlockButton.tap()
         XCTAssertTrue(sentinel.waitForExistence(timeout: 10))
+        XCTAssertTrue(protectedApp.otherElements["workspace.videoSurface"].waitForExistence(timeout: 10))
+        XCTAssertTrue(protectedApp.otherElements["workspace.trackpadSurface"].exists)
+        XCTAssertTrue(protectedApp.buttons["workspace.disconnectButton"].exists)
+        XCTAssertTrue(statusPill.exists)
+        XCTAssertTrue(protectedApp.buttons["workspace.macMenuButton"].exists)
+        XCTAssertTrue(protectedApp.buttons["workspace.moreButton"].exists)
+    }
+
+    // [control:client-applock-cold-launch-voiceover]
+    func testColdLaunchPersistedLockStartsLockedAndHidesLobbyFromVoiceOver() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--vetro-ui-test-cold-launch-locked"]
+        app.launch()
+
+        let lockedTitle = app.staticTexts["Vetro Locked"]
+        let unlockButton = app.buttons["Unlock with Face ID"]
+        XCTAssertTrue(lockedTitle.waitForExistence(timeout: 10))
+        XCTAssertTrue(unlockButton.exists)
+        XCTAssertFalse(app.staticTexts["Secret Studio Mac"].exists)
+        XCTAssertFalse(app.staticTexts["Secret banner error"].exists)
+        XCTAssertFalse(app.buttons["lobby.settingsButton"].exists)
+        XCTAssertFalse(app.buttons["lobby.pairButton"].exists)
+
+        var auditIssues: [String] = []
+        let auditTypes: XCUIAccessibilityAuditType = [
+            .sufficientElementDescription,
+            .trait,
+            .hitRegion,
+            .elementDetection
+        ]
+        try app.performAccessibilityAudit(for: auditTypes) { issue in
+            auditIssues.append("\(issue.auditType.rawValue): \(issue.compactDescription)")
+            return true
+        }
+        XCTAssertTrue(
+            auditIssues.isEmpty,
+            "Cold-launch lock overlay failed accessibility audit:\n" + auditIssues.joined(separator: "\n")
+        )
+
+        unlockButton.tap()
+        XCTAssertTrue(app.staticTexts["Secret Studio Mac"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Secret banner error"].exists)
+        XCTAssertTrue(app.buttons["lobby.settingsButton"].exists)
+        XCTAssertTrue(app.buttons["lobby.pairButton"].exists)
+        XCTAssertFalse(lockedTitle.exists)
     }
 
     private func waitForBackground(_ app: XCUIApplication) -> Bool {

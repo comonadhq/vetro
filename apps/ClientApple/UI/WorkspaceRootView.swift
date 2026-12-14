@@ -67,7 +67,7 @@ struct WorkspaceRootView: View {
     @State var observedHardwareInput = false
     @State var deckVisibility: WorkspaceDeckVisibility = .automatic
 
-    private var isPrivacyLocked: Bool {
+    var isPrivacyLocked: Bool {
         store.faceIDLockController.shouldBlockVideoFrames
     }
 
@@ -100,24 +100,23 @@ struct WorkspaceRootView: View {
 
     var body: some View {
         ZStack {
-            Group {
-                if case let .connected(hostName, _, hostInputEnabled) = store.connectionState {
-                    connectedWorkspace(
-                        hostName: hostName,
-                        hostInputEnabled: hostInputEnabled
-                    )
-                } else {
-                    WorkspaceLobbyView(
-                        store: store,
-                        onOpenSettings: { showingSettingsSheet = true },
-                        onOpenPairing: { showingPairingSheet = true },
-                        onOpenMacDetails: { detailsHost = $0 },
-                        onOpenConnectionCheck: { connectionCheckHost = $0 },
-                        onOpenCloudflareAuth: { cloudflareAuthHostname = $0 },
-                        onOpenUpgrade: { store.upgradePromptReason = $0 },
-                        onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 }
-                    )
-                }
+            if case let .connected(hostName, _, hostInputEnabled) = store.connectionState {
+                connectedWorkspace(
+                    hostName: hostName,
+                    hostInputEnabled: hostInputEnabled
+                )
+                .allowsHitTesting(!isPrivacyLocked)
+            } else if !isPrivacyLocked {
+                WorkspaceLobbyView(
+                    store: store,
+                    onOpenSettings: { showingSettingsSheet = true },
+                    onOpenPairing: { showingPairingSheet = true },
+                    onOpenMacDetails: { detailsHost = $0 },
+                    onOpenConnectionCheck: { connectionCheckHost = $0 },
+                    onOpenCloudflareAuth: { cloudflareAuthHostname = $0 },
+                    onOpenUpgrade: { store.upgradePromptReason = $0 },
+                    onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 }
+                )
             }
 
             #if DEBUG
@@ -128,11 +127,11 @@ struct WorkspaceRootView: View {
                 }
             #endif
 
-            if !store.connectionState.isConnected {
+            if !store.connectionState.isConnected, !isPrivacyLocked {
                 WorkspaceStatusBannersOverlay(store: store)
             }
 
-            if store.faceIDLockController.shouldBlockVideoFrames {
+            if isPrivacyLocked {
                 PrivacyLockOverlayView(store: store)
             }
         }

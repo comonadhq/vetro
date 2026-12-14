@@ -92,7 +92,8 @@ extension WorkspaceRootView {
                 store: store,
                 hostName: hostName,
                 isFullScreen: layout.pose == .fullScreen,
-                cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius
+                cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius,
+                isPrivacyLocked: isPrivacyLocked
             )
             .contentShape(Rectangle())
             .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
@@ -100,52 +101,54 @@ extension WorkspaceRootView {
             .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY)
             .zIndex(0)
 
-            if layout.pose == .fullScreen {
-                floatingFullScreenBar(
-                    hostName: hostName,
-                    hostInputEnabled: hostInputEnabled,
-                    containerWidth: containerSize.width
-                )
-                .frame(width: containerSize.width, height: containerSize.height, alignment: .top)
-                .zIndex(2)
-            } else {
-                WorkspaceTopStripView(
-                    store: store,
-                    hostName: hostName,
-                    route: store.activeTransportRoute,
-                    badge: accessBadge(hostInputEnabled: hostInputEnabled),
-                    height: layout.utilityStripFrame.height,
-                    onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                    onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
-                )
-                .background(measureRegionFrame { WorkspaceMeasuredFrames(utilityStripFrame: $0) })
-                .frame(width: layout.utilityStripFrame.width, height: layout.utilityStripFrame.height)
-                .offset(x: layout.utilityStripFrame.minX, y: layout.utilityStripFrame.minY)
-                .zIndex(2)
+            if !isPrivacyLocked {
+                if layout.pose == .fullScreen {
+                    floatingFullScreenBar(
+                        hostName: hostName,
+                        hostInputEnabled: hostInputEnabled,
+                        containerWidth: containerSize.width
+                    )
+                    .frame(width: containerSize.width, height: containerSize.height, alignment: .top)
+                    .zIndex(2)
+                } else {
+                    WorkspaceTopStripView(
+                        store: store,
+                        hostName: hostName,
+                        route: store.activeTransportRoute,
+                        badge: accessBadge(hostInputEnabled: hostInputEnabled),
+                        height: layout.utilityStripFrame.height,
+                        onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
+                        onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
+                    )
+                    .background(measureRegionFrame { WorkspaceMeasuredFrames(utilityStripFrame: $0) })
+                    .frame(width: layout.utilityStripFrame.width, height: layout.utilityStripFrame.height)
+                    .offset(x: layout.utilityStripFrame.minX, y: layout.utilityStripFrame.minY)
+                    .zIndex(2)
 
-                WorkspaceDeckView(
-                    store: store,
-                    pose: DeckPose(
-                        workspacePose: layout.pose,
-                        containerSize: containerSize,
-                        isRegularInBothAxes: horizontalSizeClass == .regular && verticalSizeClass == .regular
-                    ),
-                    onOpenInputCheck: { showingInputCheck = true },
-                    onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                    onHideDeck: hideDeck,
-                    onOpenFileImporter: { showingFileImporter = true }
-                )
-                .background(measureRegionFrame { WorkspaceMeasuredFrames(controlsFrame: $0) })
-                .frame(width: layout.controlsFrame.width, height: layout.controlsFrame.height)
-                .offset(x: layout.controlsFrame.minX, y: layout.controlsFrame.minY)
-                .zIndex(1)
+                    WorkspaceDeckView(
+                        store: store,
+                        pose: DeckPose(
+                            workspacePose: layout.pose,
+                            containerSize: containerSize,
+                            isRegularInBothAxes: horizontalSizeClass == .regular && verticalSizeClass == .regular
+                        ),
+                        onOpenInputCheck: { showingInputCheck = true },
+                        onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
+                        onHideDeck: hideDeck,
+                        onOpenFileImporter: { showingFileImporter = true }
+                    )
+                    .background(measureRegionFrame { WorkspaceMeasuredFrames(controlsFrame: $0) })
+                    .frame(width: layout.controlsFrame.width, height: layout.controlsFrame.height)
+                    .offset(x: layout.controlsFrame.minX, y: layout.controlsFrame.minY)
+                    .zIndex(1)
+                }
+
+                let bannerFrame = Self.statusBannerContainerFrame(for: layout, containerSize: containerSize)
+                WorkspaceStatusBannersOverlay(store: store)
+                    .frame(width: bannerFrame.width, height: bannerFrame.height, alignment: .top)
+                    .offset(x: bannerFrame.minX, y: bannerFrame.minY)
+                    .zIndex(5)
             }
-
-            let bannerFrame = Self.statusBannerContainerFrame(for: layout, containerSize: containerSize)
-            WorkspaceStatusBannersOverlay(store: store)
-                .frame(width: bannerFrame.width, height: bannerFrame.height, alignment: .top)
-                .offset(x: bannerFrame.minX, y: bannerFrame.minY)
-                .zIndex(5)
         }
     }
 
@@ -283,17 +286,21 @@ private struct WorkspaceVideoRegionView: View {
     let hostName: String
     let isFullScreen: Bool
     let cornerRadius: CGFloat
+    let isPrivacyLocked: Bool
 
     var body: some View {
         VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
             .overlay {
-                IndirectPointerCaptureView(
-                    store: store,
-                    hostName: hostName,
-                    isRelativeTrackpadModeActive: isFullScreen && store.isFullScreenTrackpadMode,
-                    isInputEnabled: store.isEffectiveInputEnabled,
-                    hasRenderedFrame: store.videoRenderer.hasRenderedFrame
-                )
+                if !isPrivacyLocked {
+                    IndirectPointerCaptureView(
+                        store: store,
+                        hostName: hostName,
+                        isRelativeTrackpadModeActive: isFullScreen && store.isFullScreenTrackpadMode,
+                        isInputEnabled: store.isEffectiveInputEnabled,
+                        hasRenderedFrame: store.videoRenderer.hasRenderedFrame,
+                        isPrivacyLocked: false
+                    )
+                }
             }
             .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
     }

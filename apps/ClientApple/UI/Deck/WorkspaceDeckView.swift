@@ -65,7 +65,11 @@ struct WorkspaceDeckView: View {
     private var inputPanel: some View {
         switch store.inputMode {
         case .trackpad:
-            TrackpadSurfaceView(store: store, isInputEnabled: store.isEffectiveInputEnabled)
+            TrackpadSurfaceView(
+                store: store,
+                isInputEnabled: store.isEffectiveInputEnabled,
+                isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames
+            )
         case .macKeyboard:
             MacKeyboardView(store: store)
         }

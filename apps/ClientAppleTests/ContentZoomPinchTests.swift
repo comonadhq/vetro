@@ -95,7 +95,7 @@ struct ContentZoomPinchTests {
         #expect(await transport.sentInputEvents.isEmpty)
 
         await store.setWorkspaceFocused(true)
-        #expect(store.faceIDLockController.setLockEnabled(true))
+        #expect(store.faceIDLockController.enableLock())
         await store.handleScenePhaseChange(.inactive)
         #expect(store.faceIDLockController.shouldBlockVideoFrames)
 

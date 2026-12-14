@@ -227,7 +227,7 @@ struct ClientCareTests {
             path: "~/Library/Caches/com.example/b.bin",
             pingTimestamp: 2
         )
-        lockController.setLockEnabled(true)
+        lockController.enableLock()
         let lockTask = Task { await store.handleScenePhaseChange(.inactive) }
         try await waitUntilCareCondition {
             lockController.shouldBlockVideoFrames && store.activeCareSheet == nil

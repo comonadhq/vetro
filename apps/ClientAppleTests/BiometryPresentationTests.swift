@@ -82,7 +82,7 @@ struct BiometryPresentationTests {
         #expect(controller.lockPresentation.displayName == "Touch ID")
         #expect(controller.lockPresentation.systemImage == "touchid")
         #expect(controller.lockPresentation.toggleTitle == "Touch ID Lock")
-        #expect(controller.setLockEnabled(true) == false)
+        #expect(controller.enableLock() == false)
         #expect(controller.lastAuthOutcome == .unavailable("Touch ID is unavailable on this device."))
     }
 }

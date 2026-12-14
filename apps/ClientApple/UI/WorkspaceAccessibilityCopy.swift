@@ -8,17 +8,18 @@ extension EnvironmentValues {
 struct TrackpadSurfaceView: UIViewRepresentable {
     let store: WorkspaceStore
     var isInputEnabled = true
+    var isPrivacyLocked = false
 
     func makeUIView(context _: Context) -> TrackpadControlUIView {
         let view = TrackpadControlUIView(store: store)
-        view.syncAccessibility(isInputEnabled: isInputEnabled)
+        view.syncAccessibility(isInputEnabled: isInputEnabled, isPrivacyLocked: isPrivacyLocked)
         return view
     }
 
     func updateUIView(_ uiView: TrackpadControlUIView, context: Context) {
         uiView.store = store
         uiView.previewTouch = context.environment.trackpadPreviewTouch
-        uiView.syncAccessibility(isInputEnabled: isInputEnabled)
+        uiView.syncAccessibility(isInputEnabled: isInputEnabled, isPrivacyLocked: isPrivacyLocked)
     }
 }
 
@@ -80,15 +81,26 @@ extension IndirectPointerCaptureUIView {
     func syncAccessibility(
         hostName: String? = nil,
         isInputEnabled: Bool? = nil,
-        hasRenderedFrame: Bool? = nil
+        hasRenderedFrame: Bool? = nil,
+        isPrivacyLocked: Bool? = nil
     ) {
         if let hostName {
             accessibilityHostName = hostName
         }
+        let privacyLocked = isPrivacyLocked ?? store.faceIDLockController.shouldBlockVideoFrames
+        isAccessibilityElement = !privacyLocked
+        accessibilityElementsHidden = privacyLocked
+        guard !privacyLocked else {
+            accessibilityIdentifier = nil
+            accessibilityTraits = []
+            accessibilityLabel = nil
+            accessibilityValue = nil
+            accessibilityHint = nil
+            return
+        }
         let resolvedName = resolvedAccessibilityHostName()
         let effectiveInput = isInputEnabled ?? store.isEffectiveInputEnabled
         let rendered = hasRenderedFrame ?? store.videoRenderer.hasRenderedFrame
-        isAccessibilityElement = true
         accessibilityIdentifier = "workspace.videoSurface"
         accessibilityTraits = [.allowsDirectInteraction]
         accessibilityLabel = String(localized: WorkspaceAccessibilityCopy.videoSurfaceLabel(hostName: resolvedName))
@@ -114,9 +126,18 @@ extension IndirectPointerCaptureUIView {
 }
 
 extension TrackpadControlUIView {
-    func syncAccessibility(isInputEnabled: Bool? = nil) {
+    func syncAccessibility(isInputEnabled: Bool? = nil, isPrivacyLocked: Bool? = nil) {
+        let privacyLocked = isPrivacyLocked ?? store.faceIDLockController.shouldBlockVideoFrames
+        isAccessibilityElement = !privacyLocked
+        accessibilityElementsHidden = privacyLocked
+        guard !privacyLocked else {
+            accessibilityIdentifier = nil
+            accessibilityTraits = []
+            accessibilityLabel = nil
+            accessibilityHint = nil
+            return
+        }
         let effectiveInput = isInputEnabled ?? store.isEffectiveInputEnabled
-        isAccessibilityElement = true
         accessibilityIdentifier = "workspace.trackpadSurface"
         accessibilityTraits = [.allowsDirectInteraction]
         accessibilityLabel = String(localized: WorkspaceAccessibilityCopy.trackpadLabel)

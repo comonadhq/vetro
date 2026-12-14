@@ -54,6 +54,8 @@ struct PrivacyLockOverlayView: View {
             }
             .padding(24)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
         .accessibilityIdentifier("workspace.privacyLockOverlay")
     }
 

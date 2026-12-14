@@ -1,0 +1,386 @@
+{
+  "version": 1,
+  "change": "b06-s2-129",
+  "base": "c7a877f862d057907655f5785be56d0b578fa5d4",
+  "scope": [
+    {
+      "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Lifecycle.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/WorkspaceDeckView.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/IndirectPointerCaptureView+TrackpadMode.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/PrivacyLockOverlayView.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/SecuritySettingsView.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/VideoDisplaySurfaceView.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceAccessibilityCopy.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView+Workspace.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/Settings.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/VetroClientApp.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientApple/Localizable.xcstrings",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/PrivacySnapshotUITests.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "formal/ClientAppLock.tla",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "formal/ClientAppLock.cfg",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B06.md",
+      "obligation": "B06-AUDIT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+      "symbol": "FaceIDLockController"
+    },
+    "terms": [
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Cold launch with persisted App Lock enabled starts locked and privacy-blanked before any frame or screen renders.",
+        "modelRef": "ColdLaunchStartsLocked"
+      },
+      {
+        "name": "Disabling App Lock fails closed without a fresh biometric authentication outcome in the current lock generation.",
+        "modelRef": "NoDisableWithoutFreshBiometry"
+      },
+      {
+        "name": "Backgrounding invalidates in-flight and deferred unlock or disable attempts even if the biometric callback returns authenticated.",
+        "modelRef": "NoStaleAuthAfterBackground"
+      },
+      {
+        "name": "A second active-to-inactive deactivation during biometric authentication advances lockGeneration and invalidates the attempt.",
+        "modelRef": "SecondDeactivationInvalidatesAuth"
+      },
+      {
+        "name": "isLocked and isPrivacyBlanked remain equal in every state, and locked always implies isLockEnabled.",
+        "modelRef": "LockAndBlankConsistent"
+      },
+      {
+        "name": "In-memory isLockEnabled matches persisted preference storage at every step.",
+        "modelRef": "PreferenceMatchesLockState"
+      },
+      {
+        "name": "A deferred authenticated action exists only while enabled, locked, blanked, inactive, and matched to the current lock generation.",
+        "modelRef": "PendingActionValid"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "B06-AUDIT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "promise-result",
+      "error": "BiometricAuthOutcome",
+      "observation": "Compare boolean transition results, isLockEnabled, isLocked, isPrivacyBlanked, persisted preference values, and ordered biometric prompt plus preference write effects across equivalent FaceIDLockController instances.",
+      "rejection": "Any missing biometry, cancelled or failed prompt, locked state, inactive scene, or invalidated lock generation keeps App Lock enabled and stops preference mutation."
+    },
+    "objects": [
+      {
+        "name": "FaceIDLockController",
+        "link": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "FaceIDLockController"
+        }
+      },
+      {
+        "name": "BiometricAuthOutcome",
+        "link": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "BiometricAuthOutcome"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "enableLock",
+        "from": "FaceIDLockController",
+        "to": "FaceIDLockController",
+        "link": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "enableLock"
+        },
+        "effects": [
+          "fs-write"
+        ]
+      },
+      {
+        "name": "disableLock",
+        "from": "FaceIDLockController",
+        "to": "FaceIDLockController",
+        "link": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "disableLock"
+        },
+        "effects": [
+          "fs-write"
+        ]
+      },
+      {
+        "name": "unlockSession",
+        "from": "FaceIDLockController",
+        "to": "FaceIDLockController",
+        "link": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "unlockSession"
+        },
+        "effects": [
+          "fs-read"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Left-grouped and right-grouped compositions of unlockSession, disableLock, and enableLock produce identical Result outcomes, lock and blank state, persisted preference values, and ordered biometric plus preference effects.",
+    "laws": [
+      {
+        "law": "monad-left",
+        "status": "witnessed",
+        "witness": "control:client-applock-laws"
+      },
+      {
+        "law": "monad-right",
+        "status": "witnessed",
+        "witness": "control:client-applock-laws"
+      },
+      {
+        "law": "monad-assoc",
+        "status": "witnessed",
+        "witness": "control:client-applock-laws"
+      }
+    ],
+    "typedWitness": "apps/ClientAppleTests/FaceIDLockColdLaunchAndDisableTests.swift"
+  },
+  "abstraction": {
+    "hides": "Generation fencing, single prompt-deactivation allowance, deferred unlock or disable completion across system biometric sheet transitions, and preference persistence.",
+    "callersKnow": [
+      "Cold launch with persisted App Lock starts locked and privacy-blanked until unlockSession succeeds.",
+      "Enabling App Lock uses synchronous enableLock and disabling App Lock requires async disableLock with a fresh biometric verification."
+    ],
+    "deletionTest": "Removing cold-launch locking in FaceIDLockController.init or removing biometric verification in disableLock reopens the force-quit unlock bypass or one-tap disable bypass.",
+    "alternatives": [
+      {
+        "name": "Keep synchronous setLockEnabled(false) and guard only in SecuritySettingsView",
+        "rejectedBecause": "Moving the biometric gate into a SwiftUI view leaves an unauthenticated disable path on FaceIDLockController; replacing setLockEnabled with enableLock and async disableLock enforces the invariant at the aggregate boundary."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "init"
+        },
+        "modelAction": "ColdLaunch"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "enableLock"
+        },
+        "modelAction": "EnableLock"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "disableLock"
+        },
+        "modelAction": "FinishDisableSuccess"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "unlockSession"
+        },
+        "modelAction": "FinishUnlockSuccess"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "handleSceneWillDeactivateOrBackground"
+        },
+        "modelAction": "SceneWillDeactivate"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "handleSceneDidBecomeActive"
+        },
+        "modelAction": "SceneDidBecomeActive"
+      }
+    ],
+    "omitted": [
+      "UIKit window cover view z-order and AVSampleBufferDisplayLayer replacement are verified in FaceIDLockTests and FaceIDLockTests+PrivacyFlush rather than modeled in TLA+."
+    ]
+  },
+  "model": {
+    "module": "formal/ClientAppLock.tla",
+    "config": "formal/ClientAppLock.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Single Client App Lock controller with persisted preference across cold-launch restarts, scene states active/inactive/background, unlock and disable biometric prompts, and lockGeneration bounded by MaxGen = 2."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ColdLaunchStartsLocked",
+      "NoDisableWithoutFreshBiometry",
+      "NoStaleAuthAfterBackground",
+      "SecondDeactivationInvalidatesAuth",
+      "LockAndBlankConsistent",
+      "PreferenceMatchesLockState",
+      "PendingActionValid"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/ClientAppLock.tla",
+      "action": "ColdLaunch",
+      "original": "    /\\ locked' = persistedEnabled",
+      "replacement": "    /\\ locked' = FALSE",
+      "defect": "Start unlocked after force-quit when persisted App Lock is enabled.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ColdLaunchStartsLocked"
+      }
+    },
+    {
+      "file": "formal/ClientAppLock.tla",
+      "action": "FinishDisableFail",
+      "original": "    /\\ lockEnabled' = lockEnabled",
+      "replacement": "    /\\ lockEnabled' = FALSE",
+      "defect": "Disable App Lock even when the fresh biometric check fails or cancels.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoDisableWithoutFreshBiometry"
+      }
+    },
+    {
+      "file": "formal/ClientAppLock.tla",
+      "action": "SceneDidBecomeActive",
+      "original": "       ELSE IF pendingKind = \"unlock\" /\\ pendingGen = gen THEN",
+      "replacement": "       ELSE IF TRUE THEN",
+      "defect": "Unlock during scene activation without a matching current-generation pending biometric unlock.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoStaleAuthAfterBackground"
+      }
+    },
+    {
+      "file": "formal/ClientAppLock.tla",
+      "action": "SceneDidBecomeActive",
+      "original": "       ELSE IF pendingKind = \"disable\" /\\ pendingGen = gen THEN",
+      "replacement": "       ELSE IF TRUE THEN",
+      "defect": "Disable App Lock during scene activation without a matching pending biometric disable authorization.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoDisableWithoutFreshBiometry"
+      }
+    },
+    {
+      "file": "formal/ClientAppLock.tla",
+      "action": "FinishDisableSuccess",
+      "original": "    /\\ LET staleDisable == ~lockEnabled \\/ authGen # gen \\/ scene = \"background\"",
+      "replacement": "    /\\ LET staleDisable == ~lockEnabled \\/ scene = \"background\"",
+      "defect": "Commit disableLock from a stale biometric attempt after backgrounding invalidated lockGeneration.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoStaleAuthAfterBackground"
+      }
+    },
+    {
+      "file": "formal/ClientAppLock.tla",
+      "action": "SceneDidEnterBackground",
+      "original": "        /\\ pendingKind' = \"none\"",
+      "replacement": "        /\\ pendingKind' = pendingKind",
+      "defect": "Retain a deferred unlock or disable action when the app enters the background.",
+      "expect": {
+        "kind": "invariant",
+        "name": "PendingActionValid"
+      }
+    },
+    {
+      "file": "formal/ClientAppLock.tla",
+      "action": "SceneWillDeactivate",
+      "original": "       ELSE IF scene = \"active\" /\\ authKind # \"none\" /\\ ~consumedPromptDeactivation THEN",
+      "replacement": "       ELSE IF scene = \"active\" /\\ authKind # \"none\" THEN",
+      "defect": "Allow a second active-to-inactive deactivation during an auth attempt without advancing lockGeneration.",
+      "expect": {
+        "kind": "invariant",
+        "name": "SecondDeactivationInvalidatesAuth"
+      }
+    }
+  ],
+  "limits": [
+    "LocalAuthentication LAContext evaluation occurs inside iOS system processes; FaceIDLockController relies on LAContext.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics) returning true only after OS biometric verification."
+  ]
+}

@@ -20,6 +20,7 @@ import TransportCore
 enum ClientAppBootstrap {
     static let privacySnapshotUITestArgument = "--vetro-ui-test-privacy-snapshot"
     static let privacySnapshotLockDisabledArgument = "--vetro-ui-test-lock-disabled"
+    static let coldLaunchLockedUITestArgument = "--vetro-ui-test-cold-launch-locked"
 
     static func isRunningUnderTests(environment: [String: String]) -> Bool {
         environment["XCTestConfigurationFilePath"] != nil
@@ -63,6 +64,9 @@ enum ClientAppBootstrap {
             if galleryLaunch(arguments: arguments) != nil {
                 return makeInMemoryStore()
             }
+            if arguments.contains(coldLaunchLockedUITestArgument) {
+                return makeColdLaunchLockedUITestStore()
+            }
             if isPrivacySnapshotUITest(arguments: arguments) {
                 let memoryBackend = InMemoryClientKeychainBackend()
                 let lockController = FaceIDLockController(
@@ -70,7 +74,7 @@ enum ClientAppBootstrap {
                     preferences: InMemoryClientPreferenceBackend()
                 )
                 if !arguments.contains(privacySnapshotLockDisabledArgument) {
-                    lockController.setLockEnabled(true)
+                    lockController.enableLock()
                 }
                 let store = WorkspaceStore(
                     hostStore: PairedHostStore(backend: memoryBackend),
@@ -113,6 +117,44 @@ enum ClientAppBootstrap {
             networkPathMonitor: nil
         )
     }
+
+    #if DEBUG
+        @MainActor
+        private static func makeColdLaunchLockedUITestStore() -> WorkspaceStore {
+            let memoryBackend = InMemoryClientKeychainBackend()
+            let seededHost = PairedHostRecord(
+                hostName: "Secret Studio Mac",
+                publicKeyHex: String(repeating: "a", count: 64),
+                endpoints: ["lan://192.168.1.24:47800"],
+                pairedAtUnixSeconds: 1_796_558_400,
+                lastConnectedAtUnixSeconds: nil
+            )
+            if let encoded = try? JSONEncoder().encode([seededHost]) {
+                try? memoryBackend.writeData(
+                    encoded,
+                    service: PairedHostStore.defaultService,
+                    account: PairedHostStore.defaultAccount
+                )
+            }
+            let preferences = InMemoryClientPreferenceBackend()
+            preferences.set(true, forKey: FaceIDLockController.preferenceKey)
+            let lockController = FaceIDLockController(
+                authPort: UITestBiometricAuthPort(),
+                preferences: preferences
+            )
+            let store = WorkspaceStore(
+                hostStore: PairedHostStore(backend: memoryBackend),
+                identityStore: ClientIdentityStore(backend: memoryBackend),
+                groupStore: DeviceGroupStore(backend: memoryBackend),
+                entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+                faceIDLockController: lockController,
+                enableBonjour: false,
+                networkPathMonitor: nil
+            )
+            store.lastErrorMessage = "Secret banner error"
+            return store
+        }
+    #endif
 
     @MainActor
     static func makeClientTailnet(settings: ClientTailnetSettings) -> ClientTailnet? {
