@@ -220,6 +220,76 @@ struct HostRemoteUpdateHardeningTests {
         try await waitUntilMain { updater.checkForUpdatesInBackgroundCalls == 1 }
         #expect(host.remoteUpdate.isRelaunchCommitted == true)
     }
+
+    @Test(
+        "Sparkle staging reuses the single verified preflight archive over loopback instead of redownloading",
+        .timeLimit(.minutes(1))
+    )
+    func sparkleDownloadUsesSingleVerifiedLoopbackPayloadWithNoSecondRemoteFetch() async throws {
+        let tempRoot = try makeTempDir(tag: "s18-loopback")
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        let hostBundleURL = tempRoot.appendingPathComponent("VetroHost.app", isDirectory: true)
+        try writeAppBundle(at: hostBundleURL, id: "uk.co.comonad.vetro.host", version: "1.0.0", build: "10000999")
+        let zipURL = try makeZipForLoopbackTest(in: tempRoot, target: target)
+        let zipBytes = try Data(contentsOf: zipURL)
+        let key = Curve25519.Signing.PrivateKey()
+        let updater = HardeningFakeUpdater()
+        let preflight = SystemHostUpdateArchivePreflightVerifier(
+            archiveDownloader: { _, destination, onProgress in
+                onProgress(50)
+                return (try? FileManager.default.copyItem(at: zipURL, to: destination)) != nil
+            },
+            codeSignatureChecker: { _, _, _ in true }
+        )
+        let sparkle = try makeSparkleController(
+            updater: updater,
+            preflight: preflight,
+            hostBundle: #require(Bundle(url: hostBundleURL)),
+            publicEDKeyBase64: key.publicKey.rawRepresentation.base64EncodedString()
+        )
+        sparkle.onBeforeRelaunch = { _, _ in true }
+        let remoteURL = try #require(URL(string: "https://vetro.comonad.co.uk/releases/VetroHost-1.0.2.zip"))
+        #expect(sparkle.startRemoteCheck() == nil)
+        try sparkle.handleProbedUpdateFound(candidate: SparkleUpdateCandidate(
+            displayVersion: target.version,
+            buildVersion: target.build,
+            releaseNotesHTML: nil,
+            installationType: "application",
+            isInformationOnly: false,
+            edSignatureBase64: key.signature(for: zipBytes).base64EncodedString(),
+            fileURL: remoteURL
+        ))
+        sparkle.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+        #expect(sparkle.startRemoteInstall(expected: target) == nil)
+        try await waitUntilMain { updater.checkForUpdatesInBackgroundCalls == 1 }
+
+        let dummyDriver = DualModeSparkleUserDriver(hostBundle: .main, userDefaults: nil)
+        let dummyUpdater = SPUUpdater(
+            hostBundle: .main, applicationBundle: .main, userDriver: dummyDriver, delegate: nil
+        )
+        let request = NSMutableURLRequest(url: remoteURL)
+        sparkle.updater(dummyUpdater, willDownloadUpdate: SUAppcastItem.empty(), with: request)
+
+        let rewrittenURL = try #require(request.url)
+        #expect(rewrittenURL.host == "127.0.0.1")
+        #expect(rewrittenURL != remoteURL)
+        let (downloadedData, response) = try await URLSession.shared.data(from: rewrittenURL)
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
+        #expect(downloadedData == zipBytes)
+
+        let wrongTokenURL = try #require(URL(string: "http://127.0.0.1:\(rewrittenURL.port ?? 0)/wrong/update.zip"))
+        let (_, wrongResponse) = try await URLSession.shared.data(from: wrongTokenURL)
+        #expect((wrongResponse as? HTTPURLResponse)?.statusCode == 404)
+
+        let stagedDir = sparkle.verifiedPreflightArchive?.stagingDirectoryURL
+        #expect(sparkle.handleDownloadedUpdate(isDeltaUpdate: false) == true)
+        #expect(sparkle.loopbackArchiveServer == nil)
+        if let stagedDir {
+            #expect(!FileManager.default.fileExists(atPath: stagedDir.path))
+        }
+    }
 }
 
 @MainActor
@@ -361,11 +431,13 @@ private extension HostRemoteUpdateHardeningTests {
 
     func makeSparkleController(
         updater: HardeningFakeUpdater,
-        preflight: any HostUpdateArchivePreflightVerifying
+        preflight: any HostUpdateArchivePreflightVerifying,
+        hostBundle: Bundle = .main,
+        publicEDKeyBase64: String = Data(repeating: 0xAA, count: 32).base64EncodedString()
     ) -> SparkleHostUpdateController {
         let availability = HostUpdateAvailability.ready(
             feedURL: URL(string: "https://vetro.comonad.co.uk/appcast.xml") ?? URL(fileURLWithPath: "/"),
-            publicEDKeyBase64: Data(repeating: 0xAA, count: 32).base64EncodedString()
+            publicEDKeyBase64: publicEDKeyBase64
         )
         return SparkleHostUpdateController(
             currentVersion: HostReleaseVersion(marketingVersion: "1.0.0", buildNumber: "10000999"),
@@ -373,6 +445,7 @@ private extension HostRemoteUpdateHardeningTests {
             defaultIncludesBeta: false,
             entitlementMode: .storeKitManaged,
             userDefaults: nil,
+            hostBundle: hostBundle,
             authChecker: HardeningAllowAuthChecker(),
             signatureVerifier: HardeningValidSignatureVerifier(),
             preflightVerifier: preflight,
@@ -406,5 +479,18 @@ private extension HostRemoteUpdateHardeningTests {
             payload: ControlMessage.installHostUpdate(expectedVersion: target.version, expectedBuild: target.build)
                 .encode()
         ))
+    }
+
+    func makeZipForLoopbackTest(in root: URL, target: HostUpdateVersionInfo) throws -> URL {
+        let srcApp = root.appendingPathComponent("src/VetroHost.app", isDirectory: true)
+        try writeAppBundle(at: srcApp, id: "uk.co.comonad.vetro.host", version: target.version, build: target.build)
+        let zipURL = root.appendingPathComponent("VetroHost-\(target.version).zip")
+        let ditto = Process()
+        ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        ditto.arguments = ["-c", "-k", "--keepParent", srcApp.path, zipURL.path]
+        try ditto.run()
+        ditto.waitUntilExit()
+        #expect(ditto.terminationStatus == 0)
+        return zipURL
     }
 }

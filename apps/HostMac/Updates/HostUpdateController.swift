@@ -84,6 +84,8 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     var didVerifySparkleDownload = false
     var expectedEdSignatureBase64: String?
     var expectedArchiveSHA256: Data?
+    var verifiedPreflightArchive: HostUpdateVerifiedArchive?
+    var loopbackArchiveServer: HostUpdateLoopbackArchiveServer?
     var deferredHandoffFailureReason: HostUpdateFailureReason?
     var savedAutoDownloadSetting: Bool?
     var preflightTask: Task<Void, Never>?

@@ -57,6 +57,9 @@ extension SparkleHostUpdateController {
                   !self.didCancelRemote,
                   self.remotePhase == .preflightVerifying(expected: staged)
             else {
+                if case let .verified(archive) = outcome {
+                    archive.cleanupStagingDirectory()
+                }
                 return
             }
             await self.handlePreflightOutcome(
@@ -75,6 +78,9 @@ extension SparkleHostUpdateController {
         edSignature: String
     ) async {
         guard activeAttemptID == attemptID else {
+            if case let .verified(archive) = outcome {
+                archive.cleanupStagingDirectory()
+            }
             return
         }
         switch outcome {
@@ -90,12 +96,12 @@ extension SparkleHostUpdateController {
             didEmitTerminalRemoteEvent = true
             finishRemoteFlowAndRestoreSettings()
             onRemoteEvent?(.failed(.installFailed))
-        case let .verified(archiveSHA256):
+        case let .verified(archive):
             await authorizeAndLaunchSilentSparkleInstall(
                 attemptID: attemptID,
                 staged: staged,
                 edSignature: edSignature,
-                archiveSHA256: archiveSHA256
+                verifiedArchive: archive
             )
         }
     }
@@ -104,10 +110,11 @@ extension SparkleHostUpdateController {
         attemptID: UUID,
         staged: HostUpdateVersionInfo,
         edSignature: String,
-        archiveSHA256: Data
+        verifiedArchive: HostUpdateVerifiedArchive
     ) async {
         let committed = await onBeforeRelaunch?(attemptID, staged) ?? false
         guard committed else {
+            verifiedArchive.cleanupStagingDirectory()
             if activeAttemptID == attemptID,
                !didCancelRemote,
                remotePhase == .preflightVerifying(expected: staged) {
@@ -122,6 +129,7 @@ extension SparkleHostUpdateController {
               let updater,
               let userDriver
         else {
+            verifiedArchive.cleanupStagingDirectory()
             if activeAttemptID == attemptID || activeAttemptID == nil {
                 finishRemoteFlowAndRestoreSettings()
             }
@@ -129,10 +137,21 @@ extension SparkleHostUpdateController {
             return
         }
         guard !updater.sessionInProgress, updater.allowsAutomaticUpdates else {
+            verifiedArchive.cleanupStagingDirectory()
             let reason: HostUpdateFailureReason = updater.sessionInProgress ? .busy : .unconfigured
             finishRemoteFlowAndRestoreSettings()
             await onCommittedPreparationFailed?(reason)
             return
+        }
+        var loopbackServer: HostUpdateLoopbackArchiveServer?
+        if let archiveFileURL = verifiedArchive.archiveFileURL {
+            guard let startedServer = HostUpdateLoopbackArchiveServer.start(archiveFileURL: archiveFileURL) else {
+                verifiedArchive.cleanupStagingDirectory()
+                finishRemoteFlowAndRestoreSettings()
+                await onCommittedPreparationFailed?(.installFailed)
+                return
+            }
+            loopbackServer = startedServer
         }
         didCommitInstall = true
         didStartRelaunchHandoff = false
@@ -146,7 +165,9 @@ extension SparkleHostUpdateController {
         preDownloadPersistentTokens = nil
         didVerifySparkleDownload = false
         expectedEdSignatureBase64 = edSignature
-        expectedArchiveSHA256 = archiveSHA256
+        expectedArchiveSHA256 = verifiedArchive.archiveSHA256
+        verifiedPreflightArchive = verifiedArchive
+        loopbackArchiveServer = loopbackServer
         remotePhase = .silentInstalling(expected: staged)
         onRemoteEvent?(.readyToInstall(staged))
         userDriver.beginRemoteSession(.silentInstall)
@@ -386,6 +407,7 @@ extension SparkleHostUpdateController {
         preflightTask?.cancel()
         preflightTask = nil
         relaunchTeardownTask = nil
+        cleanupLoopbackArchiveDelivery()
         restoreAutoDownloadSettingIfSaved()
         remotePhase = .idle
         activeAttemptID = nil
@@ -402,90 +424,5 @@ extension SparkleHostUpdateController {
         expectedArchiveSHA256 = nil
         deferredHandoffFailureReason = nil
         userDriver?.endRemoteSession()
-    }
-
-    func handleWillDownloadUpdate() {
-        guard case .silentInstalling = remotePhase else {
-            return
-        }
-        downloadStartedAt = Date()
-        preDownloadPersistentTokens = signatureVerifier.existingPersistentDownloadTokenNames(
-            bundleIdentifier: hostBundleIdentifier
-        )
-        didVerifySparkleDownload = false
-    }
-
-    @discardableResult
-    func handleDownloadedUpdate(isDeltaUpdate: Bool) -> Bool {
-        guard case .silentInstalling = remotePhase else {
-            return false
-        }
-        let forcePurge = didCancelRemote || !didCommitInstall || isDeltaUpdate
-        let verified = verifyDownloadedArchiveBeforeExtraction(forcePurge: forcePurge)
-        if verified {
-            didVerifySparkleDownload = true
-            return true
-        }
-        didVerifySparkleDownload = false
-        allowSparkleRelaunch = false
-        if !didCancelRemote {
-            deferredHandoffFailureReason = .signatureInvalid
-        }
-        return false
-    }
-
-    func handleWillExtractUpdate() {
-        guard case let .silentInstalling(expected) = remotePhase else {
-            return
-        }
-        if !didVerifySparkleDownload || didCancelRemote || !didCommitInstall {
-            _ = verifyDownloadedArchiveBeforeExtraction(forcePurge: true)
-            didVerifySparkleDownload = false
-            allowSparkleRelaunch = false
-            if !didCancelRemote {
-                deferredHandoffFailureReason = deferredHandoffFailureReason ?? .signatureInvalid
-            }
-            return
-        }
-        onRemoteEvent?(.installing(expected))
-    }
-
-    func verifyDownloadedArchiveBeforeExtraction(forcePurge: Bool = false) -> Bool {
-        guard case let .ready(_, publicEDKeyBase64) = availability,
-              let expectedSHA256 = expectedArchiveSHA256,
-              let edSignature = expectedEdSignatureBase64,
-              SystemHostUpdateSignatureVerifier.isValidBase64Ed25519Signature(edSignature)
-        else {
-            return false
-        }
-        let input = HostUpdateDownloadedArchiveCheckInput(
-            bundleIdentifier: hostBundleIdentifier,
-            expectedArchiveSHA256: expectedSHA256,
-            expectedEdPublicKeyBase64: publicEDKeyBase64,
-            expectedEdSignatureBase64: edSignature,
-            minimumModifiedAt: downloadStartedAt ?? installStartedAt ?? Date(),
-            preDownloadTokenNames: preDownloadPersistentTokens,
-            forcePurge: forcePurge
-        )
-        return signatureVerifier.verifyAndPurgeUnverifiedPersistentDownloads(input)
-    }
-
-    func verifyDualSignature(for expected: HostUpdateVersionInfo) -> Bool {
-        guard case let .ready(_, publicEDKeyBase64) = availability,
-              let edSignature = expectedEdSignatureBase64,
-              SystemHostUpdateSignatureVerifier.isValidBase64Ed25519Signature(edSignature)
-        else {
-            return false
-        }
-        let input = HostUpdateStagedVerificationInput(
-            expectedVersion: expected,
-            expectedEdPublicKeyBase64: publicEDKeyBase64,
-            expectedEdSignatureBase64: edSignature,
-            expectedArchiveSHA256: expectedArchiveSHA256,
-            hostBundleURL: hostBundleURL,
-            hostBundleIdentifier: hostBundleIdentifier,
-            minimumModifiedAt: installStartedAt ?? Date()
-        )
-        return signatureVerifier.verifyStagedUpdate(input) == .verified
     }
 }

@@ -17,11 +17,37 @@ struct HostUpdatePreflightRequest: Equatable, Sendable {
     let hostBundleIdentifier: String
 }
 
+struct HostUpdateVerifiedArchive: Equatable, Sendable {
+    let archiveSHA256: Data
+    let archiveFileURL: URL?
+    let stagingDirectoryURL: URL?
+
+    init(
+        archiveSHA256: Data,
+        archiveFileURL: URL? = nil,
+        stagingDirectoryURL: URL? = nil
+    ) {
+        self.archiveSHA256 = archiveSHA256
+        self.archiveFileURL = archiveFileURL
+        self.stagingDirectoryURL = stagingDirectoryURL
+    }
+
+    func cleanupStagingDirectory() {
+        if let stagingDirectoryURL {
+            try? FileManager.default.removeItem(at: stagingDirectoryURL)
+        }
+    }
+}
+
 enum HostUpdatePreflightOutcome: Equatable, Sendable {
-    case verified(archiveSHA256: Data)
+    case verified(HostUpdateVerifiedArchive)
     case signatureInvalid
     case networkError
     case installFailed
+
+    static func verified(archiveSHA256: Data) -> Self {
+        .verified(HostUpdateVerifiedArchive(archiveSHA256: archiveSHA256))
+    }
 }
 
 protocol HostUpdateArchivePreflightVerifying: Sendable {
@@ -68,7 +94,12 @@ struct SystemHostUpdateArchivePreflightVerifier: HostUpdateArchivePreflightVerif
         } catch {
             return .installFailed
         }
-        defer { try? fileManager.removeItem(at: tempRoot) }
+        var keepTempRoot = false
+        defer {
+            if !keepTempRoot {
+                try? fileManager.removeItem(at: tempRoot)
+            }
+        }
 
         let archiveName = sanitizedArchiveFileName(from: request.fileURL)
         let archiveURL = tempRoot.appendingPathComponent(archiveName, isDirectory: false)
@@ -91,19 +122,42 @@ struct SystemHostUpdateArchivePreflightVerifier: HostUpdateArchivePreflightVerif
         ) else {
             return .signatureInvalid
         }
+        let extractOutcome = await verifyExtractedBundle(
+            archiveURL: archiveURL,
+            tempRoot: tempRoot,
+            request: request,
+            onProgress: onProgress
+        )
+        if let failure = extractOutcome {
+            return failure
+        }
+        keepTempRoot = true
+        return .verified(HostUpdateVerifiedArchive(
+            archiveSHA256: archiveSHA256,
+            archiveFileURL: archiveURL,
+            stagingDirectoryURL: tempRoot
+        ))
+    }
 
+    private func verifyExtractedBundle(
+        archiveURL: URL,
+        tempRoot: URL,
+        request: HostUpdatePreflightRequest,
+        onProgress: @escaping @Sendable (_ stage: HostUpdatePreflightStage, _ percent: UInt8) -> Void
+    ) async -> HostUpdatePreflightOutcome? {
+        let fileManager = FileManager.default
         let extractDir = tempRoot.appendingPathComponent("extracted", isDirectory: true)
         do {
             try fileManager.createDirectory(at: extractDir, withIntermediateDirectories: true)
         } catch {
             return .installFailed
         }
+        defer { try? fileManager.removeItem(at: extractDir) }
         onProgress(.extracting, 0)
         guard await extractArchive(archiveURL, to: extractDir), !Task.isCancelled else {
             return .installFailed
         }
         onProgress(.extracting, 50)
-
         guard let appBundleURL = SystemHostUpdateSignatureVerifier.resolveUniqueSparkleAppBundle(
             in: extractDir,
             hostBundleURL: request.hostBundleURL,
@@ -113,7 +167,7 @@ struct SystemHostUpdateArchivePreflightVerifier: HostUpdateArchivePreflightVerif
             return .signatureInvalid
         }
         onProgress(.extracting, 100)
-        return .verified(archiveSHA256: archiveSHA256)
+        return nil
     }
 
     static func defaultDownloadArchive(

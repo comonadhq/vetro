@@ -77,8 +77,8 @@ extension SparkleHostUpdateController: SPUUpdaterDelegate {
         }
     }
 
-    func updater(_: SPUUpdater, willDownloadUpdate _: SUAppcastItem, with _: NSMutableURLRequest) {
-        handleWillDownloadUpdate()
+    func updater(_: SPUUpdater, willDownloadUpdate _: SUAppcastItem, with request: NSMutableURLRequest) {
+        handleWillDownloadUpdate(request: request)
     }
 
     func updater(_: SPUUpdater, didDownloadUpdate item: SUAppcastItem) {

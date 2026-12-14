@@ -169,10 +169,14 @@ struct HostRemoteUpdateSignatureTests {
             archiveDownloader: downloader,
             codeSignatureChecker: { _, _, _ in true }
         )
-        #expect(
-            await passing.downloadAndVerify(request, onProgress: { _, _ in })
-                == .verified(archiveSHA256: Data(SHA256.hash(data: zipBytes)))
-        )
+        let outcome = await passing.downloadAndVerify(request, onProgress: { _, _ in })
+        guard case let .verified(verifiedArchive) = outcome else {
+            Issue.record("Expected verified preflight archive")
+            return
+        }
+        defer { verifiedArchive.cleanupStagingDirectory() }
+        #expect(verifiedArchive.archiveSHA256 == Data(SHA256.hash(data: zipBytes)))
+        #expect(verifiedArchive.archiveFileURL != nil)
 
         let failedDevID = SystemHostUpdateArchivePreflightVerifier(archiveDownloader: downloader)
         #expect(await failedDevID.downloadAndVerify(request, onProgress: { _, _ in }) == .signatureInvalid)
@@ -309,10 +313,11 @@ struct HostRemoteUpdateSignatureTests {
         let outcome = await verifier.downloadAndVerify(request) { stage, percent in
             reported.withLock { $0.append((stage, percent)) }
         }
-        guard case .verified = outcome else {
+        guard case let .verified(verifiedArchive) = outcome else {
             Issue.record("Expected verified preflight outcome")
             return
         }
+        defer { verifiedArchive.cleanupStagingDirectory() }
         let snapshots = reported.withLock { $0 }
         #expect(snapshots.compactMap { $0.0 == .downloading ? $0.1 : nil } == [0, 25, 75, 100])
         #expect(snapshots.compactMap { $0.0 == .extracting ? $0.1 : nil } == [0, 50, 100])
