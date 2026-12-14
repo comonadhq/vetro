@@ -1,5 +1,6 @@
 import CapturePipeline
 import CoreProtocol
+import CryptoKit
 import CryptoNoise
 import Foundation
 import InputEngine
@@ -465,6 +466,12 @@ extension HostRemoteUpdateTests {
             let needsAdmin: Bool
             func requiresAdminAuthorization(bundlePath _: String, installationType _: String) -> Bool { needsAdmin }
         }
+        struct StubSignatureVerifier: HostUpdateSignatureVerifying {
+            let result: HostUpdateSignatureVerificationResult
+            func verifyStagedUpdate(_: HostUpdateStagedVerificationInput) -> HostUpdateSignatureVerificationResult {
+                result
+            }
+        }
 
         let suiteName = "uk.co.comonad.vetro.tests.s3.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -481,6 +488,7 @@ extension HostRemoteUpdateTests {
             entitlementMode: .storeKitManaged,
             userDefaults: defaults,
             authChecker: StubAuthChecker(needsAdmin: false),
+            signatureVerifier: StubSignatureVerifier(result: .verified),
             updaterOverride: fakeUpdater
         )
         var events: [HostRemoteUpdateEvent] = []
@@ -496,9 +504,32 @@ extension HostRemoteUpdateTests {
             buildVersion: "10001002",
             releaseNotesHTML: "<p>Bug fixes</p>",
             installationType: "application",
-            isInformationOnly: false
+            isInformationOnly: false,
+            edSignatureBase64: nil
         )
-        controller.handleProbedUpdateFound(candidate: candidate)
+        var missingSigEvents: [HostRemoteUpdateEvent] = []
+        let missingSigController = SparkleHostUpdateController(
+            availability: availability,
+            defaultIncludesBeta: false,
+            entitlementMode: .storeKitManaged,
+            userDefaults: defaults,
+            authChecker: StubAuthChecker(needsAdmin: false),
+            updaterOverride: FakeSparkleUpdater()
+        )
+        missingSigController.onRemoteEvent = { missingSigEvents.append($0) }
+        #expect(missingSigController.startRemoteCheck() == nil)
+        missingSigController.handleProbedUpdateFound(candidate: candidate)
+        #expect(missingSigEvents.contains(.failed(.signatureInvalid)))
+
+        let signedCandidate = SparkleUpdateCandidate(
+            displayVersion: "1.0.2",
+            buildVersion: "10001002",
+            releaseNotesHTML: "<p>Bug fixes</p>",
+            installationType: "application",
+            isInformationOnly: false,
+            edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString()
+        )
+        controller.handleProbedUpdateFound(candidate: signedCandidate)
         controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
 
         let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
@@ -532,7 +563,7 @@ extension HostRemoteUpdateTests {
         var authEvents: [HostRemoteUpdateEvent] = []
         authFallbackController.onRemoteEvent = { authEvents.append($0) }
         #expect(authFallbackController.startRemoteCheck() == nil)
-        authFallbackController.handleProbedUpdateFound(candidate: candidate)
+        authFallbackController.handleProbedUpdateFound(candidate: signedCandidate)
         authFallbackController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
         #expect(authFallbackController.startRemoteInstall(expected: target) == nil)
 
@@ -552,13 +583,146 @@ extension HostRemoteUpdateTests {
             entitlementMode: .storeKitManaged,
             userDefaults: defaults,
             authChecker: StubAuthChecker(needsAdmin: true),
+            signatureVerifier: StubSignatureVerifier(result: .verified),
             updaterOverride: FakeSparkleUpdater()
         )
         #expect(adminPreflightController.startRemoteCheck() == nil)
-        adminPreflightController.handleProbedUpdateFound(candidate: candidate)
+        adminPreflightController.handleProbedUpdateFound(candidate: signedCandidate)
         adminPreflightController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
         #expect(adminPreflightController.startRemoteInstall(expected: target) == .requiresAdminAuth)
         #expect(adminPreflightController.userDriver?.mode == .local)
+    }
+
+    @Test("Dual signature verification requires both Ed25519 and Developer ID signatures")
+    func dualSignatureVerificationRejectsWhenEitherCheckFails() async throws {
+        @MainActor
+        final class FakeSparkleUpdater: SparkleUpdaterSessionDriving {
+            var canCheckForUpdates = true
+            var sessionInProgress = false
+            var allowsAutomaticUpdates = true
+            var automaticallyDownloadsUpdates = false
+            private(set) var checkForUpdatesCalls = 0
+            func checkForUpdates() { checkForUpdatesCalls += 1 }
+            func checkForUpdateInformation() {}
+            func checkForUpdatesInBackground() {}
+        }
+        struct StubAuthChecker: HostUpdateInstallAuthorizationChecking {
+            func requiresAdminAuthorization(bundlePath _: String, installationType _: String) -> Bool { false }
+        }
+        struct StubSignatureVerifier: HostUpdateSignatureVerifying {
+            let result: HostUpdateSignatureVerificationResult
+            func verifyStagedUpdate(_: HostUpdateStagedVerificationInput) -> HostUpdateSignatureVerificationResult {
+                result
+            }
+        }
+
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vetro-s2-sig-\(UUID().uuidString)", isDirectory: true)
+        let stageDir = tempRoot.appendingPathComponent("STAGE0001", isDirectory: true)
+        let extractDir = stageDir.appendingPathComponent("EXTR0001", isDirectory: true)
+        let appContents = extractDir
+            .appendingPathComponent("VetroHost.app", isDirectory: true)
+            .appendingPathComponent("Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: appContents, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let infoPlist: [String: Any] = [
+            "CFBundleIdentifier": "uk.co.comonad.vetro.host",
+            "CFBundleShortVersionString": "1.0.2",
+            "CFBundleVersion": "10001002"
+        ]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: infoPlist, format: .xml, options: 0)
+        try plistData.write(to: appContents.appendingPathComponent("Info.plist"))
+
+        let archiveBytes = Data("signed-vetro-archive-payload".utf8)
+        let archiveURL = stageDir.appendingPathComponent("release.zip")
+        try archiveBytes.write(to: archiveURL)
+
+        let signingKey = Curve25519.Signing.PrivateKey()
+        let validSig = try signingKey.signature(for: archiveBytes).base64EncodedString()
+        let validPubKey = signingKey.publicKey.rawRepresentation.base64EncodedString()
+        let wrongPubKey = Curve25519.Signing.PrivateKey().publicKey.rawRepresentation.base64EncodedString()
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+
+        let baseInput = HostUpdateStagedVerificationInput(
+            expectedVersion: target,
+            expectedEdPublicKeyBase64: validPubKey,
+            expectedEdSignatureBase64: validSig,
+            hostBundleURL: Bundle.main.bundleURL,
+            hostBundleIdentifier: "uk.co.comonad.vetro.host",
+            minimumModifiedAt: Date().addingTimeInterval(-10)
+        )
+
+        let bothPass = SystemHostUpdateSignatureVerifier(
+            installationRootOverride: tempRoot,
+            codeSignatureChecker: { _, _, _ in true }
+        )
+        #expect(bothPass.verifyStagedUpdate(baseInput) == .verified)
+
+        let wrongKeyInput = HostUpdateStagedVerificationInput(
+            expectedVersion: target,
+            expectedEdPublicKeyBase64: wrongPubKey,
+            expectedEdSignatureBase64: validSig,
+            hostBundleURL: Bundle.main.bundleURL,
+            hostBundleIdentifier: "uk.co.comonad.vetro.host",
+            minimumModifiedAt: Date().addingTimeInterval(-10)
+        )
+        #expect(bothPass.verifyStagedUpdate(wrongKeyInput) == .rejectedEd25519)
+
+        let devIDFail = SystemHostUpdateSignatureVerifier(
+            installationRootOverride: tempRoot,
+            codeSignatureChecker: { _, _, _ in false }
+        )
+        #expect(devIDFail.verifyStagedUpdate(baseInput) == .rejectedDeveloperID)
+
+        let realDevIDVerifier = SystemHostUpdateSignatureVerifier(installationRootOverride: tempRoot)
+        #expect(realDevIDVerifier.verifyStagedUpdate(baseInput) == .rejectedDeveloperID)
+
+        let tamperedBytes = Data("tampered-vetro-archive-payload".utf8)
+        try tamperedBytes.write(to: archiveURL)
+        #expect(bothPass.verifyStagedUpdate(baseInput) == .rejectedEd25519)
+
+        for failure in [HostUpdateSignatureVerificationResult.rejectedEd25519, .rejectedDeveloperID] {
+            let fakeUpdater = FakeSparkleUpdater()
+            let availability = HostUpdateAvailability.ready(
+                feedURL: URL(string: "https://vetro.comonad.co.uk/appcast.xml") ?? URL(fileURLWithPath: "/"),
+                publicEDKeyBase64: validPubKey
+            )
+            let controller = SparkleHostUpdateController(
+                availability: availability,
+                defaultIncludesBeta: false,
+                entitlementMode: .storeKitManaged,
+                userDefaults: nil,
+                authChecker: StubAuthChecker(),
+                signatureVerifier: StubSignatureVerifier(result: failure),
+                updaterOverride: fakeUpdater
+            )
+            var events: [HostRemoteUpdateEvent] = []
+            let beforeRelaunchCalled = Mutex(false)
+            controller.onRemoteEvent = { events.append($0) }
+            controller.onBeforeRelaunch = { _ in
+                beforeRelaunchCalled.withLock { $0 = true }
+                return true
+            }
+            let signedCandidate = SparkleUpdateCandidate(
+                displayVersion: "1.0.2",
+                buildVersion: "10001002",
+                releaseNotesHTML: nil,
+                installationType: "application",
+                isInformationOnly: false,
+                edSignatureBase64: validSig
+            )
+            #expect(controller.startRemoteCheck() == nil)
+            controller.handleProbedUpdateFound(candidate: signedCandidate)
+            controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+            #expect(controller.startRemoteInstall(expected: target) == nil)
+            let stalled = controller.handleSilentInstallReadyForQuit(candidate: target) {}
+            #expect(stalled == false)
+            #expect(beforeRelaunchCalled.withLock { $0 } == false)
+            #expect(events.contains(.failed(.signatureInvalid)))
+            controller.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: nil)
+            #expect(fakeUpdater.checkForUpdatesCalls == 1)
+        }
     }
 
     @Test("Cancel during silent install keeps remote mode and cleans up staged installer headlessly")
@@ -598,7 +762,8 @@ extension HostRemoteUpdateTests {
             buildVersion: "10001002",
             releaseNotesHTML: nil,
             installationType: "application",
-            isInformationOnly: false
+            isInformationOnly: false,
+            edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString()
         )
         let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
         #expect(controller.startRemoteCheck() == nil)

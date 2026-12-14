@@ -53,8 +53,10 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         return updater.sessionInProgress && !userDriver.isRemoteActive
     }
 
-    private let hostBundlePath: String
+    private let hostBundleURL: URL
+    private let hostBundleIdentifier: String
     private let authChecker: any HostUpdateInstallAuthorizationChecking
+    private let signatureVerifier: any HostUpdateSignatureVerifying
     private let userDefaults: UserDefaults?
     private let betaChannelLock: Mutex<Bool>
     private(set) var userDriver: DualModeSparkleUserDriver?
@@ -68,6 +70,8 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     private var didEmitTerminalRemoteEvent = false
     private var allowSparkleRelaunch = false
     private var needsCancelStagedInstaller = false
+    private var installStartedAt: Date?
+    private var expectedEdSignatureBase64: String?
     private var savedAutoDownloadSetting: Bool?
     private var pendingImmediateInstall: SendableRelaunchBox?
     private var relaunchPrepTask: Task<Void, Never>?
@@ -90,14 +94,17 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         userDefaults: UserDefaults? = .standard,
         hostBundle: Bundle = .main,
         authChecker: any HostUpdateInstallAuthorizationChecking = SystemHostUpdateAuthChecker(),
+        signatureVerifier: any HostUpdateSignatureVerifying = SystemHostUpdateSignatureVerifier(),
         updaterOverride: (any SparkleUpdaterSessionDriving)? = nil
     ) {
         self.currentVersion = currentVersion
         self.availability = availability
         self.entitlementMode = entitlementMode
         self.userDefaults = userDefaults
-        hostBundlePath = hostBundle.bundlePath
+        hostBundleURL = hostBundle.bundleURL
+        hostBundleIdentifier = hostBundle.bundleIdentifier ?? "uk.co.comonad.vetro.host"
         self.authChecker = authChecker
+        self.signatureVerifier = signatureVerifier
         let initialBeta = if let userDefaults, userDefaults.object(forKey: Self.betaChannelDefaultsKey) != nil {
             userDefaults.bool(forKey: Self.betaChannelDefaultsKey)
         } else {
@@ -206,14 +213,20 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
             return .unconfigured
         }
         if authChecker.requiresAdminAuthorization(
-            bundlePath: hostBundlePath,
+            bundlePath: hostBundleURL.path,
             installationType: candidate.installationType
         ) {
             finishRemoteFlowAndRestoreSettings()
             return .requiresAdminAuth
         }
+        guard SystemHostUpdateSignatureVerifier.isValidBase64Ed25519Signature(candidate.edSignatureBase64) else {
+            finishRemoteFlowAndRestoreSettings()
+            return .signatureInvalid
+        }
         savedAutoDownloadSetting = updater.automaticallyDownloadsUpdates
         updater.automaticallyDownloadsUpdates = true
+        installStartedAt = Date()
+        expectedEdSignatureBase64 = candidate.edSignatureBase64
         remotePhase = .silentInstalling(expected: staged)
         didCancelRemote = false
         didEmitTerminalRemoteEvent = false
@@ -263,6 +276,12 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
             onRemoteEvent?(.failed(.installFailed))
             return
         }
+        guard SystemHostUpdateSignatureVerifier.isValidBase64Ed25519Signature(candidate.edSignatureBase64) else {
+            didEmitTerminalRemoteEvent = true
+            remotePhase = .idle
+            onRemoteEvent?(.failed(.signatureInvalid))
+            return
+        }
         let notes = HostRemoteUpdateReleaseNotes.sanitize(candidate.releaseNotesHTML ?? "")
         guard let available = try? HostUpdateAvailableInfo(available: version, releaseNotesSummary: notes) else {
             didEmitTerminalRemoteEvent = true
@@ -296,6 +315,12 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         }
         guard !didCancelRemote, candidate == expected else {
             needsCancelStagedInstaller = true
+            return false
+        }
+        guard verifyDualSignature(for: expected) else {
+            needsCancelStagedInstaller = true
+            didEmitTerminalRemoteEvent = true
+            onRemoteEvent?(.failed(.signatureInvalid))
             return false
         }
         onRemoteEvent?(.readyToInstall(expected))
@@ -387,7 +412,27 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         didCancelRemote = false
         allowSparkleRelaunch = false
         needsCancelStagedInstaller = false
+        installStartedAt = nil
+        expectedEdSignatureBase64 = nil
         userDriver?.endRemoteSession()
+    }
+
+    private func verifyDualSignature(for expected: HostUpdateVersionInfo) -> Bool {
+        guard case let .ready(_, publicEDKeyBase64) = availability,
+              let edSignature = expectedEdSignatureBase64,
+              SystemHostUpdateSignatureVerifier.isValidBase64Ed25519Signature(edSignature)
+        else {
+            return false
+        }
+        let input = HostUpdateStagedVerificationInput(
+            expectedVersion: expected,
+            expectedEdPublicKeyBase64: publicEDKeyBase64,
+            expectedEdSignatureBase64: edSignature,
+            hostBundleURL: hostBundleURL,
+            hostBundleIdentifier: hostBundleIdentifier,
+            minimumModifiedAt: installStartedAt ?? Date()
+        )
+        return signatureVerifier.verifyStagedUpdate(input) == .verified
     }
 }
 
@@ -453,7 +498,10 @@ extension SparkleHostUpdateController: SPUUpdaterDelegate {
         guard candidate == expected,
               !item.isInformationOnlyUpdate,
               !item.isMajorUpgrade,
-              item.installationType.lowercased() == "application"
+              item.installationType.lowercased() == "application",
+              SystemHostUpdateSignatureVerifier.isValidBase64Ed25519Signature(
+                  SparkleUpdateCandidate(item: item).edSignatureBase64
+              )
         else {
             throw NSError(
                 domain: SUSparkleErrorDomain,
@@ -469,8 +517,11 @@ extension SparkleHostUpdateController: SPUUpdaterDelegate {
         }
     }
 
-    func updater(_: SPUUpdater, didDownloadUpdate _: SUAppcastItem) {
+    func updater(_: SPUUpdater, didDownloadUpdate item: SUAppcastItem) {
         if case .silentInstalling = remotePhase, !didCancelRemote {
+            if let downloadedSignature = SparkleUpdateCandidate(item: item).edSignatureBase64 {
+                expectedEdSignatureBase64 = downloadedSignature
+            }
             onRemoteEvent?(.downloading(progressPercent: 100))
         }
     }
