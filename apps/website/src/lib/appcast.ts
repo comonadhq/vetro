@@ -40,15 +40,50 @@ const XML_NAME_START = /[A-Za-z_:]/;
 const XML_NAME_CHAR = /[A-Za-z0-9._:-]/;
 const XML_DECL_PATTERN =
   /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(?:"1\.[0-9]+"|'1\.[0-9]+')(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(?:"[A-Za-z][A-Za-z0-9._-]*"|'[A-Za-z][A-Za-z0-9._-]*'))?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(?:"(?:yes|no)"|'(?:yes|no)'))?[ \t\r\n]*\?>$/;
-const XML_ENTITY_REF_PATTERN = /^&(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9A-Fa-f]+);/;
+const XML_ENTITY_REF_PATTERN = /^&(?:(amp|lt|gt|quot|apos)|#([0-9]+)|#x([0-9A-Fa-f]+));/;
+
+function isValidXml10CodePoint(codePoint: number): boolean {
+  return (
+    codePoint === 0x9 ||
+    codePoint === 0xa ||
+    codePoint === 0xd ||
+    (codePoint >= 0x20 && codePoint <= 0xd7ff) ||
+    (codePoint >= 0xe000 && codePoint <= 0xfffd) ||
+    (codePoint >= 0x10000 && codePoint <= 0x10ffff)
+  );
+}
+
+function hasValidXml10Characters(source: string): boolean {
+  for (const ch of source) {
+    const codePoint = ch.codePointAt(0);
+    if (codePoint === undefined || !isValidXml10CodePoint(codePoint)) {
+      return false;
+    }
+  }
+  return true;
+}
 
 function hasValidXmlEntities(text: string): boolean {
   let idx = text.indexOf("&");
   while (idx !== -1) {
-    if (!XML_ENTITY_REF_PATTERN.test(text.slice(idx))) {
+    const match = XML_ENTITY_REF_PATTERN.exec(text.slice(idx));
+    if (!match) {
       return false;
     }
-    idx = text.indexOf("&", idx + 1);
+    const decimalDigits = match[2];
+    const hexDigits = match[3];
+    if (decimalDigits !== undefined) {
+      const trimmed = decimalDigits.replace(/^0+/, "") || "0";
+      if (trimmed.length > 7 || !isValidXml10CodePoint(Number.parseInt(trimmed, 10))) {
+        return false;
+      }
+    } else if (hexDigits !== undefined) {
+      const trimmed = hexDigits.replace(/^0+/, "") || "0";
+      if (trimmed.length > 6 || !isValidXml10CodePoint(Number.parseInt(trimmed, 16))) {
+        return false;
+      }
+    }
+    idx = text.indexOf("&", idx + match[0].length);
   }
   return true;
 }
@@ -265,11 +300,14 @@ export function parseAppcastXml(rawBody: string): AppcastParseResult {
   if (Buffer.byteLength(rawBody, "utf8") > MAX_APPCAST_BYTES) {
     return { ok: false, reason: "too_large" };
   }
-  const normalized = rawBody.replace(/^\uFEFF/, "").trim();
-  if (normalized.length === 0) {
+  const withoutBom = rawBody.replace(/^\uFEFF/, "");
+  if (withoutBom.trim().length === 0) {
     return { ok: false, reason: "empty" };
   }
-  const verdict = validateAppcastXmlStructure(normalized);
+  if (!hasValidXml10Characters(withoutBom)) {
+    return { ok: false, reason: "invalid_rss" };
+  }
+  const verdict = validateAppcastXmlStructure(withoutBom);
   if (verdict !== "ok") {
     return { ok: false, reason: verdict };
   }
