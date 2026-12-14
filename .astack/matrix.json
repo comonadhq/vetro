@@ -1059,6 +1059,13 @@
       ]
     },
     {
+      "criterion": "CLIENT-ISOLATION-1",
+      "controls": [
+        "client-release-audit-isolation",
+        "client-debug-test-bootstrap"
+      ]
+    },
+    {
       "criterion": "ENERGY-METHOD-1",
       "controls": [
         "b16-energy-method-spec"
@@ -1187,7 +1194,9 @@
         "client-applock-cold-launch-voiceover",
         "client-applock-disable-biometry",
         "client-applock-disable-lifecycle",
-        "client-applock-laws"
+        "client-applock-laws",
+        "client-release-audit-isolation",
+        "client-debug-test-bootstrap"
       ]
     },
     {

@@ -18,25 +18,21 @@ import TransportCore
 #endif
 
 enum ClientAppBootstrap {
-    static let privacySnapshotUITestArgument = "--vetro-ui-test-privacy-snapshot"
-    static let privacySnapshotLockDisabledArgument = "--vetro-ui-test-lock-disabled"
-    static let coldLaunchLockedUITestArgument = "--vetro-ui-test-cold-launch-locked"
-
-    static func isRunningUnderTests(environment: [String: String]) -> Bool {
-        environment["XCTestConfigurationFilePath"] != nil
-            || environment["XCTestBundlePath"] != nil
-            || environment["XCTestSessionIdentifier"] != nil
-    }
-
-    static func isPrivacySnapshotUITest(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
-        #if DEBUG
-            arguments.contains(privacySnapshotUITestArgument)
-        #else
-            false
-        #endif
-    }
-
     #if DEBUG
+        static let privacySnapshotUITestArgument = "--vetro-ui-test-privacy-snapshot"
+        static let privacySnapshotLockDisabledArgument = "--vetro-ui-test-lock-disabled"
+        static let coldLaunchLockedUITestArgument = "--vetro-ui-test-cold-launch-locked"
+
+        static func isRunningUnderTests(environment: [String: String]) -> Bool {
+            environment["XCTestConfigurationFilePath"] != nil
+                || environment["XCTestBundlePath"] != nil
+                || environment["XCTestSessionIdentifier"] != nil
+        }
+
+        static func isPrivacySnapshotUITest(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+            arguments.contains(privacySnapshotUITestArgument)
+        }
+
         static func galleryLaunch(arguments: [String] = ProcessInfo.processInfo.arguments) -> ClientGalleryLaunch? {
             guard let screen = argumentValue(after: "--vetro-ui-test-screen", in: arguments)
                 .flatMap(ClientScreen.init(rawValue:))
@@ -53,14 +49,12 @@ enum ClientAppBootstrap {
             }
             return arguments[index + 1]
         }
-    #endif
 
-    @MainActor
-    static func makeInitialStore(
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        arguments: [String] = ProcessInfo.processInfo.arguments
-    ) -> WorkspaceStore {
-        #if DEBUG
+        @MainActor
+        static func makeInitialStore(
+            environment: [String: String] = ProcessInfo.processInfo.environment,
+            arguments: [String] = ProcessInfo.processInfo.arguments
+        ) -> WorkspaceStore {
             if galleryLaunch(arguments: arguments) != nil {
                 return makeInMemoryStore()
             }
@@ -93,32 +87,26 @@ enum ClientAppBootstrap {
                 )
                 return store
             }
-        #endif
-        if isRunningUnderTests(environment: environment) {
-            return makeInMemoryStore()
+            if isRunningUnderTests(environment: environment) {
+                return makeInMemoryStore()
+            }
+            return makeLiveStore()
         }
-        let tailnetSettings = ClientTailnetSettings()
-        return WorkspaceStore(
-            clientTailnet: makeClientTailnet(settings: tailnetSettings),
-            tailnetSettings: tailnetSettings
-        )
-    }
 
-    @MainActor
-    private static func makeInMemoryStore() -> WorkspaceStore {
-        let memoryBackend = InMemoryClientKeychainBackend()
-        return WorkspaceStore(
-            hostStore: PairedHostStore(backend: memoryBackend),
-            identityStore: ClientIdentityStore(backend: memoryBackend),
-            groupStore: DeviceGroupStore(backend: memoryBackend),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
-            enableBonjour: false,
-            networkPathMonitor: nil
-        )
-    }
+        @MainActor
+        private static func makeInMemoryStore() -> WorkspaceStore {
+            let memoryBackend = InMemoryClientKeychainBackend()
+            return WorkspaceStore(
+                hostStore: PairedHostStore(backend: memoryBackend),
+                identityStore: ClientIdentityStore(backend: memoryBackend),
+                groupStore: DeviceGroupStore(backend: memoryBackend),
+                entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+                faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+                enableBonjour: false,
+                networkPathMonitor: nil
+            )
+        }
 
-    #if DEBUG
         @MainActor
         private static func makeColdLaunchLockedUITestStore() -> WorkspaceStore {
             let memoryBackend = InMemoryClientKeychainBackend()
@@ -154,7 +142,21 @@ enum ClientAppBootstrap {
             store.lastErrorMessage = "Secret banner error"
             return store
         }
+    #else
+        @MainActor
+        static func makeInitialStore() -> WorkspaceStore {
+            makeLiveStore()
+        }
     #endif
+
+    @MainActor
+    private static func makeLiveStore() -> WorkspaceStore {
+        let tailnetSettings = ClientTailnetSettings()
+        return WorkspaceStore(
+            clientTailnet: makeClientTailnet(settings: tailnetSettings),
+            tailnetSettings: tailnetSettings
+        )
+    }
 
     @MainActor
     static func makeClientTailnet(settings: ClientTailnetSettings) -> ClientTailnet? {

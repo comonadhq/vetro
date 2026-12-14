@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # [control:client-release-archive]
+# [control:client-release-audit-isolation]
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -16,11 +17,12 @@ audit_archive_app() {
   local app_dir=$1
   local expected_notices=$2
   local check_legal_links=${3:-0}
+  local dsym_binary=${4:-}
 
-  python3 - "$app_dir" "$expected_notices" "$check_legal_links" <<'PY'
+  python3 - "$app_dir" "$expected_notices" "$check_legal_links" "$dsym_binary" <<'PY'
 import json, os, plistlib, re, subprocess, sys
 
-app_dir, expected_notices, check_legal_links = sys.argv[1:4]
+app_dir, expected_notices, check_legal_links, dsym_binary = sys.argv[1:5]
 info_path = os.path.join(app_dir, "Info.plist")
 privacy_path = os.path.join(app_dir, "PrivacyInfo.xcprivacy")
 notices_path = os.path.join(app_dir, "ThirdPartyNotices.json")
@@ -102,6 +104,7 @@ if any(e["id"] == "github.com/tailscale/web-client-prebuilt" for e in notices["e
     sys.exit("archived ThirdPartyNotices.json must not include unlinked web-client-prebuilt")
 
 nm_symbols = subprocess.check_output(["nm", "-u", binary_path], text=True)
+binary_all_symbols = subprocess.check_output(["nm", binary_path], text=True)
 methname_out = subprocess.check_output(
     ["otool", "-v", "-s", "__TEXT", "__objc_methname", binary_path],
     text=True,
@@ -116,10 +119,22 @@ for raw_line in methname_out.splitlines():
 if not objc_selectors:
     sys.exit(f"no Objective-C selectors found in __TEXT,__objc_methname of {binary_path}")
 
-strings_out = subprocess.check_output(["strings", binary_path], text=True, errors="ignore")
+strings_out = subprocess.check_output(["strings", "-", binary_path], text=True, errors="ignore")
 for forbidden_asset in ("Inter.var.latin", "web-client-prebuilt"):
     if forbidden_asset in strings_out:
         sys.exit(f"archived binary still embeds forbidden web client asset: {forbidden_asset}")
+
+dsym_symbols = ""
+dsym_strings = ""
+if check_legal_links == "1":
+    if not dsym_binary or not os.path.isfile(dsym_binary):
+        sys.exit(f"missing archived Release dSYM binary: {dsym_binary}")
+    dsym_symbols = subprocess.check_output(["nm", dsym_binary], text=True)
+    dsym_strings = subprocess.check_output(["strings", "-", dsym_binary], text=True, errors="ignore")
+    dsym_corpus = dsym_symbols + "\n" + dsym_strings
+    for expected_dsym_symbol in ("ClientAppBootstrap", "ThirdPartyNoticeCatalog"):
+        if expected_dsym_symbol not in dsym_corpus:
+            sys.exit(f"missing expected Release dSYM positive control symbol: {expected_dsym_symbol}")
 
 if check_legal_links == "1":
     required_legal_markers = (
@@ -132,14 +147,59 @@ if check_legal_links == "1":
     for marker in required_legal_markers:
         if marker not in strings_out:
             sys.exit(f"missing required Release legal link marker: {marker}")
+
+    isolation_corpus = "\n".join((strings_out, binary_all_symbols, dsym_strings, dsym_symbols))
+    binary_and_symbol_corpus = "\n".join((strings_out, binary_all_symbols, dsym_symbols))
+    isolation_errors = []
+
     forbidden_debug_markers = (
         "vetro.uiTest.lastOpenedURL",
         "--vetro-ui-test-capture-urls",
         "--vetro-ui-test-upgrade-offline",
+        "--vetro-ui-test-privacy-snapshot",
+        "--vetro-ui-test-lock-disabled",
+        "--vetro-ui-test-cold-launch-locked",
+        "--vetro-ui-test-screen",
     )
     for marker in forbidden_debug_markers:
-        if marker in strings_out:
-            sys.exit(f"archived Release binary embeds forbidden DEBUG test marker: {marker}")
+        if marker in binary_and_symbol_corpus:
+            isolation_errors.append(f"archived Release binary embeds forbidden DEBUG test marker: {marker}")
+
+    forbidden_audit_markers = (
+        "ThirdPartyNoticeAudit",
+        "ThirdPartyNoticeViolation",
+        "ParsedGoMod",
+        "SwiftPackageGraph",
+    )
+    for marker in forbidden_audit_markers:
+        if marker in isolation_corpus:
+            isolation_errors.append(f"archived Release artifact embeds forbidden notice audit symbol: {marker}")
+
+    forbidden_bootstrap_markers = (
+        "isRunningUnderTests",
+        "makeInMemoryStore",
+        "XCTestConfigurationFilePath",
+        "XCTestBundlePath",
+        "XCTestSessionIdentifier",
+    )
+    for marker in forbidden_bootstrap_markers:
+        if marker in isolation_corpus:
+            isolation_errors.append(f"archived Release artifact embeds forbidden test-only bootstrap symbol: {marker}")
+
+    forbidden_self_build_markers = (
+        "VETRO_DISABLE_BILLING",
+        "self-building",
+        "Self-built client ready",
+        "Self-built binary with billing disabled",
+        "sparkle-project",
+        "homebrew",
+    )
+    for marker in forbidden_self_build_markers:
+        if marker in binary_and_symbol_corpus:
+            isolation_errors.append(f"archived Release artifact embeds forbidden self-build token: {marker}")
+
+    if isolation_errors:
+        sys.exit("\n".join(isolation_errors))
 
 forbidden_api_re = re.compile(
     r"(^|[^A-Za-z0-9_])("
@@ -258,8 +318,52 @@ PY
   fi
 
   cp "$REPO_ROOT/apps/ClientApple/PrivacyInfo.xcprivacy" "$synthetic_app/PrivacyInfo.xcprivacy"
+  xcrun --sdk iphoneos clang -arch arm64 -g -c -fobjc-arc "$TMP_ROOT/clean_probe.m" -o "$TMP_ROOT/clean_probe.o"
+  xcrun --sdk iphoneos clang -arch arm64 -g -fobjc-arc -framework Foundation "$TMP_ROOT/clean_probe.o" -o "$synthetic_app/VetroClient"
+  local synthetic_dsym_bundle="$TMP_ROOT/synthetic.dSYM"
+  local synthetic_dsym="$synthetic_dsym_bundle/Contents/Resources/DWARF/VetroClient"
+
+  local missing_dsym_err=""
+  if missing_dsym_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 2>&1); then
+    echo "Expected missing Release dSYM negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$missing_dsym_err" != *"missing archived Release dSYM binary"* ]]; then
+    echo "Expected missing Release dSYM error, got: $missing_dsym_err" >&2
+    exit 1
+  fi
+
+  rm -rf "$synthetic_dsym_bundle"
+  xcrun dsymutil "$synthetic_app/VetroClient" -o "$synthetic_dsym_bundle"
+  local missing_pos_dsym_err=""
+  if missing_pos_dsym_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+    echo "Expected missing dSYM positive control symbol to fail" >&2
+    exit 1
+  fi
+  if [[ "$missing_pos_dsym_err" != *"missing expected Release dSYM positive control symbol"* ]]; then
+    echo "Expected missing dSYM positive control symbol error, got: $missing_pos_dsym_err" >&2
+    exit 1
+  fi
+
+  cat > "$TMP_ROOT/missing_legal_probe.m" <<'OBJC'
+#import <Foundation/Foundation.h>
+#import <mach/mach_time.h>
+#import <sys/stat.h>
+__attribute__((noinline)) int ClientAppBootstrap(void) { return 1; }
+__attribute__((noinline)) int ThirdPartyNoticeCatalog(void) { return 2; }
+int main(void) {
+    struct stat st;
+    (void)[NSUserDefaults standardUserDefaults];
+    (void)stat("/", &st);
+    return (int)mach_absolute_time() + ClientAppBootstrap() + ThirdPartyNoticeCatalog();
+}
+OBJC
+  xcrun --sdk iphoneos clang -arch arm64 -g -c -fobjc-arc "$TMP_ROOT/missing_legal_probe.m" -o "$TMP_ROOT/missing_legal_probe.o"
+  xcrun --sdk iphoneos clang -arch arm64 -g -fobjc-arc -framework Foundation "$TMP_ROOT/missing_legal_probe.o" -o "$synthetic_app/VetroClient"
+  rm -rf "$synthetic_dsym_bundle"
+  xcrun dsymutil "$synthetic_app/VetroClient" -o "$synthetic_dsym_bundle"
   local missing_legal_err=""
-  if missing_legal_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 2>&1); then
+  if missing_legal_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
     echo "Expected missing Release legal link marker negative control to fail" >&2
     exit 1
   fi
@@ -268,38 +372,91 @@ PY
     exit 1
   fi
 
-  cat > "$TMP_ROOT/debug_leak_probe.m" <<'OBJC'
+  build_synthetic_release_probe() {
+    local extra_marker=$1
+    local extra_symbol=${2:-}
+    local strip_binary=${3:-0}
+    local probe_src="$TMP_ROOT/release_probe.m"
+    local probe_obj="$TMP_ROOT/release_probe.o"
+    cat > "$probe_src" <<OBJC
 #import <Foundation/Foundation.h>
 #import <mach/mach_time.h>
 #import <string.h>
 #import <sys/stat.h>
+__attribute__((noinline)) int ClientAppBootstrap(void) { return 1; }
+__attribute__((noinline)) int ThirdPartyNoticeCatalog(void) { return 2; }
+${extra_symbol}
 static const char *const kMarkers[] = {
     "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
     "https://vetro.comonad.co.uk/privacy",
     "legal.termsOfUse",
     "legal.privacyPolicy",
-    "upgrade.plansSection",
-    "vetro.uiTest.lastOpenedURL"
+    "upgrade.plansSection"${extra_marker}
 };
 int main(void) {
     struct stat st;
     (void)[NSUserDefaults standardUserDefaults];
     (void)stat("/", &st);
-    int acc = 0;
+    int acc = ClientAppBootstrap() + ThirdPartyNoticeCatalog();
     for (size_t i = 0; i < sizeof(kMarkers) / sizeof(kMarkers[0]); i++) {
         acc += (int)strlen(kMarkers[i]);
     }
     return (int)mach_absolute_time() + acc;
 }
 OBJC
-  xcrun --sdk iphoneos clang -arch arm64 -fobjc-arc -framework Foundation "$TMP_ROOT/debug_leak_probe.m" -o "$synthetic_app/VetroClient"
+    xcrun --sdk iphoneos clang -arch arm64 -g -c -fobjc-arc "$probe_src" -o "$probe_obj"
+    xcrun --sdk iphoneos clang -arch arm64 -g -fobjc-arc -framework Foundation "$probe_obj" -o "$synthetic_app/VetroClient"
+    rm -rf "$synthetic_dsym_bundle"
+    xcrun dsymutil "$synthetic_app/VetroClient" -o "$synthetic_dsym_bundle"
+    if [ "$strip_binary" = "1" ]; then
+      strip -x "$synthetic_app/VetroClient"
+    fi
+  }
+
+  build_synthetic_release_probe "" "" 1
+  audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym"
+
+  build_synthetic_release_probe ', "vetro.uiTest.lastOpenedURL"' "" 0
   local debug_leak_err=""
-  if debug_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 2>&1); then
+  if debug_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
     echo "Expected leaked DEBUG test marker negative control to fail" >&2
     exit 1
   fi
   if [[ "$debug_leak_err" != *"forbidden DEBUG test marker"* ]]; then
     echo "Expected forbidden DEBUG test marker error, got: $debug_leak_err" >&2
+    exit 1
+  fi
+
+  build_synthetic_release_probe "" 'static __attribute__((used, noinline)) int ThirdPartyNoticeAudit(void) { return 3; }' 1
+  local audit_leak_err=""
+  if audit_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+    echo "Expected leaked ThirdPartyNoticeAudit symbol negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$audit_leak_err" != *"forbidden notice audit symbol"* ]] || [[ "$audit_leak_err" != *"ThirdPartyNoticeAudit"* ]]; then
+    echo "Expected forbidden notice audit symbol error, got: $audit_leak_err" >&2
+    exit 1
+  fi
+
+  build_synthetic_release_probe ', "XCTestConfigurationFilePath"' 'static __attribute__((used, noinline)) int isRunningUnderTests(void) { return 4; }' 1
+  local bootstrap_leak_err=""
+  if bootstrap_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+    echo "Expected leaked test-only bootstrap symbol negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$bootstrap_leak_err" != *"forbidden test-only bootstrap symbol"* ]] || [[ "$bootstrap_leak_err" != *"isRunningUnderTests"* ]]; then
+    echo "Expected forbidden test-only bootstrap symbol error, got: $bootstrap_leak_err" >&2
+    exit 1
+  fi
+
+  build_synthetic_release_probe ', "VETRO_DISABLE_BILLING"' "" 1
+  local self_build_leak_err=""
+  if self_build_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$synthetic_dsym" 2>&1); then
+    echo "Expected leaked VETRO_DISABLE_BILLING token negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$self_build_leak_err" != *"forbidden self-build token"* ]] || [[ "$self_build_leak_err" != *"VETRO_DISABLE_BILLING"* ]]; then
+    echo "Expected forbidden self-build token error, got: $self_build_leak_err" >&2
     exit 1
   fi
 }
@@ -322,8 +479,9 @@ verify_client_archive() {
     -quiet
 
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
-  audit_archive_app "$archived_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1
-  echo "VetroClient Release archive verified: version 1.0, PrivacyInfo.xcprivacy, ThirdPartyNotices.json, legal links, required-reason symbols, and zero web-client or DEBUG test assets."
+  local archived_dsym="$archive_path/dSYMs/VetroClient.app.dSYM/Contents/Resources/DWARF/VetroClient"
+  audit_archive_app "$archived_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 "$archived_dsym"
+  echo "VetroClient Release archive verified: version 1.0, PrivacyInfo.xcprivacy, ThirdPartyNotices.json, legal links, required-reason symbols, and zero web-client, notice-audit, test-bootstrap, self-build, or DEBUG test assets."
 }
 
 verify_client_archive

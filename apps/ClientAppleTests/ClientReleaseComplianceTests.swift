@@ -271,6 +271,28 @@ struct ClientReleaseComplianceTests {
         )
         #expect(quotedGraph.directClientPackages == ["quotedclient", "actual-id", "vendor-tools-id"])
     }
+
+    @Test("ClientAppBootstrap isolates test stores under DEBUG [control:client-debug-test-bootstrap]")
+    @MainActor
+    func clientAppBootstrapIsolatesTestStoresInDebug() {
+        #expect(!ClientAppBootstrap.isRunningUnderTests(environment: [:]))
+        #expect(!ClientAppBootstrap.isRunningUnderTests(environment: ["HOME": "/tmp"]))
+        #expect(
+            ClientAppBootstrap.isRunningUnderTests(
+                environment: ["XCTestConfigurationFilePath": "/tmp/vetro.xctestconfiguration"]
+            )
+        )
+        #expect(ClientAppBootstrap.isRunningUnderTests(environment: ["XCTestBundlePath": "/tmp/Vetro.xctest"]))
+        #expect(ClientAppBootstrap.isRunningUnderTests(environment: ["XCTestSessionIdentifier": "session-1"]))
+
+        let store = ClientAppBootstrap.makeInitialStore(
+            environment: ["XCTestSessionIdentifier": "session-1"],
+            arguments: []
+        )
+        #expect(store.clientTailnet == nil)
+        #expect(store.networkPathMonitor == nil)
+        #expect(store.entitlementSnapshot.mode == .selfBuilt)
+    }
 }
 
 private extension ClientReleaseComplianceTests {
