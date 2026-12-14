@@ -41,6 +41,7 @@ extension WorkspaceStore {
         fallbackHostName: String,
         token: UUID
     ) async {
+        let hadHostRemoteUpdate = supportsHostRemoteUpdate
         let action: SessionAction
         do {
             action = try sessionStateMachine.handleIncomingFrame(frame)
@@ -57,7 +58,7 @@ extension WorkspaceStore {
             handleIncomingAudioPacket(packet)
         case let .terminate(reason):
             if reason == .hostUpdating,
-               connectionState.isConnected,
+               hadHostRemoteUpdate,
                !faceIDLockController.shouldBlockVideoFrames {
                 let target = productivity.hostUpdate.relaunchingSessionToken == token
                     ? productivity.hostUpdate.relaunchingTarget

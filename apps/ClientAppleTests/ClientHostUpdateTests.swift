@@ -252,7 +252,7 @@ struct ClientHostUpdateTests {
             features: .v1Baseline,
             inputEnabled: true
         ))
-        let restartingTransport = ScriptedHostUpdateTransport(connectMode: .revokeDuringWelcome(.hostUpdating))
+        let restartingTransport = ScriptedHostUpdateTransport(connectMode: .fail(.connectionClosed))
         let updatedTransport = ScriptedHostUpdateTransport(connectMode: .welcome(
             features: .v1Baseline,
             inputEnabled: true

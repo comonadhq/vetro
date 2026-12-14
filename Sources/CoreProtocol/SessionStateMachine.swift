@@ -224,8 +224,10 @@ public struct SessionStateMachine: Equatable, Sendable {
 
     private func validateNegotiationPhase(_ message: ControlMessage) throws(ProtocolError) {
         let isAllowedNow = switch message {
-        case .hello, .welcome, .ping, .pong, .revokeSession:
+        case .hello, .welcome, .ping, .pong:
             true
+        case let .revokeSession(reason):
+            reason == .hostUpdating ? hasExchangedHello : true
         case .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
@@ -246,6 +248,10 @@ public struct SessionStateMachine: Equatable, Sendable {
     private func validateFeatureNegotiation(_ message: ControlMessage) throws(ProtocolError) {
         switch message {
         case .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+            guard negotiatedFeatures?.contains(.hostRemoteUpdate) == true else {
+                throw .invalidState(expected: "hostRemoteUpdate", actual: "featureNotNegotiated")
+            }
+        case .revokeSession(reason: .hostUpdating):
             guard negotiatedFeatures?.contains(.hostRemoteUpdate) == true else {
                 throw .invalidState(expected: "hostRemoteUpdate", actual: "featureNotNegotiated")
             }

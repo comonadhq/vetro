@@ -190,10 +190,17 @@ struct HostRemoteUpdateProtocolTests {
         expectedStatus: ControlMessage
     ) throws {
         let legacyFeatures = ProtocolFeatureSet.v1Baseline.subtracting(.hostRemoteUpdate)
+        let hostUpdatingRevoke = try WireFrame(
+            channel: .control,
+            payload: ControlMessage.revokeSession(reason: .hostUpdating).encode()
+        )
         var clientLegacy = SessionStateMachine(role: .client, requiresNegotiation: true, localFeatures: .v1Baseline)
         try clientLegacy.completeHandshake(peerID: "mac", inputEnabled: true)
         #expect(throws: ProtocolError.invalidState(expected: "negotiated", actual: "awaitingNegotiation")) {
             _ = try clientLegacy.handleIncomingFrame(statusFrame)
+        }
+        #expect(throws: ProtocolError.invalidState(expected: "negotiated", actual: "awaitingNegotiation")) {
+            _ = try clientLegacy.handleIncomingFrame(hostUpdatingRevoke)
         }
         #expect(throws: ProtocolError.invalidState(expected: "hostControl", actual: "clientOnlyControl")) {
             _ = try clientLegacy.handleIncomingFrame(checkFrame)
@@ -208,6 +215,9 @@ struct HostRemoteUpdateProtocolTests {
         #expect(throws: ProtocolError.invalidState(expected: "hostRemoteUpdate", actual: "featureNotNegotiated")) {
             _ = try clientLegacy.handleIncomingFrame(statusFrame)
         }
+        #expect(throws: ProtocolError.invalidState(expected: "hostRemoteUpdate", actual: "featureNotNegotiated")) {
+            _ = try clientLegacy.handleIncomingFrame(hostUpdatingRevoke)
+        }
         var clientModern = SessionStateMachine(role: .client, requiresNegotiation: true, localFeatures: .v1Baseline)
         try clientModern.completeHandshake(peerID: "mac", inputEnabled: true)
         let modernWelcome = try WireFrame(
@@ -218,6 +228,7 @@ struct HostRemoteUpdateProtocolTests {
         )
         _ = try clientModern.handleIncomingFrame(modernWelcome)
         #expect(try clientModern.handleIncomingFrame(statusFrame) == .acceptControl(expectedStatus))
+        #expect(try clientModern.handleIncomingFrame(hostUpdatingRevoke) == .terminate(reason: .hostUpdating))
     }
 
     @Test("RevokeSessionReason.hostUpdating falls back to hostStopped without negotiated bit 9")

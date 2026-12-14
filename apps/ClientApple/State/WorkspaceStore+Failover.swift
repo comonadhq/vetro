@@ -351,9 +351,6 @@ extension WorkspaceStore {
             )
             return false
         case let .revoked(reason):
-            if reason == .hostUpdating, pendingHostUpdateReconnect != nil {
-                return true
-            }
             finishFailoverFailure(generation: generation, detail: reason.clientMessage, keepTarget: false)
             return false
         case .cancelled:
