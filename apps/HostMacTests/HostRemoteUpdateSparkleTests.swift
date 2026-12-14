@@ -12,11 +12,16 @@ private final class FakeSparkleUpdater: SparkleUpdaterSessionDriving {
     var sessionInProgress = false
     var allowsAutomaticUpdates = true
     var automaticallyDownloadsUpdates = false
+    var onCheckForUpdates: (() -> Void)?
     private(set) var checkForUpdatesCalls = 0
     private(set) var checkForUpdateInformationCalls = 0
     private(set) var checkForUpdatesInBackgroundCalls = 0
 
-    func checkForUpdates() { checkForUpdatesCalls += 1 }
+    func checkForUpdates() {
+        checkForUpdatesCalls += 1
+        onCheckForUpdates?()
+    }
+
     func checkForUpdateInformation() { checkForUpdateInformationCalls += 1 }
     func checkForUpdatesInBackground() { checkForUpdatesInBackgroundCalls += 1 }
 }
@@ -279,11 +284,22 @@ struct HostRemoteUpdateSparkleTests {
 
     @Test("SparkleHostUpdateController aborts and cleans up when either signature check fails")
     func sparkleControllerAbortsWhenEitherSignatureCheckFails() throws {
+        let (suiteName, defaults) = try makeTempDefaults(tag: "sig-skip-prefs")
+        defer { cleanupDefaults(suiteName, defaults: defaults) }
+        defaults.set("10000800", forKey: "SUSkippedVersion")
+        defaults.set("3.0.0", forKey: "SUSkippedMajorVersion")
+        defaults.set("30000001", forKey: "SUSkippedMajorSubreleaseVersion")
+
         let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
         let signedCandidate = makeCandidate(edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString())
         for failure in [HostUpdateSignatureVerificationResult.rejectedEd25519, .rejectedDeveloperID] {
             let fakeUpdater = FakeSparkleUpdater()
-            let controller = makeController(defaults: nil, signatureResult: failure, updater: fakeUpdater)
+            fakeUpdater.onCheckForUpdates = {
+                defaults.removeObject(forKey: "SUSkippedVersion")
+                defaults.removeObject(forKey: "SUSkippedMajorVersion")
+                defaults.removeObject(forKey: "SUSkippedMajorSubreleaseVersion")
+            }
+            let controller = makeController(defaults: defaults, signatureResult: failure, updater: fakeUpdater)
             var events: [HostRemoteUpdateEvent] = []
             let beforeRelaunchCalled = Mutex(false)
             controller.onRemoteEvent = { events.append($0) }
@@ -301,13 +317,29 @@ struct HostRemoteUpdateSparkleTests {
             #expect(events.contains(.failed(.signatureInvalid)))
             controller.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: nil)
             #expect(fakeUpdater.checkForUpdatesCalls == 1)
+            controller.userDriver?.handleRemoteUpdateFound(stage: .installing) { _ in }
+            controller.handleUpdateCycleFinished(updateCheck: .updates, error: nil)
+            #expect(defaults.string(forKey: "SUSkippedVersion") == "10000800")
+            #expect(defaults.string(forKey: "SUSkippedMajorVersion") == "3.0.0")
+            #expect(defaults.string(forKey: "SUSkippedMajorSubreleaseVersion") == "30000001")
         }
     }
 
     @Test("Cancel during silent install keeps remote mode and cleans up staged installer headlessly")
     func cancelDuringExtractionKeepsRemoteModeAndSkipsReadyCallback() throws {
+        let (suiteName, defaults) = try makeTempDefaults(tag: "cancel-skip-prefs")
+        defer { cleanupDefaults(suiteName, defaults: defaults) }
+        defaults.set("10000900", forKey: "SUSkippedVersion")
+        defaults.set("2.0.0", forKey: "SUSkippedMajorVersion")
+        defaults.set("20000001", forKey: "SUSkippedMajorSubreleaseVersion")
+
         let fakeUpdater = FakeSparkleUpdater()
-        let controller = makeController(defaults: nil, updater: fakeUpdater)
+        fakeUpdater.onCheckForUpdates = {
+            defaults.removeObject(forKey: "SUSkippedVersion")
+            defaults.removeObject(forKey: "SUSkippedMajorVersion")
+            defaults.removeObject(forKey: "SUSkippedMajorSubreleaseVersion")
+        }
+        let controller = makeController(defaults: defaults, updater: fakeUpdater)
         let candidate = makeCandidate(edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString())
         let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
         #expect(controller.startRemoteCheck() == nil)
@@ -333,9 +365,13 @@ struct HostRemoteUpdateSparkleTests {
         var cleanupChoice: SPUUserUpdateChoice?
         controller.userDriver?.handleRemoteUpdateFound(stage: .installing) { cleanupChoice = $0 }
         #expect(cleanupChoice == .skip)
+        defaults.set("10001002", forKey: "SUSkippedVersion")
         controller.handleUpdateCycleFinished(updateCheck: .updates, error: nil)
         #expect(controller.userDriver?.mode == .local)
         #expect(fakeUpdater.automaticallyDownloadsUpdates == false)
+        #expect(defaults.string(forKey: "SUSkippedVersion") == "10000900")
+        #expect(defaults.string(forKey: "SUSkippedMajorVersion") == "2.0.0")
+        #expect(defaults.string(forKey: "SUSkippedMajorSubreleaseVersion") == "20000001")
     }
 }
 

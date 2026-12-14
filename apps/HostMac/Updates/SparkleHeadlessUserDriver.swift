@@ -58,7 +58,11 @@ final class DualModeSparkleUserDriver: NSObject {
         case cancellingInstaller
     }
 
-    private static let skippedVersionDefaultsKey = "SUSkippedVersion"
+    private static let skippedVersionDefaultsKeys = [
+        "SUSkippedVersion",
+        "SUSkippedMajorVersion",
+        "SUSkippedMajorSubreleaseVersion"
+    ]
 
     private let standardDriver: SPUStandardUserDriver
     private let userDefaults: UserDefaults?
@@ -68,8 +72,8 @@ final class DualModeSparkleUserDriver: NSObject {
 
     private(set) var mode: Mode = .local
     private(set) var remotePurpose: RemotePurpose = .none
-    private var didSaveSkippedVersion = false
-    private var savedSkippedVersion: Any?
+    private var didSaveSkippedPreferences = false
+    private var savedSkippedPreferences: [String: Any] = [:]
 
     var isRemoteActive: Bool {
         mode == .remote
@@ -82,6 +86,9 @@ final class DualModeSparkleUserDriver: NSObject {
     }
 
     func beginRemoteSession(_ purpose: RemotePurpose) {
+        if purpose == .silentInstall || purpose == .cancellingInstaller {
+            preserveSkippedPreferencesIfNeeded()
+        }
         mode = .remote
         remotePurpose = purpose
     }
@@ -95,7 +102,7 @@ final class DualModeSparkleUserDriver: NSObject {
     }
 
     func endRemoteSession() {
-        restoreSkippedVersionIfNeeded()
+        restoreSkippedPreferencesIfNeeded()
         mode = .local
         remotePurpose = .none
     }
@@ -106,13 +113,13 @@ final class DualModeSparkleUserDriver: NSObject {
     ) {
         switch stage {
         case .downloaded:
-            preserveSkippedVersionBeforeSkip()
+            preserveSkippedPreferencesIfNeeded()
             reply(.skip)
             if remotePurpose == .silentInstall {
                 onSilentInstallAuthRequired?()
             }
         case .installing:
-            preserveSkippedVersionBeforeSkip()
+            preserveSkippedPreferencesIfNeeded()
             reply(.skip)
             if remotePurpose == .silentInstall {
                 onUnexpectedRemoteStageFailure?(.busy)
@@ -130,25 +137,33 @@ final class DualModeSparkleUserDriver: NSObject {
         }
     }
 
-    private func preserveSkippedVersionBeforeSkip() {
-        guard !didSaveSkippedVersion else {
+    private func preserveSkippedPreferencesIfNeeded() {
+        guard !didSaveSkippedPreferences else {
             return
         }
-        didSaveSkippedVersion = true
-        savedSkippedVersion = userDefaults?.object(forKey: Self.skippedVersionDefaultsKey)
+        didSaveSkippedPreferences = true
+        var snapshot: [String: Any] = [:]
+        for key in Self.skippedVersionDefaultsKeys {
+            if let existing = userDefaults?.object(forKey: key) {
+                snapshot[key] = existing
+            }
+        }
+        savedSkippedPreferences = snapshot
     }
 
-    func restoreSkippedVersionIfNeeded() {
-        guard didSaveSkippedVersion else {
+    func restoreSkippedPreferencesIfNeeded() {
+        guard didSaveSkippedPreferences else {
             return
         }
-        didSaveSkippedVersion = false
-        let previous = savedSkippedVersion
-        savedSkippedVersion = nil
-        if let previous {
-            userDefaults?.set(previous, forKey: Self.skippedVersionDefaultsKey)
-        } else {
-            userDefaults?.removeObject(forKey: Self.skippedVersionDefaultsKey)
+        didSaveSkippedPreferences = false
+        let previous = savedSkippedPreferences
+        savedSkippedPreferences = [:]
+        for key in Self.skippedVersionDefaultsKeys {
+            if let value = previous[key] {
+                userDefaults?.set(value, forKey: key)
+            } else {
+                userDefaults?.removeObject(forKey: key)
+            }
         }
     }
 }
@@ -249,7 +264,7 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
             standardDriver.showReady(toInstallAndRelaunch: reply)
             return
         }
-        preserveSkippedVersionBeforeSkip()
+        preserveSkippedPreferencesIfNeeded()
         reply(.skip)
     }
 
