@@ -815,6 +815,102 @@ if "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
   exit 1
 fi
 
+"$REPO_ROOT/scripts/generate-host-appcast.sh" \
+  --archive "$TMP_OUT/VetroHost-0.2.0-beta.1.zip" \
+  --version 0.2.0-beta.1 \
+  --build-number 200201 \
+  --download-url "https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.1/VetroHost-0.2.0-beta.1.zip" \
+  --channel beta \
+  --pub-date "Mon, 14 Dec 2026 12:00:00 GMT" \
+  --ed-key-file "$TMP_OUT/ed.priv" \
+  --sign-update-bin "$SIGN_UPDATE_BIN" \
+  --public-key "$PUB_KEY" \
+  --output "$TMP_OUT/snapshot-beta1.xml"
+
+if "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
+  --repo "$WORK_CLONE" \
+  --remote "$TMP_OUT/missing-remote.git" \
+  --appcast "$TMP_OUT/snapshot-beta1.xml" \
+  --version v0.2.0-beta.1 >/dev/null 2>&1; then
+  echo "Expected failed push to missing remote to exit non-zero" >&2
+  exit 1
+fi
+test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)" = "$THIRD_COMMIT"
+
+"$REPO_ROOT/scripts/generate-host-appcast.sh" \
+  --archive "$TMP_OUT/VetroHost-0.2.0-beta.1.zip" \
+  --version 0.2.0-beta.2 \
+  --build-number 200202 \
+  --download-url "https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.2/VetroHost-0.2.0-beta.2.zip" \
+  --channel beta \
+  --existing-appcast "$TMP_OUT/appcast-v1.xml" \
+  --ed-key-file "$TMP_OUT/ed.priv" \
+  --sign-update-bin "$SIGN_UPDATE_BIN" \
+  --public-key "$PUB_KEY" \
+  --output "$TMP_OUT/newer-beta2.xml"
+
+"$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
+  --repo "$WORK_CLONE" \
+  --remote origin \
+  --appcast "$TMP_OUT/newer-beta2.xml" \
+  --version v0.2.0-beta.2
+
+git --git-dir="$REMOTE_BARE" show refs/heads/sparkle-appcast:appcast.xml > "$TMP_OUT/live-before-resume.xml"
+
+"$REPO_ROOT/scripts/generate-host-appcast.sh" \
+  --archive "$TMP_OUT/VetroHost-0.2.0-beta.1.zip" \
+  --version 0.2.0-beta.1 \
+  --build-number 200201 \
+  --download-url "https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.1/VetroHost-0.2.0-beta.1.zip" \
+  --channel beta \
+  --existing-appcast "$TMP_OUT/live-before-resume.xml" \
+  --signed-snapshot-appcast "$TMP_OUT/snapshot-beta1.xml" \
+  --public-key "$PUB_KEY" \
+  --output "$TMP_OUT/resumed-appcast.xml"
+
+"$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
+  --repo "$WORK_CLONE" \
+  --remote origin \
+  --appcast "$TMP_OUT/resumed-appcast.xml" \
+  --version v0.2.0-beta.1
+
+git --git-dir="$REMOTE_BARE" show refs/heads/sparkle-appcast:appcast.xml > "$TMP_OUT/live-after-resume.xml"
+python3 - "$TMP_OUT/live-after-resume.xml" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+NS = {"sparkle": "http://www.andymatuschak.org/xml-namespaces/sparkle"}
+root = ET.parse(sys.argv[1]).getroot()
+items = root.findall("./channel/item")
+order = [
+    (
+        item.findtext("sparkle:channel", namespaces=NS) or "stable",
+        item.findtext("sparkle:shortVersionString", namespaces=NS),
+        item.findtext("pubDate"),
+    )
+    for item in items
+]
+assert [(c, v) for c, v, _ in order] == [
+    ("stable", "0.1.0"),
+    ("beta", "0.2.0-beta.2"),
+    ("beta", "0.2.0-beta.1"),
+], f"Unexpected resumed channel ordering: {order}"
+assert order[2][2] == "Mon, 14 Dec 2026 12:00:00 GMT", order[2]
+PY
+
+if "$REPO_ROOT/scripts/generate-host-appcast.sh" \
+  --archive "$TMP_OUT/VetroHost-0.2.0-beta.1.zip" \
+  --version 0.2.0-beta.1 \
+  --build-number 200201 \
+  --download-url "https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.1/VetroHost-0.2.0-beta.1.zip" \
+  --channel beta \
+  --signed-snapshot-appcast "$TMP_OUT/snapshot-beta1.xml" \
+  --public-key "$OTHER_PUB_KEY" \
+  --output "$TMP_OUT/bad-resume.xml" >/dev/null 2>&1; then
+  echo "Expected resumed snapshot with wrong public key to fail" >&2
+  exit 1
+fi
+
 DMG_SHA=$(awk '{print $1}' "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg.sha256")
 "$REPO_ROOT/scripts/generate-homebrew-cask.sh" \
   --version 0.2.0-beta.1 \
@@ -883,13 +979,17 @@ fi
   parse_step = steps.find { |s| s["name"].to_s.include?("Parse SemVer tag") }
   raise "parse step must enforce refs/tags/ and GITHUB_SHA" unless parse_step["run"].to_s.include?("refs/tags/*") && parse_step["run"].to_s.include?("GITHUB_SHA")
   generate_idx = steps.index { |s| s["name"].to_s.include?("Generate and verify multi-channel Sparkle appcast") }
+  resume_check_idx = steps.index { |s| s["name"].to_s.include?("Check whether immutable GitHub Release already exists") }
+  resume_dl_idx = steps.index { |s| s["name"].to_s.include?("Download published immutable release assets for resume") }
+  cask_push_idx = steps.index { |s| s["name"].to_s.include?("Update comonadhq/homebrew-tap Cask") }
   attest_idx = steps.index { |s| s["uses"] == "actions/attest@v4" }
   publish_idx = steps.index { |s| s["name"].to_s.include?("Publish GitHub Release") }
   secrets_idx = steps.index { |s| s["name"].to_s.include?("Validate required release secrets") }
   package_idx = steps.index { |s| s["name"].to_s.include?("Package, sign inside-out") }
-  raise "missing required workflow steps" unless generate_idx && attest_idx && publish_idx && secrets_idx && package_idx
+  raise "missing required workflow steps" unless resume_check_idx && resume_dl_idx && generate_idx && attest_idx && publish_idx && secrets_idx && package_idx && cask_push_idx
   raise "secrets must validate before packaging" unless secrets_idx < package_idx
   raise "SLSA attestation must run before release publication" unless attest_idx < publish_idx
+  raise "resume download must run before appcast generation" unless resume_dl_idx < generate_idx
   all_runs = steps.map { |s| s["run"].to_s }.join("\n")
   if all_runs.match?(/gh\s+release\s+(?:view|upload|edit|create)\s+["'"'"']?appcast\b/)
     raise "release workflow must never mutate or create the immutable appcast GitHub Release"
@@ -897,11 +997,14 @@ fi
   generate_run = steps[generate_idx]["run"].to_s
   raise "appcast generation must read refs/heads/sparkle-appcast first" unless generate_run.include?("refs/heads/sparkle-appcast")
   raise "appcast generation must keep one-time fallback to legacy appcast release" unless generate_run.include?("releases/tags/appcast")
+  raise "appcast generation must support resuming from published snapshot" unless generate_run.include?("--signed-snapshot-appcast")
   publish_run = steps[publish_idx]["run"].to_s
   raise "release workflow title must use Vetro for Mac" unless publish_run.include?("--title \"Vetro for Mac $TAG\"")
   raise "release workflow must publish dist/appcast.xml to sparkle-appcast branch" unless publish_run.include?("./scripts/publish-host-appcast-branch.sh") && publish_run.include?("--appcast dist/appcast.xml") && !publish_run.include?("--branch")
-  raise "release workflow must fail closed when release $TAG is immutable" unless publish_run.include?(".immutable")
+  raise "release workflow must skip release mutation when resuming immutable release" unless publish_run.include?("RESUME_IMMUTABLE_RELEASE") && publish_run.include?(".immutable")
   raise "release workflow must not contain Vetro Host" if publish_run.include?("Vetro Host")
+  cask_push_run = steps[cask_push_idx]["run"].to_s
+  raise "homebrew tap update must not downgrade a newer cask version" unless cask_push_run.include?("EXISTING_CASK_BUILD") && cask_push_run.include?("-gt \"$BUILD_NUMBER\"")
   steps.each do |s|
     next unless s["run"]
     IO.popen(["bash", "-n"], "w") { |io| io.write(s["run"]) }

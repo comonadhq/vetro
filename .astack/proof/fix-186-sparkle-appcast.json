@@ -76,6 +76,10 @@
       "obligation": "REL-HOST-5"
     },
     {
+      "path": "scripts/generate-host-appcast.sh",
+      "obligation": "REL-HOST-3"
+    },
+    {
       "path": "scripts/publish-host-appcast-branch.sh",
       "obligation": "REL-HOST-5"
     },
