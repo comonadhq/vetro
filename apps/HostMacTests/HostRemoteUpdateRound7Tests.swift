@@ -71,21 +71,7 @@ struct HostRemoteUpdateRound7Tests {
         } }
 
         let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
-        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.checkHostUpdate.encode()))
-        _ = try await receiveUpdateStatus(on: client) { $0.state == .checking }
-        try driver.emitAvailable(HostUpdateAvailableInfo(available: target, releaseNotesSummary: "Notes"))
-        _ = try await receiveUpdateStatus(on: client) {
-            if case .available = $0.state { true } else { false }
-        }
-        try await client.sendFrame(WireFrame(
-            channel: .control,
-            payload: ControlMessage.installHostUpdate(expectedVersion: target.version, expectedBuild: target.build)
-                .encode()
-        ))
-        try await waitUntilMain { driver.installedTargets == [target] }
-        let committed = try await driver.onBeforeRelaunch?(#require(driver.lastAttemptID), target) ?? false
-        #expect(committed == true)
-        driver.isRemoteActive = false
+        try await stageAndCommitRemoteUpdate(target: target, driver: driver, client: client)
 
         let sessionID = try #require(host.activeSessionID)
         let arbiter = try #require(host.sessionArbiter)
@@ -183,6 +169,70 @@ struct HostRemoteUpdateRound7Tests {
         #expect(host.remoteUpdate.attemptID == attempt2ID)
         #expect(host.remoteUpdate.hasInstallRequest == false)
     }
+
+    @Test(
+        "Committed preparation failure resumes new Session admission immediately even when send queue is stalled",
+        .timeLimit(.minutes(1))
+    )
+    func committedPreparationFailureResumesNewSessionAdmissionWhileSendQueueIsStalled() async throws {
+        let driver = ScriptedRemoteUpdateDriver()
+        let auditLog = InMemoryCareAuditLog()
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let secondClientKey = NoisePrivateKey()
+        let (host, client) = try await makeConnectedHost(
+            driver: driver,
+            auditLog: auditLog,
+            hostKey: hostKey,
+            clientKey: clientKey,
+            extraPeers: [
+                PairedPeer(
+                    id: "ipad",
+                    name: "Alex iPad",
+                    publicKey: secondClientKey.publicKey,
+                    pairedAtUnixSeconds: 1001
+                )
+            ]
+        )
+        defer { Task { await client.close()
+            await host.stopHosting()
+        } }
+
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        try await stageAndCommitRemoteUpdate(target: target, driver: driver, client: client)
+
+        var releaseStalledSend: CheckedContinuation<Void, Never>?
+        var stalledEntered = false
+        host.enqueueRemoteUpdateAuditAndSend {
+            stalledEntered = true
+            await withCheckedContinuation { continuation in
+                releaseStalledSend = continuation
+            }
+        }
+        defer { releaseStalledSend?.resume() }
+        try await waitUntilMain { stalledEntered }
+
+        await client.close()
+        try await waitUntilMain { host.activeSessionID == nil }
+
+        let failureTask = Task { @MainActor in
+            await driver.onCommittedPreparationFailed?(.networkError)
+        }
+        try await waitUntilMain { !host.remoteUpdate.isRelaunchCommitted }
+        try await Task.sleep(for: .milliseconds(50))
+
+        let port = try #require(host.listeningPort)
+        let secondClient = ClientQuicTransport(clientStaticKey: secondClientKey)
+        defer { Task { await secondClient.close() } }
+        _ = try await secondClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        let accepted = try await sendHelloAndAwaitWelcome(on: secondClient, deviceName: "Alex iPad", supportsHEVC: true)
+        #expect(accepted == true)
+
+        releaseStalledSend?.resume()
+        releaseStalledSend = nil
+        await failureTask.value
+        #expect(auditLog.snapshot().contains { $0.action == "host_update_relaunch" && $0.result == "network_error" })
+    }
 }
 
 private final class HookedAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
@@ -206,13 +256,14 @@ private extension HostRemoteUpdateRound7Tests {
     func makeConnectedHost(
         driver: any HostRemoteUpdateDriving,
         auditLog: any CareAuditLogging,
-        accessibilityChecker: any AccessibilityPermissionChecking = StubAccessibilityChecker(trusted: true)
+        accessibilityChecker: any AccessibilityPermissionChecking = StubAccessibilityChecker(trusted: true),
+        hostKey: NoisePrivateKey = NoisePrivateKey(),
+        clientKey: NoisePrivateKey = NoisePrivateKey(),
+        extraPeers: [PairedPeer] = []
     ) async throws -> (HostSessionController, ClientQuicTransport) {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore(initialPeers: [
             PairedPeer(id: "iphone", name: "Alex iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1000)
-        ])
+        ] + extraPeers)
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
         let host = try HostSessionController(
             hostStaticKey: hostKey,
@@ -235,6 +286,28 @@ private extension HostRemoteUpdateRound7Tests {
         _ = try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
         try await waitUntilMain { host.activeSessionWelcomeSent }
         return (host, client)
+    }
+
+    func stageAndCommitRemoteUpdate(
+        target: HostUpdateVersionInfo,
+        driver: ScriptedRemoteUpdateDriver,
+        client: ClientQuicTransport
+    ) async throws {
+        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.checkHostUpdate.encode()))
+        _ = try await receiveUpdateStatus(on: client) { $0.state == .checking }
+        try driver.emitAvailable(HostUpdateAvailableInfo(available: target, releaseNotesSummary: "Notes"))
+        _ = try await receiveUpdateStatus(on: client) {
+            if case .available = $0.state { true } else { false }
+        }
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.installHostUpdate(expectedVersion: target.version, expectedBuild: target.build)
+                .encode()
+        ))
+        try await waitUntilMain { driver.installedTargets == [target] }
+        let committed = try await driver.onBeforeRelaunch?(#require(driver.lastAttemptID), target) ?? false
+        #expect(committed == true)
+        driver.isRemoteActive = false
     }
 
     func receiveUpdateStatus(
