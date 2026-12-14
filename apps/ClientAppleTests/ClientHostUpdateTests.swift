@@ -21,9 +21,25 @@ private actor ScriptedHostUpdateTransport: ClientTransportSession {
     private var inboundWaiters: [CheckedContinuation<WireFrame, Error>] = []
     private var isClosed = false
     private(set) var sentFrames: [WireFrame] = []
+    private var holdClose = false
+    private(set) var isWaitingInClose = false
+    private var closeReleaseWaiters: [CheckedContinuation<Void, Never>] = []
 
-    init(connectMode: ConnectMode = .welcome(features: .v1Baseline, inputEnabled: true)) {
+    init(
+        connectMode: ConnectMode = .welcome(features: .v1Baseline, inputEnabled: true),
+        holdClose: Bool = false
+    ) {
         self.connectMode = connectMode
+        self.holdClose = holdClose
+    }
+
+    func releaseClose() {
+        holdClose = false
+        let waiters = closeReleaseWaiters
+        closeReleaseWaiters.removeAll()
+        for waiter in waiters {
+            waiter.resume()
+        }
     }
 
     var sentControlMessages: [ControlMessage] {
@@ -146,6 +162,17 @@ private actor ScriptedHostUpdateTransport: ClientTransportSession {
         inboundWaiters.removeAll()
         for waiter in waiters {
             waiter.resume(throwing: NetworkAdapterError.connectionClosed)
+        }
+        if holdClose {
+            isWaitingInClose = true
+            await withCheckedContinuation { continuation in
+                if !holdClose {
+                    continuation.resume()
+                } else {
+                    closeReleaseWaiters.append(continuation)
+                }
+            }
+            isWaitingInClose = false
         }
     }
 }
@@ -343,6 +370,58 @@ struct ClientHostUpdateTests {
         _ = store.applyScenePhaseChangeSynchronously(.background)
         #expect(store.failoverStatus == .idle)
         #expect(store.connectionState == .disconnected)
+    }
+
+    @Test("Backgrounding during transport teardown cancels post-update reconnect before it starts")
+    func backgroundingDuringTeardownCancelsPostUpdateReconnect() async throws {
+        let initialTransport = ScriptedHostUpdateTransport(
+            connectMode: .welcome(features: .v1Baseline, inputEnabled: true),
+            holdClose: true
+        )
+        let dialAttempts = Mutex(0)
+        let deliveredInitial = Mutex(false)
+        let store = try await makeReconnectStore(
+            transportFactory: { _ in
+                let isFirst = deliveredInitial.withLock { delivered -> Bool in
+                    guard !delivered else { return false }
+                    delivered = true
+                    return true
+                }
+                if isFirst {
+                    return initialTransport
+                }
+                dialAttempts.withLock { $0 += 1 }
+                return ScriptedHostUpdateTransport(connectMode: .fail(.connectionFailed("restarting")))
+            },
+            probe: { _, _, _, _ throws(NetworkAdapterError) in 2 },
+            failoverConfig: FailoverConfiguration(
+                maxCycles: 4,
+                baseBackoffSeconds: 0.01,
+                maxBackoffSeconds: 0.02,
+                staggerDelay: .milliseconds(5),
+                probeTimeoutSeconds: 0.2,
+                connectTimeoutSeconds: 0.2,
+                welcomeTimeoutSeconds: 0.2
+            )
+        )
+
+        let current = try HostUpdateVersionInfo(version: "1.0.0", build: "10000999")
+        let target = try HostUpdateVersionInfo(version: "1.0.1", build: "10001000")
+        try await initialTransport.enqueueControl(
+            .hostUpdateStatus(HostUpdateStatusPayload(current: current, state: .relaunching(target)))
+        )
+        try await initialTransport.enqueueControl(.revokeSession(reason: .hostUpdating))
+
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            await initialTransport.isWaitingInClose
+        }
+        _ = store.applyScenePhaseChangeSynchronously(.background)
+        await initialTransport.releaseClose()
+        try await Task.sleep(for: .milliseconds(80))
+
+        #expect(store.failoverStatus == .idle)
+        #expect(store.pendingHostUpdateReconnect == nil)
+        #expect(dialAttempts.withLock { $0 } == 0)
     }
 
     @Test("Every host remote update copy key exists in Localizable.xcstrings")

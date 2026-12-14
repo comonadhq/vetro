@@ -383,6 +383,15 @@ extension WorkspaceStore {
         lastErrorMessage = relaunchInProgress ? nil : reason
         let expectedGeneration = failoverGeneration
         let postTearDownToken = activeSessionToken
+        let shouldStartHostUpdateReconnect = relaunchInProgress
+            && effectiveAllowAutoFailover
+            && wasConnected
+            && droppedHostRecord != nil
+            && isSceneActive
+            && !faceIDLockController.shouldBlockVideoFrames
+        if shouldStartHostUpdateReconnect {
+            pendingHostUpdateReconnect = PendingHostUpdateReconnect(targetVersion: relaunchTarget)
+        }
         resetClientProductivitySynchronouslyForSessionEnd()
         let teardownTask = enqueueSerializedTransportTeardown(
             transport: existing,
@@ -394,10 +403,14 @@ extension WorkspaceStore {
         if stillValid, activeConnectToken == nil, !connectionState.isConnected,
            effectiveAllowAutoFailover, wasConnected, let droppedHostRecord {
             if relaunchInProgress {
-                beginPostHostUpdateReconnect(for: droppedHostRecord, targetVersion: relaunchTarget)
+                if shouldStartHostUpdateReconnect, pendingHostUpdateReconnect != nil, isSceneActive {
+                    beginPostHostUpdateReconnect(for: droppedHostRecord, targetVersion: relaunchTarget)
+                }
             } else {
                 beginAutomaticFailover(for: droppedHostRecord, reason: reason)
             }
+        } else if shouldStartHostUpdateReconnect, failoverGeneration == expectedGeneration {
+            pendingHostUpdateReconnect = nil
         }
     }
 

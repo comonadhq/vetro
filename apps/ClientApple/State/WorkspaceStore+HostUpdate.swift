@@ -240,7 +240,8 @@ extension WorkspaceStore {
     }
 
     func beginPostHostUpdateReconnect(for record: PairedHostRecord, targetVersion: HostUpdateVersionInfo?) {
-        guard !faceIDLockController.shouldBlockVideoFrames,
+        guard isSceneActive,
+              !faceIDLockController.shouldBlockVideoFrames,
               pairedHosts.contains(where: { $0.publicKeyHex == record.publicKeyHex })
         else {
             cancelFailover()
