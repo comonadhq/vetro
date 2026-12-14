@@ -4,27 +4,58 @@ import Darwin
 import Foundation
 import Synchronization
 
-final class HostUpdateLoopbackArchiveServer: Sendable {
+final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
     private struct State {
-        var listenFD: Int32
         var isStopped = false
+        var acceptSource: (any DispatchSourceRead)?
+        var activeClientFDs: Set<Int32> = []
+        var handledConnections = 0
     }
+
+    private static let maxConnections = 32
 
     let downloadURL: URL
     private let archiveFileURL: URL
     private let fileSize: Int64
     private let expectedPath: String
     private let fileName: String
-    private let state: Mutex<State>
+    private let acceptQueue = DispatchQueue(label: "uk.co.comonad.vetro.host.update.loopback.accept")
+    private let clientQueue = DispatchQueue(
+        label: "uk.co.comonad.vetro.host.update.loopback.client",
+        qos: .userInitiated,
+        attributes: .concurrent
+    )
+    private let state = Mutex(State())
 
     static func start(archiveFileURL: URL) -> HostUpdateLoopbackArchiveServer? {
         guard let values = try? archiveFileURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
               values.isRegularFile == true,
               let size = values.fileSize,
-              size > 0
+              size > 0,
+              let bound = bindLoopbackListener()
         else {
             return nil
         }
+        let tokenBytes = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
+        let token = tokenBytes.map { String(format: "%02x", $0) }.joined()
+        let fileName = Self.safeHeaderFileName(archiveFileURL.lastPathComponent)
+        let expectedPath = "/\(token)/\(fileName)"
+        guard let url = URL(string: "http://127.0.0.1:\(bound.port)\(expectedPath)") else {
+            Darwin.close(bound.listenFD)
+            return nil
+        }
+        let server = HostUpdateLoopbackArchiveServer(
+            downloadURL: url,
+            archiveFileURL: archiveFileURL,
+            fileSize: Int64(size),
+            expectedPath: expectedPath,
+            fileName: fileName
+        )
+        server.startAcceptSource(listenFD: bound.listenFD)
+        return server
+    }
+
+    private static func bindLoopbackListener() -> (listenFD: Int32, port: UInt16)? {
         let listenFD = Darwin.socket(AF_INET, SOCK_STREAM, 0)
         guard listenFD >= 0 else {
             return nil
@@ -33,23 +64,25 @@ final class HostUpdateLoopbackArchiveServer: Sendable {
         _ = Darwin.setsockopt(listenFD, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
         var noSigPipe: Int32 = 1
         _ = Darwin.setsockopt(listenFD, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
-
+        let flags = Darwin.fcntl(listenFD, F_GETFL, 0)
+        guard flags >= 0, Darwin.fcntl(listenFD, F_SETFL, flags | O_NONBLOCK) == 0 else {
+            Darwin.close(listenFD)
+            return nil
+        }
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
         address.sin_port = 0
         address.sin_addr = in_addr(s_addr: in_addr_t(INADDR_LOOPBACK).bigEndian)
-
         let bindResult = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
                 Darwin.bind(listenFD, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
         }
-        guard bindResult == 0, Darwin.listen(listenFD, 4) == 0 else {
+        guard bindResult == 0, Darwin.listen(listenFD, 8) == 0 else {
             Darwin.close(listenFD)
             return nil
         }
-
         var boundAddress = sockaddr_in()
         var addressLength = socklen_t(MemoryLayout<sockaddr_in>.size)
         let nameResult = withUnsafeMutablePointer(to: &boundAddress) { pointer in
@@ -62,29 +95,10 @@ final class HostUpdateLoopbackArchiveServer: Sendable {
             Darwin.close(listenFD)
             return nil
         }
-
-        let tokenBytes = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
-        let token = tokenBytes.map { String(format: "%02x", $0) }.joined()
-        let fileName = Self.safeHeaderFileName(archiveFileURL.lastPathComponent)
-        let expectedPath = "/\(token)/\(fileName)"
-        guard let url = URL(string: "http://127.0.0.1:\(port)\(expectedPath)") else {
-            Darwin.close(listenFD)
-            return nil
-        }
-        let server = HostUpdateLoopbackArchiveServer(
-            listenFD: listenFD,
-            downloadURL: url,
-            archiveFileURL: archiveFileURL,
-            fileSize: Int64(size),
-            expectedPath: expectedPath,
-            fileName: fileName
-        )
-        server.startAcceptLoop()
-        return server
+        return (listenFD, port)
     }
 
     private init(
-        listenFD: Int32,
         downloadURL: URL,
         archiveFileURL: URL,
         fileSize: Int64,
@@ -96,7 +110,6 @@ final class HostUpdateLoopbackArchiveServer: Sendable {
         self.fileSize = fileSize
         self.expectedPath = expectedPath
         self.fileName = fileName
-        state = Mutex(State(listenFD: listenFD))
     }
 
     deinit {
@@ -104,41 +117,85 @@ final class HostUpdateLoopbackArchiveServer: Sendable {
     }
 
     func stop() {
-        let fdToClose = state.withLock { current -> Int32 in
+        let sourceToCancel = state.withLock { current -> (any DispatchSourceRead)? in
             current.isStopped = true
-            let existing = current.listenFD
-            current.listenFD = -1
+            for clientFD in current.activeClientFDs {
+                _ = Darwin.shutdown(clientFD, SHUT_RDWR)
+            }
+            let existing = current.acceptSource
+            current.acceptSource = nil
             return existing
         }
-        if fdToClose >= 0 {
-            _ = Darwin.shutdown(fdToClose, SHUT_RDWR)
-            Darwin.close(fdToClose)
+        sourceToCancel?.cancel()
+    }
+
+    private func startAcceptSource(listenFD: Int32) {
+        let source = DispatchSource.makeReadSource(fileDescriptor: listenFD, queue: acceptQueue)
+        source.setEventHandler { [weak self] in
+            self?.acceptPendingConnections(on: listenFD)
+        }
+        source.setCancelHandler {
+            Darwin.close(listenFD)
+        }
+        let shouldResume = state.withLock { current -> Bool in
+            guard !current.isStopped else {
+                return false
+            }
+            current.acceptSource = source
+            return true
+        }
+        if shouldResume {
+            source.resume()
+        } else {
+            source.cancel()
         }
     }
 
-    private func startAcceptLoop() {
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            var handled = 0
-            while handled < 8 {
-                guard let self else { return }
-                let listenFD = self.state.withLock { $0.isStopped ? -1 : $0.listenFD }
-                guard listenFD >= 0 else { return }
-                var peerAddr = sockaddr_in()
-                var peerLen = socklen_t(MemoryLayout<sockaddr_in>.size)
-                let clientFD = withUnsafeMutablePointer(to: &peerAddr) { pointer in
-                    pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
-                        Darwin.accept(listenFD, sockPtr, &peerLen)
-                    }
+    private func acceptPendingConnections(on listenFD: Int32) {
+        while true {
+            var peerAddr = sockaddr_in()
+            var peerLen = socklen_t(MemoryLayout<sockaddr_in>.size)
+            let clientFD = withUnsafeMutablePointer(to: &peerAddr) { pointer in
+                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                    Darwin.accept(listenFD, sockPtr, &peerLen)
                 }
-                if clientFD < 0 {
-                    if errno == EINTR { continue }
-                    return
+            }
+            if clientFD < 0 {
+                if errno == EINTR { continue }
+                return
+            }
+            let shouldServe = state.withLock { current -> Bool in
+                guard !current.isStopped, current.handledConnections < Self.maxConnections else {
+                    return false
                 }
-                handled += 1
-                self.serve(clientFD: clientFD)
+                current.handledConnections += 1
+                current.activeClientFDs.insert(clientFD)
+                return true
+            }
+            if !shouldServe {
                 Darwin.close(clientFD)
+                let reachedLimit = state.withLock { $0.handledConnections >= Self.maxConnections }
+                if reachedLimit {
+                    stop()
+                }
+                return
+            }
+            clientQueue.async { [weak self] in
+                self?.serveOwnedClient(clientFD: clientFD)
             }
         }
+    }
+
+    private func serveOwnedClient(clientFD: Int32) {
+        defer {
+            state.withLock { _ = $0.activeClientFDs.remove(clientFD) }
+            Darwin.close(clientFD)
+        }
+        let clientFlags = Darwin.fcntl(clientFD, F_GETFL, 0)
+        if clientFlags >= 0 {
+            _ = Darwin.fcntl(clientFD, F_SETFL, clientFlags & ~O_NONBLOCK)
+        }
+        serve(clientFD: clientFD)
     }
 
     private func serve(clientFD: Int32) {
