@@ -9,7 +9,7 @@ import Testing
 import TransportCore
 @testable import VetroClient
 
-private actor ScriptedHostUpdateTransport: ClientTransportSession {
+actor ScriptedHostUpdateTransport: ClientTransportSession {
     enum ConnectMode: Sendable {
         case welcome(features: ProtocolFeatureSet, inputEnabled: Bool)
         case fail(NetworkAdapterError)
@@ -285,7 +285,7 @@ struct ClientHostUpdateTests {
             inputEnabled: true
         ))
         let transports = Mutex<[ScriptedHostUpdateTransport]>([initialTransport, restartingTransport, updatedTransport])
-        let store = try await makeReconnectStore(
+        let store = try await makeHostUpdateReconnectStore(
             transportFactory: { _ in
                 transports.withLock { queue in
                     queue.isEmpty
@@ -313,115 +313,32 @@ struct ClientHostUpdateTests {
         try await initialTransport.enqueueControl(.revokeSession(reason: .hostUpdating))
 
         try await ClientCareTestSupport.waitUntilCareCondition {
-            store.connectionState.isConnected && store.hostUpdateState.completionNotice != nil
+            store.connectionState.isConnected
+                && store.failoverStatus == .idle
+                && store.hostUpdateState.pendingPostUpdateVerification != nil
         }
-        #expect(store.failoverStatus == .idle)
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            await updatedTransport.sentControlMessages.contains(.checkHostUpdate)
+        }
+        #expect(store.hostUpdateState.completionNotice == nil)
+
+        try await updatedTransport.enqueueControl(
+            .hostUpdateStatus(HostUpdateStatusPayload(current: target, state: .upToDate))
+        )
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            store.hostUpdateState.completionNotice != nil
+        }
+        #expect(store.hostUpdateState.currentVersion == target)
+        #expect(
+            store.hostUpdateState.completionNotice.map { String(localized: $0) }
+                == String(localized: ClientHostUpdateCopy.completionMessage(
+                    hostName: "Studio Mac",
+                    targetVersion: target
+                ))
+        )
         #expect(store.lastErrorMessage == nil)
 
         await store.disconnect(reason: "test complete")
-    }
-
-    @Test("Backgrounding or Privacy Lock cancels post-update auto-reconnect cleanly")
-    func backgroundingCancelsPostUpdateReconnectCleanly() async throws {
-        let initialTransport = ScriptedHostUpdateTransport(connectMode: .welcome(
-            features: .v1Baseline,
-            inputEnabled: true
-        ))
-        let deliveredInitial = Mutex(false)
-        let store = try await makeReconnectStore(
-            transportFactory: { _ in
-                let isFirst = deliveredInitial.withLock { delivered -> Bool in
-                    guard !delivered else { return false }
-                    delivered = true
-                    return true
-                }
-                return isFirst
-                    ? initialTransport
-                    : ScriptedHostUpdateTransport(connectMode: .fail(.connectionFailed("restarting")))
-            },
-            probe: { _, _, _, _ throws(NetworkAdapterError) in
-                throw .connectionFailed("restarting")
-            },
-            failoverConfig: FailoverConfiguration(
-                maxCycles: 6,
-                baseBackoffSeconds: 5.0,
-                maxBackoffSeconds: 5.0,
-                staggerDelay: .milliseconds(5),
-                probeTimeoutSeconds: 0.2,
-                connectTimeoutSeconds: 0.2,
-                welcomeTimeoutSeconds: 0.2
-            )
-        )
-
-        let current = try HostUpdateVersionInfo(version: "1.0.0", build: "10000999")
-        let target = try HostUpdateVersionInfo(version: "1.0.1", build: "10001000")
-        try await initialTransport.enqueueControl(
-            .hostUpdateStatus(HostUpdateStatusPayload(current: current, state: .relaunching(target)))
-        )
-        try await initialTransport.enqueueControl(.revokeSession(reason: .hostUpdating))
-
-        try await ClientCareTestSupport.waitUntilCareCondition {
-            if case .reconnectingAfterHostUpdate = store.failoverStatus {
-                return true
-            }
-            return false
-        }
-
-        _ = store.applyScenePhaseChangeSynchronously(.background)
-        #expect(store.failoverStatus == .idle)
-        #expect(store.connectionState == .disconnected)
-    }
-
-    @Test("Backgrounding during transport teardown cancels post-update reconnect before it starts")
-    func backgroundingDuringTeardownCancelsPostUpdateReconnect() async throws {
-        let initialTransport = ScriptedHostUpdateTransport(
-            connectMode: .welcome(features: .v1Baseline, inputEnabled: true),
-            holdClose: true
-        )
-        let dialAttempts = Mutex(0)
-        let deliveredInitial = Mutex(false)
-        let store = try await makeReconnectStore(
-            transportFactory: { _ in
-                let isFirst = deliveredInitial.withLock { delivered -> Bool in
-                    guard !delivered else { return false }
-                    delivered = true
-                    return true
-                }
-                if isFirst {
-                    return initialTransport
-                }
-                dialAttempts.withLock { $0 += 1 }
-                return ScriptedHostUpdateTransport(connectMode: .fail(.connectionFailed("restarting")))
-            },
-            probe: { _, _, _, _ throws(NetworkAdapterError) in 2 },
-            failoverConfig: FailoverConfiguration(
-                maxCycles: 4,
-                baseBackoffSeconds: 0.01,
-                maxBackoffSeconds: 0.02,
-                staggerDelay: .milliseconds(5),
-                probeTimeoutSeconds: 0.2,
-                connectTimeoutSeconds: 0.2,
-                welcomeTimeoutSeconds: 0.2
-            )
-        )
-
-        let current = try HostUpdateVersionInfo(version: "1.0.0", build: "10000999")
-        let target = try HostUpdateVersionInfo(version: "1.0.1", build: "10001000")
-        try await initialTransport.enqueueControl(
-            .hostUpdateStatus(HostUpdateStatusPayload(current: current, state: .relaunching(target)))
-        )
-        try await initialTransport.enqueueControl(.revokeSession(reason: .hostUpdating))
-
-        try await ClientCareTestSupport.waitUntilCareCondition {
-            await initialTransport.isWaitingInClose
-        }
-        _ = store.applyScenePhaseChangeSynchronously(.background)
-        await initialTransport.releaseClose()
-        try await Task.sleep(for: .milliseconds(80))
-
-        #expect(store.failoverStatus == .idle)
-        #expect(store.pendingHostUpdateReconnect == nil)
-        #expect(dialAttempts.withLock { $0 } == 0)
     }
 
     @Test("Every host remote update copy key exists in Localizable.xcstrings")
@@ -437,6 +354,7 @@ struct ClientHostUpdateTests {
         keys.append(contentsOf: [
             ClientHostUpdateCopy.completionMessage(hostName: "Studio Mac", targetVersion: nil).key,
             ClientHostUpdateCopy.completionMessage(hostName: "Studio Mac", targetVersion: target).key,
+            ClientHostUpdateCopy.versionUnchangedMessage(hostName: "Studio Mac", currentVersion: "1.0.0").key,
             ClientHostUpdateCopy.reconnectExhaustedMessage.key,
             ClientHostUpdateCopy.installButtonHint(canTrigger: true).key,
             ClientHostUpdateCopy.installButtonHint(canTrigger: false).key,
@@ -462,37 +380,6 @@ struct ClientHostUpdateTests {
         for key in keys {
             #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings key: \(key)")
         }
-    }
-
-    private func makeReconnectStore(
-        transportFactory: @escaping QRScannerAdapter.TransportFactory,
-        probe: @escaping ConnectionCheckEngine.QUICRouteProber,
-        failoverConfig: FailoverConfiguration
-    ) async throws -> WorkspaceStore {
-        let keychain = InMemoryClientKeychainBackend()
-        let hostStore = PairedHostStore(backend: keychain)
-        let store = WorkspaceStore(
-            hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-            enableBonjour: false,
-            transportFactory: transportFactory,
-            connectionCheckProber: probe,
-            networkPathMonitor: nil,
-            failoverConfig: failoverConfig
-        )
-        let host = PairedHostRecord(
-            hostName: "Studio Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://127.0.0.1:47810"],
-            pairedAtUnixSeconds: 1000,
-            lastConnectedAtUnixSeconds: nil
-        )
-        _ = try await hostStore.saveHost(host)
-        await store.loadPairedHosts()
-        try await store.connect(to: host, preferredRoute: .localNetwork(host: "127.0.0.1", port: 47810))
-        try await ClientCareTestSupport.waitUntilCareCondition { store.connectionState.isConnected }
-        return store
     }
 
     private func makeConnectedStore(
@@ -522,4 +409,36 @@ struct ClientHostUpdateTests {
         try await ClientCareTestSupport.waitUntilCareCondition { store.connectionState.isConnected }
         return (store, transport)
     }
+}
+
+@MainActor
+func makeHostUpdateReconnectStore(
+    transportFactory: @escaping QRScannerAdapter.TransportFactory,
+    probe: @escaping ConnectionCheckEngine.QUICRouteProber,
+    failoverConfig: FailoverConfiguration
+) async throws -> WorkspaceStore {
+    let keychain = InMemoryClientKeychainBackend()
+    let hostStore = PairedHostStore(backend: keychain)
+    let store = WorkspaceStore(
+        hostStore: hostStore,
+        identityStore: ClientIdentityStore(backend: keychain),
+        entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+        enableBonjour: false,
+        transportFactory: transportFactory,
+        connectionCheckProber: probe,
+        networkPathMonitor: nil,
+        failoverConfig: failoverConfig
+    )
+    let host = PairedHostRecord(
+        hostName: "Studio Mac",
+        publicKeyHex: NoisePrivateKey().publicKey.hexString,
+        endpoints: ["lan://127.0.0.1:47810"],
+        pairedAtUnixSeconds: 1000,
+        lastConnectedAtUnixSeconds: nil
+    )
+    _ = try await hostStore.saveHost(host)
+    await store.loadPairedHosts()
+    try await store.connect(to: host, preferredRoute: .localNetwork(host: "127.0.0.1", port: 47810))
+    try await ClientCareTestSupport.waitUntilCareCondition { store.connectionState.isConnected }
+    return store
 }

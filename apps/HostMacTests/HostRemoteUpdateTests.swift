@@ -204,7 +204,7 @@ struct HostRemoteUpdateTests {
         #expect(receivedStates.contains(.relaunching(target)))
         #expect(receivedRevoke == .hostUpdating)
         #expect(driver.didInvokeFinalRelaunch == true)
-        try await waitUntilMain { controller.activeSessionID == nil }
+        try await waitUntilMain { controller.activeSessionID == nil && !controller.isHosting }
 
         let entries = auditLog.snapshot()
         #expect(entries.contains { $0.action == "host_update_check" && $0.result == "available" })

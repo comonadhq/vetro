@@ -6,6 +6,12 @@ struct PendingHostUpdateReconnect: Equatable, Sendable {
     let targetVersion: HostUpdateVersionInfo?
 }
 
+struct PendingHostUpdateVerification: Equatable, Sendable {
+    let sessionToken: UUID
+    let hostName: String
+    let targetVersion: HostUpdateVersionInfo?
+}
+
 struct ClientHostUpdateState: Equatable, Sendable {
     var isSheetPresented = false
     var currentVersion: HostUpdateVersionInfo?
@@ -15,6 +21,7 @@ struct ClientHostUpdateState: Equatable, Sendable {
     var isAwaitingCancelResponse = false
     var relaunchingSessionToken: UUID?
     var relaunchingTarget: HostUpdateVersionInfo?
+    var pendingPostUpdateVerification: PendingHostUpdateVerification?
     var completionNotice: LocalizedStringResource?
 
     var isBusy: Bool {
@@ -74,6 +81,10 @@ enum ClientHostUpdateCopy {
         } else {
             "Reconnected after Mac update."
         }
+    }
+
+    static func versionUnchangedMessage(hostName: String, currentVersion: String) -> LocalizedStringResource {
+        "Reconnected to \(hostName), still running version \(currentVersion)."
     }
 
     static var reconnectExhaustedMessage: LocalizedStringResource {
@@ -174,6 +185,10 @@ extension WorkspaceStore {
             return
         }
         productivity.hostUpdate.currentVersion = payload.current
+        resolvePostHostUpdateVerificationIfNeeded(currentVersion: payload.current, token: token)
+        if payload.state == .idle, productivity.hostUpdate.isAwaitingCheckResponse {
+            return
+        }
         productivity.hostUpdate.state = payload.state
         productivity.hostUpdate.isAwaitingCheckResponse = false
         productivity.hostUpdate.isAwaitingCancelResponse = false
@@ -222,15 +237,59 @@ extension WorkspaceStore {
         pendingHostUpdateReconnect != nil ? failoverConfig.hostUpdateMaxCycles : failoverConfig.maxCycles
     }
 
-    func consumePostHostUpdateCompletion(resolvedHostName: String) {
+    func armPostHostUpdateVerification(resolvedHostName: String, token: UUID) {
         guard let completed = pendingHostUpdateReconnect else {
             return
         }
         pendingHostUpdateReconnect = nil
-        productivity.hostUpdate.completionNotice = ClientHostUpdateCopy.completionMessage(
+        guard supportsHostRemoteUpdate else {
+            productivity.hostUpdate.pendingPostUpdateVerification = nil
+            return
+        }
+        productivity.hostUpdate.pendingPostUpdateVerification = PendingHostUpdateVerification(
+            sessionToken: token,
             hostName: resolvedHostName,
             targetVersion: completed.targetVersion
         )
+        Task { @MainActor [weak self] in
+            guard let self,
+                  self.activeSessionToken == token,
+                  self.productivity.hostUpdate.pendingPostUpdateVerification?.sessionToken == token
+            else {
+                return
+            }
+            _ = await self.sendControlMessageChecked(.checkHostUpdate)
+        }
+    }
+
+    private func resolvePostHostUpdateVerificationIfNeeded(
+        currentVersion: HostUpdateVersionInfo,
+        token: UUID
+    ) {
+        guard let verification = productivity.hostUpdate.pendingPostUpdateVerification,
+              verification.sessionToken == token
+        else {
+            return
+        }
+        productivity.hostUpdate.pendingPostUpdateVerification = nil
+        if let target = verification.targetVersion {
+            if currentVersion == target {
+                productivity.hostUpdate.completionNotice = ClientHostUpdateCopy.completionMessage(
+                    hostName: verification.hostName,
+                    targetVersion: target
+                )
+            } else {
+                productivity.hostUpdate.completionNotice = ClientHostUpdateCopy.versionUnchangedMessage(
+                    hostName: verification.hostName,
+                    currentVersion: currentVersion.version
+                )
+            }
+        } else {
+            productivity.hostUpdate.completionNotice = ClientHostUpdateCopy.completionMessage(
+                hostName: verification.hostName,
+                targetVersion: nil
+            )
+        }
     }
 
     func consumePostHostUpdateExhaustionDetail(defaultDetail: LocalizedStringResource) -> LocalizedStringResource {

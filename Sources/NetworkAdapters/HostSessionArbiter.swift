@@ -217,6 +217,7 @@ public actor HostSessionArbiter {
     let localProtocolFeatures: ProtocolFeatureSet
 
     var listenerEpochs: [UUID: ListenerEpochState] = [:]
+    var isRejectingNewSessionsForUpdate = false
     var activeConnection: ActiveConnection?
     var displacedConnections: [UUID: ActiveConnection] = [:]
     var displacementWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]

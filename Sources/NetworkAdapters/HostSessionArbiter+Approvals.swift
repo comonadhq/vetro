@@ -63,6 +63,9 @@ extension HostSessionArbiter {
         expectedRevocationGeneration: UInt64
     ) throws(NetworkAdapterError) -> UUID {
         try ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+        guard !isRejectingNewSessionsForUpdate else {
+            throw .connectionClosed
+        }
         try ensurePeerNotRevoking(remoteKey)
         guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
             throw .unauthorizedPeer
@@ -88,6 +91,9 @@ extension HostSessionArbiter {
     }
 
     func ensurePendingAttemptValid(_ attemptID: UUID) throws(NetworkAdapterError) {
+        guard !isRejectingNewSessionsForUpdate else {
+            throw .connectionClosed
+        }
         guard let attempt = pendingHandshakes[attemptID] else {
             throw .unauthorizedPeer
         }

@@ -443,7 +443,7 @@ extension WorkspaceStore {
             hostInputEnabled: session.welcome.inputEnabled
         )
         lastErrorMessage = nil
-        consumePostHostUpdateCompletion(resolvedHostName: resolvedHostName)
+        armPostHostUpdateVerification(resolvedHostName: resolvedHostName, token: token)
         receiveLoopTask = Task { @MainActor [weak self] in
             await self?.runReceiveLoop(
                 transport: session.transport,

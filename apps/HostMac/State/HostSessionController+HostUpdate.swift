@@ -376,6 +376,7 @@ extension HostSessionController {
             return false
         }
         remoteUpdate.isRelaunchCommitted = true
+        await peer.host.beginRejectingNewSessionsForUpdate()
         await sendHostUpdateStatus(.relaunching(target), peer: peer)
         if activeSessionID == peer.sessionID {
             stopTunnelCongestionSampler()
@@ -385,6 +386,7 @@ extension HostSessionController {
             let revokedGrant = clearActiveSessionState()
             await retireSessionSurface(peer.sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
+        await stopHosting()
         return true
     }
 

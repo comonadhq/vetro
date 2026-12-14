@@ -190,6 +190,24 @@ extension HostSessionArbiter {
         return accepted ? .sleepAccepted : .sleepRejected
     }
 
+    public func beginRejectingNewSessionsForUpdate() async {
+        isRejectingNewSessionsForUpdate = true
+        let unauthChannels = Array(acceptedChannels.values.map(\.channel))
+        acceptedChannels.removeAll()
+        var pendingToClose: [PendingHandshake] = []
+        for (id, attempt) in pendingHandshakes {
+            pendingToClose.append(attempt)
+            pendingHandshakes[id]?.isInvalidated = true
+        }
+        for channel in unauthChannels {
+            await channel.close()
+        }
+        for attempt in pendingToClose {
+            await attempt.pendingMedia?.rollback()
+            await attempt.channel.close()
+        }
+    }
+
     public func tryAuthorizeHostUpdateForActiveSession(
         sessionID: UUID,
         performIfAuthorized: @Sendable () -> Bool?

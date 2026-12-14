@@ -77,4 +77,51 @@ struct HostRemoteUpdateArbiterTests {
         #expect(try ControlMessage.decode(modernRevokeFrame.payload) == .revokeSession(reason: .hostUpdating))
         await modernClient.close()
     }
+
+    @Test(
+        "Arbiter blocks reconnect attempts after beginRejectingNewSessionsForUpdate",
+        .timeLimit(.minutes(1))
+    )
+    func arbiterBlocksNewSessionsDuringUpdateRelaunch() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let store = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "iphone", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1000)
+        ])
+        let arbiter = HostSessionArbiter(
+            hostStaticKey: hostKey,
+            peerStore: store,
+            defaultInputEnabled: true,
+            controlHeartbeatPolicy: .disabled
+        )
+        let server = HostQuicServer(arbiter: arbiter)
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let initialClient = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await initialClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        let sessionID = try #require(await arbiter.waitForActiveSessionID())
+        let hello = try ControlMessage.hello(
+            HelloPayload(deviceName: "Modern iPhone", supportsHEVC: true, features: .v1Baseline)
+        ).encode()
+        try await initialClient.sendFrame(WireFrame(channel: .control, payload: hello))
+        try await waitForNetworkTestCondition {
+            await arbiter.negotiatedFeatures(for: sessionID) == .v1Baseline
+        }
+
+        await arbiter.beginRejectingNewSessionsForUpdate()
+        await arbiter.endActiveSession(sessionID: sessionID, reason: .hostUpdating)
+        let revokeFrame = try await initialClient.receiveFrame()
+        #expect(try ControlMessage.decode(revokeFrame.payload) == .revokeSession(reason: .hostUpdating))
+        await initialClient.close()
+
+        let prematureReconnect = ClientQuicTransport(clientStaticKey: clientKey)
+        do {
+            _ = try await prematureReconnect.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+            Issue.record("Old Host process must reject reconnects once update relaunch begins")
+        } catch {
+            #expect(await arbiter.activeSessionID == nil)
+        }
+        await prematureReconnect.close()
+    }
 }
