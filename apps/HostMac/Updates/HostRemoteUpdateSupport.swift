@@ -135,6 +135,15 @@ protocol HostUpdateInstallAuthorizationChecking: Sendable {
 }
 
 struct SystemHostUpdateAuthChecker: HostUpdateInstallAuthorizationChecking {
+    private let canMatchOwnerAndGroup: @Sendable (uid_t, gid_t) -> Bool
+
+    init(
+        canMatchOwnerAndGroup: @escaping @Sendable (uid_t, gid_t) -> Bool =
+            SystemHostUpdateAuthChecker.defaultCanMatchOwnerAndGroup
+    ) {
+        self.canMatchOwnerAndGroup = canMatchOwnerAndGroup
+    }
+
     func requiresAdminAuthorization(bundlePath: String, installationType: String) -> Bool {
         if installationType.lowercased() == "package" {
             return true
@@ -157,7 +166,24 @@ struct SystemHostUpdateAuthChecker: HostUpdateInstallAuthorizationChecking {
         if bundleStat.st_uid != effectiveUID {
             return true
         }
-        return false
+        return !canMatchOwnerAndGroup(bundleStat.st_uid, bundleStat.st_gid)
+    }
+
+    static func defaultCanMatchOwnerAndGroup(uid: uid_t, gid: gid_t) -> Bool {
+        let fileManager = FileManager.default
+        let tempDir = fileManager.temporaryDirectory
+            .appendingPathComponent("vetro-update-auth-\(UUID().uuidString)", isDirectory: true)
+        do {
+            try fileManager.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        } catch {
+            return false
+        }
+        defer { try? fileManager.removeItem(at: tempDir) }
+        let probeFile = tempDir.appendingPathComponent("permission_test", isDirectory: false)
+        guard fileManager.createFile(atPath: probeFile.path, contents: Data()) else {
+            return false
+        }
+        return Darwin.chown(probeFile.path, uid, gid) == 0
     }
 }
 

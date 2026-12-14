@@ -431,112 +431,202 @@ extension HostRemoteUpdateTests {
             bundlePath: "/System/Library/CoreServices/Finder.app",
             installationType: "application"
         ) == true)
+
+        let tmpBundleURL = URL(fileURLWithPath: "/private/tmp")
+            .appendingPathComponent("vetro-s3-group-\(UUID().uuidString).app", isDirectory: true)
+        try? FileManager.default.createDirectory(at: tmpBundleURL, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpBundleURL) }
+        var bundleStat = stat()
+        if lstat(tmpBundleURL.path, &bundleStat) == 0, bundleStat.st_gid == 0, geteuid() != 0 {
+            #expect(checker.requiresAdminAuthorization(
+                bundlePath: tmpBundleURL.path,
+                installationType: "application"
+            ) == true)
+        }
     }
 
-    @Test("DualModeSparkleUserDriver runs headlessly in remote mode and enforces admin-auth preflight and cancel")
-    func dualModeSparkleUserDriverHandlesRemoteCallbacksHeadlessly() async throws {
+    @Test("SparkleHostUpdateController uses silent probe/background install and maps auth fallback")
+    func sparkleControllerUsesSilentPathAndMapsAuthFallback() async throws {
+        @MainActor
+        final class FakeSparkleUpdater: SparkleUpdaterSessionDriving {
+            var canCheckForUpdates = true
+            var sessionInProgress = false
+            var allowsAutomaticUpdates = true
+            var automaticallyDownloadsUpdates = false
+            private(set) var checkForUpdatesCalls = 0
+            private(set) var checkForUpdateInformationCalls = 0
+            private(set) var checkForUpdatesInBackgroundCalls = 0
+
+            func checkForUpdates() { checkForUpdatesCalls += 1 }
+            func checkForUpdateInformation() { checkForUpdateInformationCalls += 1 }
+            func checkForUpdatesInBackground() { checkForUpdatesInBackgroundCalls += 1 }
+        }
         struct StubAuthChecker: HostUpdateInstallAuthorizationChecking {
             let needsAdmin: Bool
-            func requiresAdminAuthorization(bundlePath _: String, installationType _: String) -> Bool {
-                needsAdmin
-            }
+            func requiresAdminAuthorization(bundlePath _: String, installationType _: String) -> Bool { needsAdmin }
         }
 
-        var events: [HostRemoteUpdateEvent] = []
-        let driver = DualModeSparkleUserDriver(authChecker: StubAuthChecker(needsAdmin: false))
-        driver.onRemoteEvent = { events.append($0) }
-        driver.onBeforeRelaunch = { _ in true }
+        let suiteName = "uk.co.comonad.vetro.tests.s3.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        driver.beginRemoteSession()
-        driver.showUserInitiatedUpdateCheck(cancellation: {})
-        var foundChoice: SPUUserUpdateChoice?
-        driver.handleRemoteUpdateFound(
-            candidate: SparkleUpdateCandidate(
-                displayVersion: "1.0.2",
-                buildVersion: "10001002",
-                releaseNotesHTML: "<p>Bug fixes</p>",
-                installationType: "application",
-                isInformationOnly: false
-            ),
-            reply: { foundChoice = $0 }
+        let fakeUpdater = FakeSparkleUpdater()
+        let availability = HostUpdateAvailability.ready(
+            feedURL: URL(string: "https://vetro.comonad.co.uk/appcast.xml") ?? URL(fileURLWithPath: "/"),
+            publicEDKeyBase64: Data(repeating: 0xAA, count: 32).base64EncodedString()
         )
+        let controller = SparkleHostUpdateController(
+            availability: availability,
+            defaultIncludesBeta: false,
+            entitlementMode: .storeKitManaged,
+            userDefaults: defaults,
+            authChecker: StubAuthChecker(needsAdmin: false),
+            updaterOverride: fakeUpdater
+        )
+        var events: [HostRemoteUpdateEvent] = []
+        controller.onRemoteEvent = { events.append($0) }
+        controller.onBeforeRelaunch = { _ in true }
+
+        #expect(controller.startRemoteCheck() == nil)
+        #expect(fakeUpdater.checkForUpdateInformationCalls == 1)
+        #expect(fakeUpdater.checkForUpdatesCalls == 0)
+
+        let candidate = SparkleUpdateCandidate(
+            displayVersion: "1.0.2",
+            buildVersion: "10001002",
+            releaseNotesHTML: "<p>Bug fixes</p>",
+            installationType: "application",
+            isInformationOnly: false
+        )
+        controller.handleProbedUpdateFound(candidate: candidate)
+        controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+
         let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
         let wrongTarget = try HostUpdateVersionInfo(version: "1.0.9", build: "10001009")
-        #expect(driver.approveRemoteInstall(expected: wrongTarget) == .versionMismatch)
-        #expect(foundChoice == nil)
+        #expect(controller.startRemoteInstall(expected: wrongTarget) == .versionMismatch)
+        #expect(controller.startRemoteInstall(expected: target) == nil)
+        #expect(fakeUpdater.checkForUpdatesInBackgroundCalls == 1)
+        #expect(fakeUpdater.checkForUpdatesCalls == 0)
+        #expect(fakeUpdater.automaticallyDownloadsUpdates == true)
 
-        #expect(driver.approveRemoteInstall(expected: target) == nil)
-        #expect(foundChoice == .install)
-
-        driver.showDownloadInitiated(cancellation: {})
-        driver.showDownloadDidReceiveExpectedContentLength(200)
-        driver.showDownloadDidReceiveData(ofLength: 100)
-        driver.showDownloadDidStartExtractingUpdate()
-        driver.showExtractionReceivedProgress(0.75)
-
-        var readyChoice: SPUUserUpdateChoice?
-        driver.showReady(toInstallAndRelaunch: { readyChoice = $0 })
-        try await waitUntilMain { readyChoice != nil }
-        #expect(readyChoice == .install)
-        #expect(driver.didStartRelaunchHandoff == true)
+        let invokedImmediateInstall = Mutex(false)
+        let stalled = controller.handleSilentInstallReadyForQuit(candidate: target) {
+            invokedImmediateInstall.withLock { $0 = true }
+        }
+        #expect(stalled == true)
+        try await waitUntilMain { invokedImmediateInstall.withLock { $0 } }
+        #expect(controller.didStartRelaunchHandoff == true)
         #expect(events.contains(.checking))
-        #expect(events.contains(.downloading(progressPercent: 50)))
-        #expect(events.contains(.extracting(progressPercent: 75)))
         #expect(events.contains(.readyToInstall(target)))
         #expect(events.contains(.installing(target)))
 
-        let adminDriver = DualModeSparkleUserDriver(authChecker: StubAuthChecker(needsAdmin: true))
-        adminDriver.beginRemoteSession()
-        var adminFoundChoice: SPUUserUpdateChoice?
-        adminDriver.handleRemoteUpdateFound(
-            candidate: SparkleUpdateCandidate(
-                displayVersion: "1.0.2",
-                buildVersion: "10001002",
-                releaseNotesHTML: nil,
-                installationType: "application",
-                isInformationOnly: false
-            ),
-            reply: { adminFoundChoice = $0 }
+        let authFallbackUpdater = FakeSparkleUpdater()
+        let authFallbackController = SparkleHostUpdateController(
+            availability: availability,
+            defaultIncludesBeta: false,
+            entitlementMode: .storeKitManaged,
+            userDefaults: defaults,
+            authChecker: StubAuthChecker(needsAdmin: false),
+            updaterOverride: authFallbackUpdater
         )
-        #expect(adminDriver.approveRemoteInstall(expected: target) == .requiresAdminAuth)
-        #expect(adminFoundChoice == .dismiss)
-        #expect(adminDriver.mode == .remote)
-        adminDriver.handleUpdateCycleFinished(error: nil)
-        #expect(adminDriver.mode == .local)
+        var authEvents: [HostRemoteUpdateEvent] = []
+        authFallbackController.onRemoteEvent = { authEvents.append($0) }
+        #expect(authFallbackController.startRemoteCheck() == nil)
+        authFallbackController.handleProbedUpdateFound(candidate: candidate)
+        authFallbackController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+        #expect(authFallbackController.startRemoteInstall(expected: target) == nil)
+
+        var downloadedChoice: SPUUserUpdateChoice?
+        authFallbackController.userDriver?.handleRemoteUpdateFound(stage: .downloaded) { downloadedChoice = $0 }
+        #expect(downloadedChoice == .skip)
+        #expect(authEvents.contains(.failed(.requiresAdminAuth)))
+        defaults.set("10001002", forKey: "SUSkippedVersion")
+        authFallbackController.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: nil)
+        #expect(defaults.object(forKey: "SUSkippedVersion") == nil)
+        #expect(authFallbackUpdater.automaticallyDownloadsUpdates == false)
+        #expect(authFallbackController.userDriver?.mode == .local)
+
+        let adminPreflightController = SparkleHostUpdateController(
+            availability: availability,
+            defaultIncludesBeta: false,
+            entitlementMode: .storeKitManaged,
+            userDefaults: defaults,
+            authChecker: StubAuthChecker(needsAdmin: true),
+            updaterOverride: FakeSparkleUpdater()
+        )
+        #expect(adminPreflightController.startRemoteCheck() == nil)
+        adminPreflightController.handleProbedUpdateFound(candidate: candidate)
+        adminPreflightController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+        #expect(adminPreflightController.startRemoteInstall(expected: target) == .requiresAdminAuth)
+        #expect(adminPreflightController.userDriver?.mode == .local)
     }
 
-    @Test("Cancel during extraction keeps remote mode and replies skip to late ready callback")
+    @Test("Cancel during silent install keeps remote mode and cleans up staged installer headlessly")
     func cancelDuringExtractionKeepsRemoteModeAndSkipsReadyCallback() async throws {
+        @MainActor
+        final class FakeSparkleUpdater: SparkleUpdaterSessionDriving {
+            var canCheckForUpdates = true
+            var sessionInProgress = false
+            var allowsAutomaticUpdates = true
+            var automaticallyDownloadsUpdates = false
+            private(set) var checkForUpdatesCalls = 0
+            private(set) var checkForUpdateInformationCalls = 0
+            private(set) var checkForUpdatesInBackgroundCalls = 0
+
+            func checkForUpdates() { checkForUpdatesCalls += 1 }
+            func checkForUpdateInformation() { checkForUpdateInformationCalls += 1 }
+            func checkForUpdatesInBackground() { checkForUpdatesInBackgroundCalls += 1 }
+        }
         struct StubAuthChecker: HostUpdateInstallAuthorizationChecking {
             func requiresAdminAuthorization(bundlePath _: String, installationType _: String) -> Bool { false }
         }
-        let driver = DualModeSparkleUserDriver(authChecker: StubAuthChecker())
-        driver.beginRemoteSession()
-        driver.handleRemoteUpdateFound(
-            candidate: SparkleUpdateCandidate(
-                displayVersion: "1.0.2",
-                buildVersion: "10001002",
-                releaseNotesHTML: nil,
-                installationType: "application",
-                isInformationOnly: false
-            ),
-            reply: { _ in }
+        let fakeUpdater = FakeSparkleUpdater()
+        let availability = HostUpdateAvailability.ready(
+            feedURL: URL(string: "https://vetro.comonad.co.uk/appcast.xml") ?? URL(fileURLWithPath: "/"),
+            publicEDKeyBase64: Data(repeating: 0xAA, count: 32).base64EncodedString()
+        )
+        let controller = SparkleHostUpdateController(
+            availability: availability,
+            defaultIncludesBeta: false,
+            entitlementMode: .storeKitManaged,
+            userDefaults: nil,
+            authChecker: StubAuthChecker(),
+            updaterOverride: fakeUpdater
+        )
+        let candidate = SparkleUpdateCandidate(
+            displayVersion: "1.0.2",
+            buildVersion: "10001002",
+            releaseNotesHTML: nil,
+            installationType: "application",
+            isInformationOnly: false
         )
         let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
-        #expect(driver.approveRemoteInstall(expected: target) == nil)
-        driver.showDownloadInitiated(cancellation: {})
-        driver.showDownloadDidStartExtractingUpdate()
+        #expect(controller.startRemoteCheck() == nil)
+        controller.handleProbedUpdateFound(candidate: candidate)
+        controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+        #expect(controller.startRemoteInstall(expected: target) == nil)
+        fakeUpdater.sessionInProgress = true
 
-        #expect(driver.cancelRemoteSession() == true)
-        #expect(driver.mode == .remote)
+        #expect(controller.cancelRemoteUpdate() == true)
+        #expect(controller.userDriver?.mode == .remote)
 
         var readyChoice: SPUUserUpdateChoice?
-        driver.showReady(toInstallAndRelaunch: { readyChoice = $0 })
+        controller.userDriver?.showReady(toInstallAndRelaunch: { readyChoice = $0 })
         #expect(readyChoice == .skip)
-        #expect(driver.mode == .remote)
+        #expect(controller.userDriver?.mode == .remote)
 
-        driver.handleUpdateCycleFinished(error: nil)
-        #expect(driver.mode == .local)
+        let stalledAfterCancel = controller.handleSilentInstallReadyForQuit(candidate: target) {}
+        #expect(stalledAfterCancel == false)
+        controller.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: nil)
+        #expect(fakeUpdater.checkForUpdatesCalls == 1)
+        #expect(controller.userDriver?.mode == .remote)
+
+        var cleanupChoice: SPUUserUpdateChoice?
+        controller.userDriver?.handleRemoteUpdateFound(stage: .installing) { cleanupChoice = $0 }
+        #expect(cleanupChoice == .skip)
+        controller.handleUpdateCycleFinished(updateCheck: .updates, error: nil)
+        #expect(controller.userDriver?.mode == .local)
+        #expect(fakeUpdater.automaticallyDownloadsUpdates == false)
     }
 
     private func makeConnectedUpdateController(

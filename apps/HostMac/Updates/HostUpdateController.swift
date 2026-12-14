@@ -14,23 +14,37 @@ protocol HostUpdateControlling: AnyObject {
 }
 
 @MainActor
-final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRemoteUpdateDriving, SPUUpdaterDelegate {
+protocol SparkleUpdaterSessionDriving: AnyObject {
+    var canCheckForUpdates: Bool { get }
+    var sessionInProgress: Bool { get }
+    var allowsAutomaticUpdates: Bool { get }
+    var automaticallyDownloadsUpdates: Bool { get set }
+
+    func checkForUpdates()
+    func checkForUpdateInformation()
+    func checkForUpdatesInBackground()
+}
+
+extension SPUUpdater: SparkleUpdaterSessionDriving {}
+
+@MainActor
+final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRemoteUpdateDriving {
+    enum RemotePhase: Equatable {
+        case idle
+        case probingCheck
+        case awaitingInstallApproval(SparkleUpdateCandidate, HostUpdateVersionInfo)
+        case silentInstalling(expected: HostUpdateVersionInfo)
+        case cancellingStagedInstaller
+    }
+
     private static let betaChannelDefaultsKey = "uk.co.comonad.vetro.host.updates.includeBeta"
 
     let currentVersion: HostReleaseVersion
     let availability: HostUpdateAvailability
     let entitlementMode: EntitlementMode
     var onCanCheckForUpdatesChange: ((Bool) -> Void)?
-
-    var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)? {
-        get { userDriver?.onRemoteEvent }
-        set { userDriver?.onRemoteEvent = newValue }
-    }
-
-    var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)? {
-        get { userDriver?.onBeforeRelaunch }
-        set { userDriver?.onBeforeRelaunch = newValue }
-    }
+    var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
+    var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
 
     var isBusyWithLocalUpdate: Bool {
         guard let updater, let userDriver else {
@@ -39,12 +53,24 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         return updater.sessionInProgress && !userDriver.isRemoteActive
     }
 
+    private let hostBundlePath: String
+    private let authChecker: any HostUpdateInstallAuthorizationChecking
     private let userDefaults: UserDefaults?
     private let betaChannelLock: Mutex<Bool>
-    private var userDriver: DualModeSparkleUserDriver?
-    private var updater: SPUUpdater?
+    private(set) var userDriver: DualModeSparkleUserDriver?
+    private var updater: (any SparkleUpdaterSessionDriving)?
     private var canCheckObservation: NSKeyValueObservation?
     private(set) var canCheckForUpdates = false
+
+    private(set) var remotePhase: RemotePhase = .idle
+    private(set) var didStartRelaunchHandoff = false
+    private var didCancelRemote = false
+    private var didEmitTerminalRemoteEvent = false
+    private var allowSparkleRelaunch = false
+    private var needsCancelStagedInstaller = false
+    private var savedAutoDownloadSetting: Bool?
+    private var pendingImmediateInstall: SendableRelaunchBox?
+    private var relaunchPrepTask: Task<Void, Never>?
 
     var includesBetaChannel: Bool {
         get {
@@ -63,12 +89,15 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         entitlementMode: EntitlementMode = .buildDefault,
         userDefaults: UserDefaults? = .standard,
         hostBundle: Bundle = .main,
-        authChecker: any HostUpdateInstallAuthorizationChecking = SystemHostUpdateAuthChecker()
+        authChecker: any HostUpdateInstallAuthorizationChecking = SystemHostUpdateAuthChecker(),
+        updaterOverride: (any SparkleUpdaterSessionDriving)? = nil
     ) {
         self.currentVersion = currentVersion
         self.availability = availability
         self.entitlementMode = entitlementMode
         self.userDefaults = userDefaults
+        hostBundlePath = hostBundle.bundlePath
+        self.authChecker = authChecker
         let initialBeta = if let userDefaults, userDefaults.object(forKey: Self.betaChannelDefaultsKey) != nil {
             userDefaults.bool(forKey: Self.betaChannelDefaultsKey)
         } else {
@@ -81,14 +110,22 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
             return
         }
 
-        let driver = DualModeSparkleUserDriver(hostBundle: hostBundle, authChecker: authChecker)
+        let driver = DualModeSparkleUserDriver(hostBundle: hostBundle, userDefaults: userDefaults)
+        wireUserDriverCallbacks(driver)
+        userDriver = driver
+
+        if let updaterOverride {
+            updater = updaterOverride
+            canCheckForUpdates = updaterOverride.canCheckForUpdates
+            return
+        }
+
         let sparkleUpdater = SPUUpdater(
             hostBundle: hostBundle,
             applicationBundle: hostBundle,
             userDriver: driver,
             delegate: self
         )
-        userDriver = driver
         updater = sparkleUpdater
         do {
             try sparkleUpdater.start()
@@ -131,11 +168,18 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         guard let updater, let userDriver else {
             return .unconfigured
         }
-        if userDriver.isRemoteActive || updater.sessionInProgress || !updater.canCheckForUpdates {
+        if remotePhase != .idle || userDriver.isRemoteActive || updater.sessionInProgress {
             return .busy
         }
-        userDriver.beginRemoteSession()
-        updater.checkForUpdates()
+        remotePhase = .probingCheck
+        didCancelRemote = false
+        didEmitTerminalRemoteEvent = false
+        didStartRelaunchHandoff = false
+        allowSparkleRelaunch = false
+        needsCancelStagedInstaller = false
+        userDriver.beginRemoteSession(.probing)
+        onRemoteEvent?(.checking)
+        updater.checkForUpdateInformation()
         return nil
     }
 
@@ -146,17 +190,208 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         ) {
             return unavailable
         }
-        guard let userDriver else {
+        guard let updater, let userDriver else {
             return .unconfigured
         }
-        return userDriver.approveRemoteInstall(expected: expected)
+        guard case let .awaitingInstallApproval(candidate, staged) = remotePhase,
+              staged == expected
+        else {
+            return .versionMismatch
+        }
+        if updater.sessionInProgress {
+            return .busy
+        }
+        guard updater.allowsAutomaticUpdates else {
+            finishRemoteFlowAndRestoreSettings()
+            return .unconfigured
+        }
+        if authChecker.requiresAdminAuthorization(
+            bundlePath: hostBundlePath,
+            installationType: candidate.installationType
+        ) {
+            finishRemoteFlowAndRestoreSettings()
+            return .requiresAdminAuth
+        }
+        savedAutoDownloadSetting = updater.automaticallyDownloadsUpdates
+        updater.automaticallyDownloadsUpdates = true
+        remotePhase = .silentInstalling(expected: staged)
+        didCancelRemote = false
+        didEmitTerminalRemoteEvent = false
+        allowSparkleRelaunch = false
+        needsCancelStagedInstaller = false
+        userDriver.beginRemoteSession(.silentInstall)
+        updater.checkForUpdatesInBackground()
+        return nil
     }
 
     @discardableResult
     func cancelRemoteUpdate() -> Bool {
-        userDriver?.cancelRemoteSession() ?? false
+        guard remotePhase != .idle || userDriver?.isRemoteActive == true else {
+            return false
+        }
+        didCancelRemote = true
+        relaunchPrepTask?.cancel()
+        relaunchPrepTask = nil
+        if let handler = pendingImmediateInstall {
+            pendingImmediateInstall = nil
+            allowSparkleRelaunch = false
+            needsCancelStagedInstaller = true
+            handler.invoke()
+            return true
+        }
+        if case .awaitingInstallApproval = remotePhase, updater?.sessionInProgress != true {
+            finishRemoteFlowAndRestoreSettings()
+            return true
+        }
+        return true
     }
 
+    func handleProbedUpdateFound(candidate: SparkleUpdateCandidate) {
+        guard remotePhase == .probingCheck, !didCancelRemote else {
+            return
+        }
+        guard !candidate.isInformationOnly,
+              !candidate.isMajorUpgrade,
+              candidate.installationType.lowercased() == "application",
+              let version = try? HostUpdateVersionInfo(
+                  version: candidate.displayVersion,
+                  build: candidate.buildVersion
+              )
+        else {
+            didEmitTerminalRemoteEvent = true
+            remotePhase = .idle
+            onRemoteEvent?(.failed(.installFailed))
+            return
+        }
+        let notes = HostRemoteUpdateReleaseNotes.sanitize(candidate.releaseNotesHTML ?? "")
+        guard let available = try? HostUpdateAvailableInfo(available: version, releaseNotesSummary: notes) else {
+            didEmitTerminalRemoteEvent = true
+            remotePhase = .idle
+            onRemoteEvent?(.failed(.installFailed))
+            return
+        }
+        remotePhase = .awaitingInstallApproval(candidate, version)
+        onRemoteEvent?(.available(available))
+    }
+
+    func handleProbedUpdateNotFound(error: NSError) {
+        guard remotePhase == .probingCheck, !didCancelRemote else {
+            return
+        }
+        didEmitTerminalRemoteEvent = true
+        remotePhase = .idle
+        if SparkleErrorClassifier.isUpToDateNoUpdateError(error) {
+            onRemoteEvent?(.upToDate)
+        } else {
+            onRemoteEvent?(.unavailable(.installFailed))
+        }
+    }
+
+    func handleSilentInstallReadyForQuit(
+        candidate: HostUpdateVersionInfo,
+        installHandler: @escaping @Sendable () -> Void
+    ) -> Bool {
+        guard case let .silentInstalling(expected) = remotePhase else {
+            return false
+        }
+        guard !didCancelRemote, candidate == expected else {
+            needsCancelStagedInstaller = true
+            return false
+        }
+        onRemoteEvent?(.readyToInstall(expected))
+        onRemoteEvent?(.installing(expected))
+        pendingImmediateInstall = SendableRelaunchBox(installHandler)
+        relaunchPrepTask?.cancel()
+        relaunchPrepTask = Task { @MainActor [weak self] in
+            guard let self else {
+                return
+            }
+            let allowed = await self.onBeforeRelaunch?(expected) ?? false
+            guard let boxedHandler = self.pendingImmediateInstall else {
+                return
+            }
+            self.pendingImmediateInstall = nil
+            if !Task.isCancelled, !self.didCancelRemote, allowed {
+                self.allowSparkleRelaunch = true
+                self.didStartRelaunchHandoff = true
+                boxedHandler.invoke()
+            } else {
+                self.allowSparkleRelaunch = false
+                self.needsCancelStagedInstaller = true
+                boxedHandler.invoke()
+            }
+        }
+        return true
+    }
+
+    func handleUpdateCycleFinished(updateCheck: SPUUpdateCheck, error: NSError?) {
+        guard remotePhase != .idle || userDriver?.isRemoteActive == true else {
+            return
+        }
+        if needsCancelStagedInstaller, let updater, let userDriver {
+            needsCancelStagedInstaller = false
+            remotePhase = .cancellingStagedInstaller
+            userDriver.beginRemoteSession(.cancellingInstaller)
+            updater.checkForUpdates()
+            return
+        }
+        if case .awaitingInstallApproval = remotePhase,
+           updateCheck == .updateInformation,
+           !didCancelRemote {
+            return
+        }
+        if let error, !didEmitTerminalRemoteEvent, !didStartRelaunchHandoff, !didCancelRemote {
+            let reason = SparkleErrorClassifier.failureReason(for: error)
+            didEmitTerminalRemoteEvent = true
+            finishRemoteFlowAndRestoreSettings()
+            if error.domain == SUSparkleErrorDomain,
+               error.code == Int(SUError.noUpdateError.rawValue),
+               SparkleErrorClassifier.isUpToDateNoUpdateError(error) {
+                onRemoteEvent?(.upToDate)
+            } else {
+                onRemoteEvent?(.failed(reason))
+            }
+            return
+        }
+        if !didStartRelaunchHandoff {
+            finishRemoteFlowAndRestoreSettings()
+        }
+    }
+
+    private func wireUserDriverCallbacks(_ driver: DualModeSparkleUserDriver) {
+        driver.onSilentInstallAuthRequired = { [weak self] in
+            guard let self, !self.didCancelRemote, !self.didEmitTerminalRemoteEvent else {
+                return
+            }
+            self.didEmitTerminalRemoteEvent = true
+            self.onRemoteEvent?(.failed(.requiresAdminAuth))
+        }
+        driver.onUnexpectedRemoteStageFailure = { [weak self] reason in
+            guard let self, !self.didCancelRemote, !self.didEmitTerminalRemoteEvent else {
+                return
+            }
+            self.didEmitTerminalRemoteEvent = true
+            self.onRemoteEvent?(.failed(reason))
+        }
+    }
+
+    private func finishRemoteFlowAndRestoreSettings() {
+        relaunchPrepTask?.cancel()
+        relaunchPrepTask = nil
+        pendingImmediateInstall = nil
+        if let saved = savedAutoDownloadSetting, let updater {
+            updater.automaticallyDownloadsUpdates = saved
+        }
+        savedAutoDownloadSetting = nil
+        remotePhase = .idle
+        didCancelRemote = false
+        allowSparkleRelaunch = false
+        needsCancelStagedInstaller = false
+        userDriver?.endRemoteSession()
+    }
+}
+
+extension SparkleHostUpdateController: SPUUpdaterDelegate {
     nonisolated func allowedChannels(for _: SPUUpdater) -> Set<String> {
         let includeBeta = betaChannelLock.withLock { $0 }
         let channel: HostUpdateChannel = includeBeta ? .beta : .stable
@@ -164,7 +399,22 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     }
 
     func updater(_: SPUUpdater, mayPerform updateCheck: SPUUpdateCheck) throws {
-        if let userDriver, userDriver.isRemoteActive, updateCheck != .updates {
+        guard let userDriver, userDriver.isRemoteActive else {
+            return
+        }
+        let allowed = switch remotePhase {
+        case .idle:
+            false
+        case .probingCheck:
+            updateCheck == .updateInformation
+        case .awaitingInstallApproval:
+            false
+        case .silentInstalling:
+            updateCheck == .updatesInBackground
+        case .cancellingStagedInstaller:
+            updateCheck == .updates
+        }
+        if !allowed {
             throw NSError(
                 domain: SUSparkleErrorDomain,
                 code: Int(SUError.installationCanceledError.rawValue),
@@ -173,24 +423,99 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         }
     }
 
+    func updater(_: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        handleProbedUpdateFound(candidate: SparkleUpdateCandidate(item: item))
+    }
+
+    func updaterDidNotFindUpdate(_: SPUUpdater, error: any Error) {
+        handleProbedUpdateNotFound(error: error as NSError)
+    }
+
     func updater(
         _: SPUUpdater,
-        shouldPostponeRelaunchForUpdate item: SUAppcastItem,
-        untilInvokingBlock installHandler: @escaping () -> Void
+        shouldProceedWithUpdate item: SUAppcastItem,
+        updateCheck _: SPUUpdateCheck
+    ) throws {
+        guard case let .silentInstalling(expected) = remotePhase else {
+            return
+        }
+        if didCancelRemote {
+            throw NSError(
+                domain: SUSparkleErrorDomain,
+                code: Int(SUError.installationCanceledError.rawValue),
+                userInfo: [NSLocalizedDescriptionKey: "Remote update was cancelled."]
+            )
+        }
+        let candidate = try? HostUpdateVersionInfo(
+            version: item.displayVersionString,
+            build: item.versionString
+        )
+        guard candidate == expected,
+              !item.isInformationOnlyUpdate,
+              !item.isMajorUpgrade,
+              item.installationType.lowercased() == "application"
+        else {
+            throw NSError(
+                domain: SUSparkleErrorDomain,
+                code: Int(SUError.validationError.rawValue),
+                userInfo: [NSLocalizedDescriptionKey: "Appcast item no longer matches expected release."]
+            )
+        }
+    }
+
+    func updater(_: SPUUpdater, willDownloadUpdate _: SUAppcastItem, with _: NSMutableURLRequest) {
+        if case .silentInstalling = remotePhase, !didCancelRemote {
+            onRemoteEvent?(.downloading(progressPercent: 0))
+        }
+    }
+
+    func updater(_: SPUUpdater, didDownloadUpdate _: SUAppcastItem) {
+        if case .silentInstalling = remotePhase, !didCancelRemote {
+            onRemoteEvent?(.downloading(progressPercent: 100))
+        }
+    }
+
+    func updater(_: SPUUpdater, willExtractUpdate _: SUAppcastItem) {
+        if case .silentInstalling = remotePhase, !didCancelRemote {
+            onRemoteEvent?(.extracting(progressPercent: 0))
+        }
+    }
+
+    func updater(_: SPUUpdater, didExtractUpdate _: SUAppcastItem) {
+        if case .silentInstalling = remotePhase, !didCancelRemote {
+            onRemoteEvent?(.extracting(progressPercent: 100))
+        }
+    }
+
+    func updater(
+        _: SPUUpdater,
+        willInstallUpdateOnQuit item: SUAppcastItem,
+        immediateInstallationBlock immediateInstallHandler: @escaping () -> Void
     ) -> Bool {
-        guard let userDriver else {
+        guard let candidate = try? HostUpdateVersionInfo(
+            version: item.displayVersionString,
+            build: item.versionString
+        ) else {
+            needsCancelStagedInstaller = true
             return false
         }
-        let nonIsolatedHandler = SendableRelaunchBox(installHandler)
-        return userDriver.postponeRemoteRelaunchIfNeeded(for: item) {
+        let boxed = SendableRelaunchBox(immediateInstallHandler)
+        return handleSilentInstallReadyForQuit(candidate: candidate) {
             Task { @MainActor in
-                nonIsolatedHandler.invoke()
+                boxed.invoke()
             }
         }
     }
 
-    func updater(_: SPUUpdater, didFinishUpdateCycleFor _: SPUUpdateCheck, error: (any Error)?) {
-        userDriver?.handleUpdateCycleFinished(error: error as NSError?)
+    func updaterShouldRelaunchApplication(_: SPUUpdater) -> Bool {
+        guard userDriver?.isRemoteActive == true else {
+            return true
+        }
+        return allowSparkleRelaunch
+    }
+
+    func updater(_: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        handleUpdateCycleFinished(updateCheck: updateCheck, error: error as NSError?)
     }
 }
 

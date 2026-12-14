@@ -8,6 +8,40 @@ struct SparkleUpdateCandidate: Equatable, Sendable {
     let releaseNotesHTML: String?
     let installationType: String
     let isInformationOnly: Bool
+    let isMajorUpgrade: Bool
+    let edSignatureBase64: String?
+
+    init(
+        displayVersion: String,
+        buildVersion: String,
+        releaseNotesHTML: String?,
+        installationType: String,
+        isInformationOnly: Bool,
+        isMajorUpgrade: Bool = false,
+        edSignatureBase64: String? = nil
+    ) {
+        self.displayVersion = displayVersion
+        self.buildVersion = buildVersion
+        self.releaseNotesHTML = releaseNotesHTML
+        self.installationType = installationType
+        self.isInformationOnly = isInformationOnly
+        self.isMajorUpgrade = isMajorUpgrade
+        self.edSignatureBase64 = edSignatureBase64
+    }
+
+    init(item: SUAppcastItem) {
+        let enclosure = item.propertiesDictionary["enclosure"] as? [AnyHashable: Any]
+        let edSignature = enclosure?["sparkle:edSignature"] as? String
+        self.init(
+            displayVersion: item.displayVersionString,
+            buildVersion: item.versionString,
+            releaseNotesHTML: item.itemDescription,
+            installationType: item.installationType,
+            isInformationOnly: item.isInformationOnlyUpdate,
+            isMajorUpgrade: item.isMajorUpgrade,
+            edSignatureBase64: edSignature
+        )
+    }
 }
 
 @MainActor
@@ -17,51 +51,39 @@ final class DualModeSparkleUserDriver: NSObject {
         case remote
     }
 
-    private let standardDriver: SPUStandardUserDriver
-    private let bundlePath: String
-    private let authChecker: any HostUpdateInstallAuthorizationChecking
+    enum RemotePurpose: Equatable {
+        case none
+        case probing
+        case silentInstall
+        case cancellingInstaller
+    }
 
-    var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
-    var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
+    private static let skippedVersionDefaultsKey = "SUSkippedVersion"
+
+    private let standardDriver: SPUStandardUserDriver
+    private let userDefaults: UserDefaults?
+
+    var onSilentInstallAuthRequired: (@MainActor () -> Void)?
+    var onUnexpectedRemoteStageFailure: (@MainActor (HostUpdateFailureReason) -> Void)?
 
     private(set) var mode: Mode = .local
-    private(set) var stagedCandidate: HostUpdateVersionInfo?
-    private(set) var didStartRelaunchHandoff = false
-
-    private var stagedInstallationType: String?
-    private var checkCancellation: (() -> Void)?
-    private var downloadCancellation: (() -> Void)?
-    private var pendingFoundReply: ((SPUUserUpdateChoice) -> Void)?
-    private var pendingReadyReply: ((SPUUserUpdateChoice) -> Void)?
-    private var installApprovedCandidate: HostUpdateVersionInfo?
-    private var expectedDownloadBytes: UInt64 = 0
-    private var receivedDownloadBytes: UInt64 = 0
-    private var lastDownloadPercent: UInt8?
-    private var lastExtractPercent: UInt8?
-    private var didCancelRemoteFlow = false
-    private var didEmitTerminalRemoteEvent = false
-    private var relaunchPrepTask: Task<Void, Never>?
+    private(set) var remotePurpose: RemotePurpose = .none
+    private var didSaveSkippedVersion = false
+    private var savedSkippedVersion: Any?
 
     var isRemoteActive: Bool {
         mode == .remote
     }
 
-    init(
-        hostBundle: Bundle = .main,
-        authChecker: any HostUpdateInstallAuthorizationChecking = SystemHostUpdateAuthChecker()
-    ) {
+    init(hostBundle: Bundle = .main, userDefaults: UserDefaults? = .standard) {
         standardDriver = SPUStandardUserDriver(hostBundle: hostBundle, delegate: nil)
-        bundlePath = hostBundle.bundlePath
-        self.authChecker = authChecker
+        self.userDefaults = userDefaults
         super.init()
     }
 
-    func beginRemoteSession() {
-        resetRemoteCallbacks()
+    func beginRemoteSession(_ purpose: RemotePurpose) {
         mode = .remote
-        didCancelRemoteFlow = false
-        didEmitTerminalRemoteEvent = false
-        didStartRelaunchHandoff = false
+        remotePurpose = purpose
     }
 
     func beginLocalSession() {
@@ -69,131 +91,65 @@ final class DualModeSparkleUserDriver: NSObject {
             return
         }
         mode = .local
+        remotePurpose = .none
     }
 
-    func approveRemoteInstall(expected: HostUpdateVersionInfo) -> HostUpdateFailureReason? {
-        guard mode == .remote,
-              let staged = stagedCandidate,
-              staged == expected,
-              let reply = pendingFoundReply
-        else {
-            return .versionMismatch
-        }
-        let installType = stagedInstallationType ?? "application"
-        if authChecker.requiresAdminAuthorization(bundlePath: bundlePath, installationType: installType) {
-            pendingFoundReply = nil
-            didEmitTerminalRemoteEvent = true
-            resetRemoteCallbacks()
-            reply(.dismiss)
-            return .requiresAdminAuth
-        }
-        installApprovedCandidate = staged
-        pendingFoundReply = nil
-        reply(.install)
-        return nil
-    }
-
-    @discardableResult
-    func cancelRemoteSession() -> Bool {
-        guard mode == .remote else {
-            return false
-        }
-        didCancelRemoteFlow = true
-        relaunchPrepTask?.cancel()
-        relaunchPrepTask = nil
-        if let cancelCheck = checkCancellation {
-            checkCancellation = nil
-            cancelCheck()
-        }
-        if let cancelDownload = downloadCancellation {
-            downloadCancellation = nil
-            cancelDownload()
-        }
-        if let foundReply = pendingFoundReply {
-            pendingFoundReply = nil
-            foundReply(.dismiss)
-        }
-        if let readyReply = pendingReadyReply {
-            pendingReadyReply = nil
-            readyReply(.skip)
-        }
-        resetRemoteCallbacks()
-        return true
-    }
-
-    func handleUpdateCycleFinished(error: NSError?) {
-        guard mode == .remote else {
-            return
-        }
-        if let error, !didEmitTerminalRemoteEvent, !didStartRelaunchHandoff {
-            let reason = SparkleErrorClassifier.failureReason(for: error)
-            if reason == .cancelled, didCancelRemoteFlow {
-                finishRemoteSession()
-                return
-            }
-            emitTerminalRemoteEvent(.failed(reason))
-            return
-        }
-        if !didStartRelaunchHandoff {
-            finishRemoteSession()
-        }
-    }
-
-    func postponeRemoteRelaunchIfNeeded(
-        for item: SUAppcastItem,
-        installHandler: @escaping @Sendable () -> Void
-    ) -> Bool {
-        guard mode == .remote, !didStartRelaunchHandoff else {
-            return false
-        }
-        let candidate = stagedCandidate ?? (try? HostUpdateVersionInfo(
-            version: item.displayVersionString,
-            build: item.versionString
-        ))
-        guard let candidate, installApprovedCandidate == candidate, !didCancelRemoteFlow else {
-            return true
-        }
-        relaunchPrepTask?.cancel()
-        relaunchPrepTask = Task { @MainActor [weak self] in
-            guard let self else {
-                return
-            }
-            let allowed = await self.onBeforeRelaunch?(candidate) ?? false
-            guard !Task.isCancelled, self.mode == .remote, !self.didCancelRemoteFlow, allowed else {
-                return
-            }
-            self.didStartRelaunchHandoff = true
-            installHandler()
-        }
-        return true
-    }
-
-    private func emitTerminalRemoteEvent(_ event: HostRemoteUpdateEvent) {
-        didEmitTerminalRemoteEvent = true
-        let handler = onRemoteEvent
-        finishRemoteSession()
-        handler?(event)
-    }
-
-    private func finishRemoteSession() {
-        resetRemoteCallbacks()
+    func endRemoteSession() {
+        restoreSkippedVersionIfNeeded()
         mode = .local
+        remotePurpose = .none
     }
 
-    private func resetRemoteCallbacks() {
-        relaunchPrepTask?.cancel()
-        relaunchPrepTask = nil
-        checkCancellation = nil
-        downloadCancellation = nil
-        pendingFoundReply = nil
-        pendingReadyReply = nil
-        stagedCandidate = nil
-        stagedInstallationType = nil
-        installApprovedCandidate = nil
-        expectedDownloadBytes = 0
-        receivedDownloadBytes = 0
-        lastDownloadPercent = nil
-        lastExtractPercent = nil
+    func handleRemoteUpdateFound(
+        stage: SPUUserUpdateStage,
+        reply: @escaping (SPUUserUpdateChoice) -> Void
+    ) {
+        switch stage {
+        case .downloaded:
+            preserveSkippedVersionBeforeSkip()
+            reply(.skip)
+            if remotePurpose == .silentInstall {
+                onSilentInstallAuthRequired?()
+            }
+        case .installing:
+            preserveSkippedVersionBeforeSkip()
+            reply(.skip)
+            if remotePurpose == .silentInstall {
+                onUnexpectedRemoteStageFailure?(.busy)
+            }
+        case .notDownloaded:
+            reply(.dismiss)
+            if remotePurpose == .silentInstall {
+                onUnexpectedRemoteStageFailure?(.installFailed)
+            }
+        @unknown default:
+            reply(.dismiss)
+            if remotePurpose == .silentInstall {
+                onUnexpectedRemoteStageFailure?(.installFailed)
+            }
+        }
+    }
+
+    private func preserveSkippedVersionBeforeSkip() {
+        guard !didSaveSkippedVersion else {
+            return
+        }
+        didSaveSkippedVersion = true
+        savedSkippedVersion = userDefaults?.object(forKey: Self.skippedVersionDefaultsKey)
+    }
+
+    func restoreSkippedVersionIfNeeded() {
+        guard didSaveSkippedVersion else {
+            return
+        }
+        didSaveSkippedVersion = false
+        let previous = savedSkippedVersion
+        savedSkippedVersion = nil
+        if let previous {
+            userDefaults?.set(previous, forKey: Self.skippedVersionDefaultsKey)
+        } else {
+            userDefaults?.removeObject(forKey: Self.skippedVersionDefaultsKey)
+        }
     }
 }
 
@@ -208,8 +164,9 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
 
     func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
         if mode == .remote {
-            checkCancellation = cancellation
-            onRemoteEvent?(.checking)
+            if remotePurpose != .cancellingInstaller {
+                cancellation()
+            }
             return
         }
         standardDriver.showUserInitiatedUpdateCheck(cancellation: cancellation)
@@ -224,63 +181,12 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
             standardDriver.showUpdateFound(with: appcastItem, state: state, reply: reply)
             return
         }
-        handleRemoteUpdateFound(
-            candidate: SparkleUpdateCandidate(
-                displayVersion: appcastItem.displayVersionString,
-                buildVersion: appcastItem.versionString,
-                releaseNotesHTML: appcastItem.itemDescription,
-                installationType: appcastItem.installationType,
-                isInformationOnly: appcastItem.isInformationOnlyUpdate
-            ),
-            reply: reply
-        )
-    }
-
-    func handleRemoteUpdateFound(
-        candidate rawCandidate: SparkleUpdateCandidate,
-        reply: @escaping (SPUUserUpdateChoice) -> Void
-    ) {
-        checkCancellation = nil
-        if didCancelRemoteFlow {
-            reply(.dismiss)
-            return
-        }
-        guard !rawCandidate.isInformationOnly,
-              let candidate = try? HostUpdateVersionInfo(
-                  version: rawCandidate.displayVersion,
-                  build: rawCandidate.buildVersion
-              )
-        else {
-            reply(.dismiss)
-            emitTerminalRemoteEvent(.failed(.installFailed))
-            return
-        }
-        let notes = HostRemoteUpdateReleaseNotes.sanitize(rawCandidate.releaseNotesHTML ?? "")
-        guard let available = try? HostUpdateAvailableInfo(available: candidate, releaseNotesSummary: notes) else {
-            reply(.dismiss)
-            emitTerminalRemoteEvent(.failed(.installFailed))
-            return
-        }
-        stagedCandidate = candidate
-        stagedInstallationType = rawCandidate.installationType
-        pendingFoundReply = reply
-        onRemoteEvent?(.available(available))
+        handleRemoteUpdateFound(stage: state.stage, reply: reply)
     }
 
     func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {
-        guard mode == .remote else {
+        if mode == .local {
             standardDriver.showUpdateReleaseNotes(with: downloadData)
-            return
-        }
-        guard pendingFoundReply != nil,
-              let candidate = stagedCandidate,
-              let rawText = String(data: downloadData.data, encoding: .utf8)
-        else {
-            return
-        }
-        let notes = HostRemoteUpdateReleaseNotes.sanitize(rawText)
-        if let available = try? HostUpdateAvailableInfo(available: candidate, releaseNotesSummary: notes) {
-            onRemoteEvent?(.available(available))
         }
     }
 
@@ -295,16 +201,7 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
             standardDriver.showUpdateNotFoundWithError(error, acknowledgement: acknowledgement)
             return
         }
-        checkCancellation = nil
         acknowledgement()
-        if didCancelRemoteFlow {
-            return
-        }
-        if SparkleErrorClassifier.isUpToDateNoUpdateError(error as NSError) {
-            emitTerminalRemoteEvent(.upToDate)
-        } else {
-            emitTerminalRemoteEvent(.unavailable(.installFailed))
-        }
     }
 
     func showUpdaterError(_ error: any Error, acknowledgement: @escaping () -> Void) {
@@ -312,14 +209,7 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
             standardDriver.showUpdaterError(error, acknowledgement: acknowledgement)
             return
         }
-        checkCancellation = nil
-        downloadCancellation = nil
         acknowledgement()
-        if didCancelRemoteFlow {
-            return
-        }
-        let reason = SparkleErrorClassifier.failureReason(for: error as NSError)
-        emitTerminalRemoteEvent(.failed(reason))
     }
 
     func showDownloadInitiated(cancellation: @escaping () -> Void) {
@@ -327,77 +217,30 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
             standardDriver.showDownloadInitiated(cancellation: cancellation)
             return
         }
-        if didCancelRemoteFlow {
-            cancellation()
-            return
-        }
-        downloadCancellation = cancellation
-        expectedDownloadBytes = 0
-        receivedDownloadBytes = 0
-        lastDownloadPercent = 0
-        onRemoteEvent?(.downloading(progressPercent: 0))
+        cancellation()
     }
 
     func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) {
-        guard mode == .remote else {
+        if mode == .local {
             standardDriver.showDownloadDidReceiveExpectedContentLength(expectedContentLength)
-            return
         }
-        guard !didCancelRemoteFlow else {
-            return
-        }
-        expectedDownloadBytes = expectedContentLength
     }
 
     func showDownloadDidReceiveData(ofLength length: UInt64) {
-        guard mode == .remote else {
+        if mode == .local {
             standardDriver.showDownloadDidReceiveData(ofLength: length)
-            return
-        }
-        guard !didCancelRemoteFlow else {
-            return
-        }
-        receivedDownloadBytes = receivedDownloadBytes.addingReportingOverflow(length).partialValue
-        let percent: UInt8
-        if expectedDownloadBytes > 0 {
-            let (scaled, overflow) = receivedDownloadBytes.multipliedReportingOverflow(by: 100)
-            let ratio = overflow ? 100 : min(100, scaled / expectedDownloadBytes)
-            percent = UInt8(ratio)
-        } else {
-            percent = 0
-        }
-        if lastDownloadPercent != percent {
-            lastDownloadPercent = percent
-            onRemoteEvent?(.downloading(progressPercent: percent))
         }
     }
 
     func showDownloadDidStartExtractingUpdate() {
-        guard mode == .remote else {
+        if mode == .local {
             standardDriver.showDownloadDidStartExtractingUpdate()
-            return
         }
-        downloadCancellation = nil
-        guard !didCancelRemoteFlow else {
-            return
-        }
-        lastExtractPercent = 0
-        onRemoteEvent?(.extracting(progressPercent: 0))
     }
 
     func showExtractionReceivedProgress(_ progress: Double) {
-        guard mode == .remote else {
+        if mode == .local {
             standardDriver.showExtractionReceivedProgress(progress)
-            return
-        }
-        guard !didCancelRemoteFlow else {
-            return
-        }
-        let clamped = progress.isFinite ? max(0, min(1, progress)) : 0
-        let percent = UInt8((clamped * 100.0).rounded())
-        if lastExtractPercent != percent {
-            lastExtractPercent = percent
-            onRemoteEvent?(.extracting(progressPercent: percent))
         }
     }
 
@@ -406,56 +249,19 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
             standardDriver.showReady(toInstallAndRelaunch: reply)
             return
         }
-        downloadCancellation = nil
-        guard !didCancelRemoteFlow,
-              let candidate = stagedCandidate,
-              installApprovedCandidate == candidate
-        else {
-            reply(.skip)
-            return
-        }
-        let installType = stagedInstallationType ?? "application"
-        if authChecker.requiresAdminAuthorization(bundlePath: bundlePath, installationType: installType) {
-            reply(.skip)
-            emitTerminalRemoteEvent(.failed(.requiresAdminAuth))
-            return
-        }
-        onRemoteEvent?(.readyToInstall(candidate))
-        onRemoteEvent?(.installing(candidate))
-        pendingReadyReply = reply
-        relaunchPrepTask?.cancel()
-        relaunchPrepTask = Task { @MainActor [weak self] in
-            guard let self else {
-                return
-            }
-            let allowed = await self.onBeforeRelaunch?(candidate) ?? false
-            guard let readyReply = self.pendingReadyReply else {
-                return
-            }
-            self.pendingReadyReply = nil
-            guard !Task.isCancelled, self.mode == .remote, !self.didCancelRemoteFlow, allowed else {
-                readyReply(.skip)
-                self.finishRemoteSession()
-                return
-            }
-            self.didStartRelaunchHandoff = true
-            readyReply(.install)
-        }
+        preserveSkippedVersionBeforeSkip()
+        reply(.skip)
     }
 
     func showInstallingUpdate(
         withApplicationTerminated applicationTerminated: Bool,
         retryTerminatingApplication: @escaping () -> Void
     ) {
-        guard mode == .remote else {
+        if mode == .local {
             standardDriver.showInstallingUpdate(
                 withApplicationTerminated: applicationTerminated,
                 retryTerminatingApplication: retryTerminatingApplication
             )
-            return
-        }
-        if let candidate = stagedCandidate, !didStartRelaunchHandoff {
-            onRemoteEvent?(.installing(candidate))
         }
     }
 
@@ -465,16 +271,11 @@ extension DualModeSparkleUserDriver: SPUUserDriver {
             return
         }
         acknowledgement()
-        finishRemoteSession()
     }
 
     func dismissUpdateInstallation() {
-        guard mode == .remote else {
+        if mode == .local {
             standardDriver.dismissUpdateInstallation()
-            return
-        }
-        if !didStartRelaunchHandoff {
-            finishRemoteSession()
         }
     }
 
