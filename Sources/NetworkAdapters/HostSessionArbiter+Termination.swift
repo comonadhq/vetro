@@ -242,9 +242,11 @@ extension HostSessionArbiter {
         performIfAuthorized: @Sendable () -> Bool?
     ) async -> ActiveSessionHostUpdateOutcome {
         await awaitDisplacementResolution(for: sessionID)
-        guard let active = activeConnection,
+        guard !isRejectingNewSessionsForUpdate,
+              let active = activeConnection,
               active.id == sessionID,
-              active.stateMachine.hasExchangedHello
+              active.stateMachine.hasExchangedHello,
+              isTailscaleConnectionAllowedSynchronously(active)
         else {
             return .sessionUnavailable
         }

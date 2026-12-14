@@ -20,6 +20,37 @@ private struct RelaunchIdentityFixture {
 }
 
 @MainActor
+private final class MinimalFakeSparkleUpdater: SparkleUpdaterSessionDriving {
+    var canCheckForUpdates = true
+    var sessionInProgress = false
+    var allowsAutomaticUpdates = true
+    var automaticallyDownloadsUpdates = false
+    private(set) var checkForUpdatesInBackgroundCalls = 0
+    func checkForUpdates() {}
+    func checkForUpdateInformation() {}
+    func checkForUpdatesInBackground() { checkForUpdatesInBackgroundCalls += 1 }
+}
+
+private struct AlwaysAllowAuthChecker: HostUpdateInstallAuthorizationChecking {
+    func requiresAdminAuthorization(bundlePath _: String, installationType _: String) -> Bool { false }
+}
+
+private struct AlwaysValidSignatureVerifier: HostUpdateSignatureVerifying {
+    func verifyStagedUpdate(_: HostUpdateStagedVerificationInput) -> HostUpdateSignatureVerificationResult {
+        .verified
+    }
+}
+
+private struct ImmediateVerifiedPreflight: HostUpdateArchivePreflightVerifying {
+    func downloadAndVerify(
+        _: HostUpdatePreflightRequest,
+        onProgress _: @escaping @Sendable (_ stage: HostUpdatePreflightStage, _ percent: UInt8) -> Void
+    ) async -> HostUpdatePreflightOutcome {
+        .verified(archiveSHA256: Data(repeating: 0x11, count: 32))
+    }
+}
+
+@MainActor
 @Suite("Host Remote Update Relaunch Hosting Restoration", .serialized)
 struct HostRemoteUpdateRelaunchTests {
     @Test(
@@ -220,7 +251,105 @@ struct HostRemoteUpdateRelaunchTests {
         )
     }
 
-    private func triggerCommittedRelaunch(
+    @Test("Cancel arriving after atomic gate commits is refused with busy and never cancels driver")
+    func cancelAfterAtomicGateCommitRefusesCancelAndPreservesFlow() async throws {
+        let ids = RelaunchIdentityFixture()
+        let auditLog = InMemoryCareAuditLog()
+        let target = try HostUpdateVersionInfo(version: "1.0.1", build: "10001000")
+        let driver = ScriptedRemoteUpdateDriver(
+            currentVersion: HostReleaseVersion(marketingVersion: "1.0.0", buildNumber: "10000999")
+        )
+        let host = try makeHost(ids: ids, driver: driver, relaunchDefaults: nil, auditLog: auditLog, clock: { 9100 })
+        defer { Task { await host.stopHosting() } }
+        try await host.startHosting(port: 0)
+        let port = try #require(host.listeningPort)
+
+        let client = ClientQuicTransport(clientStaticKey: ids.clientKey)
+        defer { Task { await client.close() } }
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: ids.hostKey.publicKey)
+        _ = try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
+        try await waitUntilMain { host.activeSessionWelcomeSent }
+
+        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.checkHostUpdate.encode()))
+        try await waitUntilMain { driver.startCheckCalls == 1 }
+        try driver.emitAvailable(HostUpdateAvailableInfo(available: target, releaseNotesSummary: "Atomic gate test."))
+        _ = try await receiveUpdateStatus(on: client) {
+            if case .available = $0.state { true } else { false }
+        }
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.installHostUpdate(expectedVersion: target.version, expectedBuild: target.build)
+                .encode()
+        ))
+        try await waitUntilMain { driver.installedTargets == [target] }
+
+        let sessionID = try #require(host.activeSessionID)
+        let attemptID = try #require(host.remoteUpdate.attemptID)
+        let committed = host.remoteUpdate.authorityGate.commitRelaunchIfArmed(
+            sessionID: sessionID,
+            attemptID: attemptID,
+            isAccessible: { true }
+        )
+        #expect(committed == true)
+
+        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.cancelHostUpdate.encode()))
+        let reply = try await receiveUpdateStatus(on: client) {
+            if case .failed = $0.state { true } else { false }
+        }
+        #expect(reply.state == .failed(.busy))
+        #expect(driver.cancelCalls == 0)
+        #expect(host.remoteUpdate.stagedCandidate == target)
+        #expect(host.remoteUpdate.isRelaunchCommitted == true)
+    }
+
+    @Test("Committed handoff that cannot launch Sparkle still triggers recovery")
+    func committedHandoffThatCannotLaunchSparkleTriggersRecovery() async throws {
+        let fakeUpdater = MinimalFakeSparkleUpdater()
+        let availability = HostUpdateAvailability.ready(
+            feedURL: URL(string: "https://vetro.comonad.co.uk/appcast.xml") ?? URL(fileURLWithPath: "/"),
+            publicEDKeyBase64: Data(repeating: 0xAA, count: 32).base64EncodedString()
+        )
+        let controller = SparkleHostUpdateController(
+            availability: availability,
+            defaultIncludesBeta: false,
+            entitlementMode: .storeKitManaged,
+            userDefaults: nil,
+            authChecker: AlwaysAllowAuthChecker(),
+            signatureVerifier: AlwaysValidSignatureVerifier(),
+            preflightVerifier: ImmediateVerifiedPreflight(),
+            updaterOverride: fakeUpdater
+        )
+        var recoveredReason: HostUpdateFailureReason?
+        controller.onBeforeRelaunch = { [weak controller] _ in
+            _ = controller?.cancelRemoteUpdate()
+            return true
+        }
+        controller.onRelaunchHandoffFailed = { reason in
+            recoveredReason = reason
+        }
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        let candidate = SparkleUpdateCandidate(
+            displayVersion: "1.0.2",
+            buildVersion: "10001002",
+            releaseNotesHTML: nil,
+            installationType: "application",
+            isInformationOnly: false,
+            edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString(),
+            fileURL: URL(string: "https://vetro.comonad.co.uk/releases/VetroHost-1.0.2.zip")
+        )
+        #expect(controller.startRemoteCheck() == nil)
+        controller.handleProbedUpdateFound(candidate: candidate)
+        controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+        #expect(controller.startRemoteInstall(expected: target) == nil)
+        try await waitUntilMain { recoveredReason != nil }
+        #expect(recoveredReason == .installFailed)
+        #expect(fakeUpdater.checkForUpdatesInBackgroundCalls == 0)
+        #expect(controller.remotePhase == .idle)
+    }
+}
+
+private extension HostRemoteUpdateRelaunchTests {
+    func triggerCommittedRelaunch(
         on host: HostSessionController,
         port: UInt16,
         ids: RelaunchIdentityFixture,
@@ -251,7 +380,7 @@ struct HostRemoteUpdateRelaunchTests {
         try await waitUntilMain { !host.isHosting }
     }
 
-    private func verifyPairedReconnect(
+    func verifyPairedReconnect(
         to host: HostSessionController,
         port: UInt16,
         ids: RelaunchIdentityFixture,
@@ -271,7 +400,7 @@ struct HostRemoteUpdateRelaunchTests {
         await client.close()
     }
 
-    private func makeHost(
+    func makeHost(
         ids: RelaunchIdentityFixture,
         driver: ScriptedRemoteUpdateDriver,
         relaunchDefaults: UserDefaults?,
@@ -299,7 +428,7 @@ struct HostRemoteUpdateRelaunchTests {
         )
     }
 
-    private func receiveUpdateStatus(
+    func receiveUpdateStatus(
         on client: ClientQuicTransport,
         matching predicate: (HostUpdateStatusPayload) -> Bool
     ) async throws -> HostUpdateStatusPayload {
@@ -314,7 +443,7 @@ struct HostRemoteUpdateRelaunchTests {
         throw NetworkAdapterError.requestTimedOut
     }
 
-    private func cleanupDefaultsSuite(_ suiteName: String, defaults: UserDefaults) {
+    func cleanupDefaultsSuite(_ suiteName: String, defaults: UserDefaults) {
         defaults.removePersistentDomain(forName: suiteName)
         let preferencesURL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Preferences/\(suiteName).plist")

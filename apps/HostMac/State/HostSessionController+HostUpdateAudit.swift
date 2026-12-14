@@ -100,14 +100,13 @@ extension HostSessionController {
     }
 
     func handleRemoteUpdateRelaunchHandoffFailed(_ reason: HostUpdateFailureReason) async {
-        guard remoteUpdate.isRelaunchCommitted || remoteUpdate.authorityGate.isRelaunchCommitted else {
+        guard remoteUpdate.isRelaunchCommitted else {
             return
         }
         let committedPeer = remoteUpdate.committedRelaunchPeer
         let committedTarget = remoteUpdate.committedRelaunchTarget
         let resume = remoteUpdate.relaunchResumeStore.consumeValid(nowUnixSeconds: clock())
             ?? remoteUpdate.committedRelaunchResume
-        remoteUpdate.isRelaunchCommitted = false
         remoteUpdate.committedRelaunchPeer = nil
         remoteUpdate.committedRelaunchTarget = nil
         remoteUpdate.committedRelaunchResume = nil

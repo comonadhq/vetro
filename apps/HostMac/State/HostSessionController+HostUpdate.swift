@@ -31,9 +31,7 @@ extension HostSessionController {
         forSession sessionID: UUID? = nil,
         notifyReason: HostUpdateFailureReason? = nil
     ) {
-        remoteUpdate.authorityGate.disarm(ifMatching: sessionID)
-        guard !remoteUpdate.isRelaunchCommitted,
-              !remoteUpdate.authorityGate.isRelaunchCommitted,
+        guard remoteUpdate.authorityGate.tryDisarm(ifMatching: sessionID),
               sessionID == nil || remoteUpdate.activePeer?.sessionID == sessionID else {
             return
         }
@@ -254,7 +252,7 @@ extension HostSessionController {
         ) else {
             return
         }
-        if remoteUpdate.isRelaunchCommitted {
+        guard remoteUpdate.authorityGate.tryCancelAttempt(forSession: peer.sessionID) else {
             await auditAndSendUpdateFailure(action: .hostUpdateCancel, reason: .busy, targetVersion: target, peer: peer)
             return
         }
@@ -377,7 +375,6 @@ extension HostSessionController {
               await commitRelaunchWithArbiter(attemptID: attemptID, for: peer) == .accepted else {
             return false
         }
-        remoteUpdate.isRelaunchCommitted = true
         remoteUpdate.committedRelaunchPeer = peer
         remoteUpdate.committedRelaunchTarget = target
         remoteUpdate.committedRelaunchResume = recordPendingUpdateRelaunchResume(target: target)

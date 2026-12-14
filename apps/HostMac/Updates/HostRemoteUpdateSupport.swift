@@ -24,11 +24,14 @@ struct HostRemoteUpdateState {
     var auditedAvailableCandidate: HostUpdateVersionInfo?
     var isCheckingOrInstalling = false
     var hasInstallRequest = false
-    var isRelaunchCommitted = false
     var committedRelaunchPeer: RemoteUpdateSessionPeer?
     var committedRelaunchTarget: HostUpdateVersionInfo?
     var committedRelaunchResume: PendingHostUpdateRelaunchResume?
     var eventSendTask: Task<Void, Never>?
+
+    var isRelaunchCommitted: Bool {
+        authorityGate.isRelaunchCommitted
+    }
 
     init(
         driver: (any HostRemoteUpdateDriving)? = nil,
@@ -155,16 +158,33 @@ final class HostUpdateAuthorityGate: Sendable {
         }
     }
 
-    func disarm(ifMatching sessionID: UUID? = nil) {
+    func tryCancelAttempt(forSession sessionID: UUID) -> Bool {
         state.withLock { current in
             guard !current.isRelaunchCommitted else {
-                return
+                return false
+            }
+            if current.sessionID == sessionID {
+                current.attemptID = nil
+            }
+            return true
+        }
+    }
+
+    func tryDisarm(ifMatching sessionID: UUID? = nil) -> Bool {
+        state.withLock { current in
+            guard !current.isRelaunchCommitted else {
+                return false
             }
             if sessionID == nil || current.sessionID == sessionID {
                 current.sessionID = nil
                 current.attemptID = nil
             }
+            return true
         }
+    }
+
+    func disarm(ifMatching sessionID: UUID? = nil) {
+        _ = tryDisarm(ifMatching: sessionID)
     }
 
     func isArmed(for sessionID: UUID) -> Bool {

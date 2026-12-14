@@ -92,16 +92,20 @@ extension SparkleHostUpdateController {
         onRemoteEvent?(.readyToInstall(staged))
         onRemoteEvent?(.installing(staged))
         let allowed = await onBeforeRelaunch?(staged) ?? false
+        guard allowed else {
+            if !didCancelRemote, remotePhase == .preflightVerifying(expected: staged) {
+                finishRemoteFlowAndRestoreSettings()
+            }
+            return
+        }
         guard !Task.isCancelled,
               !didCancelRemote,
-              allowed,
               remotePhase == .preflightVerifying(expected: staged),
               let updater,
               let userDriver
         else {
-            if !didCancelRemote, remotePhase == .preflightVerifying(expected: staged) {
-                finishRemoteFlowAndRestoreSettings()
-            }
+            finishRemoteFlowAndRestoreSettings()
+            await onRelaunchHandoffFailed?(.installFailed)
             return
         }
         guard !updater.sessionInProgress, updater.allowsAutomaticUpdates else {
