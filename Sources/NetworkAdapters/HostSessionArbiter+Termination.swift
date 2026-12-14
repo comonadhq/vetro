@@ -190,7 +190,31 @@ extension HostSessionArbiter {
         return accepted ? .sleepAccepted : .sleepRejected
     }
 
-    public func beginRejectingNewSessionsForUpdate() async {
+    public func tryCommitHostUpdateRelaunchForActiveSession(
+        sessionID: UUID,
+        performIfAuthorized: @Sendable () -> Bool?
+    ) async -> ActiveSessionHostUpdateOutcome {
+        await awaitDisplacementResolution(for: sessionID)
+        guard !isRejectingNewSessionsForUpdate,
+              let active = activeConnection,
+              active.id == sessionID,
+              active.stateMachine.hasExchangedHello,
+              isTailscaleConnectionAllowedSynchronously(active)
+        else {
+            return .sessionUnavailable
+        }
+        guard active.stateMachine.negotiatedFeatures?.contains(.hostRemoteUpdate) == true else {
+            return .featureNotNegotiated
+        }
+        guard case .active(_, inputEnabled: true, _) = active.stateMachine.phase else {
+            return .inputDisabled
+        }
+        guard let accepted = performIfAuthorized() else {
+            return .hostDisarmed
+        }
+        guard accepted else {
+            return .rejected
+        }
         isRejectingNewSessionsForUpdate = true
         let unauthChannels = Array(acceptedChannels.values.map(\.channel))
         acceptedChannels.removeAll()
@@ -206,6 +230,7 @@ extension HostSessionArbiter {
             await attempt.pendingMedia?.rollback()
             await attempt.channel.close()
         }
+        return .accepted
     }
 
     public func tryAuthorizeHostUpdateForActiveSession(

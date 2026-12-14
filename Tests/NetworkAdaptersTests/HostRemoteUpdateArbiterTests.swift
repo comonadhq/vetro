@@ -79,10 +79,10 @@ struct HostRemoteUpdateArbiterTests {
     }
 
     @Test(
-        "Arbiter blocks reconnect attempts after beginRejectingNewSessionsForUpdate",
+        "Arbiter atomically commits relaunch only for the active Session and blocks subsequent reconnects",
         .timeLimit(.minutes(1))
     )
-    func arbiterBlocksNewSessionsDuringUpdateRelaunch() async throws {
+    func arbiterAtomicallyCommitsRelaunchAndBlocksNewSessions() async throws {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let store = InMemoryPeerStore(initialPeers: [
@@ -98,30 +98,75 @@ struct HostRemoteUpdateArbiterTests {
         let port = try await server.listen(port: 0)
         defer { Task { await server.stop() } }
 
-        let initialClient = ClientQuicTransport(clientStaticKey: clientKey)
-        _ = try await initialClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
-        let sessionID = try #require(await arbiter.waitForActiveSessionID())
-        let hello = try ControlMessage.hello(
-            HelloPayload(deviceName: "Modern iPhone", supportsHEVC: true, features: .v1Baseline)
-        ).encode()
-        try await initialClient.sendFrame(WireFrame(channel: .control, payload: hello))
-        try await waitForNetworkTestCondition {
-            await arbiter.negotiatedFeatures(for: sessionID) == .v1Baseline
-        }
+        let firstClient = ClientQuicTransport(clientStaticKey: clientKey)
+        let firstSessionID = try await connectNegotiatedClient(
+            firstClient,
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            arbiter: arbiter
+        )
 
-        await arbiter.beginRejectingNewSessionsForUpdate()
-        await arbiter.endActiveSession(sessionID: sessionID, reason: .hostUpdating)
-        let revokeFrame = try await initialClient.receiveFrame()
+        #expect(await arbiter.tryCommitHostUpdateRelaunchForActiveSession(
+            sessionID: firstSessionID,
+            performIfAuthorized: { nil }
+        ) == .hostDisarmed)
+
+        let replacementClient = ClientQuicTransport(clientStaticKey: clientKey)
+        let replacementSessionID = try await connectNegotiatedClient(
+            replacementClient,
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            arbiter: arbiter,
+            replacing: firstSessionID
+        )
+        await firstClient.close()
+
+        #expect(await arbiter.tryCommitHostUpdateRelaunchForActiveSession(
+            sessionID: firstSessionID,
+            performIfAuthorized: { true }
+        ) == .sessionUnavailable)
+        #expect(await arbiter.activeSessionID == replacementSessionID)
+
+        #expect(await arbiter.tryCommitHostUpdateRelaunchForActiveSession(
+            sessionID: replacementSessionID,
+            performIfAuthorized: { true }
+        ) == .accepted)
+
+        await arbiter.endActiveSession(sessionID: replacementSessionID, reason: .hostUpdating)
+        let revokeFrame = try await replacementClient.receiveFrame()
         #expect(try ControlMessage.decode(revokeFrame.payload) == .revokeSession(reason: .hostUpdating))
-        await initialClient.close()
+        await replacementClient.close()
 
         let prematureReconnect = ClientQuicTransport(clientStaticKey: clientKey)
         do {
             _ = try await prematureReconnect.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
-            Issue.record("Old Host process must reject reconnects once update relaunch begins")
+            Issue.record("Old Host process must reject reconnects once update relaunch commits")
         } catch {
             #expect(await arbiter.activeSessionID == nil)
         }
         await prematureReconnect.close()
+    }
+
+    private func connectNegotiatedClient(
+        _ client: ClientQuicTransport,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        arbiter: HostSessionArbiter,
+        replacing priorSessionID: UUID? = nil
+    ) async throws -> UUID {
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostPublicKey)
+        try await waitForNetworkTestCondition {
+            let active = await arbiter.activeSessionID
+            return active != nil && active != priorSessionID
+        }
+        let sessionID = try #require(await arbiter.activeSessionID)
+        let hello = try ControlMessage.hello(
+            HelloPayload(deviceName: "Modern iPhone", supportsHEVC: true, features: .v1Baseline)
+        ).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: hello))
+        try await waitForNetworkTestCondition {
+            await arbiter.negotiatedFeatures(for: sessionID) == .v1Baseline
+        }
+        return sessionID
     }
 }

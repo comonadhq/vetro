@@ -43,6 +43,7 @@ struct HostRemoteUpdateState {
         auditedAvailableCandidate = nil
         isCheckingOrInstalling = false
         hasInstallRequest = false
+        authorityGate.clearAttempt()
     }
 }
 
@@ -107,30 +108,92 @@ final class InertHostRemoteUpdateDriver: HostRemoteUpdateDriving {
 }
 
 final class HostUpdateAuthorityGate: Sendable {
-    private let armedSessionID = Mutex<UUID?>(nil)
+    private struct State {
+        var sessionID: UUID?
+        var attemptID: UUID?
+        var isRelaunchCommitted = false
+    }
+
+    private let state = Mutex(State())
+
+    var isRelaunchCommitted: Bool {
+        state.withLock { $0.isRelaunchCommitted }
+    }
 
     func arm(sessionID: UUID) {
-        armedSessionID.withLock { $0 = sessionID }
+        state.withLock { current in
+            guard !current.isRelaunchCommitted else {
+                return
+            }
+            if current.sessionID != sessionID {
+                current.attemptID = nil
+            }
+            current.sessionID = sessionID
+        }
+    }
+
+    func armAttempt(_ attemptID: UUID, for sessionID: UUID) {
+        state.withLock { current in
+            guard !current.isRelaunchCommitted, current.sessionID == sessionID else {
+                return
+            }
+            current.attemptID = attemptID
+        }
+    }
+
+    func clearAttempt() {
+        state.withLock { current in
+            guard !current.isRelaunchCommitted else {
+                return
+            }
+            current.attemptID = nil
+        }
     }
 
     func disarm(ifMatching sessionID: UUID? = nil) {
-        armedSessionID.withLock { current in
-            if sessionID == nil || current == sessionID {
-                current = nil
+        state.withLock { current in
+            guard !current.isRelaunchCommitted else {
+                return
+            }
+            if sessionID == nil || current.sessionID == sessionID {
+                current.sessionID = nil
+                current.attemptID = nil
             }
         }
     }
 
     func isArmed(for sessionID: UUID) -> Bool {
-        armedSessionID.withLock { $0 == sessionID }
+        state.withLock { $0.sessionID == sessionID }
     }
 
     func runIfArmed<T>(for sessionID: UUID, _ body: () -> T) -> T? {
-        armedSessionID.withLock { current in
-            guard current == sessionID else {
+        state.withLock { current in
+            guard current.sessionID == sessionID else {
                 return nil
             }
             return body()
+        }
+    }
+
+    func commitRelaunchIfArmed(
+        sessionID: UUID,
+        attemptID: UUID,
+        isAccessible: () -> Bool
+    ) -> Bool? {
+        state.withLock { current in
+            guard !current.isRelaunchCommitted,
+                  current.sessionID == sessionID,
+                  current.attemptID == attemptID
+            else {
+                return nil
+            }
+            guard isAccessible() else {
+                current.sessionID = nil
+                current.attemptID = nil
+                return nil
+            }
+            current.isRelaunchCommitted = true
+            return true
         }
     }
 }

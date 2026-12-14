@@ -30,6 +30,7 @@ extension HostSessionController {
     ) {
         remoteUpdate.authorityGate.disarm(ifMatching: sessionID)
         guard !remoteUpdate.isRelaunchCommitted,
+              !remoteUpdate.authorityGate.isRelaunchCommitted,
               sessionID == nil || remoteUpdate.activePeer?.sessionID == sessionID else {
             return
         }
@@ -122,7 +123,9 @@ extension HostSessionController {
             await auditAndSendUpdateFailure(action: .hostUpdateCheck, reason: .busy, targetVersion: nil, peer: peer)
             return
         }
-        remoteUpdate.attemptID = UUID()
+        let newAttemptID = UUID()
+        remoteUpdate.attemptID = newAttemptID
+        remoteUpdate.authorityGate.armAttempt(newAttemptID, for: peer.sessionID)
         remoteUpdate.activePeer = peer
         remoteUpdate.stagedCandidate = nil
         remoteUpdate.stagedAvailableInfo = nil
@@ -368,16 +371,11 @@ extension HostSessionController {
             return false
         }
         guard isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target),
-              await authorizeWithArbiter(for: peer) == .accepted,
-              isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target) else {
-            if !accessibilityChecker.isAccessibilityTrusted() {
-                _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
-            }
+              await commitRelaunchWithArbiter(attemptID: attemptID, for: peer) == .accepted else {
             return false
         }
         remoteUpdate.isRelaunchCommitted = true
         recordPendingUpdateRelaunchResume(target: target)
-        await peer.host.beginRejectingNewSessionsForUpdate()
         await sendHostUpdateStatus(.relaunching(target), peer: peer)
         if activeSessionID == peer.sessionID {
             stopTunnelCongestionSampler()
