@@ -4,22 +4,27 @@ import Darwin
 import Foundation
 import Synchronization
 
-private final class OwnedSocketDescriptor: @unchecked Sendable {
+final class LoopbackOwnedSocket: @unchecked Sendable {
     let rawValue: Int32
-    private let isClosed = Mutex(false)
+    private let openFD: Mutex<Int32?>
 
     init(_ rawValue: Int32) {
         self.rawValue = rawValue
+        openFD = Mutex(rawValue)
+    }
+
+    func shutdown() {
+        openFD.withLock { activeFD in
+            guard let activeFD else { return }
+            _ = Darwin.shutdown(activeFD, SHUT_RDWR)
+        }
     }
 
     func close() {
-        let shouldClose = isClosed.withLock { closed -> Bool in
-            guard !closed else { return false }
-            closed = true
-            return true
-        }
-        if shouldClose {
-            Darwin.close(rawValue)
+        openFD.withLock { activeFD in
+            guard let fd = activeFD else { return }
+            activeFD = nil
+            Darwin.close(fd)
         }
     }
 
@@ -32,7 +37,7 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
     private struct State {
         var isStopped = false
         var acceptSource: (any DispatchSourceRead)?
-        var activeClientFDs: Set<Int32> = []
+        var activeClients: [ObjectIdentifier: LoopbackOwnedSocket] = [:]
         var handledConnections = 0
     }
 
@@ -147,16 +152,18 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
     }
 
     func stop() {
-        let sourceToCancel = state.withLock { current -> (any DispatchSourceRead)? in
+        let cleanup: (clients: [LoopbackOwnedSocket], source: (any DispatchSourceRead)?) = state.withLock { current in
             current.isStopped = true
-            for clientFD in current.activeClientFDs {
-                _ = Darwin.shutdown(clientFD, SHUT_RDWR)
-            }
+            let clients = Array(current.activeClients.values)
+            current.activeClients.removeAll()
             let existing = current.acceptSource
             current.acceptSource = nil
-            return existing
+            return (clients, existing)
         }
-        sourceToCancel?.cancel()
+        for client in cleanup.clients {
+            client.shutdown()
+        }
+        cleanup.source?.cancel()
     }
 
     private func startAcceptSource(listenFD: Int32) {
@@ -195,23 +202,24 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
                 if errno == EINTR { continue }
                 return
             }
+            let ownedClient = LoopbackOwnedSocket(clientFD)
+            let clientKey = ObjectIdentifier(ownedClient)
             let shouldServe = state.withLock { current -> Bool in
                 guard !current.isStopped, current.handledConnections < Self.maxConnections else {
                     return false
                 }
                 current.handledConnections += 1
-                current.activeClientFDs.insert(clientFD)
+                current.activeClients[clientKey] = ownedClient
                 return true
             }
             if !shouldServe {
-                Darwin.close(clientFD)
+                ownedClient.close()
                 let reachedLimit = state.withLock { $0.handledConnections >= Self.maxConnections }
                 if reachedLimit {
                     stop()
                 }
                 return
             }
-            let ownedClient = OwnedSocketDescriptor(clientFD)
             clientQueue.async { [weak self] in
                 guard let self else {
                     ownedClient.close()
@@ -222,10 +230,11 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
         }
     }
 
-    private func serveOwnedClient(_ ownedClient: OwnedSocketDescriptor) {
+    private func serveOwnedClient(_ ownedClient: LoopbackOwnedSocket) {
         let clientFD = ownedClient.rawValue
+        let clientKey = ObjectIdentifier(ownedClient)
         defer {
-            state.withLock { _ = $0.activeClientFDs.remove(clientFD) }
+            state.withLock { _ = $0.activeClients.removeValue(forKey: clientKey) }
             ownedClient.close()
         }
         guard !state.withLock({ $0.isStopped }) else {

@@ -285,6 +285,46 @@ struct HostRemoteUpdateRound7Tests {
         try await Task.sleep(for: .milliseconds(50))
         #expect(!hasAnySocketBound(to: serverPort))
     }
+
+    @Test(
+        "Owned loopback socket shutdown after close never shuts down an unrelated reused descriptor",
+        .timeLimit(.minutes(1))
+    )
+    func loopbackOwnedSocketShutdownAfterCloseNeverTouchesReusedDescriptor() throws {
+        var firstPair: [Int32] = [-1, -1]
+        try #require(Darwin.socketpair(AF_UNIX, SOCK_STREAM, 0, &firstPair) == 0)
+        defer { Darwin.close(firstPair[1]) }
+
+        let reusedCandidateFD = firstPair[0]
+        let owned = LoopbackOwnedSocket(reusedCandidateFD)
+        owned.close()
+
+        var unrelatedPair: [Int32] = [-1, -1]
+        try #require(Darwin.socketpair(AF_UNIX, SOCK_STREAM, 0, &unrelatedPair) == 0)
+        defer {
+            Darwin.close(unrelatedPair[0])
+            Darwin.close(unrelatedPair[1])
+        }
+        var noSigPipe: Int32 = 1
+        _ = Darwin.setsockopt(
+            unrelatedPair[0],
+            SOL_SOCKET,
+            SO_NOSIGPIPE,
+            &noSigPipe,
+            socklen_t(MemoryLayout<Int32>.size)
+        )
+        #expect(unrelatedPair[0] == reusedCandidateFD || unrelatedPair[1] == reusedCandidateFD)
+
+        owned.shutdown()
+
+        var sent: UInt8 = 0x5A
+        let written = Darwin.write(unrelatedPair[0], &sent, 1)
+        #expect(written == 1)
+        var received: UInt8 = 0
+        let readCount = Darwin.read(unrelatedPair[1], &received, 1)
+        #expect(readCount == 1)
+        #expect(received == 0x5A)
+    }
 }
 
 private final class HookedAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
