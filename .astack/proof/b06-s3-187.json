@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "b06-s3-187",
-  "base": "baae4d45705e95ca10af6454cf43cba52c614dd2",
+  "base": "17d0fdfadebdbd12faab8d1dc01e7e3e6f9ceb15",
   "scope": [
     {
       "path": "Sources/CoreProtocol/**",
