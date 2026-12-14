@@ -289,7 +289,7 @@ struct HostRemoteUpdateRound7Tests {
         defer { Darwin.close(liveCase.peerFD) }
         liveCase.owned.shutdown()
         var peerByte: UInt8 = 0
-        #expect(Darwin.read(liveCase.peerFD, &peerByte, 1) == 0)
+        #expect(Darwin.recv(liveCase.peerFD, &peerByte, 1, MSG_DONTWAIT) == 0)
         liveCase.owned.close()
         #expect(liveCase.recordedOps() == ["shutdown", "close"])
 
