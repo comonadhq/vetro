@@ -80,6 +80,7 @@ extension SparkleHostUpdateController {
                 return
             }
             self.pendingImmediateInstall = nil
+            self.restoreAutoDownloadSettingIfSaved()
             if !Task.isCancelled, !self.didCancelRemote, allowed {
                 self.allowSparkleRelaunch = true
                 self.didStartRelaunchHandoff = true
@@ -144,14 +145,18 @@ extension SparkleHostUpdateController {
         }
     }
 
-    func finishRemoteFlowAndRestoreSettings() {
-        relaunchPrepTask?.cancel()
-        relaunchPrepTask = nil
-        pendingImmediateInstall = nil
+    func restoreAutoDownloadSettingIfSaved() {
         if let saved = savedAutoDownloadSetting, let updater {
             updater.automaticallyDownloadsUpdates = saved
         }
         savedAutoDownloadSetting = nil
+    }
+
+    func finishRemoteFlowAndRestoreSettings() {
+        relaunchPrepTask?.cancel()
+        relaunchPrepTask = nil
+        pendingImmediateInstall = nil
+        restoreAutoDownloadSettingIfSaved()
         remotePhase = .idle
         didCancelRemote = false
         allowSparkleRelaunch = false

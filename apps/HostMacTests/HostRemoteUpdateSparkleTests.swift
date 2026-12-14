@@ -157,11 +157,17 @@ struct HostRemoteUpdateSparkleTests {
         #expect(fakeUpdater.automaticallyDownloadsUpdates == true)
 
         let invokedImmediateInstall = Mutex(false)
+        let autoDownloadAtInstallInvoke = Mutex<Bool?>(nil)
         let stalled = controller.handleSilentInstallReadyForQuit(candidate: target) {
+            MainActor.assumeIsolated {
+                autoDownloadAtInstallInvoke.withLock { $0 = fakeUpdater.automaticallyDownloadsUpdates }
+            }
             invokedImmediateInstall.withLock { $0 = true }
         }
         #expect(stalled == true)
         try await waitUntilMain { invokedImmediateInstall.withLock { $0 } }
+        #expect(autoDownloadAtInstallInvoke.withLock { $0 } == false)
+        #expect(fakeUpdater.automaticallyDownloadsUpdates == false)
         #expect(controller.didStartRelaunchHandoff == true)
         #expect(events.contains(.checking))
         #expect(events.contains(.readyToInstall(target)))
@@ -331,8 +337,10 @@ struct HostRemoteUpdateSparkleTests {
         #expect(controller.userDriver?.mode == .local)
         #expect(fakeUpdater.automaticallyDownloadsUpdates == false)
     }
+}
 
-    private func makeController(
+private extension HostRemoteUpdateSparkleTests {
+    func makeController(
         defaults: UserDefaults?,
         needsAdmin: Bool = false,
         signatureResult: HostUpdateSignatureVerificationResult = .verified,
@@ -353,7 +361,7 @@ struct HostRemoteUpdateSparkleTests {
         )
     }
 
-    private func makeCandidate(edSignatureBase64: String?) -> SparkleUpdateCandidate {
+    func makeCandidate(edSignatureBase64: String?) -> SparkleUpdateCandidate {
         SparkleUpdateCandidate(
             displayVersion: "1.0.2",
             buildVersion: "10001002",
@@ -364,12 +372,12 @@ struct HostRemoteUpdateSparkleTests {
         )
     }
 
-    private func makeTempDefaults(tag: String) throws -> (String, UserDefaults) {
+    func makeTempDefaults(tag: String) throws -> (String, UserDefaults) {
         let suiteName = "uk.co.comonad.vetro.host.test-sparkle-\(tag)-\(UUID().uuidString)"
         return try (suiteName, #require(UserDefaults(suiteName: suiteName)))
     }
 
-    private func cleanupDefaults(_ suiteName: String, defaults: UserDefaults) {
+    func cleanupDefaults(_ suiteName: String, defaults: UserDefaults) {
         defaults.removePersistentDomain(forName: suiteName)
         let plistURL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Preferences/\(suiteName).plist")

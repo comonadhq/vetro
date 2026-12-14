@@ -247,6 +247,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         relaunchPrepTask = nil
         if let handler = pendingImmediateInstall {
             pendingImmediateInstall = nil
+            restoreAutoDownloadSettingIfSaved()
             allowSparkleRelaunch = false
             needsCancelStagedInstaller = true
             handler.invoke()
