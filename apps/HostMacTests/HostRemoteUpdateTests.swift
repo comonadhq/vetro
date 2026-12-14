@@ -5,8 +5,49 @@ import Foundation
 import InputEngine
 import NetworkAdapters
 import Sparkle
+import Synchronization
 import Testing
 @testable import VetroHost
+
+private final class BlockingRelaunchAuditLog: CareAuditLogging {
+    let protectedDirectoryPath = "/var/empty/vetro-audit-blocking"
+    private let delegate = InMemoryCareAuditLog()
+    private let enteredRelaunch = DispatchSemaphore(value: 0)
+    private let releaseRelaunch = DispatchSemaphore(value: 0)
+    private let shouldBlockRelaunch = Mutex(true)
+
+    func waitForRelaunchAuditStart() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                self.enteredRelaunch.wait()
+                continuation.resume()
+            }
+        }
+    }
+
+    func unblockRelaunchAudit() {
+        shouldBlockRelaunch.withLock { $0 = false }
+        releaseRelaunch.signal()
+    }
+
+    func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
+        delegate.reserveForConfirm(attempt)
+    }
+
+    @discardableResult
+    func completeConfirm(_ attempt: CareAuditAttempt, reservation: CareAuditReservationToken) -> Bool {
+        delegate.completeConfirm(attempt, reservation: reservation)
+    }
+
+    @discardableResult
+    func record(_ attempt: CareAuditAttempt) -> Bool {
+        if attempt.action == .hostUpdateRelaunch, shouldBlockRelaunch.withLock({ $0 }) {
+            enteredRelaunch.signal()
+            releaseRelaunch.wait()
+        }
+        return delegate.record(attempt)
+    }
+}
 
 @MainActor
 final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
@@ -248,6 +289,39 @@ struct HostRemoteUpdateTests {
         #expect(auditLog.snapshot().contains { $0.action == "host_update_relaunch" && $0.result == "view_only_denied" })
     }
 
+    @Test("Cancel during relaunch audit write prevents relaunch status and session close")
+    func cancelDuringRelaunchAuditWritePreventsRelaunchAndSessionClose() async throws {
+        let auditLog = BlockingRelaunchAuditLog()
+        let driver = ScriptedRemoteUpdateDriver()
+        let (controller, client) = try await makeConnectedUpdateController(driver: driver, auditLog: auditLog)
+        defer { Task { await client.close()
+            await controller.stopHosting()
+        } }
+
+        try await sendControl(.checkHostUpdate, on: client)
+        _ = try await receiveHostUpdateStatus(on: client)
+        let staged = try HostUpdateVersionInfo(version: "1.0.1", build: "10001000")
+        try driver.emitAvailable(HostUpdateAvailableInfo(available: staged, releaseNotesSummary: "Notes"))
+        _ = try await receiveHostUpdateStatus(on: client)
+
+        try await sendControl(.installHostUpdate(expectedVersion: "1.0.1", expectedBuild: "10001000"), on: client)
+        try await waitUntilMain { driver.installedTargets == [staged] }
+
+        let relaunchTask = Task { @MainActor in
+            await driver.completeExtractionAndRequestRelaunch(for: staged)
+        }
+        await auditLog.waitForRelaunchAuditStart()
+
+        try await sendControl(.cancelHostUpdate, on: client)
+        try await waitUntilMain { driver.cancelCalls == 1 }
+        auditLog.unblockRelaunchAudit()
+        await relaunchTask.value
+
+        #expect(driver.didInvokeFinalRelaunch == false)
+        #expect(controller.remoteUpdate.isRelaunchCommitted == false)
+        #expect(controller.activeSessionID != nil)
+    }
+
     @Test("Self-built, unconfigured, busy, and cancel states return typed statuses and audit entries")
     func selfBuiltUnconfiguredBusyAndCancelFlows() async throws {
         let auditLog = InMemoryCareAuditLog()
@@ -431,7 +505,7 @@ extension HostRemoteUpdateTests {
 
     private func makeConnectedUpdateController(
         driver: ScriptedRemoteUpdateDriver,
-        auditLog: InMemoryCareAuditLog,
+        auditLog: any CareAuditLogging,
         accessibilityChecker: StubAccessibilityChecker = StubAccessibilityChecker(trusted: true)
     ) async throws -> (HostSessionController, ClientQuicTransport) {
         let hostKey = NoisePrivateKey()

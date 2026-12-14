@@ -16,6 +16,7 @@ struct RemoteUpdateSessionPeer: Sendable {
 struct HostRemoteUpdateState {
     let driver: any HostRemoteUpdateDriving
     let authorityGate = HostUpdateAuthorityGate()
+    var attemptID: UUID?
     var activePeer: RemoteUpdateSessionPeer?
     var stagedCandidate: HostUpdateVersionInfo?
     var stagedAvailableInfo: HostUpdateAvailableInfo?
@@ -30,6 +31,7 @@ struct HostRemoteUpdateState {
     }
 
     mutating func resetFlowState() {
+        attemptID = nil
         activePeer = nil
         stagedCandidate = nil
         stagedAvailableInfo = nil

@@ -122,6 +122,7 @@ extension HostSessionController {
             await auditAndSendUpdateFailure(action: .hostUpdateCheck, reason: .busy, targetVersion: nil, peer: peer)
             return
         }
+        remoteUpdate.attemptID = UUID()
         remoteUpdate.activePeer = peer
         remoteUpdate.stagedCandidate = nil
         remoteUpdate.stagedAvailableInfo = nil
@@ -345,11 +346,13 @@ extension HostSessionController {
         if let pendingTask = remoteUpdate.eventSendTask {
             await pendingTask.value
         }
-        guard let peer = remoteUpdate.activePeer,
+        guard let attemptID = remoteUpdate.attemptID,
+              let peer = remoteUpdate.activePeer,
               !remoteUpdate.isRelaunchCommitted,
               remoteUpdate.hasInstallRequest,
               remoteUpdate.stagedCandidate == target,
-              await authorizeRelaunch(target: target, peer: peer) else {
+              await authorizeRelaunch(target: target, peer: peer),
+              isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target) else {
             return false
         }
         guard await recordHostUpdateAudit(
@@ -358,8 +361,18 @@ extension HostSessionController {
             targetVersion: target,
             peer: peer
         ) else {
-            await sendHostUpdateStatus(.failed(.installFailed), peer: peer)
-            remoteUpdate.resetFlowState()
+            if remoteUpdate.attemptID == attemptID, !remoteUpdate.isRelaunchCommitted {
+                await sendHostUpdateStatus(.failed(.installFailed), peer: peer)
+                remoteUpdate.resetFlowState()
+            }
+            return false
+        }
+        guard isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target),
+              await authorizeWithArbiter(for: peer) == .accepted,
+              isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target) else {
+            if !accessibilityChecker.isAccessibilityTrusted() {
+                _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
+            }
             return false
         }
         remoteUpdate.isRelaunchCommitted = true
@@ -373,6 +386,25 @@ extension HostSessionController {
             await retireSessionSurface(peer.sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
         return true
+    }
+
+    private func isSameLiveRelaunchAttempt(
+        attemptID: UUID,
+        peer: RemoteUpdateSessionPeer,
+        target: HostUpdateVersionInfo
+    ) -> Bool {
+        remoteUpdate.attemptID == attemptID
+            && !remoteUpdate.isRelaunchCommitted
+            && remoteUpdate.activePeer?.sessionID == peer.sessionID
+            && remoteUpdate.hasInstallRequest
+            && remoteUpdate.stagedCandidate == target
+            && isHosting
+            && activeSessionID == peer.sessionID
+            && activeSessionWelcomeSent
+            && !isViewOnly
+            && !isForcedViewOnly
+            && remoteUpdate.authorityGate.isArmed(for: peer.sessionID)
+            && accessibilityChecker.isAccessibilityTrusted()
     }
 
     private func authorizeRelaunch(target: HostUpdateVersionInfo, peer: RemoteUpdateSessionPeer) async -> Bool {
