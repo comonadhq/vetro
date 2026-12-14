@@ -18,7 +18,9 @@ const validAppcastXml = `<?xml version='1.0' encoding='utf-8'?>
     <description>Signed releases for Vetro for Mac on macOS 26.</description>
     <language>en</language>
     <item>
+      <!-- Sparkle feed comment -->
       <title>Version 1.0.0-rc.1</title>
+      <description><![CDATA[<p>Release notes</p>]]></description>
       <sparkle:version>10000501</sparkle:version>
       <sparkle:shortVersionString>1.0.0-rc.1</sparkle:shortVersionString>
       <sparkle:channel>beta</sparkle:channel>
@@ -104,6 +106,10 @@ test("appcast route rejects malformed, HTML, DOCTYPE, empty, and oversized bodie
     "   \n  ",
     "<html><body>Not Found</body></html>",
     "<rss version='2.0'><channel><title>Broken",
+    "<rss><channel><item></channel></rss>",
+    "<rss version='2.0'><channel><item></channel></rss>",
+    "<rss version='2.0'><channel><item url=\"unclosed></item></channel></rss>",
+    "<rss version='2.0'><channel></channel></rss><extra/>",
     "<!DOCTYPE rss SYSTEM 'http://example.com/evil.dtd'><rss version='2.0'><channel></channel></rss>",
     `<?xml version="1.0"?><rss version="2.0"><channel><title>${"a".repeat(MAX_APPCAST_BYTES)}</title></channel></rss>`,
   ];

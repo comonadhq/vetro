@@ -36,6 +36,203 @@ export function isAllowedUpstreamContentType(contentType: string | null): boolea
   return ALLOWED_UPSTREAM_MEDIA_TYPES.has(parseMediaType(contentType));
 }
 
+const XML_NAME_START = /[A-Za-z_:]/;
+const XML_NAME_CHAR = /[A-Za-z0-9._:-]/;
+
+function isXmlWhitespace(ch: string | undefined): boolean {
+  return ch === " " || ch === "\t" || ch === "\r" || ch === "\n";
+}
+
+function readXmlName(source: string, start: number): { readonly name: string; readonly next: number } | null {
+  const first = source[start];
+  if (!first || !XML_NAME_START.test(first)) {
+    return null;
+  }
+  let end = start + 1;
+  while (end < source.length && XML_NAME_CHAR.test(source[end] ?? "")) {
+    end += 1;
+  }
+  return { name: source.slice(start, end), next: end };
+}
+
+function validateAppcastXmlStructure(source: string): "ok" | "doctype_forbidden" | "invalid_rss" {
+  const stack: string[] = [];
+  let pos = 0;
+  let rootTag: string | null = null;
+  let rootClosed = false;
+  let hasChannel = false;
+  let seenPrologContent = false;
+
+  while (pos < source.length) {
+    if (stack.length === 0) {
+      while (pos < source.length && isXmlWhitespace(source[pos])) {
+        pos += 1;
+      }
+      if (pos >= source.length) {
+        break;
+      }
+      if (source[pos] !== "<") {
+        return "invalid_rss";
+      }
+    }
+
+    if (source[pos] !== "<") {
+      const nextTag = source.indexOf("<", pos);
+      const end = nextTag === -1 ? source.length : nextTag;
+      if (source.slice(pos, end).includes("]]>")) {
+        return "invalid_rss";
+      }
+      pos = end;
+      continue;
+    }
+
+    if (source.startsWith("<!--", pos)) {
+      const close = source.indexOf("-->", pos + 4);
+      if (close === -1 || source.slice(pos + 4, close).includes("--")) {
+        return "invalid_rss";
+      }
+      pos = close + 3;
+      seenPrologContent = true;
+      continue;
+    }
+
+    if (source.startsWith("<![CDATA[", pos)) {
+      if (stack.length === 0) {
+        return "invalid_rss";
+      }
+      const close = source.indexOf("]]>", pos + 9);
+      if (close === -1) {
+        return "invalid_rss";
+      }
+      pos = close + 3;
+      continue;
+    }
+
+    if (source.startsWith("<?", pos)) {
+      const close = source.indexOf("?>", pos + 2);
+      if (close === -1) {
+        return "invalid_rss";
+      }
+      const target = readXmlName(source, pos + 2);
+      if (!target || target.next > close) {
+        return "invalid_rss";
+      }
+      if (target.name.toLowerCase() === "xml" && (pos !== 0 || seenPrologContent)) {
+        return "invalid_rss";
+      }
+      pos = close + 2;
+      seenPrologContent = true;
+      continue;
+    }
+
+    if (source.startsWith("<!", pos)) {
+      if (/^<!(?:doctype|entity)\b/i.test(source.slice(pos))) {
+        return "doctype_forbidden";
+      }
+      return "invalid_rss";
+    }
+
+    if (source.startsWith("</", pos)) {
+      const closeName = readXmlName(source, pos + 2);
+      if (!closeName) {
+        return "invalid_rss";
+      }
+      let cursor = closeName.next;
+      while (cursor < source.length && isXmlWhitespace(source[cursor])) {
+        cursor += 1;
+      }
+      if (source[cursor] !== ">") {
+        return "invalid_rss";
+      }
+      const openName = stack.pop();
+      if (openName !== closeName.name) {
+        return "invalid_rss";
+      }
+      if (stack.length === 0) {
+        rootClosed = true;
+      }
+      pos = cursor + 1;
+      continue;
+    }
+
+    if (rootClosed) {
+      return "invalid_rss";
+    }
+    const openName = readXmlName(source, pos + 1);
+    if (!openName) {
+      return "invalid_rss";
+    }
+    let cursor = openName.next;
+    let selfClosing = false;
+    const seenAttrs = new Set<string>();
+    for (;;) {
+      let sawWhitespace = false;
+      while (cursor < source.length && isXmlWhitespace(source[cursor])) {
+        sawWhitespace = true;
+        cursor += 1;
+      }
+      if (source.startsWith("/>", cursor)) {
+        selfClosing = true;
+        cursor += 2;
+        break;
+      }
+      if (source[cursor] === ">") {
+        cursor += 1;
+        break;
+      }
+      if (!sawWhitespace || cursor >= source.length) {
+        return "invalid_rss";
+      }
+      const attr = readXmlName(source, cursor);
+      if (!attr || seenAttrs.has(attr.name)) {
+        return "invalid_rss";
+      }
+      seenAttrs.add(attr.name);
+      cursor = attr.next;
+      while (cursor < source.length && isXmlWhitespace(source[cursor])) {
+        cursor += 1;
+      }
+      if (source[cursor] !== "=") {
+        return "invalid_rss";
+      }
+      cursor += 1;
+      while (cursor < source.length && isXmlWhitespace(source[cursor])) {
+        cursor += 1;
+      }
+      const quote = source[cursor];
+      if (quote !== '"' && quote !== "'") {
+        return "invalid_rss";
+      }
+      cursor += 1;
+      const valueEnd = source.indexOf(quote, cursor);
+      if (valueEnd === -1 || source.slice(cursor, valueEnd).includes("<")) {
+        return "invalid_rss";
+      }
+      cursor = valueEnd + 1;
+    }
+
+    if (stack.length === 0) {
+      rootTag = openName.name;
+    } else if (stack.length === 1 && stack[0] === "rss" && openName.name === "channel") {
+      hasChannel = true;
+    }
+    if (selfClosing) {
+      if (stack.length === 0) {
+        rootClosed = true;
+      }
+    } else {
+      stack.push(openName.name);
+    }
+    seenPrologContent = true;
+    pos = cursor;
+  }
+
+  if (stack.length !== 0 || !rootClosed || rootTag !== "rss" || !hasChannel) {
+    return "invalid_rss";
+  }
+  return "ok";
+}
+
 export function parseAppcastXml(rawBody: string): AppcastParseResult {
   if (Buffer.byteLength(rawBody, "utf8") > MAX_APPCAST_BYTES) {
     return { ok: false, reason: "too_large" };
@@ -44,17 +241,9 @@ export function parseAppcastXml(rawBody: string): AppcastParseResult {
   if (normalized.length === 0) {
     return { ok: false, reason: "empty" };
   }
-  if (/<!(?:doctype|entity)\b/i.test(normalized)) {
-    return { ok: false, reason: "doctype_forbidden" };
-  }
-  const withoutDeclaration = normalized.replace(/^<\?xml\s+[^?]*\?>\s*/i, "");
-  if (!/^<rss\b[^>]*>/i.test(withoutDeclaration) || !/<\/rss>$/i.test(withoutDeclaration)) {
-    return { ok: false, reason: "invalid_rss" };
-  }
-  const openChannel = /<channel(?:\s[^>]*)?>/i.exec(withoutDeclaration);
-  const closeChannel = /<\/channel>/i.exec(withoutDeclaration);
-  if (!openChannel || !closeChannel || openChannel.index > closeChannel.index) {
-    return { ok: false, reason: "invalid_rss" };
+  const verdict = validateAppcastXmlStructure(normalized);
+  if (verdict !== "ok") {
+    return { ok: false, reason: verdict };
   }
   return { ok: true, xml: rawBody };
 }
