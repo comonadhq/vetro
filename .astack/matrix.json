@@ -106,6 +106,7 @@
     "Packages/VetroTailnet/go/relay/measure_perf_test.go",
     ".github/workflows/relay-perf.yml",
     "apps/website/src/lib/copy-contract.test.tsx",
+    "apps/website/src/lib/appcast.test.ts",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
     "apps/ClientAppleTests/DeckBarTests.swift",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
@@ -338,6 +339,13 @@
       "controls": [
         "host-homebrew-cask",
         "host-release-workflow"
+      ]
+    },
+    {
+      "criterion": "REL-HOST-5",
+      "controls": [
+        "host-appcast-branch-publish",
+        "site-appcast-route"
       ]
     },
     {

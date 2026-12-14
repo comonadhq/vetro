@@ -44,6 +44,27 @@ jobs:
             exit 1
           fi
 
+      - name: Check whether immutable GitHub Release already exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RELEASE_API_ERR="$RUNNER_TEMP/release-check.err"
+          if IS_IMMUTABLE=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq '.immutable // false' 2>"$RELEASE_API_ERR"); then
+            if [ "$IS_IMMUTABLE" = "true" ]; then
+              echo "RESUME_IMMUTABLE_RELEASE=true" >> "$GITHUB_ENV"
+              echo "Release ${TAG} already exists as an immutable release; resuming appcast and Homebrew tap publication from published assets."
+            else
+              echo "RESUME_IMMUTABLE_RELEASE=false" >> "$GITHUB_ENV"
+            fi
+          else
+            if ! grep -q "404" "$RELEASE_API_ERR"; then
+              cat "$RELEASE_API_ERR" >&2
+              echo "Failed to query existing release ${TAG} (non-404 error)" >&2
+              exit 1
+            fi
+            echo "RESUME_IMMUTABLE_RELEASE=false" >> "$GITHUB_ENV"
+          fi
+
       - name: Validate required release secrets upfront
         env:
           CERT_B64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
@@ -55,28 +76,37 @@ jobs:
           SPARKLE_PUB_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
-          for var in CERT_B64 CERT_PASS NOTARY_KEY_B64 NOTARY_KEY_ID NOTARY_ISSUER_ID SPARKLE_PRIV_KEY SPARKLE_PUB_KEY; do
-            eval "val=\${$var:-}"
-            if [ -z "$val" ]; then
-              echo "Missing required release secret: $var" >&2
-              exit 1
-            fi
-          done
+          if [ -z "${SPARKLE_PUB_KEY:-}" ]; then
+            echo "Missing required release secret: SPARKLE_PUB_KEY" >&2
+            exit 1
+          fi
+          if [ "${RESUME_IMMUTABLE_RELEASE:-false}" != "true" ]; then
+            for var in CERT_B64 CERT_PASS NOTARY_KEY_B64 NOTARY_KEY_ID NOTARY_ISSUER_ID SPARKLE_PRIV_KEY; do
+              eval "val=\${$var:-}"
+              if [ -z "$val" ]; then
+                echo "Missing required release secret: $var" >&2
+                exit 1
+              fi
+            done
+          fi
           if [ "$IS_PRERELEASE" = "false" ] && [ -z "${TAP_TOKEN:-}" ]; then
             echo "Stable releases require HOMEBREW_TAP_TOKEN to update comonadhq/homebrew-tap" >&2
             exit 1
           fi
 
       - name: Install Go
+        if: env.RESUME_IMMUTABLE_RELEASE != 'true'
         uses: actions/setup-go@v7
         with:
           go-version-file: Packages/VetroTailnet/go/go.mod
           cache: false
 
       - name: Build VetroTailnetGo.xcframework for VetroHost
+        if: env.RESUME_IMMUTABLE_RELEASE != 'true'
         run: ./scripts/build-tailnet-xcframework.sh
 
       - name: Install XcodeGen and generate project
+        if: env.RESUME_IMMUTABLE_RELEASE != 'true'
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
@@ -84,6 +114,7 @@ jobs:
           xcodegen generate --project apps
 
       - name: Import Developer ID certificate and notary key
+        if: env.RESUME_IMMUTABLE_RELEASE != 'true'
         env:
           CERT_B64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
           CERT_PASS: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
@@ -111,6 +142,7 @@ jobs:
           rm -f "$RUNNER_TEMP/AuthKey.p8"
 
       - name: Package, sign inside-out, and notarize VetroHost DMG and ZIP
+        if: env.RESUME_IMMUTABLE_RELEASE != 'true'
         env:
           SPARKLE_PUB_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
         run: |
@@ -122,6 +154,39 @@ jobs:
             --notary-profile vetro-notary \
             --keychain "$RUNNER_TEMP/vetro-signing.keychain-db" \
             --derived-data "$RUNNER_TEMP/vetro-derived-data"
+
+      - name: Download published immutable release assets for resume
+        if: env.RESUME_IMMUTABLE_RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p dist "$RUNNER_TEMP/published-release"
+          gh release download "$TAG" \
+            --pattern "VetroHost-${VERSION}.dmg" \
+            --pattern "VetroHost-${VERSION}.dmg.sha256" \
+            --pattern "VetroHost-${VERSION}.zip" \
+            --pattern "VetroHost-${VERSION}.zip.sha256" \
+            --pattern "appcast.xml" \
+            --dir "$RUNNER_TEMP/published-release" \
+            --clobber
+          for req in \
+            "VetroHost-${VERSION}.dmg" \
+            "VetroHost-${VERSION}.dmg.sha256" \
+            "VetroHost-${VERSION}.zip" \
+            "VetroHost-${VERSION}.zip.sha256" \
+            "appcast.xml"; do
+            if [ ! -s "$RUNNER_TEMP/published-release/$req" ]; then
+              echo "Published immutable release ${TAG} is missing required asset: ${req}" >&2
+              exit 1
+            fi
+          done
+          (cd "$RUNNER_TEMP/published-release" && shasum -a 256 -c "VetroHost-${VERSION}.dmg.sha256")
+          (cd "$RUNNER_TEMP/published-release" && shasum -a 256 -c "VetroHost-${VERSION}.zip.sha256")
+          cp "$RUNNER_TEMP/published-release/VetroHost-${VERSION}.dmg" "dist/VetroHost-${VERSION}.dmg"
+          cp "$RUNNER_TEMP/published-release/VetroHost-${VERSION}.dmg.sha256" "dist/VetroHost-${VERSION}.dmg.sha256"
+          cp "$RUNNER_TEMP/published-release/VetroHost-${VERSION}.zip" "dist/VetroHost-${VERSION}.zip"
+          cp "$RUNNER_TEMP/published-release/VetroHost-${VERSION}.zip.sha256" "dist/VetroHost-${VERSION}.zip.sha256"
+          cp "$RUNNER_TEMP/published-release/appcast.xml" "$RUNNER_TEMP/published-snapshot-appcast.xml"
 
       - name: Generate and verify multi-channel Sparkle appcast
         env:
@@ -136,27 +201,34 @@ jobs:
           }
           trap cleanup_key EXIT
 
-          API_ERR="$RUNNER_TEMP/appcast-api.err"
-          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/appcast" > "$RUNNER_TEMP/appcast-release.json" 2>"$API_ERR"; then
-            ASSET_ID=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print(next((str(a["id"]) for a in d.get("assets", []) if a.get("name") == "appcast.xml"), ""))' "$RUNNER_TEMP/appcast-release.json")
-            if [ -n "$ASSET_ID" ]; then
-              gh api -H "Accept: application/octet-stream" \
-                "repos/${GITHUB_REPOSITORY}/releases/assets/${ASSET_ID}" > "$RUNNER_TEMP/existing-appcast.xml"
-              EXISTING_APPCAST="$RUNNER_TEMP/existing-appcast.xml"
+          LS_ERR="$RUNNER_TEMP/appcast-branch.err"
+          LS_STATUS=0
+          git ls-remote --exit-code --heads origin refs/heads/sparkle-appcast >/dev/null 2>"$LS_ERR" || LS_STATUS=$?
+          if [ "$LS_STATUS" -eq 0 ]; then
+            git fetch --no-tags --depth=1 origin refs/heads/sparkle-appcast
+            git show FETCH_HEAD:appcast.xml > "$RUNNER_TEMP/existing-appcast.xml"
+            EXISTING_APPCAST="$RUNNER_TEMP/existing-appcast.xml"
+          elif [ "$LS_STATUS" -eq 2 ]; then
+            API_ERR="$RUNNER_TEMP/appcast-api.err"
+            if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/appcast" > "$RUNNER_TEMP/appcast-release.json" 2>"$API_ERR"; then
+              ASSET_ID=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print(next((str(a["id"]) for a in d.get("assets", []) if a.get("name") == "appcast.xml"), ""))' "$RUNNER_TEMP/appcast-release.json")
+              if [ -n "$ASSET_ID" ]; then
+                gh api -H "Accept: application/octet-stream" \
+                  "repos/${GITHUB_REPOSITORY}/releases/assets/${ASSET_ID}" > "$RUNNER_TEMP/existing-appcast.xml"
+                EXISTING_APPCAST="$RUNNER_TEMP/existing-appcast.xml"
+              fi
+            else
+              if ! grep -q "404" "$API_ERR"; then
+                cat "$API_ERR" >&2
+                echo "Failed to query legacy appcast release (non-404 error)" >&2
+                exit 1
+              fi
             fi
           else
-            if ! grep -q "404" "$API_ERR"; then
-              cat "$API_ERR" >&2
-              echo "Failed to query existing appcast release (non-404 error)" >&2
-              exit 1
-            fi
+            cat "$LS_ERR" >&2
+            echo "Failed to query refs/heads/sparkle-appcast on origin" >&2
+            exit 1
           fi
-
-          SIGN_UPDATE_BIN=$(find "$RUNNER_TEMP/vetro-derived-data" -path "*artifacts/sparkle/Sparkle/bin/sign_update" -type f | head -n 1)
-          test -x "$SIGN_UPDATE_BIN"
-
-          umask 077
-          printf '%s\n' "$SPARKLE_PRIV_KEY" > "$SPARKLE_KEY_FILE"
 
           set -- ./scripts/generate-host-appcast.sh \
             --archive "dist/VetroHost-${VERSION}.zip" \
@@ -165,10 +237,17 @@ jobs:
             --download-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/VetroHost-${VERSION}.zip" \
             --release-notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
             --channel "$CHANNEL" \
-            --ed-key-file "$SPARKLE_KEY_FILE" \
-            --sign-update-bin "$SIGN_UPDATE_BIN" \
             --public-key "$SPARKLE_PUB_KEY" \
             --output dist/appcast.xml
+          if [ "${RESUME_IMMUTABLE_RELEASE:-false}" = "true" ]; then
+            set -- "$@" --signed-snapshot-appcast "$RUNNER_TEMP/published-snapshot-appcast.xml"
+          else
+            SIGN_UPDATE_BIN=$(find "$RUNNER_TEMP/vetro-derived-data" -path "*artifacts/sparkle/Sparkle/bin/sign_update" -type f | head -n 1)
+            test -x "$SIGN_UPDATE_BIN"
+            umask 077
+            printf '%s\n' "$SPARKLE_PRIV_KEY" > "$SPARKLE_KEY_FILE"
+            set -- "$@" --ed-key-file "$SPARKLE_KEY_FILE" --sign-update-bin "$SIGN_UPDATE_BIN"
+          fi
           if [ -n "$EXISTING_APPCAST" ]; then
             set -- "$@" --existing-appcast "$EXISTING_APPCAST"
           fi
@@ -191,47 +270,51 @@ jobs:
             --output "dist/${CASK_FILE}"
 
       - name: Attest SLSA build provenance for DMG and ZIP
+        if: env.RESUME_IMMUTABLE_RELEASE != 'true'
         uses: actions/attest@v4
         with:
           subject-path: |
             dist/VetroHost-${{ env.VERSION }}.dmg
             dist/VetroHost-${{ env.VERSION }}.zip
 
-      - name: Publish GitHub Release and update shared appcast
+      - name: Publish GitHub Release and update sparkle-appcast branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ASSETS="dist/VetroHost-${VERSION}.dmg dist/VetroHost-${VERSION}.dmg.sha256 dist/VetroHost-${VERSION}.zip dist/VetroHost-${VERSION}.zip.sha256 dist/appcast.xml"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            # shellcheck disable=SC2086
-            gh release upload "$TAG" $ASSETS --clobber
-          else
-            if [ "$IS_PRERELEASE" = "true" ]; then
+          if [ "${RESUME_IMMUTABLE_RELEASE:-false}" != "true" ]; then
+            ASSETS="dist/VetroHost-${VERSION}.dmg dist/VetroHost-${VERSION}.dmg.sha256 dist/VetroHost-${VERSION}.zip dist/VetroHost-${VERSION}.zip.sha256 dist/appcast.xml"
+            RELEASE_API_ERR="$RUNNER_TEMP/release-view.err"
+            if IS_IMMUTABLE=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq '.immutable // false' 2>"$RELEASE_API_ERR"); then
+              if [ "$IS_IMMUTABLE" = "true" ]; then
+                echo "Release ${TAG} became immutable during this run; rerun the workflow to resume from published assets." >&2
+                exit 1
+              fi
               # shellcheck disable=SC2086
-              gh release create "$TAG" $ASSETS \
-                --title "Vetro for Mac $TAG" \
-                --generate-notes \
-                --prerelease
+              gh release upload "$TAG" $ASSETS --clobber
             else
-              # shellcheck disable=SC2086
-              gh release create "$TAG" $ASSETS \
-                --title "Vetro for Mac $TAG" \
-                --generate-notes
+              if ! grep -q "404" "$RELEASE_API_ERR"; then
+                cat "$RELEASE_API_ERR" >&2
+                echo "Failed to query existing release ${TAG} (non-404 error)" >&2
+                exit 1
+              fi
+              if [ "$IS_PRERELEASE" = "true" ]; then
+                # shellcheck disable=SC2086
+                gh release create "$TAG" $ASSETS \
+                  --title "Vetro for Mac $TAG" \
+                  --generate-notes \
+                  --prerelease
+              else
+                # shellcheck disable=SC2086
+                gh release create "$TAG" $ASSETS \
+                  --title "Vetro for Mac $TAG" \
+                  --generate-notes
+              fi
             fi
           fi
 
-          if gh release view appcast >/dev/null 2>&1; then
-            gh release upload appcast dist/appcast.xml --clobber
-            gh release edit appcast \
-              --title "Vetro for Mac Sparkle Appcast" \
-              --notes "Shared Sparkle 2 appcast feed for stable and beta Vetro for Mac releases."
-          else
-            gh release create appcast dist/appcast.xml \
-              --target "$GITHUB_SHA" \
-              --title "Vetro for Mac Sparkle Appcast" \
-              --notes "Shared Sparkle 2 appcast feed for stable and beta Vetro for Mac releases." \
-              --prerelease
-          fi
+          ./scripts/publish-host-appcast-branch.sh \
+            --appcast dist/appcast.xml \
+            --version "$TAG"
 
       - name: Update comonadhq/homebrew-tap Cask
         env:
@@ -244,6 +327,16 @@ jobs:
           TAP_DIR="$RUNNER_TEMP/homebrew-tap"
           git clone "https://x-access-token:${TAP_TOKEN}@github.com/comonadhq/homebrew-tap.git" "$TAP_DIR"
           mkdir -p "$TAP_DIR/Casks"
+          if [ -f "$TAP_DIR/Casks/${CASK_FILE}" ]; then
+            EXISTING_CASK_VERSION=$(awk -F'"' '/^[[:space:]]*version[[:space:]]+"[^"]+"/{print $2; exit}' "$TAP_DIR/Casks/${CASK_FILE}")
+            if [ -n "$EXISTING_CASK_VERSION" ]; then
+              EXISTING_CASK_BUILD=$(./scripts/parse-release-version.sh "v${EXISTING_CASK_VERSION}" | awk -F= '$1=="BUILD_NUMBER"{print $2}')
+              if [ "$EXISTING_CASK_BUILD" -gt "$BUILD_NUMBER" ]; then
+                echo "Homebrew tap Casks/${CASK_FILE} already publishes newer version ${EXISTING_CASK_VERSION} (build ${EXISTING_CASK_BUILD} > ${BUILD_NUMBER}); keeping newer cask."
+                exit 0
+              fi
+            fi
+          fi
           cp "dist/${CASK_FILE}" "$TAP_DIR/Casks/${CASK_FILE}"
           cd "$TAP_DIR"
           git config user.name "vetro-release-bot"

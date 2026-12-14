@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "change": "fix-186-sparkle-appcast",
+  "base": "baae4d45705e95ca10af6454cf43cba52c614dd2",
+  "scope": [
+    {
+      "path": ".github/workflows/release-host-dmg.yml",
+      "obligation": "REL-HOST-4"
+    },
+    {
+      "path": "Config/Base.xcconfig",
+      "obligation": "REL-HOST-1"
+    },
+    {
+      "path": "README.md",
+      "obligation": "REL-HOST-5"
+    },
+    {
+      "path": "apps/HostMacTests/HostReleaseLifecycleTests.swift",
+      "obligation": "REL-HOST-2"
+    },
+    {
+      "path": "apps/HostMacTests/VetroHostSmokeTests.swift",
+      "obligation": "REL-HOST-1"
+    },
+    {
+      "path": "apps/website/package.json",
+      "obligation": "REL-HOST-5"
+    },
+    {
+      "path": "apps/website/src/app/appcast.xml/route.ts",
+      "obligation": "REL-HOST-5"
+    },
+    {
+      "path": "apps/website/src/lib/appcast.ts",
+      "obligation": "REL-HOST-5"
+    },
+    {
+      "path": "apps/website/src/lib/appcast.test.ts",
+      "obligation": "REL-HOST-5"
+    },
+    {
+      "path": "apps/website/src/lib/copy-contract.test.tsx",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "apps/website/src/lib/privacy-policy.ts",
+      "obligation": "SITE-PRIVACY-POLICY-1"
+    },
+    {
+      "path": "apps/website/src/lib/site.ts",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "docs/adr/0006-host-sparkle-releases-and-homebrew-tap.md",
+      "obligation": "REL-HOST-5"
+    },
+    {
+      "path": "docs/reference/b19-s1-app-rename-contract.md",
+      "obligation": "RENAME-PKG-1"
+    },
+    {
+      "path": "docs/reference/host-dmg-release.md",
+      "obligation": "REL-HOST-5"
+    },
+    {
+      "path": "docs/reference/website-mac-build-contract.md",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "formal/HostReleaseSafety.tla",
+      "obligation": "REL-HOST-5"
+    },
+    {
+      "path": "formal/HostReleaseSafety.cfg",
+      "obligation": "REL-HOST-5"
+    },
+    {
+      "path": "scripts/generate-host-appcast.sh",
+      "obligation": "REL-HOST-3"
+    },
+    {
+      "path": "scripts/publish-host-appcast-branch.sh",
+      "obligation": "REL-HOST-5"
+    },
+    {
+      "path": "scripts/verify-host-dmg-packaging.sh",
+      "obligation": "REL-HOST-5"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "REL-HOST-5"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+      "symbol": "HostUpdatePolicy"
+    },
+    "terms": [
+      "Host",
+      "Entitlement Mode"
+    ],
+    "invariants": [
+      {
+        "name": "Sparkle starts only outside tests with an HTTPS SUFeedURL and a 32-byte Ed25519 SUPublicEDKey.",
+        "modelRef": "UpdaterStartsOnlyWhenConfigured"
+      },
+      {
+        "name": "Publishing signed appcast XML to refs/heads/sparkle-appcast preserves stable entries across beta releases.",
+        "modelRef": "StableAppcastPreservedAcrossBeta"
+      },
+      {
+        "name": "Release publication never mutates an immutable GitHub Release.",
+        "modelRef": "ImmutableReleaseNeverMutated"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0006-host-sparkle-releases-and-homebrew-tap.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "REL-HOST-1",
+        "REL-HOST-2",
+        "REL-HOST-3",
+        "REL-HOST-4",
+        "REL-HOST-5",
+        "SITE-OFFER-1",
+        "SITE-PRIVACY-POLICY-1",
+        "RENAME-PKG-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Preserves EdDSA-signed multi-channel Sparkle 2 appcast XML across orphan branch publication to refs/heads/sparkle-appcast and dynamic HTTPS delivery at vetro.comonad.co.uk/appcast.xml with zero mutation of immutable GitHub Releases."
+    },
+    "objects": [
+      {
+        "name": "FetchLike",
+        "link": {
+          "path": "apps/website/src/lib/appcast.ts",
+          "symbol": "FetchLike"
+        }
+      },
+      {
+        "name": "GET",
+        "link": {
+          "path": "apps/website/src/app/appcast.xml/route.ts",
+          "symbol": "GET"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "fetchAppcastResponse",
+        "from": "FetchLike",
+        "to": "GET",
+        "link": {
+          "path": "apps/website/src/lib/appcast.ts",
+          "symbol": "fetchAppcastResponse"
+        },
+        "effects": [
+          "network"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Equivalent signed appcast XML feeds produce identical validated application/xml responses from GET /appcast.xml and identical single-file trees on refs/heads/sparkle-appcast.",
+    "laws": [],
+    "typedWitness": "apps/website/src/lib/appcast.test.ts"
+  },
+  "abstraction": {
+    "hides": "Git plumbing for orphan branch commits on refs/heads/sparkle-appcast, upstream timeout and bounded UTF-8 XML validation in apps/website/src/lib/appcast.ts, and xcconfig URL escaping in Config/Base.xcconfig.",
+    "callersKnow": [
+      "VetroHost reads its HTTPS Sparkle 2 feed from https://vetro.comonad.co.uk/appcast.xml via VETRO_SPARKLE_FEED_URL while self-hosted builds clear it.",
+      "apps/website/src/app/appcast.xml/route.ts proxies validated XML from refs/heads/sparkle-appcast/appcast.xml with application/xml headers and fail-closed 502/503 responses.",
+      "scripts/publish-host-appcast-branch.sh validates signed RSS 2.0 XML and pushes non-force atomic commits to refs/heads/sparkle-appcast without colliding with refs/tags/appcast or mutating immutable GitHub Releases."
+    ],
+    "deletionTest": "Removing the /appcast.xml route or branch publisher script restores mutable asset uploads to the immutable appcast GitHub Release, causing Release VetroHost to fail with HTTP 422 and blocking Homebrew Cask updates.",
+    "alternatives": [
+      {
+        "name": "Disable GitHub Immutable Releases on comonadhq/vetro",
+        "rejectedBecause": "Disabling Immutable Releases weakens supply-chain tamper protection on every published v* DMG and ZIP release."
+      },
+      {
+        "name": "Reuse a branch named appcast",
+        "rejectedBecause": "A legacy git tag named refs/tags/appcast already exists in comonadhq/vetro and causes ref ambiguity."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+          "symbol": "parseUpdateConfiguration"
+        },
+        "modelAction": "ConfigureHostUpdater"
+      },
+      {
+        "concrete": {
+          "path": "scripts/publish-host-appcast-branch.sh",
+          "symbol": "COMMIT_SHA"
+        },
+        "modelAction": "PublishBetaRelease"
+      },
+      {
+        "concrete": {
+          "path": "apps/website/src/lib/appcast.ts",
+          "symbol": "fetchAppcastResponse"
+        },
+        "modelAction": "PublishStableRelease"
+      }
+    ],
+    "omitted": [
+      "Actual Git plumbing ref isolation, XML Ed25519 signature checks, HTTP timeout cancellation, and Xcode build settings are verified by scripts/verify-host-dmg-packaging.sh, apps/website/src/lib/appcast.test.ts, and VetroHostTests."
+    ]
+  },
+  "model": {
+    "module": "formal/HostReleaseSafety.tla",
+    "config": "formal/HostReleaseSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Finite Host release lifecycle with builds 0..3 across stable and beta channels, notarization, SLSA attestation, Sparkle startup guard, stable appcast preservation, and immutable release preservation."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "UpdaterStartsOnlyWhenConfigured",
+      "StableAppcastPreservedAcrossBeta",
+      "StableCaskNeverOverwrittenByBeta",
+      "AttestedAndStapledBeforePublish",
+      "ImmutableReleaseNeverMutated"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/HostReleaseSafety.tla",
+      "action": "PublishBetaRelease",
+      "original": "    /\\ immutableReleaseMutated' = immutableReleaseMutated",
+      "replacement": "    /\\ immutableReleaseMutated' = TRUE",
+      "defect": "Beta release mutates an immutable GitHub Release when publishing the Sparkle appcast.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ImmutableReleaseNeverMutated"
+      }
+    },
+    {
+      "file": "formal/HostReleaseSafety.tla",
+      "action": "PublishBetaRelease",
+      "original": "    /\\ appcastHasStable' = appcastHasStable",
+      "replacement": "    /\\ appcastHasStable' = FALSE",
+      "defect": "Beta appcast publish drops the existing stable release entry.",
+      "expect": {
+        "kind": "invariant",
+        "name": "StableAppcastPreservedAcrossBeta"
+      }
+    }
+  ],
+  "limits": [
+    "The finite TLA+ model checks release ordering, stable appcast preservation, and immutable release non-mutation; live Git branch creation, XML signature validation, and HTTP 502/503 proxying are verified by scripts/verify-host-dmg-packaging.sh and apps/website/src/lib/appcast.test.ts."
+  ]
+}

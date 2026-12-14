@@ -13,6 +13,7 @@ PUBLIC_KEY=""
 ED_KEY_FILE=""
 SIGN_UPDATE_BIN=""
 ED_SIGNATURE=""
+SIGNED_SNAPSHOT_APPCAST=""
 MIN_OS_VERSION="26.0"
 MAX_ITEMS_PER_CHANNEL="10"
 PUB_DATE=""
@@ -65,6 +66,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --ed-signature)
       ED_SIGNATURE="$2"
+      shift 2
+      ;;
+    --signed-snapshot-appcast)
+      SIGNED_SNAPSHOT_APPCAST="$2"
       shift 2
       ;;
     --min-os)
@@ -122,9 +127,88 @@ if [ -n "$RELEASE_NOTES_URL" ]; then
   esac
 fi
 
-if [ -n "$ED_KEY_FILE" ] && [ -n "$ED_SIGNATURE" ]; then
-  echo "Specify either --ed-key-file or --ed-signature, not both" >&2
+SIG_SOURCES=0
+if [ -n "$ED_KEY_FILE" ]; then SIG_SOURCES=$((SIG_SOURCES + 1)); fi
+if [ -n "$ED_SIGNATURE" ]; then SIG_SOURCES=$((SIG_SOURCES + 1)); fi
+if [ -n "$SIGNED_SNAPSHOT_APPCAST" ]; then SIG_SOURCES=$((SIG_SOURCES + 1)); fi
+if [ "$SIG_SOURCES" -gt 1 ]; then
+  echo "Specify only one of --ed-key-file, --ed-signature, or --signed-snapshot-appcast" >&2
   exit 1
+fi
+
+if [ -n "$SIGNED_SNAPSHOT_APPCAST" ]; then
+  if [ ! -f "$SIGNED_SNAPSHOT_APPCAST" ]; then
+    echo "Signed snapshot appcast not found: $SIGNED_SNAPSHOT_APPCAST" >&2
+    exit 1
+  fi
+  SNAPSHOT_META=$(python3 - "$SIGNED_SNAPSHOT_APPCAST" "$ARCHIVE" "$VERSION" "$BUILD_NUMBER" "$DOWNLOAD_URL" "$CHANNEL" <<'PY'
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+snapshot_path, archive_path, version, build_number, download_url, channel = sys.argv[1:]
+archive_size = str(os.path.getsize(archive_path))
+SPARKLE_NS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+
+def sp(tag: str) -> str:
+    return f"{{{SPARKLE_NS}}}{tag}"
+
+try:
+    root = ET.parse(snapshot_path).getroot()
+except ET.ParseError as err:
+    sys.stderr.write(f"Malformed signed snapshot appcast XML: {err}\n")
+    sys.exit(1)
+
+rss_channel = root.find("channel")
+if root.tag != "rss" or rss_channel is None:
+    sys.stderr.write("Malformed signed snapshot appcast XML: missing rss/channel\n")
+    sys.exit(1)
+
+matches = []
+for item in rss_channel.findall("item"):
+    enclosure = item.find("enclosure")
+    if enclosure is None:
+        continue
+    ver_el = item.find(sp("version"))
+    raw_ver = (ver_el.text.strip() if ver_el is not None and ver_el.text else (enclosure.attrib.get(sp("version")) or "").strip())
+    short_el = item.find(sp("shortVersionString"))
+    raw_short = (short_el.text.strip() if short_el is not None and short_el.text else (enclosure.attrib.get(sp("shortVersionString")) or "").strip())
+    chan_el = item.find(sp("channel"))
+    raw_chan = chan_el.text.strip() if chan_el is not None and chan_el.text and chan_el.text.strip() else "stable"
+    if raw_ver == build_number and raw_short == version and raw_chan == channel:
+        matches.append((item, enclosure))
+
+if len(matches) != 1:
+    sys.stderr.write(f"Expected exactly 1 item in snapshot for {version} ({build_number}, {channel}), found {len(matches)}\n")
+    sys.exit(1)
+
+item, enclosure = matches[0]
+if (enclosure.attrib.get("url") or "").strip() != download_url:
+    sys.stderr.write("Signed snapshot enclosure URL does not match --download-url\n")
+    sys.exit(1)
+if (enclosure.attrib.get("length") or "").strip() != archive_size:
+    sys.stderr.write("Signed snapshot enclosure length does not match --archive size\n")
+    sys.exit(1)
+
+sig = (enclosure.attrib.get(sp("edSignature")) or "").strip()
+if not sig or "\n" in sig or "\r" in sig:
+    sys.stderr.write("Signed snapshot item is missing valid sparkle:edSignature\n")
+    sys.exit(1)
+
+pub_el = item.find("pubDate")
+pub_date = (pub_el.text or "").strip() if pub_el is not None else ""
+if "\n" in pub_date or "\r" in pub_date:
+    sys.stderr.write("Signed snapshot item has multiline pubDate\n")
+    sys.exit(1)
+
+print(sig)
+print(pub_date)
+PY
+  )
+  ED_SIGNATURE=$(printf '%s\n' "$SNAPSHOT_META" | sed -n '1p')
+  if [ -z "$PUB_DATE" ]; then
+    PUB_DATE=$(printf '%s\n' "$SNAPSHOT_META" | sed -n '2p')
+  fi
 fi
 
 if [ -n "$ED_KEY_FILE" ]; then
