@@ -9,6 +9,7 @@ struct SparkleUpdateCandidate: Equatable, Sendable {
     let installationType: String
     let isInformationOnly: Bool
     let isMajorUpgrade: Bool
+    let isDeltaUpdate: Bool
     let edSignatureBase64: String?
     let fileURL: URL?
 
@@ -19,6 +20,7 @@ struct SparkleUpdateCandidate: Equatable, Sendable {
         installationType: String,
         isInformationOnly: Bool,
         isMajorUpgrade: Bool = false,
+        isDeltaUpdate: Bool = false,
         edSignatureBase64: String? = nil,
         fileURL: URL? = nil
     ) {
@@ -28,6 +30,7 @@ struct SparkleUpdateCandidate: Equatable, Sendable {
         self.installationType = installationType
         self.isInformationOnly = isInformationOnly
         self.isMajorUpgrade = isMajorUpgrade
+        self.isDeltaUpdate = isDeltaUpdate
         self.edSignatureBase64 = edSignatureBase64
         self.fileURL = fileURL
     }
@@ -42,6 +45,7 @@ struct SparkleUpdateCandidate: Equatable, Sendable {
             installationType: item.installationType,
             isInformationOnly: item.isInformationOnlyUpdate,
             isMajorUpgrade: item.isMajorUpgrade,
+            isDeltaUpdate: item.isDeltaUpdate,
             edSignatureBase64: edSignature,
             fileURL: item.fileURL
         )

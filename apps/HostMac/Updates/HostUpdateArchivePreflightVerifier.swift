@@ -240,3 +240,121 @@ private final class HTTPSOnlyRedirectDelegate: NSObject, URLSessionTaskDelegate,
         request.url?.scheme?.lowercased() == "https" ? request : nil
     }
 }
+
+extension SystemHostUpdateSignatureVerifier {
+    func existingPersistentDownloadTokenNames(bundleIdentifier: String) -> Set<String> {
+        guard let root = persistentDownloadsRootOverride ?? Self.sparkleCacheSubdirectoryURL(
+            bundleIdentifier: bundleIdentifier,
+            subdirectory: "PersistentDownloads"
+        ), let entries = try? FileManager.default.contentsOfDirectory(
+            at: root,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        return Set(entries.map(\.lastPathComponent))
+    }
+
+    func verifyAndPurgeUnverifiedPersistentDownloads(_ input: HostUpdateDownloadedArchiveCheckInput) -> Bool {
+        guard let root = persistentDownloadsRootOverride ?? Self.sparkleCacheSubdirectoryURL(
+            bundleIdentifier: input.bundleIdentifier,
+            subdirectory: "PersistentDownloads"
+        ) else {
+            return false
+        }
+        let candidates = Self.candidatePersistentDownloadEntries(
+            in: root,
+            preDownloadTokenNames: input.preDownloadTokenNames,
+            minimumModifiedAt: input.minimumModifiedAt
+        )
+        if input.forcePurge {
+            Self.purgeEntries(candidates)
+            return false
+        }
+        guard candidates.count == 1,
+              let tokenDir = candidates.first,
+              let archiveFile = Self.singleSparkleArchiveInTokenDirectory(tokenDir)
+        else {
+            Self.purgeEntries(candidates)
+            return false
+        }
+        let matchesDigest = (try? Data(contentsOf: archiveFile, options: .mappedIfSafe))
+            .map { Data(SHA256.hash(data: $0)) == input.expectedArchiveSHA256 } ?? false
+        let matchesEd = Self.verifyEd25519Archive(
+            archiveURL: archiveFile,
+            publicKeyBase64: input.expectedEdPublicKeyBase64,
+            signatureBase64: input.expectedEdSignatureBase64
+        )
+        guard matchesDigest, matchesEd else {
+            Self.purgeEntries(candidates)
+            return false
+        }
+        return true
+    }
+
+    private static func purgeEntries(_ entries: [URL]) {
+        for entry in entries {
+            try? FileManager.default.removeItem(at: entry)
+        }
+    }
+
+    private static func candidatePersistentDownloadEntries(
+        in root: URL,
+        preDownloadTokenNames: Set<String>?,
+        minimumModifiedAt: Date
+    ) -> [URL] {
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey]
+        guard let entries = try? FileManager.default.contentsOfDirectory(
+            at: root,
+            includingPropertiesForKeys: keys,
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        if let excluded = preDownloadTokenNames {
+            return entries.filter { !excluded.contains($0.lastPathComponent) }
+        }
+        let cutoff = minimumModifiedAt.addingTimeInterval(-2)
+        return entries.filter { entry in
+            guard let values = try? entry.resourceValues(forKeys: Set(keys)),
+                  let modifiedAt = values.contentModificationDate
+            else {
+                return false
+            }
+            return modifiedAt >= cutoff
+        }
+    }
+
+    private static func singleSparkleArchiveInTokenDirectory(_ tokenDir: URL) -> URL? {
+        let fileManager = FileManager.default
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
+        guard let tokenValues = try? tokenDir.resourceValues(forKeys: Set(keys)),
+              tokenValues.isDirectory == true,
+              tokenValues.isSymbolicLink != true,
+              let nameDirs = try? fileManager.contentsOfDirectory(
+                  at: tokenDir,
+                  includingPropertiesForKeys: keys,
+                  options: [.skipsHiddenFiles]
+              ),
+              nameDirs.count == 1,
+              let nameDir = nameDirs.first,
+              let nameValues = try? nameDir.resourceValues(forKeys: Set(keys)),
+              nameValues.isDirectory == true,
+              nameValues.isSymbolicLink != true,
+              let archives = try? fileManager.contentsOfDirectory(
+                  at: nameDir,
+                  includingPropertiesForKeys: keys,
+                  options: [.skipsHiddenFiles]
+              ),
+              archives.count == 1,
+              let archiveFile = archives.first,
+              let archiveValues = try? archiveFile.resourceValues(forKeys: Set(keys)),
+              archiveValues.isRegularFile == true,
+              archiveValues.isSymbolicLink != true
+        else {
+            return nil
+        }
+        return archiveFile
+    }
+}

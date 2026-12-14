@@ -37,6 +37,26 @@ struct HostUpdateDownloadedArchiveCheckInput: Equatable, Sendable {
     let expectedEdPublicKeyBase64: String
     let expectedEdSignatureBase64: String
     let minimumModifiedAt: Date
+    let preDownloadTokenNames: Set<String>?
+    let forcePurge: Bool
+
+    init(
+        bundleIdentifier: String,
+        expectedArchiveSHA256: Data,
+        expectedEdPublicKeyBase64: String,
+        expectedEdSignatureBase64: String,
+        minimumModifiedAt: Date,
+        preDownloadTokenNames: Set<String>? = nil,
+        forcePurge: Bool = false
+    ) {
+        self.bundleIdentifier = bundleIdentifier
+        self.expectedArchiveSHA256 = expectedArchiveSHA256
+        self.expectedEdPublicKeyBase64 = expectedEdPublicKeyBase64
+        self.expectedEdSignatureBase64 = expectedEdSignatureBase64
+        self.minimumModifiedAt = minimumModifiedAt
+        self.preDownloadTokenNames = preDownloadTokenNames
+        self.forcePurge = forcePurge
+    }
 }
 
 enum HostUpdateSignatureVerificationResult: Equatable, Sendable {
@@ -48,10 +68,15 @@ enum HostUpdateSignatureVerificationResult: Equatable, Sendable {
 
 protocol HostUpdateSignatureVerifying: Sendable {
     func verifyStagedUpdate(_ input: HostUpdateStagedVerificationInput) -> HostUpdateSignatureVerificationResult
+    func existingPersistentDownloadTokenNames(bundleIdentifier: String) -> Set<String>
     func verifyAndPurgeUnverifiedPersistentDownloads(_ input: HostUpdateDownloadedArchiveCheckInput) -> Bool
 }
 
 extension HostUpdateSignatureVerifying {
+    func existingPersistentDownloadTokenNames(bundleIdentifier _: String) -> Set<String> {
+        []
+    }
+
     func verifyAndPurgeUnverifiedPersistentDownloads(_: HostUpdateDownloadedArchiveCheckInput) -> Bool {
         true
     }
@@ -67,7 +92,7 @@ struct SystemHostUpdateSignatureVerifier: HostUpdateSignatureVerifying {
     ]
 
     private let installationRootOverride: URL?
-    private let persistentDownloadsRootOverride: URL?
+    let persistentDownloadsRootOverride: URL?
     private let codeSignatureChecker: CodeSignatureChecker
 
     init(
@@ -124,83 +149,6 @@ struct SystemHostUpdateSignatureVerifier: HostUpdateSignatureVerifying {
 }
 
 extension SystemHostUpdateSignatureVerifier {
-    func verifyAndPurgeUnverifiedPersistentDownloads(_ input: HostUpdateDownloadedArchiveCheckInput) -> Bool {
-        guard let root = persistentDownloadsRootOverride ?? Self.sparkleCacheSubdirectoryURL(
-            bundleIdentifier: input.bundleIdentifier,
-            subdirectory: "PersistentDownloads"
-        ) else {
-            return false
-        }
-        let candidates = Self.recentPersistentDownloadFiles(in: root, minimumModifiedAt: input.minimumModifiedAt)
-        var foundVerified = false
-        var unverifiedFiles: [URL] = []
-        for file in candidates {
-            let matchesDigest = (try? Data(contentsOf: file, options: .mappedIfSafe))
-                .map { Data(SHA256.hash(data: $0)) == input.expectedArchiveSHA256 } ?? false
-            let matchesEd = Self.verifyEd25519Archive(
-                archiveURL: file,
-                publicKeyBase64: input.expectedEdPublicKeyBase64,
-                signatureBase64: input.expectedEdSignatureBase64
-            )
-            if matchesDigest, matchesEd {
-                foundVerified = true
-            } else {
-                unverifiedFiles.append(file)
-            }
-        }
-        if !unverifiedFiles.isEmpty || !foundVerified {
-            for file in unverifiedFiles {
-                try? FileManager.default.removeItem(at: file)
-            }
-            return false
-        }
-        return true
-    }
-
-    private static func recentPersistentDownloadFiles(in root: URL, minimumModifiedAt: Date) -> [URL] {
-        let fileManager = FileManager.default
-        let cutoff = minimumModifiedAt.addingTimeInterval(-2)
-        let keys: [URLResourceKey] = [
-            .isDirectoryKey,
-            .isRegularFileKey,
-            .isSymbolicLinkKey,
-            .contentModificationDateKey
-        ]
-        guard let tokenDirs = try? fileManager.contentsOfDirectory(
-            at: root,
-            includingPropertiesForKeys: keys,
-            options: [.skipsHiddenFiles]
-        ) else {
-            return []
-        }
-        var results: [URL] = []
-        for tokenDir in tokenDirs {
-            guard let dirValues = try? tokenDir.resourceValues(forKeys: Set(keys)),
-                  dirValues.isDirectory == true,
-                  dirValues.isSymbolicLink != true,
-                  let modifiedAt = dirValues.contentModificationDate,
-                  modifiedAt >= cutoff,
-                  let files = try? fileManager.contentsOfDirectory(
-                      at: tokenDir,
-                      includingPropertiesForKeys: keys,
-                      options: [.skipsHiddenFiles]
-                  )
-            else {
-                continue
-            }
-            for file in files {
-                guard let fileValues = try? file.resourceValues(forKeys: Set(keys)),
-                      fileValues.isRegularFile == true,
-                      fileValues.isSymbolicLink != true
-                else {
-                    continue
-                }
-                results.append(file)
-            }
-        }
-        return results
-    }
-
     static func verifyEd25519Archive(
         archiveURL: URL,
         publicKeyBase64: String,
@@ -276,7 +224,7 @@ extension SystemHostUpdateSignatureVerifier {
         sparkleCacheSubdirectoryURL(bundleIdentifier: bundleIdentifier, subdirectory: "Installation")
     }
 
-    private static func sparkleCacheSubdirectoryURL(bundleIdentifier: String, subdirectory: String) -> URL? {
+    static func sparkleCacheSubdirectoryURL(bundleIdentifier: String, subdirectory: String) -> URL? {
         guard let cachesURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
             return nil
         }

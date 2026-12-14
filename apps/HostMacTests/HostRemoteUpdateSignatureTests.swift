@@ -43,7 +43,7 @@ struct HostRemoteUpdateSignatureTests {
         #expect(bothPass.verifyStagedUpdate(fixture.baseInput) == .rejectedEd25519)
     }
 
-    @Test("PersistentDownloads verifier keeps matching archives and purges tampered downloads before extraction")
+    @Test("PersistentDownloads verifier uses Sparkle token/name/archive layout and purges tampered downloads")
     func persistentDownloadsVerifierPurgesTamperedDownloadsBeforeExtraction() throws {
         let fixture = try makeStagedSignatureFixture()
         defer { try? FileManager.default.removeItem(at: fixture.tempRoot) }
@@ -53,7 +53,17 @@ struct HostRemoteUpdateSignatureTests {
             persistentDownloadsRootOverride: fixture.persistentRoot,
             codeSignatureChecker: { _, _, _ in true }
         )
-        let persistentArchive = fixture.persistentTokenDir.appendingPathComponent("VetroHost.zip")
+        let oldTokenDir = fixture.persistentRoot.appendingPathComponent("OLDTOKEN1", isDirectory: true)
+        let oldNameDir = oldTokenDir.appendingPathComponent("VetroHost 10001001", isDirectory: true)
+        try FileManager.default.createDirectory(at: oldNameDir, withIntermediateDirectories: true)
+        let oldArchive = oldNameDir.appendingPathComponent("VetroHost-1.0.1.zip")
+        try Data("stale-old-archive".utf8).write(to: oldArchive)
+        let preSnapshot = verifier.existingPersistentDownloadTokenNames(bundleIdentifier: "uk.co.comonad.vetro.host")
+        #expect(preSnapshot == ["OLDTOKEN1"])
+
+        let newNameDir = fixture.persistentTokenDir.appendingPathComponent("VetroHost 10001002", isDirectory: true)
+        try FileManager.default.createDirectory(at: newNameDir, withIntermediateDirectories: true)
+        let persistentArchive = newNameDir.appendingPathComponent("VetroHost-1.0.2.zip")
         try fixture.archiveBytes.write(to: persistentArchive)
 
         let dlInput = HostUpdateDownloadedArchiveCheckInput(
@@ -61,14 +71,71 @@ struct HostRemoteUpdateSignatureTests {
             expectedArchiveSHA256: fixture.archiveDigest,
             expectedEdPublicKeyBase64: fixture.validPubKey,
             expectedEdSignatureBase64: fixture.validSig,
-            minimumModifiedAt: Date().addingTimeInterval(-10)
+            minimumModifiedAt: Date().addingTimeInterval(-10),
+            preDownloadTokenNames: preSnapshot
         )
         #expect(verifier.verifyAndPurgeUnverifiedPersistentDownloads(dlInput) == true)
         #expect(FileManager.default.fileExists(atPath: persistentArchive.path))
+        #expect(FileManager.default.fileExists(atPath: oldArchive.path))
 
         try Data("tampered-download-bytes".utf8).write(to: persistentArchive)
         #expect(verifier.verifyAndPurgeUnverifiedPersistentDownloads(dlInput) == false)
         #expect(!FileManager.default.fileExists(atPath: persistentArchive.path))
+        #expect(!FileManager.default.fileExists(atPath: fixture.persistentTokenDir.path))
+        #expect(FileManager.default.fileExists(atPath: oldArchive.path))
+    }
+
+    @Test("PersistentDownloads verifier rejects shallow files, symlinks, and forcePurge downloads")
+    func persistentDownloadsVerifierRejectsMalformedLayoutsAndForcePurge() throws {
+        let fixture = try makeStagedSignatureFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.tempRoot) }
+
+        let verifier = SystemHostUpdateSignatureVerifier(
+            installationRootOverride: fixture.tempRoot,
+            persistentDownloadsRootOverride: fixture.persistentRoot,
+            codeSignatureChecker: { _, _, _ in true }
+        )
+        let preSnapshot = verifier.existingPersistentDownloadTokenNames(bundleIdentifier: "uk.co.comonad.vetro.host")
+        let dlInput = HostUpdateDownloadedArchiveCheckInput(
+            bundleIdentifier: "uk.co.comonad.vetro.host",
+            expectedArchiveSHA256: fixture.archiveDigest,
+            expectedEdPublicKeyBase64: fixture.validPubKey,
+            expectedEdSignatureBase64: fixture.validSig,
+            minimumModifiedAt: Date().addingTimeInterval(-10),
+            preDownloadTokenNames: preSnapshot
+        )
+
+        let shallowTokenDir = fixture.persistentRoot.appendingPathComponent("SHALLOW1", isDirectory: true)
+        try FileManager.default.createDirectory(at: shallowTokenDir, withIntermediateDirectories: true)
+        try fixture.archiveBytes.write(to: shallowTokenDir.appendingPathComponent("VetroHost-1.0.2.zip"))
+        #expect(verifier.verifyAndPurgeUnverifiedPersistentDownloads(dlInput) == false)
+        #expect(!FileManager.default.fileExists(atPath: shallowTokenDir.path))
+
+        let symlinkTokenDir = fixture.persistentRoot.appendingPathComponent("SYMLINK1", isDirectory: true)
+        let symlinkNameDir = symlinkTokenDir.appendingPathComponent("VetroHost 10001002", isDirectory: true)
+        try FileManager.default.createDirectory(at: symlinkNameDir, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: symlinkNameDir.appendingPathComponent("VetroHost-1.0.2.zip"),
+            withDestinationURL: fixture.archiveURL
+        )
+        #expect(verifier.verifyAndPurgeUnverifiedPersistentDownloads(dlInput) == false)
+        #expect(!FileManager.default.fileExists(atPath: symlinkTokenDir.path))
+
+        let purgeTokenDir = fixture.persistentRoot.appendingPathComponent("PURGE1", isDirectory: true)
+        let purgeNameDir = purgeTokenDir.appendingPathComponent("VetroHost 10001002", isDirectory: true)
+        try FileManager.default.createDirectory(at: purgeNameDir, withIntermediateDirectories: true)
+        try fixture.archiveBytes.write(to: purgeNameDir.appendingPathComponent("VetroHost-1.0.2.zip"))
+        let forcePurgeInput = HostUpdateDownloadedArchiveCheckInput(
+            bundleIdentifier: "uk.co.comonad.vetro.host",
+            expectedArchiveSHA256: fixture.archiveDigest,
+            expectedEdPublicKeyBase64: fixture.validPubKey,
+            expectedEdSignatureBase64: fixture.validSig,
+            minimumModifiedAt: Date().addingTimeInterval(-10),
+            preDownloadTokenNames: preSnapshot,
+            forcePurge: true
+        )
+        #expect(verifier.verifyAndPurgeUnverifiedPersistentDownloads(forcePurgeInput) == false)
+        #expect(!FileManager.default.fileExists(atPath: purgeTokenDir.path))
     }
 
     @Test("Preflight verifier extracts real zip and requires both Ed25519 and Developer ID checks")
@@ -141,7 +208,7 @@ struct HostRemoteUpdateSignatureTests {
         let persistentTokenDir = persistentRoot.appendingPathComponent("TOKEN1", isDirectory: true)
         let appContents = stageDir.appendingPathComponent("EXTR0001/VetroHost.app/Contents", isDirectory: true)
         try FileManager.default.createDirectory(at: appContents, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: persistentTokenDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: persistentRoot, withIntermediateDirectories: true)
 
         let infoPlist: [String: Any] = [
             "CFBundleIdentifier": "uk.co.comonad.vetro.host",

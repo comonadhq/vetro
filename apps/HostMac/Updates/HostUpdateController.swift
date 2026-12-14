@@ -74,6 +74,9 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     var allowSparkleRelaunch = false
     var needsCancelStagedInstaller = false
     var installStartedAt: Date?
+    var downloadStartedAt: Date?
+    var preDownloadPersistentTokens: Set<String>?
+    var didVerifySparkleDownload = false
     var expectedEdSignatureBase64: String?
     var expectedArchiveSHA256: Data?
     var deferredHandoffFailureReason: HostUpdateFailureReason?

@@ -196,6 +196,9 @@ struct HostRemoteUpdateSparkleTests {
         #expect(fakeUpdater.checkForUpdatesCalls == 0)
         #expect(fakeUpdater.automaticallyDownloadsUpdates == true)
 
+        controller.handleWillDownloadUpdate()
+        #expect(controller.handleDownloadedUpdate(isDeltaUpdate: false) == true)
+
         let invokedImmediateInstall = Mutex(false)
         let autoDownloadAtInstallInvoke = Mutex<Bool?>(nil)
         let stalled = controller.handleSilentInstallReadyForQuit(candidate: target) {
@@ -324,6 +327,8 @@ extension HostRemoteUpdateSparkleTests {
             controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
             #expect(controller.startRemoteInstall(expected: target) == nil)
             try await waitUntilMain { fakeUpdater.checkForUpdatesInBackgroundCalls == 1 }
+            controller.handleWillDownloadUpdate()
+            #expect(controller.handleDownloadedUpdate(isDeltaUpdate: false) == true)
             let stalled = controller.handleSilentInstallReadyForQuit(candidate: target) {}
             #expect(stalled == false)
             #expect(fakeUpdater.automaticallyDownloadsUpdates == false)
@@ -408,6 +413,31 @@ extension HostRemoteUpdateSparkleTests {
         #expect(controller.userDriver?.mode == .local)
         try await waitUntilMain { reportedFailure.withLock { $0 } == .installFailed }
     }
+
+    @Test("Tampered Sparkle download is purged before extraction and blocks staging")
+    func tamperedSparkleDownloadPurgesTokenDirAndBlocksStaging() async throws {
+        let fakeUpdater = FakeSparkleUpdater()
+        let controller = makeController(defaults: nil, persistentDownloadValid: false, updater: fakeUpdater)
+        controller.onBeforeRelaunch = { _ in true }
+        let reportedFailure = Mutex<HostUpdateFailureReason?>(nil)
+        controller.onRelaunchHandoffFailed = { reason in reportedFailure.withLock { $0 = reason } }
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        let candidate = makeCandidate(edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString())
+        #expect(controller.startRemoteCheck() == nil)
+        controller.handleProbedUpdateFound(candidate: candidate)
+        controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+        #expect(controller.startRemoteInstall(expected: target) == nil)
+        try await waitUntilMain { fakeUpdater.checkForUpdatesInBackgroundCalls == 1 }
+        controller.handleWillDownloadUpdate()
+        #expect(controller.handleDownloadedUpdate(isDeltaUpdate: false) == false)
+        #expect(controller.allowSparkleRelaunch == false)
+        #expect(controller.deferredHandoffFailureReason == .signatureInvalid)
+        #expect(controller.handleSilentInstallReadyForQuit(candidate: target) {} == false)
+        controller.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: nil)
+        #expect(fakeUpdater.checkForUpdatesCalls == 1)
+        controller.handleUpdateCycleFinished(updateCheck: .updates, error: nil)
+        try await waitUntilMain { reportedFailure.withLock { $0 } == .signatureInvalid }
+    }
 }
 
 private extension HostRemoteUpdateSparkleTests {
@@ -415,6 +445,7 @@ private extension HostRemoteUpdateSparkleTests {
         defaults: UserDefaults?,
         needsAdmin: Bool = false,
         signatureResult: HostUpdateSignatureVerificationResult = .verified,
+        persistentDownloadValid: Bool = true,
         preflightOutcome: HostUpdatePreflightOutcome = .verified(archiveSHA256: Data(repeating: 0x11, count: 32)),
         holdPreflight: (@Sendable () async -> Void)? = nil,
         updater: FakeSparkleUpdater
@@ -429,7 +460,10 @@ private extension HostRemoteUpdateSparkleTests {
             entitlementMode: .storeKitManaged,
             userDefaults: defaults,
             authChecker: StubSparkleAuthChecker(needsAdmin: needsAdmin),
-            signatureVerifier: StubSparkleSignatureVerifier(result: signatureResult),
+            signatureVerifier: StubSparkleSignatureVerifier(
+                result: signatureResult,
+                persistentDownloadValid: persistentDownloadValid
+            ),
             preflightVerifier: StubPreflightVerifier(outcome: preflightOutcome, holdGate: holdPreflight),
             updaterOverride: updater
         )
