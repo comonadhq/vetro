@@ -358,6 +358,49 @@ extension WorkspaceStore {
         let droppedHostRecord = droppedHostKey.flatMap { key in
             pairedHosts.first { $0.publicKeyHex == key }
         }
+        let existing = activeTransport
+        activeTransport = nil
+        resetDroppedSessionRuntimeState(
+            token: token,
+            reason: reason,
+            relaunchInProgress: relaunchInProgress,
+            preserveVirtualDisplay: preserveVirtualDisplayForFailover ?? effectiveAllowAutoFailover
+        )
+        let postDropContext = DroppedSessionReconnectContext(
+            reason: reason,
+            wasConnected: wasConnected,
+            relaunchInProgress: relaunchInProgress,
+            relaunchTarget: relaunchTarget,
+            effectiveAllowAutoFailover: effectiveAllowAutoFailover,
+            droppedHostRecord: droppedHostRecord,
+            expectedGeneration: failoverGeneration,
+            postTearDownToken: activeSessionToken,
+            shouldStartHostUpdateReconnect: relaunchInProgress
+                && effectiveAllowAutoFailover
+                && wasConnected
+                && droppedHostRecord != nil
+                && isSceneActive
+                && !faceIDLockController.shouldBlockVideoFrames
+        )
+        if postDropContext.shouldStartHostUpdateReconnect {
+            pendingHostUpdateReconnect = PendingHostUpdateReconnect(targetVersion: relaunchTarget)
+        }
+        resetClientProductivitySynchronouslyForSessionEnd()
+        let teardownTask = enqueueSerializedTransportTeardown(
+            transport: existing,
+            hostPublicKeyHex: droppedHostKey,
+            expectedSessionToken: postDropContext.postTearDownToken
+        )
+        await teardownTask.value
+        schedulePostDropReconnectIfNeeded(postDropContext)
+    }
+
+    private func resetDroppedSessionRuntimeState(
+        token: UUID,
+        reason: LocalizedStringResource,
+        relaunchInProgress: Bool,
+        preserveVirtualDisplay: Bool
+    ) {
         resetLocalInputStateForSessionEnd()
         activeSessionToken = UUID()
         if activeConnectToken == token {
@@ -371,45 +414,27 @@ extension WorkspaceStore {
         sendQueueTail = nil
         resetDispatchedInputTracking()
         receiveLoopTask = nil
-        let existing = activeTransport
-        activeTransport = nil
         sessionStateMachine.close(reason: String(localized: reason))
-        resetDisplayFocusStateForSessionEnd(
-            preserveVirtualDisplayForFailover: preserveVirtualDisplayForFailover ?? effectiveAllowAutoFailover
-        )
+        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: preserveVirtualDisplay)
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
         clearConnectedSessionMetadata()
         lastErrorMessage = relaunchInProgress ? nil : reason
-        let expectedGeneration = failoverGeneration
-        let postTearDownToken = activeSessionToken
-        let shouldStartHostUpdateReconnect = relaunchInProgress
-            && effectiveAllowAutoFailover
-            && wasConnected
-            && droppedHostRecord != nil
-            && isSceneActive
-            && !faceIDLockController.shouldBlockVideoFrames
-        if shouldStartHostUpdateReconnect {
-            pendingHostUpdateReconnect = PendingHostUpdateReconnect(targetVersion: relaunchTarget)
-        }
-        resetClientProductivitySynchronouslyForSessionEnd()
-        let teardownTask = enqueueSerializedTransportTeardown(
-            transport: existing,
-            hostPublicKeyHex: droppedHostKey,
-            expectedSessionToken: postTearDownToken
-        )
-        await teardownTask.value
-        let stillValid = failoverGeneration == expectedGeneration && activeSessionToken == postTearDownToken
+    }
+
+    private func schedulePostDropReconnectIfNeeded(_ context: DroppedSessionReconnectContext) {
+        let stillValid = failoverGeneration == context.expectedGeneration
+            && activeSessionToken == context.postTearDownToken
         if stillValid, activeConnectToken == nil, !connectionState.isConnected,
-           effectiveAllowAutoFailover, wasConnected, let droppedHostRecord {
-            if relaunchInProgress {
-                if shouldStartHostUpdateReconnect, pendingHostUpdateReconnect != nil, isSceneActive {
-                    beginPostHostUpdateReconnect(for: droppedHostRecord, targetVersion: relaunchTarget)
+           context.effectiveAllowAutoFailover, context.wasConnected, let record = context.droppedHostRecord {
+            if context.relaunchInProgress {
+                if context.shouldStartHostUpdateReconnect, pendingHostUpdateReconnect != nil, isSceneActive {
+                    beginPostHostUpdateReconnect(for: record, targetVersion: context.relaunchTarget)
                 }
             } else {
-                beginAutomaticFailover(for: droppedHostRecord, reason: reason)
+                beginAutomaticFailover(for: record, reason: context.reason)
             }
-        } else if shouldStartHostUpdateReconnect, failoverGeneration == expectedGeneration {
+        } else if context.shouldStartHostUpdateReconnect, failoverGeneration == context.expectedGeneration {
             pendingHostUpdateReconnect = nil
         }
     }
@@ -436,4 +461,16 @@ extension WorkspaceStore {
         _ = try nextMachine.handleIncomingFrame(WireFrame(channel: .control, payload: payload))
         return nextMachine
     }
+}
+
+private struct DroppedSessionReconnectContext {
+    let reason: LocalizedStringResource
+    let wasConnected: Bool
+    let relaunchInProgress: Bool
+    let relaunchTarget: HostUpdateVersionInfo?
+    let effectiveAllowAutoFailover: Bool
+    let droppedHostRecord: PairedHostRecord?
+    let expectedGeneration: UInt64
+    let postTearDownToken: UUID
+    let shouldStartHostUpdateReconnect: Bool
 }

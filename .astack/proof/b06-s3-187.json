@@ -127,17 +127,24 @@
     },
     "objects": [
       {
-        "name": "SparkleUpdateCandidate",
+        "name": "SparkleHostUpdateController",
         "link": {
-          "path": "apps/HostMac/Updates/SparkleHeadlessUserDriver.swift",
-          "symbol": "SparkleUpdateCandidate"
+          "path": "apps/HostMac/Updates/HostUpdateController.swift",
+          "symbol": "SparkleHostUpdateController"
         }
       },
       {
-        "name": "DualModeSparkleUserDriver",
+        "name": "SystemHostUpdateSignatureVerifier",
         "link": {
-          "path": "apps/HostMac/Updates/SparkleHeadlessUserDriver.swift",
-          "symbol": "DualModeSparkleUserDriver"
+          "path": "apps/HostMac/Updates/HostUpdateSignatureVerifier.swift",
+          "symbol": "SystemHostUpdateSignatureVerifier"
+        }
+      },
+      {
+        "name": "HostUpdateRelaunchResumeStore",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdateRelaunchResumeStore.swift",
+          "symbol": "HostUpdateRelaunchResumeStore"
         }
       },
       {
@@ -150,12 +157,12 @@
     ],
     "arrows": [
       {
-        "name": "approveRemoteInstall",
-        "from": "DualModeSparkleUserDriver",
+        "name": "startRemoteInstall",
+        "from": "SparkleHostUpdateController",
         "to": "HostUpdateFailureReason",
         "link": {
-          "path": "apps/HostMac/Updates/SparkleHeadlessUserDriver.swift",
-          "symbol": "approveRemoteInstall"
+          "path": "apps/HostMac/Updates/HostUpdateController.swift",
+          "symbol": "startRemoteInstall"
         },
         "effects": [
           "fs-read"
@@ -195,8 +202,8 @@
       },
       {
         "concrete": {
-          "path": "apps/HostMac/Updates/SparkleHeadlessUserDriver.swift",
-          "symbol": "DualModeSparkleUserDriver"
+          "path": "apps/HostMac/Updates/HostUpdateController+Remote.swift",
+          "symbol": "handleSilentInstallReadyForQuit"
         },
         "modelAction": "CommitRelaunch"
       },

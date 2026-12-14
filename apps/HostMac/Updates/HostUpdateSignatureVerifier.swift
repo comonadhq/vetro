@@ -24,7 +24,8 @@ protocol HostUpdateSignatureVerifying: Sendable {
 }
 
 struct SystemHostUpdateSignatureVerifier: HostUpdateSignatureVerifying {
-    typealias CodeSignatureChecker = @Sendable (_ stagedBundleURL: URL, _ hostBundleURL: URL, _ bundleID: String) -> Bool
+    typealias CodeSignatureChecker = @Sendable (_ stagedBundleURL: URL, _ hostBundleURL: URL, _ bundleID: String)
+        -> Bool
 
     private static let sparkleBundleIdentifier = "org.sparkle-project.Sparkle"
     private static let problematicBundleExtensions = [
@@ -56,10 +57,7 @@ struct SystemHostUpdateSignatureVerifier: HostUpdateSignatureVerifying {
     func verifyStagedUpdate(_ input: HostUpdateStagedVerificationInput) -> HostUpdateSignatureVerificationResult {
         guard let root = installationRootOverride ?? Self.sparkleInstallationRootURL(
             bundleIdentifier: input.hostBundleIdentifier
-        ) else {
-            return .missingStagedArtifact
-        }
-        guard let staged = Self.findStagedArtifacts(
+        ), let staged = Self.findStagedArtifacts(
             in: root,
             bundleIdentifier: input.hostBundleIdentifier,
             expectedVersion: input.expectedVersion,
@@ -113,11 +111,8 @@ struct SystemHostUpdateSignatureVerifier: HostUpdateSignatureVerifying {
         }
         var hostRequirementRef: SecRequirement?
         guard SecCodeCopyDesignatedRequirement(hostCode, [], &hostRequirementRef) == errSecSuccess,
-              let hostRequirement = hostRequirementRef
-        else {
-            return false
-        }
-        guard let hostTeamID = teamIdentifier(for: hostCode),
+              let hostRequirement = hostRequirementRef,
+              let hostTeamID = teamIdentifier(for: hostCode),
               !hostTeamID.isEmpty,
               isSafeRequirementLiteral(hostTeamID),
               isSafeRequirementLiteral(bundleIdentifier)
@@ -126,11 +121,8 @@ struct SystemHostUpdateSignatureVerifier: HostUpdateSignatureVerifying {
         }
         var stagedCodeRef: SecStaticCode?
         guard SecStaticCodeCreateWithPath(stagedBundleURL as CFURL, [], &stagedCodeRef) == errSecSuccess,
-              let stagedCode = stagedCodeRef
-        else {
-            return false
-        }
-        guard !isAdHocSigned(stagedCode) else {
+              let stagedCode = stagedCodeRef,
+              !isAdHocSigned(stagedCode) else {
             return false
         }
         let checkFlags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures)
@@ -143,8 +135,9 @@ struct SystemHostUpdateSignatureVerifier: HostUpdateSignatureVerifying {
                 + "and certificate leaf[field.1.2.840.113635.100.6.1.13] "
                 + "and certificate leaf[subject.OU] = \"\(hostTeamID)\""
         var devIDRequirementRef: SecRequirement?
-        guard SecRequirementCreateWithString(devIDRequirementString as CFString, [], &devIDRequirementRef) == errSecSuccess,
-              let devIDRequirement = devIDRequirementRef
+        guard SecRequirementCreateWithString(devIDRequirementString as CFString, [], &devIDRequirementRef) ==
+            errSecSuccess,
+            let devIDRequirement = devIDRequirementRef
         else {
             return false
         }

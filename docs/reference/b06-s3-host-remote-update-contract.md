@@ -21,11 +21,13 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 - Local Settings update checks continue to use `SPUStandardUserDriver` in local mode.
 - `HostSessionController+HostUpdate.swift` gates check, install, and cancel behind an active Session, arbiter synchronization, live macOS Accessibility trust, and non-view-only policy.
 - `installHostUpdate` matches the exact staged `(version, build)` pair and accepts zero URLs from the Client.
-- Sparkle keeps full Ed25519 and Developer ID verification on every remote update.
-- `DualModeSparkleUserDriver` preflights administrator authorization and reports `.requiresAdminAuth` without popping desktop dialogs.
+- `SparkleHostUpdateController` probes with `checkForUpdateInformation()` and installs with silent `checkForUpdatesInBackground()` to prevent desktop windows and prompts.
+- `SystemHostUpdateSignatureVerifier` requires both Ed25519 archive verification and Apple Developer ID code signing before relaunch.
+- `SystemHostUpdateAuthChecker` preflights bundle ownership and group writability and maps authorization denial to `.requiresAdminAuth`.
 - `HostUpdatePolicy` reports `.selfBuilt` or `.unconfigured` when Sparkle updates are inactive.
 - `HostAuditLog` records every check, install request, relaunch, cancel, and typed denial with zero secret bytes.
-- Before relaunch, the Host writes a durable audit entry, sends `.relaunching`, and closes the Session with `.hostUpdating`.
+- Before relaunch, the Host writes a durable audit entry, persists a bounded hosting-resume marker, blocks new Sessions, sends `.relaunching`, closes with `.hostUpdating`, and stops hosting.
+- After relaunch, `HostApplicationDelegate` restores the active hosting configuration once so paired Clients reconnect automatically and confirm the installed version.
 
 ## Client UI, auto-reconnect, and localization
 
