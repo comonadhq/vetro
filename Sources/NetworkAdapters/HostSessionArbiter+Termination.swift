@@ -9,6 +9,15 @@ public enum ActiveSessionSleepOutcome: Equatable, Sendable {
     case sleepAccepted
 }
 
+public enum ActiveSessionHostUpdateOutcome: Equatable, Sendable {
+    case sessionUnavailable
+    case featureNotNegotiated
+    case inputDisabled
+    case hostDisarmed
+    case rejected
+    case accepted
+}
+
 struct ListenerEpochState {
     var current: UInt64
     var evicted: UInt64
@@ -181,6 +190,29 @@ extension HostSessionArbiter {
         return accepted ? .sleepAccepted : .sleepRejected
     }
 
+    public func tryAuthorizeHostUpdateForActiveSession(
+        sessionID: UUID,
+        performIfAuthorized: @Sendable () -> Bool?
+    ) async -> ActiveSessionHostUpdateOutcome {
+        await awaitDisplacementResolution(for: sessionID)
+        guard let active = activeConnection,
+              active.id == sessionID,
+              active.stateMachine.hasExchangedHello
+        else {
+            return .sessionUnavailable
+        }
+        guard active.stateMachine.negotiatedFeatures?.contains(.hostRemoteUpdate) == true else {
+            return .featureNotNegotiated
+        }
+        guard case .active(_, inputEnabled: true, _) = active.stateMachine.phase else {
+            return .inputDisabled
+        }
+        guard let accepted = performIfAuthorized() else {
+            return .hostDisarmed
+        }
+        return accepted ? .accepted : .rejected
+    }
+
     func displacementWaiterCount(for sessionID: UUID) -> Int {
         displacementWaiters[sessionID]?.count ?? 0
     }
@@ -334,7 +366,8 @@ extension HostSessionArbiter {
              .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             false
         }
     }

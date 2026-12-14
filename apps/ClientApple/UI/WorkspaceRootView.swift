@@ -84,6 +84,7 @@ struct WorkspaceRootView: View {
                 || store.activeGestureSheet != nil
                 || store.isToolbarEditorPresented
                 || store.isResourceSheetPresented
+                || store.isHostUpdateSheetPresented
                 || store.isSleepConfirmationPresented
                 || store.activeCareSheet != nil
                 || connectionCheckHost != nil
@@ -211,6 +212,20 @@ struct WorkspaceRootView: View {
         ) {
             ResourceSheetView(store: store, hostName: connectedHostDisplayName) {
                 Task { await store.closeResourceSheet() }
+            }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { !isPrivacyLocked && store.isHostUpdateSheetPresented },
+                set: { presented in
+                    if !presented {
+                        store.closeHostUpdateSheet()
+                    }
+                }
+            )
+        ) {
+            HostUpdateSheetView(store: store, hostName: connectedHostDisplayName) {
+                store.closeHostUpdateSheet()
             }
         }
         .sheet(item: careSheetBinding) { sheet in
@@ -416,6 +431,7 @@ private extension WorkspaceRootView {
         store.dismissGestureSheet(markFirstRunDismissed: false)
         store.dismissToolbarEditor()
         Task { await store.closeResourceSheet() }
+        store.closeHostUpdateSheet()
         Task { await store.closeCareSheet() }
         store.dismissSleepConfirmation()
         store.upgradePromptReason = nil

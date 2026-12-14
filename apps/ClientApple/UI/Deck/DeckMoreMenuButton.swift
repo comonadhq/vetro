@@ -29,7 +29,8 @@ struct DeckMoreMenuSnapshot: Equatable, Sendable {
                 hasFileImporter: hasFileImporter,
                 fileTransferMode: fileTransferMode,
                 canControlHostPower: mode == .fullScreen ? store.canControlHostPower : false,
-                canControlHostCare: mode == .fullScreen ? store.canControlHostCare : false
+                canControlHostCare: mode == .fullScreen ? store.canControlHostCare : false,
+                supportsHostRemoteUpdate: mode == .fullScreen ? store.supportsHostRemoteUpdate : false
             )
         )
         self.layout = layout

@@ -1,3 +1,4 @@
+import CoreProtocol
 import Foundation
 import Sparkle
 import Synchronization
@@ -13,15 +14,35 @@ protocol HostUpdateControlling: AnyObject {
 }
 
 @MainActor
-final class SparkleHostUpdateController: NSObject, HostUpdateControlling, SPUUpdaterDelegate {
+final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRemoteUpdateDriving, SPUUpdaterDelegate {
     private static let betaChannelDefaultsKey = "uk.co.comonad.vetro.host.updates.includeBeta"
 
+    let currentVersion: HostReleaseVersion
     let availability: HostUpdateAvailability
+    let entitlementMode: EntitlementMode
     var onCanCheckForUpdatesChange: ((Bool) -> Void)?
+
+    var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)? {
+        get { userDriver?.onRemoteEvent }
+        set { userDriver?.onRemoteEvent = newValue }
+    }
+
+    var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)? {
+        get { userDriver?.onBeforeRelaunch }
+        set { userDriver?.onBeforeRelaunch = newValue }
+    }
+
+    var isBusyWithLocalUpdate: Bool {
+        guard let updater, let userDriver else {
+            return false
+        }
+        return updater.sessionInProgress && !userDriver.isRemoteActive
+    }
 
     private let userDefaults: UserDefaults?
     private let betaChannelLock: Mutex<Bool>
-    private var updaterController: SPUStandardUpdaterController?
+    private var userDriver: DualModeSparkleUserDriver?
+    private var updater: SPUUpdater?
     private var canCheckObservation: NSKeyValueObservation?
     private(set) var canCheckForUpdates = false
 
@@ -36,11 +57,17 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, SPUUpd
     }
 
     init(
+        currentVersion: HostReleaseVersion = HostReleaseVersion.from(infoDictionary: Bundle.main.infoDictionary),
         availability: HostUpdateAvailability,
         defaultIncludesBeta: Bool,
-        userDefaults: UserDefaults? = .standard
+        entitlementMode: EntitlementMode = .buildDefault,
+        userDefaults: UserDefaults? = .standard,
+        hostBundle: Bundle = .main,
+        authChecker: any HostUpdateInstallAuthorizationChecking = SystemHostUpdateAuthChecker()
     ) {
+        self.currentVersion = currentVersion
         self.availability = availability
+        self.entitlementMode = entitlementMode
         self.userDefaults = userDefaults
         let initialBeta = if let userDefaults, userDefaults.object(forKey: Self.betaChannelDefaultsKey) != nil {
             userDefaults.bool(forKey: Self.betaChannelDefaultsKey)
@@ -54,14 +81,22 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, SPUUpd
             return
         }
 
-        let controller = SPUStandardUpdaterController(
-            startingUpdater: true,
-            updaterDelegate: self,
-            userDriverDelegate: nil
+        let driver = DualModeSparkleUserDriver(hostBundle: hostBundle, authChecker: authChecker)
+        let sparkleUpdater = SPUUpdater(
+            hostBundle: hostBundle,
+            applicationBundle: hostBundle,
+            userDriver: driver,
+            delegate: self
         )
-        updaterController = controller
-        canCheckForUpdates = controller.updater.canCheckForUpdates
-        canCheckObservation = controller.updater.observe(
+        userDriver = driver
+        updater = sparkleUpdater
+        do {
+            try sparkleUpdater.start()
+        } catch {
+            return
+        }
+        canCheckForUpdates = sparkleUpdater.canCheckForUpdates
+        canCheckObservation = sparkleUpdater.observe(
             \.canCheckForUpdates,
             options: [.new]
         ) { [weak self] _, change in
@@ -79,15 +114,95 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, SPUUpd
     }
 
     func checkForUpdates() {
-        guard canCheckForUpdates, let updaterController else {
+        guard canCheckForUpdates, let updater, let userDriver, !userDriver.isRemoteActive else {
             return
         }
-        updaterController.checkForUpdates(nil)
+        userDriver.beginLocalSession()
+        updater.checkForUpdates()
+    }
+
+    func startRemoteCheck() -> HostUpdateFailureReason? {
+        if let unavailable = HostUpdatePolicy.unavailabilityReason(
+            for: availability,
+            entitlementMode: entitlementMode
+        ) {
+            return unavailable
+        }
+        guard let updater, let userDriver else {
+            return .unconfigured
+        }
+        if userDriver.isRemoteActive || updater.sessionInProgress || !updater.canCheckForUpdates {
+            return .busy
+        }
+        userDriver.beginRemoteSession()
+        updater.checkForUpdates()
+        return nil
+    }
+
+    func startRemoteInstall(expected: HostUpdateVersionInfo) -> HostUpdateFailureReason? {
+        if let unavailable = HostUpdatePolicy.unavailabilityReason(
+            for: availability,
+            entitlementMode: entitlementMode
+        ) {
+            return unavailable
+        }
+        guard let userDriver else {
+            return .unconfigured
+        }
+        return userDriver.approveRemoteInstall(expected: expected)
+    }
+
+    @discardableResult
+    func cancelRemoteUpdate() -> Bool {
+        userDriver?.cancelRemoteSession() ?? false
     }
 
     nonisolated func allowedChannels(for _: SPUUpdater) -> Set<String> {
         let includeBeta = betaChannelLock.withLock { $0 }
         let channel: HostUpdateChannel = includeBeta ? .beta : .stable
         return channel.allowedSparkleChannels
+    }
+
+    func updater(_: SPUUpdater, mayPerform updateCheck: SPUUpdateCheck) throws {
+        if let userDriver, userDriver.isRemoteActive, updateCheck != .updates {
+            throw NSError(
+                domain: SUSparkleErrorDomain,
+                code: Int(SUError.installationCanceledError.rawValue),
+                userInfo: [NSLocalizedDescriptionKey: "Deferred while remote update session is active."]
+            )
+        }
+    }
+
+    func updater(
+        _: SPUUpdater,
+        shouldPostponeRelaunchForUpdate item: SUAppcastItem,
+        untilInvokingBlock installHandler: @escaping () -> Void
+    ) -> Bool {
+        guard let userDriver else {
+            return false
+        }
+        let nonIsolatedHandler = SendableRelaunchBox(installHandler)
+        return userDriver.postponeRemoteRelaunchIfNeeded(for: item) {
+            Task { @MainActor in
+                nonIsolatedHandler.invoke()
+            }
+        }
+    }
+
+    func updater(_: SPUUpdater, didFinishUpdateCycleFor _: SPUUpdateCheck, error: (any Error)?) {
+        userDriver?.handleUpdateCycleFinished(error: error as NSError?)
+    }
+}
+
+private final class SendableRelaunchBox: @unchecked Sendable {
+    private let block: () -> Void
+
+    init(_ block: @escaping () -> Void) {
+        self.block = block
+    }
+
+    @MainActor
+    func invoke() {
+        block()
     }
 }

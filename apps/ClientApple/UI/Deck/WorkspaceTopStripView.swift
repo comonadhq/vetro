@@ -122,7 +122,8 @@ struct WorkspaceMacMenuContent: View {
     var body: some View {
         let items = WorkspaceMacMenuItem.items(
             canControlHostPower: store.canControlHostPower,
-            canControlHostCare: store.canControlHostCare
+            canControlHostCare: store.canControlHostCare,
+            supportsHostRemoteUpdate: store.supportsHostRemoteUpdate
         )
         ForEach(items, id: \.self) { item in
             menuRow(item)
@@ -137,6 +138,12 @@ struct WorkspaceMacMenuContent: View {
                 Task { await store.openResourceSheet() }
             } label: {
                 Label("Mac Resources", systemImage: "gauge.with.dots.needle.33percent")
+            }
+        case .macUpdate:
+            Button {
+                Task { await store.openHostUpdateSheet() }
+            } label: {
+                Label("Mac App Update…", systemImage: "arrow.down.circle")
             }
         case .lockMac:
             Button {

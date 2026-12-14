@@ -17,6 +17,9 @@ extension ControlMessage {
         if try encodeCareMessage(&writer) {
             return
         }
+        if try encodeHostUpdateMessage(&writer) {
+            return
+        }
         try encodeSurfaceMessage(&writer)
     }
 
@@ -49,7 +52,8 @@ extension ControlMessage {
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             return false
         }
         return true
@@ -97,7 +101,8 @@ extension ControlMessage {
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             break
         }
     }
@@ -117,6 +122,9 @@ extension ControlMessage {
         }
         if let care = try decodeCareBody(tag: tag, reader: &reader) {
             return care
+        }
+        if let hostUpdate = try decodeHostUpdateBody(tag: tag, reader: &reader) {
+            return hostUpdate
         }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
@@ -149,7 +157,8 @@ extension ControlMessage {
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             return nil
         }
     }
@@ -180,7 +189,8 @@ extension ControlMessage {
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

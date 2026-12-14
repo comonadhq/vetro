@@ -61,9 +61,13 @@ extension WorkspaceStore {
         targetWindows: [UIWindow]?
     ) -> Task<Void, Never>? {
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
+        if didEnterBackground, pendingHostUpdateReconnect != nil {
+            cancelFailover()
+        }
         if faceIDLockController.shouldBlockVideoFrames {
             invalidateFailoverForLock()
             clearCareStateForLockOrPolicy()
+            clearHostUpdateStateForLockOrPolicy()
             videoRenderer.blankForPrivacy()
             privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
         }

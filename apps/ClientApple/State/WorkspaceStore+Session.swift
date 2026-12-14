@@ -339,12 +339,19 @@ extension WorkspaceStore {
         reason: LocalizedStringResource,
         token: UUID,
         allowAutoFailover: Bool,
-        preserveVirtualDisplayForFailover: Bool? = nil
+        preserveVirtualDisplayForFailover: Bool? = nil,
+        isHostUpdateRelaunch: Bool = false,
+        hostUpdateReconnectTarget: HostUpdateVersionInfo? = nil
     ) async {
         guard activeSessionToken == token else {
             return
         }
         let wasConnected = connectionState.isConnected
+        let relaunchInProgress = isHostUpdateRelaunch || productivity.hostUpdate.relaunchingSessionToken == token
+        let relaunchTarget = hostUpdateReconnectTarget
+            ??
+            (productivity.hostUpdate.relaunchingSessionToken == token ? productivity.hostUpdate
+                .relaunchingTarget : nil)
         let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
         let effectiveAllowAutoFailover = allowAutoFailover && !suppressAutoFailoverForSleep
         let droppedHostKey = activeConnectedHostPublicKeyHex
@@ -373,7 +380,7 @@ extension WorkspaceStore {
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
         clearConnectedSessionMetadata()
-        lastErrorMessage = reason
+        lastErrorMessage = relaunchInProgress ? nil : reason
         let expectedGeneration = failoverGeneration
         let postTearDownToken = activeSessionToken
         resetClientProductivitySynchronouslyForSessionEnd()
@@ -386,7 +393,11 @@ extension WorkspaceStore {
         let stillValid = failoverGeneration == expectedGeneration && activeSessionToken == postTearDownToken
         if stillValid, activeConnectToken == nil, !connectionState.isConnected,
            effectiveAllowAutoFailover, wasConnected, let droppedHostRecord {
-            beginAutomaticFailover(for: droppedHostRecord, reason: reason)
+            if relaunchInProgress {
+                beginPostHostUpdateReconnect(for: droppedHostRecord, targetVersion: relaunchTarget)
+            } else {
+                beginAutomaticFailover(for: droppedHostRecord, reason: reason)
+            }
         }
     }
 

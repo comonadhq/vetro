@@ -239,6 +239,7 @@ extension HostSessionController {
         if stillTrusted {
             refreshFileWriteAuthorityGate()
             refreshCareAuthorityGate()
+            refreshRemoteUpdateAuthorityGate()
         } else {
             _ = markForcedViewOnlySynchronously()
         }

@@ -120,6 +120,7 @@ public struct SessionStateMachine: Equatable, Sendable {
     ) throws(ProtocolError) -> SessionAction {
         try validateControlDirection(message)
         try validateNegotiationPhase(message)
+        try validateFeatureNegotiation(message)
         switch message {
         case let .hello(hello):
             return try applyNegotiation(
@@ -147,7 +148,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             return .acceptControl(message)
         }
     }
@@ -189,12 +191,14 @@ public struct SessionStateMachine: Equatable, Sendable {
              .ping, .pong, .revokeSession, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
              .lockMac, .sleepMac, .setResourceWatch,
-             .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview:
+             .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
+             .checkHostUpdate, .installHostUpdate, .cancelHostUpdate:
             true
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
-             .careAppList, .carePreview, .careActionResult:
+             .careAppList, .carePreview, .careActionResult,
+             .hostUpdateStatus:
             false
         }
     }
@@ -205,13 +209,15 @@ public struct SessionStateMachine: Equatable, Sendable {
              .surfaceChanged, .ping, .pong, .revokeSession,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
-             .careAppList, .carePreview, .careActionResult:
+             .careAppList, .carePreview, .careActionResult,
+             .hostUpdateStatus:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
              .lockMac, .sleepMac, .setResourceWatch,
-             .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview:
+             .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
+             .checkHostUpdate, .installHostUpdate, .cancelHostUpdate:
             false
         }
     }
@@ -224,7 +230,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -233,6 +240,24 @@ public struct SessionStateMachine: Equatable, Sendable {
         }
         guard isAllowedNow else {
             throw .invalidState(expected: "negotiated", actual: "awaitingNegotiation")
+        }
+    }
+
+    private func validateFeatureNegotiation(_ message: ControlMessage) throws(ProtocolError) {
+        switch message {
+        case .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+            guard negotiatedFeatures?.contains(.hostRemoteUpdate) == true else {
+                throw .invalidState(expected: "hostRemoteUpdate", actual: "featureNotNegotiated")
+            }
+        case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
+             .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
+             .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
+             .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+            break
         }
     }
 }

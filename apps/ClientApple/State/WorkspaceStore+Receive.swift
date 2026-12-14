@@ -56,8 +56,17 @@ extension WorkspaceStore {
         case let .acceptMedia(.acceptAudio(packet)):
             handleIncomingAudioPacket(packet)
         case let .terminate(reason):
-            cancelFailover()
-            await tearDownDroppedSession(reason: reason.clientMessage, token: token, allowAutoFailover: false)
+            if reason == .hostUpdating,
+               connectionState.isConnected,
+               !faceIDLockController.shouldBlockVideoFrames {
+                let target = productivity.hostUpdate.relaunchingSessionToken == token
+                    ? productivity.hostUpdate.relaunchingTarget
+                    : nil
+                await tearDownForHostUpdateRelaunch(targetVersion: target, token: token)
+            } else {
+                cancelFailover()
+                await tearDownDroppedSession(reason: reason.clientMessage, token: token, allowAutoFailover: false)
+            }
         case .acceptInput, .acceptMedia:
             break
         }
@@ -94,7 +103,8 @@ extension WorkspaceStore {
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             break
         }
     }
@@ -130,6 +140,9 @@ extension WorkspaceStore {
             return true
         case let .careActionResult(result):
             handleIncomingCareActionResult(result)
+            return true
+        case let .hostUpdateStatus(payload):
+            handleIncomingHostUpdateStatus(payload, token: token)
             return true
         default:
             return false
@@ -175,6 +188,7 @@ extension WorkspaceStore {
         if !enabled {
             cancelDictationSynchronously(reason: .viewOnly)
             clearCareStateForLockOrPolicy()
+            clearHostUpdateAwaitingFlagsForViewOnly()
             await releaseHeldInputsForHostViewOnly()
         }
     }

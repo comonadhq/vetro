@@ -30,7 +30,8 @@ extension ControlMessage {
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             return false
         }
         let encodedBytes = writer.data.count - startCount
@@ -76,7 +77,8 @@ extension ControlMessage {
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             return nil
         }
     }

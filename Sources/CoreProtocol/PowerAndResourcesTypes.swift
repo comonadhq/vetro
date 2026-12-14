@@ -6,6 +6,7 @@ public enum RevokeSessionReason: UInt8, CaseIterable, Equatable, Sendable {
     case hostStopped = 3
     case sessionPreempted = 4
     case policyDenied = 5
+    case hostUpdating = 6
 
     public var label: String {
         switch self {
@@ -19,7 +20,16 @@ public enum RevokeSessionReason: UInt8, CaseIterable, Equatable, Sendable {
             "sessionPreempted"
         case .policyDenied:
             "policyDenied"
+        case .hostUpdating:
+            "hostUpdating"
         }
+    }
+
+    public func wireReason(for negotiatedFeatures: ProtocolFeatureSet?) -> Self {
+        if self == .hostUpdating, negotiatedFeatures?.contains(.hostRemoteUpdate) != true {
+            return .hostStopped
+        }
+        return self
     }
 }
 

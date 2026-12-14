@@ -111,6 +111,10 @@ final class VoiceOverUITests: XCTestCase {
         let resources = launch("mac-resources")
         XCTAssertTrue(resources.staticTexts["Mac Resources"].waitForExistence(timeout: 10))
         try performStrictAudit(on: resources, screen: "mac-resources")
+
+        let macUpdate = launch("mac-update")
+        XCTAssertTrue(macUpdate.staticTexts["Mac App Update"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: macUpdate, screen: "mac-update")
     }
 
     func testFrenchSessionLaunchRendersLocalizedTextAndPassesAudit() throws {

@@ -77,7 +77,7 @@ struct PowerAndResourcesProtocolTests {
             #expect(try ControlMessage.decode(encoded) == .revokeSession(reason: reason))
         }
 
-        for unknown in [UInt8(0), 6, 99, 255] {
+        for unknown in [UInt8(0), 7, 99, 255] {
             #expect(throws: ProtocolError.self) {
                 _ = try ControlMessage.decode(Data([10, unknown]))
             }

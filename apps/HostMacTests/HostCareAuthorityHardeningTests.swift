@@ -75,11 +75,12 @@ private final class GatedCareAuditLog: CareAuditLogging {
 
     func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
         let (shouldGate, shouldFail) = state.withLock { current -> (Bool, Bool) in
-            if current.gateReserve, attempt.action == .cleanupConfirm || attempt.action == .uninstallConfirm {
+            if current.gateReserve,
+               attempt.action == .care(.cleanupConfirm) || attempt.action == .care(.uninstallConfirm) {
                 current.gateReserve = false
                 return (true, current.failRecord)
             }
-            if current.gateAction == attempt.action {
+            if let expectedAction = current.gateAction, attempt.action == .care(expectedAction) {
                 current.gateAction = nil
                 return (true, current.failRecord)
             }
@@ -106,7 +107,8 @@ private final class GatedCareAuditLog: CareAuditLogging {
     @discardableResult
     func record(_ attempt: CareAuditAttempt) -> Bool {
         let (shouldGate, shouldFail) = state.withLock { current -> (Bool, Bool) in
-            let gate = current.gateAction == attempt.action && attempt.outcome == .status(.done)
+            let gate = current.gateAction.map { attempt.action == .care($0) } == true && attempt
+                .outcome == .status(.done)
             if gate {
                 current.gateAction = nil
             }

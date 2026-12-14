@@ -22,16 +22,92 @@ struct CareAuditEntry: Codable, Equatable, Sendable {
     let result: String
     let removedCount: UInt32
     let freedBytes: UInt64
+    let currentVersion: String?
+    let targetVersion: String?
+
+    init(
+        timestamp: String,
+        deviceName: String,
+        peerKeyFingerprint: String,
+        sessionID: String?,
+        requestID: String,
+        previewID: String?,
+        action: String,
+        paths: [String],
+        denials: [CareAuditDenial],
+        result: String,
+        removedCount: UInt32,
+        freedBytes: UInt64,
+        currentVersion: String? = nil,
+        targetVersion: String? = nil
+    ) {
+        self.timestamp = timestamp
+        self.deviceName = deviceName
+        self.peerKeyFingerprint = peerKeyFingerprint
+        self.sessionID = sessionID
+        self.requestID = requestID
+        self.previewID = previewID
+        self.action = action
+        self.paths = paths
+        self.denials = denials
+        self.result = result
+        self.removedCount = removedCount
+        self.freedBytes = freedBytes
+        self.currentVersion = currentVersion
+        self.targetVersion = targetVersion
+    }
+}
+
+enum HostAuditAction: Equatable, Sendable {
+    case care(CareActionKind)
+    case hostUpdateCheck
+    case hostUpdateInstall
+    case hostUpdateRelaunch
+    case hostUpdateCancel
+
+    var label: String {
+        switch self {
+        case let .care(kind): CareAuditFormatter.actionLabel(kind)
+        case .hostUpdateCheck: "host_update_check"
+        case .hostUpdateInstall: "host_update_install"
+        case .hostUpdateRelaunch: "host_update_relaunch"
+        case .hostUpdateCancel: "host_update_cancel"
+        }
+    }
+}
+
+enum HostUpdateAuditResult: Equatable, Sendable {
+    case upToDate
+    case available
+    case installing
+    case relaunching
+    case cancelled
+    case refusedNotReady
+    case failure(HostUpdateFailureReason)
+
+    var label: String {
+        switch self {
+        case .upToDate: "up_to_date"
+        case .available: "available"
+        case .installing: "installing"
+        case .relaunching: "relaunching"
+        case .cancelled: "cancelled"
+        case .refusedNotReady: "refused_not_ready"
+        case let .failure(reason): reason.auditLabel
+        }
+    }
 }
 
 enum CareAuditOutcome: Equatable, Sendable {
     case started
     case status(CareActionStatus)
+    case hostUpdate(HostUpdateAuditResult)
 
     var label: String {
         switch self {
         case .started: "started"
         case let .status(status): CareAuditFormatter.statusLabel(status)
+        case let .hostUpdate(result): result.label
         }
     }
 }
@@ -42,12 +118,14 @@ struct CareAuditAttempt: Equatable, Sendable {
     let sessionID: UUID?
     let requestID: UUID
     let previewID: UUID?
-    let action: CareActionKind
+    let action: HostAuditAction
     let paths: [String]
     let denials: [CareAuditDenial]
     let outcome: CareAuditOutcome
     let removedCount: UInt32
     let freedBytes: UInt64
+    let currentVersion: String?
+    let targetVersion: String?
 
     init(
         deviceName: String,
@@ -68,7 +146,7 @@ struct CareAuditAttempt: Equatable, Sendable {
             sessionID: sessionID,
             requestID: requestID,
             previewID: previewID,
-            action: action,
+            auditAction: .care(action),
             paths: paths,
             denials: denials,
             outcome: .status(result),
@@ -90,17 +168,49 @@ struct CareAuditAttempt: Equatable, Sendable {
         removedCount: UInt32 = 0,
         freedBytes: UInt64 = 0
     ) {
+        self.init(
+            deviceName: deviceName,
+            peerKeyFingerprint: peerKeyFingerprint,
+            sessionID: sessionID,
+            requestID: requestID,
+            previewID: previewID,
+            auditAction: .care(action),
+            paths: paths,
+            denials: denials,
+            outcome: outcome,
+            removedCount: removedCount,
+            freedBytes: freedBytes
+        )
+    }
+
+    init(
+        deviceName: String,
+        peerKeyFingerprint: String,
+        sessionID: UUID?,
+        requestID: UUID,
+        previewID: UUID? = nil,
+        auditAction: HostAuditAction,
+        paths: [String] = [],
+        denials: [CareAuditDenial] = [],
+        outcome: CareAuditOutcome,
+        removedCount: UInt32 = 0,
+        freedBytes: UInt64 = 0,
+        currentVersion: String? = nil,
+        targetVersion: String? = nil
+    ) {
         self.deviceName = deviceName
         self.peerKeyFingerprint = peerKeyFingerprint
         self.sessionID = sessionID
         self.requestID = requestID
         self.previewID = previewID
-        self.action = action
+        action = auditAction
         self.paths = paths
         self.denials = denials
         self.outcome = outcome
         self.removedCount = removedCount
         self.freedBytes = freedBytes
+        self.currentVersion = currentVersion
+        self.targetVersion = targetVersion
     }
 }
 
@@ -235,11 +345,13 @@ func makeCareAuditEntry(from attempt: CareAuditAttempt, timestamp: Date) -> Care
         sessionID: attempt.sessionID?.uuidString,
         requestID: attempt.requestID.uuidString,
         previewID: attempt.previewID?.uuidString,
-        action: CareAuditFormatter.actionLabel(attempt.action),
+        action: attempt.action.label,
         paths: attempt.paths,
         denials: attempt.denials,
         result: attempt.outcome.label,
         removedCount: attempt.removedCount,
-        freedBytes: attempt.freedBytes
+        freedBytes: attempt.freedBytes,
+        currentVersion: attempt.currentVersion,
+        targetVersion: attempt.targetVersion
     )
 }

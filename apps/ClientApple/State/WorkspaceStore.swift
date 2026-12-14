@@ -159,6 +159,7 @@ final class WorkspaceStore {
     @ObservationIgnored var failoverGeneration: UInt64 = 0
     @ObservationIgnored var failoverTask: Task<Void, Never>?
     @ObservationIgnored var failoverTargetHost: PairedHostRecord?
+    @ObservationIgnored var pendingHostUpdateReconnect: PendingHostUpdateReconnect?
     @ObservationIgnored var lastNetworkPathSnapshot: NetworkPathSnapshot?
     @ObservationIgnored var networkPathTask: Task<Void, Never>?
     var activeSessionToken = UUID()

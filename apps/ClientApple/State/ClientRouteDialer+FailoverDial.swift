@@ -297,7 +297,8 @@ extension ClientRouteDialer {
                  .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
                  .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
                  .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-                 .confirmCarePreview, .cancelCarePreview, .careActionResult:
+                 .confirmCarePreview, .cancelCarePreview, .careActionResult,
+                 .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
                 break
             }
         }

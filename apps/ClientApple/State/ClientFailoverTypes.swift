@@ -8,6 +8,7 @@ struct FailoverConfiguration: Sendable {
     typealias Sleeper = @Sendable (Duration) async throws -> Void
 
     let maxCycles: Int
+    let hostUpdateMaxCycles: Int
     let baseBackoffSeconds: TimeInterval
     let maxBackoffSeconds: TimeInterval
     let staggerDelay: Duration
@@ -18,6 +19,7 @@ struct FailoverConfiguration: Sendable {
 
     init(
         maxCycles: Int = 5,
+        hostUpdateMaxCycles: Int? = nil,
         baseBackoffSeconds: TimeInterval = 1.0,
         maxBackoffSeconds: TimeInterval = 30.0,
         staggerDelay: Duration = .milliseconds(150),
@@ -26,7 +28,9 @@ struct FailoverConfiguration: Sendable {
         welcomeTimeoutSeconds: TimeInterval = 5.0,
         sleeper: @escaping Sleeper = { try await Task.sleep(for: $0) }
     ) {
-        self.maxCycles = max(1, maxCycles)
+        let clampedCycles = max(1, maxCycles)
+        self.maxCycles = clampedCycles
+        self.hostUpdateMaxCycles = max(clampedCycles, hostUpdateMaxCycles ?? (clampedCycles >= 5 ? 10 : clampedCycles))
         self.baseBackoffSeconds = max(0, baseBackoffSeconds)
         self.maxBackoffSeconds = max(baseBackoffSeconds, maxBackoffSeconds)
         self.staggerDelay = staggerDelay
@@ -42,14 +46,17 @@ struct FailoverConfiguration: Sendable {
 enum FailoverStatus: Equatable, Sendable {
     case idle
     case reconnecting(hostName: String, activeRoute: TransportRoute?, cycle: Int, maxCycles: Int)
+    case reconnectingAfterHostUpdate(hostName: String, targetVersion: String?, cycle: Int, maxCycles: Int)
     case waitingForNetwork(hostName: String, detail: LocalizedStringResource)
     case exhausted(hostName: String, detail: LocalizedStringResource)
 
     var isReconnecting: Bool {
-        if case .reconnecting = self {
-            return true
+        switch self {
+        case .reconnecting, .reconnectingAfterHostUpdate:
+            true
+        case .idle, .waitingForNetwork, .exhausted:
+            false
         }
-        return false
     }
 
     var isVisibleBanner: Bool {
@@ -66,6 +73,12 @@ enum FailoverStatus: Equatable, Sendable {
             } else {
                 "Reconnecting to \(hostName)"
             }
+        case let .reconnectingAfterHostUpdate(hostName, targetVersion, _, _):
+            if let targetVersion {
+                "Updating \(hostName) to \(targetVersion)"
+            } else {
+                "Updating \(hostName)"
+            }
         case let .waitingForNetwork(hostName, _):
             "Waiting for network to reach \(hostName)"
         case let .exhausted(hostName, _):
@@ -79,6 +92,8 @@ enum FailoverStatus: Equatable, Sendable {
             ""
         case let .reconnecting(_, _, cycle, maxCycles):
             "Attempt \(cycle) of \(maxCycles)"
+        case let .reconnectingAfterHostUpdate(_, _, cycle, maxCycles):
+            "Waiting for Mac to restart (attempt \(cycle) of \(maxCycles))"
         case let .waitingForNetwork(_, detail), let .exhausted(_, detail):
             detail
         }
@@ -129,6 +144,8 @@ extension RevokeSessionReason {
             "Another Session replaced this connection."
         case .policyDenied:
             "Access was denied by this Mac's policy."
+        case .hostUpdating:
+            "Vetro for Mac is restarting to finish an update."
         }
     }
 }

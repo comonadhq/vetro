@@ -340,12 +340,14 @@ struct WorkspaceStatusBannersOverlay: View {
                     store.dismissClipboardPushStatus()
                 }
             }
-        } else if let powerText = store.lastPowerActionNotice,
-                  store.connectionState.isConnected,
+        } else if let powerText = store.lastPowerActionNotice, store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot { dismissibleStatusBanner(powerText, systemImage: "power") { store.clearPowerActionNotice() } }
+        } else if let updateNotice = store.hostUpdateState.completionNotice, store.connectionState.isConnected,
                   !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {
-                dismissibleStatusBanner(powerText, systemImage: "power") {
-                    store.clearPowerActionNotice()
+                dismissibleStatusBanner(updateNotice, systemImage: "checkmark.circle.fill") {
+                    store.dismissHostUpdateCompletionNotice()
                 }
             }
         }

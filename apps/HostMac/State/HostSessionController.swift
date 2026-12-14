@@ -131,6 +131,7 @@ final class HostSessionController {
     var productivity = HostProductivityState()
     var power: HostPowerState
     var care: HostCareState
+    var remoteUpdate: HostRemoteUpdateState
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -240,6 +241,7 @@ final class HostSessionController {
         productivityServices: HostProductivityServices = HostProductivityServices(),
         powerServices: HostPowerServices = HostPowerServices(),
         careServices: HostCareServices = HostCareServices(),
+        remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil,
         localProtocolFeatures: ProtocolFeatureSet = .v1Baseline,
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
@@ -282,6 +284,7 @@ final class HostSessionController {
             ?? (enableBonjour ? SystemSymbolicHotKeyReader() : MatchingSymbolicHotKeyReader())
         power = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
+        remoteUpdate = HostRemoteUpdateState(driver: remoteUpdateDriver)
         self.identityStore = identityStore
         self.localProtocolFeatures = localProtocolFeatures
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
@@ -310,6 +313,7 @@ final class HostSessionController {
             installServer(with: NoisePrivateKey())
         }
         followTailnetNodeState()
+        installRemoteUpdateCallbacks()
     }
 
     func startHosting(port: UInt16 = 0) async throws {

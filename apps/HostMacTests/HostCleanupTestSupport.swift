@@ -36,7 +36,7 @@ final class GatedPreflightAuditLog: CareAuditLogging {
     }
 
     func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
-        if attempt.action == .cleanupConfirm || attempt.action == .uninstallConfirm {
+        if attempt.action == .care(.cleanupConfirm) || attempt.action == .care(.uninstallConfirm) {
             enteredSemaphore.signal()
             _ = releaseSemaphore.wait(timeout: .now() + .seconds(5))
         }
