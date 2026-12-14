@@ -87,7 +87,7 @@
         "modelRef": "NoSparkleStagingWithoutCommit"
       },
       {
-        "name": "No Host relaunch teardown executes without both preflight dual-signature verification and Sparkle downloaded-archive verification, zero administrator prompt requirement, durable HostAuditLog entry, atomic commit, and clean Session closure.",
+        "name": "No Host relaunch teardown executes without preflight verification, Sparkle downloaded-archive verification, staged app bundle verification, zero administrator prompt requirement, durable HostAuditLog entry, atomic commit, and clean Session closure.",
         "modelRef": "NoRelaunchWithoutVerifiedArchive"
       },
       {
@@ -217,6 +217,13 @@
       },
       {
         "concrete": {
+          "path": "apps/HostMac/Updates/HostUpdateLoopbackArchiveServer.swift",
+          "symbol": "verifyDualSignature"
+        },
+        "modelAction": "VerifyStagedAppBundle"
+      },
+      {
+        "concrete": {
           "path": "apps/HostMac/State/HostSessionController+HostUpdate.swift",
           "symbol": "handleRemoteUpdateBeforeRelaunch"
         },
@@ -241,7 +248,7 @@
           "path": "apps/HostMac/State/HostSessionController+HostUpdateAudit.swift",
           "symbol": "handleRemoteUpdateCommittedPreparationFailed"
         },
-        "modelAction": "FailSparklePreparation"
+        "modelAction": "RecoverDisconnectedPrepFailure"
       },
       {
         "concrete": {
@@ -310,7 +317,7 @@
       "action": "StartRelaunchTeardown",
       "original": "    /\\ sparkleArchiveVerified",
       "replacement": "    /\\ TRUE",
-      "defect": "Allow Host relaunch teardown without verifying the archive that Sparkle downloaded and staged.",
+      "defect": "Allow Host relaunch teardown without verifying the archive that Sparkle downloaded.",
       "expect": {
         "kind": "invariant",
         "name": "NoRelaunchWithoutVerifiedArchive"
@@ -318,10 +325,21 @@
     },
     {
       "file": "formal/HostRemoteUpdate.tla",
-      "action": "FailSparklePreparation",
+      "action": "StartRelaunchTeardown",
+      "original": "    /\\ stagedAppVerified",
+      "replacement": "    /\\ TRUE",
+      "defect": "Allow Host relaunch teardown without verifying the staged application bundle that Sparkle extracted.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoRelaunchWithoutVerifiedArchive"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "RecoverDisconnectedPrepFailure",
       "original": "    /\\ rejectingNewSessions' = FALSE",
       "replacement": "    /\\ rejectingNewSessions' = TRUE",
-      "defect": "Keep rejecting new Sessions after a committed Sparkle preparation failure.",
+      "defect": "Keep rejecting new Sessions when committed Sparkle preparation fails after the Client disconnects.",
       "expect": {
         "kind": "invariant",
         "name": "AdminAuthOrCancelSafe"
@@ -373,6 +391,6 @@
     }
   ],
   "limits": [
-    "The finite TLA+ model abstracts Sparkle Ed25519 and Developer ID checks into preflightArchiveVerified and sparkleArchiveVerified and checks state-machine safety and failed-handoff recovery across all reachable transitions; live wire encoding, HostAuditLog persistence, headless SPUUserDriver callbacks, and 9-language Client UI are verified by SwiftPM, VetroFuzz, VetroHost, VetroClient, and release archive gates."
+    "The finite TLA+ model abstracts Sparkle Ed25519 and Developer ID checks into preflightArchiveVerified, sparkleArchiveVerified, and stagedAppVerified and checks state-machine safety and disconnected recovery across all reachable transitions; live wire encoding, HostAuditLog persistence, headless SPUUserDriver callbacks, and 9-language Client UI are verified by SwiftPM, VetroFuzz, VetroHost, VetroClient, and release archive gates."
   ]
 }

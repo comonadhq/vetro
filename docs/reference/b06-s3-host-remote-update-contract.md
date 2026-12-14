@@ -63,5 +63,5 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 
 ## Formal model
 
-- `formal/HostRemoteUpdate.tla` and `formal/HostRemoteUpdate.cfg` model the Host authority gate, commit-before-staging safety, disconnected committed prep, and both archive checks. They also model failed-handoff recovery, admin-auth safety, revocation compatibility, and reconnect cancellation.
-- Eight negative controls test these invariants. They drop the install guard, stage without commit, drop Sparkle archive checks, and keep rejecting Sessions after prep failure. They also leave hosting off after recovery, emit `hostUpdating` without bit 9, skip idle reset after admin-auth denial, and keep reconnect active after lock.
+- `formal/HostRemoteUpdate.tla` and `formal/HostRemoteUpdate.cfg` model the Host authority gate, commit-before-staging safety, disconnected committed prep, and all three verification stages. They also model failed-handoff recovery, admin-auth safety, revocation compatibility, and reconnect cancellation.
+- Nine negative controls test these invariants. They drop the install guard, stage without commit, drop Sparkle download checks, and drop staged app checks. They also block Sessions after disconnected failure, leave hosting off after recovery, and emit `hostUpdating` without bit 9. The last two skip idle reset after admin-auth denial and keep reconnect active after lock.

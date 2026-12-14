@@ -2,7 +2,10 @@
 EXTENDS Naturals
 
 Versions == {"none", "v101", "v102"}
-Phases == {"idle", "checking", "available", "preflight", "sparklePrep", "sparkleReady", "relaunching"}
+Phases == {
+    "idle", "checking", "available", "preflight",
+    "sparklePrep", "sparkleExtracted", "sparkleReady", "relaunching"
+}
 Outcomes == {
     "none", "upToDate", "requiresAdminAuth", "cancelled",
     "viewOnlyDenied", "versionMismatch", "unconfigured",
@@ -23,6 +26,7 @@ VARIABLES
     requestedVersion,
     preflightArchiveVerified,
     sparkleArchiveVerified,
+    stagedAppVerified,
     updatePhase,
     hostingActive,
     rejectingNewSessions,
@@ -49,6 +53,7 @@ vars == <<
     requestedVersion,
     preflightArchiveVerified,
     sparkleArchiveVerified,
+    stagedAppVerified,
     updatePhase,
     hostingActive,
     rejectingNewSessions,
@@ -88,6 +93,7 @@ Init ==
     /\ requestedVersion = "none"
     /\ preflightArchiveVerified = FALSE
     /\ sparkleArchiveVerified = FALSE
+    /\ stagedAppVerified = FALSE
     /\ updatePhase = "idle"
     /\ hostingActive = TRUE
     /\ rejectingNewSessions = FALSE
@@ -121,6 +127,7 @@ OpenSession(hasBit9, isReady, needsAdmin) ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ updatePhase' = "idle"
     /\ emittedRevokeReason' = "none"
     /\ lastOutcome' = "none"
@@ -142,6 +149,7 @@ StartCheck ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ lastOutcome' = "none"
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
@@ -160,7 +168,8 @@ CheckUnavailable ==
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
-        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified, updatePhase,
+        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified,
+        stagedAppVerified, updatePhase,
         hostingActive, rejectingNewSessions,
         relaunchAuditLogged, relaunchAuthorizedAtCommit, relaunchCommitted,
         sessionClosedForUpdate, emittedRevokeReason,
@@ -177,7 +186,7 @@ CompleteCheckAvailable(ver) ==
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
-        requestedVersion, preflightArchiveVerified, sparkleArchiveVerified,
+        requestedVersion, preflightArchiveVerified, sparkleArchiveVerified, stagedAppVerified,
         hostingActive, rejectingNewSessions,
         relaunchAuditLogged, relaunchAuthorizedAtCommit, relaunchCommitted,
         sessionClosedForUpdate, emittedRevokeReason, lastOutcome,
@@ -193,7 +202,7 @@ CompleteCheckUpToDate ==
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
-        requestedVersion, preflightArchiveVerified, sparkleArchiveVerified,
+        requestedVersion, preflightArchiveVerified, sparkleArchiveVerified, stagedAppVerified,
         hostingActive, rejectingNewSessions,
         relaunchAuditLogged, relaunchAuthorizedAtCommit, relaunchCommitted,
         sessionClosedForUpdate, emittedRevokeReason,
@@ -208,7 +217,8 @@ SwitchToViewOnlyWhileAvailable ==
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced,
         accessibilityTrusted, updaterReady, adminAuthRequired,
-        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified, updatePhase,
+        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified,
+        stagedAppVerified, updatePhase,
         hostingActive, rejectingNewSessions,
         relaunchAuditLogged, relaunchAuthorizedAtCommit, relaunchCommitted,
         sessionClosedForUpdate, emittedRevokeReason, lastOutcome,
@@ -224,7 +234,8 @@ RejectVersionMismatch(ver) ==
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
-        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified, updatePhase,
+        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified,
+        stagedAppVerified, updatePhase,
         hostingActive, rejectingNewSessions,
         relaunchAuditLogged, relaunchAuthorizedAtCommit, relaunchCommitted,
         sessionClosedForUpdate, emittedRevokeReason,
@@ -240,6 +251,7 @@ FailAdminAuth ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ lastOutcome' = "requiresAdminAuth"
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
@@ -259,6 +271,7 @@ ApproveInstall ==
     /\ requestedVersion' = stagedVersion
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ updatePhase' = "preflight"
     /\ lastOutcome' = "none"
     /\ UNCHANGED <<
@@ -281,6 +294,7 @@ FinishPreflightVerification(verified) ==
     /\ IF verified THEN
            /\ preflightArchiveVerified' = TRUE
            /\ sparkleArchiveVerified' = FALSE
+           /\ stagedAppVerified' = FALSE
            /\ updatePhase' = "preflight"
            /\ stagedVersion' = stagedVersion
            /\ requestedVersion' = requestedVersion
@@ -288,6 +302,7 @@ FinishPreflightVerification(verified) ==
        ELSE
            /\ preflightArchiveVerified' = FALSE
            /\ sparkleArchiveVerified' = FALSE
+           /\ stagedAppVerified' = FALSE
            /\ updatePhase' = "idle"
            /\ stagedVersion' = "none"
            /\ requestedVersion' = "none"
@@ -316,6 +331,7 @@ CommitAndStartSparkle ==
     /\ relaunchCommitted' = TRUE
     /\ rejectingNewSessions' = TRUE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ updatePhase' = "sparklePrep"
     /\ lastOutcome' = "none"
     /\ UNCHANGED <<
@@ -335,7 +351,8 @@ VerifySparkleDownloadedArchive(verified) ==
     /\ ~adminAuthRequired
     /\ updatePhase = "sparklePrep"
     /\ sparkleArchiveVerified' = verified
-    /\ updatePhase' = "sparkleReady"
+    /\ stagedAppVerified' = FALSE
+    /\ updatePhase' = "sparkleExtracted"
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
@@ -346,10 +363,30 @@ VerifySparkleDownloadedArchive(verified) ==
         clientReconnectActive, clientBackgroundedOrLocked, clientDisconnected
        >>
 
-RejectInvalidSparkleArchive ==
+VerifyStagedAppBundle(verified) ==
+    /\ verified \in BOOLEAN
+    /\ relaunchCommitted
+    /\ updaterReady
+    /\ VersionMatched
+    /\ preflightArchiveVerified
+    /\ ~adminAuthRequired
+    /\ updatePhase = "sparkleExtracted"
+    /\ stagedAppVerified' = verified
+    /\ updatePhase' = "sparkleReady"
+    /\ UNCHANGED <<
+        sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
+        accessibilityTrusted, updaterReady, adminAuthRequired,
+        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified,
+        hostingActive, rejectingNewSessions,
+        relaunchAuditLogged, relaunchAuthorizedAtCommit, relaunchCommitted,
+        sessionClosedForUpdate, emittedRevokeReason, lastOutcome,
+        clientReconnectActive, clientBackgroundedOrLocked, clientDisconnected
+       >>
+
+RejectInvalidSparkleArtifact ==
     /\ updatePhase = "sparkleReady"
     /\ relaunchCommitted
-    /\ ~sparkleArchiveVerified
+    /\ (~sparkleArchiveVerified \/ ~stagedAppVerified)
     /\ relaunchCommitted' = FALSE
     /\ rejectingNewSessions' = FALSE
     /\ relaunchAuditLogged' = FALSE
@@ -359,6 +396,7 @@ RejectInvalidSparkleArchive ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ lastOutcome' = "signatureInvalid"
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
@@ -367,9 +405,10 @@ RejectInvalidSparkleArchive ==
         clientReconnectActive, clientBackgroundedOrLocked, clientDisconnected
        >>
 
-FailSparklePreparation(reason) ==
+FailConnectedSparklePreparation(reason) ==
     /\ reason \in {"networkError", "requiresAdminAuth"}
-    /\ updatePhase = "sparklePrep"
+    /\ sessionActive
+    /\ updatePhase \in {"sparklePrep", "sparkleExtracted"}
     /\ relaunchCommitted
     /\ hostingActive
     /\ relaunchCommitted' = FALSE
@@ -381,6 +420,31 @@ FailSparklePreparation(reason) ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
+    /\ lastOutcome' = reason
+    /\ UNCHANGED <<
+        sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
+        accessibilityTrusted, updaterReady, adminAuthRequired,
+        hostingActive, sessionClosedForUpdate, emittedRevokeReason,
+        clientReconnectActive, clientBackgroundedOrLocked, clientDisconnected
+       >>
+
+RecoverDisconnectedPrepFailure(reason) ==
+    /\ reason \in {"networkError", "requiresAdminAuth"}
+    /\ ~sessionActive
+    /\ updatePhase \in {"sparklePrep", "sparkleExtracted"}
+    /\ relaunchCommitted
+    /\ hostingActive
+    /\ relaunchCommitted' = FALSE
+    /\ rejectingNewSessions' = FALSE
+    /\ relaunchAuditLogged' = FALSE
+    /\ relaunchAuthorizedAtCommit' = FALSE
+    /\ updatePhase' = "idle"
+    /\ stagedVersion' = "none"
+    /\ requestedVersion' = "none"
+    /\ preflightArchiveVerified' = FALSE
+    /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ lastOutcome' = reason
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
@@ -397,6 +461,7 @@ StartRelaunchTeardown ==
     /\ VersionMatched
     /\ preflightArchiveVerified
     /\ sparkleArchiveVerified
+    /\ stagedAppVerified
     /\ ~adminAuthRequired
     /\ updatePhase = "sparkleReady"
     /\ hostingActive
@@ -415,8 +480,8 @@ StartRelaunchTeardown ==
         welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
         stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified,
-        rejectingNewSessions, relaunchAuditLogged, relaunchAuthorizedAtCommit, relaunchCommitted,
-        clientBackgroundedOrLocked, clientDisconnected
+        stagedAppVerified, rejectingNewSessions, relaunchAuditLogged, relaunchAuthorizedAtCommit,
+        relaunchCommitted, clientBackgroundedOrLocked, clientDisconnected
        >>
 
 RecoverFailedRelaunchHandoff ==
@@ -433,6 +498,7 @@ RecoverFailedRelaunchHandoff ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ emittedRevokeReason' = "none"
     /\ lastOutcome' = "installFailed"
     /\ clientReconnectActive' = FALSE
@@ -450,6 +516,7 @@ CancelUpdate ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ lastOutcome' = "cancelled"
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
@@ -470,6 +537,7 @@ RevokeAccessibilityOrForceViewOnly ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ lastOutcome' = "viewOnlyDenied"
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced,
@@ -491,6 +559,7 @@ EmitLegacyHostStopped ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ UNCHANGED <<
         welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
@@ -509,6 +578,7 @@ CloseSession ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ UNCHANGED <<
         welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
@@ -521,13 +591,13 @@ CloseSession ==
 CloseSessionDuringCommittedPrep ==
     /\ sessionActive
     /\ relaunchCommitted
-    /\ updatePhase \in {"sparklePrep", "sparkleReady"}
+    /\ updatePhase \in {"sparklePrep", "sparkleExtracted", "sparkleReady"}
     /\ sessionActive' = FALSE
     /\ UNCHANGED <<
         welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
         stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified,
-        updatePhase, hostingActive, rejectingNewSessions,
+        stagedAppVerified, updatePhase, hostingActive, rejectingNewSessions,
         relaunchAuditLogged, relaunchAuthorizedAtCommit, relaunchCommitted,
         sessionClosedForUpdate, emittedRevokeReason, lastOutcome,
         clientReconnectActive, clientBackgroundedOrLocked, clientDisconnected
@@ -548,6 +618,7 @@ FinishHostRelaunchWithoutAutoReconnect ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ emittedRevokeReason' = "none"
     /\ lastOutcome' = "none"
     /\ UNCHANGED <<
@@ -563,8 +634,8 @@ ClientBackgroundOrLock ==
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
-        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified, updatePhase,
-        hostingActive, rejectingNewSessions,
+        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified,
+        stagedAppVerified, updatePhase, hostingActive, rejectingNewSessions,
         relaunchAuditLogged, relaunchAuthorizedAtCommit, relaunchCommitted,
         sessionClosedForUpdate, emittedRevokeReason, lastOutcome,
         clientDisconnected
@@ -577,8 +648,8 @@ ClientDisconnectDuringReconnect ==
     /\ UNCHANGED <<
         sessionActive, welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
-        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified, updatePhase,
-        hostingActive, rejectingNewSessions,
+        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified,
+        stagedAppVerified, updatePhase, hostingActive, rejectingNewSessions,
         relaunchAuditLogged, relaunchAuthorizedAtCommit, relaunchCommitted,
         sessionClosedForUpdate, emittedRevokeReason, lastOutcome,
         clientBackgroundedOrLocked
@@ -607,6 +678,7 @@ CompletePostUpdateReconnect ==
     /\ requestedVersion' = "none"
     /\ preflightArchiveVerified' = FALSE
     /\ sparkleArchiveVerified' = FALSE
+    /\ stagedAppVerified' = FALSE
     /\ emittedRevokeReason' = "none"
     /\ lastOutcome' = "none"
     /\ clientReconnectActive' = FALSE
@@ -625,8 +697,10 @@ Next ==
     \/ \E ok \in BOOLEAN : FinishPreflightVerification(ok)
     \/ CommitAndStartSparkle
     \/ \E ok \in BOOLEAN : VerifySparkleDownloadedArchive(ok)
-    \/ RejectInvalidSparkleArchive
-    \/ \E r \in {"networkError", "requiresAdminAuth"} : FailSparklePreparation(r)
+    \/ \E ok \in BOOLEAN : VerifyStagedAppBundle(ok)
+    \/ RejectInvalidSparkleArtifact
+    \/ \E r \in {"networkError", "requiresAdminAuth"} : FailConnectedSparklePreparation(r)
+    \/ \E r \in {"networkError", "requiresAdminAuth"} : RecoverDisconnectedPrepFailure(r)
     \/ StartRelaunchTeardown
     \/ RecoverFailedRelaunchHandoff
     \/ CancelUpdate
@@ -654,6 +728,7 @@ TypeOK ==
     /\ requestedVersion \in Versions
     /\ preflightArchiveVerified \in BOOLEAN
     /\ sparkleArchiveVerified \in BOOLEAN
+    /\ stagedAppVerified \in BOOLEAN
     /\ updatePhase \in Phases
     /\ hostingActive \in BOOLEAN
     /\ rejectingNewSessions \in BOOLEAN
@@ -672,7 +747,7 @@ NoInstallWithoutAuthorizedSession ==
         (AuthorizedSession /\ updaterReady /\ VersionMatched /\ ~adminAuthRequired)
 
 NoSparkleStagingWithoutCommit ==
-    (updatePhase \in {"sparklePrep", "sparkleReady", "relaunching"}) =>
+    (updatePhase \in {"sparklePrep", "sparkleExtracted", "sparkleReady", "relaunching"}) =>
         (relaunchCommitted /\ rejectingNewSessions /\ preflightArchiveVerified
          /\ relaunchAuditLogged /\ relaunchAuthorizedAtCommit /\ updaterReady
          /\ VersionMatched /\ ~adminAuthRequired)
@@ -680,8 +755,8 @@ NoSparkleStagingWithoutCommit ==
 NoRelaunchWithoutVerifiedArchive ==
     (updatePhase = "relaunching") =>
         (relaunchCommitted /\ preflightArchiveVerified /\ sparkleArchiveVerified
-         /\ ~adminAuthRequired /\ relaunchAuditLogged /\ relaunchAuthorizedAtCommit
-         /\ sessionClosedForUpdate)
+         /\ stagedAppVerified /\ ~adminAuthRequired /\ relaunchAuditLogged
+         /\ relaunchAuthorizedAtCommit /\ sessionClosedForUpdate)
 
 AdminAuthOrCancelSafe ==
     (lastOutcome \in {"requiresAdminAuth", "cancelled", "viewOnlyDenied", "networkError", "signatureInvalid"}) =>
@@ -690,7 +765,7 @@ AdminAuthOrCancelSafe ==
 HostingAndGateConsistentWithCommit ==
     /\ (relaunchCommitted <=> rejectingNewSessions)
     /\ ((updatePhase = "relaunching") <=> (~hostingActive /\ sessionClosedForUpdate))
-    /\ ((updatePhase \in {"sparklePrep", "sparkleReady"}) => hostingActive)
+    /\ ((updatePhase \in {"sparklePrep", "sparkleExtracted", "sparkleReady"}) => hostingActive)
     /\ ((lastOutcome = "installFailed") =>
         (updatePhase = "idle" /\ ~relaunchCommitted /\ hostingActive /\ ~rejectingNewSessions))
 
