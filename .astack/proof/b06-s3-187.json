@@ -83,12 +83,16 @@
         "modelRef": "NoInstallWithoutAuthorizedSession"
       },
       {
-        "name": "No Host relaunch commits without Sparkle signature verification, zero administrator prompt requirement, durable HostAuditLog entry, atomic authorization at commit, and clean Session closure.",
+        "name": "No Host relaunch commits without both preflight dual-signature verification and Sparkle downloaded-archive verification, zero administrator prompt requirement, durable HostAuditLog entry, atomic authorization at commit, and clean Session closure.",
         "modelRef": "NoRelaunchWithoutVerifiedArchive"
       },
       {
-        "name": "Administrator authorization denial, remote cancel, or view-only revocation returns the updater safely to idle with zero relaunch.",
+        "name": "Administrator authorization denial, remote cancel, view-only revocation, or Sparkle preparation network failure returns the updater safely to idle on an active Host with zero relaunch.",
         "modelRef": "AdminAuthOrCancelSafe"
+      },
+      {
+        "name": "Hosting and new-Session acceptance pause only while a relaunch commit is active and recover cleanly if Sparkle fails after commit.",
+        "modelRef": "HostingAndGateConsistentWithCommit"
       },
       {
         "name": "Host emits RevokeSessionReason.hostUpdating only when both peers negotiate ProtocolFeatureSet bit 9.",
@@ -203,9 +207,23 @@
       {
         "concrete": {
           "path": "apps/HostMac/Updates/HostUpdateController+Remote.swift",
+          "symbol": "handleDownloadedUpdate"
+        },
+        "modelAction": "VerifySparkleDownloadedArchive"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Updates/HostUpdateController+Remote.swift",
           "symbol": "handleSilentInstallReadyForQuit"
         },
         "modelAction": "CommitRelaunch"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+HostUpdateAudit.swift",
+          "symbol": "handleRemoteUpdateRelaunchHandoffFailed"
+        },
+        "modelAction": "RecoverFailedRelaunchHandoff"
       },
       {
         "concrete": {
@@ -232,6 +250,7 @@
       "NoInstallWithoutAuthorizedSession",
       "NoRelaunchWithoutVerifiedArchive",
       "AdminAuthOrCancelSafe",
+      "HostingAndGateConsistentWithCommit",
       "BackwardsCompatibleRevokeReason",
       "ClientReconnectCancellable"
     ],
@@ -252,12 +271,23 @@
     {
       "file": "formal/HostRemoteUpdate.tla",
       "action": "CommitRelaunch",
-      "original": "    /\\ archiveVerified",
+      "original": "    /\\ sparkleArchiveVerified",
       "replacement": "    /\\ TRUE",
-      "defect": "Allow Host relaunch commit without Sparkle archive signature verification.",
+      "defect": "Allow Host relaunch commit without verifying the archive that Sparkle downloaded and staged.",
       "expect": {
         "kind": "invariant",
         "name": "NoRelaunchWithoutVerifiedArchive"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "RecoverFailedRelaunchHandoff",
+      "original": "    /\\ hostingActive' = TRUE",
+      "replacement": "    /\\ hostingActive' = FALSE",
+      "defect": "Leave hosting disabled after recovering from a failed Sparkle relaunch handoff.",
+      "expect": {
+        "kind": "invariant",
+        "name": "HostingAndGateConsistentWithCommit"
       }
     },
     {
@@ -295,6 +325,6 @@
     }
   ],
   "limits": [
-    "The finite TLA+ model abstracts Sparkle Ed25519 and Developer ID checks into archiveVerified and checks state-machine safety across all reachable transitions; live wire encoding, HostAuditLog persistence, headless SPUUserDriver callbacks, and 9-language Client UI are verified by SwiftPM, VetroFuzz, VetroHost, VetroClient, and release archive gates."
+    "The finite TLA+ model abstracts Sparkle Ed25519 and Developer ID checks into preflightArchiveVerified and sparkleArchiveVerified and checks state-machine safety and failed-handoff recovery across all reachable transitions; live wire encoding, HostAuditLog persistence, headless SPUUserDriver callbacks, and 9-language Client UI are verified by SwiftPM, VetroFuzz, VetroHost, VetroClient, and release archive gates."
   ]
 }
