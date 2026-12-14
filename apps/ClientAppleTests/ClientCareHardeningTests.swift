@@ -254,7 +254,7 @@ extension ClientCareTests {
         let cancelTask = Task { await store.cancelCarePreview(previewID: previewID) }
         await Task.yield()
 
-        lockController.setLockEnabled(true)
+        lockController.enableLock()
         let lockTask = Task { await store.handleScenePhaseChange(.inactive) }
         try await ClientCareTestSupport.waitUntilCareCondition {
             lockController.shouldBlockVideoFrames && store.activeCareSheet == nil

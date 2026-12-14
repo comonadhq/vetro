@@ -100,14 +100,26 @@ enum PrivacySceneState: Equatable, Sendable {
     case background
 }
 
+private enum PendingAuthenticatedAction: Equatable, Sendable {
+    case unlock(generation: UInt64)
+    case disableLock(generation: UInt64)
+
+    var generation: UInt64 {
+        switch self {
+        case let .unlock(generation), let .disableLock(generation):
+            generation
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class FaceIDLockController {
     static let preferenceKey = "uk.co.comonad.vetro.client.faceIDLockEnabled"
 
     private(set) var isLockEnabled: Bool
-    private(set) var isPrivacyBlanked = false
-    private(set) var isLocked = false
+    private(set) var isPrivacyBlanked: Bool
+    private(set) var isLocked: Bool
     private(set) var sceneState: PrivacySceneState = .active
     private(set) var isAuthenticating = false
     private(set) var lastAuthOutcome: BiometricAuthOutcome?
@@ -116,7 +128,8 @@ final class FaceIDLockController {
     private let authPort: any BiometricAuthPort
     private let preferences: any ClientPreferenceBackend
     private var lockGeneration: UInt64 = 0
-    private var pendingAuthenticatedGeneration: UInt64?
+    private var pendingAuthenticatedAction: PendingAuthenticatedAction?
+    private var consumedPromptDeactivation = false
 
     init(
         authPort: any BiometricAuthPort = LocalAuthenticationBiometricPort(),
@@ -124,7 +137,10 @@ final class FaceIDLockController {
     ) {
         self.authPort = authPort
         self.preferences = preferences
-        isLockEnabled = preferences.bool(forKey: Self.preferenceKey)
+        let enabled = preferences.bool(forKey: Self.preferenceKey)
+        isLockEnabled = enabled
+        isLocked = enabled
+        isPrivacyBlanked = enabled
     }
 
     var shouldBlockVideoFrames: Bool {
@@ -140,23 +156,67 @@ final class FaceIDLockController {
     }
 
     @discardableResult
-    func setLockEnabled(_ enabled: Bool) -> Bool {
-        guard !isLocked, sceneState == .active else {
+    func enableLock() -> Bool {
+        guard !isLocked, sceneState == .active, !isAuthenticating else {
             return false
         }
-        if enabled, !authPort.canEvaluateBiometrics() {
+        guard !isLockEnabled else {
+            return true
+        }
+        guard authPort.canEvaluateBiometrics() else {
             lastAuthOutcome = .unavailable(String(localized: lockPresentation.unavailableMessage))
             return false
         }
-        isLockEnabled = enabled
-        preferences.set(enabled, forKey: Self.preferenceKey)
-        if !enabled {
-            isPrivacyBlanked = false
-            isLocked = false
-            pendingAuthenticatedGeneration = nil
-            lastAuthOutcome = nil
-        }
+        isLockEnabled = true
+        preferences.set(true, forKey: Self.preferenceKey)
+        lastAuthOutcome = nil
         return true
+    }
+
+    @discardableResult
+    func disableLock() async -> Bool {
+        guard !isLocked, sceneState == .active, !isAuthenticating else {
+            return false
+        }
+        guard isLockEnabled else {
+            commitLockDisabled()
+            return true
+        }
+        guard authPort.canEvaluateBiometrics() else {
+            lastAuthOutcome = .unavailable(String(localized: lockPresentation.unavailableMessage))
+            return false
+        }
+        let attemptGeneration = lockGeneration
+        isAuthenticating = true
+        consumedPromptDeactivation = false
+        defer {
+            isAuthenticating = false
+            consumedPromptDeactivation = false
+        }
+        let outcome = await authPort.authenticate(reason: String(localized: "Turn off App Lock"))
+        guard isLockEnabled, attemptGeneration == lockGeneration, sceneState != .background else {
+            if isLockEnabled {
+                isLocked = true
+                isPrivacyBlanked = true
+            }
+            return false
+        }
+        lastAuthOutcome = outcome
+        guard outcome == .authenticated else {
+            if sceneState != .active {
+                isLocked = true
+                isPrivacyBlanked = true
+            }
+            return false
+        }
+        if sceneState == .active {
+            commitLockDisabled()
+            return true
+        }
+        pendingAuthenticatedAction = .disableLock(generation: attemptGeneration)
+        isLocked = true
+        isPrivacyBlanked = true
+        return false
     }
 
     func handleSceneWillDeactivateOrBackground(isBackground: Bool = false) {
@@ -169,10 +229,14 @@ final class FaceIDLockController {
         isLocked = true
         if isBackground {
             lockGeneration &+= 1
-            pendingAuthenticatedGeneration = nil
-        } else if previousState == .active, !isAuthenticating {
-            lockGeneration &+= 1
-            pendingAuthenticatedGeneration = nil
+            pendingAuthenticatedAction = nil
+        } else if previousState == .active {
+            if isAuthenticating, !consumedPromptDeactivation {
+                consumedPromptDeactivation = true
+            } else {
+                lockGeneration &+= 1
+                pendingAuthenticatedAction = nil
+            }
         }
     }
 
@@ -181,34 +245,48 @@ final class FaceIDLockController {
         if !isLockEnabled {
             isPrivacyBlanked = false
             isLocked = false
-            pendingAuthenticatedGeneration = nil
+            pendingAuthenticatedAction = nil
             return
         }
-        if let verifiedGeneration = pendingAuthenticatedGeneration,
-           verifiedGeneration == lockGeneration {
-            pendingAuthenticatedGeneration = nil
+        guard let pending = pendingAuthenticatedAction,
+              pending.generation == lockGeneration
+        else {
+            return
+        }
+        switch pending {
+        case .unlock:
+            pendingAuthenticatedAction = nil
             isLocked = false
             isPrivacyBlanked = false
+        case .disableLock:
+            commitLockDisabled()
         }
     }
 
     @discardableResult
     func unlockSession() async -> Bool {
+        guard !isAuthenticating else {
+            return false
+        }
         guard isLockEnabled, isLocked else {
             isPrivacyBlanked = false
             isLocked = false
             return true
         }
-        guard !isAuthenticating, sceneState == .active else {
+        guard sceneState == .active else {
             return false
         }
         let attemptGeneration = lockGeneration
         isAuthenticating = true
-        defer { isAuthenticating = false }
+        consumedPromptDeactivation = false
+        defer {
+            isAuthenticating = false
+            consumedPromptDeactivation = false
+        }
         let outcome = await authPort.authenticate(reason: String(localized: "Unlock Vetro session"))
-        guard attemptGeneration == lockGeneration, sceneState != .background else {
-            isLocked = true
-            isPrivacyBlanked = true
+        guard isLockEnabled, attemptGeneration == lockGeneration, sceneState != .background else {
+            isLocked = isLockEnabled
+            isPrivacyBlanked = isLockEnabled
             return false
         }
         lastAuthOutcome = outcome
@@ -218,15 +296,24 @@ final class FaceIDLockController {
             return false
         }
         if sceneState == .active {
-            pendingAuthenticatedGeneration = nil
+            pendingAuthenticatedAction = nil
             isLocked = false
             isPrivacyBlanked = false
             return true
         }
-        pendingAuthenticatedGeneration = attemptGeneration
+        pendingAuthenticatedAction = .unlock(generation: attemptGeneration)
         isLocked = true
         isPrivacyBlanked = true
         return false
+    }
+
+    private func commitLockDisabled() {
+        isLockEnabled = false
+        preferences.set(false, forKey: Self.preferenceKey)
+        isPrivacyBlanked = false
+        isLocked = false
+        pendingAuthenticatedAction = nil
+        lastAuthOutcome = nil
     }
 
     func recordBlockedVideoFrame() {

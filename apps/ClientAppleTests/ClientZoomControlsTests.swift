@@ -248,7 +248,7 @@ struct ClientZoomControlsTests {
             preferences: InMemoryClientPreferenceBackend()
         )
         let store = makeConnectedStore(faceIDLockController: lockController)
-        #expect(store.faceIDLockController.setLockEnabled(true))
+        #expect(store.faceIDLockController.enableLock())
         await store.handleScenePhaseChange(.inactive)
         #expect(store.faceIDLockController.shouldBlockVideoFrames)
 

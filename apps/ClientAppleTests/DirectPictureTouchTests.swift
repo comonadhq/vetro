@@ -186,7 +186,7 @@ struct DirectPictureTouchTests {
             displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 1600, height: 900, scaleFactor: 2)],
             hostInputEnabled: true
         )
-        #expect(store.faceIDLockController.setLockEnabled(true))
+        #expect(store.faceIDLockController.enableLock())
         await store.handleScenePhaseChange(.inactive)
         #expect(store.faceIDLockController.shouldBlockVideoFrames)
 

@@ -8,6 +8,7 @@ struct IndirectPointerCaptureView: UIViewRepresentable {
     var isRelativeTrackpadModeActive = false
     var isInputEnabled = true
     var hasRenderedFrame = false
+    var isPrivacyLocked = false
 
     func makeUIView(context _: Context) -> IndirectPointerCaptureUIView {
         let view = IndirectPointerCaptureUIView(
@@ -18,7 +19,8 @@ struct IndirectPointerCaptureView: UIViewRepresentable {
         view.syncAccessibility(
             hostName: hostName,
             isInputEnabled: isInputEnabled,
-            hasRenderedFrame: hasRenderedFrame
+            hasRenderedFrame: hasRenderedFrame,
+            isPrivacyLocked: isPrivacyLocked
         )
         return view
     }
@@ -29,7 +31,8 @@ struct IndirectPointerCaptureView: UIViewRepresentable {
         uiView.syncAccessibility(
             hostName: hostName,
             isInputEnabled: isInputEnabled,
-            hasRenderedFrame: hasRenderedFrame
+            hasRenderedFrame: hasRenderedFrame,
+            isPrivacyLocked: isPrivacyLocked
         )
     }
 }

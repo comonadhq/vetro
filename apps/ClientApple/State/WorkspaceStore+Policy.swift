@@ -168,21 +168,6 @@ extension WorkspaceStore {
         }
     }
 
-    @discardableResult
-    func unlockWithFaceID() async -> Bool {
-        let unlocked = await faceIDLockController.unlockSession()
-        guard unlocked else {
-            return false
-        }
-        privacyCoverCoordinator.removeCovers()
-        if connectionState.isConnected, isSceneActive {
-            videoRenderer.handleSceneDidBecomeActive()
-            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
-            await syncAudioLifecycleSynchronously()?.value
-        }
-        return true
-    }
-
     func ensurePairingAllowed(forHostPublicKeyHex publicKeyHex: String) async throws(ClientPairingError) {
         let persistedHosts = await (try? hostStore.loadHosts()) ?? pairedHosts
         guard effectiveEntitlement().canPairHost(publicKeyHex: publicKeyHex, existingHosts: persistedHosts) else {

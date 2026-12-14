@@ -122,7 +122,7 @@ struct FaceIDLockTests {
             preferences: InMemoryClientPreferenceBackend()
         )
         let store = makeConnectedStore(renderer: renderer, lockController: lockController)
-        lockController.setLockEnabled(true)
+        lockController.enableLock()
 
         let keyframe = try makeSampleKeyframe()
         store.renderVideoPacket(keyframe)
@@ -199,15 +199,12 @@ struct FaceIDLockTests {
             preferences: preferences
         )
         #expect(firstController.isLockEnabled == false)
-        firstController.setLockEnabled(true)
+        firstController.enableLock()
 
-        let reloadedController = FaceIDLockController(
-            authPort: StubBiometricAuthPort(),
-            preferences: preferences
-        )
-        #expect(reloadedController.isLockEnabled == true)
-
-        reloadedController.setLockEnabled(false)
+        let reloadedController = FaceIDLockController(authPort: StubBiometricAuthPort(), preferences: preferences)
+        #expect(reloadedController.isLockEnabled && reloadedController.isLocked && reloadedController.isPrivacyBlanked)
+        #expect(await reloadedController.unlockSession() == true)
+        #expect(await reloadedController.disableLock() == true)
         let keychain = InMemoryClientKeychainBackend()
         let sink = TrackingDisplaySink()
         let renderer = HardwareVideoRenderer(sink: sink)
@@ -257,7 +254,7 @@ struct FaceIDLockTests {
             preferences: InMemoryClientPreferenceBackend()
         )
         let store = makeConnectedStore(renderer: renderer, lockController: lockController)
-        lockController.setLockEnabled(true)
+        lockController.enableLock()
 
         await store.handleScenePhaseChange(.background)
         await store.handleScenePhaseChange(.active)
@@ -298,27 +295,25 @@ struct FaceIDLockTests {
         let preferences = InMemoryClientPreferenceBackend()
         let controller = FaceIDLockController(authPort: port, preferences: preferences)
 
-        #expect(controller.setLockEnabled(true) == false)
+        #expect(controller.enableLock() == false)
         #expect(controller.isLockEnabled == false)
         #expect(preferences.bool(forKey: FaceIDLockController.preferenceKey) == false)
 
         port.setAvailable(true)
-        #expect(controller.setLockEnabled(true) == true)
+        #expect(controller.enableLock() == true)
         #expect(controller.isLockEnabled == true)
 
         controller.handleSceneWillDeactivateOrBackground(isBackground: true)
         controller.handleSceneDidBecomeActive()
         #expect(controller.isLocked)
 
-        #expect(controller.setLockEnabled(false) == false)
-        #expect(controller.isLockEnabled == true)
-        #expect(controller.isLocked == true)
-        #expect(controller.isPrivacyBlanked == true)
+        #expect(await controller.disableLock() == false)
+        #expect(port.promptCount == 0 && controller.isLockEnabled && controller.isLocked && controller.isPrivacyBlanked)
         #expect(preferences.bool(forKey: FaceIDLockController.preferenceKey) == true)
 
         #expect(await controller.unlockSession() == true)
-        #expect(controller.setLockEnabled(false) == true)
-        #expect(controller.isLockEnabled == false)
+        #expect(await controller.disableLock() == true)
+        #expect(port.promptCount == 2 && controller.isLockEnabled == false)
     }
 
     @Test("Engaging app lock dismisses presented sheets so the unlock overlay is never covered")
@@ -331,7 +326,7 @@ struct FaceIDLockTests {
             preferences: InMemoryClientPreferenceBackend()
         )
         let store = makeConnectedStore(renderer: renderer, lockController: lockController)
-        lockController.setLockEnabled(true)
+        lockController.enableLock()
         store.upgradePromptReason = .manual
 
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
@@ -379,7 +374,7 @@ private extension FaceIDLockTests {
             preferences: InMemoryClientPreferenceBackend()
         )
         let store = makeConnectedStore(renderer: renderer, lockController: lockController)
-        lockController.setLockEnabled(true)
+        lockController.enableLock()
 
         let keyframe = try makeSampleKeyframe()
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in

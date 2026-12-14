@@ -127,6 +127,9 @@
     "apps/HostMacTests/HostDefaultsCleanupTests.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift",
     "apps/ClientAppleTests/FaceIDLockTests+PrivacyFlush.swift",
+    "apps/ClientAppleTests/FaceIDLockColdLaunchAndDisableTests.swift",
+    "apps/ClientAppleTests/FaceIDLockColdLaunchAndDisableTests+Accessibility.swift",
+    "apps/ClientAppleUITests/PrivacySnapshotUITests.swift",
     "Tests/CoreProtocolTests/ProductivityProtocolTests.swift",
     "Tests/TransportCoreTests/MediaLaneQueuesTests.swift",
     "Tests/NetworkAdaptersTests/MediaLaneIntegrationTests.swift",
@@ -1173,7 +1176,13 @@
         "host-live-tcc-overflow-trusted",
         "host-live-tcc-file-gate-selection",
         "host-live-tcc-welcome-manual-viewonly",
-        "host-live-tcc-vd-host-timeout"
+        "host-live-tcc-vd-host-timeout",
+        "client-applock-cold-launch",
+        "client-applock-uikit-surfaces",
+        "client-applock-cold-launch-voiceover",
+        "client-applock-disable-biometry",
+        "client-applock-disable-lifecycle",
+        "client-applock-laws"
       ]
     },
     {

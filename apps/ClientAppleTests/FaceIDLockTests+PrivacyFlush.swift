@@ -90,7 +90,7 @@ extension FaceIDLockTests {
         )
         let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
-        lockController.setLockEnabled(true)
+        lockController.enableLock()
         return store
     }
 

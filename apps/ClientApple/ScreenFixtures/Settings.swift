@@ -105,7 +105,13 @@
             hostStore: PairedHostStore
         ) -> WorkspaceStore {
             let preferences = InMemoryClientPreferenceBackend()
-            preferences.set(fixture == .security || fixture == .root, forKey: FaceIDLockController.preferenceKey)
+            let lockController = FaceIDLockController(
+                authPort: FixedBiometryFixturePort(biometry: .faceID),
+                preferences: preferences
+            )
+            if fixture == .security || fixture == .root {
+                lockController.enableLock()
+            }
             let mode: EntitlementMode = fixture == .plan || fixture == .root ? .storeKitManaged : .selfBuilt
             let store = WorkspaceStore(
                 hostStore: hostStore,
@@ -113,10 +119,7 @@
                 groupStore: DeviceGroupStore(backend: backend),
                 cloudflareAuthStore: CloudflareAuthStore(backend: backend),
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: mode),
-                faceIDLockController: FaceIDLockController(
-                    authPort: FixedBiometryFixturePort(biometry: .faceID),
-                    preferences: preferences
-                ),
+                faceIDLockController: lockController,
                 enableBonjour: false,
                 networkPathMonitor: nil
             )

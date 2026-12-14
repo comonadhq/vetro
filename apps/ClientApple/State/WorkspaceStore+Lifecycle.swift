@@ -86,4 +86,33 @@ extension WorkspaceStore {
         await applyScenePhaseChangeSynchronously(phase)?.value
         await tailnetPolicyTail?.value
     }
+
+    @discardableResult
+    func unlockWithFaceID() async -> Bool {
+        let unlocked = await faceIDLockController.unlockSession()
+        guard unlocked else {
+            return false
+        }
+        await resumeAfterLockCleared()
+        return true
+    }
+
+    @discardableResult
+    func disableAppLockWithFaceID() async -> Bool {
+        let disabled = await faceIDLockController.disableLock()
+        guard disabled else {
+            return false
+        }
+        await resumeAfterLockCleared()
+        return true
+    }
+
+    private func resumeAfterLockCleared() async {
+        privacyCoverCoordinator.removeCovers()
+        if connectionState.isConnected, isSceneActive {
+            videoRenderer.handleSceneDidBecomeActive()
+            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
+            await syncAudioLifecycleSynchronously()?.value
+        }
+    }
 }

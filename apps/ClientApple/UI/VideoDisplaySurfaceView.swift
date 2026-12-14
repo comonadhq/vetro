@@ -160,6 +160,8 @@ private final class DisplayLayerContainerView: UIView {
         super.init(frame: frame)
         clipsToBounds = true
         isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
     }
 
     @available(*, unavailable)

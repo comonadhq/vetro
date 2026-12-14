@@ -229,7 +229,7 @@ private extension ClientFailoverInvalidationTests {
             try await harness.store.connect(to: harness.otherHost)
             try await waitUntilFailoverCondition { harness.store.connectionState.isConnected }
         case .faceIDLock:
-            #expect(harness.lockController.setLockEnabled(true))
+            #expect(harness.lockController.enableLock())
             await harness.store.handleScenePhaseChange(.background)
         case .entitlementDowngrade:
             harness.billingClient.setVerifiedEntitlements([])
