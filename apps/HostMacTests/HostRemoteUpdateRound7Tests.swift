@@ -233,6 +233,58 @@ struct HostRemoteUpdateRound7Tests {
         await failureTask.value
         #expect(auditLog.snapshot().contains { $0.action == "host_update_relaunch" && $0.result == "network_error" })
     }
+
+    @Test(
+        "Loopback server release before queued client handler runs still closes the accepted socket",
+        .timeLimit(.minutes(1))
+    )
+    func loopbackServerReleaseBeforeQueuedClientHandlerRunsClosesSocket() async throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vetro-r8-s24-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let archiveURL = tempRoot.appendingPathComponent("update.zip")
+        try Data("signed-archive-payload".utf8).write(to: archiveURL)
+
+        let testClientQueue = DispatchQueue(label: "uk.co.comonad.vetro.test.s24", attributes: .concurrent)
+        testClientQueue.suspend()
+        var queueResumed = false
+        defer {
+            if !queueResumed {
+                testClientQueue.resume()
+            }
+        }
+
+        var server: HostUpdateLoopbackArchiveServer? = HostUpdateLoopbackArchiveServer.start(
+            archiveFileURL: archiveURL,
+            clientQueue: testClientQueue
+        )
+        try #require(server != nil)
+        weak let weakServer = server
+        let serverPort = try UInt16(#require(server?.downloadURL.port))
+
+        let clientFD = try connectLoopbackClient(to: serverPort)
+        defer { Darwin.close(clientFD) }
+        let clientLocalPort = try #require(localPort(of: clientFD))
+
+        try await waitUntilMain {
+            openServerSocketFD(localPort: serverPort, peerPort: clientLocalPort) != nil
+        }
+        server?.stop()
+        server = nil
+        #expect(weakServer == nil)
+
+        testClientQueue.resume()
+        queueResumed = true
+        await withCheckedContinuation { continuation in
+            testClientQueue.async(flags: .barrier) {
+                continuation.resume()
+            }
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(!hasAnySocketBound(to: serverPort))
+    }
 }
 
 private final class HookedAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
@@ -323,5 +375,75 @@ private extension HostRemoteUpdateRound7Tests {
             }
         }
         throw NetworkAdapterError.requestTimedOut
+    }
+
+    func connectLoopbackClient(to port: UInt16) throws -> Int32 {
+        let clientFD = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        try #require(clientFD >= 0)
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        address.sin_addr = in_addr(s_addr: in_addr_t(INADDR_LOOPBACK).bigEndian)
+        let connected = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                Darwin.connect(clientFD, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        if connected != 0 {
+            Darwin.close(clientFD)
+        }
+        try #require(connected == 0)
+        return clientFD
+    }
+
+    func localPort(of fd: Int32) -> UInt16? {
+        var addr = sockaddr_in()
+        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let result = withUnsafeMutablePointer(to: &addr) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                Darwin.getsockname(fd, sockPtr, &len)
+            }
+        }
+        guard result == 0, addr.sin_family == sa_family_t(AF_INET) else { return nil }
+        return UInt16(bigEndian: addr.sin_port)
+    }
+
+    func peerPort(of fd: Int32) -> UInt16? {
+        var addr = sockaddr_in()
+        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let result = withUnsafeMutablePointer(to: &addr) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                Darwin.getpeername(fd, sockPtr, &len)
+            }
+        }
+        guard result == 0, addr.sin_family == sa_family_t(AF_INET) else { return nil }
+        return UInt16(bigEndian: addr.sin_port)
+    }
+
+    func openServerSocketFD(localPort targetLocal: UInt16, peerPort targetPeer: UInt16) -> Int32? {
+        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd") else {
+            return nil
+        }
+        for name in entries {
+            guard let fd = Int32(name),
+                  localPort(of: fd) == targetLocal,
+                  peerPort(of: fd) == targetPeer
+            else {
+                continue
+            }
+            return fd
+        }
+        return nil
+    }
+
+    func hasAnySocketBound(to targetLocal: UInt16) -> Bool {
+        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd") else {
+            return false
+        }
+        return entries.contains { name in
+            guard let fd = Int32(name) else { return false }
+            return localPort(of: fd) == targetLocal
+        }
     }
 }

@@ -4,6 +4,30 @@ import Darwin
 import Foundation
 import Synchronization
 
+private final class OwnedSocketDescriptor: @unchecked Sendable {
+    let rawValue: Int32
+    private let isClosed = Mutex(false)
+
+    init(_ rawValue: Int32) {
+        self.rawValue = rawValue
+    }
+
+    func close() {
+        let shouldClose = isClosed.withLock { closed -> Bool in
+            guard !closed else { return false }
+            closed = true
+            return true
+        }
+        if shouldClose {
+            Darwin.close(rawValue)
+        }
+    }
+
+    deinit {
+        close()
+    }
+}
+
 final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
     private struct State {
         var isStopped = false
@@ -20,14 +44,13 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
     private let expectedPath: String
     private let fileName: String
     private let acceptQueue = DispatchQueue(label: "uk.co.comonad.vetro.host.update.loopback.accept")
-    private let clientQueue = DispatchQueue(
-        label: "uk.co.comonad.vetro.host.update.loopback.client",
-        qos: .userInitiated,
-        attributes: .concurrent
-    )
+    private let clientQueue: DispatchQueue
     private let state = Mutex(State())
 
-    static func start(archiveFileURL: URL) -> HostUpdateLoopbackArchiveServer? {
+    static func start(
+        archiveFileURL: URL,
+        clientQueue: DispatchQueue? = nil
+    ) -> HostUpdateLoopbackArchiveServer? {
         guard let values = try? archiveFileURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
               values.isRegularFile == true,
               let size = values.fileSize,
@@ -49,7 +72,12 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
             archiveFileURL: archiveFileURL,
             fileSize: Int64(size),
             expectedPath: expectedPath,
-            fileName: fileName
+            fileName: fileName,
+            clientQueue: clientQueue ?? DispatchQueue(
+                label: "uk.co.comonad.vetro.host.update.loopback.client",
+                qos: .userInitiated,
+                attributes: .concurrent
+            )
         )
         server.startAcceptSource(listenFD: bound.listenFD)
         return server
@@ -103,13 +131,15 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
         archiveFileURL: URL,
         fileSize: Int64,
         expectedPath: String,
-        fileName: String
+        fileName: String,
+        clientQueue: DispatchQueue
     ) {
         self.downloadURL = downloadURL
         self.archiveFileURL = archiveFileURL
         self.fileSize = fileSize
         self.expectedPath = expectedPath
         self.fileName = fileName
+        self.clientQueue = clientQueue
     }
 
     deinit {
@@ -148,6 +178,7 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
             source.resume()
         } else {
             source.cancel()
+            source.resume()
         }
     }
 
@@ -180,16 +211,25 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
                 }
                 return
             }
+            let ownedClient = OwnedSocketDescriptor(clientFD)
             clientQueue.async { [weak self] in
-                self?.serveOwnedClient(clientFD: clientFD)
+                guard let self else {
+                    ownedClient.close()
+                    return
+                }
+                self.serveOwnedClient(ownedClient)
             }
         }
     }
 
-    private func serveOwnedClient(clientFD: Int32) {
+    private func serveOwnedClient(_ ownedClient: OwnedSocketDescriptor) {
+        let clientFD = ownedClient.rawValue
         defer {
             state.withLock { _ = $0.activeClientFDs.remove(clientFD) }
-            Darwin.close(clientFD)
+            ownedClient.close()
+        }
+        guard !state.withLock({ $0.isStopped }) else {
+            return
         }
         let clientFlags = Darwin.fcntl(clientFD, F_GETFL, 0)
         if clientFlags >= 0 {
