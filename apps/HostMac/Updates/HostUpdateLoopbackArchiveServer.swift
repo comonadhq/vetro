@@ -7,16 +7,24 @@ import Synchronization
 final class LoopbackOwnedSocket: @unchecked Sendable {
     let rawValue: Int32
     private let openFD: Mutex<Int32?>
+    private let shutdownFD: @Sendable (Int32) -> Void
+    private let closeFD: @Sendable (Int32) -> Void
 
-    init(_ rawValue: Int32) {
+    init(
+        _ rawValue: Int32,
+        shutdownFD: @escaping @Sendable (Int32) -> Void = { _ = Darwin.shutdown($0, SHUT_RDWR) },
+        closeFD: @escaping @Sendable (Int32) -> Void = { _ = Darwin.close($0) }
+    ) {
         self.rawValue = rawValue
         openFD = Mutex(rawValue)
+        self.shutdownFD = shutdownFD
+        self.closeFD = closeFD
     }
 
     func shutdown() {
         openFD.withLock { activeFD in
             guard let activeFD else { return }
-            _ = Darwin.shutdown(activeFD, SHUT_RDWR)
+            shutdownFD(activeFD)
         }
     }
 
@@ -24,7 +32,7 @@ final class LoopbackOwnedSocket: @unchecked Sendable {
         openFD.withLock { activeFD in
             guard let fd = activeFD else { return }
             activeFD = nil
-            Darwin.close(fd)
+            closeFD(fd)
         }
     }
 

@@ -25,25 +25,11 @@ struct HostRemoteUpdateRound7Tests {
         try Data("signed-archive-payload".utf8).write(to: archiveURL)
         let server = try #require(HostUpdateLoopbackArchiveServer.start(archiveFileURL: archiveURL))
         defer { server.stop() }
-        let port = try #require(server.downloadURL.port)
-
-        let clientFD = Darwin.socket(AF_INET, SOCK_STREAM, 0)
-        try #require(clientFD >= 0)
+        let port = try UInt16(#require(server.downloadURL.port))
+        let clientFD = try connectLoopbackClient(to: port)
         defer { Darwin.close(clientFD) }
         var recvTimeout = timeval(tv_sec: 1, tv_usec: 0)
         _ = Darwin.setsockopt(clientFD, SOL_SOCKET, SO_RCVTIMEO, &recvTimeout, socklen_t(MemoryLayout<timeval>.size))
-
-        var address = sockaddr_in()
-        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = UInt16(port).bigEndian
-        address.sin_addr = in_addr(s_addr: in_addr_t(INADDR_LOOPBACK).bigEndian)
-        let connected = withUnsafePointer(to: &address) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
-                Darwin.connect(clientFD, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
-            }
-        }
-        #expect(connected == 0)
 
         try await Task.sleep(for: .milliseconds(100))
         server.stop()
@@ -287,43 +273,35 @@ struct HostRemoteUpdateRound7Tests {
     }
 
     @Test(
-        "Owned loopback socket shutdown after close never shuts down an unrelated reused descriptor",
+        "Owned loopback socket never invokes shutdown after close sequentially or concurrently",
         .timeLimit(.minutes(1))
     )
-    func loopbackOwnedSocketShutdownAfterCloseNeverTouchesReusedDescriptor() throws {
-        var firstPair: [Int32] = [-1, -1]
-        try #require(Darwin.socketpair(AF_UNIX, SOCK_STREAM, 0, &firstPair) == 0)
-        defer { Darwin.close(firstPair[1]) }
+    func loopbackOwnedSocketNeverInvokesShutdownAfterClose() async throws {
+        let closedCase = try makeRecordedOwnedSocketPair()
+        defer { Darwin.close(closedCase.peerFD) }
+        closedCase.owned.close()
+        closedCase.owned.shutdown()
+        closedCase.owned.close()
+        #expect(closedCase.recordedOps() == ["close"])
 
-        let reusedCandidateFD = firstPair[0]
-        let owned = LoopbackOwnedSocket(reusedCandidateFD)
-        owned.close()
+        let liveCase = try makeRecordedOwnedSocketPair()
+        defer { Darwin.close(liveCase.peerFD) }
+        liveCase.owned.shutdown()
+        var peerByte: UInt8 = 0
+        #expect(Darwin.read(liveCase.peerFD, &peerByte, 1) == 0)
+        liveCase.owned.close()
+        #expect(liveCase.recordedOps() == ["shutdown", "close"])
 
-        var unrelatedPair: [Int32] = [-1, -1]
-        try #require(Darwin.socketpair(AF_UNIX, SOCK_STREAM, 0, &unrelatedPair) == 0)
-        defer {
-            Darwin.close(unrelatedPair[0])
-            Darwin.close(unrelatedPair[1])
+        for _ in 0 ..< 32 {
+            let raceCase = try makeRecordedOwnedSocketPair()
+            defer { Darwin.close(raceCase.peerFD) }
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { raceCase.owned.close() }
+                group.addTask { raceCase.owned.shutdown() }
+            }
+            let recorded = raceCase.recordedOps()
+            #expect(recorded == ["close"] || recorded == ["shutdown", "close"])
         }
-        var noSigPipe: Int32 = 1
-        _ = Darwin.setsockopt(
-            unrelatedPair[0],
-            SOL_SOCKET,
-            SO_NOSIGPIPE,
-            &noSigPipe,
-            socklen_t(MemoryLayout<Int32>.size)
-        )
-        #expect(unrelatedPair[0] == reusedCandidateFD || unrelatedPair[1] == reusedCandidateFD)
-
-        owned.shutdown()
-
-        var sent: UInt8 = 0x5A
-        let written = Darwin.write(unrelatedPair[0], &sent, 1)
-        #expect(written == 1)
-        var received: UInt8 = 0
-        let readCount = Darwin.read(unrelatedPair[1], &received, 1)
-        #expect(readCount == 1)
-        #expect(received == 0x5A)
     }
 }
 
@@ -437,29 +415,20 @@ private extension HostRemoteUpdateRound7Tests {
         return clientFD
     }
 
-    func localPort(of fd: Int32) -> UInt16? {
+    func socketPort(
+        of fd: Int32,
+        using lookup: (Int32, UnsafeMutablePointer<sockaddr>?, UnsafeMutablePointer<socklen_t>?) -> Int32
+    ) -> UInt16? {
         var addr = sockaddr_in()
         var len = socklen_t(MemoryLayout<sockaddr_in>.size)
         let result = withUnsafeMutablePointer(to: &addr) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
-                Darwin.getsockname(fd, sockPtr, &len)
-            }
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { lookup(fd, $0, &len) }
         }
         guard result == 0, addr.sin_family == sa_family_t(AF_INET) else { return nil }
         return UInt16(bigEndian: addr.sin_port)
     }
 
-    func peerPort(of fd: Int32) -> UInt16? {
-        var addr = sockaddr_in()
-        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
-        let result = withUnsafeMutablePointer(to: &addr) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
-                Darwin.getpeername(fd, sockPtr, &len)
-            }
-        }
-        guard result == 0, addr.sin_family == sa_family_t(AF_INET) else { return nil }
-        return UInt16(bigEndian: addr.sin_port)
-    }
+    func localPort(of fd: Int32) -> UInt16? { socketPort(of: fd, using: Darwin.getsockname) }
 
     func openServerSocketFD(localPort targetLocal: UInt16, peerPort targetPeer: UInt16) -> Int32? {
         guard let entries = try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd") else {
@@ -468,7 +437,7 @@ private extension HostRemoteUpdateRound7Tests {
         for name in entries {
             guard let fd = Int32(name),
                   localPort(of: fd) == targetLocal,
-                  peerPort(of: fd) == targetPeer
+                  socketPort(of: fd, using: Darwin.getpeername) == targetPeer
             else {
                 continue
             }
@@ -486,4 +455,38 @@ private extension HostRemoteUpdateRound7Tests {
             return localPort(of: fd) == targetLocal
         }
     }
+
+    func makeRecordedOwnedSocketPair() throws -> RecordedOwnedSocketPair {
+        var pair: [Int32] = [-1, -1]
+        try #require(Darwin.socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0)
+        return RecordedOwnedSocketPair(ownedFD: pair[0], peerFD: pair[1])
+    }
+}
+
+private struct RecordedOwnedSocketPair: Sendable {
+    final class Log: @unchecked Sendable {
+        let ops = Mutex<[String]>([])
+    }
+
+    let owned: LoopbackOwnedSocket
+    let peerFD: Int32
+    private let log = Log()
+
+    init(ownedFD: Int32, peerFD: Int32) {
+        let log = log
+        self.peerFD = peerFD
+        owned = LoopbackOwnedSocket(
+            ownedFD,
+            shutdownFD: { fd in
+                log.ops.withLock { $0.append("shutdown") }
+                _ = Darwin.shutdown(fd, SHUT_RDWR)
+            },
+            closeFD: { fd in
+                log.ops.withLock { $0.append("close") }
+                _ = Darwin.close(fd)
+            }
+        )
+    }
+
+    func recordedOps() -> [String] { log.ops.withLock { $0 } }
 }
