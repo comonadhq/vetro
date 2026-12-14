@@ -213,29 +213,28 @@ extension HostSessionController {
         remoteUpdate.committedRelaunchResume = nil
         remoteUpdate.authorityGate.clearRelaunchCommitted()
         remoteUpdate.resetFlowState()
-        await (committedPeer?.host ?? sessionArbiter)?.resumeAcceptingNewSessionsAfterFailedUpdate()
         refreshRemoteUpdateAuthorityGate()
-        if let committedPeer {
-            let failureTask = enqueueRemoteUpdateAuditAndSend { [weak self] in
-                guard let self else { return }
-                if self.isHosting, self.activeSessionID == committedPeer.sessionID {
-                    await self.auditAndSendUpdateFailure(
-                        action: .hostUpdateRelaunch,
-                        reason: reason,
-                        targetVersion: committedTarget,
-                        peer: committedPeer
-                    )
-                } else {
-                    _ = await self.recordHostUpdateAudit(
-                        action: .hostUpdateRelaunch,
-                        result: .failure(reason),
-                        targetVersion: committedTarget,
-                        peer: committedPeer
-                    )
-                }
+        let failureTask = enqueueRemoteUpdateAuditAndSend { [weak self] in
+            guard let self else { return }
+            await (committedPeer?.host ?? self.sessionArbiter)?.resumeAcceptingNewSessionsAfterFailedUpdate()
+            guard let committedPeer else { return }
+            if self.isHosting, self.activeSessionID == committedPeer.sessionID {
+                await self.auditAndSendUpdateFailure(
+                    action: .hostUpdateRelaunch,
+                    reason: reason,
+                    targetVersion: committedTarget,
+                    peer: committedPeer
+                )
+            } else {
+                _ = await self.recordHostUpdateAudit(
+                    action: .hostUpdateRelaunch,
+                    result: .failure(reason),
+                    targetVersion: committedTarget,
+                    peer: committedPeer
+                )
             }
-            await failureTask.value
         }
+        await failureTask.value
     }
 
     func handleRemoteUpdateRelaunchHandoffFailed(_ reason: HostUpdateFailureReason) async {
