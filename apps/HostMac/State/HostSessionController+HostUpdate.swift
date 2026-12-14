@@ -7,14 +7,14 @@ extension HostSessionController {
         remoteUpdate.driver.onRemoteEvent = { [weak self] event in
             self?.handleRemoteUpdateDriverEvent(event)
         }
-        remoteUpdate.driver.onAuthorizeStaging = { [weak self] target in
-            await self?.handleRemoteUpdateAuthorizeStaging(target) ?? false
-        }
-        remoteUpdate.driver.isStagingAuthorized = { [weak self] in
-            self?.isRemoteUpdateStagingStillAuthorized() ?? false
-        }
         remoteUpdate.driver.onBeforeRelaunch = { [weak self] target in
             await self?.handleRemoteUpdateBeforeRelaunch(target) ?? false
+        }
+        remoteUpdate.driver.onFinishRelaunchTeardown = { [weak self] target in
+            await self?.handleRemoteUpdateFinishRelaunchTeardown(target)
+        }
+        remoteUpdate.driver.onCommittedPreparationFailed = { [weak self] reason in
+            await self?.handleRemoteUpdateCommittedPreparationFailed(reason)
         }
         remoteUpdate.driver.onRelaunchHandoffFailed = { [weak self] reason in
             await self?.handleRemoteUpdateRelaunchHandoffFailed(reason)
@@ -352,40 +352,6 @@ extension HostSessionController {
         }
     }
 
-    private func handleRemoteUpdateAuthorizeStaging(_ target: HostUpdateVersionInfo) async -> Bool {
-        if let pendingTask = remoteUpdate.eventSendTask {
-            await pendingTask.value
-        }
-        guard let attemptID = remoteUpdate.attemptID,
-              let peer = remoteUpdate.activePeer,
-              isSameInstallAttempt(attemptID: attemptID, peer: peer, target: target)
-        else {
-            return false
-        }
-        return await authorizeLiveAttempt(
-            attemptID: attemptID,
-            target: target,
-            peer: peer,
-            action: .hostUpdateInstall
-        )
-    }
-
-    private func isRemoteUpdateStagingStillAuthorized() -> Bool {
-        guard let attemptID = remoteUpdate.attemptID,
-              let peer = remoteUpdate.activePeer,
-              let target = remoteUpdate.stagedCandidate,
-              isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target)
-        else {
-            return false
-        }
-        let checker = accessibilityChecker
-        return remoteUpdate.authorityGate.isAttemptAuthorized(
-            sessionID: peer.sessionID,
-            attemptID: attemptID,
-            isAccessible: { checker.isAccessibilityTrusted() }
-        ) == true
-    }
-
     private func handleRemoteUpdateBeforeRelaunch(_ target: HostUpdateVersionInfo) async -> Bool {
         if let pendingTask = remoteUpdate.eventSendTask {
             await pendingTask.value
@@ -419,19 +385,41 @@ extension HostSessionController {
         }
         let commitOutcome = await commitRelaunchWithArbiter(attemptID: attemptID, for: peer)
         guard commitOutcome == .accepted else {
-            await handleArbiterDenial(
-                outcome: commitOutcome,
-                action: .hostUpdateRelaunch,
-                targetVersion: target,
-                peer: peer
-            )
+            if remoteUpdate.attemptID == attemptID {
+                await handleArbiterDenial(
+                    outcome: commitOutcome,
+                    action: .hostUpdateRelaunch,
+                    targetVersion: target,
+                    peer: peer
+                )
+            } else if !accessibilityChecker.isAccessibilityTrusted() {
+                _ = await recordHostUpdateAudit(
+                    action: .hostUpdateRelaunch,
+                    result: .failure(.viewOnlyDenied),
+                    targetVersion: target,
+                    peer: peer
+                )
+            }
             return false
         }
         remoteUpdate.committedRelaunchPeer = peer
         remoteUpdate.committedRelaunchTarget = target
+        return true
+    }
+
+    private func handleRemoteUpdateFinishRelaunchTeardown(_ target: HostUpdateVersionInfo) async {
+        if let pendingTask = remoteUpdate.eventSendTask {
+            await pendingTask.value
+        }
+        guard remoteUpdate.isRelaunchCommitted,
+              let peer = remoteUpdate.committedRelaunchPeer,
+              remoteUpdate.committedRelaunchTarget == target
+        else {
+            return
+        }
         remoteUpdate.committedRelaunchResume = recordPendingUpdateRelaunchResume(target: target)
-        await sendHostUpdateStatus(.relaunching(target), peer: peer)
         if activeSessionID == peer.sessionID {
+            await sendHostUpdateStatus(.relaunching(target), peer: peer)
             stopTunnelCongestionSampler()
         }
         await peer.host.endActiveSession(sessionID: peer.sessionID, reason: .hostUpdating)
@@ -440,6 +428,5 @@ extension HostSessionController {
             await retireSessionSurface(peer.sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
         await stopHosting()
-        return true
     }
 }

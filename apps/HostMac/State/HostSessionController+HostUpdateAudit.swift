@@ -185,6 +185,38 @@ extension HostSessionController {
         return outcome
     }
 
+    func handleRemoteUpdateCommittedPreparationFailed(_ reason: HostUpdateFailureReason) async {
+        guard remoteUpdate.isRelaunchCommitted else {
+            return
+        }
+        let committedPeer = remoteUpdate.committedRelaunchPeer
+        let committedTarget = remoteUpdate.committedRelaunchTarget
+        remoteUpdate.committedRelaunchPeer = nil
+        remoteUpdate.committedRelaunchTarget = nil
+        remoteUpdate.committedRelaunchResume = nil
+        remoteUpdate.authorityGate.clearRelaunchCommitted()
+        remoteUpdate.resetFlowState()
+        await (committedPeer?.host ?? sessionArbiter)?.resumeAcceptingNewSessionsAfterFailedUpdate()
+        refreshRemoteUpdateAuthorityGate()
+        if let committedPeer {
+            if isHosting, activeSessionID == committedPeer.sessionID {
+                await auditAndSendUpdateFailure(
+                    action: .hostUpdateRelaunch,
+                    reason: reason,
+                    targetVersion: committedTarget,
+                    peer: committedPeer
+                )
+            } else {
+                _ = await recordHostUpdateAudit(
+                    action: .hostUpdateRelaunch,
+                    result: .failure(reason),
+                    targetVersion: committedTarget,
+                    peer: committedPeer
+                )
+            }
+        }
+    }
+
     func handleRemoteUpdateRelaunchHandoffFailed(_ reason: HostUpdateFailureReason) async {
         guard remoteUpdate.isRelaunchCommitted else {
             return
@@ -198,7 +230,7 @@ extension HostSessionController {
         remoteUpdate.committedRelaunchResume = nil
         remoteUpdate.authorityGate.clearRelaunchCommitted()
         remoteUpdate.resetFlowState()
-        await sessionArbiter?.resumeAcceptingNewSessionsAfterFailedUpdate()
+        await (committedPeer?.host ?? sessionArbiter)?.resumeAcceptingNewSessionsAfterFailedUpdate()
         if let committedPeer {
             _ = await recordHostUpdateAudit(
                 action: .hostUpdateRelaunch,

@@ -14,7 +14,7 @@ extension SparkleHostUpdateController: SPUUpdaterDelegate {
             return
         }
         let allowed = switch remotePhase {
-        case .idle, .awaitingInstallApproval, .preflightVerifying, .awaitingRelaunchCommit, .relaunching:
+        case .idle, .awaitingInstallApproval, .preflightVerifying, .relaunching:
             false
         case .probingCheck:
             updateCheck == .updateInformation
@@ -48,7 +48,7 @@ extension SparkleHostUpdateController: SPUUpdaterDelegate {
         guard case let .silentInstalling(expected) = remotePhase else {
             return
         }
-        if didCancelRemote || !(isStagingAuthorized?() ?? false) {
+        if didCancelRemote || !didCommitInstall {
             throw NSError(
                 domain: SUSparkleErrorDomain,
                 code: Int(SUError.installationCanceledError.rawValue),

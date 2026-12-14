@@ -72,9 +72,9 @@ protocol HostRemoteUpdateDriving: AnyObject {
     var entitlementMode: EntitlementMode { get }
     var isBusyWithLocalUpdate: Bool { get }
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)? { get set }
-    var onAuthorizeStaging: (@MainActor (HostUpdateVersionInfo) async -> Bool)? { get set }
-    var isStagingAuthorized: (@MainActor () -> Bool)? { get set }
     var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)? { get set }
+    var onFinishRelaunchTeardown: (@MainActor (HostUpdateVersionInfo) async -> Void)? { get set }
+    var onCommittedPreparationFailed: (@MainActor (HostUpdateFailureReason) async -> Void)? { get set }
     var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)? { get set }
 
     func startRemoteCheck() -> HostUpdateFailureReason?
@@ -90,9 +90,9 @@ final class InertHostRemoteUpdateDriver: HostRemoteUpdateDriving {
     let entitlementMode: EntitlementMode
     var isBusyWithLocalUpdate = false
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
-    var onAuthorizeStaging: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
-    var isStagingAuthorized: (@MainActor () -> Bool)?
     var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
+    var onFinishRelaunchTeardown: (@MainActor (HostUpdateVersionInfo) async -> Void)?
+    var onCommittedPreparationFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
     var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
 
     init(

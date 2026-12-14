@@ -30,8 +30,14 @@ private struct PrepAuthChecker: HostUpdateInstallAuthorizationChecking {
 }
 
 private struct PrepSignatureVerifier: HostUpdateSignatureVerifying {
+    let result: HostUpdateSignatureVerificationResult
+
+    init(result: HostUpdateSignatureVerificationResult = .verified) {
+        self.result = result
+    }
+
     func verifyStagedUpdate(_: HostUpdateStagedVerificationInput) -> HostUpdateSignatureVerificationResult {
-        .verified
+        result
     }
 }
 
@@ -79,13 +85,14 @@ struct HostRemoteUpdatePreparationTests {
         )
         #expect(host.isHosting == true)
         #expect(host.activeSessionID != nil)
-        #expect(host.remoteUpdate.isRelaunchCommitted == false)
+        #expect(host.remoteUpdate.isRelaunchCommitted == true)
 
         fakeUpdater.sessionInProgress = false
         let networkError = NSError(domain: SUSparkleErrorDomain, code: Int(SUError.downloadError.rawValue))
         sparkleController.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: networkError)
         let netStatus = try await receiveUpdateStatus(on: client) { $0.state == .failed(.networkError) }
         #expect(netStatus.state == .failed(.networkError))
+        #expect(host.remoteUpdate.isRelaunchCommitted == false)
         #expect(host.isHosting == true)
         #expect(host.activeSessionID != nil)
 
@@ -96,6 +103,7 @@ struct HostRemoteUpdatePreparationTests {
             target: target,
             expectedBgCalls: 2
         )
+        #expect(host.remoteUpdate.isRelaunchCommitted == true)
         fakeUpdater.sessionInProgress = false
         let authLater = NSError(
             domain: SUSparkleErrorDomain,
@@ -104,6 +112,7 @@ struct HostRemoteUpdatePreparationTests {
         sparkleController.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: authLater)
         let authStatus = try await receiveUpdateStatus(on: client) { $0.state == .failed(.requiresAdminAuth) }
         #expect(authStatus.state == .failed(.requiresAdminAuth))
+        #expect(host.remoteUpdate.isRelaunchCommitted == false)
         #expect(host.isHosting == true)
         #expect(host.activeSessionID != nil)
     }
@@ -154,19 +163,14 @@ struct HostRemoteUpdatePreparationTests {
     }
 
     @Test(
-        "Accessibility loss before restart refuses commit, cancels staged installer, and keeps Host open",
+        "Staged signature failure at quit cancels installer, clears commit, and notifies open Client",
         .timeLimit(.minutes(1))
     )
-    func accessibilityLossAtRestartRefusesCommitAndCancelsStagedInstaller() async throws {
+    func stagedSignatureFailureAtQuitCancelsInstallerClearsCommitAndNotifiesClient() async throws {
         let fakeUpdater = PrepFakeSparkleUpdater()
-        let sparkleController = makeSparkleController(updater: fakeUpdater)
+        let sparkleController = makeSparkleController(updater: fakeUpdater, signatureResult: .rejectedDeveloperID)
         let auditLog = InMemoryCareAuditLog()
-        let accessChecker = StubAccessibilityChecker(trusted: true)
-        let (host, client) = try await makeConnectedHost(
-            driver: sparkleController,
-            auditLog: auditLog,
-            accessibilityChecker: accessChecker
-        )
+        let (host, client) = try await makeConnectedHost(driver: sparkleController, auditLog: auditLog)
         defer { Task { await client.close()
             await host.stopHosting()
         } }
@@ -179,10 +183,10 @@ struct HostRemoteUpdatePreparationTests {
             target: target,
             expectedBgCalls: 1
         )
+        #expect(host.remoteUpdate.isRelaunchCommitted == true)
         sparkleController.handleWillDownloadUpdate()
         #expect(sparkleController.handleDownloadedUpdate(isDeltaUpdate: false) == true)
 
-        accessChecker.setTrusted(false)
         let stalled = sparkleController.handleSilentInstallReadyForQuit(candidate: target) {}
         #expect(stalled == false)
         #expect(sparkleController.allowSparkleRelaunch == false)
@@ -194,8 +198,8 @@ struct HostRemoteUpdatePreparationTests {
         sparkleController.userDriver?.handleRemoteUpdateFound(stage: .installing) { _ in }
         sparkleController.handleUpdateCycleFinished(updateCheck: .updates, error: nil)
 
-        let denied = try await receiveUpdateStatus(on: client) { $0.state == .failed(.viewOnlyDenied) }
-        #expect(denied.state == .failed(.viewOnlyDenied))
+        let denied = try await receiveUpdateStatus(on: client) { $0.state == .failed(.signatureInvalid) }
+        #expect(denied.state == .failed(.signatureInvalid))
         #expect(host.isHosting == true)
         #expect(host.activeSessionID != nil)
         #expect(host.remoteUpdate.isRelaunchCommitted == false)
@@ -223,27 +227,11 @@ struct HostRemoteUpdatePreparationTests {
         } }
 
         let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
-        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.checkHostUpdate.encode()))
-        _ = try await receiveUpdateStatus(on: client) { $0.state == .checking }
-        let candidate = SparkleUpdateCandidate(
-            displayVersion: target.version,
-            buildVersion: target.build,
-            releaseNotesHTML: "<p>Notes</p>",
-            installationType: "application",
-            isInformationOnly: false,
-            edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString(),
-            fileURL: URL(string: "https://vetro.comonad.co.uk/releases/VetroHost-1.0.2.zip")
+        try await probeAndRequestInstall(
+            client: client,
+            sparkleController: sparkleController,
+            target: target
         )
-        sparkleController.handleProbedUpdateFound(candidate: candidate)
-        sparkleController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
-        _ = try await receiveUpdateStatus(on: client) {
-            if case .available = $0.state { true } else { false }
-        }
-        try await client.sendFrame(WireFrame(
-            channel: .control,
-            payload: ControlMessage.installHostUpdate(expectedVersion: target.version, expectedBuild: target.build)
-                .encode()
-        ))
 
         try await waitUntilMain { sparkleController.remotePhase == .idle }
         #expect(fakeUpdater.checkForUpdatesInBackgroundCalls == 0)
@@ -253,11 +241,69 @@ struct HostRemoteUpdatePreparationTests {
         let denied = try await receiveUpdateStatus(on: client) { $0.state == .failed(.viewOnlyDenied) }
         #expect(denied.state == .failed(.viewOnlyDenied))
     }
+
+    @Test(
+        "Sparkle never stages an install-on-quit before commit and ordinary quit after denied commit installs nothing",
+        .timeLimit(.minutes(1))
+    )
+    func ordinaryHostQuitAfterDeniedCommitNeverStagesInstallOnQuit() async throws {
+        let fakeUpdater = PrepFakeSparkleUpdater()
+        let sparkleController = makeSparkleController(updater: fakeUpdater)
+        let auditLog = InMemoryCareAuditLog()
+        let (host, client) = try await makeConnectedHost(driver: sparkleController, auditLog: auditLog)
+        defer { Task { await client.close()
+            await host.stopHosting()
+        } }
+
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        try await startInstallThroughPreflight(
+            client: client,
+            sparkleController: sparkleController,
+            fakeUpdater: fakeUpdater,
+            target: target,
+            expectedBgCalls: 1
+        )
+        #expect(host.remoteUpdate.isRelaunchCommitted == true)
+        #expect(host.isHosting == true)
+        #expect(host.activeSessionID != nil)
+
+        fakeUpdater.sessionInProgress = false
+        let netError = NSError(domain: SUSparkleErrorDomain, code: Int(SUError.downloadError.rawValue))
+        sparkleController.handleUpdateCycleFinished(updateCheck: .updatesInBackground, error: netError)
+        _ = try await receiveUpdateStatus(on: client) { $0.state == .failed(.networkError) }
+        #expect(host.remoteUpdate.isRelaunchCommitted == false)
+
+        let deniedUpdater = PrepFakeSparkleUpdater()
+        let accessChecker = StubAccessibilityChecker(trusted: true)
+        let deniedSparkle = makeSparkleController(
+            updater: deniedUpdater,
+            beforePreflightReturns: { accessChecker.setTrusted(false) }
+        )
+        let (deniedHost, deniedClient) = try await makeConnectedHost(
+            driver: deniedSparkle,
+            auditLog: InMemoryCareAuditLog(),
+            accessibilityChecker: accessChecker
+        )
+        defer { Task { await deniedClient.close() } }
+
+        try await probeAndRequestInstall(
+            client: deniedClient,
+            sparkleController: deniedSparkle,
+            target: target
+        )
+        try await waitUntilMain { deniedSparkle.remotePhase == .idle }
+        await deniedHost.shutdownForTermination()
+        #expect(deniedUpdater.checkForUpdatesInBackgroundCalls == 0)
+        #expect(deniedSparkle.allowSparkleRelaunch == false)
+        #expect(deniedHost.remoteUpdate.isRelaunchCommitted == false)
+        #expect(deniedHost.isHosting == false)
+    }
 }
 
 private extension HostRemoteUpdatePreparationTests {
     func makeSparkleController(
         updater: PrepFakeSparkleUpdater,
+        signatureResult: HostUpdateSignatureVerificationResult = .verified,
         beforePreflightReturns: (@Sendable () -> Void)? = nil
     ) -> SparkleHostUpdateController {
         let availability = HostUpdateAvailability.ready(
@@ -271,7 +317,7 @@ private extension HostRemoteUpdatePreparationTests {
             entitlementMode: .storeKitManaged,
             userDefaults: nil,
             authChecker: PrepAuthChecker(),
-            signatureVerifier: PrepSignatureVerifier(),
+            signatureVerifier: PrepSignatureVerifier(result: signatureResult),
             preflightVerifier: PrepPreflightVerifier(beforeReturn: beforePreflightReturns),
             updaterOverride: updater
         )
@@ -311,12 +357,10 @@ private extension HostRemoteUpdatePreparationTests {
         return (host, client)
     }
 
-    func startInstallThroughPreflight(
+    func probeAndRequestInstall(
         client: ClientQuicTransport,
         sparkleController: SparkleHostUpdateController,
-        fakeUpdater: PrepFakeSparkleUpdater,
-        target: HostUpdateVersionInfo,
-        expectedBgCalls: Int
+        target: HostUpdateVersionInfo
     ) async throws {
         try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.checkHostUpdate.encode()))
         _ = try await receiveUpdateStatus(on: client) { $0.state == .checking }
@@ -339,6 +383,16 @@ private extension HostRemoteUpdatePreparationTests {
             payload: ControlMessage.installHostUpdate(expectedVersion: target.version, expectedBuild: target.build)
                 .encode()
         ))
+    }
+
+    func startInstallThroughPreflight(
+        client: ClientQuicTransport,
+        sparkleController: SparkleHostUpdateController,
+        fakeUpdater: PrepFakeSparkleUpdater,
+        target: HostUpdateVersionInfo,
+        expectedBgCalls: Int
+    ) async throws {
+        try await probeAndRequestInstall(client: client, sparkleController: sparkleController, target: target)
         try await waitUntilMain { fakeUpdater.checkForUpdatesInBackgroundCalls == expectedBgCalls }
     }
 

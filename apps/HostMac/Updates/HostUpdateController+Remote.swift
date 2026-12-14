@@ -10,6 +10,8 @@ extension SparkleHostUpdateController {
         edSignature: String
     ) {
         remotePhase = .preflightVerifying(expected: staged)
+        didCommitInstall = false
+        didStartRelaunchHandoff = false
         didCancelRemote = false
         didEmitTerminalRemoteEvent = false
         allowSparkleRelaunch = false
@@ -89,28 +91,34 @@ extension SparkleHostUpdateController {
         edSignature: String,
         archiveSHA256: Data
     ) async {
-        let allowed = await onAuthorizeStaging?(staged) ?? false
-        guard allowed,
-              !Task.isCancelled,
-              !didCancelRemote,
-              remotePhase == .preflightVerifying(expected: staged),
-              let updater,
-              let userDriver
-        else {
+        let committed = await onBeforeRelaunch?(staged) ?? false
+        guard committed else {
             if !didCancelRemote, remotePhase == .preflightVerifying(expected: staged) {
                 finishRemoteFlowAndRestoreSettings()
             }
             return
         }
-        guard !updater.sessionInProgress, updater.allowsAutomaticUpdates else {
-            let reason: HostUpdateFailureReason = updater.sessionInProgress ? .busy : .unconfigured
-            didEmitTerminalRemoteEvent = true
+        guard !Task.isCancelled,
+              !didCancelRemote,
+              remotePhase == .preflightVerifying(expected: staged),
+              let updater,
+              let userDriver
+        else {
             finishRemoteFlowAndRestoreSettings()
-            onRemoteEvent?(.failed(reason))
+            await onCommittedPreparationFailed?(.installFailed)
             return
         }
-        onRemoteEvent?(.readyToInstall(staged))
-        onRemoteEvent?(.installing(staged))
+        guard !updater.sessionInProgress, updater.allowsAutomaticUpdates else {
+            let reason: HostUpdateFailureReason = updater.sessionInProgress ? .busy : .unconfigured
+            finishRemoteFlowAndRestoreSettings()
+            await onCommittedPreparationFailed?(reason)
+            return
+        }
+        didCommitInstall = true
+        didStartRelaunchHandoff = false
+        allowSparkleRelaunch = false
+        needsCancelStagedInstaller = false
+        deferredHandoffFailureReason = nil
         savedAutoDownloadSetting = updater.automaticallyDownloadsUpdates
         updater.automaticallyDownloadsUpdates = true
         installStartedAt = Date()
@@ -119,10 +127,9 @@ extension SparkleHostUpdateController {
         didVerifySparkleDownload = false
         expectedEdSignatureBase64 = edSignature
         expectedArchiveSHA256 = archiveSHA256
-        allowSparkleRelaunch = false
-        didStartRelaunchHandoff = false
-        deferredHandoffFailureReason = nil
         remotePhase = .silentInstalling(expected: staged)
+        onRemoteEvent?(.readyToInstall(staged))
+        onRemoteEvent?(.installing(staged))
         userDriver.beginRemoteSession(.silentInstall)
         updater.checkForUpdatesInBackground()
     }
@@ -183,11 +190,10 @@ extension SparkleHostUpdateController {
         guard case let .silentInstalling(expected) = remotePhase else {
             return false
         }
-        let stillAuthorized = isStagingAuthorized?() ?? false
-        guard !didCancelRemote,
+        guard didCommitInstall,
+              !didCancelRemote,
               didVerifySparkleDownload,
               deferredHandoffFailureReason == nil,
-              stillAuthorized,
               candidate == expected,
               verifyDualSignature(for: expected)
         else {
@@ -195,33 +201,25 @@ extension SparkleHostUpdateController {
             allowSparkleRelaunch = false
             needsCancelStagedInstaller = true
             if !didCancelRemote {
-                deferredHandoffFailureReason = deferredHandoffFailureReason
-                    ?? (stillAuthorized ? .signatureInvalid : .viewOnlyDenied)
+                deferredHandoffFailureReason = deferredHandoffFailureReason ?? .signatureInvalid
             }
             return false
         }
-        remotePhase = .awaitingRelaunchCommit(expected: expected)
-        relaunchCommitTask = Task { @MainActor [weak self] in
-            await self?.commitRelaunchAndInvokeInstall(expected: expected, installHandler: installHandler)
+        remotePhase = .relaunching(expected: expected)
+        relaunchTeardownTask = Task { @MainActor [weak self] in
+            await self?.finishRelaunchTeardownAndInvokeInstall(expected: expected, installHandler: installHandler)
         }
         return true
     }
 
-    private func commitRelaunchAndInvokeInstall(
+    private func finishRelaunchTeardownAndInvokeInstall(
         expected: HostUpdateVersionInfo,
         installHandler: @escaping @Sendable () -> Void
     ) async {
-        let committed = await onBeforeRelaunch?(expected) ?? false
-        relaunchCommitTask = nil
-        guard committed else {
-            restoreAutoDownloadSettingIfSaved()
-            allowSparkleRelaunch = false
-            didEmitTerminalRemoteEvent = true
-            needsCancelStagedInstaller = true
-            installHandler()
-            return
-        }
-        guard remotePhase == .awaitingRelaunchCommit(expected: expected),
+        await onFinishRelaunchTeardown?(expected)
+        relaunchTeardownTask = nil
+        guard remotePhase == .relaunching(expected: expected),
+              didCommitInstall,
               !didCancelRemote,
               !Task.isCancelled,
               updater != nil
@@ -241,7 +239,6 @@ extension SparkleHostUpdateController {
         }
         didStartRelaunchHandoff = true
         allowSparkleRelaunch = true
-        remotePhase = .relaunching(expected: expected)
         restoreAutoDownloadSettingIfSaved()
         installHandler()
     }
@@ -251,10 +248,8 @@ extension SparkleHostUpdateController {
             return
         }
         if needsCancelStagedInstaller, let updater, let userDriver {
-            if !didStartRelaunchHandoff, !didCancelRemote, !didEmitTerminalRemoteEvent,
-               let reason = deferredHandoffFailureReason ?? error.map(SparkleErrorClassifier.failureReason(for:)) {
-                didEmitTerminalRemoteEvent = true
-                onRemoteEvent?(.failed(reason))
+            if deferredHandoffFailureReason == nil, let error {
+                deferredHandoffFailureReason = SparkleErrorClassifier.failureReason(for: error)
             }
             needsCancelStagedInstaller = false
             remotePhase = .cancellingStagedInstaller
@@ -267,16 +262,45 @@ extension SparkleHostUpdateController {
            !didCancelRemote {
             return
         }
-        if didStartRelaunchHandoff {
-            let reason = deferredHandoffFailureReason
-                ?? error.map(SparkleErrorClassifier.failureReason(for:))
-                ?? .installFailed
-            finishRemoteFlowAndRestoreSettings()
-            Task { @MainActor [weak self] in
-                await self?.onRelaunchHandoffFailed?(reason)
-            }
+        let isRelaunchingPhase = if case .relaunching = remotePhase { true } else { false }
+        if didStartRelaunchHandoff || isRelaunchingPhase {
+            completeFailedRelaunchHandoff(error: error)
             return
         }
+        if didCommitInstall {
+            completeFailedCommittedPreparation(error: error)
+            return
+        }
+        completeUncommittedUpdateCycle(error: error)
+    }
+
+    private func completeFailedRelaunchHandoff(error: NSError?) {
+        let reason = deferredHandoffFailureReason
+            ?? error.map(SparkleErrorClassifier.failureReason(for:))
+            ?? .installFailed
+        finishRemoteFlowAndRestoreSettings()
+        Task { @MainActor [weak self] in
+            await self?.onRelaunchHandoffFailed?(reason)
+        }
+    }
+
+    private func completeFailedCommittedPreparation(error: NSError?) {
+        let reason = deferredHandoffFailureReason
+            ?? error.map(SparkleErrorClassifier.failureReason(for:))
+            ?? .installFailed
+        let onFailure = onCommittedPreparationFailed
+        didEmitTerminalRemoteEvent = true
+        finishRemoteFlowAndRestoreSettings()
+        if let onFailure {
+            Task { @MainActor in
+                await onFailure(reason)
+            }
+        } else {
+            onRemoteEvent?(.failed(reason))
+        }
+    }
+
+    private func completeUncommittedUpdateCycle(error: NSError?) {
         if !didEmitTerminalRemoteEvent, !didCancelRemote {
             if let deferredReason = deferredHandoffFailureReason {
                 didEmitTerminalRemoteEvent = true
@@ -306,7 +330,7 @@ extension SparkleHostUpdateController {
             guard let self else {
                 return
             }
-            if self.didStartRelaunchHandoff {
+            if self.didStartRelaunchHandoff || self.didCommitInstall {
                 self.deferredHandoffFailureReason = .requiresAdminAuth
                 return
             }
@@ -320,7 +344,7 @@ extension SparkleHostUpdateController {
             guard let self else {
                 return
             }
-            if self.didStartRelaunchHandoff {
+            if self.didStartRelaunchHandoff || self.didCommitInstall {
                 self.deferredHandoffFailureReason = reason
                 return
             }
@@ -342,9 +366,10 @@ extension SparkleHostUpdateController {
     func finishRemoteFlowAndRestoreSettings() {
         preflightTask?.cancel()
         preflightTask = nil
-        relaunchCommitTask = nil
+        relaunchTeardownTask = nil
         restoreAutoDownloadSettingIfSaved()
         remotePhase = .idle
+        didCommitInstall = false
         didStartRelaunchHandoff = false
         didCancelRemote = false
         allowSparkleRelaunch = false
@@ -375,8 +400,7 @@ extension SparkleHostUpdateController {
         guard case .silentInstalling = remotePhase else {
             return false
         }
-        let stillAuthorized = isStagingAuthorized?() ?? false
-        let forcePurge = didCancelRemote || !stillAuthorized || isDeltaUpdate
+        let forcePurge = didCancelRemote || !didCommitInstall || isDeltaUpdate
         let verified = verifyDownloadedArchiveBeforeExtraction(forcePurge: forcePurge)
         if verified {
             didVerifySparkleDownload = true
@@ -385,7 +409,7 @@ extension SparkleHostUpdateController {
         didVerifySparkleDownload = false
         allowSparkleRelaunch = false
         if !didCancelRemote {
-            deferredHandoffFailureReason = stillAuthorized ? .signatureInvalid : .viewOnlyDenied
+            deferredHandoffFailureReason = .signatureInvalid
         }
         return false
     }
@@ -394,14 +418,12 @@ extension SparkleHostUpdateController {
         guard case .silentInstalling = remotePhase else {
             return
         }
-        let stillAuthorized = isStagingAuthorized?() ?? false
-        if !didVerifySparkleDownload || didCancelRemote || !stillAuthorized {
+        if !didVerifySparkleDownload || didCancelRemote || !didCommitInstall {
             _ = verifyDownloadedArchiveBeforeExtraction(forcePurge: true)
             didVerifySparkleDownload = false
             allowSparkleRelaunch = false
             if !didCancelRemote {
-                deferredHandoffFailureReason = deferredHandoffFailureReason
-                    ?? (stillAuthorized ? .signatureInvalid : .viewOnlyDenied)
+                deferredHandoffFailureReason = deferredHandoffFailureReason ?? .signatureInvalid
             }
         }
     }

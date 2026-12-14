@@ -55,9 +55,9 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
     var entitlementMode: EntitlementMode
     var isBusyWithLocalUpdate: Bool
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
-    var onAuthorizeStaging: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
-    var isStagingAuthorized: (@MainActor () -> Bool)?
     var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
+    var onFinishRelaunchTeardown: (@MainActor (HostUpdateVersionInfo) async -> Void)?
+    var onCommittedPreparationFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
     var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
 
     private(set) var startCheckCalls = 0
@@ -153,6 +153,7 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
         onRemoteEvent?(.installing(target))
         let allowed = await onBeforeRelaunch?(target) ?? false
         if allowed {
+            await onFinishRelaunchTeardown?(target)
             didInvokeFinalRelaunch = true
         }
         isRemoteActive = false

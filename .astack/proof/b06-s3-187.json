@@ -83,15 +83,19 @@
         "modelRef": "NoInstallWithoutAuthorizedSession"
       },
       {
-        "name": "No Host relaunch commits without both preflight dual-signature verification and Sparkle downloaded-archive verification, zero administrator prompt requirement, durable HostAuditLog entry, atomic authorization at commit, and clean Session closure.",
+        "name": "Sparkle never begins background download or install-on-quit staging until preflight dual-signature verification passes, HostAuditLog records the relaunch, and HostSessionArbiter atomically commits the attempt.",
+        "modelRef": "NoSparkleStagingWithoutCommit"
+      },
+      {
+        "name": "No Host relaunch teardown executes without both preflight dual-signature verification and Sparkle downloaded-archive verification, zero administrator prompt requirement, durable HostAuditLog entry, atomic commit, and clean Session closure.",
         "modelRef": "NoRelaunchWithoutVerifiedArchive"
       },
       {
-        "name": "Administrator authorization denial, remote cancel, view-only revocation, or Sparkle preparation network failure returns the updater safely to idle on an active Host with zero relaunch.",
+        "name": "Administrator authorization denial, remote cancel, view-only revocation, signature rejection, or Sparkle preparation network failure returns the updater safely to idle on an active Host with commit cleared and zero relaunch.",
         "modelRef": "AdminAuthOrCancelSafe"
       },
       {
-        "name": "Hosting and new-Session acceptance pause only while a relaunch commit is active and recover cleanly if Sparkle fails after commit.",
+        "name": "New-Session acceptance pauses only while committed, hosting and the active Session remain open through Sparkle preparation until restart teardown, and failed handoff restores hosting cleanly.",
         "modelRef": "HostingAndGateConsistentWithCommit"
       },
       {
@@ -213,10 +217,24 @@
       },
       {
         "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+HostUpdate.swift",
+          "symbol": "handleRemoteUpdateBeforeRelaunch"
+        },
+        "modelAction": "CommitAndStartSparkle"
+      },
+      {
+        "concrete": {
           "path": "apps/HostMac/Updates/HostUpdateController+Remote.swift",
           "symbol": "handleSilentInstallReadyForQuit"
         },
-        "modelAction": "CommitRelaunch"
+        "modelAction": "StartRelaunchTeardown"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+HostUpdateAudit.swift",
+          "symbol": "handleRemoteUpdateCommittedPreparationFailed"
+        },
+        "modelAction": "FailSparklePreparation"
       },
       {
         "concrete": {
@@ -248,6 +266,7 @@
     "invariants": [
       "TypeOK",
       "NoInstallWithoutAuthorizedSession",
+      "NoSparkleStagingWithoutCommit",
       "NoRelaunchWithoutVerifiedArchive",
       "AdminAuthOrCancelSafe",
       "HostingAndGateConsistentWithCommit",
@@ -270,10 +289,21 @@
     },
     {
       "file": "formal/HostRemoteUpdate.tla",
-      "action": "CommitRelaunch",
+      "action": "CommitAndStartSparkle",
+      "original": "    /\\ relaunchCommitted' = TRUE",
+      "replacement": "    /\\ relaunchCommitted' = FALSE",
+      "defect": "Start Sparkle background staging without committing the authorized update attempt first.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSparkleStagingWithoutCommit"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "StartRelaunchTeardown",
       "original": "    /\\ sparkleArchiveVerified",
       "replacement": "    /\\ TRUE",
-      "defect": "Allow Host relaunch commit without verifying the archive that Sparkle downloaded and staged.",
+      "defect": "Allow Host relaunch teardown without verifying the archive that Sparkle downloaded and staged.",
       "expect": {
         "kind": "invariant",
         "name": "NoRelaunchWithoutVerifiedArchive"

@@ -35,7 +35,6 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         case awaitingInstallApproval(SparkleUpdateCandidate, HostUpdateVersionInfo)
         case preflightVerifying(expected: HostUpdateVersionInfo)
         case silentInstalling(expected: HostUpdateVersionInfo)
-        case awaitingRelaunchCommit(expected: HostUpdateVersionInfo)
         case relaunching(expected: HostUpdateVersionInfo)
         case cancellingStagedInstaller
     }
@@ -47,9 +46,9 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     let entitlementMode: EntitlementMode
     var onCanCheckForUpdatesChange: ((Bool) -> Void)?
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
-    var onAuthorizeStaging: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
-    var isStagingAuthorized: (@MainActor () -> Bool)?
     var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
+    var onFinishRelaunchTeardown: (@MainActor (HostUpdateVersionInfo) async -> Void)?
+    var onCommittedPreparationFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
     var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
 
     var isBusyWithLocalUpdate: Bool {
@@ -72,6 +71,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     private(set) var canCheckForUpdates = false
 
     var remotePhase: RemotePhase = .idle
+    var didCommitInstall = false
     var didStartRelaunchHandoff = false
     var didCancelRemote = false
     var didEmitTerminalRemoteEvent = false
@@ -86,7 +86,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     var deferredHandoffFailureReason: HostUpdateFailureReason?
     var savedAutoDownloadSetting: Bool?
     var preflightTask: Task<Void, Never>?
-    var relaunchCommitTask: Task<Void, Never>?
+    var relaunchTeardownTask: Task<Void, Never>?
 
     var includesBetaChannel: Bool {
         get {
@@ -193,6 +193,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
             return .busy
         }
         remotePhase = .probingCheck
+        didCommitInstall = false
         didCancelRemote = false
         didEmitTerminalRemoteEvent = false
         didStartRelaunchHandoff = false
@@ -255,7 +256,8 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
 
     @discardableResult
     func cancelRemoteUpdate() -> Bool {
-        guard !didStartRelaunchHandoff,
+        guard !didCommitInstall,
+              !didStartRelaunchHandoff,
               remotePhase != .idle || userDriver?.isRemoteActive == true
         else {
             return false
@@ -264,9 +266,7 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
         allowSparkleRelaunch = false
         preflightTask?.cancel()
         preflightTask = nil
-        let awaitingCommit = if case .awaitingRelaunchCommit = remotePhase { true } else { false }
         if updater?.sessionInProgress != true,
-           !awaitingCommit,
            remotePhase != .cancellingStagedInstaller {
             finishRemoteFlowAndRestoreSettings()
         }

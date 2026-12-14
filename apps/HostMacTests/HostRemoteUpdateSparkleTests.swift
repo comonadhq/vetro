@@ -266,7 +266,7 @@ extension HostRemoteUpdateSparkleTests {
 
         let deniedAuthUpdater = FakeSparkleUpdater()
         let deniedAuthController = makeController(defaults: nil, updater: deniedAuthUpdater)
-        deniedAuthController.onAuthorizeStaging = { _ in false }
+        deniedAuthController.onBeforeRelaunch = { _ in false }
         #expect(deniedAuthController.startRemoteCheck() == nil)
         deniedAuthController.handleProbedUpdateFound(candidate: signedCandidate)
         deniedAuthController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
@@ -282,9 +282,9 @@ extension HostRemoteUpdateSparkleTests {
         )
         var badSigEvents: [HostRemoteUpdateEvent] = []
         badSigController.onRemoteEvent = { badSigEvents.append($0) }
-        let stagingAuthCalled = Mutex(false)
-        badSigController.onAuthorizeStaging = { _ in
-            stagingAuthCalled.withLock { $0 = true }
+        let commitCalled = Mutex(false)
+        badSigController.onBeforeRelaunch = { _ in
+            commitCalled.withLock { $0 = true }
             return true
         }
         #expect(badSigController.startRemoteCheck() == nil)
@@ -292,7 +292,7 @@ extension HostRemoteUpdateSparkleTests {
         badSigController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
         #expect(badSigController.startRemoteInstall(expected: target) == nil)
         try await waitUntilMain { badSigEvents.contains(.failed(.signatureInvalid)) }
-        #expect(stagingAuthCalled.withLock { $0 } == false)
+        #expect(commitCalled.withLock { $0 } == false)
         #expect(badSigUpdater.checkForUpdatesInBackgroundCalls == 0)
     }
 
@@ -463,8 +463,8 @@ private extension HostRemoteUpdateSparkleTests {
             preflightVerifier: StubPreflightVerifier(outcome: preflightOutcome, holdGate: holdPreflight),
             updaterOverride: updater
         )
-        controller.onAuthorizeStaging = { _ in true }
-        controller.isStagingAuthorized = { true }
+        controller.onBeforeRelaunch = { _ in true }
+        controller.onFinishRelaunchTeardown = { _ in }
         return controller
     }
 
