@@ -1,0 +1,99 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>Vetro for Mac Updates</title>
+    <link>https://github.com/comonadhq/vetro</link>
+    <description>Signed releases for Vetro for Mac on macOS 26.</description>
+    <language>en</language>
+    <item>
+      <title>Version 1.0.0-rc.1</title>
+      <pubDate>Mon, 14 Dec 2026 18:08:24 GMT</pubDate>
+      <sparkle:version>10000501</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-rc.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v1.0.0-rc.1</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.1/VetroHost-1.0.0-rc.1.zip" length="21581786" type="application/octet-stream" sparkle:edSignature="mtnKe+2i/tgQwS+Ym1basQc/LLuTidWSYTPLuKJIl3WRLi/6nxwiZnoCH4DAKachf6v7my+cHbjPFSHS8yPXCw==" />
+    </item>
+    <item>
+      <title>Version 1.0.0-beta.5</title>
+      <pubDate>Fri, 11 Dec 2026 06:44:34 GMT</pubDate>
+      <sparkle:version>10000205</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-beta.5</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v1.0.0-beta.5</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-beta.5/VetroHost-1.0.0-beta.5.zip" length="21345157" type="application/octet-stream" sparkle:edSignature="oWUGW0YG7xSWlyiJ3UK4iR18oxEZJvfuRhmNpv3yb313n60/4IdiUD0zutGeL9NKmzPMW5J+OEW9hl64txMMDg==" />
+    </item>
+    <item>
+      <title>Version 1.0.0-beta.4</title>
+      <pubDate>Wed, 09 Dec 2026 06:37:52 GMT</pubDate>
+      <sparkle:version>10000204</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-beta.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v1.0.0-beta.4</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-beta.4/VetroHost-1.0.0-beta.4.zip" length="21690212" type="application/octet-stream" sparkle:edSignature="0a6QRdq/g+flZ8WRFznhBQ2hP9pMxeHiZ1jzGsWZdUryLEGpwvtqQSvsW/AyS9btD8Lu0Dm6UwU5bVL487ucCw==" />
+    </item>
+    <item>
+      <title>Version 1.0.0-beta.2</title>
+      <pubDate>Tue, 08 Dec 2026 14:05:54 GMT</pubDate>
+      <sparkle:version>10000202</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-beta.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v1.0.0-beta.2</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-beta.2/VetroHost-1.0.0-beta.2.zip" length="21040970" type="application/octet-stream" sparkle:edSignature="19y2GuIqBQDhmxKq4A3TrXydEjYcWLhVhmqnowIousorEDMpLNVFWw7ClYffR4oIzDlYcpEm/FPO5dNjNk7hDw==" />
+    </item>
+    <item>
+      <title>Version 1.0.0-beta.1</title>
+      <pubDate>Mon, 07 Dec 2026 14:30:24 GMT</pubDate>
+      <sparkle:version>10000201</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-beta.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v1.0.0-beta.1</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-beta.1/VetroHost-1.0.0-beta.1.zip" length="20674651" type="application/octet-stream" sparkle:edSignature="vXWkX+svIjrRngEzep+e/AouOgFfp2e+RLRDaRpgEWxG1BuaycLUP0Z2fZF9Fcm/jHu5gVqFlmDPJ+CD7/hPDg==" />
+    </item>
+    <item>
+      <title>Version 0.2.0-beta.4</title>
+      <pubDate>Mon, 07 Dec 2026 06:47:28 GMT</pubDate>
+      <sparkle:version>200204</sparkle:version>
+      <sparkle:shortVersionString>0.2.0-beta.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.4</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.4/VetroHost-0.2.0-beta.4.zip" length="20670763" type="application/octet-stream" sparkle:edSignature="0he88HxXVT3HxLMXhpaJi2ao8ZYO2i1BKhYo+a9RwZW7NeMXbbq0IGb6e6wDitzTI/I7P601ycvOOxpns2NlAw==" />
+    </item>
+    <item>
+      <title>Version 0.2.0-beta.3</title>
+      <pubDate>Sat, 05 Dec 2026 22:57:51 GMT</pubDate>
+      <sparkle:version>200203</sparkle:version>
+      <sparkle:shortVersionString>0.2.0-beta.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.3</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.3/VetroHost-0.2.0-beta.3.zip" length="20503258" type="application/octet-stream" sparkle:edSignature="pzzuKMxIEfxaiuZhc33AVbgdUlvfw9PoGp/J+RbwGjZ7QPfGWey47i26vXtkKJpEEKap+vKroHQz9AHqhVADAA==" />
+    </item>
+    <item>
+      <title>Version 0.2.0-beta.2</title>
+      <pubDate>Thu, 03 Dec 2026 09:41:52 GMT</pubDate>
+      <sparkle:version>200202</sparkle:version>
+      <sparkle:shortVersionString>0.2.0-beta.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.2</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.2/VetroHost-0.2.0-beta.2.zip" length="4666280" type="application/octet-stream" sparkle:edSignature="oEArMaJAaagrJC9jvYVIX/+850clwnNVj+gNAciZEujPphtsfLutAF8gdTeq89qjpZluwlj14rdUs8tZWoQUBg==" />
+    </item>
+    <item>
+      <title>Version 0.2.0-beta.1</title>
+      <pubDate>Wed, 02 Dec 2026 10:45:16 GMT</pubDate>
+      <sparkle:version>200201</sparkle:version>
+      <sparkle:shortVersionString>0.2.0-beta.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.1</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.1/VetroHost-0.2.0-beta.1.zip" length="3354940" type="application/octet-stream" sparkle:edSignature="l+gqIoYi7icOz5/rHS5IOykAiALW3SmPVE40hBozbIzwuPJIIo/PNAgbyQt8cGqsZMdwUuyDcDwmTapIR+FiAw==" />
+    </item>
+  </channel>
+</rss>
