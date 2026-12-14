@@ -58,11 +58,13 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
     private let fileName: String
     private let acceptQueue = DispatchQueue(label: "uk.co.comonad.vetro.host.update.loopback.accept")
     private let clientQueue: DispatchQueue
+    private let onClientQueued: (@Sendable () -> Void)?
     private let state = Mutex(State())
 
     static func start(
         archiveFileURL: URL,
-        clientQueue: DispatchQueue? = nil
+        clientQueue: DispatchQueue? = nil,
+        onClientQueued: (@Sendable () -> Void)? = nil
     ) -> HostUpdateLoopbackArchiveServer? {
         guard let values = try? archiveFileURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
               values.isRegularFile == true,
@@ -90,7 +92,8 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
                 label: "uk.co.comonad.vetro.host.update.loopback.client",
                 qos: .userInitiated,
                 attributes: .concurrent
-            )
+            ),
+            onClientQueued: onClientQueued
         )
         server.startAcceptSource(listenFD: bound.listenFD)
         return server
@@ -145,7 +148,8 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
         fileSize: Int64,
         expectedPath: String,
         fileName: String,
-        clientQueue: DispatchQueue
+        clientQueue: DispatchQueue,
+        onClientQueued: (@Sendable () -> Void)?
     ) {
         self.downloadURL = downloadURL
         self.archiveFileURL = archiveFileURL
@@ -153,6 +157,7 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
         self.expectedPath = expectedPath
         self.fileName = fileName
         self.clientQueue = clientQueue
+        self.onClientQueued = onClientQueued
     }
 
     deinit {
@@ -235,6 +240,7 @@ final class HostUpdateLoopbackArchiveServer: @unchecked Sendable {
                 }
                 self.serveOwnedClient(ownedClient)
             }
+            onClientQueued?()
         }
     }
 

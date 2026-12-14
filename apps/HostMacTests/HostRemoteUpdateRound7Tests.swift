@@ -243,9 +243,11 @@ struct HostRemoteUpdateRound7Tests {
             }
         }
 
+        let handlerQueued = Mutex(false)
         var server: HostUpdateLoopbackArchiveServer? = HostUpdateLoopbackArchiveServer.start(
             archiveFileURL: archiveURL,
-            clientQueue: testClientQueue
+            clientQueue: testClientQueue,
+            onClientQueued: { handlerQueued.withLock { $0 = true } }
         )
         try #require(server != nil)
         weak let weakServer = server
@@ -255,9 +257,8 @@ struct HostRemoteUpdateRound7Tests {
         defer { Darwin.close(clientFD) }
         let clientLocalPort = try #require(localPort(of: clientFD))
 
-        try await waitUntilMain {
-            openServerSocketFD(localPort: serverPort, peerPort: clientLocalPort) != nil
-        }
+        try await waitUntilMain { handlerQueued.withLock { $0 } }
+        #expect(openServerSocketFD(localPort: serverPort, peerPort: clientLocalPort) != nil)
         server?.stop()
         server = nil
         try await waitUntilMain { weakServer == nil }
