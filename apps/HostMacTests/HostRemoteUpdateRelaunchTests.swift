@@ -320,6 +320,8 @@ struct HostRemoteUpdateRelaunchTests {
             updaterOverride: fakeUpdater
         )
         var recoveredReason: HostUpdateFailureReason?
+        controller.onAuthorizeStaging = { _ in true }
+        controller.isStagingAuthorized = { true }
         controller.onBeforeRelaunch = { [weak controller] _ in
             _ = controller?.cancelRemoteUpdate()
             return true
@@ -341,9 +343,12 @@ struct HostRemoteUpdateRelaunchTests {
         controller.handleProbedUpdateFound(candidate: candidate)
         controller.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
         #expect(controller.startRemoteInstall(expected: target) == nil)
+        try await waitUntilMain { fakeUpdater.checkForUpdatesInBackgroundCalls == 1 }
+        controller.handleWillDownloadUpdate()
+        #expect(controller.handleDownloadedUpdate(isDeltaUpdate: false) == true)
+        #expect(controller.handleSilentInstallReadyForQuit(candidate: target) {} == true)
         try await waitUntilMain { recoveredReason != nil }
         #expect(recoveredReason == .installFailed)
-        #expect(fakeUpdater.checkForUpdatesInBackgroundCalls == 0)
         #expect(controller.remotePhase == .idle)
     }
 }

@@ -72,6 +72,8 @@ protocol HostRemoteUpdateDriving: AnyObject {
     var entitlementMode: EntitlementMode { get }
     var isBusyWithLocalUpdate: Bool { get }
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)? { get set }
+    var onAuthorizeStaging: (@MainActor (HostUpdateVersionInfo) async -> Bool)? { get set }
+    var isStagingAuthorized: (@MainActor () -> Bool)? { get set }
     var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)? { get set }
     var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)? { get set }
 
@@ -88,6 +90,8 @@ final class InertHostRemoteUpdateDriver: HostRemoteUpdateDriving {
     let entitlementMode: EntitlementMode
     var isBusyWithLocalUpdate = false
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
+    var onAuthorizeStaging: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
+    var isStagingAuthorized: (@MainActor () -> Bool)?
     var onBeforeRelaunch: (@MainActor (HostUpdateVersionInfo) async -> Bool)?
     var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
 
@@ -197,6 +201,27 @@ final class HostUpdateAuthorityGate: Sendable {
                 return nil
             }
             return body()
+        }
+    }
+
+    func isAttemptAuthorized(
+        sessionID: UUID,
+        attemptID: UUID,
+        isAccessible: () -> Bool
+    ) -> Bool? {
+        state.withLock { current in
+            guard !current.isRelaunchCommitted,
+                  current.sessionID == sessionID,
+                  current.attemptID == attemptID
+            else {
+                return nil
+            }
+            guard isAccessible() else {
+                current.sessionID = nil
+                current.attemptID = nil
+                return nil
+            }
+            return true
         }
     }
 

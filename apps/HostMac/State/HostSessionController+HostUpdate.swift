@@ -7,6 +7,12 @@ extension HostSessionController {
         remoteUpdate.driver.onRemoteEvent = { [weak self] event in
             self?.handleRemoteUpdateDriverEvent(event)
         }
+        remoteUpdate.driver.onAuthorizeStaging = { [weak self] target in
+            await self?.handleRemoteUpdateAuthorizeStaging(target) ?? false
+        }
+        remoteUpdate.driver.isStagingAuthorized = { [weak self] in
+            self?.isRemoteUpdateStagingStillAuthorized() ?? false
+        }
         remoteUpdate.driver.onBeforeRelaunch = { [weak self] target in
             await self?.handleRemoteUpdateBeforeRelaunch(target) ?? false
         }
@@ -344,6 +350,47 @@ extension HostSessionController {
         case .checking, .downloading, .extracting, .readyToInstall, .installing:
             break
         }
+    }
+
+    private func handleRemoteUpdateAuthorizeStaging(_ target: HostUpdateVersionInfo) async -> Bool {
+        if let pendingTask = remoteUpdate.eventSendTask {
+            await pendingTask.value
+        }
+        guard let attemptID = remoteUpdate.attemptID,
+              let peer = remoteUpdate.activePeer,
+              isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target)
+        else {
+            return false
+        }
+        let outcome = await authorizeAttemptWithArbiter(attemptID: attemptID, for: peer)
+        guard outcome == .accepted,
+              isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target)
+        else {
+            await handleArbiterDenial(
+                outcome: outcome == .accepted ? .hostDisarmed : outcome,
+                action: .hostUpdateInstall,
+                targetVersion: target,
+                peer: peer
+            )
+            return false
+        }
+        return true
+    }
+
+    private func isRemoteUpdateStagingStillAuthorized() -> Bool {
+        guard let attemptID = remoteUpdate.attemptID,
+              let peer = remoteUpdate.activePeer,
+              let target = remoteUpdate.stagedCandidate,
+              isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target)
+        else {
+            return false
+        }
+        let checker = accessibilityChecker
+        return remoteUpdate.authorityGate.isAttemptAuthorized(
+            sessionID: peer.sessionID,
+            attemptID: attemptID,
+            isAccessible: { checker.isAccessibilityTrusted() }
+        ) == true
     }
 
     private func handleRemoteUpdateBeforeRelaunch(_ target: HostUpdateVersionInfo) async -> Bool {

@@ -76,6 +76,29 @@ extension HostSessionController {
         return outcome
     }
 
+    func authorizeAttemptWithArbiter(
+        attemptID: UUID,
+        for peer: RemoteUpdateSessionPeer
+    ) async -> ActiveSessionHostUpdateOutcome {
+        let gate = remoteUpdate.authorityGate
+        let checker = accessibilityChecker
+        let sessionID = peer.sessionID
+        let outcome = await peer.host.tryAuthorizeHostUpdateForActiveSession(
+            sessionID: sessionID,
+            performIfAuthorized: {
+                gate.isAttemptAuthorized(
+                    sessionID: sessionID,
+                    attemptID: attemptID,
+                    isAccessible: { checker.isAccessibilityTrusted() }
+                )
+            }
+        )
+        if outcome == .hostDisarmed || !accessibilityChecker.isAccessibilityTrusted() {
+            _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
+        }
+        return outcome
+    }
+
     func commitRelaunchWithArbiter(
         attemptID: UUID,
         for peer: RemoteUpdateSessionPeer
