@@ -22,12 +22,13 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 - `HostSessionController+HostUpdate.swift` gates check, install, and cancel behind an active Session, arbiter synchronization, live macOS Accessibility trust, and non-view-only policy.
 - `installHostUpdate` matches the exact staged `(version, build)` pair and accepts zero URLs from the Client.
 - `SparkleHostUpdateController` probes with `checkForUpdateInformation()` and installs with silent `checkForUpdatesInBackground()` to prevent desktop windows and prompts.
-- `SystemHostUpdateArchivePreflightVerifier` checks Ed25519 and Apple Developer ID signatures on the unique app bundle inside the preflight archive. `SystemHostUpdateSignatureVerifier` binds Sparkle's downloaded and staged archives to that digest before relaunch.
+- `SystemHostUpdateArchivePreflightVerifier` downloads the release archive once with streaming progress and verifies Ed25519 and Developer ID signatures on the unique app bundle.
 - `SystemHostUpdateAuthChecker` preflights bundle ownership and group writability and maps authorization denial to `.requiresAdminAuth`.
 - `HostUpdatePolicy` reports `.selfBuilt` or `.unconfigured` when Sparkle updates are inactive.
 - `HostAuditLog` records every check, install request, relaunch, cancel, and typed denial with zero secret bytes.
-- After preflight verification passes, the Host writes a durable audit entry and commits the attempt atomically with `HostSessionArbiter` before Sparkle starts background staging.
-- The Host keeps hosting and the active Session open through Sparkle preparation so network, signature, or authorization errors clear the commit and reach the Client.
+- After preflight passes, the Host writes a durable audit entry and commits atomically with `HostSessionArbiter` before Sparkle starts staging.
+- `HostUpdateLoopbackArchiveServer` delivers that verified archive to Sparkle over `127.0.0.1`. `SystemHostUpdateSignatureVerifier` verifies the downloaded and staged copies again before relaunch.
+- The Host keeps hosting and the active Session open through Sparkle preparation so preparation errors clear commit and reach the Client. If the Client disconnects during committed preparation, the Host still finishes or clears the commit safely.
 - When Sparkle is ready to restart, the Host saves a bounded resume marker, sends `.relaunching`, closes with `.hostUpdating`, and stops hosting.
 - If Sparkle fails after restart teardown while the Host stays open, the Host clears the commit and restores hosting.
 - After relaunch, `HostApplicationDelegate` restores the active hosting configuration once so paired Clients reconnect automatically and confirm the installed version.
@@ -62,5 +63,5 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 
 ## Formal model
 
-- `formal/HostRemoteUpdate.tla` and `formal/HostRemoteUpdate.cfg` model the Host authority gate, commit-before-staging safety, and both archive checks. They also model failed-handoff recovery, admin-auth safety, revocation compatibility, and reconnect cancellation.
-- Seven negative controls test these invariants. They drop the install guard, stage without commit, drop Sparkle archive checks, and leave hosting off after recovery. They also emit `hostUpdating` without bit 9, skip idle reset after admin-auth denial, and keep reconnect active after lock.
+- `formal/HostRemoteUpdate.tla` and `formal/HostRemoteUpdate.cfg` model the Host authority gate, commit-before-staging safety, disconnected committed prep, and both archive checks. They also model failed-handoff recovery, admin-auth safety, revocation compatibility, and reconnect cancellation.
+- Eight negative controls test these invariants. They drop the install guard, stage without commit, drop Sparkle archive checks, and keep rejecting Sessions after prep failure. They also leave hosting off after recovery, emit `hostUpdating` without bit 9, skip idle reset after admin-auth denial, and keep reconnect active after lock.

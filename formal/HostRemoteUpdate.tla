@@ -405,9 +405,12 @@ StartRelaunchTeardown ==
     /\ updatePhase' = "relaunching"
     /\ sessionActive' = FALSE
     /\ sessionClosedForUpdate' = TRUE
-    /\ emittedRevokeReason' = IF featureNegotiated THEN "hostUpdating" ELSE "hostStopped"
+    /\ emittedRevokeReason' =
+        IF sessionActive
+        THEN (IF featureNegotiated THEN "hostUpdating" ELSE "hostStopped")
+        ELSE "none"
     /\ lastOutcome' = "relaunched"
-    /\ clientReconnectActive' = (~clientBackgroundedOrLocked /\ ~clientDisconnected)
+    /\ clientReconnectActive' = (sessionActive /\ ~clientBackgroundedOrLocked /\ ~clientDisconnected)
     /\ UNCHANGED <<
         welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
         accessibilityTrusted, updaterReady, adminAuthRequired,
@@ -515,6 +518,21 @@ CloseSession ==
         clientReconnectActive, clientBackgroundedOrLocked, clientDisconnected
        >>
 
+CloseSessionDuringCommittedPrep ==
+    /\ sessionActive
+    /\ relaunchCommitted
+    /\ updatePhase \in {"sparklePrep", "sparkleReady"}
+    /\ sessionActive' = FALSE
+    /\ UNCHANGED <<
+        welcomeSent, featureNegotiated, arbiterSynced, viewOnly,
+        accessibilityTrusted, updaterReady, adminAuthRequired,
+        stagedVersion, requestedVersion, preflightArchiveVerified, sparkleArchiveVerified,
+        updatePhase, hostingActive, rejectingNewSessions,
+        relaunchAuditLogged, relaunchAuthorizedAtCommit, relaunchCommitted,
+        sessionClosedForUpdate, emittedRevokeReason, lastOutcome,
+        clientReconnectActive, clientBackgroundedOrLocked, clientDisconnected
+       >>
+
 FinishHostRelaunchWithoutAutoReconnect ==
     /\ relaunchCommitted
     /\ updatePhase = "relaunching"
@@ -615,6 +633,7 @@ Next ==
     \/ RevokeAccessibilityOrForceViewOnly
     \/ EmitLegacyHostStopped
     \/ CloseSession
+    \/ CloseSessionDuringCommittedPrep
     \/ FinishHostRelaunchWithoutAutoReconnect
     \/ ClientBackgroundOrLock
     \/ ClientDisconnectDuringReconnect
@@ -671,7 +690,7 @@ AdminAuthOrCancelSafe ==
 HostingAndGateConsistentWithCommit ==
     /\ (relaunchCommitted <=> rejectingNewSessions)
     /\ ((updatePhase = "relaunching") <=> (~hostingActive /\ sessionClosedForUpdate))
-    /\ ((updatePhase \in {"sparklePrep", "sparkleReady"}) => (hostingActive /\ sessionActive))
+    /\ ((updatePhase \in {"sparklePrep", "sparkleReady"}) => hostingActive)
     /\ ((lastOutcome = "installFailed") =>
         (updatePhase = "idle" /\ ~relaunchCommitted /\ hostingActive /\ ~rejectingNewSessions))
 

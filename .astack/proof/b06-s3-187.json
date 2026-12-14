@@ -95,7 +95,7 @@
         "modelRef": "AdminAuthOrCancelSafe"
       },
       {
-        "name": "New-Session acceptance pauses only while committed, hosting and the active Session remain open through Sparkle preparation until restart teardown, and failed handoff restores hosting cleanly.",
+        "name": "New-Session acceptance pauses only while committed, hosting remains open through Sparkle preparation even if the Client disconnects, and failed handoff restores hosting cleanly.",
         "modelRef": "HostingAndGateConsistentWithCommit"
       },
       {
@@ -210,7 +210,7 @@
       },
       {
         "concrete": {
-          "path": "apps/HostMac/Updates/HostUpdateController+Remote.swift",
+          "path": "apps/HostMac/Updates/HostUpdateLoopbackArchiveServer.swift",
           "symbol": "handleDownloadedUpdate"
         },
         "modelAction": "VerifySparkleDownloadedArchive"
@@ -228,6 +228,13 @@
           "symbol": "handleSilentInstallReadyForQuit"
         },
         "modelAction": "StartRelaunchTeardown"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Session.swift",
+          "symbol": "clearActiveSessionState"
+        },
+        "modelAction": "CloseSessionDuringCommittedPrep"
       },
       {
         "concrete": {
@@ -307,6 +314,17 @@
       "expect": {
         "kind": "invariant",
         "name": "NoRelaunchWithoutVerifiedArchive"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "FailSparklePreparation",
+      "original": "    /\\ rejectingNewSessions' = FALSE",
+      "replacement": "    /\\ rejectingNewSessions' = TRUE",
+      "defect": "Keep rejecting new Sessions after a committed Sparkle preparation failure.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AdminAuthOrCancelSafe"
       }
     },
     {
