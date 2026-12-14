@@ -176,7 +176,11 @@
     "Tests/NetworkAdaptersTests/ConnectionCheckEngineLocalizationTests.swift",
     "scripts/check-client-localizations.sh",
     "apps/HostMacTests/HostSessionConcurrencyTests.swift",
-    "apps/ClientAppleTests/ClientCloudflareKeychainCleanupTests.swift"
+    "apps/ClientAppleTests/ClientCloudflareKeychainCleanupTests.swift",
+    "apps/HostMacTests/HostLiveAccessibilityRevocationTests.swift",
+    "apps/HostMacTests/HostLiveAccessibilityRaceTests.swift",
+    "apps/HostMacTests/HostLiveAccessibilityEdgeTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/VetroDisplayManagerAuthorizationTests.swift"
   ],
   "links": [
     {
@@ -1150,7 +1154,26 @@
         "client-cf-shared-hostname-preserved",
         "client-cf-multi-route-and-stale-record",
         "client-cf-remove-failure-preserves-auth",
-        "client-cf-cleanup-laws"
+        "client-cf-cleanup-laws",
+        "host-live-tcc-care",
+        "host-live-tcc-power",
+        "host-live-tcc-surfaces",
+        "host-live-tcc-welcome",
+        "host-live-tcc-observer",
+        "host-live-tcc-laws",
+        "host-live-tcc-file-commit",
+        "host-live-tcc-welcome-writer",
+        "host-live-tcc-queue-races",
+        "host-live-tcc-vd-driver",
+        "host-live-tcc-vd-timeout",
+        "host-live-tcc-vd-driver-first",
+        "host-live-tcc-vd-stalled-auth",
+        "host-live-tcc-vd-stalled-first-auth",
+        "host-live-tcc-welcome-first-hello",
+        "host-live-tcc-overflow-trusted",
+        "host-live-tcc-file-gate-selection",
+        "host-live-tcc-welcome-manual-viewonly",
+        "host-live-tcc-vd-host-timeout"
       ]
     },
     {

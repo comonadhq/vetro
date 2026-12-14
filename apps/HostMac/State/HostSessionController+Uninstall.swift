@@ -16,7 +16,7 @@ extension HostSessionController {
             uninstallWorker.listInstalledApps(requestID: requestID)
         }.value
 
-        if let refusalStatus = careAuthorityRefusalStatus(for: peer.sessionID, grant: grant) {
+        if let refusalStatus = await careAuthorityRefusalAfterLiveCheck(for: peer.sessionID, grant: grant) {
             await refuseAndAuditCareAction(
                 action: .listApps,
                 status: refusalStatus,
@@ -54,7 +54,7 @@ extension HostSessionController {
             uninstallWorker.buildPreview(requestID: requestID, sessionID: sessionID, bundlePath: bundlePath)
         }.value
 
-        if let refusalStatus = careAuthorityRefusalStatus(
+        if let refusalStatus = await careAuthorityRefusalAfterLiveCheck(
             for: peer.sessionID,
             grant: grant,
             expectedEpoch: expectedEpoch
@@ -94,6 +94,7 @@ extension HostSessionController {
         ) else {
             return
         }
+        _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
         if let refusalStatus = care.authorityGate.revocationStatus(for: grant) {
             await refuseReservedConfirmAction(
                 CareAuditSummary(
@@ -110,16 +111,23 @@ extension HostSessionController {
         }
         let uninstallWorker = care.uninstall
         let gate = care.authorityGate
+        let checker = accessibilityChecker
+        let sessionID = peer.sessionID
         let outcome = await Task.detached(priority: .userInitiated) {
             uninstallWorker.confirm(
                 target: target,
                 requestID: requestID,
                 previewID: previewID,
                 authorizeMutation: { mutation in
-                    gate.performAuthorizedMutation(grant, mutation)
+                    guard checker.isAccessibilityTrusted() else {
+                        gate.disarm(ifMatching: sessionID, reason: .refusedViewOnly)
+                        return nil
+                    }
+                    return gate.performAuthorizedMutation(grant, mutation)
                 }
             )
         }.value
+        _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
 
         let auditOK = await completeConfirmCareAudit(
             CareAuditSummary(

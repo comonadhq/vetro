@@ -93,6 +93,9 @@ protocol HostSessionWireChannel: AnyObject, Sendable {
         _ ciphertext: Data,
         performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool
+    func sendSelectedEncryptedFrame(
+        _ performSelectionAndSubmit: @escaping SelectedCiphertextSubmit
+    ) async throws(NetworkAdapterError)
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data
     func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) async
     func close() async
@@ -180,12 +183,6 @@ public actor HostSessionArbiter {
         var tailscalePeerIdentity: TailscalePeerIdentity?
         var tailscalePolicyGeneration: UInt64
         var tailscaleLocalAPIGeneration: UInt64?
-    }
-
-    struct QueuedHostControlSend {
-        let frame: WireFrame
-        let continuation: CheckedContinuation<Result<Bool, NetworkAdapterError>, Never>?
-        let authorization: ControlSendAuthorization?
     }
 
     struct PendingHandshake {

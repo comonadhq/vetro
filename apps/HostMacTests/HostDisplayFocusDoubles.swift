@@ -182,6 +182,14 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
     }
 
     func configure(ownerID: UUID, request: VirtualDisplayRequest) async -> VirtualDisplayResolution {
+        await configure(ownerID: ownerID, request: request, isAuthorized: { true })
+    }
+
+    func configure(
+        ownerID: UUID,
+        request: VirtualDisplayRequest,
+        isAuthorized: @escaping @Sendable () -> Bool
+    ) async -> VirtualDisplayResolution {
         if let beforeConfigureHook {
             await beforeConfigureHook()
         }
@@ -196,6 +204,9 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
             await withCheckedContinuation { continuation in
                 configureResumeContinuation = continuation
             }
+        }
+        guard isAuthorized() else {
+            return .physicalDisplayRequired(.ownerInvalidated)
         }
         if unavailable {
             return .physicalDisplayRequired(.unavailable)

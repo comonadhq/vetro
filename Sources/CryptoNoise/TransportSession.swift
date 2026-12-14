@@ -91,6 +91,10 @@ public struct TransportSession: Sendable {
         return try sendCipher.encryptWithAd(associatedData, plaintext: plaintext)
     }
 
+    public mutating func adoptSendCipher(from other: TransportSession) {
+        sendCipher = other.sendCipher
+    }
+
     public mutating func decrypt(_ ciphertext: Data, associatedData: Data = Data()) throws(NoiseError) -> Data {
         let maxCiphertextBytes = maxPayloadBytes + CipherState.tagByteCount
         guard ciphertext.count <= maxCiphertextBytes else {

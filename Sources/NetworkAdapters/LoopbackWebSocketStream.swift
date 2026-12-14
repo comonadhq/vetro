@@ -107,6 +107,62 @@ actor LoopbackWebSocketStream {
         return try await sendRawBytesIfAuthorized(encoded, performAuthorizedSubmit: performAuthorizedSubmit)
     }
 
+    func sendBinaryMessageSelected(
+        _ performSelectionAndSubmit: @escaping SelectedCiphertextSubmit
+    ) async throws(NetworkAdapterError) {
+        guard !isClosed else {
+            throw .connectionClosed
+        }
+        if Task.isCancelled {
+            await close()
+            throw .connectionClosed
+        }
+        let connection = connection
+        do {
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                    if Task.isCancelled {
+                        continuation.resume(throwing: NetworkAdapterError.connectionClosed)
+                        return
+                    }
+                    let submitted = Mutex(false)
+                    let submitError = performSelectionAndSubmit { payload in
+                        let encoded: Data
+                        do throws(NetworkAdapterError) {
+                            encoded = try WebSocketFrameCodec.encodeFrame(opcode: .binary, payload: payload)
+                        } catch {
+                            return error
+                        }
+                        submitted.withLock { $0 = true }
+                        connection.send(content: encoded, completion: .contentProcessed { error in
+                            if let error {
+                                continuation.resume(throwing: error)
+                            } else {
+                                continuation.resume(returning: ())
+                            }
+                        })
+                        return nil
+                    }
+                    if let submitError, !submitted.withLock({ $0 }) {
+                        continuation.resume(throwing: submitError)
+                    } else if !submitted.withLock({ $0 }) {
+                        continuation.resume(throwing: NetworkAdapterError.connectionClosed)
+                    }
+                }
+            } onCancel: {
+                Task {
+                    await self.close()
+                }
+            }
+        } catch let error as NetworkAdapterError {
+            await close()
+            throw error
+        } catch {
+            await close()
+            throw .connectionClosed
+        }
+    }
+
     func readBinaryMessage() async throws(NetworkAdapterError) -> Data {
         var assembled = Data()
         var isFragmented = false

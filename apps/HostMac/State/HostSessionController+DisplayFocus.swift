@@ -108,6 +108,7 @@ extension HostSessionController {
 
     func markHostingStopped() -> StoppedHostingSnapshot {
         power.sleepGate.disarm()
+        stopAccessibilityObservation()
         hostingEpoch &+= 1
         inputPolicyEpoch &+= 1
         let retiringSessionID = activeSessionID
@@ -142,6 +143,7 @@ extension HostSessionController {
     ) async {
         stopTunnelCongestionSampler()
         stopDisplayReconfigurationObserver()
+        stopAccessibilityObservation()
         let endSessionTask = Task { @MainActor [weak self] in
             await self?.endSessionSerialized(nil, reason: .stopHosting)
         }
@@ -300,16 +302,7 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
-        guard isHosting, activeSessionID == sessionID else {
-            return
-        }
-        guard !isViewOnly, !isForcedViewOnly else {
-            await rejectPreservingCurrentSurface(
-                requestID: requestID,
-                rejection: .viewOnlyBlocked,
-                sessionID: sessionID,
-                on: host
-            )
+        guard await allowVirtualDisplayRequest(requestID: requestID, sessionID: sessionID, on: host) else {
             return
         }
         let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
@@ -468,12 +461,18 @@ extension HostSessionController {
             return
         }
         applyLocalSurfaceOutcome(outcome)
+        _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: false)
+        guard isHosting, activeSessionID == sessionID else {
+            return
+        }
+        var syncResult = SessionInputSyncResult(inputEnabled: nil, revokedSessionID: nil, revokedGrant: nil)
         await serializeOnInputPolicyQueue { [weak self] in
             guard let self, self.isHosting, self.activeSessionID == sessionID else {
                 return
             }
-            _ = await self.syncStableSessionInputState(for: sessionID, on: host)
+            syncResult = await self.syncStableSessionInputState(for: sessionID, on: host)
         }
+        await finishInlineRevokedTransfer(from: syncResult, notifyClient: activeSessionWelcomeSent)
         guard isHosting, activeSessionID == sessionID else {
             return
         }
@@ -481,11 +480,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return
         }
-        let advertised = advertisedInputPolicyEnabled
-        if surfaceState.lastAdvertisedInputEnabled != advertised {
-            surfaceState.lastAdvertisedInputEnabled = advertised
-            await sendControl(.setInputEnabled(advertised), sessionID: sessionID, on: host)
-        }
+        await publishAdvertisedInputPolicyIfChanged(forSession: sessionID, on: host)
     }
 
     func sendControl(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {

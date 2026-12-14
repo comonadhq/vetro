@@ -4,15 +4,43 @@ import Foundation
 import Synchronization
 
 final class CommitAuthorityGate: Sendable {
-    private let revokedFlag = Mutex(false)
+    private struct GateState {
+        var revoked = false
+        var liveAuthorizationDenied = false
+    }
+
+    private let state = Mutex(GateState())
     private let linkLock = Mutex<(token: UUID, savedName: String)?>(nil)
+    private let isLiveAuthorized: @Sendable () -> Bool
+
+    init(isLiveAuthorized: @escaping @Sendable () -> Bool = { true }) {
+        self.isLiveAuthorized = isLiveAuthorized
+    }
 
     var isRevoked: Bool {
-        revokedFlag.withLock { $0 }
+        !isCurrentlyAuthorized()
+    }
+
+    var wasDeniedByLiveAuthorization: Bool {
+        state.withLock { $0.liveAuthorizationDenied }
+    }
+
+    func isCurrentlyAuthorized() -> Bool {
+        if state.withLock({ $0.revoked }) {
+            return false
+        }
+        guard isLiveAuthorized() else {
+            state.withLock {
+                $0.revoked = true
+                $0.liveAuthorizationDenied = true
+            }
+            return false
+        }
+        return true
     }
 
     func markRevokedSynchronously() {
-        revokedFlag.withLock { $0 = true }
+        state.withLock { $0.revoked = true }
     }
 
     func revoke() {
@@ -46,7 +74,7 @@ final class CommitAuthorityGate: Sendable {
             if let existing = current, existing.token == attemptToken {
                 return .committed(savedName: existing.savedName)
             }
-            guard !revokedFlag.withLock({ $0 }) else {
+            guard isCurrentlyAuthorized() else {
                 return .revoked
             }
             let result = body()
@@ -169,14 +197,21 @@ actor LocalDownloadsStaging: DownloadsStaging {
             return .storageFailed
         }
         let outcome = authorityGate.commitIfAuthorized(attemptToken: attemptToken) {
-            linkExclusiveLocked(staging: staging, name: name)
+            linkExclusiveLocked(staging: staging, name: name, authorityGate: authorityGate)
         }
         _ = staging.path.withCString { Darwin.unlink($0) }
         return outcome
     }
 
-    private func linkExclusiveLocked(staging: URL, name: TransferBasename) -> DownloadsCommitResult {
+    private func linkExclusiveLocked(
+        staging: URL,
+        name: TransferBasename,
+        authorityGate: CommitAuthorityGate
+    ) -> DownloadsCommitResult {
         for attempt in UInt16(0) ... Self.maxNameAttempts {
+            guard authorityGate.isCurrentlyAuthorized() else {
+                return .revoked
+            }
             let candidateName = name.candidate(attempt: attempt)
             let candidateURL = downloadsDirectory.appendingPathComponent(candidateName, isDirectory: false)
             let linkStatus: Int32 = staging.path.withCString { srcPtr in

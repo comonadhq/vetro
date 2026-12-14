@@ -133,16 +133,7 @@ extension HostSessionController {
             display: sessionHold.hasDisplayHold(for: sessionID)
         )
         sessionHold.releaseAll(for: sessionID)
-        let gate = power.sleepGate
-        let port = power.powerControlPort
-        let outcome = await host.tryPerformSleepForActiveSession(
-            sessionID: sessionID,
-            performIfAuthorized: {
-                gate.runIfArmed(for: sessionID) {
-                    port.sleepSystem()
-                }
-            }
-        )
+        let outcome = await performAuthorizedSleep(sessionID: sessionID, on: host)
         guard await finalizeSleepOutcome(
             outcome,
             requestID: requestID,
@@ -162,6 +153,31 @@ extension HostSessionController {
             let revokedGrant = clearActiveSessionState()
             await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
+    }
+
+    private func performAuthorizedSleep(
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> ActiveSessionSleepOutcome {
+        let gate = power.sleepGate
+        let port = power.powerControlPort
+        let checker = accessibilityChecker
+        let outcome = await host.tryPerformSleepForActiveSession(
+            sessionID: sessionID,
+            performIfAuthorized: {
+                guard checker.isAccessibilityTrusted() else {
+                    gate.disarm(ifMatching: sessionID)
+                    return nil
+                }
+                return gate.runIfArmed(for: sessionID) {
+                    port.sleepSystem()
+                }
+            }
+        )
+        if case .hostDisarmed = outcome {
+            _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
+        }
+        return outcome
     }
 
     private func canExecuteSleepSynchronously(for sessionID: UUID) -> Bool {
@@ -219,10 +235,10 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async -> Bool? {
-        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
+        switch await evaluateInteractiveAccess(forSession: sessionID, requireWelcomeSent: true) {
+        case .sessionUnavailable:
             return nil
-        }
-        if isViewOnly || isForcedViewOnly {
+        case .refusedViewOnly:
             await sendPowerResult(
                 requestID: requestID,
                 action: action,
@@ -231,15 +247,16 @@ extension HostSessionController {
                 on: host
             )
             return false
+        case .allowed:
+            break
         }
-        guard let phase = await host.resolvedSessionPhase(for: sessionID),
-              isHosting,
-              activeSessionID == sessionID,
-              activeSessionWelcomeSent
-        else {
+        guard let phase = await host.resolvedSessionPhase(for: sessionID) else {
             return nil
         }
-        guard !isViewOnly, !isForcedViewOnly, case .active(_, inputEnabled: true, _) = phase else {
+        switch await evaluateInteractiveAccess(forSession: sessionID, requireWelcomeSent: true) {
+        case .sessionUnavailable:
+            return nil
+        case .refusedViewOnly:
             await sendPowerResult(
                 requestID: requestID,
                 action: action,
@@ -248,8 +265,19 @@ extension HostSessionController {
                 on: host
             )
             return false
+        case .allowed:
+            guard case .active(_, inputEnabled: true, _) = phase else {
+                await sendPowerResult(
+                    requestID: requestID,
+                    action: action,
+                    status: .refusedViewOnly,
+                    sessionID: sessionID,
+                    on: host
+                )
+                return false
+            }
+            return true
         }
-        return true
     }
 
     private func awaitScreenLocked(sessionID: UUID) async -> Bool {

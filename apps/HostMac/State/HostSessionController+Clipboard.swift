@@ -58,11 +58,12 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
-        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
+        let access = await evaluateInteractiveAccess(forSession: sessionID, requireWelcomeSent: true)
+        guard access != .sessionUnavailable else {
             return
         }
         productivity.clipboardSessionID = sessionID
-        let authority: FileWriteAuthority = (!isViewOnly && !isForcedViewOnly)
+        let authority: FileWriteAuthority = access == .allowed
             ? .interactive(sessionID: sessionID)
             : .blocked
         let decision = productivity.clipboardPushGate.decide(requestID: requestID, authority: authority)

@@ -40,10 +40,10 @@ public actor QuicStreamChannel {
     public static let maxPlaintextFrameBytes = ChannelKind.video.maxPayloadBytes + WireFrame.headerByteCount
     public static let maxCiphertextFrameBytes = maxPlaintextFrameBytes + CipherState.tagByteCount
 
-    private let connection: NWConnection
+    let connection: NWConnection
     private let disconnectTracker = DisconnectTracker()
     private var readBuffer = Data()
-    private var isClosed = false
+    var isClosed = false
 
     public init(connection: NWConnection) {
         self.connection = connection
@@ -106,13 +106,13 @@ public actor QuicStreamChannel {
         _ ciphertext: Data,
         performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool {
-        let packet = try lengthPrefixedPacket(ciphertext)
+        let packet = try Self.lengthPrefixedPacket(ciphertext)
         return try await sendRawIfAuthorized(packet, performAuthorizedSubmit: performAuthorizedSubmit)
     }
 
-    private func lengthPrefixedPacket(_ ciphertext: Data) throws(NetworkAdapterError) -> Data {
-        guard ciphertext.count <= Self.maxCiphertextFrameBytes else {
-            throw .messageTooLarge(maxBytes: Self.maxCiphertextFrameBytes, actual: ciphertext.count)
+    static func lengthPrefixedPacket(_ ciphertext: Data) throws(NetworkAdapterError) -> Data {
+        guard ciphertext.count <= maxCiphertextFrameBytes else {
+            throw .messageTooLarge(maxBytes: maxCiphertextFrameBytes, actual: ciphertext.count)
         }
         var packet = Data(capacity: 4 + ciphertext.count)
         packet.append(contentsOf: bigEndianUInt32(UInt32(ciphertext.count)))
@@ -122,7 +122,7 @@ public actor QuicStreamChannel {
 
     func closeWithFinalFrame(_ ciphertext: Data) async {
         guard isClosed == false else { return }
-        guard let packet = try? lengthPrefixedPacket(ciphertext) else { return close() }
+        guard let packet = try? Self.lengthPrefixedPacket(ciphertext) else { return close() }
         isClosed = true
         disconnectTracker.markDisconnected()
         connection.closeAfterFinalPayload(packet)

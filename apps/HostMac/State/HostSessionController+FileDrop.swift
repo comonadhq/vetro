@@ -53,7 +53,11 @@ extension HostSessionController {
         if productivity.fileWriteAuthorityGate != nil {
             _ = detachAndBeginRevokingFileWriteGrant()
         }
-        productivity.fileWriteAuthorityGate = (sessionID, CommitAuthorityGate())
+        let checker = accessibilityChecker
+        productivity.fileWriteAuthorityGate = (
+            sessionID,
+            CommitAuthorityGate { checker.isAccessibilityTrusted() }
+        )
     }
 
     @discardableResult
@@ -153,22 +157,43 @@ extension HostSessionController {
         defer { productivity.bulkDispatchTask = nil }
         while !Task.isCancelled, !productivity.bulkQueue.isEmpty {
             let item = productivity.bulkQueue.removeFirst()
-            guard isHosting, activeSessionID == item.sessionID else {
+            let access = await evaluateInteractiveAccess(forSession: item.sessionID, requireWelcomeSent: false)
+            guard access != .sessionUnavailable else {
                 continue
             }
-            let matchedGate: CommitAuthorityGate? = if activeSessionWelcomeSent,
-                                                       !isViewOnly,
-                                                       !isForcedViewOnly,
-                                                       let current = productivity.fileWriteAuthorityGate,
-                                                       current.sessionID == item.sessionID,
-                                                       !current.gate.isRevoked {
+            let candidateGate: CommitAuthorityGate? = if access == .allowed,
+                                                         activeSessionWelcomeSent,
+                                                         let current = productivity.fileWriteAuthorityGate,
+                                                         current.sessionID == item.sessionID {
                 current.gate
             } else {
                 nil
             }
+            let matchedGate: CommitAuthorityGate? = if let candidateGate, candidateGate.isCurrentlyAuthorized() {
+                candidateGate
+            } else {
+                nil
+            }
+            if let candidateGate,
+               candidateGate.wasDeniedByLiveAuthorization,
+               isHosting,
+               activeSessionID == item.sessionID,
+               !isForcedViewOnly {
+                await applyAccessibilityLoss(releaseHeldInputsOnLoss: true, notifyClient: true)
+                guard isHosting, activeSessionID == item.sessionID else {
+                    continue
+                }
+            }
             let authority: FileWriteAuthority = matchedGate != nil ? .interactive(sessionID: item.sessionID) : .blocked
             let receiver = ensureFileReceiver(on: item.host)
             await receiver.receive(item.frame, sessionID: item.sessionID, authority: authority, commitGate: matchedGate)
+            if let candidateGate,
+               isHosting,
+               activeSessionID == item.sessionID,
+               !isForcedViewOnly,
+               candidateGate.wasDeniedByLiveAuthorization || !accessibilityChecker.isAccessibilityTrusted() {
+                await applyAccessibilityLoss(releaseHeldInputsOnLoss: true, notifyClient: true)
+            }
         }
     }
 
