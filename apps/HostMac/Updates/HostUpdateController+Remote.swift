@@ -129,7 +129,6 @@ extension SparkleHostUpdateController {
         expectedArchiveSHA256 = archiveSHA256
         remotePhase = .silentInstalling(expected: staged)
         onRemoteEvent?(.readyToInstall(staged))
-        onRemoteEvent?(.installing(staged))
         userDriver.beginRemoteSession(.silentInstall)
         updater.checkForUpdatesInBackground()
     }
@@ -415,7 +414,7 @@ extension SparkleHostUpdateController {
     }
 
     func handleWillExtractUpdate() {
-        guard case .silentInstalling = remotePhase else {
+        guard case let .silentInstalling(expected) = remotePhase else {
             return
         }
         if !didVerifySparkleDownload || didCancelRemote || !didCommitInstall {
@@ -425,7 +424,9 @@ extension SparkleHostUpdateController {
             if !didCancelRemote {
                 deferredHandoffFailureReason = deferredHandoffFailureReason ?? .signatureInvalid
             }
+            return
         }
+        onRemoteEvent?(.installing(expected))
     }
 
     func verifyDownloadedArchiveBeforeExtraction(forcePurge: Bool = false) -> Bool {

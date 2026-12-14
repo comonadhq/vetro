@@ -198,6 +198,9 @@ struct HostRemoteUpdateSparkleTests {
 
         controller.handleWillDownloadUpdate()
         #expect(controller.handleDownloadedUpdate(isDeltaUpdate: false) == true)
+        #expect(!events.contains(.installing(target)))
+        controller.handleWillExtractUpdate()
+        #expect(events.contains(.installing(target)))
 
         let invokedImmediateInstall = Mutex(false)
         let autoDownloadAtInstallInvoke = Mutex<Bool?>(nil)
@@ -399,6 +402,7 @@ extension HostRemoteUpdateSparkleTests {
         try await waitUntilMain { fakeUpdater.checkForUpdatesInBackgroundCalls == 1 }
         controller.handleWillDownloadUpdate()
         #expect(controller.handleDownloadedUpdate(isDeltaUpdate: false) == true)
+        controller.handleWillExtractUpdate()
         #expect(controller.handleSilentInstallReadyForQuit(candidate: target) {} == true)
         try await waitUntilMain { controller.didStartRelaunchHandoff == true }
 

@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoKit
 import Foundation
+import Synchronization
 
 enum HostUpdatePreflightStage: Equatable, Sendable {
     case downloading
@@ -31,7 +32,11 @@ protocol HostUpdateArchivePreflightVerifying: Sendable {
 }
 
 struct SystemHostUpdateArchivePreflightVerifier: HostUpdateArchivePreflightVerifying {
-    typealias ArchiveDownloader = @Sendable (_ fileURL: URL, _ destinationURL: URL) async -> Bool
+    typealias ArchiveDownloader = @Sendable (
+        _ fileURL: URL,
+        _ destinationURL: URL,
+        _ onProgress: @escaping @Sendable (UInt8) -> Void
+    ) async -> Bool
 
     private static let maxArchiveBytes: Int64 = 512 * 1024 * 1024
 
@@ -68,7 +73,10 @@ struct SystemHostUpdateArchivePreflightVerifier: HostUpdateArchivePreflightVerif
         let archiveName = sanitizedArchiveFileName(from: request.fileURL)
         let archiveURL = tempRoot.appendingPathComponent(archiveName, isDirectory: false)
         onProgress(.downloading, 0)
-        guard await archiveDownloader(request.fileURL, archiveURL) else {
+        let downloaded = await archiveDownloader(request.fileURL, archiveURL) { percent in
+            onProgress(.downloading, min(percent, 99))
+        }
+        guard downloaded else {
             return Task.isCancelled ? .installFailed : .networkError
         }
         guard !Task.isCancelled else {
@@ -94,7 +102,7 @@ struct SystemHostUpdateArchivePreflightVerifier: HostUpdateArchivePreflightVerif
         guard await extractArchive(archiveURL, to: extractDir), !Task.isCancelled else {
             return .installFailed
         }
-        onProgress(.extracting, 100)
+        onProgress(.extracting, 50)
 
         guard let appBundleURL = SystemHostUpdateSignatureVerifier.resolveUniqueSparkleAppBundle(
             in: extractDir,
@@ -104,10 +112,15 @@ struct SystemHostUpdateArchivePreflightVerifier: HostUpdateArchivePreflightVerif
         ), codeSignatureChecker(appBundleURL, request.hostBundleURL, request.hostBundleIdentifier) else {
             return .signatureInvalid
         }
+        onProgress(.extracting, 100)
         return .verified(archiveSHA256: archiveSHA256)
     }
 
-    static func defaultDownloadArchive(fileURL: URL, destinationURL: URL) async -> Bool {
+    static func defaultDownloadArchive(
+        fileURL: URL,
+        destinationURL: URL,
+        onProgress: @escaping @Sendable (UInt8) -> Void
+    ) async -> Bool {
         guard fileURL.scheme?.lowercased() == "https" else {
             return false
         }
@@ -115,31 +128,25 @@ struct SystemHostUpdateArchivePreflightVerifier: HostUpdateArchivePreflightVerif
         config.waitsForConnectivity = false
         config.timeoutIntervalForRequest = 30
         config.timeoutIntervalForResource = 300
-        let delegate = HTTPSOnlyRedirectDelegate()
+        let delegate = HTTPSStreamingDownloadDelegate(
+            destinationURL: destinationURL,
+            maxArchiveBytes: maxArchiveBytes,
+            onProgress: onProgress
+        )
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
-        do {
-            let (tempFileURL, response) = try await session.download(from: fileURL)
-            guard let http = response as? HTTPURLResponse,
-                  (200 ... 299).contains(http.statusCode),
-                  http.url?.scheme?.lowercased() == "https"
-            else {
-                try? FileManager.default.removeItem(at: tempFileURL)
-                return false
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let task = session.downloadTask(with: fileURL)
+                guard delegate.attach(task: task, continuation: continuation) else {
+                    task.cancel()
+                    continuation.resume(returning: false)
+                    return
+                }
+                task.resume()
             }
-            let values = try tempFileURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
-            guard values.isRegularFile == true,
-                  let size = values.fileSize,
-                  size > 0,
-                  Int64(size) <= maxArchiveBytes
-            else {
-                try? FileManager.default.removeItem(at: tempFileURL)
-                return false
-            }
-            try FileManager.default.moveItem(at: tempFileURL, to: destinationURL)
-            return true
-        } catch {
-            return false
+        } onCancel: {
+            delegate.cancel()
         }
     }
 
@@ -201,14 +208,120 @@ struct SystemHostUpdateArchivePreflightVerifier: HostUpdateArchivePreflightVerif
     }
 }
 
-private final class HTTPSOnlyRedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+private final class HTTPSStreamingDownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private struct State {
+        var task: URLSessionDownloadTask?
+        var continuation: CheckedContinuation<Bool, Never>?
+        var cancelled = false
+        var didMoveFile = false
+        var lastReportedPercent: UInt8 = 0
+    }
+
+    private let destinationURL: URL
+    private let maxArchiveBytes: Int64
+    private let onProgress: @Sendable (UInt8) -> Void
+    private let state = Mutex(State())
+
+    init(
+        destinationURL: URL,
+        maxArchiveBytes: Int64,
+        onProgress: @escaping @Sendable (UInt8) -> Void
+    ) {
+        self.destinationURL = destinationURL
+        self.maxArchiveBytes = maxArchiveBytes
+        self.onProgress = onProgress
+    }
+
+    func attach(task: URLSessionDownloadTask, continuation: CheckedContinuation<Bool, Never>) -> Bool {
+        state.withLock { current in
+            guard !current.cancelled else {
+                return false
+            }
+            current.task = task
+            current.continuation = continuation
+            return true
+        }
+    }
+
+    func cancel() {
+        let taskToCancel = state.withLock { current -> URLSessionDownloadTask? in
+            current.cancelled = true
+            return current.task
+        }
+        taskToCancel?.cancel()
+    }
+
     func urlSession(
         _: URLSession,
         task _: URLSessionTask,
         willPerformHTTPRedirection _: HTTPURLResponse,
-        newRequest request: URLRequest
-    ) async -> URLRequest? {
-        request.url?.scheme?.lowercased() == "https" ? request : nil
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(request.url?.scheme?.lowercased() == "https" ? request : nil)
+    }
+
+    func urlSession(
+        _: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didWriteData _: Int64,
+        totalBytesWritten: Int64,
+        totalBytesExpectedToWrite: Int64
+    ) {
+        if totalBytesWritten > maxArchiveBytes {
+            downloadTask.cancel()
+            return
+        }
+        guard totalBytesExpectedToWrite > 0 else {
+            return
+        }
+        let rawPercent = min(99, max(0, (totalBytesWritten * 100) / totalBytesExpectedToWrite))
+        let percent = UInt8(rawPercent)
+        let shouldReport = state.withLock { current -> Bool in
+            guard !current.cancelled, percent > current.lastReportedPercent else {
+                return false
+            }
+            current.lastReportedPercent = percent
+            return true
+        }
+        if shouldReport {
+            onProgress(percent)
+        }
+    }
+
+    func urlSession(
+        _: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didFinishDownloadingTo location: URL
+    ) {
+        guard let http = downloadTask.response as? HTTPURLResponse,
+              (200 ... 299).contains(http.statusCode),
+              http.url?.scheme?.lowercased() == "https",
+              let values = try? location.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
+              values.isRegularFile == true,
+              let size = values.fileSize,
+              size > 0,
+              Int64(size) <= maxArchiveBytes
+        else {
+            return
+        }
+        do {
+            try? FileManager.default.removeItem(at: destinationURL)
+            try FileManager.default.moveItem(at: location, to: destinationURL)
+            state.withLock { $0.didMoveFile = true }
+        } catch {
+            state.withLock { $0.didMoveFile = false }
+        }
+    }
+
+    func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        let (continuation, succeeded) = state.withLock { current -> (CheckedContinuation<Bool, Never>?, Bool) in
+            let next = current.continuation
+            current.continuation = nil
+            current.task = nil
+            return (next, error == nil && !current.cancelled && current.didMoveFile)
+        }
+        continuation?.resume(returning: succeeded)
     }
 }
 

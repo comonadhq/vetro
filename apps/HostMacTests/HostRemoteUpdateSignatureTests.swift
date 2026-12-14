@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoKit
 import Foundation
+import Synchronization
 import Testing
 @testable import VetroHost
 
@@ -159,8 +160,9 @@ struct HostRemoteUpdateSignatureTests {
             hostBundleURL: Bundle.main.bundleURL,
             hostBundleIdentifier: "uk.co.comonad.vetro.host"
         )
-        let downloader: SystemHostUpdateArchivePreflightVerifier.ArchiveDownloader = { _, destination in
-            (try? FileManager.default.copyItem(at: zipURL, to: destination)) != nil
+        let downloader: SystemHostUpdateArchivePreflightVerifier.ArchiveDownloader = { _, destination, onProgress in
+            onProgress(50)
+            return (try? FileManager.default.copyItem(at: zipURL, to: destination)) != nil
         }
 
         let passing = SystemHostUpdateArchivePreflightVerifier(
@@ -273,6 +275,47 @@ struct HostRemoteUpdateSignatureTests {
             minimumModifiedAt: Date().addingTimeInterval(-10)
         ))
         #expect(stagedResult == .missingStagedArtifact)
+    }
+
+    @Test("Preflight verifier streams incremental download and extraction progress")
+    func preflightVerifierStreamsIncrementalDownloadAndExtractionProgress() async throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vetro-preflight-progress-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        let hostBundleURL = tempRoot.appendingPathComponent("VetroHost.app", isDirectory: true)
+        let zipURL = try buildUnsignedHostZip(in: tempRoot)
+        let zipBytes = try Data(contentsOf: zipURL)
+        let key = Curve25519.Signing.PrivateKey()
+        let request = try HostUpdatePreflightRequest(
+            expectedVersion: target,
+            fileURL: #require(URL(string: "https://vetro.comonad.co.uk/releases/VetroHost-1.0.2.zip")),
+            expectedEdPublicKeyBase64: key.publicKey.rawRepresentation.base64EncodedString(),
+            expectedEdSignatureBase64: key.signature(for: zipBytes).base64EncodedString(),
+            hostBundleURL: hostBundleURL,
+            hostBundleIdentifier: "uk.co.comonad.vetro.host"
+        )
+        let reported = Mutex<[(HostUpdatePreflightStage, UInt8)]>([])
+        let verifier = SystemHostUpdateArchivePreflightVerifier(
+            archiveDownloader: { _, destination, onProgress in
+                onProgress(25)
+                onProgress(75)
+                return (try? FileManager.default.copyItem(at: zipURL, to: destination)) != nil
+            },
+            codeSignatureChecker: { _, _, _ in true }
+        )
+        let outcome = await verifier.downloadAndVerify(request) { stage, percent in
+            reported.withLock { $0.append((stage, percent)) }
+        }
+        guard case .verified = outcome else {
+            Issue.record("Expected verified preflight outcome")
+            return
+        }
+        let snapshots = reported.withLock { $0 }
+        #expect(snapshots.compactMap { $0.0 == .downloading ? $0.1 : nil } == [0, 25, 75, 100])
+        #expect(snapshots.compactMap { $0.0 == .extracting ? $0.1 : nil } == [0, 50, 100])
     }
 }
 
@@ -422,7 +465,7 @@ private extension HostRemoteUpdateSignatureTests {
             hostBundleIdentifier: "uk.co.comonad.vetro.host"
         )
         let verifier = SystemHostUpdateArchivePreflightVerifier(
-            archiveDownloader: { _, destination in
+            archiveDownloader: { _, destination, _ in
                 (try? FileManager.default.copyItem(at: zipURL, to: destination)) != nil
             },
             codeSignatureChecker: { _, _, _ in true }

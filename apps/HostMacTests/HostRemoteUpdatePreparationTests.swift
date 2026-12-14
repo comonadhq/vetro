@@ -298,6 +298,46 @@ struct HostRemoteUpdatePreparationTests {
         #expect(deniedHost.remoteUpdate.isRelaunchCommitted == false)
         #expect(deniedHost.isHosting == false)
     }
+
+    @Test(
+        "Sparkle preparation reports readyToInstall during download and defers installing until extraction",
+        .timeLimit(.minutes(1))
+    )
+    func sparklePreparationDefersInstallingStatusUntilSparkleExtraction() async throws {
+        let fakeUpdater = PrepFakeSparkleUpdater()
+        let sparkleController = makeSparkleController(updater: fakeUpdater)
+        var emittedEvents: [HostRemoteUpdateEvent] = []
+        let auditLog = InMemoryCareAuditLog()
+        let (host, client) = try await makeConnectedHost(driver: sparkleController, auditLog: auditLog)
+        defer { Task { await client.close()
+            await host.stopHosting()
+        } }
+        let originalOnRemoteEvent = sparkleController.onRemoteEvent
+        sparkleController.onRemoteEvent = { event in
+            emittedEvents.append(event)
+            originalOnRemoteEvent?(event)
+        }
+
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        try await startInstallThroughPreflight(
+            client: client,
+            sparkleController: sparkleController,
+            fakeUpdater: fakeUpdater,
+            target: target,
+            expectedBgCalls: 1
+        )
+        #expect(emittedEvents.contains(.readyToInstall(target)))
+        #expect(!emittedEvents.contains(.installing(target)))
+
+        sparkleController.handleWillDownloadUpdate()
+        #expect(sparkleController.handleDownloadedUpdate(isDeltaUpdate: false) == true)
+        #expect(!emittedEvents.contains(.installing(target)))
+
+        sparkleController.handleWillExtractUpdate()
+        #expect(emittedEvents.contains(.installing(target)))
+        let installingStatus = try await receiveUpdateStatus(on: client) { $0.state == .installing(target) }
+        #expect(installingStatus.state == .installing(target))
+    }
 }
 
 private extension HostRemoteUpdatePreparationTests {
