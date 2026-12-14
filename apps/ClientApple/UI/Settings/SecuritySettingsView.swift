@@ -56,6 +56,12 @@ struct SecuritySettingsView: View {
                 KitValueRow(title: "App Lock Status", value: store.faceIDLockController.isLockEnabled ? "On" : "Off")
             }
 
+            KitSection(header: ClientLegalLinks.sectionTitle) {
+                ForEach(ClientLegalLinks.securitySettingsLinks) { link in
+                    ClientLegalLinkRow(link: link)
+                }
+            }
+
             if let authFailureMessage {
                 KitCard {
                     KitRow(

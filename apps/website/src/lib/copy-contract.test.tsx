@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import GuidePage from "@/app/guides/[slug]/page";
+import PrivacyPolicyPage, { metadata as privacyPageMetadata } from "@/app/privacy/page";
 import { DownloadBand } from "@/components/home/download-band";
 import { Hero } from "@/components/home/hero";
 import { Specs } from "@/components/home/specs";
@@ -35,6 +36,7 @@ import {
   whereItems,
 } from "@/lib/page-copy";
 import { plainText } from "@/lib/rich-text";
+import { privacyPolicy } from "@/lib/privacy-policy";
 import { site } from "@/lib/site";
 import sitemap from "@/app/sitemap";
 
@@ -577,4 +579,99 @@ test("llms files, sitemap dates, language and structured data stay in sync", () 
   assert.match(heroBeta, /Vetro: Open-Source Mac Remote/);
   assert.match(heroBeta, /isn't on the App Store yet/);
   assert.match(llms, /Open-source remote for Mac/);
+});
+
+test("the website exposes the privacy policy in sitemap, footer, and llms [control:site-privacy-policy]", () => {
+  const urls = sitemap().map((entry) => entry.url);
+  assert.ok(urls.includes(`${site.url}/privacy`), "sitemap must include /privacy");
+  const footer = renderToStaticMarkup(<SiteFooter />);
+  assert.match(footer, /href="\/privacy"/);
+  assert.match(llmsTxt(), new RegExp(`${site.url.replaceAll(".", "\\.")}/privacy`));
+
+  const markup = renderToStaticMarkup(<PrivacyPolicyPage />);
+  assert.match(markup, /<h1[^>]*>Privacy policy<\/h1>/);
+  assert.match(visibleText(markup), /Updated 14 December 2026/);
+
+  const sectionText = (id: string) => {
+    const match = new RegExp(`<section[^>]*aria-labelledby="${id}"[^>]*>([\\s\\S]*?)<\\/section>`).exec(markup);
+    assert.ok(match?.[1], `missing section ${id}`);
+    return visibleText(match[1]);
+  };
+
+  const thirdParty = sectionText("third-party-services");
+  assert.match(thirdParty, /device model/);
+  assert.match(thirdParty, /Mac computer name/);
+  assert.match(thirdParty, /custom node name/);
+  assert.match(thirdParty, /IP addresses/);
+  assert.match(thirdParty, /node keys/);
+  assert.match(thirdParty, /Tailscale account/);
+  assert.match(thirdParty, /Cloudflare Access/);
+  assert.match(thirdParty, /Quick Tunnel without a Cloudflare account/);
+  assert.match(thirdParty, /load local prices/);
+  assert.match(thirdParty, /App Store/);
+  assert.match(thirdParty, /speech model/);
+  assert.match(thirdParty, /automatically checks the HTTPS update feed/);
+  assert.match(thirdParty, /signed update archives/);
+
+  const websiteSection = sectionText("website");
+  assert.match(websiteSection, /Plausible/);
+  assert.match(websiteSection, /page views/);
+  assert.match(websiteSection, /outbound link clicks/);
+  assert.match(websiteSection, /file downloads/);
+  assert.match(websiteSection, /daily visitor identifier/);
+  assert.match(websiteSection, /IP address/);
+  assert.match(websiteSection, /user agent/);
+  assert.match(websiteSection, /discards the raw values/);
+
+  const retention = sectionText("retention");
+  assert.match(retention, /keeping your saved pairings and local pairing keys/i);
+  assert.match(retention, /Keychain entries for paired Macs and saved Cloudflare Access credentials can survive app deletion/i);
+  assert.match(retention, /local device identity key can remain in the Keychain/i);
+  assert.match(
+    retention,
+    /manually configured tunnel stores both its tunnel token and a separate tunnel configuration entry \(which can include allowed email addresses\) in the macOS Keychain/i,
+  );
+  assert.match(retention, /both entries and the Mac identity key can remain in the macOS Keychain/i);
+
+  const deletion = sectionText("delete-data");
+  assert.doesNotMatch(deletion, /remove your data at any time/i);
+  assert.match(deletion, /subject to the Keychain notes listed here/i);
+  assert.match(deletion, /sign out of the tailnet/i);
+  assert.match(deletion, /Configure Cloudflare Access/);
+  assert.match(deletion, /Clear Saved Credentials/);
+  assert.match(
+    deletion,
+    /pairing attempt that did not finish, or if Vetro Personal later ends, Settings does not list that entry or hides Configure Cloudflare Access; to clear that local Keychain entry on iPhone or iPad, open Pair Mac, tap Enter Details Instead, enter the named tunnel address \(with cf:\/\/\), tap Configure Cloudflare Access, and tap Clear Saved Credentials/i,
+  );
+  assert.match(deletion, /click Stop to end a Quick Tunnel/i);
+  assert.match(deletion, /click Sign Out to stop a named tunnel set up through Cloudflare sign-in/i);
+  assert.match(
+    deletion,
+    /manually configured named tunnel, Stop ends the tunnel while leaving both the tunnel token and the separate tunnel configuration entry \(which can include allowed email addresses\) in the macOS Keychain, where you can remove both entries with Keychain Access/i,
+  );
+  assert.match(deletion, /Delete named tunnels and revoke Cloudflare Access sessions/i);
+  assert.match(deletion, /open Settings, then Devices, and click Revoke/i);
+  assert.match(deletion, /remove each paired Mac inside Vetro under Settings, then Macs/i);
+  assert.match(deletion, /Keychain items can survive app deletion/i);
+  assert.match(deletion, /local device identity key on iPhone or iPad can remain/i);
+  assert.match(deletion, /Mac identity key can remain in the macOS Keychain/i);
+  assert.match(deletion, /Keychain Access/);
+  assert.match(deletion, /delete the Vetro app/i);
+
+  const contact = sectionText("contact");
+  assert.ok(contact.includes("Comonad Limited"));
+  assert.ok(contact.includes(site.securityEmail));
+
+  assert.deepEqual(privacyPageMetadata.title, { absolute: privacyPolicy.documentTitle });
+  assert.equal(privacyPageMetadata.description, privacyPolicy.description);
+  assert.equal(privacyPageMetadata.alternates?.canonical, `${site.url}/privacy`);
+  assert.equal(
+    privacyPageMetadata.openGraph && "url" in privacyPageMetadata.openGraph
+      ? privacyPageMetadata.openGraph.url
+      : undefined,
+    `${site.url}/privacy`,
+  );
+  assert.equal(privacyPageMetadata.twitter?.title, privacyPolicy.documentTitle);
+  assert.equal(existsSync(join("src", "app", "privacy", "opengraph-image.tsx")), true);
+  assert.equal(existsSync(join("src", "app", "privacy", "twitter-image.tsx")), true);
 });

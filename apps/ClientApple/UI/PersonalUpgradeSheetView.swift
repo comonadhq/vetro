@@ -43,7 +43,12 @@ struct PersonalUpgradeSheetView: View {
 
                     KitSection(header: "Plans", footer: countryFooter) {
                         plans
+                        ForEach(ClientLegalLinks.upgradeSheetLinks) { link in
+                            ClientLegalLinkRow(link: link)
+                        }
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("upgrade.plansSection")
 
                     KitCard {
                         KitActionRow(title: PersonalUpgradeCopy.restoreLabel) {

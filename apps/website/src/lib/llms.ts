@@ -80,6 +80,7 @@ export function llmsTxt(): string {
     `- [Source code on GitHub](${site.githubUrl})`,
     `- [Releases and downloads](${site.releaseUrl})`,
     `- [Security policy](${site.securityUrl})`,
+    `- [Privacy policy](${site.url}/privacy)`,
     `- [Licence (MIT)](${site.licenseUrl})`,
     "",
     "## Optional",

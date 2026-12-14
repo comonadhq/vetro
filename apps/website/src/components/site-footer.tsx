@@ -78,6 +78,14 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              <Link
+                className="transition-colors hover:text-foreground hover:underline"
+                href="/privacy"
+              >
+                Privacy policy
+              </Link>
+            </li>
+            <li>
               <a className="transition-colors hover:text-foreground hover:underline" href={site.securityUrl}>
                 Security policy
               </a>

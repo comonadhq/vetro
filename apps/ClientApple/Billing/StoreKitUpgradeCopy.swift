@@ -74,6 +74,7 @@ enum PersonalUpgradeCopy {
 
     static var appStoreVisibleResources: [LocalizedStringResource] {
         [title, subtitle, readOnlyNote, restoreLabel, pendingLabel, pricesUnavailable, noPlansForSale, retryLabel]
+            + ClientLegalLinks.upgradeSheetLinks.map(\.title)
             + StoreKitProductID.allCases.map(\.planSubtitle)
             + [UpgradePromptReason.additionalHost(includedHostName: nil), .deviceGroups, .cloudflareTunnel, .manual]
             .map(\.headline)

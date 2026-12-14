@@ -57,6 +57,12 @@ struct PlanSettingsView: View {
                     }
                 }
             }
+
+            KitSection(header: ClientLegalLinks.sectionTitle) {
+                ForEach(ClientLegalLinks.planSettingsLinks) { link in
+                    ClientLegalLinkRow(link: link)
+                }
+            }
         }
     }
 

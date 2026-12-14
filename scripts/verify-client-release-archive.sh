@@ -15,11 +15,12 @@ trap cleanup EXIT
 audit_archive_app() {
   local app_dir=$1
   local expected_notices=$2
+  local check_legal_links=${3:-0}
 
-  python3 - "$app_dir" "$expected_notices" <<'PY'
+  python3 - "$app_dir" "$expected_notices" "$check_legal_links" <<'PY'
 import json, os, plistlib, re, subprocess, sys
 
-app_dir, expected_notices = sys.argv[1:3]
+app_dir, expected_notices, check_legal_links = sys.argv[1:4]
 info_path = os.path.join(app_dir, "Info.plist")
 privacy_path = os.path.join(app_dir, "PrivacyInfo.xcprivacy")
 notices_path = os.path.join(app_dir, "ThirdPartyNotices.json")
@@ -119,6 +120,26 @@ strings_out = subprocess.check_output(["strings", binary_path], text=True, error
 for forbidden_asset in ("Inter.var.latin", "web-client-prebuilt"):
     if forbidden_asset in strings_out:
         sys.exit(f"archived binary still embeds forbidden web client asset: {forbidden_asset}")
+
+if check_legal_links == "1":
+    required_legal_markers = (
+        "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
+        "https://vetro.comonad.co.uk/privacy",
+        "legal.termsOfUse",
+        "legal.privacyPolicy",
+        "upgrade.plansSection",
+    )
+    for marker in required_legal_markers:
+        if marker not in strings_out:
+            sys.exit(f"missing required Release legal link marker: {marker}")
+    forbidden_debug_markers = (
+        "vetro.uiTest.lastOpenedURL",
+        "--vetro-ui-test-capture-urls",
+        "--vetro-ui-test-upgrade-offline",
+    )
+    for marker in forbidden_debug_markers:
+        if marker in strings_out:
+            sys.exit(f"archived Release binary embeds forbidden DEBUG test marker: {marker}")
 
 forbidden_api_re = re.compile(
     r"(^|[^A-Za-z0-9_])("
@@ -235,6 +256,52 @@ PY
     echo "Expected PrivacyInfo.xcprivacy mismatch error, got: $int_err" >&2
     exit 1
   fi
+
+  cp "$REPO_ROOT/apps/ClientApple/PrivacyInfo.xcprivacy" "$synthetic_app/PrivacyInfo.xcprivacy"
+  local missing_legal_err=""
+  if missing_legal_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 2>&1); then
+    echo "Expected missing Release legal link marker negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$missing_legal_err" != *"missing required Release legal link marker"* ]]; then
+    echo "Expected missing legal marker error, got: $missing_legal_err" >&2
+    exit 1
+  fi
+
+  cat > "$TMP_ROOT/debug_leak_probe.m" <<'OBJC'
+#import <Foundation/Foundation.h>
+#import <mach/mach_time.h>
+#import <string.h>
+#import <sys/stat.h>
+static const char *const kMarkers[] = {
+    "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
+    "https://vetro.comonad.co.uk/privacy",
+    "legal.termsOfUse",
+    "legal.privacyPolicy",
+    "upgrade.plansSection",
+    "vetro.uiTest.lastOpenedURL"
+};
+int main(void) {
+    struct stat st;
+    (void)[NSUserDefaults standardUserDefaults];
+    (void)stat("/", &st);
+    int acc = 0;
+    for (size_t i = 0; i < sizeof(kMarkers) / sizeof(kMarkers[0]); i++) {
+        acc += (int)strlen(kMarkers[i]);
+    }
+    return (int)mach_absolute_time() + acc;
+}
+OBJC
+  xcrun --sdk iphoneos clang -arch arm64 -fobjc-arc -framework Foundation "$TMP_ROOT/debug_leak_probe.m" -o "$synthetic_app/VetroClient"
+  local debug_leak_err=""
+  if debug_leak_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1 2>&1); then
+    echo "Expected leaked DEBUG test marker negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$debug_leak_err" != *"forbidden DEBUG test marker"* ]]; then
+    echo "Expected forbidden DEBUG test marker error, got: $debug_leak_err" >&2
+    exit 1
+  fi
 }
 
 verify_client_archive() {
@@ -255,8 +322,8 @@ verify_client_archive() {
     -quiet
 
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
-  audit_archive_app "$archived_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json"
-  echo "VetroClient Release archive verified: version 1.0, PrivacyInfo.xcprivacy, ThirdPartyNotices.json, required-reason symbols, and zero web-client assets."
+  audit_archive_app "$archived_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 1
+  echo "VetroClient Release archive verified: version 1.0, PrivacyInfo.xcprivacy, ThirdPartyNotices.json, legal links, required-reason symbols, and zero web-client or DEBUG test assets."
 }
 
 verify_client_archive
