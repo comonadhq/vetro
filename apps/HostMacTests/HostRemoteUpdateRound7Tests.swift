@@ -273,7 +273,7 @@ struct HostRemoteUpdateRound7Tests {
         }
         server?.stop()
         server = nil
-        #expect(weakServer == nil)
+        try await waitUntilMain { weakServer == nil }
 
         testClientQueue.resume()
         queueResumed = true
@@ -282,8 +282,7 @@ struct HostRemoteUpdateRound7Tests {
                 continuation.resume()
             }
         }
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(!hasAnySocketBound(to: serverPort))
+        try await waitUntilMain { !hasAnySocketBound(to: serverPort) }
     }
 
     @Test(
