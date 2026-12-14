@@ -3,6 +3,9 @@ import SwiftUI
 
 struct GeneralPane: View {
     let lifecycleStore: HostAppLifecycleStore
+    var noticesCatalog: HostThirdPartyNoticeCatalog = (try? HostThirdPartyNoticeCatalog.load()) ?? .empty
+    @State private var selectedNoticeID: String?
+    @State private var showingNoticesSheet = false
 
     var body: some View {
         KitPage {
@@ -63,10 +66,41 @@ struct GeneralPane: View {
                     )
                 }
             }
+            KitSectionHeader(title: "Open-Source Licenses")
+            KitCard {
+                ForEach(noticesCatalog.primaryEntries) { entry in
+                    KitRow(title: entry.name, subtitle: "\(entry.license) · \(entry.notice)") {
+                        Button("View") {
+                            selectedNoticeID = entry.id
+                            showingNoticesSheet = true
+                        }
+                        .buttonStyle(.kit())
+                    }
+                }
+                KitRow(title: "Third-Party Licenses", subtitle: thirdPartySummary) {
+                    Button("View Licenses") {
+                        selectedNoticeID = noticesCatalog.thirdPartyEntries.first?.id
+                        showingNoticesSheet = true
+                    }
+                    .buttonStyle(.kit())
+                    .disabled(noticesCatalog.entries.isEmpty)
+                }
+            }
         }
         .onAppear {
             lifecycleStore.refreshLaunchAtStartupStatus()
         }
+        .sheet(isPresented: $showingNoticesSheet) {
+            HostThirdPartyNoticesSheet(catalog: noticesCatalog, initialSelectionID: selectedNoticeID)
+        }
+    }
+
+    private var thirdPartySummary: String {
+        guard !noticesCatalog.thirdPartyEntries.isEmpty else {
+            return "Bundled third-party notices are unavailable in this build."
+        }
+        let goCount = noticesCatalog.linkedGoModuleCount
+        return "Go runtime, \(goCount) linked Go modules, Sparkle, and optional cloudflared attribution."
     }
 
     private var updateLine: String {

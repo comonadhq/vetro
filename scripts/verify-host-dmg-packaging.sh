@@ -1,5 +1,5 @@
 #!/bin/sh
-# [control:host-dmg-packaging] [control:host-appcast-channels] [control:host-homebrew-cask] [control:host-release-workflow] [control:host-packaging-app-names]
+# [control:host-dmg-packaging] [control:host-appcast-channels] [control:host-homebrew-cask] [control:host-release-workflow] [control:host-packaging-app-names] [control:host-dmg-notices]
 set -eu
 
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -8,6 +8,7 @@ cd "$REPO_ROOT"
 for script in \
   "$REPO_ROOT/scripts/parse-release-version.sh" \
   "$REPO_ROOT/scripts/package-host-dmg.sh" \
+  "$REPO_ROOT/scripts/package-host-notices.py" \
   "$REPO_ROOT/scripts/generate-host-appcast.sh" \
   "$REPO_ROOT/scripts/generate-homebrew-cask.sh"; do
   test -x "$script"
@@ -109,12 +110,19 @@ cleanup() {
 }
 trap cleanup EXIT
 
+mkdir -p "$TMP_OUT/VetroHost.app"
+printf 'stale' > "$TMP_OUT/VetroHost.app/stale.txt"
+printf 'stale-dmg' > "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg"
+
 "$REPO_ROOT/scripts/package-host-dmg.sh" \
   --unsigned \
   --version 0.2.0-beta.1 \
   --build-number 200201 \
   --output-dir "$TMP_OUT" \
   --derived-data "$DERIVED_DATA"
+
+test ! -e "$TMP_OUT/VetroHost.app/stale.txt"
+test -z "$(find "$TMP_OUT" -maxdepth 1 -name '.vetro-publish.*')"
 
 test -f "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg"
 test -f "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg.sha256"
@@ -126,8 +134,26 @@ test -f "$TMP_OUT/VetroHost-0.2.0-beta.1.zip.sha256"
 hdiutil attach "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg" -mountpoint "$MOUNT_POINT" -nobrowse -readonly -quiet
 test -d "$MOUNT_POINT/VetroHost.app"
 test -L "$MOUNT_POINT/Applications"
+test -f "$MOUNT_POINT/THIRD-PARTY-NOTICES.txt"
 test -f "$MOUNT_POINT/VetroHost.app/Contents/Resources/Assets.car"
 test -f "$MOUNT_POINT/VetroHost.app/Contents/Resources/AppIcon.icns"
+test -f "$MOUNT_POINT/VetroHost.app/Contents/Resources/ThirdPartyNotices.json"
+test -f "$MOUNT_POINT/VetroHost.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+cmp -s "$REPO_ROOT/apps/HostMac/Resources/ThirdPartyNotices.json" \
+  "$MOUNT_POINT/VetroHost.app/Contents/Resources/ThirdPartyNotices.json"
+cmp -s "$MOUNT_POINT/THIRD-PARTY-NOTICES.txt" \
+  "$MOUNT_POINT/VetroHost.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+for required_notice in \
+  "Vetro for Mac" \
+  "Go Standard Library & Runtime" \
+  "Sparkle (2.10.1)" \
+  "cloudflared (2026.11.2)" \
+  "github.com/coder/websocket" \
+  "github.com/mitchellh/go-ps" \
+  "github.com/tailscale/certstore" \
+  "github.com/tailscale/hujson"; do
+  grep -Fq "$required_notice" "$MOUNT_POINT/THIRD-PARTY-NOTICES.txt"
+done
 test -d "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc"
 test -d "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc"
 test -f "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate"
@@ -144,6 +170,446 @@ test "$DMG_BUILD" = "200201"
 
 ditto -x -k "$TMP_OUT/VetroHost-0.2.0-beta.1.zip" "$UNZIP_DIR"
 test -d "$UNZIP_DIR/VetroHost.app/Contents/Frameworks/Sparkle.framework"
+test -f "$UNZIP_DIR/VetroHost.app/Contents/Resources/ThirdPartyNotices.json"
+test -f "$UNZIP_DIR/VetroHost.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+cmp -s "$MOUNT_POINT/THIRD-PARTY-NOTICES.txt" \
+  "$UNZIP_DIR/VetroHost.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+
+/usr/bin/python3 "$REPO_ROOT/scripts/package-host-notices.py" \
+  --app "$UNZIP_DIR/VetroHost.app" \
+  --repo-root "$REPO_ROOT" \
+  --derived-data "$DERIVED_DATA"
+
+/usr/bin/python3 - "$REPO_ROOT" "$UNZIP_DIR/VetroHost.app" "$DERIVED_DATA" "$TMP_OUT" <<'PY'
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+repo_root, source_app, derived_data, tmp_out = sys.argv[1:5]
+script = os.path.join(repo_root, "scripts", "package-host-notices.py")
+
+def run_case(name, mutate, derived_override=None, extra_args=None):
+    app_copy = os.path.join(tmp_out, f"neg-{name}.app")
+    if os.path.exists(app_copy):
+        shutil.rmtree(app_copy)
+    shutil.copytree(source_app, app_copy, symlinks=True)
+    notices_path = os.path.join(app_copy, "Contents", "Resources", "ThirdPartyNotices.json")
+    notices_txt = os.path.join(app_copy, "Contents", "Resources", "THIRD-PARTY-NOTICES.txt")
+    if os.path.exists(notices_txt):
+        os.remove(notices_txt)
+    if mutate is not None:
+        mutate(notices_path)
+    cmd = ["/usr/bin/python3", script, "--app", app_copy, "--repo-root", repo_root]
+    dd = derived_data if derived_override is None else derived_override
+    if dd is not False:
+        cmd.extend(["--derived-data", dd])
+    if extra_args:
+        cmd.extend(extra_args)
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode == 0:
+        sys.exit(f"Expected negative notice check {name!r} to fail")
+    if os.path.exists(notices_txt):
+        sys.exit(f"Expected negative notice check {name!r} not to write THIRD-PARTY-NOTICES.txt")
+    return proc.stderr
+
+def mutate_json(path, fn):
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    fn(doc)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f)
+
+err = run_case("missing-json", lambda p: os.remove(p))
+assert "Expected ThirdPartyNotices.json" in err, err
+
+def drop_certstore_dup_hujson(doc):
+    entries = []
+    for entry in doc["entries"]:
+        if entry["id"] == "github.com/tailscale/certstore":
+            continue
+        entries.append(entry)
+        if entry["id"] == "github.com/tailscale/hujson":
+            entries.append(dict(entry))
+    doc["entries"] = entries
+
+err = run_case("certstore-missing-hujson-dup", lambda p: mutate_json(p, drop_certstore_dup_hujson))
+assert "certstore" in err and "duplicate" in err, err
+
+def move_certstore_unlinked(doc):
+    doc["entries"] = [e for e in doc["entries"] if e["id"] != "github.com/tailscale/certstore"]
+    doc["unlinkedGoModules"].append("github.com/tailscale/certstore")
+
+err = run_case("certstore-unlinked", lambda p: mutate_json(p, move_certstore_unlinked))
+assert "certstore" in err, err
+
+def sparkle_markers_only(doc):
+    for entry in doc["entries"]:
+        if entry["id"] == "sparkle":
+            entry["licenseText"] = "\n".join([
+                "Copyright (c) 2006-2013 Andy Matuschak.",
+                "EXTERNAL LICENSES",
+                "bsdiff 4.3",
+                "Copyright 2003-2005 Colin Percival",
+                "Copyright (c) 2008-2010 Yuta Mori",
+                "Copyright (c) 2015 Orson Peters",
+                "SUSignatureVerifier.m",
+                "Copyright (c) 2011 Mark Hamlin.",
+            ])
+
+err = run_case("sparkle-markers-only", lambda p: mutate_json(p, sparkle_markers_only))
+assert "sparkle" in err, err
+
+empty_dd = os.path.join(tmp_out, "empty-derived-data")
+os.makedirs(empty_dd, exist_ok=True)
+err = run_case("missing-sparkle-reference", None, derived_override=empty_dd)
+assert "Sparkle LICENSE reference missing" in err, err
+
+err = run_case("omitted-derived-data-flag", None, derived_override=False)
+assert "--derived-data" in err, err
+
+def cloudflared_strip_redistribution_terms(doc):
+    for entry in doc["entries"]:
+        if entry["id"] == "cloudflared":
+            text = entry["licenseText"]
+            start = text.index("4. Redistribution.")
+            end = text.index("5. Submission of Contributions.")
+            entry["licenseText"] = text[:start] + "4. Redistribution.\n\n   " + text[end:]
+
+err = run_case("cloudflared-strip-redistribution", lambda p: mutate_json(p, cloudflared_strip_redistribution_terms))
+assert "cloudflared" in err, err
+
+err = run_case(
+    "missing-cloudflared-reference",
+    None,
+    extra_args=["--cloudflared-license", os.path.join(tmp_out, "does-not-exist-LICENSE")],
+)
+assert "cloudflared" in err and "missing" in err, err
+
+def drop_sparkle_notice(doc):
+    for entry in doc["entries"]:
+        if entry["id"] == "sparkle":
+            entry.pop("notice", None)
+
+err = run_case("missing-sparkle-notice", lambda p: mutate_json(p, drop_sparkle_notice))
+assert "notice" in err, err
+
+def invalid_category(doc):
+    doc["entries"][0]["category"] = "unknownCategory"
+
+err = run_case("invalid-category", lambda p: mutate_json(p, invalid_category))
+assert "category" in err, err
+
+def drop_unlinked_swift(doc):
+    doc.pop("unlinkedSwiftPackages", None)
+
+err = run_case("missing-unlinked-swift-packages", lambda p: mutate_json(p, drop_unlinked_swift))
+assert "unlinkedSwiftPackages" in err, err
+
+def duplicate_schema_version_key(path):
+    with open(path, encoding="utf-8") as f:
+        raw = f.read()
+    patched = raw.replace('"schemaVersion": 1,', '"schemaVersion": "bad", "schemaVersion": 1,', 1)
+    assert patched != raw
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(patched)
+
+err = run_case("duplicate-json-key", duplicate_schema_version_key)
+assert "duplicate JSON object key" in err, err
+
+def duplicate_sparkle_other_id(doc):
+    sp = next(e for e in doc["entries"] if e["id"] == "sparkle")
+    copy = dict(sp)
+    copy["id"] = "sparkle-duplicate"
+    doc["entries"].append(copy)
+
+err = run_case("duplicate-sparkle-different-id", lambda p: mutate_json(p, duplicate_sparkle_other_id))
+assert "swiftPackage" in err, err
+
+def truncate_noise_protocol(doc):
+    for entry in doc["entries"]:
+        if entry["id"] == "noise-protocol":
+            entry["licenseText"] = "Public Domain"
+
+err = run_case("truncated-noise-protocol", lambda p: mutate_json(p, truncate_noise_protocol))
+assert "noise-protocol" in err, err
+
+import re
+import signal
+import threading
+
+with open(os.path.join(repo_root, "scripts", "package-host-dmg.sh"), encoding="utf-8") as f:
+    pkg_sh = f.read()
+
+trap_match = re.search(
+    r"CANCEL_FILE=\"\$WORK_DIR/cancelled\"\nGATE_FIFO=\"\$WORK_DIR/publish\.gate\"\nPUB_PID=\"\"\nPENDING_SIG=\"\"\ncleanup\(\) \{.*?trap 'handle_signal HUP' HUP\n",
+    pkg_sh,
+    re.S,
+)
+assert trap_match, "Expected signal supervisor traps in package-host-dmg.sh"
+
+pub_match = re.search(
+    r"mkfifo \"\$GATE_FIFO\"\nexec 3<>\"\$GATE_FIFO\"\nPENDING_SIG=\"\"\ntrap 'defer_signal TERM' TERM\ntrap 'defer_signal INT' INT\ntrap 'defer_signal HUP' HUP\npython3 - \"\$OUTPUT_DIR\" \"\$STAGE_OUT\" \"\$DMG_NAME\" \"\$ZIP_NAME\" \"\$CANCEL_FILE\" \"\$GATE_FIFO\" 3>&- <<'PY' &\n(.*?)\nPY\nPUB_PID=\$!\ntrap 'handle_signal TERM' TERM\ntrap 'handle_signal INT' INT\ntrap 'handle_signal HUP' HUP\nif \[ -n \"\$PENDING_SIG\" \]; then\n  handle_signal \"\$PENDING_SIG\"\nfi\nprintf 'G' >&3\nwait \"\$PUB_PID\"\nPUB_PID=\"\"\nexec 3>&-\n",
+    pkg_sh,
+    re.S,
+)
+assert pub_match, "Expected gated deferred-launch supervised publish block in package-host-dmg.sh"
+pub_code = pub_match.group(1)
+
+pub_dmg = "VetroHost-0.2.0-beta.1.dmg"
+pub_zip = "VetroHost-0.2.0-beta.1.zip"
+pub_rels = ("VetroHost.app", pub_dmg, pub_dmg + ".sha256", pub_zip, pub_zip + ".sha256")
+
+def make_pub_set(root, tag):
+    os.makedirs(os.path.join(root, "VetroHost.app"), exist_ok=True)
+    with open(os.path.join(root, "VetroHost.app", "tag.txt"), "w", encoding="utf-8") as f:
+        f.write(tag)
+    for rel in pub_rels[1:]:
+        with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
+            f.write(f"{tag}:{rel}")
+
+def read_pub_set(root):
+    with open(os.path.join(root, "VetroHost.app", "tag.txt"), encoding="utf-8") as f:
+        vals = {"VetroHost.app": f.read()}
+    for rel in pub_rels[1:]:
+        with open(os.path.join(root, rel), encoding="utf-8") as f:
+            vals[rel] = f.read()
+    return vals
+
+sigterm_out = os.path.join(tmp_out, "pub-sigterm-out")
+sigterm_stage = os.path.join(tmp_out, "pub-sigterm-stage")
+os.makedirs(sigterm_out)
+os.makedirs(sigterm_stage)
+make_pub_set(sigterm_out, "old")
+make_pub_set(sigterm_stage, "new")
+sigterm_injected = pub_code.replace(
+    "def main() -> int:",
+    "def main() -> int:\n"
+    "    _orig_rename = os.rename\n"
+    "    def _sigterm_after_first_backup(a, b):\n"
+    "        res = _orig_rename(a, b)\n"
+    "        if a.endswith('VetroHost.app') and '/prev/' in b:\n"
+    "            os.kill(os.getpid(), signal.SIGTERM)\n"
+    "        return res\n"
+    "    os.rename = _sigterm_after_first_backup",
+    1,
+)
+sig_proc = subprocess.run(
+    ["/usr/bin/python3", "-c", sigterm_injected, sigterm_out, sigterm_stage, pub_dmg, pub_zip, "", ""],
+    capture_output=True,
+    text=True,
+)
+assert sig_proc.returncode == -signal.SIGTERM, (sig_proc.returncode, sig_proc.stderr)
+assert read_pub_set(sigterm_out) == {
+    "VetroHost.app": "new",
+    pub_dmg: f"new:{pub_dmg}",
+    pub_dmg + ".sha256": f"new:{pub_dmg}.sha256",
+    pub_zip: f"new:{pub_zip}",
+    pub_zip + ".sha256": f"new:{pub_zip}.sha256",
+}, read_pub_set(sigterm_out)
+assert not [x for x in os.listdir(sigterm_out) if x.startswith(".vetro-publish.")], os.listdir(sigterm_out)
+
+mkdtemp_out = os.path.join(tmp_out, "pub-mkdtemp-out")
+mkdtemp_stage = os.path.join(tmp_out, "pub-mkdtemp-stage")
+os.makedirs(mkdtemp_out)
+os.makedirs(mkdtemp_stage)
+make_pub_set(mkdtemp_out, "old")
+make_pub_set(mkdtemp_stage, "new")
+mkdtemp_injected = pub_code.replace(
+    "def main() -> int:",
+    "def main() -> int:\n"
+    "    _orig_mkdir = os.mkdir\n"
+    "    def _sigterm_on_mkdtemp(path, mode=0o777):\n"
+    "        _orig_mkdir(path, mode)\n"
+    "        if '.vetro-publish.' in os.path.basename(path):\n"
+    "            os.kill(os.getpid(), signal.SIGTERM)\n"
+    "    os.mkdir = _sigterm_on_mkdtemp",
+    1,
+)
+mk_proc = subprocess.run(
+    ["/usr/bin/python3", "-c", mkdtemp_injected, mkdtemp_out, mkdtemp_stage, pub_dmg, pub_zip, "", ""],
+    capture_output=True,
+    text=True,
+)
+assert mk_proc.returncode == -signal.SIGTERM, (mk_proc.returncode, mk_proc.stderr)
+assert not [x for x in os.listdir(mkdtemp_out) if x.startswith(".vetro-publish.")], os.listdir(mkdtemp_out)
+assert read_pub_set(mkdtemp_out)["VetroHost.app"] == "old"
+
+rb_out = os.path.join(tmp_out, "pub-rb-out")
+rb_stage = os.path.join(tmp_out, "pub-rb-stage")
+os.makedirs(rb_out)
+os.makedirs(rb_stage)
+make_pub_set(rb_out, "old")
+make_pub_set(rb_stage, "new")
+rb_injected = pub_code.replace(
+    "def main() -> int:",
+    "def main() -> int:\n"
+    "    _orig_rename = os.rename\n"
+    "    def _fault_restore(a, b):\n"
+    "        if a.endswith('.zip') and '/prev/' not in a and '/new/' not in a:\n"
+    "            raise OSError('injected zip backup failure')\n"
+    "        if '/prev/' in a and a.endswith('.dmg'):\n"
+    "            raise OSError('injected dmg restore failure')\n"
+    "        return _orig_rename(a, b)\n"
+    "    os.rename = _fault_restore",
+    1,
+)
+rb_proc = subprocess.run(
+    ["/usr/bin/python3", "-c", rb_injected, rb_out, rb_stage, pub_dmg, pub_zip, "", ""],
+    capture_output=True,
+    text=True,
+)
+assert rb_proc.returncode != 0
+assert "Backup preserved at " in rb_proc.stderr, rb_proc.stderr
+bak_dir = rb_proc.stderr.split("Backup preserved at ", 1)[1].strip().splitlines()[0]
+assert os.path.isfile(os.path.join(bak_dir, pub_dmg)), bak_dir
+
+closed_err_out = os.path.join(tmp_out, "pub-closed-err-out")
+closed_err_stage = os.path.join(tmp_out, "pub-closed-err-stage")
+os.makedirs(closed_err_out)
+os.makedirs(closed_err_stage)
+make_pub_set(closed_err_out, "old")
+make_pub_set(closed_err_stage, "new")
+r_fd, w_fd = os.pipe()
+os.close(r_fd)
+try:
+    ce_proc = subprocess.run(
+        ["/usr/bin/python3", "-c", rb_injected, closed_err_out, closed_err_stage, pub_dmg, pub_zip, "", ""],
+        stdout=subprocess.DEVNULL,
+        stderr=w_fd,
+    )
+finally:
+    os.close(w_fd)
+assert ce_proc.returncode != 0
+preserved_dirs = [x for x in os.listdir(closed_err_out) if x.startswith(".vetro-publish.")]
+assert len(preserved_dirs) == 1, preserved_dirs
+assert os.path.isfile(os.path.join(closed_err_out, preserved_dirs[0], "prev", pub_dmg))
+with open(os.path.join(closed_err_out, "VetroHost.app", "tag.txt"), encoding="utf-8") as f:
+    assert f.read() == "old"
+
+import fcntl
+import time
+
+prelock_out = os.path.join(tmp_out, "pub-prelock-out")
+prelock_stage = os.path.join(tmp_out, "pub-prelock-stage")
+prelock_work = os.path.join(tmp_out, "pub-prelock-work")
+os.makedirs(prelock_out)
+os.makedirs(prelock_stage)
+os.makedirs(prelock_work)
+make_pub_set(prelock_out, "old")
+make_pub_set(prelock_stage, "new")
+shell_wrapper = os.path.join(tmp_out, "pub-shell-wrapper.sh")
+with open(shell_wrapper, "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nset -eu\n")
+    f.write('OUTPUT_DIR="$1"\nSTAGE_OUT="$2"\nDMG_NAME="$3"\nZIP_NAME="$4"\nWORK_DIR="$5"\n')
+    f.write(pkg_sh[trap_match.start():trap_match.end()])
+    f.write(pkg_sh[pub_match.start():pub_match.end()].replace("python3 ", "/usr/bin/python3 ", 1))
+os.chmod(shell_wrapper, 0o755)
+hold_fd = os.open(prelock_out, os.O_RDONLY)
+try:
+    fcntl.flock(hold_fd, fcntl.LOCK_EX)
+    pre_proc = subprocess.Popen(
+        [shell_wrapper, prelock_out, prelock_stage, pub_dmg, pub_zip, prelock_work],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        staged = [x for x in os.listdir(prelock_out) if x.startswith(".vetro-publish.")]
+        if staged and os.path.isfile(os.path.join(prelock_out, staged[0], "new", pub_zip + ".sha256")):
+            break
+        time.sleep(0.05)
+    pre_proc.terminate()
+    pre_proc.wait(timeout=5)
+finally:
+    fcntl.flock(hold_fd, fcntl.LOCK_UN)
+    os.close(hold_fd)
+time.sleep(0.2)
+assert pre_proc.returncode == -signal.SIGTERM, pre_proc.returncode
+assert not [x for x in os.listdir(prelock_out) if x.startswith(".vetro-publish.")], os.listdir(prelock_out)
+assert not os.path.exists(prelock_work), prelock_work
+assert read_pub_set(prelock_out)["VetroHost.app"] == "old"
+
+gap_out = os.path.join(tmp_out, "pub-gap-out")
+gap_stage = os.path.join(tmp_out, "pub-gap-stage")
+gap_work = os.path.join(tmp_out, "pub-gap-work")
+os.makedirs(gap_out)
+os.makedirs(gap_stage)
+os.makedirs(gap_work)
+make_pub_set(gap_out, "old")
+make_pub_set(gap_stage, "new")
+gap_block = pkg_sh[pub_match.start():pub_match.end()].replace("python3 ", "/usr/bin/python3 ", 1)
+gap_block = gap_block.replace("\nPUB_PID=$!\n", "\nkill -TERM $$\nPUB_PID=$!\n", 1)
+gap_wrapper = os.path.join(tmp_out, "pub-gap-wrapper.sh")
+with open(gap_wrapper, "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nset -eu\n")
+    f.write('OUTPUT_DIR="$1"\nSTAGE_OUT="$2"\nDMG_NAME="$3"\nZIP_NAME="$4"\nWORK_DIR="$5"\n')
+    f.write(pkg_sh[trap_match.start():trap_match.end()])
+    f.write(gap_block)
+os.chmod(gap_wrapper, 0o755)
+gap_proc = subprocess.run(
+    [gap_wrapper, gap_out, gap_stage, pub_dmg, pub_zip, gap_work],
+    capture_output=True,
+    text=True,
+    timeout=10,
+)
+assert gap_proc.returncode == -signal.SIGTERM, (gap_proc.returncode, gap_proc.stderr)
+assert not [x for x in os.listdir(gap_out) if x.startswith(".vetro-publish.")], os.listdir(gap_out)
+assert not os.path.exists(gap_work), gap_work
+assert read_pub_set(gap_out) == {
+    "VetroHost.app": "old",
+    pub_dmg: f"old:{pub_dmg}",
+    pub_dmg + ".sha256": f"old:{pub_dmg}.sha256",
+    pub_zip: f"old:{pub_zip}",
+    pub_zip + ".sha256": f"old:{pub_zip}.sha256",
+}, read_pub_set(gap_out)
+
+boot_work = os.path.join(tmp_out, "pub-boot-work")
+os.makedirs(boot_work)
+boot_wrapper = os.path.join(tmp_out, "pub-boot-wrapper.sh")
+with open(boot_wrapper, "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nset -eu\n")
+    f.write('WORK_DIR="$1"\n')
+    f.write(pkg_sh[trap_match.start():trap_match.end()])
+    f.write('/usr/bin/python3 -c "import time; print(\'READY\', flush=True); time.sleep(10)" &\nPUB_PID=$!\nwait "$PUB_PID"\n')
+os.chmod(boot_wrapper, 0o755)
+boot_proc = subprocess.Popen([boot_wrapper, boot_work], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+assert boot_proc.stdout.readline().strip() == "READY"
+boot_proc.terminate()
+boot_proc.wait(timeout=5)
+assert boot_proc.returncode == -signal.SIGTERM, boot_proc.returncode
+assert not os.path.exists(boot_work), boot_work
+
+race_out = os.path.join(tmp_out, "pub-race-out")
+os.makedirs(race_out)
+make_pub_set(race_out, "init")
+race_errors = []
+def _race_worker(idx):
+    st = os.path.join(tmp_out, f"pub-race-stage-{idx}")
+    os.makedirs(st)
+    make_pub_set(st, f"run-{idx}")
+    proc = subprocess.run(
+        ["/usr/bin/python3", "-c", pub_code, race_out, st, pub_dmg, pub_zip, "", ""],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        race_errors.append((idx, proc.stderr))
+threads = [threading.Thread(target=_race_worker, args=(i,)) for i in range(6)]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()
+assert not race_errors, race_errors
+final_race = read_pub_set(race_out)
+winner = final_race["VetroHost.app"]
+assert winner.startswith("run-"), final_race
+for rel in pub_rels[1:]:
+    assert final_race[rel] == f"{winner}:{rel}", (winner, final_race)
+assert not os.path.exists(os.path.join(race_out, "VetroHost.app", "VetroHost.app"))
+assert not [x for x in os.listdir(race_out) if x.startswith(".vetro-publish.")], os.listdir(race_out)
+PY
 ZIP_SHORT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$UNZIP_DIR/VetroHost.app/Contents/Info.plist")
 ZIP_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$UNZIP_DIR/VetroHost.app/Contents/Info.plist")
 test "$ZIP_SHORT" = "0.2.0-beta.1"

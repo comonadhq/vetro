@@ -1,12 +1,15 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -14,11 +17,21 @@ import (
 
 const selfModulePath = "github.com/comonadhq/vetro/tailnet"
 
+var (
+	pinnedSparkleLicenseSHA256 = map[string]string{
+		"2.10.1": "8577110e7a936eb9e9dedde61a77c87d96883781b1ab1781a2dcefadc7e30c71",
+	}
+	pinnedCloudflaredLicenseSHA256 = map[string]string{
+		"2026.11.2": "283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b",
+	}
+)
+
 type bundledNoticeCatalog struct {
-	SchemaVersion     int                  `json:"schemaVersion"`
-	GoVersion         string               `json:"goVersion"`
-	Entries           []bundledNoticeEntry `json:"entries"`
-	UnlinkedGoModules []string             `json:"unlinkedGoModules"`
+	SchemaVersion         int                  `json:"schemaVersion"`
+	GoVersion             string               `json:"goVersion"`
+	Entries               []bundledNoticeEntry `json:"entries"`
+	UnlinkedGoModules     []string             `json:"unlinkedGoModules"`
+	UnlinkedSwiftPackages []string             `json:"unlinkedSwiftPackages"`
 }
 
 type bundledNoticeEntry struct {
@@ -79,7 +92,7 @@ func TestThirdPartyNoticesCoverAllLinkedIOSGoModulesAndGoMod(t *testing.T) {
 	}
 	tags := strings.TrimSpace(string(tagsBytes))
 
-	linkedInfos, err := listLinkedIOSGoModuleInfos(goRoot, tags)
+	linkedInfos, err := listLinkedGoModuleInfos(goRoot, "ios", tags)
 	if err != nil {
 		t.Fatalf("list linked iOS Go modules: %v", err)
 	}
@@ -92,7 +105,7 @@ func TestThirdPartyNoticesCoverAllLinkedIOSGoModulesAndGoMod(t *testing.T) {
 		linkedModules[mod] = info.Version
 	}
 
-	violations := auditGoNoticeCoverage(catalog, goVersion, goModModules, linkedModules)
+	violations := auditGoNoticeCoverage(catalog, "iOS", goVersion, goModModules, linkedModules)
 	textViolations, err := auditUpstreamVerbatimTexts(catalog, linkedInfos)
 	if err != nil {
 		t.Fatalf("audit upstream license texts: %v", err)
@@ -100,6 +113,245 @@ func TestThirdPartyNoticesCoverAllLinkedIOSGoModulesAndGoMod(t *testing.T) {
 	violations = append(violations, textViolations...)
 	if len(violations) > 0 {
 		t.Fatalf("third-party notice coverage violations:\n%s", strings.Join(violations, "\n"))
+	}
+}
+
+// [control:host-go-notices-coverage]
+func TestThirdPartyNoticesCoverAllLinkedDarwinGoModulesSparkleAndCloudflared(t *testing.T) {
+	goRoot, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatalf("resolve go module root: %v", err)
+	}
+	repoRoot := filepath.Clean(filepath.Join(goRoot, "..", "..", ".."))
+	noticesPath := filepath.Join(repoRoot, "apps", "HostMac", "Resources", "ThirdPartyNotices.json")
+
+	raw, err := os.ReadFile(noticesPath)
+	if err != nil {
+		t.Fatalf("read bundled Host third-party notices at %s: %v", noticesPath, err)
+	}
+	var catalog bundledNoticeCatalog
+	if err := json.Unmarshal(raw, &catalog); err != nil {
+		t.Fatalf("decode %s: %v", noticesPath, err)
+	}
+
+	goVersion, goModModules, err := parseGoModFile(filepath.Join(goRoot, "go.mod"))
+	if err != nil {
+		t.Fatalf("parse go.mod: %v", err)
+	}
+	tagsBytes, err := os.ReadFile(filepath.Join(goRoot, "build-tags"))
+	if err != nil {
+		t.Fatalf("read build-tags: %v", err)
+	}
+	tags := strings.TrimSpace(string(tagsBytes))
+
+	linkedInfos, err := listLinkedGoModuleInfos(goRoot, "darwin", tags)
+	if err != nil {
+		t.Fatalf("list linked macOS Go modules: %v", err)
+	}
+	if _, embedded := linkedInfos["github.com/tailscale/web-client-prebuilt"]; embedded {
+		t.Fatalf("web-client-prebuilt must be excluded via ts_omit_webclient so React and Inter font assets are not embedded")
+	}
+
+	linkedModules := make(map[string]string, len(linkedInfos))
+	for mod, info := range linkedInfos {
+		linkedModules[mod] = info.Version
+	}
+
+	sparkleVersion, err := resolveHostSparkleVersion(repoRoot)
+	if err != nil {
+		t.Fatalf("resolve Sparkle version: %v", err)
+	}
+	cloudflaredVersion, err := resolvePinnedCloudflaredVersion(repoRoot)
+	if err != nil {
+		t.Fatalf("resolve pinned cloudflared version: %v", err)
+	}
+	apache2Ref, err := readUpstreamApache2License(linkedInfos)
+	if err != nil {
+		t.Fatalf("read upstream Apache-2.0 reference for cloudflared: %v", err)
+	}
+	noiseRefVersion, noiseRefText, err := readReferenceNoiseNotice(repoRoot)
+	if err != nil {
+		t.Fatalf("read reference noise-protocol notice: %v", err)
+	}
+
+	violations := auditGoNoticeCoverage(catalog, "macOS", goVersion, goModModules, linkedModules)
+	textViolations, err := auditUpstreamVerbatimTexts(catalog, linkedInfos)
+	if err != nil {
+		t.Fatalf("audit upstream license texts: %v", err)
+	}
+	violations = append(violations, textViolations...)
+	violations = append(violations, auditHostBundledTools(
+		catalog,
+		sparkleVersion,
+		pinnedSparkleLicenseSHA256[sparkleVersion],
+		cloudflaredVersion,
+		apache2Ref,
+		pinnedCloudflaredLicenseSHA256[cloudflaredVersion],
+		noiseRefVersion,
+		noiseRefText,
+	)...)
+	slices.Sort(violations)
+	if len(violations) > 0 {
+		t.Fatalf("Host third-party notice coverage violations:\n%s", strings.Join(violations, "\n"))
+	}
+}
+
+func TestAuditHostBundledToolsCatchesMissingAndMismatchedTools(t *testing.T) {
+	sparkleMod := "sparkle"
+	cloudflaredMod := "github.com/cloudflare/cloudflared"
+	noiseVersion := "Revision 34"
+	noiseFull := "Public Domain\n\nThe Noise Protocol Framework specification is placed in the public domain by Trevor Perrin and contributors."
+	sparkleMarkersOnly := "Copyright (c) 2006-2013 Andy Matuschak.\n" +
+		"EXTERNAL LICENSES\n" +
+		"bsdiff 4.3\n" +
+		"Copyright 2003-2005 Colin Percival\n" +
+		"Copyright (c) 2008-2010 Yuta Mori\n" +
+		"Copyright (c) 2015 Orson Peters\n" +
+		"SUSignatureVerifier.m\n" +
+		"Copyright (c) 2011 Mark Hamlin."
+	sparkleFull := sparkleMarkersOnly + "\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software."
+	sparkleSHA := noticeTextSHA256(sparkleFull)
+	apache2Full := "Apache License\nVersion 2.0, January 2004\n" +
+		"1. Definitions.\n" +
+		"4. Redistribution. You may reproduce and distribute copies of the Work.\n" +
+		"9. Accepting Warranty or Additional Liability.\n" +
+		"END OF TERMS AND CONDITIONS\n" +
+		"APPENDIX: How to apply the Apache License to your work.\n" +
+		"limitations under the License."
+	apache2SHA := noticeTextSHA256(apache2Full)
+	valid := bundledNoticeCatalog{
+		SchemaVersion: 1,
+		GoVersion:     "1.27.4",
+		Entries: []bundledNoticeEntry{
+			{
+				ID:          "vetro-for-mac",
+				Name:        "Vetro for Mac",
+				Version:     "MIT",
+				License:     "MIT License",
+				Category:    "app",
+				Notice:      "Open-source macOS host.",
+				LicenseText: "Copyright (c) 2026 Comonad Limited",
+			},
+			{
+				ID:          "noise-protocol",
+				Name:        "Noise Protocol Framework",
+				Version:     noiseVersion,
+				License:     "Public Domain",
+				Category:    "specification",
+				Notice:      "Noise_IKpsk2 specification.",
+				LicenseText: noiseFull,
+			},
+			{
+				ID:          "go-runtime",
+				Name:        "Go Standard Library & Runtime",
+				Version:     "1.27.4",
+				License:     "BSD-3-Clause",
+				Category:    "goRuntime",
+				Notice:      "Go runtime.",
+				LicenseText: "Copyright 2009 The Go Authors.",
+			},
+			{
+				ID:           "sparkle",
+				Name:         "Sparkle",
+				Version:      "2.10.1",
+				License:      "MIT License",
+				Category:     "swiftPackage",
+				Notice:       "macOS software update framework.",
+				SourceModule: &sparkleMod,
+				LicenseText:  sparkleFull,
+			},
+			{
+				ID:           "cloudflared",
+				Name:         "cloudflared",
+				Version:      "2026.11.2",
+				License:      "Apache-2.0",
+				Category:     "optionalTool",
+				Notice:       "Optional on-demand download for Cloudflare Tunnel.",
+				SourceModule: &cloudflaredMod,
+				LicenseText:  apache2Full,
+			},
+		},
+	}
+
+	if got := auditHostBundledTools(valid, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) != 0 {
+		t.Fatalf("expected clean baseline, got %v", got)
+	}
+	if got := auditHostBundledTools(valid, "2.11.0", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when Sparkle version drifts")
+	}
+	if got := auditHostBundledTools(valid, "2.10.1", "", "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when pinned Sparkle license digest is missing")
+	}
+	if got := auditHostBundledTools(valid, "2.10.1", sparkleSHA, "2026.12.0", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when cloudflared version drifts")
+	}
+	if got := auditHostBundledTools(valid, "2.10.1", sparkleSHA, "2026.11.2", "", apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when upstream Apache-2.0 reference is missing")
+	}
+	if got := auditHostBundledTools(valid, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, "", noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when pinned cloudflared license digest is missing")
+	}
+
+	markersOnlySparkle := valid
+	markersOnlySparkle.Entries = append([]bundledNoticeEntry(nil), valid.Entries...)
+	markersOnlySparkle.Entries[3].LicenseText = sparkleMarkersOnly
+	if got := auditHostBundledTools(markersOnlySparkle, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when Sparkle license contains only the eight markers")
+	}
+
+	dupSparkle := valid
+	dupSparkle.Entries = append([]bundledNoticeEntry(nil), valid.Entries...)
+	extraSparkle := valid.Entries[3]
+	extraSparkle.ID = "sparkle-copy"
+	dupSparkle.Entries = append(dupSparkle.Entries, extraSparkle)
+	if got := auditHostBundledTools(dupSparkle, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when a second Sparkle swiftPackage entry is added with a different id")
+	}
+
+	wrongRuntimeID := valid
+	wrongRuntimeID.Entries = append([]bundledNoticeEntry(nil), valid.Entries...)
+	wrongRuntimeID.Entries[2].ID = "other-runtime-id"
+	if got := auditHostBundledTools(wrongRuntimeID, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when goRuntime entry uses a wrong id")
+	}
+
+	shortNoise := valid
+	shortNoise.Entries = append([]bundledNoticeEntry(nil), valid.Entries...)
+	shortNoise.Entries[1].LicenseText = "Public Domain"
+	if got := auditHostBundledTools(shortNoise, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when noise-protocol text is reduced to Public Domain")
+	}
+
+	wrongNoiseRevision := valid
+	wrongNoiseRevision.Entries = append([]bundledNoticeEntry(nil), valid.Entries...)
+	wrongNoiseRevision.Entries[1].Version = "Revision 999"
+	if got := auditHostBundledTools(wrongNoiseRevision, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when noise-protocol revision differs from reference")
+	}
+
+	missingNotice := valid
+	missingNotice.Entries = append([]bundledNoticeEntry(nil), valid.Entries...)
+	missingNotice.Entries[3].Notice = ""
+	if got := auditHostBundledTools(missingNotice, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when Sparkle notice field is empty")
+	}
+
+	headingsOnlyCloudflared := valid
+	headingsOnlyCloudflared.Entries = append([]bundledNoticeEntry(nil), valid.Entries...)
+	headingsOnlyCloudflared.Entries[4].LicenseText = strings.Replace(
+		apache2Full,
+		"4. Redistribution. You may reproduce and distribute copies of the Work.",
+		"4. Redistribution.",
+		1,
+	)
+	if got := auditHostBundledTools(headingsOnlyCloudflared, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when cloudflared removes redistribution terms while keeping headings")
+	}
+
+	missingTools := valid
+	missingTools.Entries = valid.Entries[:3]
+	if got := auditHostBundledTools(missingTools, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) < 2 {
+		t.Fatalf("expected failures for both missing Sparkle and cloudflared, got %v", got)
 	}
 }
 
@@ -139,7 +391,7 @@ func TestAuditGoNoticeCoverageCatchesMissingAndMismatchedModules(t *testing.T) {
 		"example.com/linked": "v1.0.0",
 	}
 
-	if got := auditGoNoticeCoverage(base, "1.27.4", goMod, linked); len(got) != 0 {
+	if got := auditGoNoticeCoverage(base, "iOS", "1.27.4", goMod, linked); len(got) != 0 {
 		t.Fatalf("expected clean baseline, got %v", got)
 	}
 
@@ -148,7 +400,7 @@ func TestAuditGoNoticeCoverageCatchesMissingAndMismatchedModules(t *testing.T) {
 		"example.com/windows-only": "v0.1.0",
 		"example.com/untracked":    "v2.0.0",
 	}
-	if got := auditGoNoticeCoverage(base, "1.27.4", extraGoMod, linked); len(got) == 0 {
+	if got := auditGoNoticeCoverage(base, "iOS", "1.27.4", extraGoMod, linked); len(got) == 0 {
 		t.Fatalf("expected failure when go.mod adds an unaccounted module")
 	}
 
@@ -156,14 +408,14 @@ func TestAuditGoNoticeCoverageCatchesMissingAndMismatchedModules(t *testing.T) {
 		"example.com/linked":       "v1.0.0",
 		"example.com/windows-only": "v0.1.0",
 	}
-	if got := auditGoNoticeCoverage(base, "1.27.4", goMod, extraLinked); len(got) == 0 {
+	if got := auditGoNoticeCoverage(base, "iOS", "1.27.4", goMod, extraLinked); len(got) == 0 {
 		t.Fatalf("expected failure when an unlinked module becomes linked in iOS")
 	}
 
 	bumpedLinked := map[string]string{
 		"example.com/linked": "v1.1.0",
 	}
-	if got := auditGoNoticeCoverage(base, "1.27.4", goMod, bumpedLinked); len(got) == 0 {
+	if got := auditGoNoticeCoverage(base, "iOS", "1.27.4", goMod, bumpedLinked); len(got) == 0 {
 		t.Fatalf("expected failure when a linked module version changes")
 	}
 }
@@ -253,16 +505,17 @@ func TestParseGoModRejectsConflictingEffectiveReplacementVersions(t *testing.T) 
 	}
 
 	linked := make(map[string]*linkedGoModuleInfo)
-	if err := recordLinkedIOSGoModule(linked, &goListModule{Path: "example.com/fork", Version: "v1.1.0", Dir: "/a"}, "/a"); err != nil {
+	if err := recordLinkedGoModule(linked, "ios", &goListModule{Path: "example.com/fork", Version: "v1.1.0", Dir: "/a"}, "/a"); err != nil {
 		t.Fatalf("first linked module failed: %v", err)
 	}
-	if err := recordLinkedIOSGoModule(linked, &goListModule{Path: "example.com/fork", Version: "v1.2.0", Dir: "/b"}, "/b"); err == nil {
+	if err := recordLinkedGoModule(linked, "ios", &goListModule{Path: "example.com/fork", Version: "v1.2.0", Dir: "/b"}, "/b"); err == nil {
 		t.Fatalf("expected error when linked iOS Go modules resolve same path to two versions")
 	}
 }
 
 func auditGoNoticeCoverage(
 	catalog bundledNoticeCatalog,
+	platform string,
 	goModVersion string,
 	goModModules map[string]string,
 	linkedModules map[string]string,
@@ -293,6 +546,9 @@ func auditGoNoticeCoverage(
 		switch entry.Category {
 		case "goRuntime":
 			runtimeEntries++
+			if entry.ID != "go-runtime" {
+				violations = append(violations, fmt.Sprintf("goRuntime id = %q, want \"go-runtime\"", entry.ID))
+			}
 			if entry.Version != goModVersion {
 				violations = append(violations, fmt.Sprintf("goRuntime version = %q, want %q", entry.Version, goModVersion))
 			}
@@ -328,20 +584,20 @@ func auditGoNoticeCoverage(
 		wantVersion := linkedModules[mod]
 		entry, ok := goModuleEntries[mod]
 		if !ok {
-			violations = append(violations, fmt.Sprintf("linked iOS Go module %q (%s) has no notice", mod, wantVersion))
+			violations = append(violations, fmt.Sprintf("linked %s Go module %q (%s) has no notice", platform, mod, wantVersion))
 			continue
 		}
 		if entry.Version != wantVersion {
 			violations = append(violations, fmt.Sprintf("goModule %q version = %q, want %q", mod, entry.Version, wantVersion))
 		}
 		if unlinkedSet[mod] {
-			violations = append(violations, fmt.Sprintf("linked iOS Go module %q is also listed in unlinkedGoModules", mod))
+			violations = append(violations, fmt.Sprintf("linked %s Go module %q is also listed in unlinkedGoModules", platform, mod))
 		}
 	}
 
 	for mod := range goModuleEntries {
 		if _, ok := linkedModules[mod]; !ok {
-			violations = append(violations, fmt.Sprintf("goModule notice %q is not linked into the iOS build", mod))
+			violations = append(violations, fmt.Sprintf("goModule notice %q is not linked into the %s build", mod, platform))
 		}
 	}
 
@@ -645,8 +901,9 @@ func effectiveGoListModule(mod *goListModule) *goListModule {
 	return mod
 }
 
-func recordLinkedIOSGoModule(
+func recordLinkedGoModule(
 	modules map[string]*linkedGoModuleInfo,
+	goos string,
 	effective *goListModule,
 	pkgDir string,
 ) error {
@@ -665,8 +922,8 @@ func recordLinkedIOSGoModule(
 		versions := []string{info.Version, effective.Version}
 		slices.Sort(versions)
 		return fmt.Errorf(
-			"linked iOS Go module %q resolves to multiple versions (%s)",
-			effective.Path, strings.Join(versions, ", "),
+			"linked %s Go module %q resolves to multiple versions (%s)",
+			goos, effective.Path, strings.Join(versions, ", "),
 		)
 	}
 	if pkgDir != "" {
@@ -675,15 +932,15 @@ func recordLinkedIOSGoModule(
 	return nil
 }
 
-func listLinkedIOSGoModuleInfos(goRoot string, tags string) (map[string]*linkedGoModuleInfo, error) {
+func listLinkedGoModuleInfos(goRoot string, goos string, tags string) (map[string]*linkedGoModuleInfo, error) {
 	modules := make(map[string]*linkedGoModuleInfo)
 	for _, arch := range []string{"arm64", "amd64"} {
 		cmd := exec.Command("go", "list", "-tags", tags, "-deps", "-json", "./capi")
 		cmd.Dir = goRoot
-		cmd.Env = append(os.Environ(), "GOOS=ios", "GOARCH="+arch, "CGO_ENABLED=1")
+		cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+arch, "CGO_ENABLED=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
-			return nil, fmt.Errorf("go list ios/%s failed: %v\n%s", arch, err, string(out))
+			return nil, fmt.Errorf("go list %s/%s failed: %v\n%s", goos, arch, err, string(out))
 		}
 		decoder := json.NewDecoder(strings.NewReader(string(out)))
 		for {
@@ -691,15 +948,216 @@ func listLinkedIOSGoModuleInfos(goRoot string, tags string) (map[string]*linkedG
 			if err := decoder.Decode(&pkg); err == io.EOF {
 				break
 			} else if err != nil {
-				return nil, fmt.Errorf("decode go list json for ios/%s: %w", arch, err)
+				return nil, fmt.Errorf("decode go list json for %s/%s: %w", goos, arch, err)
 			}
 			effective := effectiveGoListModule(pkg.Module)
-			if err := recordLinkedIOSGoModule(modules, effective, pkg.Dir); err != nil {
+			if err := recordLinkedGoModule(modules, goos, effective, pkg.Dir); err != nil {
 				return nil, err
 			}
 		}
 	}
 	return modules, nil
+}
+
+func resolveHostSparkleVersion(repoRoot string) (string, error) {
+	projectBytes, err := os.ReadFile(filepath.Join(repoRoot, "project.yml"))
+	if err != nil {
+		return "", fmt.Errorf("read project.yml: %w", err)
+	}
+	projectRe := regexp.MustCompile(`(?m)^\s+Sparkle:\s*\n(?:\s+url:\s*\S+\s*\n)\s+exactVersion:\s*([^\s#]+)`)
+	projectMatch := projectRe.FindStringSubmatch(string(projectBytes))
+	if len(projectMatch) < 2 {
+		return "", fmt.Errorf("Sparkle exactVersion not found in project.yml")
+	}
+	projectVersion := strings.Trim(projectMatch[1], `"'`)
+
+	resolvedBytes, err := os.ReadFile(filepath.Join(repoRoot, "Config", "Package.resolved"))
+	if err != nil {
+		return "", fmt.Errorf("read Config/Package.resolved: %w", err)
+	}
+	var resolved struct {
+		Pins []struct {
+			Identity string `json:"identity"`
+			State    struct {
+				Version string `json:"version"`
+			} `json:"state"`
+		} `json:"pins"`
+	}
+	if err := json.Unmarshal(resolvedBytes, &resolved); err != nil {
+		return "", fmt.Errorf("decode Config/Package.resolved: %w", err)
+	}
+	var resolvedVersion string
+	for _, pin := range resolved.Pins {
+		if strings.EqualFold(pin.Identity, "sparkle") {
+			resolvedVersion = pin.State.Version
+			break
+		}
+	}
+	if resolvedVersion == "" {
+		return "", fmt.Errorf("sparkle pin not found in Config/Package.resolved")
+	}
+	if projectVersion != resolvedVersion {
+		return "", fmt.Errorf("Sparkle version mismatch: project.yml=%q, Package.resolved=%q", projectVersion, resolvedVersion)
+	}
+	return resolvedVersion, nil
+}
+
+func resolvePinnedCloudflaredVersion(repoRoot string) (string, error) {
+	sourcePath := filepath.Join(repoRoot, "Sources", "NetworkAdapters", "CloudflaredBinaryProvider.swift")
+	raw, err := os.ReadFile(sourcePath)
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", sourcePath, err)
+	}
+	versionRe := regexp.MustCompile(`return Self\(version:\s*"([^"]+)"`)
+	match := versionRe.FindStringSubmatch(string(raw))
+	if len(match) < 2 {
+		return "", fmt.Errorf("pinned cloudflared version not found in %s", sourcePath)
+	}
+	return match[1], nil
+}
+
+func readUpstreamApache2License(linkedInfos map[string]*linkedGoModuleInfo) (string, error) {
+	info, ok := linkedInfos["github.com/google/btree"]
+	if !ok || info == nil || info.Dir == "" {
+		return "", fmt.Errorf("upstream Apache-2.0 reference module github.com/google/btree not linked")
+	}
+	path := filepath.Join(info.Dir, "LICENSE")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", path, err)
+	}
+	return string(raw), nil
+}
+
+func readReferenceNoiseNotice(repoRoot string) (string, string, error) {
+	path := filepath.Join(repoRoot, "apps", "ClientApple", "Resources", "ThirdPartyNotices.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", "", fmt.Errorf("read %s: %w", path, err)
+	}
+	var catalog bundledNoticeCatalog
+	if err := json.Unmarshal(raw, &catalog); err != nil {
+		return "", "", fmt.Errorf("decode %s: %w", path, err)
+	}
+	for _, entry := range catalog.Entries {
+		if entry.ID == "noise-protocol" {
+			return strings.TrimSpace(entry.Version), entry.LicenseText, nil
+		}
+	}
+	return "", "", fmt.Errorf("noise-protocol reference entry not found in %s", path)
+}
+
+func noticeTextSHA256(text string) string {
+	sum := sha256.Sum256([]byte(normalizeNoticeText(text)))
+	return hex.EncodeToString(sum[:])
+}
+
+func auditHostBundledTools(
+	catalog bundledNoticeCatalog,
+	sparkleVersion string,
+	expectedSparkleSHA256 string,
+	cloudflaredVersion string,
+	upstreamApache2 string,
+	expectedCloudflaredSHA256 string,
+	referenceNoiseVersion string,
+	referenceNoiseText string,
+) []string {
+	var violations []string
+	byID := make(map[string]bundledNoticeEntry, len(catalog.Entries))
+	idsByCategory := make(map[string][]string)
+	for _, entry := range catalog.Entries {
+		byID[entry.ID] = entry
+		idsByCategory[entry.Category] = append(idsByCategory[entry.Category], entry.ID)
+		if strings.TrimSpace(entry.Version) == "" || strings.TrimSpace(entry.Notice) == "" {
+			violations = append(violations, fmt.Sprintf("entry %q is missing version or notice", entry.ID))
+		}
+	}
+	for cat, wantID := range map[string]string{
+		"app":           "vetro-for-mac",
+		"specification": "noise-protocol",
+		"goRuntime":     "go-runtime",
+		"swiftPackage":  "sparkle",
+		"optionalTool":  "cloudflared",
+	} {
+		got := idsByCategory[cat]
+		if len(got) != 1 || got[0] != wantID {
+			violations = append(violations, fmt.Sprintf("category %q entries = %v, want [%s]", cat, got, wantID))
+		}
+	}
+
+	if app, ok := byID["vetro-for-mac"]; !ok || app.Category != "app" {
+		violations = append(violations, "Host notices missing vetro-for-mac app entry")
+	} else if !strings.Contains(app.LicenseText, "Copyright (c) 2026 Comonad Limited") {
+		violations = append(violations, "vetro-for-mac entry missing Comonad Limited copyright notice")
+	}
+
+	if spec, ok := byID["noise-protocol"]; !ok || spec.Category != "specification" {
+		violations = append(violations, "Host notices missing noise-protocol specification entry")
+	} else {
+		if strings.TrimSpace(referenceNoiseVersion) == "" {
+			violations = append(violations, "reference noise-protocol version missing")
+		} else if spec.Version != referenceNoiseVersion {
+			violations = append(violations, fmt.Sprintf("noise-protocol version = %q, want %q", spec.Version, referenceNoiseVersion))
+		}
+		if normalizeNoticeText(referenceNoiseText) == "" {
+			violations = append(violations, "reference noise-protocol notice text missing")
+		} else if normalizeNoticeText(spec.LicenseText) != normalizeNoticeText(referenceNoiseText) {
+			violations = append(violations, "noise-protocol licenseText does not match reference specification notice")
+		}
+	}
+
+	if sparkle, ok := byID["sparkle"]; !ok {
+		violations = append(violations, "Host notices missing Sparkle swiftPackage entry")
+	} else {
+		if sparkle.Category != "swiftPackage" {
+			violations = append(violations, fmt.Sprintf("sparkle category = %q, want swiftPackage", sparkle.Category))
+		}
+		if sparkle.SourceModule == nil || !strings.EqualFold(*sparkle.SourceModule, "sparkle") {
+			violations = append(violations, "sparkle entry missing sourceModule \"sparkle\"")
+		}
+		if sparkle.Version != sparkleVersion {
+			violations = append(violations, fmt.Sprintf("sparkle version = %q, want %q", sparkle.Version, sparkleVersion))
+		}
+		if strings.TrimSpace(expectedSparkleSHA256) == "" {
+			violations = append(violations, fmt.Sprintf("no pinned Sparkle LICENSE SHA-256 for version %q", sparkleVersion))
+		} else if got := noticeTextSHA256(sparkle.LicenseText); got != expectedSparkleSHA256 {
+			violations = append(violations, fmt.Sprintf("sparkle licenseText SHA-256 = %s, want pinned %s", got, expectedSparkleSHA256))
+		}
+	}
+
+	if cf, ok := byID["cloudflared"]; !ok {
+		violations = append(violations, "Host notices missing optional cloudflared entry")
+	} else {
+		if cf.Category != "optionalTool" {
+			violations = append(violations, fmt.Sprintf("cloudflared category = %q, want optionalTool", cf.Category))
+		}
+		if cf.SourceModule == nil || *cf.SourceModule != "github.com/cloudflare/cloudflared" {
+			violations = append(violations, "cloudflared entry missing sourceModule \"github.com/cloudflare/cloudflared\"")
+		}
+		if cf.Version != cloudflaredVersion {
+			violations = append(violations, fmt.Sprintf("cloudflared version = %q, want %q", cf.Version, cloudflaredVersion))
+		}
+		if !strings.Contains(strings.ToLower(cf.Notice), "optional") {
+			violations = append(violations, "cloudflared notice must indicate optional on-demand attribution")
+		}
+		if normalizeNoticeText(upstreamApache2) == "" {
+			violations = append(violations, "upstream Apache-2.0 reference missing for cloudflared")
+		} else if normalizeNoticeText(cf.LicenseText) != normalizeNoticeText(upstreamApache2) {
+			violations = append(violations, "cloudflared licenseText does not match verbatim upstream Apache-2.0 LICENSE")
+		}
+		if strings.TrimSpace(expectedCloudflaredSHA256) == "" {
+			violations = append(violations, fmt.Sprintf("no pinned cloudflared LICENSE SHA-256 for version %q", cloudflaredVersion))
+		} else if got := noticeTextSHA256(cf.LicenseText); got != expectedCloudflaredSHA256 {
+			violations = append(violations, fmt.Sprintf("cloudflared licenseText SHA-256 = %s, want pinned %s", got, expectedCloudflaredSHA256))
+		}
+	}
+
+	if len(catalog.UnlinkedSwiftPackages) != 0 {
+		violations = append(violations, fmt.Sprintf("Host unlinkedSwiftPackages = %v, want empty", catalog.UnlinkedSwiftPackages))
+	}
+
+	slices.Sort(violations)
+	return violations
 }
 
 func sortedKeys(values map[string]string) []string {
