@@ -233,6 +233,10 @@ extension HostSessionArbiter {
         return .accepted
     }
 
+    public var isAcceptingNewSessions: Bool {
+        !isRejectingNewSessionsForUpdate
+    }
+
     public func resumeAcceptingNewSessionsAfterFailedUpdate() {
         isRejectingNewSessionsForUpdate = false
     }

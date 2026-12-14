@@ -215,11 +215,12 @@ struct HostRemoteUpdateRound7Tests {
         await client.close()
         try await waitUntilMain { host.activeSessionID == nil }
 
+        let arbiter = try #require(host.sessionArbiter)
         let failureTask = Task { @MainActor in
             await driver.onCommittedPreparationFailed?(.networkError)
         }
         try await waitUntilMain { !host.remoteUpdate.isRelaunchCommitted }
-        try await Task.sleep(for: .milliseconds(50))
+        try await waitUntilMain { await arbiter.isAcceptingNewSessions }
 
         let port = try #require(host.listeningPort)
         let secondClient = ClientQuicTransport(clientStaticKey: secondClientKey)
