@@ -34,7 +34,8 @@
     "docs/reference/b10-s3-cloudflare-signin-contract.md",
     "docs/reference/workspace-ux-menu-trackpad-contract.md",
     "docs/reference/b06-s1-security-audit.md",
-    "docs/reference/b16-s2-voiceover-localization-contract.md"
+    "docs/reference/b16-s2-voiceover-localization-contract.md",
+    "docs/reference/b06-s3-host-notices-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -183,7 +184,8 @@
     "apps/HostMacTests/HostLiveAccessibilityRevocationTests.swift",
     "apps/HostMacTests/HostLiveAccessibilityRaceTests.swift",
     "apps/HostMacTests/HostLiveAccessibilityEdgeTests.swift",
-    "Tests/VirtualDisplayRuntimeTests/VetroDisplayManagerAuthorizationTests.swift"
+    "Tests/VirtualDisplayRuntimeTests/VetroDisplayManagerAuthorizationTests.swift",
+    "apps/HostMacTests/HostThirdPartyNoticesTests.swift"
   ],
   "links": [
     {
@@ -1204,6 +1206,21 @@
       "criterion": "EXPORT-1",
       "controls": [
         "client-localization-export"
+      ]
+    },
+    {
+      "criterion": "HOST-NOTICES-1",
+      "controls": [
+        "host-go-notices-coverage",
+        "host-third-party-notices",
+        "host-notices-laws",
+        "host-settings-notices-ui"
+      ]
+    },
+    {
+      "criterion": "HOST-NOTICES-DMG-1",
+      "controls": [
+        "host-dmg-notices"
       ]
     }
   ],

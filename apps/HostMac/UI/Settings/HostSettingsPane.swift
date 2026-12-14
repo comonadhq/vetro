@@ -49,7 +49,19 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .devices:
             ["Paired Devices", "iPhone", "iPad", "Revoke"]
         case .general:
-            ["Updates", "Check Now", "Beta", "Launch at Startup", "Version"]
+            [
+                "Updates",
+                "Check Now",
+                "Beta",
+                "Launch at Startup",
+                "Version",
+                "Licenses",
+                "Licences",
+                "Third-Party",
+                "Notices",
+                "Open Source",
+                "Sparkle"
+            ]
         case .permissions:
             [
                 "Screen Recording",

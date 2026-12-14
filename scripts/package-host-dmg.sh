@@ -193,6 +193,14 @@ sign_sparkle_inside_out() {
   done
 }
 
+install_and_verify_notices() {
+  app_bundle="$1"
+  python3 "$REPO_ROOT/scripts/package-host-notices.py" \
+    --app "$app_bundle" \
+    --repo-root "$REPO_ROOT" \
+    --derived-data "$EFFECTIVE_DERIVED_DATA"
+}
+
 notarize_path() {
   artifact_path="$1"
   if [ -n "$KEYCHAIN_PATH" ]; then
@@ -210,21 +218,44 @@ if [ ! -d "$REPO_ROOT/apps/Vetro.xcodeproj" ]; then
 fi
 
 WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/vetro-host-dmg.XXXXXX")
+CANCEL_FILE="$WORK_DIR/cancelled"
+GATE_FIFO="$WORK_DIR/publish.gate"
+PUB_PID=""
+PENDING_SIG=""
 cleanup() {
+  exec 3>&- 2>/dev/null || true
   rm -rf "$WORK_DIR"
 }
+defer_signal() {
+  PENDING_SIG="$1"
+}
+handle_signal() {
+  sig="$1"
+  if [ -d "$WORK_DIR" ]; then
+    : > "$CANCEL_FILE"
+    printf 'C' >&3 2>/dev/null || true
+  fi
+  if [ -n "$PUB_PID" ]; then
+    kill -TERM "$PUB_PID" 2>/dev/null || true
+    wait "$PUB_PID" || true
+  fi
+  cleanup
+  trap - EXIT "$sig"
+  kill -"$sig" "$$"
+}
 trap cleanup EXIT
+trap 'handle_signal TERM' TERM
+trap 'handle_signal INT' INT
+trap 'handle_signal HUP' HUP
 
+EFFECTIVE_DERIVED_DATA="${DERIVED_DATA_PATH:-$WORK_DIR/derived-data}"
 ARCHIVE_PATH="$WORK_DIR/VetroHost.xcarchive"
 set -- xcodebuild archive \
   -project apps/Vetro.xcodeproj \
   -scheme "$SCHEME" \
   -destination 'generic/platform=macOS' \
+  -derivedDataPath "$EFFECTIVE_DERIVED_DATA" \
   -archivePath "$ARCHIVE_PATH"
-
-if [ -n "$DERIVED_DATA_PATH" ]; then
-  set -- "$@" -derivedDataPath "$DERIVED_DATA_PATH"
-fi
 
 if [ "$UNSIGNED" -eq 1 ]; then
   set -- "$@" \
@@ -287,26 +318,33 @@ DMG_PATH="$OUTPUT_DIR/$DMG_NAME"
 ZIP_PATH="$OUTPUT_DIR/$ZIP_NAME"
 APP_OUT="$OUTPUT_DIR/VetroHost.app"
 
-rm -rf "$APP_OUT" "$DMG_PATH" "${DMG_PATH}.sha256" "$ZIP_PATH" "${ZIP_PATH}.sha256"
-ditto "$APP_SRC" "$APP_OUT"
+STAGE_OUT="$WORK_DIR/out"
+STAGED_APP="$STAGE_OUT/VetroHost.app"
+STAGED_ZIP="$STAGE_OUT/$ZIP_NAME"
+STAGED_DMG="$STAGE_OUT/$DMG_NAME"
+mkdir -p "$STAGE_OUT"
+
+ditto "$APP_SRC" "$STAGED_APP"
+install_and_verify_notices "$STAGED_APP"
 
 if [ "$UNSIGNED" -eq 0 ]; then
-  sign_sparkle_inside_out "$APP_OUT"
+  sign_sparkle_inside_out "$STAGED_APP"
 fi
 
 if [ -n "$NOTARY_PROFILE" ]; then
   PRE_STAPLE_ZIP="$WORK_DIR/VetroHost-notary-upload.zip"
-  ditto -c -k --sequesterRsrc --keepParent "$APP_OUT" "$PRE_STAPLE_ZIP"
+  ditto -c -k --sequesterRsrc --keepParent "$STAGED_APP" "$PRE_STAPLE_ZIP"
   notarize_path "$PRE_STAPLE_ZIP"
-  xcrun stapler staple "$APP_OUT"
-  xcrun stapler validate "$APP_OUT"
+  xcrun stapler staple "$STAGED_APP"
+  xcrun stapler validate "$STAGED_APP"
 fi
 
-ditto -c -k --sequesterRsrc --keepParent "$APP_OUT" "$ZIP_PATH"
+ditto -c -k --sequesterRsrc --keepParent "$STAGED_APP" "$STAGED_ZIP"
 
 STAGE_DIR="$WORK_DIR/dmg-root"
 mkdir -p "$STAGE_DIR"
-ditto "$APP_OUT" "$STAGE_DIR/VetroHost.app"
+ditto "$STAGED_APP" "$STAGE_DIR/VetroHost.app"
+cp "$STAGED_APP/Contents/Resources/THIRD-PARTY-NOTICES.txt" "$STAGE_DIR/THIRD-PARTY-NOTICES.txt"
 ln -s /Applications "$STAGE_DIR/Applications"
 
 hdiutil create \
@@ -314,23 +352,197 @@ hdiutil create \
   -srcfolder "$STAGE_DIR" \
   -ov \
   -format UDZO \
-  "$DMG_PATH"
+  "$STAGED_DMG"
 
 if [ "$UNSIGNED" -eq 0 ]; then
   if [ -n "$KEYCHAIN_PATH" ]; then
-    codesign --force --timestamp --keychain "$KEYCHAIN_PATH" --sign "$SIGN_IDENTITY" "$DMG_PATH"
+    codesign --force --timestamp --keychain "$KEYCHAIN_PATH" --sign "$SIGN_IDENTITY" "$STAGED_DMG"
   else
-    codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG_PATH"
+    codesign --force --timestamp --sign "$SIGN_IDENTITY" "$STAGED_DMG"
   fi
-  codesign --verify --verbose=2 "$DMG_PATH"
+  codesign --verify --verbose=2 "$STAGED_DMG"
 fi
 
 if [ -n "$NOTARY_PROFILE" ]; then
-  notarize_path "$DMG_PATH"
-  xcrun stapler staple "$DMG_PATH"
-  xcrun stapler validate "$DMG_PATH"
+  notarize_path "$STAGED_DMG"
+  xcrun stapler staple "$STAGED_DMG"
+  xcrun stapler validate "$STAGED_DMG"
 fi
 
-(cd "$OUTPUT_DIR" && shasum -a 256 "$DMG_NAME" > "${DMG_NAME}.sha256")
-(cd "$OUTPUT_DIR" && shasum -a 256 "$ZIP_NAME" > "${ZIP_NAME}.sha256")
+(cd "$STAGE_OUT" && shasum -a 256 "$DMG_NAME" > "${DMG_NAME}.sha256")
+(cd "$STAGE_OUT" && shasum -a 256 "$ZIP_NAME" > "${ZIP_NAME}.sha256")
+
+mkfifo "$GATE_FIFO"
+exec 3<>"$GATE_FIFO"
+PENDING_SIG=""
+trap 'defer_signal TERM' TERM
+trap 'defer_signal INT' INT
+trap 'defer_signal HUP' HUP
+python3 - "$OUTPUT_DIR" "$STAGE_OUT" "$DMG_NAME" "$ZIP_NAME" "$CANCEL_FILE" "$GATE_FIFO" 3>&- <<'PY' &
+from __future__ import annotations
+
+import fcntl
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+
+
+class _Cancelled(BaseException):
+    def __init__(self, signum: int) -> None:
+        super().__init__(signum)
+        self.signum = signum
+
+
+def emit_stderr(lines: list[str]) -> None:
+    try:
+        for line in lines:
+            print(line, file=sys.stderr)
+        sys.stderr.flush()
+    except OSError:
+        pass
+
+
+def main() -> int:
+    output_dir, stage_out, dmg_name, zip_name, cancel_file, gate_fifo = sys.argv[1:7]
+    rel_names = (
+        "VetroHost.app",
+        dmg_name,
+        f"{dmg_name}.sha256",
+        zip_name,
+        f"{zip_name}.sha256",
+    )
+    deferred_signals = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+
+    def _on_cancel(signum: int, _frame: object) -> None:
+        raise _Cancelled(signum)
+
+    for sig in deferred_signals:
+        signal.signal(sig, _on_cancel)
+
+    def _check_cancelled() -> None:
+        if cancel_file and os.path.exists(cancel_file):
+            raise _Cancelled(signal.SIGTERM)
+
+    publish_tmp = ""
+    keep_backup = False
+    try:
+        if gate_fifo:
+            gate_fd = os.open(gate_fifo, os.O_RDONLY)
+            try:
+                token = os.read(gate_fd, 1)
+            finally:
+                os.close(gate_fd)
+            if token != b"G":
+                raise _Cancelled(signal.SIGTERM)
+        _check_cancelled()
+        prev_mk = signal.pthread_sigmask(signal.SIG_BLOCK, set(deferred_signals))
+        try:
+            publish_tmp = tempfile.mkdtemp(prefix=".vetro-publish.", dir=output_dir)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, prev_mk)
+        new_dir = os.path.join(publish_tmp, "new")
+        backup_dir = os.path.join(publish_tmp, "prev")
+        os.makedirs(new_dir)
+        os.makedirs(backup_dir)
+        subprocess.run(
+            ["ditto", os.path.join(stage_out, "VetroHost.app"), os.path.join(new_dir, "VetroHost.app")],
+            check=True,
+        )
+        for rel in rel_names[1:]:
+            shutil.copy2(os.path.join(stage_out, rel), os.path.join(new_dir, rel))
+
+        _check_cancelled()
+        lock_fd = os.open(output_dir, os.O_RDONLY)
+        lock_closed = False
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            prev_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set(deferred_signals))
+            exit_code = 0
+            cancelled_before_commit = False
+            try:
+                if cancel_file and os.path.exists(cancel_file):
+                    cancelled_before_commit = True
+                else:
+                    try:
+                        for rel in rel_names:
+                            dst = os.path.join(output_dir, rel)
+                            if os.path.lexists(dst):
+                                os.rename(dst, os.path.join(backup_dir, rel))
+                        for rel in rel_names:
+                            os.rename(os.path.join(new_dir, rel), os.path.join(output_dir, rel))
+                    except BaseException as exc:
+                        messages: list[str] = []
+                        for rel in reversed(rel_names):
+                            src = os.path.join(new_dir, rel)
+                            dst = os.path.join(output_dir, rel)
+                            bak = os.path.join(backup_dir, rel)
+                            if not os.path.lexists(src) and os.path.lexists(dst):
+                                try:
+                                    os.rename(dst, src)
+                                except OSError as rollback_exc:
+                                    keep_backup = True
+                                    messages.append(f"Rollback failed to revert {dst}: {rollback_exc}")
+                            if os.path.lexists(bak):
+                                try:
+                                    os.rename(bak, dst)
+                                except OSError as rollback_exc:
+                                    keep_backup = True
+                                    messages.append(f"Rollback failed to restore {dst} from {bak}: {rollback_exc}")
+                        if keep_backup:
+                            messages.append(
+                                f"Publish failed ({exc}); rollback incomplete. Backup preserved at {backup_dir}"
+                            )
+                        else:
+                            messages.append(f"Publish failed ({exc}); previous outputs restored.")
+                        emit_stderr(messages)
+                        exit_code = 1
+                if not keep_backup:
+                    shutil.rmtree(publish_tmp, ignore_errors=True)
+            finally:
+                try:
+                    fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                finally:
+                    os.close(lock_fd)
+                    lock_closed = True
+                for sig in deferred_signals:
+                    signal.signal(sig, signal.SIG_DFL)
+                signal.pthread_sigmask(signal.SIG_SETMASK, prev_mask)
+            if cancelled_before_commit:
+                os.kill(os.getpid(), signal.SIGTERM)
+                return 128 + signal.SIGTERM
+            return exit_code
+        finally:
+            if not lock_closed:
+                os.close(lock_fd)
+    except _Cancelled as cancel:
+        prev_clean = signal.pthread_sigmask(signal.SIG_BLOCK, set(deferred_signals))
+        try:
+            if not keep_backup and publish_tmp and os.path.exists(publish_tmp):
+                shutil.rmtree(publish_tmp, ignore_errors=True)
+            signal.signal(cancel.signum, signal.SIG_DFL)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, prev_clean)
+        os.kill(os.getpid(), cancel.signum)
+        return 128 + cancel.signum
+    finally:
+        if not keep_backup and publish_tmp and os.path.exists(publish_tmp):
+            shutil.rmtree(publish_tmp, ignore_errors=True)
+
+
+sys.exit(main())
+PY
+PUB_PID=$!
+trap 'handle_signal TERM' TERM
+trap 'handle_signal INT' INT
+trap 'handle_signal HUP' HUP
+if [ -n "$PENDING_SIG" ]; then
+  handle_signal "$PENDING_SIG"
+fi
+printf 'G' >&3
+wait "$PUB_PID"
+PUB_PID=""
+exec 3>&-
 echo "Packaged $DMG_PATH and $ZIP_PATH"
