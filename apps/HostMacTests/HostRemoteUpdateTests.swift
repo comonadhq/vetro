@@ -111,8 +111,10 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
             return .versionMismatch
         }
         if let nextInstallRejection {
-            isRemoteActive = false
-            self.stagedCandidate = nil
+            if nextInstallRejection != .busy {
+                isRemoteActive = false
+                self.stagedCandidate = nil
+            }
             return nextInstallRejection
         }
         installedTargets.append(expected)
@@ -357,6 +359,40 @@ struct HostRemoteUpdateTests {
         #expect(try await receiveHostUpdateStatus(on: client).state == .failed(.cancelled))
         #expect(selfBuiltDriver.cancelCalls == 1)
         #expect(auditLog.snapshot().contains { $0.action == "host_update_cancel" && $0.result == "cancelled" })
+    }
+
+    @Test("Temporary busy during install keeps staged update for same-session recheck and retry")
+    func temporaryBusyOnInstallPreservesStagedUpdate() async throws {
+        let auditLog = InMemoryCareAuditLog()
+        let driver = ScriptedRemoteUpdateDriver()
+        let (controller, client) = try await makeConnectedUpdateController(driver: driver, auditLog: auditLog)
+        defer { Task { await client.close()
+            await controller.stopHosting()
+        } }
+
+        try await sendControl(.checkHostUpdate, on: client)
+        _ = try await receiveHostUpdateStatus(on: client)
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        let available = try HostUpdateAvailableInfo(available: target, releaseNotesSummary: "Busy retry test.")
+        driver.emitAvailable(available)
+        #expect(try await receiveHostUpdateStatus(on: client).state == .available(available))
+
+        driver.nextInstallRejection = .busy
+        try await sendControl(
+            .installHostUpdate(expectedVersion: target.version, expectedBuild: target.build),
+            on: client
+        )
+        #expect(try await receiveHostUpdateStatus(on: client).state == .failed(.busy))
+
+        try await sendControl(.checkHostUpdate, on: client)
+        #expect(try await receiveHostUpdateStatus(on: client).state == .available(available))
+
+        driver.nextInstallRejection = nil
+        try await sendControl(
+            .installHostUpdate(expectedVersion: target.version, expectedBuild: target.build),
+            on: client
+        )
+        try await waitUntilMain { driver.installedTargets == [target] }
     }
 }
 

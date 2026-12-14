@@ -178,7 +178,7 @@ extension HostSessionController {
         }
         if let rejection = remoteUpdate.driver.startRemoteInstall(expected: expected) {
             let auditTarget = remoteUpdate.stagedCandidate
-            if rejection != .versionMismatch {
+            if rejection != .versionMismatch, rejection != .busy {
                 remoteUpdate.resetFlowState()
             }
             await auditAndSendUpdateFailure(
