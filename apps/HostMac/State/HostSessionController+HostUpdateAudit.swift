@@ -99,6 +99,69 @@ extension HostSessionController {
         return outcome
     }
 
+    func isSameInstallAttempt(
+        attemptID: UUID,
+        peer: RemoteUpdateSessionPeer,
+        target: HostUpdateVersionInfo
+    ) -> Bool {
+        remoteUpdate.attemptID == attemptID
+            && !remoteUpdate.isRelaunchCommitted
+            && remoteUpdate.activePeer?.sessionID == peer.sessionID
+            && remoteUpdate.hasInstallRequest
+            && remoteUpdate.stagedCandidate == target
+    }
+
+    func isSameLiveRelaunchAttempt(
+        attemptID: UUID,
+        peer: RemoteUpdateSessionPeer,
+        target: HostUpdateVersionInfo
+    ) -> Bool {
+        isSameInstallAttempt(attemptID: attemptID, peer: peer, target: target)
+            && isHosting
+            && activeSessionID == peer.sessionID
+            && activeSessionWelcomeSent
+            && !isViewOnly
+            && !isForcedViewOnly
+            && remoteUpdate.authorityGate.isArmed(for: peer.sessionID)
+            && accessibilityChecker.isAccessibilityTrusted()
+    }
+
+    func authorizeLiveAttempt(
+        attemptID: UUID,
+        target: HostUpdateVersionInfo,
+        peer: RemoteUpdateSessionPeer,
+        action: HostAuditAction
+    ) async -> Bool {
+        guard isHosting, activeSessionID == peer.sessionID, activeSessionWelcomeSent else {
+            _ = await recordHostUpdateAudit(
+                action: action,
+                result: .refusedNotReady,
+                targetVersion: target,
+                peer: peer
+            )
+            remoteUpdate.resetFlowState()
+            return false
+        }
+        if !accessibilityChecker.isAccessibilityTrusted() {
+            _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
+            await handleArbiterDenial(outcome: .hostDisarmed, action: action, targetVersion: target, peer: peer)
+            return false
+        }
+        let outcome = await authorizeAttemptWithArbiter(attemptID: attemptID, for: peer)
+        guard outcome == .accepted,
+              isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target)
+        else {
+            await handleArbiterDenial(
+                outcome: outcome == .accepted ? .hostDisarmed : outcome,
+                action: action,
+                targetVersion: target,
+                peer: peer
+            )
+            return false
+        }
+        return true
+    }
+
     func commitRelaunchWithArbiter(
         attemptID: UUID,
         for peer: RemoteUpdateSessionPeer

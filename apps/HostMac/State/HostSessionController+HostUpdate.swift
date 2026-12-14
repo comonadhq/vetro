@@ -358,23 +358,16 @@ extension HostSessionController {
         }
         guard let attemptID = remoteUpdate.attemptID,
               let peer = remoteUpdate.activePeer,
-              isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target)
+              isSameInstallAttempt(attemptID: attemptID, peer: peer, target: target)
         else {
             return false
         }
-        let outcome = await authorizeAttemptWithArbiter(attemptID: attemptID, for: peer)
-        guard outcome == .accepted,
-              isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target)
-        else {
-            await handleArbiterDenial(
-                outcome: outcome == .accepted ? .hostDisarmed : outcome,
-                action: .hostUpdateInstall,
-                targetVersion: target,
-                peer: peer
-            )
-            return false
-        }
-        return true
+        return await authorizeLiveAttempt(
+            attemptID: attemptID,
+            target: target,
+            peer: peer,
+            action: .hostUpdateInstall
+        )
     }
 
     private func isRemoteUpdateStagingStillAuthorized() -> Bool {
@@ -399,11 +392,14 @@ extension HostSessionController {
         }
         guard let attemptID = remoteUpdate.attemptID,
               let peer = remoteUpdate.activePeer,
-              !remoteUpdate.isRelaunchCommitted,
-              remoteUpdate.hasInstallRequest,
-              remoteUpdate.stagedCandidate == target,
-              await authorizeRelaunch(target: target, peer: peer),
-              isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target) else {
+              isSameInstallAttempt(attemptID: attemptID, peer: peer, target: target),
+              await authorizeLiveAttempt(
+                  attemptID: attemptID,
+                  target: target,
+                  peer: peer,
+                  action: .hostUpdateRelaunch
+              )
+        else {
             return false
         }
         guard await recordHostUpdateAudit(
@@ -418,8 +414,17 @@ extension HostSessionController {
             }
             return false
         }
-        guard isSameLiveRelaunchAttempt(attemptID: attemptID, peer: peer, target: target),
-              await commitRelaunchWithArbiter(attemptID: attemptID, for: peer) == .accepted else {
+        guard isSameInstallAttempt(attemptID: attemptID, peer: peer, target: target) else {
+            return false
+        }
+        let commitOutcome = await commitRelaunchWithArbiter(attemptID: attemptID, for: peer)
+        guard commitOutcome == .accepted else {
+            await handleArbiterDenial(
+                outcome: commitOutcome,
+                action: .hostUpdateRelaunch,
+                targetVersion: target,
+                peer: peer
+            )
             return false
         }
         remoteUpdate.committedRelaunchPeer = peer
@@ -435,55 +440,6 @@ extension HostSessionController {
             await retireSessionSurface(peer.sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
         await stopHosting()
-        return true
-    }
-
-    private func isSameLiveRelaunchAttempt(
-        attemptID: UUID,
-        peer: RemoteUpdateSessionPeer,
-        target: HostUpdateVersionInfo
-    ) -> Bool {
-        remoteUpdate.attemptID == attemptID
-            && !remoteUpdate.isRelaunchCommitted
-            && remoteUpdate.activePeer?.sessionID == peer.sessionID
-            && remoteUpdate.hasInstallRequest
-            && remoteUpdate.stagedCandidate == target
-            && isHosting
-            && activeSessionID == peer.sessionID
-            && activeSessionWelcomeSent
-            && !isViewOnly
-            && !isForcedViewOnly
-            && remoteUpdate.authorityGate.isArmed(for: peer.sessionID)
-            && accessibilityChecker.isAccessibilityTrusted()
-    }
-
-    private func authorizeRelaunch(target: HostUpdateVersionInfo, peer: RemoteUpdateSessionPeer) async -> Bool {
-        guard isHosting, activeSessionID == peer.sessionID, activeSessionWelcomeSent else {
-            _ = await recordHostUpdateAudit(
-                action: .hostUpdateRelaunch,
-                result: .refusedNotReady,
-                targetVersion: target,
-                peer: peer
-            )
-            remoteUpdate.resetFlowState()
-            return false
-        }
-        let outcome = await authorizeWithArbiter(for: peer)
-        guard outcome == .accepted,
-              isHosting,
-              activeSessionID == peer.sessionID,
-              !isViewOnly,
-              !isForcedViewOnly,
-              remoteUpdate.authorityGate.isArmed(for: peer.sessionID)
-        else {
-            await handleArbiterDenial(
-                outcome: outcome == .accepted ? .hostDisarmed : outcome,
-                action: .hostUpdateRelaunch,
-                targetVersion: target,
-                peer: peer
-            )
-            return false
-        }
         return true
     }
 }

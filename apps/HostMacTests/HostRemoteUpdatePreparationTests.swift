@@ -36,11 +36,20 @@ private struct PrepSignatureVerifier: HostUpdateSignatureVerifying {
 }
 
 private struct PrepPreflightVerifier: HostUpdateArchivePreflightVerifying {
+    let beforeReturn: (@Sendable () -> Void)?
+
+    init(beforeReturn: (@Sendable () -> Void)? = nil) {
+        self.beforeReturn = beforeReturn
+    }
+
     func downloadAndVerify(
         _: HostUpdatePreflightRequest,
-        onProgress _: @escaping @Sendable (_ stage: HostUpdatePreflightStage, _ percent: UInt8) -> Void
+        onProgress: @escaping @Sendable (_ stage: HostUpdatePreflightStage, _ percent: UInt8) -> Void
     ) async -> HostUpdatePreflightOutcome {
-        .verified(archiveSHA256: Data(repeating: 0x22, count: 32))
+        onProgress(.downloading, 100)
+        onProgress(.extracting, 100)
+        beforeReturn?()
+        return .verified(archiveSHA256: Data(repeating: 0x22, count: 32))
     }
 }
 
@@ -191,10 +200,66 @@ struct HostRemoteUpdatePreparationTests {
         #expect(host.activeSessionID != nil)
         #expect(host.remoteUpdate.isRelaunchCommitted == false)
     }
+
+    @Test(
+        "Accessibility loss right before staging authorization audits, sends viewOnlyDenied, and clears state",
+        .timeLimit(.minutes(1))
+    )
+    func accessibilityLossBeforeStagingAuthorizationAuditsSendsViewOnlyDeniedAndClearsState() async throws {
+        let fakeUpdater = PrepFakeSparkleUpdater()
+        let accessChecker = StubAccessibilityChecker(trusted: true)
+        let sparkleController = makeSparkleController(
+            updater: fakeUpdater,
+            beforePreflightReturns: { accessChecker.setTrusted(false) }
+        )
+        let auditLog = InMemoryCareAuditLog()
+        let (host, client) = try await makeConnectedHost(
+            driver: sparkleController,
+            auditLog: auditLog,
+            accessibilityChecker: accessChecker
+        )
+        defer { Task { await client.close()
+            await host.stopHosting()
+        } }
+
+        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
+        try await client.sendFrame(WireFrame(channel: .control, payload: ControlMessage.checkHostUpdate.encode()))
+        _ = try await receiveUpdateStatus(on: client) { $0.state == .checking }
+        let candidate = SparkleUpdateCandidate(
+            displayVersion: target.version,
+            buildVersion: target.build,
+            releaseNotesHTML: "<p>Notes</p>",
+            installationType: "application",
+            isInformationOnly: false,
+            edSignatureBase64: Data(repeating: 0x55, count: 64).base64EncodedString(),
+            fileURL: URL(string: "https://vetro.comonad.co.uk/releases/VetroHost-1.0.2.zip")
+        )
+        sparkleController.handleProbedUpdateFound(candidate: candidate)
+        sparkleController.handleUpdateCycleFinished(updateCheck: .updateInformation, error: nil)
+        _ = try await receiveUpdateStatus(on: client) {
+            if case .available = $0.state { true } else { false }
+        }
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.installHostUpdate(expectedVersion: target.version, expectedBuild: target.build)
+                .encode()
+        ))
+
+        try await waitUntilMain { sparkleController.remotePhase == .idle }
+        #expect(fakeUpdater.checkForUpdatesInBackgroundCalls == 0)
+        #expect(host.remoteUpdate.stagedCandidate == nil)
+        #expect(host.remoteUpdate.hasInstallRequest == false)
+        try #require(auditLog.snapshot().contains { $0.result == "view_only_denied" })
+        let denied = try await receiveUpdateStatus(on: client) { $0.state == .failed(.viewOnlyDenied) }
+        #expect(denied.state == .failed(.viewOnlyDenied))
+    }
 }
 
 private extension HostRemoteUpdatePreparationTests {
-    func makeSparkleController(updater: PrepFakeSparkleUpdater) -> SparkleHostUpdateController {
+    func makeSparkleController(
+        updater: PrepFakeSparkleUpdater,
+        beforePreflightReturns: (@Sendable () -> Void)? = nil
+    ) -> SparkleHostUpdateController {
         let availability = HostUpdateAvailability.ready(
             feedURL: URL(string: "https://vetro.comonad.co.uk/appcast.xml") ?? URL(fileURLWithPath: "/"),
             publicEDKeyBase64: Data(repeating: 0xAA, count: 32).base64EncodedString()
@@ -207,7 +272,7 @@ private extension HostRemoteUpdatePreparationTests {
             userDefaults: nil,
             authChecker: PrepAuthChecker(),
             signatureVerifier: PrepSignatureVerifier(),
-            preflightVerifier: PrepPreflightVerifier(),
+            preflightVerifier: PrepPreflightVerifier(beforeReturn: beforePreflightReturns),
             updaterOverride: updater
         )
     }
