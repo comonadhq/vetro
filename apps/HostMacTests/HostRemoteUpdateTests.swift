@@ -206,7 +206,9 @@ struct HostRemoteUpdateTests {
         #expect(controller.isForcedViewOnly == true)
 
         let entries = auditLog.snapshot()
-        #expect(entries.contains { $0.action == "host_update_install" && $0.result == "version_mismatch" })
+        let mismatchEntry = entries.first { $0.action == "host_update_install" && $0.result == "version_mismatch" }
+        #expect(mismatchEntry != nil)
+        #expect(mismatchEntry?.targetVersion == "1.0.1 (10001000)")
         #expect(entries.contains { $0.action == "host_update_install" && $0.result == "requires_admin_auth" })
         #expect(entries.contains { $0.action == "host_update_check" && $0.result == "view_only_denied" })
     }

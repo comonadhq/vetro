@@ -132,12 +132,13 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
+        let stagedVersion = remoteUpdate.stagedCandidate
         guard let expected = try? HostUpdateVersionInfo(version: expectedVersion, build: expectedBuild) else {
             let peer = makeRemoteUpdatePeer(sessionID: sessionID, on: host)
             await auditAndSendUpdateFailure(
                 action: .hostUpdateInstall,
                 reason: .versionMismatch,
-                targetVersion: nil,
+                targetVersion: stagedVersion,
                 peer: peer
             )
             return
@@ -146,23 +147,29 @@ extension HostSessionController {
             for: sessionID,
             on: host,
             auditAction: .hostUpdateInstall,
-            targetVersion: expected
+            targetVersion: stagedVersion
         ), await validateInstallPreconditions(expected: expected, peer: peer) else {
             return
         }
         let outcome = await authorizeWithArbiter(for: peer)
         guard outcome == .accepted else {
-            await handleArbiterDenial(outcome: outcome, action: .hostUpdateInstall, targetVersion: expected, peer: peer)
+            await handleArbiterDenial(
+                outcome: outcome,
+                action: .hostUpdateInstall,
+                targetVersion: remoteUpdate.stagedCandidate,
+                peer: peer
+            )
             return
         }
         if let rejection = remoteUpdate.driver.startRemoteInstall(expected: expected) {
+            let auditTarget = remoteUpdate.stagedCandidate
             if rejection != .versionMismatch {
                 remoteUpdate.resetFlowState()
             }
             await auditAndSendUpdateFailure(
                 action: .hostUpdateInstall,
                 reason: rejection,
-                targetVersion: expected,
+                targetVersion: auditTarget,
                 peer: peer,
                 asUnavailable: rejection == .selfBuilt || rejection == .unconfigured
             )
@@ -172,7 +179,7 @@ extension HostSessionController {
         _ = await recordHostUpdateAudit(
             action: .hostUpdateInstall,
             result: .installing,
-            targetVersion: expected,
+            targetVersion: remoteUpdate.stagedCandidate,
             peer: peer
         )
     }
@@ -181,11 +188,12 @@ extension HostSessionController {
         expected: HostUpdateVersionInfo,
         peer: RemoteUpdateSessionPeer
     ) async -> Bool {
+        let stagedVersion = remoteUpdate.stagedCandidate
         if let unavailable = currentUpdateUnavailabilityReason() {
             await auditAndSendUpdateFailure(
                 action: .hostUpdateInstall,
                 reason: unavailable,
-                targetVersion: expected,
+                targetVersion: stagedVersion,
                 peer: peer,
                 asUnavailable: true
             )
@@ -195,19 +203,19 @@ extension HostSessionController {
             await auditAndSendUpdateFailure(
                 action: .hostUpdateInstall,
                 reason: .busy,
-                targetVersion: expected,
+                targetVersion: stagedVersion,
                 peer: peer
             )
             return false
         }
         guard remoteUpdate.activePeer?.sessionID == peer.sessionID,
-              let staged = remoteUpdate.stagedCandidate,
+              let staged = stagedVersion,
               staged == expected
         else {
             await auditAndSendUpdateFailure(
                 action: .hostUpdateInstall,
                 reason: .versionMismatch,
-                targetVersion: expected,
+                targetVersion: stagedVersion,
                 peer: peer
             )
             return false
