@@ -3,8 +3,6 @@ import Foundation
 import TransportCore
 
 struct PendingHostUpdateReconnect: Equatable, Sendable {
-    let hostPublicKeyHex: String
-    let hostName: String
     let targetVersion: HostUpdateVersionInfo?
 }
 
@@ -248,11 +246,7 @@ extension WorkspaceStore {
             cancelFailover()
             return
         }
-        pendingHostUpdateReconnect = PendingHostUpdateReconnect(
-            hostPublicKeyHex: record.publicKeyHex,
-            hostName: record.hostName,
-            targetVersion: targetVersion
-        )
+        pendingHostUpdateReconnect = PendingHostUpdateReconnect(targetVersion: targetVersion)
         beginAutomaticFailover(for: record, reason: nil)
     }
 

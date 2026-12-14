@@ -97,7 +97,7 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
         case .upToDate, .unavailable, .failed:
             isRemoteActive = false
             stagedCandidate = nil
-        case .checking, .available, .downloading, .extracting, .readyToInstall, .installing, .preparingRelaunch:
+        case .checking, .available, .downloading, .extracting, .readyToInstall, .installing:
             break
         }
         onRemoteEvent?(event)

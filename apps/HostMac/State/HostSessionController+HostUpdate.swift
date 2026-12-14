@@ -255,8 +255,6 @@ extension HostSessionController {
             enqueueRemoteUpdateSend(.readyToInstall(target), peer: peer)
         case let .installing(target):
             enqueueRemoteUpdateSend(.installing(target), peer: peer)
-        case .preparingRelaunch:
-            break
         case .upToDate, .available, .unavailable, .failed:
             handleAuditedRemoteUpdateEvent(event, peer: peer)
         }
@@ -315,7 +313,7 @@ extension HostSessionController {
                     peer: peer
                 )
             }
-        case .checking, .downloading, .extracting, .readyToInstall, .installing, .preparingRelaunch:
+        case .checking, .downloading, .extracting, .readyToInstall, .installing:
             break
         }
     }

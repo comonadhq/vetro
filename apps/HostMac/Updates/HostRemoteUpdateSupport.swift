@@ -45,7 +45,6 @@ enum HostRemoteUpdateEvent: Equatable, Sendable {
     case extracting(progressPercent: UInt8)
     case readyToInstall(HostUpdateVersionInfo)
     case installing(HostUpdateVersionInfo)
-    case preparingRelaunch(HostUpdateVersionInfo)
     case unavailable(HostUpdateFailureReason)
     case failed(HostUpdateFailureReason)
 }
