@@ -245,7 +245,6 @@ jobs:
 
           ./scripts/publish-host-appcast-branch.sh \
             --appcast dist/appcast.xml \
-            --branch sparkle-appcast \
             --version "$TAG"
 
       - name: Update comonadhq/homebrew-tap Cask

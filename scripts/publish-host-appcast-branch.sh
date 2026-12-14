@@ -2,7 +2,7 @@
 set -eu
 
 APPCAST_PATH=""
-BRANCH="sparkle-appcast"
+TARGET_REF="refs/heads/sparkle-appcast"
 REMOTE="origin"
 REPO_DIR=""
 VERSION=""
@@ -13,10 +13,6 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --appcast)
       APPCAST_PATH="$2"
-      shift 2
-      ;;
-    --branch)
-      BRANCH="$2"
       shift 2
       ;;
     --remote)
@@ -46,25 +42,13 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-if [ -z "$APPCAST_PATH" ] || [ -z "$BRANCH" ] || [ -z "$REMOTE" ] || [ -z "$VERSION" ]; then
-  echo "Missing required arguments: --appcast, --branch, --remote, and --version are required" >&2
+if [ -z "$APPCAST_PATH" ] || [ -z "$REMOTE" ] || [ -z "$VERSION" ]; then
+  echo "Missing required arguments: --appcast, --remote, and --version are required" >&2
   exit 1
 fi
 
 if [ ! -f "$APPCAST_PATH" ]; then
   echo "Appcast file not found: $APPCAST_PATH" >&2
-  exit 1
-fi
-
-case "$BRANCH" in
-  main|master|refs/*|*[[:space:]]*)
-    echo "Refusing unsafe appcast target branch: $BRANCH" >&2
-    exit 1
-    ;;
-esac
-
-if ! git check-ref-format "refs/heads/${BRANCH}" >/dev/null 2>&1; then
-  echo "Invalid git branch name: $BRANCH" >&2
   exit 1
 fi
 
@@ -187,24 +171,24 @@ trap cleanup EXIT
 
 LS_ERR="$WORK_DIR/ls-remote.err"
 LS_STATUS=0
-LS_OUT=$(git -C "$REPO_DIR" ls-remote --exit-code --heads "$REMOTE" "refs/heads/${BRANCH}" 2>"$LS_ERR") || LS_STATUS=$?
+LS_OUT=$(git -C "$REPO_DIR" ls-remote --exit-code --heads "$REMOTE" "$TARGET_REF" 2>"$LS_ERR") || LS_STATUS=$?
 
 PARENT_SHA=""
 if [ "$LS_STATUS" -eq 0 ]; then
   REMOTE_SHA=$(printf '%s\n' "$LS_OUT" | awk 'NR==1 {print $1}')
   if [ -z "$REMOTE_SHA" ]; then
-    echo "Failed to resolve remote SHA for refs/heads/${BRANCH}" >&2
+    echo "Failed to resolve remote SHA for ${TARGET_REF}" >&2
     exit 1
   fi
-  git -C "$REPO_DIR" fetch --no-tags --depth=1 "$REMOTE" "refs/heads/${BRANCH}" >/dev/null
+  git -C "$REPO_DIR" fetch --no-tags --depth=1 "$REMOTE" "$TARGET_REF" >/dev/null
   PARENT_SHA=$(git -C "$REPO_DIR" rev-parse FETCH_HEAD)
   if [ "$PARENT_SHA" != "$REMOTE_SHA" ]; then
-    echo "Remote ref refs/heads/${BRANCH} changed during fetch (${REMOTE_SHA} -> ${PARENT_SHA})" >&2
+    echo "Remote ref ${TARGET_REF} changed during fetch (${REMOTE_SHA} -> ${PARENT_SHA})" >&2
     exit 1
   fi
 elif [ "$LS_STATUS" -ne 2 ]; then
   cat "$LS_ERR" >&2
-  echo "Failed to query remote branch refs/heads/${BRANCH} on ${REMOTE}" >&2
+  echo "Failed to query remote branch ${TARGET_REF} on ${REMOTE}" >&2
   exit 1
 fi
 
@@ -214,7 +198,7 @@ TREE_SHA=$(printf '100644 blob %s\tappcast.xml\n' "$BLOB_SHA" | git -C "$REPO_DI
 if [ -n "$PARENT_SHA" ]; then
   PARENT_TREE=$(git -C "$REPO_DIR" rev-parse "${PARENT_SHA}^{tree}")
   if [ "$PARENT_TREE" = "$TREE_SHA" ]; then
-    echo "Branch refs/heads/${BRANCH} already matches ${APPCAST_ABS} (${PARENT_SHA})"
+    echo "Branch ${TARGET_REF} already matches ${APPCAST_ABS} (${PARENT_SHA})"
     exit 0
   fi
 fi
@@ -238,5 +222,5 @@ else
   )
 fi
 
-git -C "$REPO_DIR" push --atomic "$REMOTE" "${COMMIT_SHA}:refs/heads/${BRANCH}"
-echo "Published ${APPCAST_ABS} to ${REMOTE} refs/heads/${BRANCH} (${COMMIT_SHA})"
+git -C "$REPO_DIR" push --atomic "$REMOTE" "${COMMIT_SHA}:${TARGET_REF}"
+echo "Published ${APPCAST_ABS} to ${REMOTE} ${TARGET_REF} (${COMMIT_SHA})"

@@ -740,7 +740,6 @@ git -C "$WORK_CLONE" push origin main refs/tags/appcast >/dev/null 2>&1
 "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
   --repo "$WORK_CLONE" \
   --remote origin \
-  --branch sparkle-appcast \
   --appcast "$TMP_OUT/appcast-v1.xml" \
   --version v0.1.0
 
@@ -757,7 +756,6 @@ test -z "$(git -C "$WORK_CLONE" status --porcelain)"
 "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
   --repo "$WORK_CLONE" \
   --remote origin \
-  --branch sparkle-appcast \
   --appcast "$TMP_OUT/appcast-v1.xml" \
   --version v0.1.0
 test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)" = "$FIRST_COMMIT"
@@ -765,7 +763,6 @@ test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)" = "$
 "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
   --repo "$WORK_CLONE" \
   --remote origin \
-  --branch sparkle-appcast \
   --appcast "$TMP_OUT/appcast.xml" \
   --version v0.2.0-beta.1
 
@@ -781,7 +778,6 @@ git --git-dir="$REMOTE_BARE" update-ref refs/tags/sparkle-appcast "$MAIN_SHA"
 "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
   --repo "$WORK_CLONE" \
   --remote origin \
-  --branch sparkle-appcast \
   --appcast "$TMP_OUT/appcast-v1.xml" \
   --version v0.2.0-beta.2
 THIRD_COMMIT=$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)
@@ -791,7 +787,6 @@ test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/tags/sparkle-appcast)" = "$M
 if "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
   --repo "$WORK_CLONE" \
   --remote origin \
-  --branch sparkle-appcast \
   --appcast "$TMP_OUT/corrupt.xml" \
   --version v0.2.0-beta.3 >/dev/null 2>&1; then
   echo "Expected malformed appcast XML publish to fail" >&2
@@ -803,7 +798,6 @@ printf '<?xml version="1.0"?><rss version="2.0"><channel><title>Bad</title><item
 if "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
   --repo "$WORK_CLONE" \
   --remote origin \
-  --branch sparkle-appcast \
   --appcast "$TMP_OUT/unsigned-appcast.xml" \
   --version v0.2.0-beta.3 >/dev/null 2>&1; then
   echo "Expected unsigned appcast XML publish to fail" >&2
@@ -814,10 +808,10 @@ test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)" = "$
 if "$REPO_ROOT/scripts/publish-host-appcast-branch.sh" \
   --repo "$WORK_CLONE" \
   --remote origin \
-  --branch main \
+  --branch release/1.0 \
   --appcast "$TMP_OUT/appcast.xml" \
   --version v0.2.0-beta.3 >/dev/null 2>&1; then
-  echo "Expected publishing appcast to main branch to fail" >&2
+  echo "Expected custom --branch argument to be rejected" >&2
   exit 1
 fi
 
@@ -905,7 +899,7 @@ fi
   raise "appcast generation must keep one-time fallback to legacy appcast release" unless generate_run.include?("releases/tags/appcast")
   publish_run = steps[publish_idx]["run"].to_s
   raise "release workflow title must use Vetro for Mac" unless publish_run.include?("--title \"Vetro for Mac $TAG\"")
-  raise "release workflow must publish dist/appcast.xml to sparkle-appcast branch" unless publish_run.include?("./scripts/publish-host-appcast-branch.sh") && publish_run.include?("--branch sparkle-appcast") && publish_run.include?("--appcast dist/appcast.xml")
+  raise "release workflow must publish dist/appcast.xml to sparkle-appcast branch" unless publish_run.include?("./scripts/publish-host-appcast-branch.sh") && publish_run.include?("--appcast dist/appcast.xml") && !publish_run.include?("--branch")
   raise "release workflow must fail closed when release $TAG is immutable" unless publish_run.include?(".immutable")
   raise "release workflow must not contain Vetro Host" if publish_run.include?("Vetro Host")
   steps.each do |s|
