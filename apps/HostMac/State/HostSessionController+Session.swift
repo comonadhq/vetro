@@ -99,6 +99,7 @@ extension HostSessionController {
         case let .disconnected(sessionID, _, _):
             power.sleepGate.disarm(ifMatching: sessionID)
             disarmAndClearCareState(forSession: sessionID, reason: .refusedNotReady)
+            disarmAndCancelRemoteUpdate(forSession: sessionID)
             let wasActive = activeSessionID == sessionID
             let wasQuickTunnel = wasActive && activeTransportKind == .cloudflareQuickTunnel
             let revokedGrant: DetachedFileWriteGrant?
@@ -258,7 +259,8 @@ extension HostSessionController {
              .clipboardPushResult, .frontmostApp, .lockMac, .sleepMac, .powerActionResult,
              .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             break
         }
     }
@@ -274,7 +276,10 @@ extension HostSessionController {
         if await handlePowerAndResourceControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
-        return await handleCareControlMessage(message, sessionID: sessionID, on: host)
+        if await handleCareControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
+        return await handleHostUpdateControlMessage(message, sessionID: sessionID, on: host)
     }
 
     private func handleSurfaceControlMessage(
@@ -367,6 +372,7 @@ extension HostSessionController {
         if let previousSessionID, previousSessionID != session.sessionID {
             power.sleepGate.disarm(ifMatching: previousSessionID)
             disarmAndClearCareState(forSession: previousSessionID, reason: .refusedNotReady)
+            disarmAndCancelRemoteUpdate(forSession: previousSessionID)
         }
         recheckGestureShortcuts()
         stopTunnelCongestionSampler()
@@ -416,6 +422,7 @@ extension HostSessionController {
     func clearActiveSessionState() -> DetachedFileWriteGrant {
         releaseAllSessionHolds()
         disarmAndClearCareState(reason: .refusedNotReady)
+        disarmAndCancelRemoteUpdate()
         let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         isSharingBadgeVisible = false
         isCaptureActive = false
@@ -464,6 +471,7 @@ extension HostSessionController {
         if activePeerPublicKey == publicKey {
             power.sleepGate.disarm()
             disarmAndClearCareState(reason: .refusedNotReady)
+            disarmAndCancelRemoteUpdate()
             let revokedSessionID = activeSessionID
             stopTunnelCongestionSampler()
             let revokedGrant = clearActiveSessionState()

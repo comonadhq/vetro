@@ -201,7 +201,8 @@ extension HostSessionArbiter {
         guard let active = activeConnection, active.id == sessionID else {
             return
         }
-        if let payload = try? ControlMessage.revokeSession(reason: reason).encode(),
+        let wireReason = reason.wireReason(for: active.stateMachine.negotiatedFeatures)
+        if let payload = try? ControlMessage.revokeSession(reason: wireReason).encode(),
            let frame = try? WireFrame(channel: .control, payload: payload) {
             try? await sendFrame(frame, forSession: active.id)
         }

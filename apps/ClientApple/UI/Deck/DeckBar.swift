@@ -86,13 +86,21 @@ func deckBarItems(for context: DeckContext) -> DeckBar {
 
 enum WorkspaceMacMenuItem: Equatable, Hashable, Sendable {
     case macResources
+    case macUpdate
     case lockMac
     case sleepMac
     case clearCaches
     case removeApp
 
-    static func items(canControlHostPower: Bool, canControlHostCare: Bool) -> [Self] {
+    static func items(
+        canControlHostPower: Bool,
+        canControlHostCare: Bool,
+        supportsHostRemoteUpdate: Bool = false
+    ) -> [Self] {
         var result: [Self] = [.macResources]
+        if supportsHostRemoteUpdate {
+            result.append(.macUpdate)
+        }
         if canControlHostPower {
             result.append(contentsOf: [.lockMac, .sleepMac])
         }
@@ -132,6 +140,25 @@ struct WorkspaceMoreMenuContext: Equatable, Sendable {
     let fileTransferMode: ClientFileTransferMenuMode
     let canControlHostPower: Bool
     let canControlHostCare: Bool
+    let supportsHostRemoteUpdate: Bool
+
+    init(
+        mode: WorkspaceMoreMenuMode,
+        overflowActions: [DeckAction],
+        hasFileImporter: Bool,
+        fileTransferMode: ClientFileTransferMenuMode,
+        canControlHostPower: Bool,
+        canControlHostCare: Bool,
+        supportsHostRemoteUpdate: Bool = false
+    ) {
+        self.mode = mode
+        self.overflowActions = overflowActions
+        self.hasFileImporter = hasFileImporter
+        self.fileTransferMode = fileTransferMode
+        self.canControlHostPower = canControlHostPower
+        self.canControlHostCare = canControlHostCare
+        self.supportsHostRemoteUpdate = supportsHostRemoteUpdate
+    }
 }
 
 struct WorkspaceMoreMenuLayout: Equatable, Sendable {
@@ -171,7 +198,8 @@ struct WorkspaceMoreMenuLayout: Equatable, Sendable {
         case .fullScreen:
             WorkspaceMacMenuItem.items(
                 canControlHostPower: context.canControlHostPower,
-                canControlHostCare: context.canControlHostCare
+                canControlHostCare: context.canControlHostCare,
+                supportsHostRemoteUpdate: context.supportsHostRemoteUpdate
             )
         }
 

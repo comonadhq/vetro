@@ -44,7 +44,7 @@ struct FailoverStatusBannerView: View {
         switch store.failoverStatus {
         case .idle:
             EmptyView()
-        case .reconnecting:
+        case .reconnecting, .reconnectingAfterHostUpdate:
             ProgressView()
                 .controlSize(.small)
         case .waitingForNetwork:

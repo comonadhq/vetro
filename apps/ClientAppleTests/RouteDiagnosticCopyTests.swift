@@ -135,7 +135,8 @@ struct RouteDiagnosticCopyTests {
             (.hostSleeping, "This Mac went to sleep."),
             (.hostStopped, "This Mac stopped hosting."),
             (.sessionPreempted, "Another Session replaced this connection."),
-            (.policyDenied, "Access was denied by this Mac's policy.")
+            (.policyDenied, "Access was denied by this Mac's policy."),
+            (.hostUpdating, "Vetro for Mac is restarting to finish an update.")
         ]
         #expect(expected.count == RevokeSessionReason.allCases.count)
         for (reason, key) in expected {

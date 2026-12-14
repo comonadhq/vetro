@@ -31,6 +31,9 @@ extension HostSessionArbiter {
         mediaHooks: MediaRegistrationHooks = .none
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession? {
         try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
+        guard !isRejectingNewSessionsForUpdate else {
+            throw .connectionClosed
+        }
         switch clientMessage {
         case let .pairing(ticketID, noiseMessage1):
             return try await authenticatePairingPeer(
@@ -368,6 +371,9 @@ extension HostSessionArbiter {
                 throw .unauthorizedPeer
             }
             try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
+            guard !isRejectingNewSessionsForUpdate else {
+                throw .connectionClosed
+            }
             try ensureTailscalePolicyAllows(routeContext)
             guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
                 throw .unauthorizedPeer
@@ -386,6 +392,9 @@ extension HostSessionArbiter {
         let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
         try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
         try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
+        guard !isRejectingNewSessionsForUpdate else {
+            throw .connectionClosed
+        }
         try ensureTailscalePolicyAllows(routeContext)
         guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
             await sendAuthenticatedFinalRejection(.unauthorizedPeer, transport: &transport, on: channel)

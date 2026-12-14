@@ -284,6 +284,9 @@ extension ClientRouteDialer {
                     framesBeforeWelcome: framesBeforeWelcome
                 )
             case let .revokeSession(reason):
+                if reason == .hostUpdating {
+                    return .failed("Protocol error: hostUpdating received before welcome.")
+                }
                 return .revoked(reason)
             case let .ping(timestampMs):
                 if let pongBytes = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
@@ -297,7 +300,8 @@ extension ClientRouteDialer {
                  .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
                  .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
                  .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-                 .confirmCarePreview, .cancelCarePreview, .careActionResult:
+                 .confirmCarePreview, .cancelCarePreview, .careActionResult,
+                 .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
                 break
             }
         }

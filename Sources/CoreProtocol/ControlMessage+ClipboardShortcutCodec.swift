@@ -38,7 +38,8 @@ extension ControlMessage {
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             return false
         }
         return true
@@ -87,7 +88,8 @@ extension ControlMessage {
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult,
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
             return nil
         }
     }

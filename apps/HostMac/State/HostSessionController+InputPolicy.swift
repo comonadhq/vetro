@@ -44,6 +44,7 @@ extension HostSessionController {
     func markForcedViewOnlySynchronously() -> (sessionID: UUID?, revokedGrant: DetachedFileWriteGrant) {
         power.sleepGate.disarm()
         disarmAndClearCareState(reason: .refusedViewOnly)
+        disarmAndCancelRemoteUpdate(notifyReason: .viewOnlyDenied)
         isForcedViewOnly = true
         isViewOnly = true
         accessibilityPermission = .notAllowed
@@ -62,6 +63,7 @@ extension HostSessionController {
             if !trusted || isForcedViewOnly {
                 power.sleepGate.disarm()
                 disarmAndClearCareState(reason: .refusedViewOnly)
+                disarmAndCancelRemoteUpdate(notifyReason: .viewOnlyDenied)
                 isViewOnly = true
                 notifyBadgeObserver()
                 return
@@ -70,6 +72,7 @@ extension HostSessionController {
         if enabled {
             power.sleepGate.disarm()
             disarmAndClearCareState(reason: .refusedViewOnly)
+            disarmAndCancelRemoteUpdate(notifyReason: .viewOnlyDenied)
         }
         isViewOnly = enabled
         notifyBadgeObserver()
@@ -81,6 +84,7 @@ extension HostSessionController {
         } else {
             refreshFileWriteAuthorityGate()
             refreshCareAuthorityGate()
+            refreshRemoteUpdateAuthorityGate()
         }
         var execution = InputPolicyExecutionResult(notification: nil, revokedSessionID: nil, revokedGrant: nil)
         await enqueueInputPolicyUpdate { [weak self] epoch in
@@ -172,6 +176,7 @@ extension HostSessionController {
         } else {
             power.sleepGate.disarm()
             disarmAndClearCareState(reason: .refusedViewOnly)
+            disarmAndCancelRemoteUpdate(notifyReason: .viewOnlyDenied)
             await disableInteractivePolicy(for: targetSessionID, epoch: epoch, releaseReason: releaseReason)
         }
         guard inputPolicyEpoch == epoch else {
@@ -246,6 +251,7 @@ extension HostSessionController {
             isForcedViewOnly = false
             refreshFileWriteAuthorityGate()
             refreshCareAuthorityGate()
+            refreshRemoteUpdateAuthorityGate()
             accessibilityPermission = .allowed
             notifyBadgeObserver()
             var execution = InputPolicyExecutionResult(notification: nil, revokedSessionID: nil, revokedGrant: nil)

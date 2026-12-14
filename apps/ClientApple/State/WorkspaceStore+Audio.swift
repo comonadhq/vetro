@@ -107,6 +107,7 @@ final class ClientProductivityState {
     var latestResourceSnapshot: HostResourceSnapshot?
     @ObservationIgnored var careGeneration: UInt64 = 0
     var care = ClientCareState()
+    var hostUpdate = ClientHostUpdateState()
 
     init() {}
 
@@ -299,6 +300,7 @@ extension WorkspaceStore {
         productivity.isResourceWatchActive = false
         productivity.latestResourceSnapshot = nil
         clearCareStateForLockOrPolicy()
+        clearHostUpdateStateForLockOrPolicy()
     }
 
     func cancelClientFileDropForSessionEnd(expectedSessionToken: UUID) async {

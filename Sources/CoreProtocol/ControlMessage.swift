@@ -61,6 +61,10 @@ public enum ControlMessage: Equatable, Sendable {
     case confirmCarePreview(requestID: UUID, previewID: UUID, kind: CareOperationKind)
     case cancelCarePreview(requestID: UUID, previewID: UUID, kind: CareOperationKind)
     case careActionResult(CareActionResult)
+    case checkHostUpdate
+    case hostUpdateStatus(HostUpdateStatusPayload)
+    case installHostUpdate(expectedVersion: String, expectedBuild: String)
+    case cancelHostUpdate
 
     enum Tag: UInt8 {
         case hello = 1
@@ -100,6 +104,10 @@ public enum ControlMessage: Equatable, Sendable {
         case confirmCarePreview = 37
         case cancelCarePreview = 38
         case careActionResult = 39
+        case checkHostUpdate = 41
+        case hostUpdateStatus = 42
+        case installHostUpdate = 43
+        case cancelHostUpdate = 44
     }
 
     public func encode() throws(ProtocolError) -> Data {

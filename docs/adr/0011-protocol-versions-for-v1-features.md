@@ -53,6 +53,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-10: B06/S1 raises `ControlMessage.currentProtocolVersion` from 10 to 11. `ControlMessage.hello` carries `HelloPayload`, and `ControlMessage.welcome` carries `WelcomePayload`. Both payloads append an 8-byte big-endian `ProtocolFeatureSet` bitmask (`UInt64`, bits 0 to 8 for `v1Baseline`, bits 9 to 63 preserved for future features). `SessionStateMachine` computes `negotiatedFeatures` once per Session through `ProtocolFeatureSet.negotiateFeatures` and rejects a second `hello` or `welcome` in the same Session. Version 10 peers fail at handshake readiness and `hello` or `welcome` with `unsupportedProtocolVersion(10)`.
 
+> Amended 2026-12-14: Issue `#187` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 9 (`hostRemoteUpdate`). `v1Baseline` includes bit 9, and older protocol 11 peers stay interoperable without it. `ControlMessage` allocates tags 41 to 44 (`checkHostUpdate`, `hostUpdateStatus`, `installHostUpdate`, `cancelHostUpdate`) inside `ControlMessage+HostUpdateCodec.swift`. Those messages bound version, build, progress, and release notes, and accept zero URLs from the Client. `RevokeSessionReason` adds raw value 6 (`hostUpdating`). The Host sends `.hostUpdating` only when `negotiatedFeatures` contains `.hostRemoteUpdate`, and falls back to `.hostStopped` otherwise. `SessionStateMachine` checks direction, post-`hello` or `welcome` negotiation, and negotiated `.hostRemoteUpdate` on tags 41 to 44.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

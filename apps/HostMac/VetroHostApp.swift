@@ -11,8 +11,35 @@ import VirtualDisplayRuntime
 
 @MainActor
 final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
-    weak var controller: HostSessionController?
+    var environment: [String: String] = ProcessInfo.processInfo.environment
+    weak var controller: HostSessionController? {
+        didSet {
+            triggerPendingUpdateRelaunchResumeIfReady()
+        }
+    }
+
+    private var didFinishLaunching = false
+    private var didTriggerUpdateRelaunchResume = false
     private var didCompleteShutdown = false
+
+    func applicationDidFinishLaunching(_: Notification) {
+        didFinishLaunching = true
+        triggerPendingUpdateRelaunchResumeIfReady()
+    }
+
+    private func triggerPendingUpdateRelaunchResumeIfReady() {
+        guard didFinishLaunching,
+              !didTriggerUpdateRelaunchResume,
+              !HostAppBootstrap.isRunningUnderTests(environment: environment),
+              let activeController = controller
+        else {
+            return
+        }
+        didTriggerUpdateRelaunchResume = true
+        Task { @MainActor in
+            _ = await activeController.resumeHostingAfterUpdateRelaunchIfNeeded()
+        }
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !didCompleteShutdown, let activeController = controller else {
@@ -42,7 +69,8 @@ enum HostAppBootstrap {
         environment: [String: String] = ProcessInfo.processInfo.environment,
         liveDefaults: UserDefaults,
         identityStore: @autoclosure () -> HostIdentityStore = HostIdentityStore(),
-        tailnetStateKeyStore: @autoclosure () -> HostTailnetStateKeyStore = HostTailnetStateKeyStore()
+        tailnetStateKeyStore: @autoclosure () -> HostTailnetStateKeyStore = HostTailnetStateKeyStore(),
+        remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil
     ) -> HostSessionController {
         if isRunningUnderTests(environment: environment) {
             return HostSessionController(
@@ -54,7 +82,8 @@ enum HostAppBootstrap {
                 tailnetSettings: .inMemory(),
                 productivityServices: HostProductivityServices(
                     gestureShortcutReader: MatchingSymbolicHotKeyReader()
-                )
+                ),
+                remoteUpdateDriver: remoteUpdateDriver
             )
         }
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
@@ -71,6 +100,8 @@ enum HostAppBootstrap {
             productivityServices: HostProductivityServices(
                 gestureShortcutReader: SystemSymbolicHotKeyReader()
             ),
+            remoteUpdateDriver: remoteUpdateDriver,
+            remoteUpdateRelaunchDefaults: liveDefaults,
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
     }
@@ -120,21 +151,38 @@ enum HostAppBootstrap {
     }
 
     @MainActor
-    static func makeInitialLifecycleStore(
+    static func makeInitialUpdateController(
         environment: [String: String] = ProcessInfo.processInfo.environment,
         infoDictionary: [String: Any]? = Bundle.main.infoDictionary,
         userDefaults: UserDefaults? = .standard
-    ) -> HostAppLifecycleStore {
+    ) -> SparkleHostUpdateController {
         let runningTests = isRunningUnderTests(environment: environment)
         let releaseVersion = HostReleaseVersion.from(infoDictionary: infoDictionary)
         let availability = HostUpdatePolicy.parseUpdateConfiguration(
             infoDictionary: infoDictionary,
             isRunningUnderTests: runningTests
         )
-        let updater = SparkleHostUpdateController(
+        return SparkleHostUpdateController(
+            currentVersion: releaseVersion,
             availability: availability,
             defaultIncludesBeta: releaseVersion.isPrerelease,
             userDefaults: runningTests ? nil : userDefaults
+        )
+    }
+
+    @MainActor
+    static func makeInitialLifecycleStore(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        infoDictionary: [String: Any]? = Bundle.main.infoDictionary,
+        userDefaults: UserDefaults? = .standard,
+        updateController: (any HostUpdateControlling)? = nil
+    ) -> HostAppLifecycleStore {
+        let runningTests = isRunningUnderTests(environment: environment)
+        let releaseVersion = HostReleaseVersion.from(infoDictionary: infoDictionary)
+        let updater: any HostUpdateControlling = updateController ?? makeInitialUpdateController(
+            environment: environment,
+            infoDictionary: infoDictionary,
+            userDefaults: userDefaults
         )
         let startupManager: any HostLaunchAtStartupManaging = runningTests
             ? InertLaunchAtStartupManager()
@@ -158,8 +206,12 @@ struct VetroHostApp: App {
     private let settingsLaunchPane: HostSettingsPane?
 
     init() {
-        let initialController = HostAppBootstrap.makeInitialController(liveDefaults: .standard)
-        let initialLifecycle = HostAppBootstrap.makeInitialLifecycleStore()
+        let initialUpdater = HostAppBootstrap.makeInitialUpdateController()
+        let initialController = HostAppBootstrap.makeInitialController(
+            liveDefaults: .standard,
+            remoteUpdateDriver: initialUpdater
+        )
+        let initialLifecycle = HostAppBootstrap.makeInitialLifecycleStore(updateController: initialUpdater)
         let launchPane = HostSettingsPane.firstLaunchPane(for: initialController)
         _controller = State(initialValue: initialController)
         _lifecycleStore = State(initialValue: initialLifecycle)

@@ -1,3 +1,4 @@
+import CoreProtocol
 import Foundation
 
 struct HostReleaseVersion: Equatable, Sendable {
@@ -10,6 +11,23 @@ struct HostReleaseVersion: Equatable, Sendable {
 
     var displayString: String {
         "v\(marketingVersion) (\(buildNumber))"
+    }
+
+    var protocolVersionInfo: HostUpdateVersionInfo {
+        if let parsed = try? HostUpdateVersionInfo(version: marketingVersion, build: buildNumber) {
+            return parsed
+        }
+        let safeVersion = String(marketingVersion.prefix(HostUpdateWireLimits.maxVersionBytes))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let safeBuild = String(buildNumber.prefix(HostUpdateWireLimits.maxBuildBytes))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if let fallback = try? HostUpdateVersionInfo(
+            version: safeVersion.isEmpty ? "0.1.0" : safeVersion,
+            build: safeBuild.isEmpty ? "1" : safeBuild
+        ) {
+            return fallback
+        }
+        return HostUpdateVersionInfo.fallbackDefault
     }
 
     static func from(infoDictionary: [String: Any]?) -> HostReleaseVersion {
@@ -107,5 +125,37 @@ enum HostUpdatePolicy {
         }
 
         return .ready(feedURL: feedURL, publicEDKeyBase64: rawKey)
+    }
+
+    static func unavailabilityReason(
+        for availability: HostUpdateAvailability,
+        entitlementMode: EntitlementMode = .buildDefault
+    ) -> HostUpdateFailureReason? {
+        if entitlementMode == .selfBuilt {
+            return .selfBuilt
+        }
+        switch availability {
+        case .ready:
+            return nil
+        case .disabledForTests:
+            return .unconfigured
+        case let .unconfigured(issue):
+            switch issue {
+            case .missingPublicKey:
+                return .selfBuilt
+            case .missingFeedURL, .insecureFeedURL, .invalidPublicKey:
+                return .unconfigured
+            }
+        }
+    }
+}
+
+private extension HostUpdateVersionInfo {
+    static var fallbackDefault: Self {
+        do {
+            return try Self(version: "0.1.0", build: "1")
+        } catch {
+            preconditionFailure("Static fallback HostUpdateVersionInfo must be valid: \(error)")
+        }
     }
 }

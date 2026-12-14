@@ -152,12 +152,14 @@ final class HostAuditLog: CareAuditLogging {
             sessionID: attempt.sessionID,
             requestID: attempt.requestID,
             previewID: attempt.previewID,
-            action: attempt.action,
+            auditAction: attempt.action,
             paths: attempt.paths,
             denials: worstDenials,
-            result: .refusedStalePreview,
+            outcome: .status(.refusedStalePreview),
             removedCount: UInt32.max,
-            freedBytes: UInt64.max
+            freedBytes: UInt64.max,
+            currentVersion: attempt.currentVersion,
+            targetVersion: attempt.targetVersion
         )
         return encodeAttemptLine(worstFinal)?.count
     }

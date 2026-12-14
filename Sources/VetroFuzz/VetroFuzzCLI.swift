@@ -107,6 +107,7 @@ struct VetroFuzzCLI {
         var powerResourcesRNG = SplitMix64(seed: config.seed ^ PowerResourcesFuzz.streamSalt)
         var careControlRNG = SplitMix64(seed: config.seed ^ CareControlFuzz.streamSalt)
         var featureNegotiationRNG = SplitMix64(seed: config.seed ^ FeatureNegotiationFuzz.streamSalt)
+        var hostRemoteUpdateRNG = SplitMix64(seed: config.seed ^ HostRemoteUpdateFuzz.streamSalt)
         var cloudflareSignInRNG = SplitMix64(seed: config.seed ^ CloudflareSignInFuzz.streamSalt)
 
         let hostStatic = NoisePrivateKey()
@@ -118,6 +119,7 @@ struct VetroFuzzCLI {
         let powerResourcesFuzz = try PowerResourcesFuzz()
         let careControlFuzz = try CareControlFuzz()
         let featureNegotiationFuzz = try FeatureNegotiationFuzz()
+        let hostRemoteUpdateFuzz = try HostRemoteUpdateFuzz()
         let cloudflareSignInFuzz = CloudflareSignInFuzz()
         var counts = FuzzSummaryCounts()
 
@@ -145,6 +147,10 @@ struct VetroFuzzCLI {
             counts.seededFeatureNegotiationDecodes += featureNegotiationFuzz.decodeMutatedSeeds(
                 rng: &featureNegotiationRNG
             )
+            hostRemoteUpdateFuzz.roundTripGenerated(rng: &hostRemoteUpdateRNG)
+            counts.seededHostRemoteUpdateDecodes += hostRemoteUpdateFuzz.decodeMutatedSeeds(
+                rng: &hostRemoteUpdateRNG
+            )
             counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedSignInURL(rng: &cloudflareSignInRNG)
             counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedOriginCert(rng: &cloudflareSignInRNG)
             counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedCredentials(rng: &cloudflareSignInRNG)
@@ -163,6 +169,7 @@ private struct FuzzSummaryCounts {
     var seededCareAppListDecodes = 0
     var seededCareControlDecodes = 0
     var seededFeatureNegotiationDecodes = 0
+    var seededHostRemoteUpdateDecodes = 0
     var approvalURLPasses = 0
     var cloudflareSignInPasses = 0
 
@@ -176,6 +183,7 @@ private struct FuzzSummaryCounts {
             + "seededCareAppListDecodes=\(seededCareAppListDecodes), "
             + "seededCareControlDecodes=\(seededCareControlDecodes), "
             + "seededFeatureNegotiationDecodes=\(seededFeatureNegotiationDecodes), "
+            + "seededHostRemoteUpdateDecodes=\(seededHostRemoteUpdateDecodes), "
             + "approvalURLPasses=\(approvalURLPasses), cloudflareSignInPasses=\(cloudflareSignInPasses)"
     }
 }

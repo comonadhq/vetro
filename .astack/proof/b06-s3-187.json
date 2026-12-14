@@ -1,0 +1,396 @@
+{
+  "version": 1,
+  "change": "b06-s3-187",
+  "base": "17d0fdfadebdbd12faab8d1dc01e7e3e6f9ceb15",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "HOST-UPDATE-WIRE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "HOST-UPDATE-WIRE-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/**",
+      "obligation": "HOST-UPDATE-WIRE-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "HOST-UPDATE-WIRE-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "HOST-UPDATE-WIRE-1"
+    },
+    {
+      "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
+      "obligation": "HOST-UPDATE-WIRE-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "HOST-UPDATE-DRIVER-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "HOST-UPDATE-DRIVER-1"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "HOST-UPDATE-CLIENT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "HOST-UPDATE-CLIENT-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "HOST-UPDATE-CLIENT-1"
+    },
+    {
+      "path": "docs/reference/b06-s3-host-remote-update-contract.md",
+      "obligation": "HOST-UPDATE-DRIVER-1"
+    },
+    {
+      "path": "formal/HostRemoteUpdate.tla",
+      "obligation": "HOST-UPDATE-DRIVER-1"
+    },
+    {
+      "path": "formal/HostRemoteUpdate.cfg",
+      "obligation": "HOST-UPDATE-DRIVER-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "HOST-UPDATE-DRIVER-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "symbol": "HostSessionController"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session",
+      "Entitlement Mode"
+    ],
+    "invariants": [
+      {
+        "name": "No remote Host update install runs without an active negotiated bit-9 Session, arbiter synchronization, non-view-only policy, live macOS Accessibility trust, ready updater configuration, and exact staged version and build match.",
+        "modelRef": "NoInstallWithoutAuthorizedSession"
+      },
+      {
+        "name": "Sparkle never begins background download or install-on-quit staging until preflight dual-signature verification passes, HostAuditLog records the relaunch, and HostSessionArbiter atomically commits the attempt.",
+        "modelRef": "NoSparkleStagingWithoutCommit"
+      },
+      {
+        "name": "No Host relaunch teardown executes without preflight verification, Sparkle downloaded-archive verification, staged app bundle verification, zero administrator prompt requirement, durable HostAuditLog entry, atomic commit, and clean Session closure.",
+        "modelRef": "NoRelaunchWithoutVerifiedArchive"
+      },
+      {
+        "name": "Administrator authorization denial, remote cancel, view-only revocation, signature rejection, or Sparkle preparation network failure returns the updater safely to idle on an active Host with commit cleared and zero relaunch.",
+        "modelRef": "AdminAuthOrCancelSafe"
+      },
+      {
+        "name": "New-Session acceptance pauses only while committed, hosting remains open through Sparkle preparation even if the Client disconnects, and failed handoff restores hosting cleanly.",
+        "modelRef": "HostingAndGateConsistentWithCommit"
+      },
+      {
+        "name": "Host emits RevokeSessionReason.hostUpdating only when both peers negotiate ProtocolFeatureSet bit 9.",
+        "modelRef": "BackwardsCompatibleRevokeReason"
+      },
+      {
+        "name": "Client post-update auto-reconnect cancels immediately when the user disconnects, backgrounds the app, or engages Privacy Lock.",
+        "modelRef": "ClientReconnectCancellable"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0006-host-sparkle-releases-and-homebrew-tap.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "HOST-UPDATE-WIRE-1",
+        "HOST-UPDATE-DRIVER-1",
+        "HOST-UPDATE-CLIENT-1",
+        "CATALOG-1",
+        "VO-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Preserves end-to-end encrypted protocol 11 backwards compatibility, zero-modal headless Sparkle signing verification, live macOS Accessibility authority gating, durable HostAuditLog recording, and Guideline 3.1.1 safe 9-language Client localization."
+    },
+    "objects": [
+      {
+        "name": "SparkleHostUpdateController",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdateController.swift",
+          "symbol": "SparkleHostUpdateController"
+        }
+      },
+      {
+        "name": "SystemHostUpdateSignatureVerifier",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdateSignatureVerifier.swift",
+          "symbol": "SystemHostUpdateSignatureVerifier"
+        }
+      },
+      {
+        "name": "HostUpdateRelaunchResumeStore",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdateRelaunchResumeStore.swift",
+          "symbol": "HostUpdateRelaunchResumeStore"
+        }
+      },
+      {
+        "name": "HostUpdateFailureReason",
+        "link": {
+          "path": "Sources/CoreProtocol/HostRemoteUpdateTypes.swift",
+          "symbol": "HostUpdateFailureReason"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "startRemoteInstall",
+        "from": "SparkleHostUpdateController",
+        "to": "HostUpdateFailureReason",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdateController.swift",
+          "symbol": "startRemoteInstall"
+        },
+        "effects": [
+          "fs-read"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Equivalent Host update requests under identical Session authority, staged Sparkle candidate, and Accessibility trust produce identical wire statuses, HostAuditLog records, and relaunch authorization outcomes.",
+    "laws": [],
+    "typedWitness": "apps/HostMacTests/HostRemoteUpdateTests.swift"
+  },
+  "abstraction": {
+    "hides": "Sparkle 2 SPUUserDriver callback lifecycle, admin-auth bundle writability preflight, ordered control frame serialization, and post-relaunch Client failover scheduling.",
+    "callersKnow": [
+      "CoreProtocol negotiates bit 9 on protocol 11 and validates tags 41 to 44 direction and bounds without Sparkle or UI imports.",
+      "HostSessionController authorizes remote update checks, exact-version installs, cancels, and relaunches atomically with HostSessionArbiter and live Accessibility trust while logging to HostAuditLog.",
+      "WorkspaceStore gates Mac App Update UI on negotiated bit 9, disables installs in view-only or read-only modes, and auto-reconnects after Host relaunch unless cancelled, backgrounded, or locked."
+    ],
+    "deletionTest": "Removing DualModeSparkleUserDriver or the Host authority gate would either pop blocking macOS Sparkle windows on a remote desktop, allow view-only or revoked sessions to restart the Host, or break protocol 11 interoperability.",
+    "alternatives": [
+      {
+        "name": "Invoke SPUStandardUserDriver directly from mobile control messages",
+        "rejectedBecause": "SPUStandardUserDriver presents modal macOS alert windows and admin prompts on the remote Mac desktop that mobile users cannot reliably dismiss or read cleanly."
+      },
+      {
+        "name": "Accept appcast or archive URLs from Client control messages",
+        "rejectedBecause": "Client-supplied URLs violate trust boundaries; Host must read only its signed bundle SUFeedURL and SUPublicEDKey through Sparkle."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+HostUpdate.swift",
+          "symbol": "handleHostUpdateControlMessage"
+        },
+        "modelAction": "ApproveInstall"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Updates/HostUpdateLoopbackArchiveServer.swift",
+          "symbol": "handleDownloadedUpdate"
+        },
+        "modelAction": "VerifySparkleDownloadedArchive"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Updates/HostUpdateLoopbackArchiveServer.swift",
+          "symbol": "verifyDualSignature"
+        },
+        "modelAction": "VerifyStagedAppBundle"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+HostUpdate.swift",
+          "symbol": "handleRemoteUpdateBeforeRelaunch"
+        },
+        "modelAction": "CommitAndStartSparkle"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Updates/HostUpdateController+Remote.swift",
+          "symbol": "handleSilentInstallReadyForQuit"
+        },
+        "modelAction": "StartRelaunchTeardown"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Session.swift",
+          "symbol": "clearActiveSessionState"
+        },
+        "modelAction": "CloseSessionDuringCommittedPrep"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+HostUpdateAudit.swift",
+          "symbol": "handleRemoteUpdateCommittedPreparationFailed"
+        },
+        "modelAction": "RecoverDisconnectedPrepFailure"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+HostUpdateAudit.swift",
+          "symbol": "handleRemoteUpdateRelaunchHandoffFailed"
+        },
+        "modelAction": "RecoverFailedRelaunchHandoff"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+HostUpdate.swift",
+          "symbol": "beginPostHostUpdateReconnect"
+        },
+        "modelAction": "CompletePostUpdateReconnect"
+      }
+    ],
+    "omitted": [
+      "Ed25519 cryptographic signature math inside Sparkle 2, network byte framing, and iOS SwiftUI layout rendering are tested directly by VetroFuzz, HostRemoteUpdateTests, ClientHostUpdateTests, and VoiceOverUITests rather than inside the finite TLA+ model."
+    ]
+  },
+  "model": {
+    "module": "formal/HostRemoteUpdate.tla",
+    "config": "formal/HostRemoteUpdate.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Finite two-version candidate set (v101, v102), single active Session with bit-9 and updater-readiness booleans, and bounded Client post-update reconnect cancellation states."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoInstallWithoutAuthorizedSession",
+      "NoSparkleStagingWithoutCommit",
+      "NoRelaunchWithoutVerifiedArchive",
+      "AdminAuthOrCancelSafe",
+      "HostingAndGateConsistentWithCommit",
+      "BackwardsCompatibleRevokeReason",
+      "ClientReconnectCancellable"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "ApproveInstall",
+      "original": "    /\\ AuthorizedSession",
+      "replacement": "    /\\ sessionActive",
+      "defect": "Allow remote Host install without negotiated bit 9, non-view-only policy, and live Accessibility trust.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoInstallWithoutAuthorizedSession"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "CommitAndStartSparkle",
+      "original": "    /\\ relaunchCommitted' = TRUE",
+      "replacement": "    /\\ relaunchCommitted' = FALSE",
+      "defect": "Start Sparkle background staging without committing the authorized update attempt first.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSparkleStagingWithoutCommit"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "StartRelaunchTeardown",
+      "original": "    /\\ sparkleArchiveVerified",
+      "replacement": "    /\\ TRUE",
+      "defect": "Allow Host relaunch teardown without verifying the archive that Sparkle downloaded.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoRelaunchWithoutVerifiedArchive"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "StartRelaunchTeardown",
+      "original": "    /\\ stagedAppVerified",
+      "replacement": "    /\\ TRUE",
+      "defect": "Allow Host relaunch teardown without verifying the staged application bundle that Sparkle extracted.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoRelaunchWithoutVerifiedArchive"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "RecoverDisconnectedPrepFailure",
+      "original": "    /\\ rejectingNewSessions' = FALSE",
+      "replacement": "    /\\ rejectingNewSessions' = TRUE",
+      "defect": "Keep rejecting new Sessions when committed Sparkle preparation fails after the Client disconnects.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AdminAuthOrCancelSafe"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "RecoverFailedRelaunchHandoff",
+      "original": "    /\\ hostingActive' = TRUE",
+      "replacement": "    /\\ hostingActive' = FALSE",
+      "defect": "Leave hosting disabled after recovering from a failed Sparkle relaunch handoff.",
+      "expect": {
+        "kind": "invariant",
+        "name": "HostingAndGateConsistentWithCommit"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "EmitLegacyHostStopped",
+      "original": "    /\\ emittedRevokeReason' = \"hostStopped\"",
+      "replacement": "    /\\ emittedRevokeReason' = \"hostUpdating\"",
+      "defect": "Emit hostUpdating revoke reason to an older protocol 11 peer without bit 9.",
+      "expect": {
+        "kind": "invariant",
+        "name": "BackwardsCompatibleRevokeReason"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "FailAdminAuth",
+      "original": "    /\\ updatePhase' = \"idle\"",
+      "replacement": "    /\\ updatePhase' = \"available\"",
+      "defect": "Leave remote update session non-idle after macOS administrator authorization denial.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AdminAuthOrCancelSafe"
+      }
+    },
+    {
+      "file": "formal/HostRemoteUpdate.tla",
+      "action": "ClientBackgroundOrLock",
+      "original": "    /\\ clientReconnectActive' = FALSE",
+      "replacement": "    /\\ clientReconnectActive' = TRUE",
+      "defect": "Keep Client post-update auto-reconnect running after backgrounding or Privacy Lock.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ClientReconnectCancellable"
+      }
+    }
+  ],
+  "limits": [
+    "The finite TLA+ model abstracts Sparkle Ed25519 and Developer ID checks into preflightArchiveVerified, sparkleArchiveVerified, and stagedAppVerified and checks state-machine safety and disconnected recovery across all reachable transitions; live wire encoding, HostAuditLog persistence, headless SPUUserDriver callbacks, and 9-language Client UI are verified by SwiftPM, VetroFuzz, VetroHost, VetroClient, and release archive gates."
+  ]
+}

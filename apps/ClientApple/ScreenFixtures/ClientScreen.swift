@@ -19,6 +19,7 @@
         case gestureList = "gesture-list"
         case toolbarEditor = "toolbar-editor"
         case macResources = "mac-resources"
+        case macUpdate = "mac-update"
         case cleanupPreview = "cleanup-preview"
         case appPreview = "app-preview"
         case deviceGroups = "device-groups"
@@ -116,6 +117,7 @@
             case .gestureList: SheetFixture.gestureList
             case .toolbarEditor: SheetFixture.toolbarEditor
             case .macResources: ResourcesFixture.macResources
+            case .macUpdate: HostUpdateFixture.macUpdate
             case .cleanupPreview: CareFixture.cleanupPreview
             case .appPreview: CareFixture.appPreview
             case .deviceGroups: SheetFixture.deviceGroups

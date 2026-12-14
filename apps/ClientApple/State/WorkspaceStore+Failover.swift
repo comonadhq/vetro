@@ -32,9 +32,7 @@ extension WorkspaceStore {
         let stream = monitor.updates()
         networkPathTask = Task { @MainActor [weak self] in
             for await snapshot in stream {
-                guard !Task.isCancelled, let self else {
-                    return
-                }
+                guard !Task.isCancelled, let self else { return }
                 await self.handleNetworkPathChange(snapshot)
             }
         }
@@ -50,6 +48,7 @@ extension WorkspaceStore {
         failoverTask?.cancel()
         failoverTask = nil
         failoverTargetHost = nil
+        pendingHostUpdateReconnect = nil
         pendingFailoverVirtualDisplayRequest = nil
         failoverStatus = .idle
         if case .reconnecting = connectionState {
@@ -95,7 +94,7 @@ extension WorkspaceStore {
         launchFailoverTask(for: target, reason: "Network path changed")
     }
 
-    func beginAutomaticFailover(for record: PairedHostRecord, reason: LocalizedStringResource) {
+    func beginAutomaticFailover(for record: PairedHostRecord, reason: LocalizedStringResource?) {
         guard !faceIDLockController.shouldBlockVideoFrames,
               pairedHosts.contains(where: { $0.publicKeyHex == record.publicKeyHex })
         else {
@@ -115,9 +114,7 @@ extension WorkspaceStore {
     }
 
     func handleRemoteEntitlementDowngradeDuringFailover() {
-        guard let target = failoverTargetHost, failoverTask != nil else {
-            return
-        }
+        guard let target = failoverTargetHost, failoverTask != nil else { return }
         if case let .reconnecting(_, activeRoute, _, _) = failoverStatus,
            let route = activeRoute,
            case let .needsPersonal(denial) = access(to: target, over: route) {
@@ -126,9 +123,7 @@ extension WorkspaceStore {
     }
 
     func failOverFromTailnetNodeLoss() async {
-        guard connectionState.isConnected, case .tailnet = activeTransportRoute else {
-            return
-        }
+        guard connectionState.isConnected, case .tailnet = activeTransportRoute else { return }
         await failOverFromActiveSession(
             dropReason: "The tailnet connection of this device ended",
             failoverReason: "The tailnet connection of this device ended"
@@ -171,13 +166,18 @@ extension WorkspaceStore {
         beginAutomaticFailover(for: record, reason: failoverReason)
     }
 
-    private func launchFailoverTask(for record: PairedHostRecord, reason: LocalizedStringResource) {
+    private func launchFailoverTask(for record: PairedHostRecord, reason: LocalizedStringResource?) {
         failoverGeneration &+= 1
         let generation = failoverGeneration
         failoverTask?.cancel()
         failoverTargetHost = record
-        let maxCycles = failoverConfig.maxCycles
-        failoverStatus = .reconnecting(hostName: record.hostName, activeRoute: nil, cycle: 1, maxCycles: maxCycles)
+        let maxCycles = activeFailoverMaxCycles
+        failoverStatus = failoverStatusForCycle(
+            hostName: record.hostName,
+            activeRoute: nil,
+            cycle: 1,
+            maxCycles: maxCycles
+        )
         connectionState = .reconnecting(hostName: record.hostName)
         lastErrorMessage = reason
 
@@ -191,7 +191,7 @@ extension WorkspaceStore {
             routes: plannerSeedRoutes(for: record),
             baseBackoffMs: UInt64(max(0, failoverConfig.baseBackoffSeconds * 1000)),
             maxBackoffMs: UInt64(max(0, failoverConfig.maxBackoffSeconds * 1000)),
-            maxCycles: failoverConfig.maxCycles
+            maxCycles: activeFailoverMaxCycles
         )
     }
 
@@ -272,17 +272,13 @@ extension WorkspaceStore {
         hostPublicKeyHex: String
     ) async -> Bool {
         if backoffMs > 0 {
-            failoverStatus = .reconnecting(
+            failoverStatus = failoverStatusForCycle(
                 hostName: hostName,
                 activeRoute: nil,
                 cycle: cycleNumber,
-                maxCycles: failoverConfig.maxCycles
+                maxCycles: activeFailoverMaxCycles
             )
-            do {
-                try await failoverConfig.sleeper(.milliseconds(Int64(backoffMs)))
-            } catch {
-                return false
-            }
+            do { try await failoverConfig.sleeper(.milliseconds(Int64(backoffMs))) } catch { return false }
         }
         return isFailoverGenerationValid(generation, hostPublicKeyHex: hostPublicKeyHex)
     }
@@ -308,14 +304,12 @@ extension WorkspaceStore {
             hostAllowance: liveHostAllowance(forHostPublicKeyHex: record.publicKeyHex),
             onAttemptingRoute: { [weak self] route in
                 await MainActor.run {
-                    guard let self, self.failoverGeneration == generation else {
-                        return
-                    }
-                    self.failoverStatus = .reconnecting(
+                    guard let self, self.failoverGeneration == generation else { return }
+                    self.failoverStatus = self.failoverStatusForCycle(
                         hostName: record.hostName,
                         activeRoute: route,
                         cycle: cycleNumber,
-                        maxCycles: self.failoverConfig.maxCycles
+                        maxCycles: self.activeFailoverMaxCycles
                     )
                 }
             }
@@ -362,7 +356,7 @@ extension WorkspaceStore {
         case .cancelled:
             return false
         case let .failed(detail, _):
-            if let detail {
+            if pendingHostUpdateReconnect == nil, let detail {
                 lastErrorMessage = "Reconnect failed: \(detail)"
             }
             return true
@@ -449,6 +443,7 @@ extension WorkspaceStore {
             hostInputEnabled: session.welcome.inputEnabled
         )
         lastErrorMessage = nil
+        armPostHostUpdateVerification(resolvedHostName: resolvedHostName, token: token)
         receiveLoopTask = Task { @MainActor [weak self] in
             await self?.runReceiveLoop(
                 transport: session.transport,
@@ -471,7 +466,8 @@ extension WorkspaceStore {
         if let routeDenial {
             upgradePromptReason = upgradeReason(for: routeDenial)
         }
-        let detail = routeDenial.map { ClientPairingError.routeNeedsPersonal($0).userMessage } ?? fallbackDetail
+        let effectiveFallback = consumePostHostUpdateExhaustionDetail(defaultDetail: fallbackDetail)
+        let detail = routeDenial.map { ClientPairingError.routeNeedsPersonal($0).userMessage } ?? effectiveFallback
         failoverTask = nil
         failoverStatus = .exhausted(hostName: record.hostName, detail: detail)
         connectionState = .failed(detail)
@@ -484,6 +480,7 @@ extension WorkspaceStore {
         if !keepTarget {
             failoverTargetHost = nil
         }
+        pendingHostUpdateReconnect = nil
         failoverStatus = .idle
         connectionState = .failed(detail)
         lastErrorMessage = detail
