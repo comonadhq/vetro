@@ -1,14 +1,17 @@
 import CoreProtocol
 import UIKit
 
+struct ActivePinchState: Equatable, Sendable {
+    let startScale: CGFloat
+    let startViewportOffset: CGPoint
+    let anchorHostPoint: CGPoint
+    var lastValidLocation: CGPoint
+    var hasMultiTouchContacts: Bool
+}
+
 enum PinchZoomPhase: Equatable, Sendable {
     case idle
-    case active(
-        startScale: CGFloat,
-        anchorHostPoint: CGPoint,
-        lastValidLocation: CGPoint,
-        hasMultiTouchContacts: Bool
-    )
+    case active(ActivePinchState)
 }
 
 @MainActor

@@ -106,6 +106,19 @@ struct PredictedCursorState: Equatable, Sendable {
         )
     }
 
+    mutating func restoreZoomViewport(scale: CGFloat, viewportOffset offset: CGPoint) {
+        zoomScale = Self.clampedZoomScale(scale)
+        guard zoomScale > Self.minZoomScale else {
+            viewportOffset = .zero
+            return
+        }
+        let maxOffset = 1.0 - (1.0 / zoomScale)
+        viewportOffset = CGPoint(
+            x: Self.clamp(offset.x, min: 0, max: maxOffset),
+            y: Self.clamp(offset.y, min: 0, max: maxOffset)
+        )
+    }
+
     mutating func resetCueAndDrag() {
         isHoldCueActive = false
         isDragging = false

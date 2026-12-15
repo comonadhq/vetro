@@ -186,4 +186,39 @@ extension FullScreenTrackpadModeTests {
             #expect(upIndex < swipeIndex)
         }
     }
+
+    @Test("Zoomed picture pinch pan restores scale and viewport offset on swipe promotion")
+    func zoomedPicturePinchPanRestoresScaleAndViewportOffsetOnSwipePromotion() async throws {
+        let (store, transport) = try await makeConnectedStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        store.setZoomScale(2.0, centeredAt: CGPoint(x: 0.4, y: 0.4))
+        let initialScale = store.cursorState.zoomScale
+        let initialOffset = store.cursorState.viewportOffset
+
+        let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: false)
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let f1 = SyntheticDirectTouch(location: CGPoint(x: 110, y: 120))
+        let f2 = SyntheticDirectTouch(location: CGPoint(x: 170, y: 120))
+        view.touchesBegan([f1, f2], with: nil)
+        view.handlePinch(state: .began, scale: 1.0, location: CGPoint(x: 140, y: 120), touchCount: 2)
+        view.handlePinch(state: .changed, scale: 1.0, location: CGPoint(x: 60, y: 60), touchCount: 2)
+        #expect(store.cursorState.viewportOffset != initialOffset)
+
+        let f3 = SyntheticDirectTouch(location: CGPoint(x: 230, y: 120))
+        view.touchesBegan([f3], with: nil)
+        #expect(view.pinchPhase == .idle)
+        #expect(abs(store.cursorState.zoomScale - initialScale) < 0.0001)
+        #expect(abs(store.cursorState.viewportOffset.x - initialOffset.x) < 0.0001)
+        #expect(abs(store.cursorState.viewportOffset.y - initialOffset.y) < 0.0001)
+
+        f1.location = CGPoint(x: 110, y: 52)
+        f2.location = CGPoint(x: 170, y: 52)
+        f3.location = CGPoint(x: 230, y: 52)
+        view.touchesMoved([f1, f2, f3], with: nil)
+        view.touchesEnded([f1, f2, f3], with: nil)
+        await store.sendQueueTail?.value
+
+        #expect(await transport.sentInputEvents.contains(.systemAction(.missionControl)))
+    }
 }

@@ -29,37 +29,34 @@ extension IndirectPointerCaptureUIView {
                 return
             }
             guard canZoom,
-                  case let .active(startScale, anchorHostPoint, lastValidLocation, hadMultiTouch) = pinchPhase
+                  case var .active(active) = pinchPhase
             else {
                 pinchPhase = .idle
                 clearPinchPromotionState()
                 return
             }
-            let hasMultiTouch = hadMultiTouch || touchCount >= 2
+            let hasMultiTouch = active.hasMultiTouchContacts || touchCount >= 2
             let effectiveLocation = (touchCount >= 2 || (!hasMultiTouch && touchCount == 0))
                 ? location
-                : lastValidLocation
-            pinchPhase = .active(
-                startScale: startScale,
-                anchorHostPoint: anchorHostPoint,
-                lastValidLocation: effectiveLocation,
-                hasMultiTouchContacts: hasMultiTouch
-            )
+                : active.lastValidLocation
+            active.lastValidLocation = effectiveLocation
+            active.hasMultiTouchContacts = hasMultiTouch
+            pinchPhase = .active(active)
             applyPinchZoom(
-                startScale: startScale,
+                startScale: active.startScale,
                 gestureScale: scale,
-                anchorHostPoint: anchorHostPoint,
+                anchorHostPoint: active.anchorHostPoint,
                 location: effectiveLocation,
                 settle: false
             )
         case .ended:
             if canZoom,
-               case let .active(startScale, anchorHostPoint, lastValidLocation, _) = pinchPhase {
+               case let .active(active) = pinchPhase {
                 applyPinchZoom(
-                    startScale: startScale,
+                    startScale: active.startScale,
                     gestureScale: scale,
-                    anchorHostPoint: anchorHostPoint,
-                    location: touchCount >= 2 ? location : lastValidLocation,
+                    anchorHostPoint: active.anchorHostPoint,
+                    location: touchCount >= 2 ? location : active.lastValidLocation,
                     settle: true
                 )
             }
@@ -113,10 +110,13 @@ extension IndirectPointerCaptureUIView {
             videoSize: store.videoRenderer.videoSize
         )
         pinchPhase = .active(
-            startScale: store.cursorState.zoomScale,
-            anchorHostPoint: anchorHostPoint,
-            lastValidLocation: location,
-            hasMultiTouchContacts: touchCount >= 2
+            ActivePinchState(
+                startScale: store.cursorState.zoomScale,
+                startViewportOffset: store.cursorState.viewportOffset,
+                anchorHostPoint: anchorHostPoint,
+                lastValidLocation: location,
+                hasMultiTouchContacts: touchCount >= 2
+            )
         )
     }
 
@@ -176,13 +176,10 @@ extension IndirectPointerCaptureUIView {
     }
 
     func cancelLocalPinchForSwipePromotion(preserveForPromotion: Bool) {
-        if case let .active(startScale, anchorHostPoint, lastValidLocation, _) = pinchPhase,
-           abs(store.cursorState.zoomScale - startScale) > 0.0001 {
-            store.setZoomScale(
-                startScale,
-                anchoringHostPoint: anchorHostPoint,
-                at: lastValidLocation,
-                in: bounds.size
+        if case let .active(active) = pinchPhase {
+            store.cursorState.restoreZoomViewport(
+                scale: active.startScale,
+                viewportOffset: active.startViewportOffset
             )
         }
         pinchPhase = .idle
