@@ -13,6 +13,8 @@ final class TrackpadControlUIView: UIView {
 
     var touchIdentifiers: [ObjectIdentifier: Int] = [:]
     var suppressedFingerTouches: Set<ObjectIdentifier> = []
+    var pinchSuppressedLocations: [ObjectIdentifier: CGPoint] = [:]
+    var pendingPinchSwipePromotion = false
     var activeFingerTouchSurfaceRevision: UInt64?
     var activeContentPinchSurfaceRevision: UInt64?
     var isDragPriorityTouchSequence = false
@@ -63,8 +65,13 @@ final class TrackpadControlUIView: UIView {
         guard !fingerTouches.isEmpty else {
             return
         }
-        guard store.isWorkspaceFocused, !contentPinchTracker.isActive else {
+        guard store.isWorkspaceFocused else {
             suppressFingerTouches(fingerTouches)
+            return
+        }
+        let timestamp = event?.timestamp ?? CACurrentMediaTime()
+        if contentPinchTracker.isActive || pendingPinchSwipePromotion {
+            handleFingerTouchesBeganDuringPinch(fingerTouches, timestamp: timestamp)
             return
         }
         let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
@@ -85,7 +92,6 @@ final class TrackpadControlUIView: UIView {
             return
         }
         dotRenderer.touchesBegan(samples.map { (.finger($0.id), $0.location) })
-        let timestamp = event?.timestamp ?? CACurrentMediaTime()
         let output = store.trackpadEngine.touchesBegan(
             samples,
             at: timestamp,
@@ -112,6 +118,7 @@ final class TrackpadControlUIView: UIView {
         guard store.isWorkspaceFocused else {
             return
         }
+        updatePinchSuppressedLocations(for: fingerTouches)
         let activeFingers = fingerTouches.filter { !suppressedFingerTouches.contains(ObjectIdentifier($0)) }
         guard !activeFingers.isEmpty else {
             return
@@ -163,6 +170,7 @@ final class TrackpadControlUIView: UIView {
             store.enqueueIndirectPointerEnded(location: location, in: size, remainingButtons: remaining)
         }
         let sequenceRevision = activeFingerTouchSurfaceRevision
+        removePinchSuppressedLocations(for: fingerTouches)
         let unsuppressedFingers = extractUnsuppressedFingers(from: fingerTouches)
         let samples = makeSamples(from: unsuppressedFingers)
         let dotIDs = dotTouchIDs(for: fingerTouches)
@@ -199,6 +207,7 @@ final class TrackpadControlUIView: UIView {
         let sequenceRevision = activeFingerTouchSurfaceRevision
         let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
         let surfaceMatches = sequenceRevision != nil && sequenceRevision == currentOutcomeRevision
+        removePinchSuppressedLocations(for: fingerTouches)
         for touch in fingerTouches {
             suppressedFingerTouches.remove(ObjectIdentifier(touch))
         }

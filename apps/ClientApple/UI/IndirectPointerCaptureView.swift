@@ -24,9 +24,12 @@ final class IndirectPointerCaptureUIView: UIView {
         }
     }
 
-    private(set) var pinchPhase: PinchZoomPhase = .idle
+    var pinchPhase: PinchZoomPhase = .idle
     var directTouchIdentifiers: [ObjectIdentifier: Int] = [:]
     var suppressedDirectTouches: Set<ObjectIdentifier> = []
+    var pinchSuppressedLocations: [ObjectIdentifier: CGPoint] = [:]
+    var pendingPinchSwipePromotion = false
+    var activePinchSurfaceRevision: UInt64?
     var nextDirectTouchID = 1
     var activeDirectTouchSurfaceRevision: UInt64?
     var activeDragSurfaceRevision: UInt64?
@@ -169,131 +172,6 @@ final class IndirectPointerCaptureUIView: UIView {
         addGestureRecognizer(pinchGestureRecognizer)
     }
 
-    @objc private func handleScreenPinch(_ recognizer: UIPinchGestureRecognizer) {
-        handlePinch(
-            state: recognizer.state,
-            scale: recognizer.scale,
-            location: recognizer.location(in: self),
-            touchCount: recognizer.numberOfTouches
-        )
-    }
-
-    func handlePinch(
-        state: UIGestureRecognizer.State,
-        scale: CGFloat,
-        location: CGPoint,
-        touchCount: Int
-    ) {
-        let canZoom = store.isSceneActive
-            && !store.isModalPresented
-            && !store.faceIDLockController.shouldBlockVideoFrames
-        switch state {
-        case .began:
-            beginPinch(at: location, touchCount: touchCount, canZoom: canZoom)
-        case .changed:
-            guard canZoom,
-                  touchCount <= 2,
-                  directTouchIdentifiers.count < 3,
-                  case let .active(startScale, anchorHostPoint, lastValidLocation, hadMultiTouch) = pinchPhase
-            else {
-                pinchPhase = .idle
-                return
-            }
-            let hasMultiTouch = hadMultiTouch || touchCount >= 2
-            let effectiveLocation = (touchCount >= 2 || (!hasMultiTouch && touchCount == 0))
-                ? location
-                : lastValidLocation
-            pinchPhase = .active(
-                startScale: startScale,
-                anchorHostPoint: anchorHostPoint,
-                lastValidLocation: effectiveLocation,
-                hasMultiTouchContacts: hasMultiTouch
-            )
-            applyPinchZoom(
-                startScale: startScale,
-                gestureScale: scale,
-                anchorHostPoint: anchorHostPoint,
-                location: effectiveLocation,
-                settle: false
-            )
-        case .ended:
-            if canZoom,
-               case let .active(startScale, anchorHostPoint, lastValidLocation, _) = pinchPhase {
-                applyPinchZoom(
-                    startScale: startScale,
-                    gestureScale: scale,
-                    anchorHostPoint: anchorHostPoint,
-                    location: touchCount >= 2 ? location : lastValidLocation,
-                    settle: true
-                )
-            }
-            pinchPhase = .idle
-        case .cancelled, .failed, .possible:
-            pinchPhase = .idle
-        @unknown default:
-            pinchPhase = .idle
-        }
-    }
-
-    private func shouldBlockPinch(touchCount: Int) -> Bool {
-        if touchCount > 2 || directTouchIdentifiers.count >= 3 {
-            return true
-        }
-        if isRelativeTrackpadModeActive {
-            return hasRelativeDragPinchPriority || store.trackpadEngine.blocksPinch
-        }
-        return store.pictureTouchEngine.blocksPinch
-    }
-
-    private func beginPinch(at location: CGPoint, touchCount: Int, canZoom: Bool) {
-        if isRelativeTrackpadModeActive, hasRelativeDragPinchPriority {
-            isDragPriorityTouchSequence = true
-            pinchPhase = .idle
-            return
-        }
-        guard canZoom,
-              !shouldBlockPinch(touchCount: touchCount),
-              bounds.width > 0,
-              bounds.height > 0
-        else {
-            pinchPhase = .idle
-            return
-        }
-        if isRelativeTrackpadModeActive {
-            suppressAndCancelRelativeTrackpadTouches(emitScrollCancel: true)
-        } else {
-            suppressAndCancelDirectPictureTouches()
-        }
-        let anchorHostPoint = store.cursorState.normalizedPoint(
-            for: location,
-            in: bounds.size,
-            videoSize: store.videoRenderer.videoSize
-        )
-        pinchPhase = .active(
-            startScale: store.cursorState.zoomScale,
-            anchorHostPoint: anchorHostPoint,
-            lastValidLocation: location,
-            hasMultiTouchContacts: touchCount >= 2
-        )
-    }
-
-    private func applyPinchZoom(
-        startScale: CGFloat,
-        gestureScale: CGFloat,
-        anchorHostPoint: CGPoint,
-        location: CGPoint,
-        settle: Bool
-    ) {
-        let rawScale = ClientZoomPolicy.pinchZoomScale(startScale: startScale, gestureScale: gestureScale)
-        let targetScale = settle ? ClientZoomPolicy.settledPinchZoomScale(rawScale) : rawScale
-        store.setZoomScale(
-            targetScale,
-            anchoringHostPoint: anchorHostPoint,
-            at: location,
-            in: bounds.size
-        )
-    }
-
     @objc private func handleIndirectHover(_ recognizer: UIHoverGestureRecognizer) {
         guard recognizer.state == .began || recognizer.state == .changed, store.isWorkspaceFocused else {
             return
@@ -339,6 +217,10 @@ private extension IndirectPointerCaptureUIView {
             return
         }
         store.cancelScrollMomentum(emitEndedIfDispatched: true)
+        if pinchPhase != .idle || pendingPinchSwipePromotion {
+            handleDirectTouchesBeganDuringPinch(directTouches, timestamp: timestamp, isRelativeTrackpad: false)
+            return
+        }
         let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
         if directTouchIdentifiers.isEmpty {
             guard pinchPhase == .idle,
@@ -377,6 +259,7 @@ private extension IndirectPointerCaptureUIView {
     }
 
     func handleDirectTouchesMoved(_ directTouches: [UITouch], timestamp: TimeInterval) {
+        updatePinchSuppressedDirectLocations(for: directTouches)
         let activeDirect = directTouches.filter { !suppressedDirectTouches.contains(ObjectIdentifier($0)) }
         guard !activeDirect.isEmpty else {
             return
@@ -413,6 +296,7 @@ private extension IndirectPointerCaptureUIView {
             return
         }
         let sequenceRevision = activeDirectTouchSurfaceRevision
+        removePinchSuppressedDirectLocations(for: directTouches)
         let unsuppressed = extractUnsuppressedDirectTouches(from: directTouches)
         let samples = makeDirectSamples(from: unsuppressed)
         removeDirectIdentifiers(for: directTouches)
@@ -450,6 +334,7 @@ private extension IndirectPointerCaptureUIView {
         let sequenceRevision = activeDirectTouchSurfaceRevision
         let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
         let surfaceMatches = sequenceRevision != nil && sequenceRevision == currentOutcomeRevision
+        removePinchSuppressedDirectLocations(for: directTouches)
         for touch in directTouches {
             suppressedDirectTouches.remove(ObjectIdentifier(touch))
         }

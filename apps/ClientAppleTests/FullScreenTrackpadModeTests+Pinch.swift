@@ -59,4 +59,51 @@ extension FullScreenTrackpadModeTests {
         #expect(sent.filter { $0 == .systemAction(.missionControl) }.count == 2)
         #expect(sent.filter { $0 == .systemAction(.spaceRight) }.count == 2)
     }
+
+    @Test("Picture and full-screen pinch cancel and promote to swipe on third finger")
+    func pictureAndFullScreenPinchPromoteToSwipeWhenThirdFingerLands() async throws {
+        let (store, transport) = try await makeConnectedStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        for relativeMode in [false, true] {
+            store.setZoomScale(1.0)
+            store.setFullScreenTrackpadMode(relativeMode)
+            let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: relativeMode)
+            view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+
+            let f1 = SyntheticDirectTouch(location: CGPoint(x: 80, y: 140))
+            let f2 = SyntheticDirectTouch(location: CGPoint(x: 130, y: 140))
+            view.touchesBegan([f1, f2], with: nil)
+            view.handlePinch(state: .began, scale: 1.0, location: CGPoint(x: 105, y: 140), touchCount: 2)
+            view.handlePinch(state: .changed, scale: 1.15, location: CGPoint(x: 105, y: 140), touchCount: 2)
+            let f3 = SyntheticDirectTouch(location: CGPoint(x: 180, y: 140))
+            view.touchesBegan([f3], with: nil)
+            #expect(view.pinchPhase == .idle)
+            #expect(abs(store.cursorState.zoomScale - 1.0) < 0.001)
+            f1.location = CGPoint(x: 80, y: 72)
+            f2.location = CGPoint(x: 130, y: 72)
+            f3.location = CGPoint(x: 180, y: 72)
+            view.touchesMoved([f1, f2, f3], with: nil)
+            view.touchesEnded([f1, f2, f3], with: nil)
+
+            let g1 = SyntheticDirectTouch(location: CGPoint(x: 80, y: 50))
+            let g2 = SyntheticDirectTouch(location: CGPoint(x: 130, y: 50))
+            view.touchesBegan([g1, g2], with: nil)
+            view.handlePinch(state: .began, scale: 1.0, location: CGPoint(x: 105, y: 50), touchCount: 2)
+            view.handlePinch(state: .changed, scale: 1.2, location: CGPoint(x: 105, y: 50), touchCount: 3)
+            let g3 = SyntheticDirectTouch(location: CGPoint(x: 180, y: 50))
+            view.touchesBegan([g3], with: nil)
+            #expect(view.pinchPhase == .idle)
+            g1.location = CGPoint(x: 80, y: 120)
+            g2.location = CGPoint(x: 130, y: 120)
+            g3.location = CGPoint(x: 180, y: 120)
+            view.touchesMoved([g1, g2, g3], with: nil)
+            view.touchesEnded([g1, g2, g3], with: nil)
+        }
+        await store.sendQueueTail?.value
+
+        let sent = await transport.sentInputEvents
+        #expect(sent.filter { $0 == .systemAction(.missionControl) }.count == 2)
+        #expect(sent.filter { $0 == .systemAction(.appExpose) }.count == 2)
+    }
 }

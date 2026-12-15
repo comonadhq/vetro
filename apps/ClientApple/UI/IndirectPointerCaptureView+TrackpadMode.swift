@@ -44,6 +44,7 @@ extension IndirectPointerCaptureUIView {
             suppressedDirectTouches.insert(key)
         }
         directTouchIdentifiers.removeAll()
+        clearPinchPromotionState()
         activeDirectTouchSurfaceRevision = nil
         activeDragSurfaceRevision = nil
         let output = store.pictureTouchEngine.cancelActiveTouches(
@@ -132,6 +133,10 @@ extension IndirectPointerCaptureUIView {
             return
         }
         store.cancelScrollMomentum(emitEndedIfDispatched: true)
+        if pinchPhase != .idle || pendingPinchSwipePromotion {
+            handleDirectTouchesBeganDuringPinch(directTouches, timestamp: timestamp, isRelativeTrackpad: true)
+            return
+        }
         let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
         if directTouchIdentifiers.isEmpty {
             guard pinchPhase == .idle,
@@ -165,6 +170,7 @@ extension IndirectPointerCaptureUIView {
     }
 
     func handleRelativeTrackpadTouchesMoved(_ directTouches: [UITouch], timestamp: TimeInterval) {
+        updatePinchSuppressedDirectLocations(for: directTouches)
         let activeDirect = directTouches.filter { !suppressedDirectTouches.contains(ObjectIdentifier($0)) }
         guard !activeDirect.isEmpty else {
             return
@@ -201,6 +207,7 @@ extension IndirectPointerCaptureUIView {
             return
         }
         let sequenceRevision = activeDirectTouchSurfaceRevision
+        removePinchSuppressedDirectLocations(for: directTouches)
         let unsuppressed = extractUnsuppressedDirectTouches(from: directTouches)
         let samples = makeDirectSamples(from: unsuppressed)
         removeDirectIdentifiers(for: directTouches)
@@ -234,6 +241,7 @@ extension IndirectPointerCaptureUIView {
         let sequenceRevision = activeDirectTouchSurfaceRevision
         let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
         let surfaceMatches = sequenceRevision != nil && sequenceRevision == currentOutcomeRevision
+        removePinchSuppressedDirectLocations(for: directTouches)
         for touch in directTouches {
             suppressedDirectTouches.remove(ObjectIdentifier(touch))
         }
@@ -254,6 +262,7 @@ extension IndirectPointerCaptureUIView {
             suppressedDirectTouches.insert(key)
         }
         directTouchIdentifiers.removeAll()
+        clearPinchPromotionState()
         isDragPriorityTouchSequence = false
         activeDirectTouchSurfaceRevision = nil
         activeDragSurfaceRevision = nil
@@ -320,7 +329,7 @@ extension IndirectPointerCaptureUIView {
     }
 }
 
-private extension IndirectPointerCaptureUIView {
+extension IndirectPointerCaptureUIView {
     func syncRelativeDragPinchPriority() {
         if store.trackpadEngine.isHoldCueArmed || store.trackpadEngine.isDragging {
             isDragPriorityTouchSequence = true

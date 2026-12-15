@@ -50,24 +50,27 @@ extension TrackpadControlUIView {
                 resetContentPinch()
                 return
             }
+            let retainedLocations = captureActiveFingerLocations()
             activeContentPinchSurfaceRevision = readyRevision
             suppressActiveFingers(emitScrollCancel: true)
+            pinchSuppressedLocations = retainedLocations
+            pendingPinchSwipePromotion = false
         } else {
             let pinchRevision = activeContentPinchSurfaceRevision
             if state == .ended || state == .cancelled || state == .failed {
                 activeContentPinchSurfaceRevision = nil
+                pinchSuppressedLocations.removeAll()
+                pendingPinchSwipePromotion = false
             }
             guard let pinchRevision, pinchRevision == currentOutcomeRevision else {
                 resetContentPinch()
                 return
             }
             if state == .changed, touchCount > 2 || touchIdentifiers.count >= 3 {
-                let cancelled = contentPinchTracker.handlePinch(state: .cancelled, scale: scale)
-                activeContentPinchSurfaceRevision = nil
-                dotRenderer.endPinchTouches()
-                if !cancelled.isEmpty {
-                    store.enqueueTrackpadOutput(TrackpadGestureOutput(events: cancelled, haptic: nil))
-                }
+                let retained = pinchSuppressedLocations
+                cancelContentPinchForSwipePromotion(preserveRevisionForPromotion: !retained.isEmpty, scale: scale)
+                pinchSuppressedLocations = retained
+                pendingPinchSwipePromotion = !retained.isEmpty
                 return
             }
         }
@@ -211,8 +214,104 @@ extension TrackpadControlUIView {
 
     func resetContentPinch() {
         activeContentPinchSurfaceRevision = nil
+        pinchSuppressedLocations.removeAll()
+        pendingPinchSwipePromotion = false
         contentPinchTracker.reset()
         dotRenderer.endPinchTouches()
+    }
+
+    func captureActiveFingerLocations() -> [ObjectIdentifier: CGPoint] {
+        touchIdentifiers.reduce(into: [:]) { result, entry in
+            if let point = store.trackpadEngine.activeTouches[entry.value] {
+                result[entry.key] = point
+            }
+        }
+    }
+
+    func updatePinchSuppressedLocations(for touches: [UITouch]) {
+        for touch in touches {
+            let key = ObjectIdentifier(touch)
+            if pinchSuppressedLocations[key] != nil {
+                pinchSuppressedLocations[key] = touch.location(in: self)
+            }
+        }
+    }
+
+    func removePinchSuppressedLocations(for touches: [UITouch]) {
+        for touch in touches {
+            pinchSuppressedLocations.removeValue(forKey: ObjectIdentifier(touch))
+        }
+        if pinchSuppressedLocations.isEmpty {
+            pendingPinchSwipePromotion = false
+            if !contentPinchTracker.isActive {
+                activeContentPinchSurfaceRevision = nil
+            }
+        }
+    }
+
+    func cancelContentPinchForSwipePromotion(preserveRevisionForPromotion: Bool, scale: CGFloat = 1.0) {
+        if contentPinchTracker.isActive {
+            let cancelled = contentPinchTracker.handlePinch(state: .cancelled, scale: scale)
+            if !cancelled.isEmpty {
+                store.enqueueTrackpadOutput(TrackpadGestureOutput(events: cancelled, haptic: nil))
+            }
+        }
+        if !preserveRevisionForPromotion {
+            activeContentPinchSurfaceRevision = nil
+        }
+        dotRenderer.endPinchTouches()
+        if pinchGestureRecognizer.state == .began || pinchGestureRecognizer.state == .changed {
+            pinchGestureRecognizer.isEnabled = false
+            pinchGestureRecognizer.isEnabled = true
+        }
+    }
+
+    func handleFingerTouchesBeganDuringPinch(_ fingerTouches: [UITouch], timestamp: TimeInterval) {
+        let incomingKeys = Set(fingerTouches.map(ObjectIdentifier.init))
+        let combinedCount = Set(pinchSuppressedLocations.keys).union(incomingKeys).count
+        guard combinedCount >= 3 else {
+            suppressFingerTouches(fingerTouches)
+            for touch in fingerTouches {
+                pinchSuppressedLocations[ObjectIdentifier(touch)] = touch.location(in: self)
+            }
+            return
+        }
+        let pinchRevision = activeContentPinchSurfaceRevision
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        cancelContentPinchForSwipePromotion(preserveRevisionForPromotion: false)
+        let retained = pinchSuppressedLocations
+        pinchSuppressedLocations.removeAll()
+        pendingPinchSwipePromotion = false
+        guard store.isEffectiveInputEnabled,
+              let readyRevision = store.readyInputSurfaceRevision,
+              pinchRevision == nil || pinchRevision == currentOutcomeRevision
+        else {
+            suppressFingerTouches(fingerTouches)
+            return
+        }
+        activeFingerTouchSurfaceRevision = readyRevision
+        var samples: [TrackpadTouchSample] = []
+        for (key, point) in retained where !incomingKeys.contains(key) {
+            suppressedFingerTouches.remove(key)
+            let identifier = nextTouchID
+            nextTouchID += 1
+            touchIdentifiers[key] = identifier
+            samples.append(TrackpadTouchSample(id: identifier, location: point))
+        }
+        for touch in fingerTouches {
+            suppressedFingerTouches.remove(ObjectIdentifier(touch))
+        }
+        samples.append(contentsOf: makeSamples(from: fingerTouches))
+        dotRenderer.touchesBegan(samples.map { (.finger($0.id), $0.location) })
+        let output = store.trackpadEngine.touchesBegan(
+            samples,
+            at: timestamp,
+            surfaceSize: bounds.size,
+            cursor: &store.cursorState
+        )
+        syncDragPinchPriority()
+        scheduleHoldTimerIfNeeded()
+        handleOutput(output)
     }
 
     func extractUnsuppressedFingers(from touches: [UITouch]) -> [UITouch] {
@@ -232,6 +331,8 @@ extension TrackpadControlUIView {
             suppressedFingerTouches.insert(key)
         }
         touchIdentifiers.removeAll()
+        pinchSuppressedLocations.removeAll()
+        pendingPinchSwipePromotion = false
         isDragPriorityTouchSequence = false
         activeFingerTouchSurfaceRevision = nil
         dotRenderer.endAllTouches()
