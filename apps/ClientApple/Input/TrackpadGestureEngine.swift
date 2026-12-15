@@ -106,9 +106,9 @@ struct TrackpadGestureEngine: Equatable, Sendable {
 
     var blocksPinch: Bool {
         switch mode {
-        case .holdCueArmed, .dragging, .twoFingerScroll, .swipePending, .swipeCommitted:
+        case .holdCueArmed, .dragging, .swipePending, .swipeCommitted:
             true
-        case .idle, .singleFingerCandidate, .singleFingerMove, .twoFingerCandidate:
+        case .idle, .singleFingerCandidate, .singleFingerMove, .twoFingerCandidate, .twoFingerScroll:
             false
         }
     }

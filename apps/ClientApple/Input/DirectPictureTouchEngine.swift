@@ -57,9 +57,9 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
 
     var blocksPinch: Bool {
         switch mode {
-        case .dragging, .twoFingerScroll, .swipePending, .swipeCommitted:
+        case .dragging, .swipePending, .swipeCommitted:
             true
-        case .idle, .singleFingerCandidate, .twoFingerCandidate, .suppressed:
+        case .idle, .singleFingerCandidate, .twoFingerCandidate, .twoFingerScroll, .suppressed:
             false
         }
     }

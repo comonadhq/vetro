@@ -221,6 +221,53 @@ struct ContentZoomPinchTests {
         })
     }
 
+    @Test(
+        "Trackpad pinch stays blocked during three- and four-finger swipes and disables editing gestures [control:pinch-yields-to-swipes]"
+    )
+    func trackpadPinchYieldsToMultiFingerSwipes() async throws {
+        let (store, transport) = try await makeConnectedStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        let trackpadView = TrackpadControlUIView(store: store)
+        trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        #expect(trackpadView.editingInteractionConfiguration == .none)
+
+        let f1 = PinchDirectTouch(location: CGPoint(x: 80, y: 140))
+        let f2 = PinchDirectTouch(location: CGPoint(x: 130, y: 140))
+        let f3 = PinchDirectTouch(location: CGPoint(x: 180, y: 140))
+        trackpadView.touchesBegan([f1, f2, f3], with: nil)
+        #expect(trackpadView.gestureRecognizerShouldBegin(trackpadView.pinchGestureRecognizer) == false)
+        trackpadView.handleContentPinch(state: .began, scale: 1.0, touchCount: 3)
+        trackpadView.handleContentPinch(state: .changed, scale: 1.4, touchCount: 3)
+
+        f1.location = CGPoint(x: 80, y: 76)
+        f2.location = CGPoint(x: 130, y: 76)
+        f3.location = CGPoint(x: 180, y: 76)
+        trackpadView.touchesMoved([f1, f2, f3], with: nil)
+        trackpadView.touchesEnded([f1, f2, f3], with: nil)
+
+        let q1 = PinchDirectTouch(location: CGPoint(x: 60, y: 90))
+        let q2 = PinchDirectTouch(location: CGPoint(x: 110, y: 90))
+        let q3 = PinchDirectTouch(location: CGPoint(x: 160, y: 90))
+        let q4 = PinchDirectTouch(location: CGPoint(x: 210, y: 90))
+        trackpadView.touchesBegan([q1, q2, q3, q4], with: nil)
+        #expect(trackpadView.gestureRecognizerShouldBegin(trackpadView.pinchGestureRecognizer) == false)
+        trackpadView.handleContentPinch(state: .began, scale: 1.0, touchCount: 4)
+        trackpadView.handleContentPinch(state: .changed, scale: 1.5, touchCount: 4)
+        q1.location = CGPoint(x: 0, y: 90)
+        q2.location = CGPoint(x: 46, y: 90)
+        q3.location = CGPoint(x: 96, y: 90)
+        q4.location = CGPoint(x: 146, y: 90)
+        trackpadView.touchesMoved([q1, q2, q3, q4], with: nil)
+        trackpadView.touchesEnded([q1, q2, q3, q4], with: nil)
+        await store.sendQueueTail?.value
+
+        let events = await transport.sentInputEvents
+        #expect(containsContentZoom(in: events) == false)
+        #expect(events.contains(.systemAction(.missionControl)))
+        #expect(events.contains(.systemAction(.spaceRight)))
+    }
+
     private func containsContentZoom(in events: [InputEvent]) -> Bool {
         events.contains {
             if case .contentZoom = $0 {

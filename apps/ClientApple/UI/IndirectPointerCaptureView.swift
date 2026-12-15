@@ -138,6 +138,10 @@ final class IndirectPointerCaptureUIView: UIView {
         }
     }
 
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration {
+        .none
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil {
@@ -147,8 +151,7 @@ final class IndirectPointerCaptureUIView: UIView {
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === pinchGestureRecognizer,
-           isRelativeTrackpadModeActive,
-           hasRelativeDragPinchPriority {
+           shouldBlockPinch(touchCount: pinchGestureRecognizer.numberOfTouches) {
             return false
         }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
@@ -189,6 +192,8 @@ final class IndirectPointerCaptureUIView: UIView {
             beginPinch(at: location, touchCount: touchCount, canZoom: canZoom)
         case .changed:
             guard canZoom,
+                  touchCount <= 2,
+                  directTouchIdentifiers.count < 3,
                   case let .active(startScale, anchorHostPoint, lastValidLocation, hadMultiTouch) = pinchPhase
             else {
                 pinchPhase = .idle
@@ -230,13 +235,27 @@ final class IndirectPointerCaptureUIView: UIView {
         }
     }
 
+    private func shouldBlockPinch(touchCount: Int) -> Bool {
+        if touchCount > 2 || directTouchIdentifiers.count >= 3 {
+            return true
+        }
+        if isRelativeTrackpadModeActive {
+            return hasRelativeDragPinchPriority || store.trackpadEngine.blocksPinch
+        }
+        return store.pictureTouchEngine.blocksPinch
+    }
+
     private func beginPinch(at location: CGPoint, touchCount: Int, canZoom: Bool) {
         if isRelativeTrackpadModeActive, hasRelativeDragPinchPriority {
             isDragPriorityTouchSequence = true
             pinchPhase = .idle
             return
         }
-        guard canZoom, bounds.width > 0, bounds.height > 0 else {
+        guard canZoom,
+              !shouldBlockPinch(touchCount: touchCount),
+              bounds.width > 0,
+              bounds.height > 0
+        else {
             pinchPhase = .idle
             return
         }

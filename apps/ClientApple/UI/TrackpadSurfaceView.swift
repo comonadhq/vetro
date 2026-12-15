@@ -214,6 +214,10 @@ final class TrackpadControlUIView: UIView {
         handleCancelledOutput(output)
     }
 
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration {
+        .none
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         dotRenderer.updateWindowAttachment(isAttached: window != nil)
@@ -238,7 +242,11 @@ final class TrackpadControlUIView: UIView {
     }
 
     @objc private func handleTrackpadPinch(_ recognizer: UIPinchGestureRecognizer) {
-        handleContentPinch(state: recognizer.state, scale: recognizer.scale)
+        handleContentPinch(
+            state: recognizer.state,
+            scale: recognizer.scale,
+            touchCount: recognizer.numberOfTouches
+        )
         let isActivePinch = contentPinchTracker.isActive
             && (recognizer.state == .began || recognizer.state == .changed)
         let points = isActivePinch
@@ -247,7 +255,11 @@ final class TrackpadControlUIView: UIView {
         dotRenderer.syncPinchPoints(points, isBegan: recognizer.state == .began)
     }
 
-    func handleContentPinch(state: UIGestureRecognizer.State, scale: CGFloat) {
+    func handleContentPinch(
+        state: UIGestureRecognizer.State,
+        scale: CGFloat,
+        touchCount: Int = 2
+    ) {
         guard store.isWorkspaceFocused, store.isEffectiveInputEnabled else {
             resetContentPinch()
             return
@@ -259,7 +271,9 @@ final class TrackpadControlUIView: UIView {
         }
         let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
         if state == .began {
-            guard let readyRevision = store.readyInputSurfaceRevision else {
+            guard !shouldBlockPinch(touchCount: touchCount),
+                  let readyRevision = store.readyInputSurfaceRevision
+            else {
                 resetContentPinch()
                 return
             }
@@ -274,6 +288,15 @@ final class TrackpadControlUIView: UIView {
                 resetContentPinch()
                 return
             }
+            if state == .changed, touchCount > 2 || touchIdentifiers.count >= 3 {
+                let cancelled = contentPinchTracker.handlePinch(state: .cancelled, scale: scale)
+                activeContentPinchSurfaceRevision = nil
+                dotRenderer.endPinchTouches()
+                if !cancelled.isEmpty {
+                    store.enqueueTrackpadOutput(TrackpadGestureOutput(events: cancelled, haptic: nil))
+                }
+                return
+            }
         }
         let events = contentPinchTracker.handlePinch(state: state, scale: scale)
         guard !events.isEmpty else {
@@ -283,7 +306,8 @@ final class TrackpadControlUIView: UIView {
     }
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if gestureRecognizer === pinchGestureRecognizer, hasDragPinchPriority {
+        if gestureRecognizer === pinchGestureRecognizer,
+           shouldBlockPinch(touchCount: pinchGestureRecognizer.numberOfTouches) {
             return false
         }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
@@ -322,6 +346,13 @@ extension TrackpadControlUIView: UIGestureRecognizerDelegate {}
 private extension TrackpadControlUIView {
     var hasDragPinchPriority: Bool {
         isDragPriorityTouchSequence || store.trackpadEngine.isHoldCueArmed || store.trackpadEngine.isDragging
+    }
+
+    func shouldBlockPinch(touchCount: Int) -> Bool {
+        hasDragPinchPriority
+            || touchCount > 2
+            || touchIdentifiers.count >= 3
+            || store.trackpadEngine.blocksPinch
     }
 
     func syncDragPinchPriority() {

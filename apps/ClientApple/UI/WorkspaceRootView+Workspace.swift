@@ -36,6 +36,7 @@ extension WorkspaceRootView {
             )
             .frame(width: 0, height: 0)
         )
+        .defersSystemGestures(on: .all)
     }
 
     private var isPadIdiom: Bool {
