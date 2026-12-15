@@ -70,6 +70,9 @@ enum HostAppBootstrap {
         liveDefaults: UserDefaults,
         identityStore: @autoclosure () -> HostIdentityStore = HostIdentityStore(),
         tailnetStateKeyStore: @autoclosure () -> HostTailnetStateKeyStore = HostTailnetStateKeyStore(),
+        peerStore: @autoclosure () -> any PeerStore = KeychainPeerStore(),
+        revokeMarkStore: @autoclosure () -> any RevokeMarkStore = HostRevokeMarks(),
+        cloudflareConfigStore: @autoclosure () -> HostCloudflareConfigStore = HostCloudflareConfigStore(),
         remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil
     ) -> HostSessionController {
         if isRunningUnderTests(environment: environment) {
@@ -89,13 +92,14 @@ enum HostAppBootstrap {
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
         return HostSessionController(
             identityStore: identityStore(),
-            revokeMarkStore: HostRevokeMarks(),
+            peerStore: peerStore(),
+            revokeMarkStore: revokeMarkStore(),
             enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),
             virtualDisplayManager: VetroDisplayManager(),
             hostTailnet: makeHostTailnet(stateKeyStore: tailnetStateKeyStore(), settings: tailnetSettings),
             tailnetSettings: tailnetSettings,
             cloudflaredSupervisor: CloudflaredSupervisor(),
-            cloudflareConfigStore: HostCloudflareConfigStore(),
+            cloudflareConfigStore: cloudflareConfigStore(),
             cloudflaredSignInProvisioner: CloudflaredSignInProvisioner(),
             productivityServices: HostProductivityServices(
                 gestureShortcutReader: SystemSymbolicHotKeyReader()

@@ -248,7 +248,7 @@ final class HostSessionController {
     ) {
         self.peerStore = peerStore
         self.revokeMarkStore = revokeMarkStore
-            ?? (peerStore is KeychainPeerStore ? HostRevokeMarks() : InMemoryRevokeMarkStore())
+            ?? ((peerStore as? KeychainPeerStore)?.makeDefaultRevokeMarkStore() ?? InMemoryRevokeMarkStore())
         self.accessibilityChecker = accessibilityChecker
         self.accessibilityObserver = accessibilityObserver ?? SystemAccessibilityPermissionObserver()
         self.screenRecordingChecker = screenRecordingChecker

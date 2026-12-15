@@ -102,7 +102,14 @@ struct KeychainPeerStoreTests {
         ])
     }
 
-    @Test("SystemKeychainRecordBackend saves, reloads, and revokes a peer on ad-hoc Host builds")
+    @Test(
+        "SystemKeychainRecordBackend saves, reloads, and revokes a peer on ad-hoc Host builds",
+        .enabled(
+            if: ProcessInfo.processInfo.environment[
+                SystemKeychainRecordBackend.allowUnderTestsEnvironmentKey
+            ] == "1"
+        )
+    )
     func systemKeychainBackendSavesReloadsAndRevokes() async throws {
         let uniqueService = "uk.co.comonad.vetro.tests.\(UUID().uuidString)"
         let store = KeychainPeerStore(backend: SystemKeychainRecordBackend(), service: uniqueService)
@@ -143,6 +150,38 @@ struct KeychainPeerStoreTests {
             enableBonjour: false,
             peerStore: peerStore,
             revokeMarkStore: freshMarks,
+            tailnetSettings: makePrivateHostTailnetSettings()
+        )
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        #expect(controller.pairedPeers.map(\.publicKeyHex) == [keptKey.hexString])
+        #expect(try await peerStore.containsPeer(publicKey: revokedKey) == false)
+        #expect(try await HostRevokeMarks(backend: backend).loadMarks().isEmpty)
+    }
+
+    @Test("HostSessionController default revoke store reuses KeychainPeerStore backend when revokeMarkStore is nil")
+    @MainActor
+    func defaultRevokeMarkStoreReusesInjectedBackend() async throws {
+        let backend = FakeKeychainBackend()
+        let peerStore = KeychainPeerStore(backend: backend)
+        let pendingMarks = HostRevokeMarks(backend: backend)
+        let revokedKey = NoisePrivateKey().publicKey
+        let keptKey = NoisePrivateKey().publicKey
+
+        try await peerStore.savePeer(
+            PairedPeer(id: "rev-nil", name: "Revoked iPhone", publicKey: revokedKey, pairedAtUnixSeconds: 100)
+        )
+        try await peerStore.savePeer(
+            PairedPeer(id: "kept-nil", name: "Kept iPad", publicKey: keptKey, pairedAtUnixSeconds: 200)
+        )
+        try await pendingMarks.saveMark(for: revokedKey)
+
+        let controller = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            enableBonjour: false,
+            peerStore: peerStore,
+            revokeMarkStore: nil,
             tailnetSettings: makePrivateHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)

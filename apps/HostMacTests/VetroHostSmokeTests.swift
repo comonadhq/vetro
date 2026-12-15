@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import NetworkAdapters
 import Testing
 @testable import VetroHost
 
@@ -58,32 +59,126 @@ struct VetroHostSmokeTests {
     func hostBootstrapSkipsSystemKeychainIdentityStore() throws {
         let failingBackend = StubIdentityKeychainBackend()
         failingBackend.setFailError(.peerPersistenceFailed("must not touch Keychain during tests"))
+        let seededCloudflareBackend = StubIdentityKeychainBackend()
+        let seededCloudflareStore = HostCloudflareConfigStore(backend: seededCloudflareBackend)
+        try seededCloudflareStore.save(
+            config: HostCloudflareNamedConfig(hostname: "mac.example.com"),
+            tunnelToken: "stub-tunnel-token"
+        )
         try withPrivateTestDefaults(prefix: "uk.co.comonad.vetro.host.test-host") { liveDefaults in
             HostTailnetSettings(defaults: liveDefaults).setHasStoredSignIn(true)
-
+            var testCounts = StoreEvaluationCounts()
             let testController = HostAppBootstrap.makeInitialController(
                 environment: ["XCTestConfigurationFilePath": "/tmp/test.xctestconfiguration"],
                 liveDefaults: liveDefaults,
-                identityStore: HostIdentityStore(backend: failingBackend),
-                tailnetStateKeyStore: HostTailnetStateKeyStore(backend: failingBackend)
+                identityStore: testCounts.makeIdentity(backend: failingBackend),
+                tailnetStateKeyStore: testCounts.makeTailnet(backend: failingBackend),
+                peerStore: testCounts.makePeers(backend: failingBackend),
+                revokeMarkStore: testCounts.makeRevokes(backend: failingBackend),
+                cloudflareConfigStore: testCounts.makeCloudflare(backend: failingBackend)
             )
+            #expect(testCounts == StoreEvaluationCounts())
             #expect(testController.identityStore == nil)
+            #expect(testController.peerStore is InMemoryPeerStore)
+            #expect(testController.revokeMarkStore is InMemoryRevokeMarkStore)
             #expect(testController.hostPublicKey != nil)
             #expect(testController.lastErrorMessage == nil)
             #expect(testController.hostTailnet == nil)
+            #expect(testController.cloudflareConfigStore == nil)
+            #expect(testController.cloudflareState.namedHostname.isEmpty)
             #expect(testController.tailnetSettings.hasStoredSignIn == false)
 
-            let liveController = HostAppBootstrap.makeInitialController(
-                environment: [:],
+            try assertLiveBootstrapUsesInjectedStores(
                 liveDefaults: liveDefaults,
-                identityStore: HostIdentityStore(backend: failingBackend),
-                tailnetStateKeyStore: HostTailnetStateKeyStore(backend: StubIdentityKeychainBackend())
+                failingBackend: failingBackend,
+                seededCloudflareStore: seededCloudflareStore
             )
-            #expect(liveController.identityStore != nil)
-            #expect(liveController.hostPublicKey == nil)
-            #expect(liveController.lastErrorMessage != nil)
-            #expect(liveController.hostTailnet != nil)
-            #expect(liveController.tailnetSettings.hasStoredSignIn)
         }
+    }
+
+    @MainActor
+    private func assertLiveBootstrapUsesInjectedStores(
+        liveDefaults: UserDefaults,
+        failingBackend: StubIdentityKeychainBackend,
+        seededCloudflareStore: HostCloudflareConfigStore
+    ) throws {
+        let liveTailnetBackend = StubIdentityKeychainBackend()
+        let livePeerStore = KeychainPeerStore(backend: StubIdentityKeychainBackend())
+        let liveRevokeStore = HostRevokeMarks(backend: StubIdentityKeychainBackend())
+        var liveCounts = StoreEvaluationCounts()
+        let liveController = HostAppBootstrap.makeInitialController(
+            environment: [:],
+            liveDefaults: liveDefaults,
+            identityStore: liveCounts.makeIdentity(backend: failingBackend),
+            tailnetStateKeyStore: liveCounts.makeTailnet(backend: liveTailnetBackend),
+            peerStore: liveCounts.recordPeers(livePeerStore),
+            revokeMarkStore: liveCounts.recordRevokes(liveRevokeStore),
+            cloudflareConfigStore: liveCounts.recordCloudflare(seededCloudflareStore)
+        )
+        #expect(liveCounts == StoreEvaluationCounts(identity: 1, tailnet: 1, peers: 1, revokes: 1, cloudflare: 1))
+        #expect(liveController.identityStore != nil)
+        #expect((liveController.peerStore as? KeychainPeerStore) === livePeerStore)
+        #expect((liveController.revokeMarkStore as? HostRevokeMarks) === liveRevokeStore)
+        #expect(liveController.hostPublicKey == nil)
+        #expect(liveController.lastErrorMessage != nil)
+        #expect(liveController.hostTailnet != nil)
+        #expect(
+            try liveTailnetBackend.readData(
+                service: HostTailnetStateKeyStore.defaultService,
+                account: HostTailnetStateKeyStore.defaultAccount
+            )?.count == HostTailnetStateKeyStore.keyByteCount
+        )
+        #expect(liveController.cloudflareConfigStore != nil)
+        #expect(liveController.cloudflareState.namedHostname == "mac.example.com")
+        #expect(liveController.cloudflareState.tunnelTokenDraft == "stub-tunnel-token")
+        #expect(liveController.tailnetSettings.hasStoredSignIn)
+    }
+}
+
+private struct StoreEvaluationCounts: Equatable {
+    var identity = 0
+    var tailnet = 0
+    var peers = 0
+    var revokes = 0
+    var cloudflare = 0
+
+    mutating func makeIdentity(backend: any KeychainRecordBackend) -> HostIdentityStore {
+        identity += 1
+        return HostIdentityStore(backend: backend)
+    }
+
+    mutating func makeTailnet(backend: any KeychainRecordBackend) -> HostTailnetStateKeyStore {
+        tailnet += 1
+        return HostTailnetStateKeyStore(backend: backend)
+    }
+
+    mutating func makePeers(backend: any KeychainRecordBackend) -> KeychainPeerStore {
+        peers += 1
+        return KeychainPeerStore(backend: backend)
+    }
+
+    mutating func recordPeers(_ store: KeychainPeerStore) -> KeychainPeerStore {
+        peers += 1
+        return store
+    }
+
+    mutating func makeRevokes(backend: any KeychainRecordBackend) -> HostRevokeMarks {
+        revokes += 1
+        return HostRevokeMarks(backend: backend)
+    }
+
+    mutating func recordRevokes(_ store: HostRevokeMarks) -> HostRevokeMarks {
+        revokes += 1
+        return store
+    }
+
+    mutating func makeCloudflare(backend: any KeychainRecordBackend) -> HostCloudflareConfigStore {
+        cloudflare += 1
+        return HostCloudflareConfigStore(backend: backend)
+    }
+
+    mutating func recordCloudflare(_ store: HostCloudflareConfigStore) -> HostCloudflareConfigStore {
+        cloudflare += 1
+        return store
     }
 }

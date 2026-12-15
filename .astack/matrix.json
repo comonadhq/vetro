@@ -662,6 +662,12 @@
       ]
     },
     {
+      "criterion": "HOST-KEYCHAIN-1",
+      "controls": [
+        "host-tests-no-system-keychain"
+      ]
+    },
+    {
       "criterion": "SITE-OFFER-1",
       "controls": [
         "site-offer-protocol"

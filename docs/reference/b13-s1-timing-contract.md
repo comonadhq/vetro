@@ -66,11 +66,12 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 ## Host test settings
 
 - `HostTailnetSettings.init` and `HostSessionController.init` have no default settings (`apps/HostMac/State/`).
-- `makeInitialController` takes the live defaults from its caller (`apps/HostMac/VetroHostApp.swift`).
-- The live Host passes `UserDefaults.standard`. The test path of `makeInitialController` makes a private suite.
-- The smoke test gives both paths a private suite with a stored sign-in. The test path reads no stored sign-in, and the live path reads it.
+- `makeInitialController` accepts live defaults and `@autoclosure` Keychain stores from its caller (`apps/HostMac/VetroHostApp.swift`). Those five stores are `identityStore`, `tailnetStateKeyStore`, `peerStore`, `revokeMarkStore`, and `cloudflareConfigStore`.
+- The live Host passes `UserDefaults.standard` and the default Keychain stores. The test path of `makeInitialController` makes a private suite and evaluates 0 Keychain autoclosures.
+- The smoke test passes a private suite and stub Keychain backends to both paths and counts autoclosure evaluations. The test path evaluates 0 store closures and reads no stored sign-in or Cloudflare draft. The live path evaluates each of the five store closures once and touches 0 `login.keychain-db` items.
 - Each Host test passes a private suite from `makeIsolatedHostTailnetSettings` (`apps/HostMacTests/HostTailnetTestDoubles.swift`).
-- 0 files in `apps/HostMacTests/` mention `UserDefaults.standard`.
+- Regular `apps/HostMacTests/` runs never read or write the system Keychain. Every `SecItem` and `SecKeychain` call stays inside `SystemKeychainRecordBackend`, which blocks calls under tests unless `VETRO_RUN_SYSTEM_KEYCHAIN_TESTS=1`.
+- When `revokeMarkStore` is `nil`, `HostSessionController` reuses the backend of an injected `KeychainPeerStore` instead of opening the system Keychain.
 
 ## Acceptance criteria
 
@@ -80,7 +81,8 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - The ordered probe test waits for a pending cleanup sleep on a manual clock, and moves that clock by the probe bind TTL. Then the cleanup task drops the bind, and the bind count falls to 0. A cleanup on another clock fails it [criterion:PROBE-TTL-1].
 - A peer ping 1 ms before the interval, and a peer ping with the outstanding tag, each get a pong. The local ping and the expiry keep their exact times [criterion:HEARTBEAT-1].
 - `go test` with the build tags asserts no p50 or loss budget. The relay perf job asserts them [criterion:RELAY-PERF-1].
-- With a stored sign-in in the live defaults, the test path of `makeInitialController` reads no stored sign-in, and each VetroHost test passes [criterion:HOST-DEFAULTS-1].
+- With a stored sign-in in live defaults, the test path of `makeInitialController` reads no stored sign-in and evaluates 0 Keychain autoclosures. Each VetroHost test passes [criterion:HOST-DEFAULTS-1].
+- Regular `apps/HostMacTests/` runs make 0 system Keychain calls. Every `SecItem` and `SecKeychain` call stays in `SystemKeychainRecordBackend`, and test runs require `VETRO_RUN_SYSTEM_KEYCHAIN_TESTS=1` [criterion:HOST-KEYCHAIN-1].
 
 ## Controls
 
@@ -95,6 +97,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 | HEARTBEAT-1 | `heartbeat-times` | `Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift` | "Peer pings before the interval or with the outstanding tag move no ping or expiry" |
 | RELAY-PERF-1 | `relay-perf-budget` | `.github/workflows/relay-perf.yml` | "Run the relay p50 and loss budget test" |
 | HOST-DEFAULTS-1 | `host-test-defaults` | `apps/HostMacTests/VetroHostSmokeTests.swift` | "Test-host bootstrap uses no Keychain, no Tailnet Node and no stored sign-in" |
+| HOST-KEYCHAIN-1 | `host-tests-no-system-keychain` | `apps/HostMacTests/HostDefaultsCleanupTests.swift` | "Zero HostMacTests source files touch system Keychain by default" |
 
 The FAILOVER-WAIT-1 controls run the wait helper in the failover flows. No control fails when the helper gets a fixed deadline back, because such a control must wait past that deadline.
 
