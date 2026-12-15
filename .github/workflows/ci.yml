@@ -33,11 +33,13 @@ jobs:
         run: .github/workflows/app-path-filter.sh from-event
 
   mac-host-core:
-    name: Core, VetroHost, DMG, and Lint (macOS 26)
+    name: Core, VetroHost, DMG, and Lint (Xcode 27.2)
     needs: changes
     if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - name: Fail if change detection failed
         if: needs.changes.result != 'success'
@@ -55,7 +57,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: Packages/VetroTailnet/go/go.mod
-          cache-dependency-path: Packages/VetroTailnet/go/go.sum
+          cache: false
 
       - name: Install CLI tools
         env:

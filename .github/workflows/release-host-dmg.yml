@@ -18,8 +18,10 @@ permissions:
 jobs:
   release-host:
     name: Build, Sign, Notarize, Attest, and Publish VetroHost
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v7
