@@ -264,6 +264,12 @@ public protocol HIDEventInjector: Sendable {
             event.post(tap: .cghidEventTap)
         }
 
+        private static let intrinsicKeyFlags: CGEventFlags = [
+            .maskSecondaryFn,
+            .maskNumericPad,
+            .maskNonCoalesced
+        ]
+
         public static func makeKeyEvent(
             source: CGEventSource?,
             scancode: UInt16,
@@ -276,7 +282,8 @@ public protocol HIDEventInjector: Sendable {
             if Self.isModifierScancode(scancode) {
                 event.type = .flagsChanged
             }
-            event.flags = Self.cgEventFlags(for: modifiers)
+            let preservedFlags = event.flags.intersection(Self.intrinsicKeyFlags)
+            event.flags = preservedFlags.union(Self.cgEventFlags(for: modifiers))
             return event
         }
 
