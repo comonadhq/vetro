@@ -59,7 +59,7 @@ enum StoreOperationState: Equatable, Sendable {
 @MainActor
 @Observable
 final class WorkspaceStore {
-    private(set) var pairedHosts: [PairedHostRecord] = []
+    var pairedHosts: [PairedHostRecord] = []
     private(set) var discoveredHosts: [DiscoveredLocalHost] = []
     var deviceGroups: [DeviceGroup] = []
     var selectedGroupID: String?
@@ -180,7 +180,14 @@ final class WorkspaceStore {
     @ObservationIgnored var hostKeychainTail: Task<Void, Never>?
     @ObservationIgnored var hostKeychainGeneration: UInt64 = 0
     @ObservationIgnored var cloudflareOrphanClearEpoch: [String: UInt64] = [:]
+    var surfaceLaunchSheetDismissal = SurfaceLaunchSheetDismissal()
+    @ObservationIgnored var surfaceLaunchDrainTask: Task<Void, Never>?
+    @ObservationIgnored var surfaceLaunchDrainID: UInt64 = 0
+    @ObservationIgnored var inFlightSurfaceLaunchToken: PendingSurfaceConnect?
 
+    let widgetSnapshotStore: WidgetSnapshotStore
+    let onReloadWidgetTimelines: @Sendable () -> Void
+    let surfaceLaunchCoordinator: OSSurfaceLaunchCoordinator
     let hostStore: PairedHostStore
     let identityStore: ClientIdentityStore
     let groupStore: DeviceGroupStore
@@ -213,7 +220,7 @@ final class WorkspaceStore {
         cloudflareWebSignIn: any CloudflareAccessWebSignInProviding = SystemCloudflareWebSignIn(),
         entitlementAdapter: StoreKitEntitlementAdapter = StoreKitEntitlementAdapter(),
         videoRenderer: HardwareVideoRenderer = HardwareVideoRenderer(),
-        faceIDLockController: FaceIDLockController = FaceIDLockController(),
+        faceIDLockController: FaceIDLockController? = nil,
         enableBonjour: Bool = true,
         clock: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) },
         transportFactory: @escaping QRScannerAdapter.TransportFactory = {
@@ -235,8 +242,26 @@ final class WorkspaceStore {
         failoverConfig: FailoverConfiguration = .default,
         surfaceRequestTimeout: Duration = .seconds(5),
         audioController: ClientAudioController = ClientAudioController(),
-        productivityConfig: ClientProductivityConfiguration? = nil
+        productivityConfig: ClientProductivityConfiguration? = nil,
+        widgetSnapshotStore: WidgetSnapshotStore? = nil,
+        onReloadWidgetTimelines: (@Sendable () -> Void)? = nil,
+        initialSceneActive: Bool = true
     ) {
+        isSceneActive = initialSceneActive
+        let resolvedLockController = faceIDLockController
+            ?? FaceIDLockController(initialSceneState: initialSceneActive ? .active : .inactive)
+        self.widgetSnapshotStore = widgetSnapshotStore
+            ?? (enableBonjour ? WidgetSnapshotStore() : WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()))
+        self.onReloadWidgetTimelines = Self.resolveWidgetTimelineReloader(
+            override: onReloadWidgetTimelines,
+            enableBonjour: enableBonjour
+        )
+        surfaceLaunchCoordinator = OSSurfaceLaunchCoordinator(
+            isHydrated: false,
+            isSceneActive: initialSceneActive,
+            isBlockedForPrivacy: resolvedLockController.shouldBlockVideoFrames,
+            lockGeneration: resolvedLockController.lockGeneration
+        )
         self.hostStore = hostStore
         self.identityStore = identityStore
         self.groupStore = groupStore
@@ -244,7 +269,7 @@ final class WorkspaceStore {
         self.cloudflareWebSignIn = cloudflareWebSignIn
         self.entitlementAdapter = entitlementAdapter
         self.videoRenderer = videoRenderer
-        self.faceIDLockController = faceIDLockController
+        self.faceIDLockController = resolvedLockController
         self.enableBonjour = enableBonjour
         self.clock = clock
         self.transportFactory = transportFactory
@@ -275,7 +300,10 @@ final class WorkspaceStore {
         productivity = ClientProductivityState(from: resolvedProductivity)
         touchAndToolbar = ClientTouchAndToolbarState.initial(from: resolvedProductivity)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
+        installInitialObservers()
+    }
 
+    private func installInitialObservers() {
         videoRenderer.onRequestKeyframe = { [weak self] in
             guard let self else {
                 return
@@ -298,6 +326,8 @@ final class WorkspaceStore {
         await loadPairedHosts()
         await loadDeviceGroups()
         await refreshEntitlement()
+        await reconcileWidgetSnapshotsOnStartup()
+        markSurfaceLaunchHydratedAndDrainIfReady()
         if entitlementAdapter.entitlementMode.requiresSubscriptionCheck {
             await entitlementAdapter.startObservingUpdates { [weak self] updated in
                 await MainActor.run {
@@ -332,7 +362,9 @@ final class WorkspaceStore {
     func setDiscoveredHostsForTesting(_ hosts: [DiscoveredLocalHost]) {
         discoveredHosts = hosts
     }
+}
 
+extension WorkspaceStore {
     func loadPairedHosts() async {
         do {
             pairedHosts = try await hostStore.loadHosts()
@@ -357,55 +389,6 @@ final class WorkspaceStore {
         let parsed = try QRScannerAdapter.parseManualInput(input)
         try await ensurePairingAllowed(forHostPublicKeyHex: parsed.hostPublicKey.hexString)
         return try await performPairing(request: .manual(parsed))
-    }
-}
-
-extension WorkspaceStore {
-    func removeHost(_ record: PairedHostRecord) async {
-        let didRemove = await enqueueHostKeychainOperation { () async -> Bool in
-            await self.performHostRemovalKeychainSteps(record)
-        }
-        guard didRemove else {
-            return
-        }
-        if activeConnectedHostPublicKeyHex == record.publicKeyHex {
-            await disconnect(reason: "host removed")
-        }
-        await loadPairedHosts()
-    }
-
-    private func performHostRemovalKeychainSteps(_ record: PairedHostRecord) async -> Bool {
-        lastErrorMessage = nil
-        let existingHosts: [PairedHostRecord]
-        do {
-            existingHosts = try await hostStore.loadHosts()
-        } catch {
-            lastErrorMessage = "Could not remove paired Mac: \(String(describing: error))"
-            return false
-        }
-        let orphaned = CloudflareAuthStore.orphanedHostnames(
-            removingHostPublicKeyHex: record.publicKeyHex,
-            from: existingHosts
-        )
-        if !orphaned.isEmpty {
-            do {
-                try await cloudflareAuthStore.clearAuth(forHostnames: orphaned)
-            } catch {
-                lastErrorMessage = "Could not clear saved credentials."
-                return false
-            }
-        }
-        do {
-            try await hostStore.removeHost(publicKeyHex: record.publicKeyHex)
-        } catch {
-            bumpCloudflareOrphanClearEpoch(for: orphaned)
-            lastErrorMessage = "Could not remove paired Mac: \(String(describing: error))"
-            return false
-        }
-        bumpCloudflareOrphanClearEpoch(for: orphaned)
-        pairedHosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
-        if failoverTargetHost?.publicKeyHex == record.publicKeyHex { cancelFailover() }
-        return true
     }
 
     func setClientDeviceName(_ name: String) {

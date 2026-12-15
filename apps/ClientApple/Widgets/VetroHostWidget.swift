@@ -1,0 +1,240 @@
+import AppIntents
+import SwiftUI
+import WidgetKit
+
+struct VetroHostWidgetConfiguration: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Paired Mac"
+    static let description = IntentDescription("Choose a paired Mac to open from this widget.")
+
+    @Parameter(title: "Mac")
+    var mac: WidgetHostEntity?
+}
+
+struct VetroHostTimelineEntry: TimelineEntry {
+    let date: Date
+    let primaryHost: WidgetHostSnapshot?
+    let hosts: [WidgetHostSnapshot]
+    let isConfiguredHostMissing: Bool
+}
+
+struct VetroHostTimelineProvider: AppIntentTimelineProvider {
+    func placeholder(in _: Context) -> VetroHostTimelineEntry {
+        VetroHostTimelineEntry(
+            date: Date(),
+            primaryHost: WidgetHostSnapshot(
+                id: UUID(),
+                displayName: "Mac",
+                groupID: nil,
+                groupName: nil,
+                powerState: .unknown,
+                lastConnectedAtUnixSeconds: nil,
+                updatedAtUnixSeconds: 0
+            ),
+            hosts: [],
+            isConfiguredHostMissing: false
+        )
+    }
+
+    func snapshot(for configuration: VetroHostWidgetConfiguration, in _: Context) async -> VetroHostTimelineEntry {
+        buildEntry(for: configuration)
+    }
+
+    func timeline(
+        for configuration: VetroHostWidgetConfiguration,
+        in _: Context
+    ) async -> Timeline<VetroHostTimelineEntry> {
+        let entry = buildEntry(for: configuration)
+        return Timeline(entries: [entry], policy: .never)
+    }
+
+    private func buildEntry(for configuration: VetroHostWidgetConfiguration) -> VetroHostTimelineEntry {
+        let payload = WidgetSnapshotStore().loadRecovering()
+        let selectedID = configuration.mac?.id
+        let selected = payload.resolveConfiguredHost(selectedID: selectedID)
+        return VetroHostTimelineEntry(
+            date: Date(),
+            primaryHost: selected,
+            hosts: payload.resolveMediumWidgetHosts(selectedID: selectedID, limit: 4),
+            isConfiguredHostMissing: selectedID != nil && selected == nil
+        )
+    }
+}
+
+struct VetroHostWidget: Widget {
+    static let kind = "uk.co.comonad.vetro.widget.host"
+
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(
+            kind: Self.kind,
+            intent: VetroHostWidgetConfiguration.self,
+            provider: VetroHostTimelineProvider()
+        ) { entry in
+            VetroHostWidgetEntryView(entry: entry)
+        }
+        .configurationDisplayName("Paired Mac")
+        .description("Launch a Vetro Session to a paired Mac.")
+        .supportedFamilies([
+            .systemSmall,
+            .systemMedium,
+            .accessoryCircular,
+            .accessoryRectangular,
+            .accessoryInline
+        ])
+    }
+}
+
+private struct VetroHostWidgetEntryView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: VetroHostTimelineEntry
+
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            accessoryCircularView
+        case .accessoryRectangular:
+            accessoryRectangularView
+        case .accessoryInline:
+            accessoryInlineView
+        case .systemMedium:
+            systemMediumView
+        default:
+            systemSmallView
+        }
+    }
+
+    private var primaryLaunchURL: URL? {
+        entry.primaryHost.map { WidgetLaunchRoute.url(for: .host($0.id)) }
+    }
+
+    private var accessoryCircularView: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            Image(systemName: "desktopcomputer")
+                .font(.title3.weight(.semibold))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: WidgetPrivacyCopy.lockScreenAccessibilityLabel(for: entry.primaryHost)))
+        .widgetURL(primaryLaunchURL)
+        .containerBackground(.fill.tertiary, for: .widget)
+    }
+
+    private var accessoryRectangularView: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "desktopcomputer")
+                .font(.title3.weight(.semibold))
+            Text(verbatim: WidgetPrivacyCopy.lockScreenText(for: entry.primaryHost))
+                .font(.headline)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: WidgetPrivacyCopy.lockScreenAccessibilityLabel(for: entry.primaryHost)))
+        .widgetURL(primaryLaunchURL)
+        .containerBackground(.fill.tertiary, for: .widget)
+    }
+
+    private var accessoryInlineView: some View {
+        Label {
+            Text(verbatim: WidgetPrivacyCopy.lockScreenText(for: entry.primaryHost))
+        } icon: {
+            Image(systemName: "desktopcomputer")
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: WidgetPrivacyCopy.lockScreenAccessibilityLabel(for: entry.primaryHost)))
+        .widgetURL(primaryLaunchURL)
+        .containerBackground(.fill.tertiary, for: .widget)
+    }
+
+    private var systemSmallView: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: "desktopcomputer")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.tint)
+                Spacer()
+                Text(verbatim: "Vetro")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            if let host = entry.primaryHost {
+                Text(host.displayName)
+                    .font(.headline)
+                    .lineLimit(2)
+                    .privacySensitive()
+                Text("Connect")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if entry.isConfiguredHostMissing {
+                Text("Mac unavailable")
+                    .font(.headline)
+                Text("Open Vetro to choose a paired Mac")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("No paired Macs")
+                    .font(.headline)
+                Text("Open Vetro to pair a Mac")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .widgetURL(primaryLaunchURL)
+        .containerBackground(.background, for: .widget)
+    }
+
+    private var systemMediumView: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label {
+                    Text(verbatim: "Vetro")
+                } icon: {
+                    Image(systemName: "desktopcomputer")
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                Spacer()
+            }
+            if entry.isConfiguredHostMissing {
+                Spacer(minLength: 0)
+                Text("Mac unavailable")
+                    .font(.headline)
+                Text("Open Vetro to choose a paired Mac")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            } else if entry.hosts.isEmpty {
+                Spacer(minLength: 0)
+                Text("No paired Macs")
+                    .font(.headline)
+                Text("Open Vetro to pair a Mac")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    ForEach(entry.hosts) { host in
+                        Link(destination: WidgetLaunchRoute.url(for: .host(host.id))) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "desktopcomputer")
+                                    .font(.caption.weight(.semibold))
+                                Text(host.displayName)
+                                    .font(.subheadline.weight(.medium))
+                                    .lineLimit(1)
+                                    .privacySensitive()
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .containerBackground(.background, for: .widget)
+    }
+}

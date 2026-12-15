@@ -120,23 +120,25 @@ final class FaceIDLockController {
     private(set) var isLockEnabled: Bool
     private(set) var isPrivacyBlanked: Bool
     private(set) var isLocked: Bool
-    private(set) var sceneState: PrivacySceneState = .active
+    private(set) var sceneState: PrivacySceneState
     private(set) var isAuthenticating = false
     private(set) var lastAuthOutcome: BiometricAuthOutcome?
     private(set) var blockedFrameCount = 0
 
     private let authPort: any BiometricAuthPort
     private let preferences: any ClientPreferenceBackend
-    private var lockGeneration: UInt64 = 0
+    private(set) var lockGeneration: UInt64 = 0
     private var pendingAuthenticatedAction: PendingAuthenticatedAction?
     private var consumedPromptDeactivation = false
 
     init(
         authPort: any BiometricAuthPort = LocalAuthenticationBiometricPort(),
-        preferences: any ClientPreferenceBackend = UserDefaultsClientPreferenceBackend()
+        preferences: any ClientPreferenceBackend = UserDefaultsClientPreferenceBackend(),
+        initialSceneState: PrivacySceneState = .active
     ) {
         self.authPort = authPort
         self.preferences = preferences
+        sceneState = initialSceneState
         let enabled = preferences.bool(forKey: Self.preferenceKey)
         isLockEnabled = enabled
         isLocked = enabled

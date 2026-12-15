@@ -155,6 +155,9 @@ extension WorkspaceStore {
         fallbackHostName: String,
         token: UUID
     ) async {
+        guard await validateWelcomeActivation(token: token) else {
+            return
+        }
         try? sessionStateMachine.setInputEnabled(welcome.inputEnabled)
         activeDisplayID = welcome.displays.first?.id
         if activeConnectToken == token {
@@ -164,6 +167,7 @@ extension WorkspaceStore {
                 operationState = .idle
             }
         }
+        clearInFlightSurfaceLaunchToken(ifMatching: token)
         connectionState = .connected(
             hostName: welcome.hostName.isEmpty ? fallbackHostName : welcome.hostName,
             displays: welcome.displays,
@@ -176,6 +180,40 @@ extension WorkspaceStore {
         }
         presentGestureGuideIfNeededForConnectedSession()
         await sendInitialProductivityStateOnWelcome()
+    }
+
+    private func validateWelcomeActivation(token: UUID) async -> Bool {
+        guard activeSessionToken == token else {
+            return false
+        }
+        let isPendingActivation = activeConnectToken == token || !connectionState.isConnected
+        guard isPendingActivation else {
+            return true
+        }
+        let hasMatchingConnectToken = activeConnectToken == token
+        let surfaceActivationAllowed: Bool = if let bound = inFlightSurfaceLaunchToken {
+            bound.token == token
+                && surfaceLaunchCoordinator.canActivateAwaitingWelcome(
+                    sequence: bound.sequence,
+                    cancelEpoch: bound.cancelEpoch
+                )
+        } else {
+            true
+        }
+        let canActivateInScene = isSceneActive && !faceIDLockController.shouldBlockVideoFrames
+        guard hasMatchingConnectToken, surfaceActivationAllowed, canActivateInScene else {
+            clearInFlightSurfaceLaunchToken(ifMatching: token)
+            if activeConnectToken == token {
+                await cancelPendingConnect(
+                    token: token,
+                    reason: "Cancelled Session activation while inactive or locked."
+                )
+            } else if activeSessionToken == token {
+                await disconnect(reason: "Cancelled stale Session activation.")
+            }
+            return false
+        }
+        return true
     }
 
     private func applySetInputEnabledControl(_ enabled: Bool) async {

@@ -13,6 +13,7 @@ extension WorkspaceStore {
             enqueueTailnetPolicy(presence: .foreground)
             isSceneActive = true
             faceIDLockController.handleSceneDidBecomeActive()
+            reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
             let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
             if !faceIDLockController.shouldBlockVideoFrames {
                 privacyCoverCoordinator.removeCovers()
@@ -72,6 +73,7 @@ extension WorkspaceStore {
             privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
         }
         isSceneActive = false
+        reconcileSurfaceLaunchLifecycle(didEnterBackground: didEnterBackground)
         let audioTask = syncAudioLifecycleSynchronously()
         if didEnterBackground, connectionState.isConnected {
             videoRenderer.handleSceneDidEnterBackground()
@@ -95,9 +97,11 @@ extension WorkspaceStore {
     func unlockWithFaceID() async -> Bool {
         let unlocked = await faceIDLockController.unlockSession()
         guard unlocked else {
+            handleSurfaceLaunchBiometricOutcome(unlocked: false)
             return false
         }
         await resumeAfterLockCleared()
+        handleSurfaceLaunchBiometricOutcome(unlocked: true)
         return true
     }
 
@@ -105,9 +109,11 @@ extension WorkspaceStore {
     func disableAppLockWithFaceID() async -> Bool {
         let disabled = await faceIDLockController.disableLock()
         guard disabled else {
+            handleSurfaceLaunchBiometricOutcome(unlocked: false)
             return false
         }
         await resumeAfterLockCleared()
+        handleSurfaceLaunchBiometricOutcome(unlocked: true)
         return true
     }
 

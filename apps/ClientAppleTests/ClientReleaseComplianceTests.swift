@@ -27,6 +27,23 @@ struct ClientReleaseComplianceTests {
 
         #expect(matchesExpectedPrivacyManifest(plist))
 
+        let widgetManifestURL = repositoryRootURL()
+            .appendingPathComponent("apps/ClientApple/Widgets/PrivacyInfo.xcprivacy")
+        let widgetData = try Data(contentsOf: widgetManifestURL)
+        let widgetPlist = try #require(
+            PropertyListSerialization.propertyList(from: widgetData, format: nil) as? [String: Any]
+        )
+        #expect(matchesExpectedWidgetPrivacyManifest(widgetPlist))
+
+        if let plugInsURL = Bundle.main.builtInPlugInsURL {
+            let widgetAppexURL = plugInsURL.appendingPathComponent("VetroWidgets.appex", isDirectory: true)
+            let widgetBundle = try #require(Bundle(url: widgetAppexURL))
+            let appBundleID = try #require(Bundle.main.bundleIdentifier)
+            #expect(widgetBundle.bundleIdentifier == "\(appBundleID).widgets")
+            let widgetVersion = widgetBundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            #expect(widgetVersion == "1.0")
+        }
+
         var withExtraKey = plist
         withExtraKey["NSUnexpectedKey"] = true
         #expect(!matchesExpectedPrivacyManifest(withExtraKey))
@@ -321,7 +338,7 @@ private extension ClientReleaseComplianceTests {
             "NSPrivacyAccessedAPITypes": [
                 [
                     "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
-                    "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]
+                    "NSPrivacyAccessedAPITypeReasons": ["CA92.1", "1C8F.1"]
                 ],
                 [
                     "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
@@ -330,6 +347,21 @@ private extension ClientReleaseComplianceTests {
                 [
                     "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
                     "NSPrivacyAccessedAPITypeReasons": ["35F9.1"]
+                ]
+            ]
+        ]
+        return strictPlistEquals(plist, expected)
+    }
+
+    func matchesExpectedWidgetPrivacyManifest(_ plist: [String: Any]) -> Bool {
+        let expected: [String: Any] = [
+            "NSPrivacyTracking": false,
+            "NSPrivacyTrackingDomains": [String](),
+            "NSPrivacyCollectedDataTypes": [[String: Any]](),
+            "NSPrivacyAccessedAPITypes": [
+                [
+                    "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+                    "NSPrivacyAccessedAPITypeReasons": ["1C8F.1"]
                 ]
             ]
         ]

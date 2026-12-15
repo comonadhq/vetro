@@ -30,13 +30,26 @@ actor DeviceGroupStore {
         guard let rawData = try backend.readData(service: service, account: account) else {
             return []
         }
+        let decoded: [DeviceGroup]
         do {
-            let decoded = try JSONDecoder().decode([DeviceGroup].self, from: rawData)
-            return decoded.sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
+            decoded = try JSONDecoder().decode([DeviceGroup].self, from: rawData)
         } catch {
             throw .decodingFailed("Failed to decode device groups")
+        }
+        var seenIDs: Set<String> = []
+        var seenUUIDs: Set<UUID> = []
+        for group in decoded {
+            guard seenIDs.insert(group.id).inserted else {
+                throw .decodingFailed("Duplicate device group identifier")
+            }
+            if let uuid = UUID(uuidString: group.id) {
+                guard seenUUIDs.insert(uuid).inserted else {
+                    throw .decodingFailed("Duplicate device group identifier")
+                }
+            }
+        }
+        return decoded.sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
     }
 
