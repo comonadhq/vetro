@@ -3,6 +3,9 @@ import Foundation
 import InputEngine
 import Synchronization
 import Testing
+#if os(macOS)
+    import CoreGraphics
+#endif
 
 @Suite("System Shortcut Table and Key Event Injection")
 struct SystemShortcutTests {
@@ -120,6 +123,63 @@ struct SystemShortcutTests {
         #expect(labels == ["Control-Up", "Control-Down", "Control-Left", "Control-Right", "F11"])
         #expect(SystemShortcutTable.systemShortcut(for: .showApps) == nil)
     }
+
+    #if os(macOS)
+        @Test(
+            "CGEventInjector keeps intrinsic flags for gesture shortcuts [control:system-shortcut-cg-flags]"
+        )
+        func makeKeyEventPreservesIntrinsicFlagsForGestureShortcuts() throws {
+            let arrowActions: [SystemAction] = [.missionControl, .appExpose, .spaceLeft, .spaceRight]
+            for action in arrowActions {
+                let shortcut = try #require(SystemShortcutTable.systemShortcut(for: action))
+                for isDown in [true, false] {
+                    let event = try #require(
+                        CGEventInjector.makeKeyEvent(
+                            source: nil,
+                            scancode: shortcut.scancode,
+                            isDown: isDown,
+                            modifiers: shortcut.modifiers
+                        )
+                    )
+                    #expect(event.flags.contains(.maskControl))
+                    #expect(event.flags.contains(.maskSecondaryFn))
+                    #expect(event.flags.contains(.maskNumericPad))
+                    #expect(!event.flags.contains(.maskCommand))
+                    #expect(!event.flags.contains(.maskShift))
+                    #expect(!event.flags.contains(.maskAlternate))
+                    #expect(!event.flags.contains(.maskAlphaShift))
+                }
+            }
+
+            let showDesktop = try #require(SystemShortcutTable.systemShortcut(for: .showDesktop))
+            let f11Event = try #require(
+                CGEventInjector.makeKeyEvent(
+                    source: nil,
+                    scancode: showDesktop.scancode,
+                    isDown: true,
+                    modifiers: showDesktop.modifiers
+                )
+            )
+            #expect(f11Event.flags.contains(.maskSecondaryFn))
+            #expect(!f11Event.flags.contains(.maskControl))
+            #expect(!f11Event.flags.contains(.maskCommand))
+            #expect(!f11Event.flags.contains(.maskShift))
+            #expect(!f11Event.flags.contains(.maskAlternate))
+
+            let spotlight = try #require(SystemShortcutTable.systemShortcut(for: .spotlight))
+            let spaceEvent = try #require(
+                CGEventInjector.makeKeyEvent(
+                    source: nil,
+                    scancode: spotlight.scancode,
+                    isDown: true,
+                    modifiers: spotlight.modifiers
+                )
+            )
+            #expect(spaceEvent.flags.contains(.maskCommand))
+            #expect(!spaceEvent.flags.contains(.maskSecondaryFn))
+            #expect(!spaceEvent.flags.contains(.maskNumericPad))
+        }
+    #endif
 }
 
 private struct NeverTrustedChecker: AccessibilityPermissionChecking {

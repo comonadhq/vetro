@@ -36,6 +36,10 @@ final class PhysicalKeyboardResponderView: UIView {
         true
     }
 
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration {
+        .none
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         syncFirstResponder(

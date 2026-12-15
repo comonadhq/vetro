@@ -3430,61 +3430,61 @@
         }
       }
     },
-    "App Exposé. Three-finger swipe down on the Trackpad." : {
+    "App Exposé. Three-finger swipe down on the Trackpad or Mac picture." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App Exposé. Mit drei Fingern auf dem Trackpad nach unten streichen."
+            "value" : "App Exposé. Mit drei Fingern auf dem Trackpad oder Mac-Bild nach unten streichen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App Exposé. Three-finger swipe down on the Trackpad."
+            "value" : "App Exposé. Three-finger swipe down on the Trackpad or Mac picture."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App Exposé. Desliza hacia abajo con tres dedos en el Trackpad."
+            "value" : "App Exposé. Desliza hacia abajo con tres dedos en el Trackpad o en la imagen del Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App Exposé. Balayez vers le bas avec trois doigts sur le Trackpad."
+            "value" : "App Exposé. Balayez vers le bas avec trois doigts sur le Trackpad ou l’image du Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App Exposé. Scorri verso il basso con tre dita sul Trackpad."
+            "value" : "App Exposé. Scorri verso il basso con tre dita sul Trackpad o sull’immagine del Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App Exposé。トラックパッドを3本指で下にスワイプします。"
+            "value" : "App Exposé。トラックパッドまたはMac画面を3本指で下にスワイプします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App Exposé. 트랙패드에서 세 손가락으로 아래로 쓸어내립니다."
+            "value" : "App Exposé. 트랙패드나 Mac 화면에서 세 손가락으로 아래로 쓸어내립니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App Exposé. Deslize para baixo com três dedos no Trackpad."
+            "value" : "App Exposé. Deslize para baixo com três dedos no Trackpad ou na imagem do Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App Exposé。在触控板上三指向下轻扫。"
+            "value" : "App Exposé。在触控板或 Mac 画面上三指向下轻扫。"
           }
         }
       }
@@ -4197,61 +4197,61 @@
         }
       }
     },
-    "Apps. Four-finger swipe up on the Trackpad." : {
+    "Apps. Four-finger swipe up on the Trackpad or Mac picture." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apps. Mit vier Fingern auf dem Trackpad nach oben streichen."
+            "value" : "Apps. Mit vier Fingern auf dem Trackpad oder Mac-Bild nach oben streichen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apps. Four-finger swipe up on the Trackpad."
+            "value" : "Apps. Four-finger swipe up on the Trackpad or Mac picture."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apps. Desliza hacia arriba con cuatro dedos en el trackpad."
+            "value" : "Apps. Desliza hacia arriba con cuatro dedos en el Trackpad o en la imagen del Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apps. Balayez vers le haut à quatre doigts sur le trackpad."
+            "value" : "Apps. Balayez vers le haut à quatre doigts sur le Trackpad ou l’image du Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App. Scorri verso l’alto con quattro dita sul trackpad."
+            "value" : "App. Scorri verso l’alto con quattro dita sul Trackpad o sull’immagine del Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アプリ。トラックパッドで4本指で上にスワイプします。"
+            "value" : "アプリ。トラックパッドまたはMac画面を4本指で上にスワイプします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "앱. 트랙패드에서 네 손가락으로 위로 쓸어올립니다."
+            "value" : "앱. 트랙패드나 Mac 화면에서 네 손가락으로 위로 쓸어올립니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apps. Deslize para cima com quatro dedos no trackpad."
+            "value" : "Apps. Deslize para cima com quatro dedos no Trackpad ou na imagem do Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App。在触控板上四指向上轻扫。"
+            "value" : "App。在触控板或 Mac 画面上四指向上轻扫。"
           }
         }
       }
@@ -25155,61 +25155,61 @@
         }
       }
     },
-    "Mission Control. Three-finger swipe up on the Trackpad." : {
+    "Mission Control. Three-finger swipe up on the Trackpad or Mac picture." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mission Control. Mit drei Fingern auf dem Trackpad nach oben streichen."
+            "value" : "Mission Control. Mit drei Fingern auf dem Trackpad oder Mac-Bild nach oben streichen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mission Control. Three-finger swipe up on the Trackpad."
+            "value" : "Mission Control. Three-finger swipe up on the Trackpad or Mac picture."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mission Control. Desliza hacia arriba con tres dedos en el trackpad."
+            "value" : "Mission Control. Desliza hacia arriba con tres dedos en el Trackpad o en la imagen del Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mission Control. Balayez vers le haut à trois doigts sur le trackpad."
+            "value" : "Mission Control. Balayez vers le haut à trois doigts sur le Trackpad ou l’image du Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mission Control. Scorri verso l’alto con tre dita sul trackpad."
+            "value" : "Mission Control. Scorri verso l’alto con tre dita sul Trackpad o sull’immagine del Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mission Control。トラックパッドで3本指で上にスワイプします。"
+            "value" : "Mission Control。トラックパッドまたはMac画面を3本指で上にスワイプします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mission Control. 트랙패드에서 세 손가락으로 위로 쓸어올리세요."
+            "value" : "Mission Control. 트랙패드나 Mac 화면에서 세 손가락으로 위로 쓸어올립니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mission Control. Deslize para cima com três dedos no trackpad."
+            "value" : "Mission Control. Deslize para cima com três dedos no Trackpad ou na imagem do Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mission Control。在触控板上三指上滑。"
+            "value" : "Mission Control。在触控板或 Mac 画面上三指向上轻扫。"
           }
         }
       }
@@ -26807,61 +26807,61 @@
         }
       }
     },
-    "Next Space. Three-finger swipe left on the Trackpad." : {
+    "Next Space. Three- or four-finger swipe left on the Trackpad or Mac picture." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nächster Space. Mit drei Fingern auf dem Trackpad nach links streichen."
+            "value" : "Nächster Space. Mit drei oder vier Fingern auf dem Trackpad oder Mac-Bild nach links streichen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Next Space. Three-finger swipe left on the Trackpad."
+            "value" : "Next Space. Three- or four-finger swipe left on the Trackpad or Mac picture."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Siguiente Space. Desliza a la izquierda con tres dedos en el trackpad."
+            "value" : "Espacio siguiente. Desliza a la izquierda con tres o cuatro dedos en el Trackpad o en la imagen del Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Space suivant. Balayage à trois doigts vers la gauche sur le trackpad."
+            "value" : "Space suivant. Balayage à trois ou quatre doigts vers la gauche sur le Trackpad ou l’image du Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Space successivo. Scorri a sinistra con tre dita sul Trackpad."
+            "value" : "Spazio successivo. Scorri a sinistra con tre o quattro dita sul Trackpad o sull’immagine del Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "次の操作スペース。トラックパッドで3本指で左にスワイプします。"
+            "value" : "次のスペース。トラックパッドまたはMac画面で3本指または4本指で左にスワイプします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다음 Space. 트랙패드에서 세 손가락으로 왼쪽으로 쓸어넘기기."
+            "value" : "다음 Space. 트랙패드나 Mac 화면에서 세 손가락 또는 네 손가락으로 왼쪽으로 쓸어넘깁니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Próximo Space. Deslize para a esquerda com três dedos no Trackpad."
+            "value" : "Próximo Space. Deslize para a esquerda com três ou quatro dedos no Trackpad ou na imagem do Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一个空间。在触控板上三指向左轻扫。"
+            "value" : "下一个空间。在触控板或 Mac 画面上三指或四指向左轻扫。"
           }
         }
       }
@@ -32943,61 +32943,61 @@
         }
       }
     },
-    "Previous Space. Three-finger swipe right on the Trackpad." : {
+    "Previous Space. Three- or four-finger swipe right on the Trackpad or Mac picture." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorheriger Space. Mit drei Fingern auf dem Trackpad nach rechts streichen."
+            "value" : "Vorheriger Space. Mit drei oder vier Fingern auf dem Trackpad oder Mac-Bild nach rechts streichen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Previous Space. Three-finger swipe right on the Trackpad."
+            "value" : "Previous Space. Three- or four-finger swipe right on the Trackpad or Mac picture."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Espacio anterior. Desliza hacia la derecha con tres dedos en el trackpad."
+            "value" : "Espacio anterior. Desliza a la derecha con tres o cuatro dedos en el Trackpad o en la imagen del Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Space précédent. Balayez vers la droite à trois doigts sur le trackpad."
+            "value" : "Space précédent. Balayage à trois ou quatre doigts vers la droite sur le Trackpad ou l’image du Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spazio precedente. Scorri verso destra con tre dita sul trackpad."
+            "value" : "Spazio precedente. Scorri a destra con tre o quattro dita sul Trackpad o sull’immagine del Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前のスペース。トラックパッドで3本指で右にスワイプします。"
+            "value" : "前のスペース。トラックパッドまたはMac画面で3本指または4本指で右にスワイプします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이전 Space. 트랙패드에서 세 손가락으로 오른쪽으로 쓸어넘깁니다."
+            "value" : "이전 Space. 트랙패드나 Mac 화면에서 세 손가락 또는 네 손가락으로 오른쪽으로 쓸어넘깁니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Space anterior. Deslize para a direita com três dedos no trackpad."
+            "value" : "Space anterior. Deslize para a direita com três ou quatro dedos no Trackpad ou na imagem do Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上一个空间。在触控板上三指向右轻扫。"
+            "value" : "上一个空间。在触控板或 Mac 画面上三指或四指向右轻扫。"
           }
         }
       }
@@ -42145,61 +42145,61 @@
         }
       }
     },
-    "Show Desktop. Four-finger swipe down on the Trackpad." : {
+    "Show Desktop. Four-finger swipe down on the Trackpad or Mac picture." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schreibtisch anzeigen. Mit vier Fingern auf dem Trackpad nach unten streichen."
+            "value" : "Schreibtisch zeigen. Mit vier Fingern auf dem Trackpad oder Mac-Bild nach unten streichen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show Desktop. Four-finger swipe down on the Trackpad."
+            "value" : "Show Desktop. Four-finger swipe down on the Trackpad or Mac picture."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrar escritorio. Desliza hacia abajo con cuatro dedos en el Trackpad."
+            "value" : "Mostrar escritorio. Desliza hacia abajo con cuatro dedos en el Trackpad o en la imagen del Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Afficher le bureau. Balayez vers le bas avec quatre doigts sur le Trackpad."
+            "value" : "Afficher le bureau. Balayez vers le bas avec quatre doigts sur le Trackpad ou l’image du Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostra Scrivania. Scorri verso il basso con quattro dita sul Trackpad."
+            "value" : "Mostra Scrivania. Scorri verso il basso con quattro dita sul Trackpad o sull’immagine del Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "デスクトップを表示。トラックパッドを4本指で下にスワイプします。"
+            "value" : "デスクトップを表示。トラックパッドまたはMac画面を4本指で下にスワイプします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "데스크탑 보기. 트랙패드에서 네 손가락으로 아래로 쓸어내립니다."
+            "value" : "데스크탑 보기. 트랙패드나 Mac 화면에서 네 손가락으로 아래로 쓸어내립니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrar Mesa. Deslize para baixo com quatro dedos no Trackpad."
+            "value" : "Mostrar Mesa. Deslize para baixo com quatro dedos no Trackpad ou na imagem do Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "显示桌面。在触控板上四指向下轻扫。"
+            "value" : "显示桌面。在触控板或 Mac 画面上四指向下轻扫。"
           }
         }
       }
@@ -44636,120 +44636,120 @@
         }
       }
     },
-    "Swipe down with four fingers on the Trackpad to reveal the Desktop." : {
+    "Swipe down with four fingers on the Trackpad or Mac picture to reveal the Desktop." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streiche mit vier Fingern auf dem Trackpad nach unten, um den Schreibtisch zu zeigen."
+            "value" : "Streiche mit vier Fingern auf dem Trackpad oder Mac-Bild nach unten, um den Schreibtisch anzuzeigen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swipe down with four fingers on the Trackpad to reveal the Desktop."
+            "value" : "Swipe down with four fingers on the Trackpad or Mac picture to reveal the Desktop."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza hacia abajo con cuatro dedos en el trackpad para mostrar el escritorio."
+            "value" : "Desliza hacia abajo con cuatro dedos en el Trackpad o en la imagen del Mac para mostrar el escritorio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balayez vers le bas à quatre doigts sur le trackpad pour afficher le bureau."
+            "value" : "Balayez vers le bas avec quatre doigts sur le Trackpad ou l’image du Mac pour afficher le bureau."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scorri verso il basso con quattro dita sul trackpad per mostrare la scrivania."
+            "value" : "Scorri verso il basso con quattro dita sul Trackpad o sull’immagine del Mac per mostrare la Scrivania."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トラックパッドで4本指で下にスワイプするとデスクトップを表示します。"
+            "value" : "トラックパッドまたはMac画面を4本指で下にスワイプしてデスクトップを表示します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "트랙패드에서 네 손가락으로 아래로 쓸어내려 데스크탑을 표시합니다."
+            "value" : "트랙패드나 Mac 화면에서 네 손가락으로 아래로 쓸어내려 데스크탑을 표시합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deslize para baixo com quatro dedos no trackpad para mostrar a Mesa."
+            "value" : "Deslize para baixo com quatro dedos no Trackpad ou na imagem do Mac para mostrar a Mesa."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在触控板上四指下滑以显示桌面。"
+            "value" : "在触控板或 Mac 画面上四指向下轻扫以显示桌面。"
           }
         }
       }
     },
-    "Swipe down with three fingers on the Trackpad to show windows of the frontmost app." : {
+    "Swipe down with three fingers on the Trackpad or Mac picture to show windows of the frontmost app." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streiche mit drei Fingern auf dem Trackpad nach unten, um Fenster der vordersten App anzuzeigen."
+            "value" : "Streiche mit drei Fingern auf dem Trackpad oder Mac-Bild nach unten, um Fenster der vordersten App zu zeigen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swipe down with three fingers on the Trackpad to show windows of the frontmost app."
+            "value" : "Swipe down with three fingers on the Trackpad or Mac picture to show windows of the frontmost app."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza hacia abajo con tres dedos en el Trackpad para mostrar las ventanas de la app en primer plano."
+            "value" : "Desliza hacia abajo con tres dedos en el Trackpad o en la imagen del Mac para ver las ventanas de la app activa."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balayez vers le bas avec trois doigts sur le Trackpad pour afficher les fenêtres de l’app au premier plan."
+            "value" : "Balayez vers le bas avec trois doigts sur le Trackpad ou l’image du Mac pour afficher les fenêtres de l’app active."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scorri verso il basso con tre dita sul Trackpad per mostrare le finestre dell’app in primo piano."
+            "value" : "Scorri verso il basso con tre dita sul Trackpad o sull’immagine del Mac per mostrare le finestre dell’app attiva."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トラックパッドを3本指で下にスワイプすると、最前面のアプリのウィンドウを表示します。"
+            "value" : "トラックパッドまたはMac画面を3本指で下にスワイプして最前面のアプリのウインドウを表示します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "트랙패드에서 세 손가락으로 아래로 쓸어내리면 최상위 앱의 윈도우를 표시합니다."
+            "value" : "트랙패드나 Mac 화면에서 세 손가락으로 아래로 쓸어내려 맨 앞 앱의 창을 표시합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deslize para baixo com três dedos no Trackpad para mostrar as janelas do app em primeiro plano."
+            "value" : "Deslize para baixo com três dedos no Trackpad ou na imagem do Mac para mostrar as janelas do app em primeiro plano."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在触控板上三指向下轻扫，以显示当前最前方 App 的所有窗口。"
+            "value" : "在触控板或 Mac 画面上三指向下轻扫以显示当前应用的所有窗口。"
           }
         }
       }
@@ -44813,238 +44813,238 @@
         }
       }
     },
-    "Swipe left with three fingers on the Trackpad to move to the next Space." : {
+    "Swipe left with three or four fingers on the Trackpad or Mac picture to move to the next Space." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streiche mit drei Fingern auf dem Trackpad nach links, um zum nächsten Space zu wechseln."
+            "value" : "Streiche mit drei oder vier Fingern auf dem Trackpad oder Mac-Bild nach links, um zum nächsten Space zu wechseln."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swipe left with three fingers on the Trackpad to move to the next Space."
+            "value" : "Swipe left with three or four fingers on the Trackpad or Mac picture to move to the next Space."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza a la izquierda con tres dedos en el trackpad para pasar al siguiente Space."
+            "value" : "Desliza a la izquierda con tres o cuatro dedos en el Trackpad o en la imagen del Mac para ir al siguiente Space."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balayez vers la gauche à trois doigts sur le trackpad pour passer au Space suivant."
+            "value" : "Balayez vers la gauche avec trois ou quatre doigts sur le Trackpad ou l’image du Mac pour passer au Space suivant."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scorri a sinistra con tre dita sul Trackpad per passare allo Space successivo."
+            "value" : "Scorri a sinistra con tre o quattro dita sul Trackpad o sull’immagine del Mac per passare allo Spazio successivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トラックパッドで3本指で左にスワイプすると、次の操作スペースへ移動します。"
+            "value" : "トラックパッドまたはMac画面を3本指または4本指で左にスワイプして次のスペースへ移動します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "트랙패드에서 세 손가락으로 왼쪽으로 쓸어넘겨 다음 Space로 이동하세요."
+            "value" : "트랙패드나 Mac 화면에서 세 손가락 또는 네 손가락으로 왼쪽으로 쓸어 다음 Space로 이동합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deslize para a esquerda com três dedos no Trackpad para ir ao próximo Space."
+            "value" : "Deslize para a esquerda com três ou quatro dedos no Trackpad ou na imagem do Mac para ir ao próximo Space."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在触控板上三指向左轻扫可移至下一个空间。"
+            "value" : "在触控板或 Mac 画面上用三指或四指向左轻扫以切换至下一个空间。"
           }
         }
       }
     },
-    "Swipe right with three fingers on the Trackpad to move to the previous Space." : {
+    "Swipe right with three or four fingers on the Trackpad or Mac picture to move to the previous Space." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streiche mit drei Fingern auf dem Trackpad nach rechts, um zum vorherigen Space zu wechseln."
+            "value" : "Streiche mit drei oder vier Fingern auf dem Trackpad oder Mac-Bild nach rechts, um zum vorherigen Space zu wechseln."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swipe right with three fingers on the Trackpad to move to the previous Space."
+            "value" : "Swipe right with three or four fingers on the Trackpad or Mac picture to move to the previous Space."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza hacia la derecha con tres dedos en el trackpad para ir al espacio anterior."
+            "value" : "Desliza a la derecha con tres o cuatro dedos en el Trackpad o en la imagen del Mac para ir al Space anterior."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balayez vers la droite à trois doigts sur le trackpad pour passer à l’espace précédent."
+            "value" : "Balayez vers la droite avec trois ou quatre doigts sur le Trackpad ou l’image du Mac pour revenir au Space précédent."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scorri verso destra con tre dita sul trackpad per passare allo Spazio precedente."
+            "value" : "Scorri a destra con tre o quattro dita sul Trackpad o sull’immagine del Mac per tornare allo Spazio precedente."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トラックパッドで3本指で右にスワイプすると前の操作スペースへ移動します。"
+            "value" : "トラックパッドまたはMac画面を3本指または4本指で右にスワイプして前のスペースへ移動します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "트랙패드에서 세 손가락으로 오른쪽으로 쓸어넘겨 이전 Space로 이동합니다."
+            "value" : "트랙패드나 Mac 화면에서 세 손가락 또는 네 손가락으로 오른쪽으로 쓸어 이전 Space로 이동합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deslize para a direita com três dedos no trackpad para ir ao Space anterior."
+            "value" : "Deslize para a direita com três ou quatro dedos no Trackpad ou na imagem do Mac para voltar ao Space anterior."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在触控板上三指右滑以切换到上一个空间。"
+            "value" : "在触控板或 Mac 画面上用三指或四指向右轻扫以切换至上一个空间。"
           }
         }
       }
     },
-    "Swipe up with four fingers on the Trackpad to open Apps on your Mac." : {
+    "Swipe up with four fingers on the Trackpad or Mac picture to open Apps on your Mac." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streiche mit vier Fingern auf dem Trackpad nach oben, um Apps auf deinem Mac zu öffnen."
+            "value" : "Streiche mit vier Fingern auf dem Trackpad oder Mac-Bild nach oben, um Apps auf deinem Mac zu öffnen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swipe up with four fingers on the Trackpad to open Apps on your Mac."
+            "value" : "Swipe up with four fingers on the Trackpad or Mac picture to open Apps on your Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza hacia arriba con cuatro dedos en el Trackpad para abrir Apps en tu Mac."
+            "value" : "Desliza hacia arriba con cuatro dedos en el Trackpad o en la imagen del Mac para abrir Apps en tu Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balayez vers le haut avec quatre doigts sur le Trackpad pour ouvrir Apps sur votre Mac."
+            "value" : "Balayez vers le haut avec quatre doigts sur le Trackpad ou l’image du Mac pour ouvrir Apps sur votre Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scorri verso l’alto con quattro dita sul Trackpad per aprire App sul Mac."
+            "value" : "Scorri verso l’alto con quattro dita sul Trackpad o sull’immagine del Mac per aprire App sul Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トラックパッドを4本指で上にスワイプすると、Macのアプリを開きます。"
+            "value" : "トラックパッドまたはMac画面を4本指で上にスワイプしてMacのアプリを開きます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "트랙패드에서 네 손가락으로 위로 쓸어올리면 Mac의 앱을 엽니다."
+            "value" : "트랙패드나 Mac 화면에서 네 손가락으로 위로 쓸어올려 Mac의 앱을 엽니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deslize para cima com quatro dedos no Trackpad para abrir Apps no seu Mac."
+            "value" : "Deslize para cima com quatro dedos no Trackpad ou na imagem do Mac para abrir Apps no seu Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在触控板上四指向上轻扫，以打开 Mac 上的 App。"
+            "value" : "在触控板或 Mac 画面上四指向上轻扫，以打开 Mac 上的 App。"
           }
         }
       }
     },
-    "Swipe up with three fingers on the Trackpad to open Mission Control." : {
+    "Swipe up with three fingers on the Trackpad or Mac picture to open Mission Control." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streiche mit drei Fingern auf dem Trackpad nach oben, um Mission Control zu öffnen."
+            "value" : "Streiche mit drei Fingern auf dem Trackpad oder Mac-Bild nach oben, um Mission Control zu öffnen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swipe up with three fingers on the Trackpad to open Mission Control."
+            "value" : "Swipe up with three fingers on the Trackpad or Mac picture to open Mission Control."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza hacia arriba con tres dedos en el trackpad para abrir Mission Control."
+            "value" : "Desliza hacia arriba con tres dedos en el Trackpad o en la imagen del Mac para abrir Mission Control."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balayez vers le haut à trois doigts sur le trackpad pour ouvrir Mission Control."
+            "value" : "Balayez vers le haut avec trois doigts sur le Trackpad ou l’image du Mac pour ouvrir Mission Control."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scorri verso l’alto con tre dita sul trackpad per aprire Mission Control."
+            "value" : "Scorri verso l’alto con tre dita sul Trackpad o sull’immagine del Mac per aprire Mission Control."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トラックパッドで3本指で上にスワイプしてMission Controlを開きます。"
+            "value" : "トラックパッドまたはMac画面を3本指で上にスワイプしてMission Controlを開きます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "트랙패드에서 세 손가락으로 위로 쓸어올려 Mission Control을 엽니다."
+            "value" : "트랙패드나 Mac 화면에서 세 손가락으로 위로 쓸어올려 Mission Control을 엽니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deslize para cima com três dedos no trackpad para abrir o Mission Control."
+            "value" : "Deslize para cima com três dedos no Trackpad ou na imagem do Mac para abrir o Mission Control."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在触控板上三指向上轻扫以打开 Mission Control。"
+            "value" : "在触控板或 Mac 画面上三指向上轻扫以打开 Mission Control。"
           }
         }
       }
@@ -48956,6 +48956,124 @@
         }
       }
     },
+    "Three- or four-finger swipe left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit drei oder vier Fingern nach links streichen"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three- or four-finger swipe left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslizar a la izquierda con tres o cuatro dedos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balayage à trois ou quatre doigts vers la gauche"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scorri a sinistra con tre o quattro dita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3本指または4本指で左にスワイプ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세 손가락 또는 네 손가락으로 왼쪽으로 쓸기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslizar à esquerda com três ou quatro dedos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三指或四指向左轻扫"
+          }
+        }
+      }
+    },
+    "Three- or four-finger swipe right" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit drei oder vier Fingern nach rechts streichen"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three- or four-finger swipe right"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslizar a la derecha con tres o cuatro dedos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balayage à trois ou quatre doigts vers la droite"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scorri a destra con tre o quattro dita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3本指または4本指で右にスワイプ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세 손가락 또는 네 손가락으로 오른쪽으로 쓸기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslizar à direita com três ou quatro dedos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三指或四指向右轻扫"
+          }
+        }
+      }
+    },
     "Three-finger swipe down" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49011,124 +49129,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "三指下滑"
-          }
-        }
-      }
-    },
-    "Three-finger swipe left" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit drei Fingern nach links streichen"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Three-finger swipe left"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deslizar a la izquierda con tres dedos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Balayage gauche à trois doigts"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scorri a sinistra con tre dita"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3本指で左にスワイプ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "세 손가락으로 왼쪽으로 쓸기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deslizar à esquerda com três dedos"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "三指向左轻扫"
-          }
-        }
-      }
-    },
-    "Three-finger swipe right" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit drei Fingern nach rechts streichen"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Three-finger swipe right"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deslizar a la derecha con tres dedos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Balayer à droite à trois doigts"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scorri a destra con tre dita"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3本指で右にスワイプ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "세 손가락으로 오른쪽으로 쓸어넘기기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deslizar à direita com três dedos"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "三指向右轻扫"
           }
         }
       }

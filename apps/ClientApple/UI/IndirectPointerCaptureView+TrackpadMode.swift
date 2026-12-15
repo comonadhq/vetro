@@ -44,6 +44,7 @@ extension IndirectPointerCaptureUIView {
             suppressedDirectTouches.insert(key)
         }
         directTouchIdentifiers.removeAll()
+        clearPinchPromotionState()
         activeDirectTouchSurfaceRevision = nil
         activeDragSurfaceRevision = nil
         let output = store.pictureTouchEngine.cancelActiveTouches(
@@ -132,6 +133,10 @@ extension IndirectPointerCaptureUIView {
             return
         }
         store.cancelScrollMomentum(emitEndedIfDispatched: true)
+        if pinchPhase != .idle || pendingPinchSwipePromotion {
+            handleDirectTouchesBeganDuringPinch(directTouches, timestamp: timestamp, isRelativeTrackpad: true)
+            return
+        }
         let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
         if directTouchIdentifiers.isEmpty {
             guard pinchPhase == .idle,
@@ -152,6 +157,8 @@ extension IndirectPointerCaptureUIView {
             suppressAndCancelRelativeTrackpadTouches(emitScrollCancel: false)
             return
         }
+        let wasDragging = store.trackpadEngine.isDragging
+        let dragRevision = activeDragSurfaceRevision
         let samples = makeDirectSamples(from: directTouches)
         let output = store.trackpadEngine.touchesBegan(
             samples,
@@ -159,12 +166,20 @@ extension IndirectPointerCaptureUIView {
             surfaceSize: bounds.size,
             cursor: &store.cursorState
         )
+        if wasDragging, !store.trackpadEngine.isDragging {
+            activeDragSurfaceRevision = nil
+        }
         syncRelativeDragPinchPriority()
         scheduleRelativeHoldTimerIfNeeded()
-        dispatchRelativeTrackpadOutput(output)
+        if wasDragging, !store.trackpadEngine.isDragging {
+            dispatchRelativeTrackpadEndOutput(output, wasDragging: true, dragRevision: dragRevision)
+        } else {
+            dispatchRelativeTrackpadOutput(output)
+        }
     }
 
     func handleRelativeTrackpadTouchesMoved(_ directTouches: [UITouch], timestamp: TimeInterval) {
+        updatePinchSuppressedDirectLocations(for: directTouches)
         let activeDirect = directTouches.filter { !suppressedDirectTouches.contains(ObjectIdentifier($0)) }
         guard !activeDirect.isEmpty else {
             return
@@ -201,6 +216,7 @@ extension IndirectPointerCaptureUIView {
             return
         }
         let sequenceRevision = activeDirectTouchSurfaceRevision
+        removePinchSuppressedDirectLocations(for: directTouches)
         let unsuppressed = extractUnsuppressedDirectTouches(from: directTouches)
         let samples = makeDirectSamples(from: unsuppressed)
         removeDirectIdentifiers(for: directTouches)
@@ -234,6 +250,7 @@ extension IndirectPointerCaptureUIView {
         let sequenceRevision = activeDirectTouchSurfaceRevision
         let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
         let surfaceMatches = sequenceRevision != nil && sequenceRevision == currentOutcomeRevision
+        removePinchSuppressedDirectLocations(for: directTouches)
         for touch in directTouches {
             suppressedDirectTouches.remove(ObjectIdentifier(touch))
         }
@@ -254,6 +271,7 @@ extension IndirectPointerCaptureUIView {
             suppressedDirectTouches.insert(key)
         }
         directTouchIdentifiers.removeAll()
+        clearPinchPromotionState()
         isDragPriorityTouchSequence = false
         activeDirectTouchSurfaceRevision = nil
         activeDragSurfaceRevision = nil
@@ -270,9 +288,57 @@ extension IndirectPointerCaptureUIView {
         relativeHoldTimer?.invalidate()
         relativeHoldTimer = nil
     }
+
+    func dispatchDirectTouchEndOutput(
+        _ output: TrackpadGestureOutput,
+        wasDragging: Bool,
+        dragRevision: UInt64?
+    ) {
+        guard wasDragging else {
+            store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
+            return
+        }
+        var ordinaryEvents: [InputEvent] = []
+        var releaseEvents: [InputEvent] = []
+        for event in output.events {
+            if case .pointerButton(_, isDown: false, _, _) = event {
+                releaseEvents.append(event)
+            } else {
+                ordinaryEvents.append(event)
+            }
+        }
+        if !ordinaryEvents.isEmpty {
+            store.enqueueTrackpadOutput(
+                TrackpadGestureOutput(events: ordinaryEvents, haptic: nil),
+                scrollSource: .directPicture
+            )
+        }
+        store.enqueueButtonReleases(releaseEvents, preferredSurfaceRevision: dragRevision)
+    }
+
+    func partitionTouches(_ touches: Set<UITouch>) -> (direct: [UITouch], indirect: [UITouch]) {
+        var direct: [UITouch] = []
+        var indirect: [UITouch] = []
+        for touch in touches {
+            let kind: PointerTouchKind = switch touch.type {
+            case .indirectPointer:
+                .indirectPointer
+            case .pencil:
+                .pencil
+            default:
+                .directTouch
+            }
+            if PhysicalPointerClassifier.classify(touchKind: kind) == .physicalMouse {
+                indirect.append(touch)
+            } else {
+                direct.append(touch)
+            }
+        }
+        return (direct, indirect)
+    }
 }
 
-private extension IndirectPointerCaptureUIView {
+extension IndirectPointerCaptureUIView {
     func syncRelativeDragPinchPriority() {
         if store.trackpadEngine.isHoldCueArmed || store.trackpadEngine.isDragging {
             isDragPriorityTouchSequence = true

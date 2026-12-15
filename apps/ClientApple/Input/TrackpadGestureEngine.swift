@@ -57,6 +57,8 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     static let twoFingerTapMaxDurationSeconds: TimeInterval = 0.30
     static let tapMaxDriftPoints: CGFloat = 10.0
     static let twoFingerTapMaxDriftPoints: CGFloat = 12.0
+    static let pinchSpreadSuppressionPoints: CGFloat = 16.0
+    static let earlyDragSwipePromotionWindowSeconds: TimeInterval = 0.18
     static let swipeThresholdPoints: CGFloat = 48.0
 
     struct HoldCueState: Equatable {
@@ -68,6 +70,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     struct TwoFingerCandidateState: Equatable {
         let startPoints: [Int: CGPoint]
         let startCentroid: CGPoint
+        let startSpread: CGFloat
         let startTime: TimeInterval
         let tapDisqualified: Bool
     }
@@ -77,7 +80,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         case singleFingerCandidate(touchID: Int, startPoint: CGPoint, startTime: TimeInterval)
         case singleFingerMove
         case holdCueArmed(HoldCueState)
-        case dragging(anchorTouchID: Int, dragTouchID: Int)
+        case dragging(anchorTouchID: Int, dragTouchID: Int, startedAt: TimeInterval)
         case twoFingerCandidate(TwoFingerCandidateState)
         case twoFingerScroll
         case swipePending(fingerCount: Int, startCentroid: CGPoint)
@@ -102,6 +105,15 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         return false
     }
 
+    var blocksPinch: Bool {
+        switch mode {
+        case .holdCueArmed, .dragging, .swipePending, .swipeCommitted:
+            true
+        case .idle, .singleFingerCandidate, .singleFingerMove, .twoFingerCandidate, .twoFingerScroll:
+            false
+        }
+    }
+
     mutating func touchesBegan(
         _ samples: [TrackpadTouchSample],
         at timestamp: TimeInterval,
@@ -111,10 +123,10 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         for sample in samples {
             activeTouches[sample.id] = sample.location
         }
-        updateModeOnTouchDown(samples: samples, at: timestamp)
+        let output = updateModeOnTouchDown(samples: samples, at: timestamp, cursor: &cursor)
         cursor.isHoldCueActive = isHoldCueArmed
         cursor.isDragging = isDragging
-        return .empty
+        return output
     }
 
     mutating func evaluateHoldTimer(
@@ -191,5 +203,48 @@ struct TrackpadGestureEngine: Equatable, Sendable {
             events.append(.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled)))
         }
         return TrackpadGestureOutput(events: events, haptic: wasDragging ? .dragEnded : nil)
+    }
+
+    func currentCentroid() -> CGPoint {
+        guard !activeTouches.isEmpty else {
+            return .zero
+        }
+        var sumX: CGFloat = 0
+        var sumY: CGFloat = 0
+        for point in activeTouches.values {
+            sumX += point.x
+            sumY += point.y
+        }
+        let divisor = CGFloat(activeTouches.count)
+        return CGPoint(x: sumX / divisor, y: sumY / divisor)
+    }
+
+    func currentTwoFingerSpread() -> CGFloat {
+        let points = Array(activeTouches.values)
+        guard points.count >= 2 else {
+            return 0
+        }
+        return Self.distance(from: points[0], to: points[1])
+    }
+
+    static func distance(from start: CGPoint, to end: CGPoint) -> CGFloat {
+        hypot(end.x - start.x, end.y - start.y)
+    }
+
+    static func detectSwipe(fingers: SwipeFingers, from start: CGPoint, to end: CGPoint) -> SwipeOutcome {
+        let dx = end.x - start.x
+        let dy = end.y - start.y
+        let direction: SwipeDirection
+        if abs(dx) >= abs(dy), abs(dx) >= swipeThresholdPoints {
+            direction = dx < 0 ? .left : .right
+        } else if abs(dy) > abs(dx), abs(dy) >= swipeThresholdPoints {
+            direction = dy < 0 ? .up : .down
+        } else {
+            return .none
+        }
+        guard let action = TouchGestureCatalog.swipeAction(for: fingers, direction: direction) else {
+            return .none
+        }
+        return .action(action)
     }
 }

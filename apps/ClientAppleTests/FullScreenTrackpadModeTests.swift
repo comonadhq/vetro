@@ -317,7 +317,7 @@ struct FullScreenTrackpadModeTests {
         return false
     }
 
-    private func makeConnectedStore() async throws -> (WorkspaceStore, GatedOrderTransport) {
+    func makeConnectedStore() async throws -> (WorkspaceStore, GatedOrderTransport) {
         let transport = GatedOrderTransport(pauseFirstInput: false)
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(

@@ -45,9 +45,9 @@ The plan in `docs/plans/vetro-v1/B15.md`, ADR 0007, and ADR 0011 record the deci
 - Scroll active phases, momentum phases, and `contentZoom` tag 7 round-trip on the wire. Unknown phase bytes, simultaneous active and momentum phases, and non-finite floats fail with `valueOutOfRange`. Version 4 fails with `unsupportedProtocolVersion(4)` [criterion:WIRE-2].
 - `CGEventInjector.makeScrollEvent` sets `scrollWheelEventScrollPhase` and `scrollWheelEventMomentumPhase` for active, momentum, and none phases without live event posting [criterion:SCROLL-HOST-1].
 - With the native magnify flag off, `contentZoom` injects Command-Plus (`0x18`) or Command-Minus (`0x1B`) and 0 `.magnify` events. With the flag on, a failed `.magnify` falls back to key steps and increments `magnifyFallbackCount`. View-only, forced view-only, non-frontmost window, and pre-handshake states inject 0 events [criterion:ZOOM-HOST-1].
-- A tap on the Mac picture at 2x local zoom clicks the Mac point under the finger. A held drag moves from down point to lift point. A two-finger pan sends `pointerMove` to the touch point first, then `scroll`. Blur, view-only, and privacy lock release held drag and emit 0 new events [criterion:TOUCH-1].
+- A tap on the Mac picture at 2x local zoom clicks the Mac point under the finger. A held drag moves from down point to lift point. A two-finger pan sends `pointerMove` to the touch point first, then `scroll`. Three- and four-finger swipes work directly on the Mac picture. Blur, view-only, and privacy lock release held drag and emit 0 new events [criterion:TOUCH-1].
 - A two-finger scroll emits began, changed, and ended phases. A fast flick steps through momentum began, changed, and ended phases. A slow or paused lift starts 0 momentum phases. Blur, view-only, privacy lock, and a new touch cancel momentum at once [criterion:MOMENTUM-1].
-- A trackpad pinch emits `.contentZoom` phases with signed magnification deltas and leaves `cursorState.zoomScale` unchanged. A picture pinch updates `zoomScale` and emits 0 `.contentZoom` events. View-only, blur, and privacy lock emit 0 `.contentZoom` events [criterion:PINCH-1].
+- A trackpad pinch emits `.contentZoom` phases with signed magnification deltas and leaves `cursorState.zoomScale` unchanged. A picture pinch updates `zoomScale` and emits 0 `.contentZoom` events. Pinch stays blocked during three- and four-finger swipes and active drags. A third finger during pinch cancels pinch and promotes retained contacts to a swipe. View-only, blur, and privacy lock emit 0 `.contentZoom` events [criterion:PINCH-1].
 
 ## Controls
 
@@ -58,8 +58,11 @@ The plan in `docs/plans/vetro-v1/B15.md`, ADR 0007, and ADR 0011 record the deci
 | SCROLL-HOST-1 | `host-scroll-phase-fields` | `Tests/InputEngineTests/ScrollAndZoomInputTests.swift` | "CGEventInjector sets public scroll and momentum phase fields" |
 | ZOOM-HOST-1 | `host-content-zoom-gate` | `Tests/InputEngineTests/ScrollAndZoomInputTests.swift` | "Content zoom posts Command-Plus/Minus by default and respects the gate" |
 | TOUCH-1 | `picture-touch-maps-viewport` | `apps/ClientAppleTests/DirectPictureTouchTests.swift` | "Tap at 2x local zoom clicks the Mac point under the finger" |
+| TOUCH-1 | `picture-touch-swipes` | `apps/ClientAppleTests/DirectPictureTouchTests+Swipes.swift` | "Mac picture supports three- and four-finger swipes" |
 | MOMENTUM-1 | `scroll-momentum-phases` | `apps/ClientAppleTests/ScrollMomentumTests.swift` | "Fast flick emits active phases then coasts through momentum phases" |
 | PINCH-1 | `trackpad-content-pinch` | `apps/ClientAppleTests/ContentZoomPinchTests.swift` | "Trackpad pinch emits contentZoom phases with unchanged local zoom" |
+| PINCH-1 | `pinch-yields-to-swipes` | `apps/ClientAppleTests/ContentZoomPinchTests.swift` | "Trackpad pinch yields to multi-finger swipes" |
+| PINCH-1 | `pinch-promotes-to-swipe` | `apps/ClientAppleTests/ContentZoomPinchTests.swift` | "Trackpad pinch cancels and promotes to swipe on third finger" |
 
 ## Formal model
 
