@@ -11,6 +11,7 @@ The plan in `docs/plans/vetro-v1/B15.md` and ADR 0011 record the decisions of th
 - `appExpose` maps to 125 with Control, `showDesktop` maps to 103 with no modifiers, and `showApps` maps to `nil`.
 - `HeldInputTracker` translates a shortcut-backed `SystemAction` into key-down, key-up, and (when modifiers are non-empty) a modifier clear event (`Sources/InputEngine/HeldInputTracker.swift`).
 - `HeldInputTracker` translates `.systemAction(.showApps)` to `InjectedHIDAction.openAppsView`.
+- `CGEventInjector.makeKeyEvent` preserves intrinsic `maskSecondaryFn`, `maskNumericPad`, and `maskNonCoalesced` flags while replacing only explicit user modifier bits (`Sources/InputEngine/EventInjector.swift`).
 - `CGEventInjector` removes `postSystemShortcut` and `InjectedHIDAction.systemShortcut`, and handles `.openAppsView` by opening `/System/Applications/Apps.app` with `NSWorkspace.shared.open(_:)` (`Sources/InputEngine/EventInjector.swift`).
 - Every `SystemAction`, including `.showApps`, passes through `InputEngine.validateInputGate` (`Sources/InputEngine/InputEngine.swift`). View-only, forced view-only, and pre-handshake states throw and inject 0 actions.
 
@@ -29,16 +30,19 @@ The plan in `docs/plans/vetro-v1/B15.md` and ADR 0011 record the decisions of th
 - `TrackpadGestureEngine.Mode.swipePending(fingerCount:startCentroid:)` records the active finger count and start centroid (`apps/ClientApple/Input/TrackpadGestureEngine.swift`).
 - When a finger lands or lifts with 3 or more contacts down, `TrackpadGestureEngine` restarts the pending swipe from the new centroid (`apps/ClientApple/Input/TrackpadGestureEngine+Transitions.swift`).
 - When contacts drop below 3 during a pending swipe, the engine returns to `.idle`.
+- `TrackpadGestureEngine` promotes staggered contacts from `.singleFingerMove`, `.holdCueArmed`, `.twoFingerCandidate`, and `.twoFingerScroll` into `.swipePending` and cancels any open scroll phase (`apps/ClientApple/Input/TrackpadGestureEngine+Transitions.swift`).
+- `DirectPictureTouchEngine` runs three- and four-finger swipes directly on the Mac picture, promotes staggered scroll or early drag contacts cleanly, and shares `TrackpadGestureEngine.detectSwipe` (`apps/ClientApple/Input/DirectPictureTouchEngine.swift`).
 - `TrackpadGestureEngine.detectSwipe(fingers:from:to:)` maps 3 fingers at 48 pt or more to `.spaceRight` (left), `.spaceLeft` (right), `.missionControl` (up), and `.appExpose` (down).
-- `detectSwipe` maps 4 fingers at 48 pt or more to `.showApps` (up), `.showDesktop` (down), and `.none` (left or right). Five or more fingers emit `.none`.
+- `detectSwipe` maps 4 fingers at 48 pt or more to `.showApps` (up), `.showDesktop` (down), `.spaceRight` (left), and `.spaceLeft` (right). Five or more fingers emit `.none`.
 - After one action emits, the engine enters `.swipeCommitted` until all contacts lift, so one gesture emits at most one action and 0 haptics.
+- `TrackpadControlUIView`, `IndirectPointerCaptureUIView`, and `PhysicalKeyboardResponderView` return `.none` from `editingInteractionConfiguration`, block pinch during three- or four-finger swipes and active drags, and defer system edge gestures on the connected workspace.
 
 ## Acceptance criteria
 
-- Through `InputEngine.handleInput`, Mission Control posts key 126 with Control, and Spaces post 123 and 124 with Control. Spotlight posts 49 and `appSwitcher` posts 48, both with Command. `postSystemShortcut` and `InjectedHIDAction.systemShortcut` have 0 uses [criterion:SHORTCUT-1].
-- App Exposé posts key 125 with Control and 0 key 48 events. Show Desktop posts key 103. The Apps action emits `.openAppsView` through the `InputEngine` gate. In view-only, forced view-only, and pre-handshake states, each new action injects 0 events [criterion:SHORTCUT-2].
-- 3 fingers down, a fourth finger 200 pt away, and a 1 pt move emit 0 actions. A lift from 4 fingers to 3 and a 1 pt move also emit 0 actions. 3 remaining fingers that move 64 pt emit 1 action [criterion:SWIPE-1].
-- A three-finger swipe of 64 pt down emits `appExpose` and 0 `appSwitcher`. Up emits `missionControl`, left emits `spaceRight`, and right emits `spaceLeft`. Four fingers up emit `showApps`, down emit `showDesktop`, and left or right emit 0 actions. Each swipe emits at most 1 action and 0 haptics [criterion:SWIPE-2].
+- Through `InputEngine.handleInput`, Mission Control posts key 126 with Control, and Spaces post 123 and 124 with Control. Spotlight posts 49 and `appSwitcher` posts 48, both with Command. `CGEventInjector.makeKeyEvent` preserves `maskSecondaryFn` and `maskNumericPad` on arrow and function shortcuts. `postSystemShortcut` and `InjectedHIDAction.systemShortcut` have 0 uses [criterion:SHORTCUT-1].
+- App Exposé posts key 125 with Control and 0 key 48 events. Show Desktop posts key 103 with `maskSecondaryFn`. The Apps action emits `.openAppsView` through the `InputEngine` gate. In view-only, forced view-only, and pre-handshake states, each new action injects 0 events [criterion:SHORTCUT-2].
+- 3 fingers down, a fourth finger 200 pt away, and a 1 pt move emit 0 actions. A lift from 4 fingers to 3 and a 1 pt move also emit 0 actions. 3 remaining fingers that move 64 pt emit 1 action. Staggered finger contacts from pointer move or two-finger scroll promote to swipe and cancel any open scroll phase [criterion:SWIPE-1].
+- A three-finger swipe of 64 pt down emits `appExpose` and 0 `appSwitcher`. Up emits `missionControl`, left emits `spaceRight`, and right emits `spaceLeft`. Four fingers up emit `showApps`, down emit `showDesktop`, left emit `spaceRight`, and right emit `spaceLeft`. Each swipe emits at most 1 action and 0 haptics [criterion:SWIPE-2].
 - All eight `SystemAction` values round-trip on the wire, and raw values 0 and 9 fail with `valueOutOfRange`. A `hello` or `welcome` of version 3 fails with `unsupportedProtocolVersion(3)` [criterion:WIRE-1].
 
 ## Controls
@@ -46,8 +50,10 @@ The plan in `docs/plans/vetro-v1/B15.md` and ADR 0011 record the decisions of th
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
 | SHORTCUT-1 | `system-shortcut-table` | `Tests/InputEngineTests/SystemShortcutTests.swift` | "System actions inject key events from the shortcut table" |
+| SHORTCUT-1 | `system-shortcut-cg-flags` | `Tests/InputEngineTests/SystemShortcutTests.swift` | "CGEventInjector preserves SecondaryFn and NumericPad flags for arrow and function shortcuts" |
 | SHORTCUT-2 | `system-shortcut-new-actions` | `Tests/InputEngineTests/SystemShortcutTests.swift` | "App Expose, Show Desktop, and Apps inject through the gate" |
 | SWIPE-1 | `swipe-restarts-on-finger-change` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Pending swipe restarts from the new centroid on finger change" |
+| SWIPE-1 | `swipe-staggered-landing` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Staggered finger landing from pointer move or two-finger scroll still emits swipe and cancels scroll" |
 | SWIPE-2 | `swipe-maps-each-direction` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Three- and four-finger swipes map each direction to one action" |
 | WIRE-1 | `wire-system-actions` | `Tests/CoreProtocolTests/MessageCodecLawTests.swift` | "All eight SystemAction values round-trip and raw values 0 and 9 fail" |
 | WIRE-1 | `vd-proto-version` | `Tests/CoreProtocolTests/SessionStateMachineTests.swift` | "Unsupported protocol version is rejected on hello and welcome" |

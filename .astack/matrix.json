@@ -716,7 +716,8 @@
     {
       "criterion": "SHORTCUT-1",
       "controls": [
-        "system-shortcut-table"
+        "system-shortcut-table",
+        "system-shortcut-cg-flags"
       ]
     },
     {
@@ -728,7 +729,8 @@
     {
       "criterion": "SWIPE-1",
       "controls": [
-        "swipe-restarts-on-finger-change"
+        "swipe-restarts-on-finger-change",
+        "swipe-staggered-landing"
       ]
     },
     {
@@ -766,7 +768,8 @@
     {
       "criterion": "TOUCH-1",
       "controls": [
-        "picture-touch-maps-viewport"
+        "picture-touch-maps-viewport",
+        "picture-touch-swipes"
       ]
     },
     {
@@ -778,7 +781,8 @@
     {
       "criterion": "PINCH-1",
       "controls": [
-        "trackpad-content-pinch"
+        "trackpad-content-pinch",
+        "pinch-yields-to-swipes"
       ]
     },
     {
@@ -1134,7 +1138,8 @@
         "fullscreen-trackpad-gestures",
         "fullscreen-trackpad-mode-switch-cancel",
         "fullscreen-trackpad-view-only",
-        "fullscreen-trackpad-indirect-and-exit"
+        "fullscreen-trackpad-indirect-and-exit",
+        "fullscreen-pinch-yields-to-swipes"
       ]
     },
     {
