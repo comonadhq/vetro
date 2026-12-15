@@ -1,5 +1,4 @@
 import AppKit
-import CoreML
 import SwiftUI
 import Testing
 import Vision
@@ -34,10 +33,18 @@ func waitForVisibleText(_ expected: String, in view: NSView, timeout: Duration =
 func recognizedText(in view: NSView) throws -> String {
     let bounds = view.bounds
     try #require(bounds.width >= 1 && bounds.height >= 1, "the view rendered an empty frame")
+    let passes = try [4.0, 2.5].map { scale in
+        try recognizeFastText(in: view, bounds: bounds, scale: scale)
+    }
+    return passes.joined(separator: "\n")
+}
+
+@MainActor
+private func recognizeFastText(in view: NSView, bounds: NSRect, scale: CGFloat) throws -> String {
     let bitmap = try #require(NSBitmapImageRep(
         bitmapDataPlanes: nil,
-        pixelsWide: Int(bounds.width * 2),
-        pixelsHigh: Int(bounds.height * 2),
+        pixelsWide: Int(bounds.width * scale),
+        pixelsHigh: Int(bounds.height * scale),
         bitsPerSample: 8,
         samplesPerPixel: 4,
         hasAlpha: true,
@@ -48,22 +55,10 @@ func recognizedText(in view: NSView) throws -> String {
     ))
     bitmap.size = bounds.size
     view.cacheDisplay(in: bounds, to: bitmap)
-    let request = try makeAccurateCPUTextRecognitionRequest()
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .fast
+    request.usesLanguageCorrection = false
+    request.minimumTextHeight = 0
     try VNImageRequestHandler(cgImage: #require(bitmap.cgImage)).perform([request])
     return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
-}
-
-private func makeAccurateCPUTextRecognitionRequest() throws -> VNRecognizeTextRequest {
-    let request = VNRecognizeTextRequest()
-    request.recognitionLevel = .accurate
-    request.usesLanguageCorrection = false
-    for (stage, devices) in try request.supportedComputeStageDevices {
-        if let cpuDevice = devices.first(where: {
-            if case .cpu = $0 { return true }
-            return false
-        }) {
-            request.setComputeDevice(cpuDevice, for: stage)
-        }
-    }
-    return request
 }
