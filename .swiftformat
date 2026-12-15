@@ -9,5 +9,5 @@
 --semicolons never
 --self remove
 --importgrouping testable-bottom
---disable redundantSelf,wrapMultilineStatementBraces
+--disable redundantSelf,wrapMultilineStatementBraces,wrapFunctionBodies,wrapIfExpressionBodies,wrapIfStatementBodies,wrapLoopBodies,wrapPropertyBodies
 --exclude .build,DerivedData

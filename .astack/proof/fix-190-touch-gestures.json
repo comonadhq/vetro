@@ -66,6 +66,10 @@
     {
       "path": "README.md",
       "obligation": "SHORTCUT-1"
+    },
+    {
+      "path": ".swiftformat",
+      "obligation": "SHORTCUT-1"
     }
   ],
   "domain": {
