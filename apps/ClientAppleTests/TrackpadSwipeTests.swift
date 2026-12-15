@@ -128,4 +128,76 @@ struct TrackpadSwipeTests {
 
         _ = engine.touchesEnded(secondMoveSamples, at: 1.15, surfaceSize: surface, cursor: &cursor)
     }
+
+    @Test(
+        "Staggered finger landing from pointer move or two-finger scroll still emits swipe and cancels scroll [control:swipe-staggered-landing]"
+    )
+    func staggeredFingerLandingPromotesToSwipeAndCancelsActiveScroll() {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
+        let surface = CGSize(width: 400, height: 400)
+
+        let f1Start = TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 200))
+        _ = engine.touchesBegan([f1Start], at: 1.0, surfaceSize: surface, cursor: &cursor)
+        let f1Moved = TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 184))
+        _ = engine.touchesMoved([f1Moved], at: 1.02, surfaceSize: surface, cursor: &cursor)
+        #expect(engine.mode == .singleFingerMove)
+
+        let f2 = TrackpadTouchSample(id: 2, location: CGPoint(x: 140, y: 184))
+        let f3 = TrackpadTouchSample(id: 3, location: CGPoint(x: 180, y: 184))
+        _ = engine.touchesBegan([f2], at: 1.03, surfaceSize: surface, cursor: &cursor)
+        _ = engine.touchesBegan([f3], at: 1.05, surfaceSize: surface, cursor: &cursor)
+
+        let swipeUp = [
+            TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 120)),
+            TrackpadTouchSample(id: 2, location: CGPoint(x: 140, y: 120)),
+            TrackpadTouchSample(id: 3, location: CGPoint(x: 180, y: 120))
+        ]
+        let promotedMissionControl = engine.touchesMoved(swipeUp, at: 1.10, surfaceSize: surface, cursor: &cursor)
+        #expect(promotedMissionControl.events == [.systemAction(.missionControl)])
+        _ = engine.touchesEnded(swipeUp, at: 1.14, surfaceSize: surface, cursor: &cursor)
+
+        let s1 = TrackpadTouchSample(id: 11, location: CGPoint(x: 140, y: 200))
+        let s2 = TrackpadTouchSample(id: 12, location: CGPoint(x: 180, y: 200))
+        _ = engine.touchesBegan([s1, s2], at: 2.0, surfaceSize: surface, cursor: &cursor)
+        let scrollMoved = [
+            TrackpadTouchSample(id: 11, location: CGPoint(x: 120, y: 200)),
+            TrackpadTouchSample(id: 12, location: CGPoint(x: 160, y: 200))
+        ]
+        let beganScroll = engine.touchesMoved(scrollMoved, at: 2.02, surfaceSize: surface, cursor: &cursor)
+        #expect(beganScroll.events == [.scroll(deltaX: -20, deltaY: 0, isPrecise: true, phase: .active(.began))])
+        #expect(engine.mode == .twoFingerScroll)
+
+        let s3 = TrackpadTouchSample(id: 13, location: CGPoint(x: 200, y: 200))
+        let s4 = TrackpadTouchSample(id: 14, location: CGPoint(x: 240, y: 200))
+        let promotedFromScroll = engine.touchesBegan([s3, s4], at: 2.04, surfaceSize: surface, cursor: &cursor)
+        #expect(promotedFromScroll.events == [
+            .scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled))
+        ])
+
+        let fourLeft = [
+            TrackpadTouchSample(id: 11, location: CGPoint(x: 56, y: 200)),
+            TrackpadTouchSample(id: 12, location: CGPoint(x: 96, y: 200)),
+            TrackpadTouchSample(id: 13, location: CGPoint(x: 136, y: 200)),
+            TrackpadTouchSample(id: 14, location: CGPoint(x: 176, y: 200))
+        ]
+        let fourSpaceRight = engine.touchesMoved(fourLeft, at: 2.09, surfaceSize: surface, cursor: &cursor)
+        #expect(fourSpaceRight.events == [.systemAction(.spaceRight)])
+        _ = engine.touchesEnded(fourLeft, at: 2.12, surfaceSize: surface, cursor: &cursor)
+
+        let p1 = TrackpadTouchSample(id: 21, location: CGPoint(x: 100, y: 150))
+        let p2 = TrackpadTouchSample(id: 22, location: CGPoint(x: 140, y: 150))
+        _ = engine.touchesBegan([p1, p2], at: 3.0, surfaceSize: surface, cursor: &cursor)
+        let pinchSpread = engine.touchesMoved(
+            [
+                TrackpadTouchSample(id: 21, location: CGPoint(x: 100, y: 150)),
+                TrackpadTouchSample(id: 22, location: CGPoint(x: 170, y: 150))
+            ],
+            at: 3.04,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(pinchSpread.events.isEmpty)
+        #expect(engine.mode != .twoFingerScroll)
+    }
 }

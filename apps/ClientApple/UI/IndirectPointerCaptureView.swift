@@ -340,6 +340,8 @@ private extension IndirectPointerCaptureUIView {
             suppressAndCancelDirectPictureTouches(emitScrollCancel: false)
             return
         }
+        let wasDragging = store.pictureTouchEngine.isDragging
+        let dragRevision = activeDragSurfaceRevision
         let samples = makeDirectSamples(from: directTouches)
         let output = store.pictureTouchEngine.touchesBegan(
             samples,
@@ -347,7 +349,12 @@ private extension IndirectPointerCaptureUIView {
             containerSize: bounds.size,
             cursor: &store.cursorState
         )
-        store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
+        if wasDragging, !store.pictureTouchEngine.isDragging {
+            activeDragSurfaceRevision = nil
+            dispatchDirectTouchEndOutput(output, wasDragging: true, dragRevision: dragRevision)
+        } else {
+            store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
+        }
     }
 
     func handleDirectTouchesMoved(_ directTouches: [UITouch], timestamp: TimeInterval) {

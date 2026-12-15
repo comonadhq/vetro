@@ -11,7 +11,10 @@ extension TrackpadGestureEngine {
         let surfaceSize: CGSize
     }
 
-    mutating func updateModeOnTouchDown(samples: [TrackpadTouchSample], at timestamp: TimeInterval) {
+    mutating func updateModeOnTouchDown(
+        samples: [TrackpadTouchSample],
+        at timestamp: TimeInterval
+    ) -> TrackpadGestureOutput {
         let count = activeTouches.count
         switch mode {
         case .idle:
@@ -19,35 +22,42 @@ extension TrackpadGestureEngine {
             if case .twoFingerCandidate = mode {
                 scrollVelocityTracker.reset(at: timestamp)
             }
-        case .singleFingerCandidate:
+            return .empty
+        case .singleFingerCandidate, .singleFingerMove:
             if count == 2 {
                 scrollVelocityTracker.reset(at: timestamp)
-                mode = .twoFingerCandidate(
-                    TwoFingerCandidateState(
-                        startPoints: activeTouches,
-                        startCentroid: currentCentroid(),
-                        startTime: timestamp,
-                        tapDisqualified: false
-                    )
-                )
+                mode = .twoFingerCandidate(makeTwoFingerCandidate(at: timestamp))
             } else if count >= 3 {
                 mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
             }
-        case let .holdCueArmed(cue) where cue.dragTouchID == nil:
-            if let second = samples.first(where: { $0.id != cue.anchorTouchID }) {
+            return .empty
+        case let .holdCueArmed(cue):
+            if count >= 3 {
+                mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+            } else if cue.dragTouchID == nil,
+                      let second = samples.first(where: { $0.id != cue.anchorTouchID }) {
                 mode = .holdCueArmed(
                     HoldCueState(anchorTouchID: cue.anchorTouchID, anchorStart: cue.anchorStart, dragTouchID: second.id)
                 )
             }
+            return .empty
         case .twoFingerCandidate where count >= 3:
             mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+            return .empty
+        case .twoFingerScroll where count >= 3:
+            scrollVelocityTracker.reset()
+            mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+            return TrackpadGestureOutput(
+                events: [.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled))],
+                haptic: nil
+            )
         case let .swipePending(fingerCount, _):
             if count != fingerCount {
                 mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
             }
-        case .singleFingerMove, .holdCueArmed, .dragging, .twoFingerCandidate,
-             .twoFingerScroll, .swipeCommitted:
-            break
+            return .empty
+        case .dragging, .twoFingerCandidate, .twoFingerScroll, .swipeCommitted:
+            return .empty
         }
     }
 
@@ -60,19 +70,22 @@ extension TrackpadGestureEngine {
             return .singleFingerCandidate(touchID: first.id, startPoint: first.location, startTime: timestamp)
         }
         if touchCount == 2 {
-            return .twoFingerCandidate(
-                TwoFingerCandidateState(
-                    startPoints: activeTouches,
-                    startCentroid: currentCentroid(),
-                    startTime: timestamp,
-                    tapDisqualified: false
-                )
-            )
+            return .twoFingerCandidate(makeTwoFingerCandidate(at: timestamp))
         }
         if touchCount >= 3 {
             return .swipePending(fingerCount: touchCount, startCentroid: currentCentroid())
         }
         return .idle
+    }
+
+    func makeTwoFingerCandidate(at timestamp: TimeInterval) -> TwoFingerCandidateState {
+        TwoFingerCandidateState(
+            startPoints: activeTouches,
+            startCentroid: currentCentroid(),
+            startSpread: currentTwoFingerSpread(),
+            startTime: timestamp,
+            tapDisqualified: false
+        )
     }
 
     mutating func handleMoveForCurrentMode(
@@ -199,7 +212,12 @@ extension TrackpadGestureEngine {
             return .empty
         }
         let nextCentroid = currentCentroid()
-        if Self.distance(from: candidate.startCentroid, to: nextCentroid) > Self.twoFingerTapMaxDriftPoints {
+        let centroidDrift = Self.distance(from: candidate.startCentroid, to: nextCentroid)
+        let spreadDelta = abs(currentTwoFingerSpread() - candidate.startSpread)
+        let isLikelyPinch = spreadDelta >= Self.pinchSpreadSuppressionPoints && spreadDelta > centroidDrift
+        if !isLikelyPinch,
+           centroidDrift > Self.twoFingerTapMaxDriftPoints,
+           spreadDelta <= max(centroidDrift * 0.75, Self.pinchSpreadSuppressionPoints) {
             mode = .twoFingerScroll
             return emitTrackedScroll(
                 dx: nextCentroid.x - previousCentroid.x,
@@ -208,11 +226,12 @@ extension TrackpadGestureEngine {
                 phase: .active(.began)
             )
         }
-        if drifted, !candidate.tapDisqualified {
+        if drifted || isLikelyPinch, !candidate.tapDisqualified {
             mode = .twoFingerCandidate(
                 TwoFingerCandidateState(
                     startPoints: candidate.startPoints,
                     startCentroid: candidate.startCentroid,
+                    startSpread: candidate.startSpread,
                     startTime: candidate.startTime,
                     tapDisqualified: true
                 )
@@ -450,6 +469,14 @@ extension TrackpadGestureEngine {
         }
         let divisor = CGFloat(activeTouches.count)
         return CGPoint(x: sumX / divisor, y: sumY / divisor)
+    }
+
+    func currentTwoFingerSpread() -> CGFloat {
+        let points = Array(activeTouches.values)
+        guard points.count >= 2 else {
+            return 0
+        }
+        return Self.distance(from: points[0], to: points[1])
     }
 
     static func distance(from start: CGPoint, to end: CGPoint) -> CGFloat {

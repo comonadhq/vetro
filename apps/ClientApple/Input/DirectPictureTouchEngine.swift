@@ -8,6 +8,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
     static let dragActivationDriftPoints: CGFloat = 10.0
     static let twoFingerPanThresholdPoints: CGFloat = 12.0
     static let pinchSpreadSuppressionPoints: CGFloat = 16.0
+    static let earlyDragSwipePromotionWindowSeconds: TimeInterval = 0.18
 
     struct SingleFingerCandidateState: Equatable, Sendable {
         let touchID: Int
@@ -26,9 +27,11 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
     enum Mode: Equatable, Sendable {
         case idle
         case singleFingerCandidate(SingleFingerCandidateState)
-        case dragging(touchID: Int)
+        case dragging(touchID: Int, startedAt: TimeInterval)
         case twoFingerCandidate(TwoFingerCandidateState)
         case twoFingerScroll
+        case swipePending(fingerCount: Int, startCentroid: CGPoint)
+        case swipeCommitted
         case suppressed
     }
 
@@ -52,6 +55,15 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         return false
     }
 
+    var blocksPinch: Bool {
+        switch mode {
+        case .dragging, .twoFingerScroll, .swipePending, .swipeCommitted:
+            true
+        case .idle, .singleFingerCandidate, .twoFingerCandidate, .suppressed:
+            false
+        }
+    }
+
     mutating func touchesBegan(
         _ samples: [TrackpadTouchSample],
         at timestamp: TimeInterval,
@@ -64,9 +76,9 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         for sample in samples {
             activeTouches[sample.id] = sample.location
         }
-        updateModeOnTouchDown(samples: samples, at: timestamp)
+        let output = updateModeOnTouchDown(samples: samples, at: timestamp, cursor: &cursor)
         cursor.isDragging = isDragging
-        return .empty
+        return output
     }
 
     mutating func touchesMoved(
@@ -86,8 +98,13 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         }
         switch mode {
         case let .singleFingerCandidate(candidate):
-            return handleSingleCandidateMove(candidate: candidate, viewport: viewport, cursor: &cursor)
-        case let .dragging(touchID):
+            return handleSingleCandidateMove(
+                candidate: candidate,
+                at: timestamp,
+                viewport: viewport,
+                cursor: &cursor
+            )
+        case let .dragging(touchID, _):
             guard let current = activeTouches[touchID] else {
                 return .empty
             }
@@ -116,7 +133,9 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
                 events: [.scroll(deltaX: Float(dx), deltaY: Float(dy), isPrecise: true, phase: .active(.changed))],
                 haptic: nil
             )
-        case .idle, .suppressed:
+        case let .swipePending(fingerCount, startCentroid):
+            return handleSwipeMove(fingerCount: fingerCount, startCentroid: startCentroid)
+        case .idle, .swipeCommitted, .suppressed:
             return .empty
         }
     }
@@ -142,7 +161,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
                 viewport: viewport,
                 cursor: &cursor
             )
-        case let .dragging(touchID):
+        case let .dragging(touchID, _):
             return finishDragging(
                 touchID: touchID,
                 endedSamples: samples,
@@ -171,7 +190,14 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
                 haptic: nil,
                 momentumCoast: coast
             )
-        case .suppressed:
+        case let .swipePending(fingerCount, _):
+            if activeTouches.count < 3 {
+                mode = activeTouches.isEmpty ? .idle : .suppressed
+            } else if activeTouches.count != fingerCount {
+                mode = .swipePending(fingerCount: activeTouches.count, startCentroid: currentCentroid())
+            }
+            return .empty
+        case .swipeCommitted, .suppressed:
             if activeTouches.isEmpty {
                 mode = .idle
             }
@@ -206,7 +232,11 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
 }
 
 private extension DirectPictureTouchEngine {
-    mutating func updateModeOnTouchDown(samples: [TrackpadTouchSample], at timestamp: TimeInterval) {
+    mutating func updateModeOnTouchDown(
+        samples: [TrackpadTouchSample],
+        at timestamp: TimeInterval,
+        cursor: inout PredictedCursorState
+    ) -> TrackpadGestureOutput {
         let count = activeTouches.count
         switch mode {
         case .idle:
@@ -218,20 +248,61 @@ private extension DirectPictureTouchEngine {
                 scrollVelocityTracker.reset(at: timestamp)
                 mode = .twoFingerCandidate(makeTwoFingerCandidate(at: timestamp))
             } else if count >= 3 {
-                mode = .suppressed
+                mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
             }
+            return .empty
         case .singleFingerCandidate:
             if count == 2 {
                 scrollVelocityTracker.reset(at: timestamp)
                 mode = .twoFingerCandidate(makeTwoFingerCandidate(at: timestamp))
             } else if count >= 3 {
-                mode = .suppressed
+                mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
             }
+            return .empty
         case .twoFingerCandidate where count >= 3:
-            mode = .suppressed
-        case .dragging, .twoFingerCandidate, .twoFingerScroll, .suppressed:
-            break
+            mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+            return .empty
+        case .twoFingerScroll where count >= 3:
+            scrollVelocityTracker.reset()
+            mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+            return TrackpadGestureOutput(
+                events: [.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled))],
+                haptic: nil
+            )
+        case let .dragging(_, startedAt)
+            where count >= 3 && timestamp - startedAt <= Self.earlyDragSwipePromotionWindowSeconds:
+            mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+            cursor.isDragging = false
+            let pos = cursor.normalizedPosition
+            return TrackpadGestureOutput(
+                events: [
+                    .pointerButton(button: .left, isDown: false, normalizedX: Float(pos.x), normalizedY: Float(pos.y))
+                ],
+                haptic: nil
+            )
+        case let .swipePending(fingerCount, _):
+            if count != fingerCount {
+                mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+            }
+            return .empty
+        case .dragging, .twoFingerCandidate, .twoFingerScroll, .swipeCommitted, .suppressed:
+            return .empty
         }
+    }
+
+    mutating func handleSwipeMove(fingerCount: Int, startCentroid: CGPoint) -> TrackpadGestureOutput {
+        guard activeTouches.count == fingerCount,
+              let fingers = SwipeFingers(touchCount: fingerCount),
+              case let .action(action) = TrackpadGestureEngine.detectSwipe(
+                  fingers: fingers,
+                  from: startCentroid,
+                  to: currentCentroid()
+              )
+        else {
+            return .empty
+        }
+        mode = .swipeCommitted
+        return TrackpadGestureOutput(events: [.systemAction(action)], haptic: nil)
     }
 
     func makeTwoFingerCandidate(at timestamp: TimeInterval) -> TwoFingerCandidateState {
@@ -246,6 +317,7 @@ private extension DirectPictureTouchEngine {
 
     mutating func handleSingleCandidateMove(
         candidate: SingleFingerCandidateState,
+        at timestamp: TimeInterval,
         viewport: Viewport,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
@@ -254,7 +326,7 @@ private extension DirectPictureTouchEngine {
         else {
             return .empty
         }
-        mode = .dragging(touchID: candidate.touchID)
+        mode = .dragging(touchID: candidate.touchID, startedAt: timestamp)
         cursor.isDragging = true
         let startNorm = mapAndApply(candidate.startPoint, viewport: viewport, cursor: &cursor)
         let currentNorm = mapAndApply(current, viewport: viewport, cursor: &cursor)
