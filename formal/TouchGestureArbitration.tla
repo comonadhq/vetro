@@ -112,6 +112,16 @@ AddSecondFinger ==
     /\ dragAge' = "none"
     /\ UNCHANGED <<surface, pinchActive, pinchHijackedBlocked, hostScrollOpen, hostDragHeld, swipeCount, lastShortcutHasIntrinsicFn, lastShortcutKind>>
 
+BeginTrackpadHoldDrag ==
+    /\ surface = "trackpad"
+    /\ contacts = 2
+    /\ ~pinchActive
+    /\ mode = "twoCandidate"
+    /\ mode' = "dragging"
+    /\ dragAge' = "early"
+    /\ hostDragHeld' = TRUE
+    /\ UNCHANGED <<surface, contacts, pinchActive, pinchHijackedBlocked, hostScrollOpen, swipeCount, lastShortcutHasIntrinsicFn, lastShortcutKind>>
+
 BeginTwoFingerScroll ==
     /\ contacts = 2
     /\ ~pinchActive
@@ -129,14 +139,25 @@ BeginPinch ==
     /\ pinchHijackedBlocked' = (pinchHijackedBlocked \/ PinchBlocked)
     /\ hostScrollOpen' = FALSE
     /\ mode' = "idle"
-    /\ contacts' = 0
     /\ dragAge' = "none"
-    /\ UNCHANGED <<surface, hostDragHeld, swipeCount, lastShortcutHasIntrinsicFn, lastShortcutKind>>
+    /\ UNCHANGED <<surface, contacts, hostDragHeld, swipeCount, lastShortcutHasIntrinsicFn, lastShortcutKind>>
 
 EndPinch ==
     /\ pinchActive
     /\ pinchActive' = FALSE
-    /\ UNCHANGED <<surface, contacts, mode, dragAge, pinchHijackedBlocked, hostScrollOpen, hostDragHeld, swipeCount, lastShortcutHasIntrinsicFn, lastShortcutKind>>
+    /\ mode' = "suppressed"
+    /\ UNCHANGED <<surface, contacts, dragAge, pinchHijackedBlocked, hostScrollOpen, hostDragHeld, swipeCount, lastShortcutHasIntrinsicFn, lastShortcutKind>>
+
+PromoteToSwipeFromPinch ==
+    /\ pinchActive
+    /\ contacts = 2
+    /\ \E nextC \in 3..MaxContacts:
+        /\ contacts' = nextC
+        /\ pinchActive' = FALSE
+        /\ mode' = "swipePending"
+        /\ dragAge' = "none"
+        /\ swipeCount' = 0
+    /\ UNCHANGED <<surface, pinchHijackedBlocked, hostScrollOpen, hostDragHeld, lastShortcutHasIntrinsicFn, lastShortcutKind>>
 
 PromoteToSwipeFromScroll ==
     /\ contacts = 2
@@ -148,8 +169,7 @@ PromoteToSwipeFromScroll ==
     /\ UNCHANGED <<surface, dragAge, pinchActive, pinchHijackedBlocked, hostDragHeld, swipeCount, lastShortcutHasIntrinsicFn, lastShortcutKind>>
 
 PromoteToSwipeFromEarlyDrag ==
-    /\ surface = "directPicture"
-    /\ contacts = 1
+    /\ (surface = "directPicture" /\ contacts = 1) \/ (surface = "trackpad" /\ contacts = 2)
     /\ ~pinchActive
     /\ mode = "dragging"
     /\ dragAge = "early"
@@ -160,8 +180,7 @@ PromoteToSwipeFromEarlyDrag ==
     /\ UNCHANGED <<surface, pinchActive, pinchHijackedBlocked, hostScrollOpen, swipeCount, lastShortcutHasIntrinsicFn, lastShortcutKind>>
 
 IgnoreExtraTouchesDuringLongDrag ==
-    /\ surface = "directPicture"
-    /\ contacts = 1
+    /\ (surface = "directPicture" /\ contacts = 1) \/ (surface = "trackpad" /\ contacts = 2)
     /\ ~pinchActive
     /\ mode = "dragging"
     /\ dragAge = "long"
@@ -194,19 +213,22 @@ LiftAllFingers ==
     /\ contacts' = 0
     /\ mode' = "idle"
     /\ dragAge' = "none"
+    /\ pinchActive' = FALSE
     /\ hostScrollOpen' = FALSE
     /\ hostDragHeld' = FALSE
     /\ swipeCount' = 0
-    /\ UNCHANGED <<surface, pinchActive, pinchHijackedBlocked, lastShortcutHasIntrinsicFn, lastShortcutKind>>
+    /\ UNCHANGED <<surface, pinchHijackedBlocked, lastShortcutHasIntrinsicFn, lastShortcutKind>>
 
 Next ==
     \/ AddFirstFinger
     \/ MoveSingleFinger
     \/ AgeDragToLong
     \/ AddSecondFinger
+    \/ BeginTrackpadHoldDrag
     \/ BeginTwoFingerScroll
     \/ BeginPinch
     \/ EndPinch
+    \/ PromoteToSwipeFromPinch
     \/ PromoteToSwipeFromScroll
     \/ PromoteToSwipeFromEarlyDrag
     \/ IgnoreExtraTouchesDuringLongDrag
@@ -225,6 +247,9 @@ NoStuckDragOutsideDragging ==
 NoPinchDuringSwipeOrDrag ==
     /\ ~pinchHijackedBlocked
     /\ pinchActive => (contacts < 3 /\ mode \notin {"dragging", "swipePending", "swipeCommitted"})
+
+ThirdContactDuringPinchPromotesToSwipe ==
+    (contacts >= 3 /\ ~hostDragHeld /\ mode # "swipeCommitted") => (~pinchActive /\ mode = "swipePending")
 
 SwipeEmitsAtMostOncePerSequence ==
     swipeCount <= 1

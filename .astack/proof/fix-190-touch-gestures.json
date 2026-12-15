@@ -50,6 +50,14 @@
     {
       "path": ".astack/**",
       "obligation": "SWIPE-1"
+    },
+    {
+      "path": ".github/workflows/**",
+      "obligation": "SHORTCUT-1"
+    },
+    {
+      "path": "README.md",
+      "obligation": "SHORTCUT-1"
     }
   ],
   "domain": {
@@ -70,12 +78,16 @@
         "modelRef": "NoScrollLeakDuringSwipeOrPinch"
       },
       {
-        "name": "Promoting an early direct-picture drag to a multi-finger swipe releases the left mouse button cleanly while long drags stay intact.",
+        "name": "Promoting an early Trackpad or direct-picture drag to a multi-finger swipe releases the left mouse button cleanly while long drags stay intact.",
         "modelRef": "NoStuckDragOutsideDragging"
       },
       {
         "name": "Pinch recognition never activates during three- or four-finger swipes or active drags on either Trackpad or full-screen surfaces.",
         "modelRef": "NoPinchDuringSwipeOrDrag"
+      },
+      {
+        "name": "A third or fourth contact landing during an active two-finger pinch cancels pinch and promotes all retained contacts to a pending multi-finger swipe.",
+        "modelRef": "ThirdContactDuringPinchPromotesToSwipe"
       },
       {
         "name": "Each multi-finger touch sequence emits at most one system action.",
@@ -112,7 +124,7 @@
   "category": {
     "carrier": {
       "kind": "artifact",
-      "contract": "Preserves Host intrinsic CGEvent shortcut flags on macOS 26, clean scroll and drag cleanup on staggered multi-finger swipe promotion, pinch exclusion during three- and four-finger swipes, and Guideline 3.1.1 safe nine-language Client localization."
+      "contract": "Preserves Host intrinsic CGEvent shortcut flags on macOS 27.2.1, clean scroll and drag cleanup on staggered multi-finger swipe promotion, pinch cancellation and contact retention when a third finger lands, pinch exclusion during three- and four-finger swipes, and Guideline 3.1.1 safe nine-language Client localization."
     },
     "objects": [
       {
@@ -178,7 +190,7 @@
       "TrackpadGestureEngine and DirectPictureTouchEngine share TouchGestureCatalog for three- and four-finger swipes on Trackpad and full-screen surfaces.",
       "TrackpadControlUIView, IndirectPointerCaptureUIView, and PhysicalKeyboardResponderView disable UIKit editing interaction gestures and block pinch during multi-finger swipes and active drags."
     ],
-    "deletionTest": "Removing intrinsic flag preservation breaks macOS 26 Mission Control, App Expose, Spaces, and Show Desktop. Removing swipe promotion, direct-picture swipes, or pinch gating drops real multi-finger swipes on iPhone and iPad.",
+    "deletionTest": "Removing intrinsic flag preservation breaks macOS 27.2.1 Mission Control, App Expose, Spaces, and Show Desktop. Removing swipe promotion, pinch-to-swipe contact retention, direct-picture swipes, or pinch gating drops real multi-finger swipes on iPhone and iPad.",
     "alternatives": [
       {
         "name": "Block pinch during active two-finger scroll as well as multi-finger swipes",
@@ -213,6 +225,13 @@
       },
       {
         "concrete": {
+          "path": "apps/ClientApple/UI/TrackpadSurfaceView+Gestures.swift",
+          "symbol": "handleFingerTouchesBeganDuringPinch"
+        },
+        "modelAction": "PromoteToSwipeFromPinch"
+      },
+      {
+        "concrete": {
           "path": "Sources/InputEngine/EventInjector.swift",
           "symbol": "makeKeyEvent"
         },
@@ -220,7 +239,7 @@
       }
     ],
     "omitted": [
-      "Continuous 2D touch coordinates, UIKit gesture recognizer timing, and CoreGraphics window-server routing are checked directly by TrackpadSwipeTests, DirectPictureTouchTests, ContentZoomPinchTests, FullScreenTrackpadModeTests, SystemShortcutTests, and live macOS 26 probes."
+      "Continuous 2D touch coordinates, UIKit gesture recognizer timing, and CoreGraphics window-server routing are checked directly by TrackpadSwipeTests, DirectPictureTouchTests, ContentZoomPinchTests, FullScreenTrackpadModeTests, SystemShortcutTests, and live macOS 27.2.1 probes."
     ]
   },
   "model": {
@@ -236,6 +255,7 @@
       "NoScrollLeakDuringSwipeOrPinch",
       "NoStuckDragOutsideDragging",
       "NoPinchDuringSwipeOrDrag",
+      "ThirdContactDuringPinchPromotesToSwipe",
       "SwipeEmitsAtMostOncePerSequence",
       "ShortcutPreservesIntrinsicFn"
     ],
@@ -288,6 +308,17 @@
     },
     {
       "file": "formal/TouchGestureArbitration.tla",
+      "action": "PromoteToSwipeFromPinch",
+      "original": "        /\\ mode' = \"swipePending\"",
+      "replacement": "        /\\ mode' = \"suppressed\"",
+      "defect": "Discard retained contacts and suppress the third finger when a third contact arrives during pinch instead of promoting to a swipe.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ThirdContactDuringPinchPromotesToSwipe"
+      }
+    },
+    {
+      "file": "formal/TouchGestureArbitration.tla",
       "action": "CommitSwipeAndInjectShortcut",
       "original": "    /\\ lastShortcutHasIntrinsicFn' = TRUE",
       "replacement": "    /\\ lastShortcutHasIntrinsicFn' = FALSE",
@@ -299,6 +330,6 @@
     }
   ],
   "limits": [
-    "The finite TLA+ model abstracts continuous touch coordinates, UIKit gesture recognizer thresholds, and macOS WindowServer hotkey dispatch into discrete modes and flags; concrete touch mechanics, 9-language catalog checks, and macOS 26 CGEvent flags are verified by SystemShortcutTests, TrackpadSwipeTests, DirectPictureTouchTests, ContentZoomPinchTests, FullScreenTrackpadModeTests, ScrollMomentumTests, StringCatalogTests, and live macOS 26 probes."
+    "The finite TLA+ model abstracts continuous touch coordinates, UIKit gesture recognizer thresholds, and macOS WindowServer hotkey dispatch into discrete modes and flags; concrete touch mechanics, 9-language catalog checks, and macOS 27.2.1 CGEvent flags are verified by SystemShortcutTests, TrackpadSwipeTests, DirectPictureTouchTests, ContentZoomPinchTests, FullScreenTrackpadModeTests, ScrollMomentumTests, StringCatalogTests, and live macOS 27.2.1 probes."
   ]
 }

@@ -784,7 +784,8 @@
       "criterion": "PINCH-1",
       "controls": [
         "trackpad-content-pinch",
-        "pinch-yields-to-swipes"
+        "pinch-yields-to-swipes",
+        "pinch-promotes-to-swipe"
       ]
     },
     {

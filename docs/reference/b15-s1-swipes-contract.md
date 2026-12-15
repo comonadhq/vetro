@@ -30,12 +30,13 @@ The plan in `docs/plans/vetro-v1/B15.md` and ADR 0011 record the decisions of th
 - `TrackpadGestureEngine.Mode.swipePending(fingerCount:startCentroid:)` records the active finger count and start centroid (`apps/ClientApple/Input/TrackpadGestureEngine.swift`).
 - When a finger lands or lifts with 3 or more contacts down, `TrackpadGestureEngine` restarts the pending swipe from the new centroid (`apps/ClientApple/Input/TrackpadGestureEngine+Transitions.swift`).
 - When contacts drop below 3 during a pending swipe, the engine returns to `.idle`.
-- `TrackpadGestureEngine` promotes staggered contacts from `.singleFingerMove`, `.holdCueArmed`, `.twoFingerCandidate`, and `.twoFingerScroll` into `.swipePending` and cancels any open scroll phase (`apps/ClientApple/Input/TrackpadGestureEngine+Transitions.swift`).
+- `TrackpadGestureEngine` promotes staggered contacts from `.singleFingerMove`, `.holdCueArmed`, `.twoFingerCandidate`, `.twoFingerScroll`, and early `.dragging` into `.swipePending`. It cancels any open scroll phase and releases the left button (`apps/ClientApple/Input/TrackpadGestureEngine+Transitions.swift`).
 - `DirectPictureTouchEngine` runs three- and four-finger swipes directly on the Mac picture, promotes staggered scroll or early drag contacts cleanly, and shares `TrackpadGestureEngine.detectSwipe` (`apps/ClientApple/Input/DirectPictureTouchEngine.swift`).
 - `TrackpadGestureEngine.detectSwipe(fingers:from:to:)` maps 3 fingers at 48 pt or more to `.spaceRight` (left), `.spaceLeft` (right), `.missionControl` (up), and `.appExpose` (down).
 - `detectSwipe` maps 4 fingers at 48 pt or more to `.showApps` (up), `.showDesktop` (down), `.spaceRight` (left), and `.spaceLeft` (right). Five or more fingers emit `.none`.
 - After one action emits, the engine enters `.swipeCommitted` until all contacts lift, so one gesture emits at most one action and 0 haptics.
-- `TrackpadControlUIView`, `IndirectPointerCaptureUIView`, and `PhysicalKeyboardResponderView` return `.none` from `editingInteractionConfiguration`, block pinch during three- or four-finger swipes and active drags, and defer system edge gestures on the connected workspace.
+- `TrackpadControlUIView`, `IndirectPointerCaptureUIView`, and `PhysicalKeyboardResponderView` return `.none` from `editingInteractionConfiguration` and defer system edge gestures on the connected workspace.
+- Both surfaces block pinch during three- or four-finger swipes and active drags. They retain contacts during pinch to cancel and promote on a third finger.
 
 ## Acceptance criteria
 
@@ -50,10 +51,10 @@ The plan in `docs/plans/vetro-v1/B15.md` and ADR 0011 record the decisions of th
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
 | SHORTCUT-1 | `system-shortcut-table` | `Tests/InputEngineTests/SystemShortcutTests.swift` | "System actions inject key events from the shortcut table" |
-| SHORTCUT-1 | `system-shortcut-cg-flags` | `Tests/InputEngineTests/SystemShortcutTests.swift` | "CGEventInjector preserves SecondaryFn and NumericPad flags for arrow and function shortcuts" |
+| SHORTCUT-1 | `system-shortcut-cg-flags` | `Tests/InputEngineTests/SystemShortcutTests.swift` | "CGEventInjector keeps intrinsic flags for gesture shortcuts" |
 | SHORTCUT-2 | `system-shortcut-new-actions` | `Tests/InputEngineTests/SystemShortcutTests.swift` | "App Expose, Show Desktop, and Apps inject through the gate" |
 | SWIPE-1 | `swipe-restarts-on-finger-change` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Pending swipe restarts from the new centroid on finger change" |
-| SWIPE-1 | `swipe-staggered-landing` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Staggered finger landing from pointer move or two-finger scroll still emits swipe and cancels scroll" |
+| SWIPE-1 | `swipe-staggered-landing` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Staggered finger landing promotes to swipe and cancels scroll" |
 | SWIPE-2 | `swipe-maps-each-direction` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Three- and four-finger swipes map each direction to one action" |
 | WIRE-1 | `wire-system-actions` | `Tests/CoreProtocolTests/MessageCodecLawTests.swift` | "All eight SystemAction values round-trip and raw values 0 and 9 fail" |
 | WIRE-1 | `vd-proto-version` | `Tests/CoreProtocolTests/SessionStateMachineTests.swift` | "Unsupported protocol version is rejected on hello and welcome" |
