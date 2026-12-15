@@ -39,7 +39,7 @@ enum TouchGestureCapability: Equatable, Hashable, Sendable {
     case directTapClick(button: MouseButton, fingerCount: Int)
     case directAndTrackpadDrag
     case twoFingerScrollWithMomentum
-    case swipe(fingers: SwipeFingers, direction: SwipeDirection, action: SystemAction)
+    case swipe(fingers: [SwipeFingers], direction: SwipeDirection, action: SystemAction)
     case pinchMacContent
     case pinchLocalZoom
 }
@@ -120,7 +120,7 @@ enum TouchGestureCatalog {
             id: "swipe-three-up-mission-control",
             category: .multiFingerSwipes,
             surface: .trackpad,
-            capability: .swipe(fingers: .three, direction: .up, action: .missionControl),
+            capability: .swipe(fingers: [.three], direction: .up, action: .missionControl),
             title: "Mission Control",
             gesture: "Three-finger swipe up",
             detail: "Swipe up with three fingers on the Trackpad to open Mission Control.",
@@ -132,7 +132,7 @@ enum TouchGestureCatalog {
             id: "swipe-three-down-app-expose",
             category: .multiFingerSwipes,
             surface: .trackpad,
-            capability: .swipe(fingers: .three, direction: .down, action: .appExpose),
+            capability: .swipe(fingers: [.three], direction: .down, action: .appExpose),
             title: "App Exposé",
             gesture: "Three-finger swipe down",
             detail: "Swipe down with three fingers on the Trackpad to show windows of the frontmost app.",
@@ -144,11 +144,11 @@ enum TouchGestureCatalog {
             id: "swipe-three-left-next-space",
             category: .multiFingerSwipes,
             surface: .trackpad,
-            capability: .swipe(fingers: .three, direction: .left, action: .spaceRight),
+            capability: .swipe(fingers: [.three, .four], direction: .left, action: .spaceRight),
             title: "Next Space",
-            gesture: "Three-finger swipe left",
-            detail: "Swipe left with three fingers on the Trackpad to move to the next Space.",
-            spokenLabel: "Next Space. Three-finger swipe left on the Trackpad.",
+            gesture: "Three- or four-finger swipe left",
+            detail: "Swipe left with three or four fingers on the Trackpad to move to the next Space.",
+            spokenLabel: "Next Space. Three- or four-finger swipe left on the Trackpad.",
             systemImage: "arrow.right.square",
             tint: .purple
         ),
@@ -156,11 +156,11 @@ enum TouchGestureCatalog {
             id: "swipe-three-right-previous-space",
             category: .multiFingerSwipes,
             surface: .trackpad,
-            capability: .swipe(fingers: .three, direction: .right, action: .spaceLeft),
+            capability: .swipe(fingers: [.three, .four], direction: .right, action: .spaceLeft),
             title: "Previous Space",
-            gesture: "Three-finger swipe right",
-            detail: "Swipe right with three fingers on the Trackpad to move to the previous Space.",
-            spokenLabel: "Previous Space. Three-finger swipe right on the Trackpad.",
+            gesture: "Three- or four-finger swipe right",
+            detail: "Swipe right with three or four fingers on the Trackpad to move to the previous Space.",
+            spokenLabel: "Previous Space. Three- or four-finger swipe right on the Trackpad.",
             systemImage: "arrow.left.square",
             tint: .purple
         ),
@@ -168,7 +168,7 @@ enum TouchGestureCatalog {
             id: "swipe-four-up-apps",
             category: .multiFingerSwipes,
             surface: .trackpad,
-            capability: .swipe(fingers: .four, direction: .up, action: .showApps),
+            capability: .swipe(fingers: [.four], direction: .up, action: .showApps),
             title: "Apps",
             gesture: "Four-finger swipe up",
             detail: "Swipe up with four fingers on the Trackpad to open Apps on your Mac.",
@@ -180,7 +180,7 @@ enum TouchGestureCatalog {
             id: "swipe-four-down-show-desktop",
             category: .multiFingerSwipes,
             surface: .trackpad,
-            capability: .swipe(fingers: .four, direction: .down, action: .showDesktop),
+            capability: .swipe(fingers: [.four], direction: .down, action: .showDesktop),
             title: "Show Desktop",
             gesture: "Four-finger swipe down",
             detail: "Swipe down with four fingers on the Trackpad to reveal the Desktop.",
@@ -221,7 +221,7 @@ enum TouchGestureCatalog {
     static func swipeAction(for fingers: SwipeFingers, direction: SwipeDirection) -> SystemAction? {
         for entry in allEntries {
             if case let .swipe(entryFingers, entryDirection, action) = entry.capability,
-               entryFingers == fingers,
+               entryFingers.contains(fingers),
                entryDirection == direction {
                 return action
             }

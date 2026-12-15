@@ -26807,61 +26807,61 @@
         }
       }
     },
-    "Next Space. Three-finger swipe left on the Trackpad." : {
+    "Next Space. Three- or four-finger swipe left on the Trackpad." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nächster Space. Mit drei Fingern auf dem Trackpad nach links streichen."
+            "value" : "Nächster Space. Mit drei oder vier Fingern auf dem Trackpad nach links streichen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Next Space. Three-finger swipe left on the Trackpad."
+            "value" : "Next Space. Three- or four-finger swipe left on the Trackpad."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Siguiente Space. Desliza a la izquierda con tres dedos en el trackpad."
+            "value" : "Espacio siguiente. Desliza a la izquierda con tres o cuatro dedos en el Trackpad."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Space suivant. Balayage à trois doigts vers la gauche sur le trackpad."
+            "value" : "Space suivant. Balayage à trois ou quatre doigts vers la gauche sur le Trackpad."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Space successivo. Scorri a sinistra con tre dita sul Trackpad."
+            "value" : "Spazio successivo. Scorri a sinistra con tre o quattro dita sul Trackpad."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "次の操作スペース。トラックパッドで3本指で左にスワイプします。"
+            "value" : "次のスペース。トラックパッドで3本指または4本指で左にスワイプします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다음 Space. 트랙패드에서 세 손가락으로 왼쪽으로 쓸어넘기기."
+            "value" : "다음 Space. 트랙패드에서 세 손가락 또는 네 손가락으로 왼쪽으로 쓸어넘깁니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Próximo Space. Deslize para a esquerda com três dedos no Trackpad."
+            "value" : "Próximo Space. Deslize para a esquerda com três ou quatro dedos no Trackpad."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一个空间。在触控板上三指向左轻扫。"
+            "value" : "下一个空间。在触控板上三指或四指向左轻扫。"
           }
         }
       }
@@ -32943,61 +32943,61 @@
         }
       }
     },
-    "Previous Space. Three-finger swipe right on the Trackpad." : {
+    "Previous Space. Three- or four-finger swipe right on the Trackpad." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorheriger Space. Mit drei Fingern auf dem Trackpad nach rechts streichen."
+            "value" : "Vorheriger Space. Mit drei oder vier Fingern auf dem Trackpad nach rechts streichen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Previous Space. Three-finger swipe right on the Trackpad."
+            "value" : "Previous Space. Three- or four-finger swipe right on the Trackpad."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Espacio anterior. Desliza hacia la derecha con tres dedos en el trackpad."
+            "value" : "Espacio anterior. Desliza a la derecha con tres o cuatro dedos en el Trackpad."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Space précédent. Balayez vers la droite à trois doigts sur le trackpad."
+            "value" : "Space précédent. Balayage à trois ou quatre doigts vers la droite sur le Trackpad."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spazio precedente. Scorri verso destra con tre dita sul trackpad."
+            "value" : "Spazio precedente. Scorri a destra con tre o quattro dita sul Trackpad."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前のスペース。トラックパッドで3本指で右にスワイプします。"
+            "value" : "前のスペース。トラックパッドで3本指または4本指で右にスワイプします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이전 Space. 트랙패드에서 세 손가락으로 오른쪽으로 쓸어넘깁니다."
+            "value" : "이전 Space. 트랙패드에서 세 손가락 또는 네 손가락으로 오른쪽으로 쓸어넘깁니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Space anterior. Deslize para a direita com três dedos no trackpad."
+            "value" : "Space anterior. Deslize para a direita com três ou quatro dedos no Trackpad."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上一个空间。在触控板上三指向右轻扫。"
+            "value" : "上一个空间。在触控板上三指或四指向右轻扫。"
           }
         }
       }
@@ -44813,120 +44813,120 @@
         }
       }
     },
-    "Swipe left with three fingers on the Trackpad to move to the next Space." : {
+    "Swipe left with three or four fingers on the Trackpad to move to the next Space." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streiche mit drei Fingern auf dem Trackpad nach links, um zum nächsten Space zu wechseln."
+            "value" : "Streiche mit drei oder vier Fingern auf dem Trackpad nach links, um zum nächsten Space zu wechseln."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swipe left with three fingers on the Trackpad to move to the next Space."
+            "value" : "Swipe left with three or four fingers on the Trackpad to move to the next Space."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza a la izquierda con tres dedos en el trackpad para pasar al siguiente Space."
+            "value" : "Desliza a la izquierda con tres o cuatro dedos en el Trackpad para ir al siguiente Space."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balayez vers la gauche à trois doigts sur le trackpad pour passer au Space suivant."
+            "value" : "Balayez vers la gauche avec trois ou quatre doigts sur le Trackpad pour passer au Space suivant."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scorri a sinistra con tre dita sul Trackpad per passare allo Space successivo."
+            "value" : "Scorri a sinistra con tre o quattro dita sul Trackpad per passare allo Spazio successivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トラックパッドで3本指で左にスワイプすると、次の操作スペースへ移動します。"
+            "value" : "トラックパッドを3本指または4本指で左にスワイプして次のスペースへ移動します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "트랙패드에서 세 손가락으로 왼쪽으로 쓸어넘겨 다음 Space로 이동하세요."
+            "value" : "트랙패드에서 세 손가락 또는 네 손가락으로 왼쪽으로 쓸어 다음 Space로 이동합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deslize para a esquerda com três dedos no Trackpad para ir ao próximo Space."
+            "value" : "Deslize para a esquerda com três ou quatro dedos no Trackpad para ir ao próximo Space."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在触控板上三指向左轻扫可移至下一个空间。"
+            "value" : "在触控板上用三指或四指向左轻扫以切换至下一个空间。"
           }
         }
       }
     },
-    "Swipe right with three fingers on the Trackpad to move to the previous Space." : {
+    "Swipe right with three or four fingers on the Trackpad to move to the previous Space." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streiche mit drei Fingern auf dem Trackpad nach rechts, um zum vorherigen Space zu wechseln."
+            "value" : "Streiche mit drei oder vier Fingern auf dem Trackpad nach rechts, um zum vorherigen Space zu wechseln."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swipe right with three fingers on the Trackpad to move to the previous Space."
+            "value" : "Swipe right with three or four fingers on the Trackpad to move to the previous Space."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza hacia la derecha con tres dedos en el trackpad para ir al espacio anterior."
+            "value" : "Desliza a la derecha con tres o cuatro dedos en el Trackpad para ir al Space anterior."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balayez vers la droite à trois doigts sur le trackpad pour passer à l’espace précédent."
+            "value" : "Balayez vers la droite avec trois ou quatre doigts sur le Trackpad pour revenir au Space précédent."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scorri verso destra con tre dita sul trackpad per passare allo Spazio precedente."
+            "value" : "Scorri a destra con tre o quattro dita sul Trackpad per tornare allo Spazio precedente."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トラックパッドで3本指で右にスワイプすると前の操作スペースへ移動します。"
+            "value" : "トラックパッドを3本指または4本指で右にスワイプして前のスペースへ移動します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "트랙패드에서 세 손가락으로 오른쪽으로 쓸어넘겨 이전 Space로 이동합니다."
+            "value" : "트랙패드에서 세 손가락 또는 네 손가락으로 오른쪽으로 쓸어 이전 Space로 이동합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deslize para a direita com três dedos no trackpad para ir ao Space anterior."
+            "value" : "Deslize para a direita com três ou quatro dedos no Trackpad para voltar ao Space anterior."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在触控板上三指右滑以切换到上一个空间。"
+            "value" : "在触控板上用三指或四指向右轻扫以切换至上一个空间。"
           }
         }
       }
@@ -48956,6 +48956,124 @@
         }
       }
     },
+    "Three- or four-finger swipe left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit drei oder vier Fingern nach links streichen"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three- or four-finger swipe left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslizar a la izquierda con tres o cuatro dedos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balayage à trois ou quatre doigts vers la gauche"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scorri a sinistra con tre o quattro dita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3本指または4本指で左にスワイプ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세 손가락 또는 네 손가락으로 왼쪽으로 쓸기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslizar à esquerda com três ou quatro dedos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三指或四指向左轻扫"
+          }
+        }
+      }
+    },
+    "Three- or four-finger swipe right" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit drei oder vier Fingern nach rechts streichen"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three- or four-finger swipe right"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslizar a la derecha con tres o cuatro dedos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balayage à trois ou quatre doigts vers la droite"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scorri a destra con tre o quattro dita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3本指または4本指で右にスワイプ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세 손가락 또는 네 손가락으로 오른쪽으로 쓸기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslizar à direita com três ou quatro dedos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三指或四指向右轻扫"
+          }
+        }
+      }
+    },
     "Three-finger swipe down" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49011,124 +49129,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "三指下滑"
-          }
-        }
-      }
-    },
-    "Three-finger swipe left" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit drei Fingern nach links streichen"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Three-finger swipe left"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deslizar a la izquierda con tres dedos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Balayage gauche à trois doigts"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scorri a sinistra con tre dita"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3本指で左にスワイプ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "세 손가락으로 왼쪽으로 쓸기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deslizar à esquerda com três dedos"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "三指向左轻扫"
-          }
-        }
-      }
-    },
-    "Three-finger swipe right" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit drei Fingern nach rechts streichen"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Three-finger swipe right"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deslizar a la derecha con tres dedos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Balayer à droite à trois doigts"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scorri a destra con tre dita"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3本指で右にスワイプ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "세 손가락으로 오른쪽으로 쓸어넘기기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deslizar à direita com três dedos"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "三指向右轻扫"
           }
         }
       }

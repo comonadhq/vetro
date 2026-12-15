@@ -85,8 +85,8 @@ struct TrackpadSwipeTests {
         SwipeDirectionCase(fingerCount: 3, dx: 64, dy: 0, expected: .spaceLeft),
         SwipeDirectionCase(fingerCount: 4, dx: 0, dy: -64, expected: .showApps),
         SwipeDirectionCase(fingerCount: 4, dx: 0, dy: 64, expected: .showDesktop),
-        SwipeDirectionCase(fingerCount: 4, dx: -64, dy: 0, expected: nil),
-        SwipeDirectionCase(fingerCount: 4, dx: 64, dy: 0, expected: nil),
+        SwipeDirectionCase(fingerCount: 4, dx: -64, dy: 0, expected: .spaceRight),
+        SwipeDirectionCase(fingerCount: 4, dx: 64, dy: 0, expected: .spaceLeft),
         SwipeDirectionCase(fingerCount: 5, dx: 0, dy: 64, expected: nil)
     ]
 

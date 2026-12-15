@@ -21,13 +21,15 @@ struct TouchGestureGuideTests {
             let direction: SwipeDirection
             let action: SystemAction
         }
-        let swipeEntries = entries.compactMap { entry -> CatalogSwipe? in
-            guard case let .swipe(fingers, direction, action) = entry.capability else {
-                return nil
+        let swipeEntries = entries.flatMap { entry -> [CatalogSwipe] in
+            guard case let .swipe(fingerOptions, direction, action) = entry.capability else {
+                return []
             }
-            return CatalogSwipe(fingers: fingers, direction: direction, action: action)
+            return fingerOptions.map { fingers in
+                CatalogSwipe(fingers: fingers, direction: direction, action: action)
+            }
         }
-        #expect(swipeEntries.count == 6)
+        #expect(swipeEntries.count == 8)
 
         for swipe in swipeEntries {
             let delta = Self.delta(for: swipe.direction)
@@ -39,15 +41,20 @@ struct TouchGestureGuideTests {
             #expect(outcome == .action(swipe.action), "Catalog mismatch for \(swipe.fingers) \(swipe.direction)")
         }
 
-        for direction in [SwipeDirection.left, SwipeDirection.right] {
-            let delta = Self.delta(for: direction)
-            let outcome = TrackpadGestureEngine.detectSwipe(
+        #expect(
+            TrackpadGestureEngine.detectSwipe(
                 fingers: .four,
                 from: CGPoint(x: 200, y: 200),
-                to: CGPoint(x: 200 + delta.dx, y: 200 + delta.dy)
-            )
-            #expect(outcome == .none)
-        }
+                to: CGPoint(x: 136, y: 200)
+            ) == .action(.spaceRight)
+        )
+        #expect(
+            TrackpadGestureEngine.detectSwipe(
+                fingers: .four,
+                from: CGPoint(x: 200, y: 200),
+                to: CGPoint(x: 264, y: 200)
+            ) == .action(.spaceLeft)
+        )
 
         for entry in entries {
             #expect(!String(localized: entry.title).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
