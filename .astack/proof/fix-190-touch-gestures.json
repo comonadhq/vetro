@@ -20,6 +20,10 @@
       "obligation": "PINCH-1"
     },
     {
+      "path": "apps/ClientApple/Video/**",
+      "obligation": "PINCH-1"
+    },
+    {
       "path": "apps/ClientApple/Localizable.xcstrings",
       "obligation": "CATALOG-1"
     },
@@ -287,8 +291,8 @@
     {
       "file": "formal/TouchGestureArbitration.tla",
       "action": "BeginPinch",
-      "original": "    /\\ contacts = 2\n    /\\ ~pinchActive\n    /\\ ~PinchBlocked\n    /\\ mode \\in {\"twoCandidate\", \"twoScroll\"}",
-      "replacement": "    /\\ contacts >= 2\n    /\\ ~pinchActive\n    /\\ mode \\in {\"twoCandidate\", \"twoScroll\", \"swipePending\"}",
+      "original": "    /\\ physicalContacts = 2\n    /\\ trackedContacts = 2\n    /\\ ~pinchActive\n    /\\ ~PinchBlocked\n    /\\ mode \\in {\"twoCandidate\", \"twoScroll\"}",
+      "replacement": "    /\\ physicalContacts >= 2\n    /\\ trackedContacts >= 2\n    /\\ ~pinchActive\n    /\\ mode \\in {\"twoCandidate\", \"twoScroll\", \"swipePending\"}",
       "defect": "Allow pinch recognizer to begin during three- or four-finger swipes.",
       "expect": {
         "kind": "invariant",
@@ -311,7 +315,18 @@
       "action": "PromoteToSwipeFromPinch",
       "original": "        /\\ mode' = \"swipePending\"",
       "replacement": "        /\\ mode' = \"suppressed\"",
-      "defect": "Discard retained contacts and suppress the third finger when a third contact arrives during pinch instead of promoting to a swipe.",
+      "defect": "Suppress the third finger when it arrives during pinch instead of promoting to a swipe.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ThirdContactDuringPinchPromotesToSwipe"
+      }
+    },
+    {
+      "file": "formal/TouchGestureArbitration.tla",
+      "action": "PromoteToSwipeFromPinch",
+      "original": "        /\\ trackedContacts' = nextC",
+      "replacement": "        /\\ trackedContacts' = 2",
+      "defect": "Drop the arriving or retained contact during pinch-to-swipe promotion so the engine tracks fewer contacts than are on the screen.",
       "expect": {
         "kind": "invariant",
         "name": "ThirdContactDuringPinchPromotesToSwipe"
