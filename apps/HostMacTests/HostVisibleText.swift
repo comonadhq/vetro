@@ -1,21 +1,23 @@
 import AppKit
+import PDFKit
 import SwiftUI
 import Testing
 import Vision
 
 @MainActor
 func visibleText(of view: some View, size: CGSize? = nil) throws -> String {
-    let hostingView = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
-    let window = NSWindow(
-        contentRect: NSRect(origin: .zero, size: size ?? hostingView.fittingSize),
-        styleMask: [.borderless],
-        backing: .buffered,
-        defer: false
+    let styledView = view.background(Color(nsColor: .windowBackgroundColor))
+    let probeView = NSHostingView(rootView: styledView)
+    let resolvedSize = size ?? probeView.fittingSize
+    try #require(resolvedSize.width >= 1 && resolvedSize.height >= 1, "the view rendered an empty frame")
+    let pdfText = try renderedPDFText(
+        of: styledView.frame(width: resolvedSize.width, height: resolvedSize.height),
+        size: resolvedSize
     )
-    window.isReleasedWhenClosed = false
-    window.contentView = hostingView
-    hostingView.layoutSubtreeIfNeeded()
-    return try recognizedText(in: hostingView)
+    let ocrPasses = try [4.0, 2.5].map { scale in
+        try recognizeHostedView(styledView, size: resolvedSize, scale: scale)
+    }
+    return ([pdfText] + ocrPasses).filter { !$0.isEmpty }.joined(separator: "\n")
 }
 
 @MainActor
@@ -40,7 +42,24 @@ func recognizedText(in view: NSView) throws -> String {
 }
 
 @MainActor
+private func recognizeHostedView(_ view: some View, size: CGSize, scale: CGFloat) throws -> String {
+    let hostingView = NSHostingView(rootView: view.environment(\.displayScale, scale))
+    let window = NSWindow(
+        contentRect: NSRect(origin: .zero, size: size),
+        styleMask: [.borderless],
+        backing: .buffered,
+        defer: false
+    )
+    window.isReleasedWhenClosed = false
+    window.contentView = hostingView
+    hostingView.layoutSubtreeIfNeeded()
+    return try recognizeFastText(in: hostingView, bounds: hostingView.bounds, scale: scale)
+}
+
+@MainActor
 private func recognizeFastText(in view: NSView, bounds: NSRect, scale: CGFloat) throws -> String {
+    view.wantsLayer = true
+    applyContentsScale(scale, to: view.layer)
     let bitmap = try #require(NSBitmapImageRep(
         bitmapDataPlanes: nil,
         pixelsWide: Int(bounds.width * scale),
@@ -61,4 +80,30 @@ private func recognizeFastText(in view: NSView, bounds: NSRect, scale: CGFloat) 
     request.minimumTextHeight = 0
     try VNImageRequestHandler(cgImage: #require(bitmap.cgImage)).perform([request])
     return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+}
+
+@MainActor
+private func applyContentsScale(_ scale: CGFloat, to layer: CALayer?) {
+    guard let layer else { return }
+    layer.contentsScale = scale
+    layer.setNeedsDisplay()
+    for sublayer in layer.sublayers ?? [] {
+        applyContentsScale(scale, to: sublayer)
+    }
+}
+
+@MainActor
+private func renderedPDFText(of view: some View, size: CGSize) throws -> String {
+    let data = NSMutableData()
+    var mediaBox = CGRect(origin: .zero, size: size)
+    let consumer = try #require(CGDataConsumer(data: data as CFMutableData))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &mediaBox, nil))
+    let renderer = ImageRenderer(content: view)
+    renderer.render { _, draw in
+        context.beginPDFPage(nil)
+        draw(context)
+        context.endPDFPage()
+        context.closePDF()
+    }
+    return PDFDocument(data: data as Data)?.string ?? ""
 }
