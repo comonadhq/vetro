@@ -216,7 +216,7 @@ struct VetroClientApp: App {
                     .onOpenURL { url in
                         Task { await store.handleIncomingSurfaceURL(url) }
                     }
-                    .onChange(of: scenePhase, initial: true) { _, nextPhase in
+                    .onChange(of: scenePhase, initial: !showPrivacySnapshotSentinel) { _, nextPhase in
                         _ = store.applyScenePhaseChangeSynchronously(nextPhase)
                     }
                 }
