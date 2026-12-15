@@ -157,6 +157,8 @@ extension IndirectPointerCaptureUIView {
             suppressAndCancelRelativeTrackpadTouches(emitScrollCancel: false)
             return
         }
+        let wasDragging = store.trackpadEngine.isDragging
+        let dragRevision = activeDragSurfaceRevision
         let samples = makeDirectSamples(from: directTouches)
         let output = store.trackpadEngine.touchesBegan(
             samples,
@@ -164,9 +166,16 @@ extension IndirectPointerCaptureUIView {
             surfaceSize: bounds.size,
             cursor: &store.cursorState
         )
+        if wasDragging, !store.trackpadEngine.isDragging {
+            activeDragSurfaceRevision = nil
+        }
         syncRelativeDragPinchPriority()
         scheduleRelativeHoldTimerIfNeeded()
-        dispatchRelativeTrackpadOutput(output)
+        if wasDragging, !store.trackpadEngine.isDragging {
+            dispatchRelativeTrackpadEndOutput(output, wasDragging: true, dragRevision: dragRevision)
+        } else {
+            dispatchRelativeTrackpadOutput(output)
+        }
     }
 
     func handleRelativeTrackpadTouchesMoved(_ directTouches: [UITouch], timestamp: TimeInterval) {

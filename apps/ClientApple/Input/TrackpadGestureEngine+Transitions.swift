@@ -13,7 +13,8 @@ extension TrackpadGestureEngine {
 
     mutating func updateModeOnTouchDown(
         samples: [TrackpadTouchSample],
-        at timestamp: TimeInterval
+        at timestamp: TimeInterval,
+        cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         let count = activeTouches.count
         switch mode {
@@ -39,12 +40,30 @@ extension TrackpadGestureEngine {
                 events: [.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled))],
                 haptic: nil
             )
+        case let .dragging(_, _, startedAt)
+            where count >= 3 && timestamp - startedAt <= Self.earlyDragSwipePromotionWindowSeconds:
+            return promoteEarlyDragToSwipe(count: count, cursor: &cursor)
         case let .swipePending(fingerCount, _) where count != fingerCount:
             mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
             return .empty
         case .dragging, .twoFingerCandidate, .twoFingerScroll, .swipePending, .swipeCommitted:
             return .empty
         }
+    }
+
+    mutating func promoteEarlyDragToSwipe(
+        count: Int,
+        cursor: inout PredictedCursorState
+    ) -> TrackpadGestureOutput {
+        mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+        cursor.resetCueAndDrag()
+        let pos = cursor.normalizedPosition
+        return TrackpadGestureOutput(
+            events: [
+                .pointerButton(button: .left, isDown: false, normalizedX: Float(pos.x), normalizedY: Float(pos.y))
+            ],
+            haptic: nil
+        )
     }
 
     mutating func promoteSingleTouchOnTouchDown(count: Int, at timestamp: TimeInterval) {
@@ -122,10 +141,11 @@ extension TrackpadGestureEngine {
             handleHoldCueMove(
                 cue: cue,
                 previousTouches: context.previousTouches,
+                at: context.timestamp,
                 surfaceSize: context.surfaceSize,
                 cursor: &cursor
             )
-        case let .dragging(_, dragTouchID):
+        case let .dragging(_, dragTouchID, _):
             handleDragMove(
                 dragTouchID: dragTouchID,
                 previousTouches: context.previousTouches,
@@ -277,6 +297,7 @@ extension TrackpadGestureEngine {
     mutating func handleHoldCueMove(
         cue: HoldCueState,
         previousTouches: [Int: CGPoint],
+        at timestamp: TimeInterval,
         surfaceSize: CGSize,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
@@ -304,7 +325,7 @@ extension TrackpadGestureEngine {
         guard abs(dx) > 0.5 || abs(dy) > 0.5 else {
             return .empty
         }
-        mode = .dragging(anchorTouchID: cue.anchorTouchID, dragTouchID: moverID)
+        mode = .dragging(anchorTouchID: cue.anchorTouchID, dragTouchID: moverID, startedAt: timestamp)
         cursor.isHoldCueActive = false
         cursor.isDragging = true
         let startPos = cursor.normalizedPosition
@@ -351,7 +372,7 @@ extension TrackpadGestureEngine {
                 return emitClick(button: .right, cursor: cursor)
             }
             return .empty
-        case let .dragging(_, dragTouchID):
+        case let .dragging(_, dragTouchID, _):
             guard activeTouches.isEmpty || endedSamples.contains(where: { $0.id == dragTouchID }) else {
                 return .empty
             }

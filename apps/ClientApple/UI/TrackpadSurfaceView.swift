@@ -92,6 +92,8 @@ final class TrackpadControlUIView: UIView {
             return
         }
         dotRenderer.touchesBegan(samples.map { (.finger($0.id), $0.location) })
+        let wasDragging = store.trackpadEngine.isDragging
+        let dragRevision = activeFingerTouchSurfaceRevision
         let output = store.trackpadEngine.touchesBegan(
             samples,
             at: timestamp,
@@ -100,7 +102,11 @@ final class TrackpadControlUIView: UIView {
         )
         syncDragPinchPriority()
         scheduleHoldTimerIfNeeded()
-        handleOutput(output)
+        if wasDragging, !store.trackpadEngine.isDragging {
+            dispatchDragReleaseOutput(output, dragRevision: dragRevision)
+        } else {
+            handleOutput(output)
+        }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {

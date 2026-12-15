@@ -58,6 +58,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     static let tapMaxDriftPoints: CGFloat = 10.0
     static let twoFingerTapMaxDriftPoints: CGFloat = 12.0
     static let pinchSpreadSuppressionPoints: CGFloat = 16.0
+    static let earlyDragSwipePromotionWindowSeconds: TimeInterval = 0.18
     static let swipeThresholdPoints: CGFloat = 48.0
 
     struct HoldCueState: Equatable {
@@ -79,7 +80,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         case singleFingerCandidate(touchID: Int, startPoint: CGPoint, startTime: TimeInterval)
         case singleFingerMove
         case holdCueArmed(HoldCueState)
-        case dragging(anchorTouchID: Int, dragTouchID: Int)
+        case dragging(anchorTouchID: Int, dragTouchID: Int, startedAt: TimeInterval)
         case twoFingerCandidate(TwoFingerCandidateState)
         case twoFingerScroll
         case swipePending(fingerCount: Int, startCentroid: CGPoint)
@@ -122,7 +123,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         for sample in samples {
             activeTouches[sample.id] = sample.location
         }
-        let output = updateModeOnTouchDown(samples: samples, at: timestamp)
+        let output = updateModeOnTouchDown(samples: samples, at: timestamp, cursor: &cursor)
         cursor.isHoldCueActive = isHoldCueArmed
         cursor.isDragging = isDragging
         return output

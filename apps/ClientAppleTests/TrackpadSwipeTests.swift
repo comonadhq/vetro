@@ -200,4 +200,79 @@ struct TrackpadSwipeTests {
         #expect(pinchSpread.events.isEmpty)
         #expect(engine.mode != .twoFingerScroll)
     }
+
+    @Test("Early trackpad drag promotes to swipe and releases left button")
+    func earlyTrackpadDragPromotesToSwipe() {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
+        let surface = CGSize(width: 400, height: 400)
+
+        let a1 = TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 200))
+        _ = engine.touchesBegan([a1], at: 10.0, surfaceSize: surface, cursor: &cursor)
+        _ = engine.evaluateHoldTimer(at: 10.4, cursor: &cursor)
+        let d1 = TrackpadTouchSample(id: 2, location: CGPoint(x: 140, y: 200))
+        _ = engine.touchesBegan([d1], at: 10.42, surfaceSize: surface, cursor: &cursor)
+        _ = engine.touchesMoved(
+            [TrackpadTouchSample(id: 2, location: CGPoint(x: 146, y: 200))],
+            at: 10.44,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(engine.isDragging)
+
+        let promoted = engine.touchesBegan(
+            [TrackpadTouchSample(id: 3, location: CGPoint(x: 186, y: 200))],
+            at: 10.50,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(engine.isDragging == false)
+        #expect(promoted.events.contains {
+            if case .pointerButton(.left, false, _, _) = $0 { return true }
+            return false
+        })
+        let swipe = engine.touchesMoved(
+            [
+                TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 132)),
+                TrackpadTouchSample(id: 2, location: CGPoint(x: 146, y: 132)),
+                TrackpadTouchSample(id: 3, location: CGPoint(x: 186, y: 132))
+            ],
+            at: 10.55,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(swipe.events == [.systemAction(.missionControl)])
+    }
+
+    @Test("Long trackpad drag stays intact when a third finger touches down")
+    func longTrackpadDragStaysIntact() {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
+        let surface = CGSize(width: 400, height: 400)
+
+        let a2 = TrackpadTouchSample(id: 11, location: CGPoint(x: 100, y: 200))
+        _ = engine.touchesBegan([a2], at: 20.0, surfaceSize: surface, cursor: &cursor)
+        _ = engine.evaluateHoldTimer(at: 20.4, cursor: &cursor)
+        _ = engine.touchesBegan(
+            [TrackpadTouchSample(id: 12, location: CGPoint(x: 140, y: 200))],
+            at: 20.42,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        _ = engine.touchesMoved(
+            [TrackpadTouchSample(id: 12, location: CGPoint(x: 146, y: 200))],
+            at: 20.44,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(engine.isDragging)
+        let lateThird = engine.touchesBegan(
+            [TrackpadTouchSample(id: 13, location: CGPoint(x: 186, y: 200))],
+            at: 20.75,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(engine.isDragging)
+        #expect(lateThird.events.isEmpty)
+    }
 }

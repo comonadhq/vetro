@@ -156,6 +156,25 @@ extension TrackpadControlUIView {
         store.enqueueTrackpadOutput(output, allowWhileUnfocused: allowWhileUnfocused, scrollSource: .trackpad)
     }
 
+    func dispatchDragReleaseOutput(_ output: TrackpadGestureOutput, dragRevision: UInt64?) {
+        var ordinaryEvents: [InputEvent] = []
+        var releaseEvents: [InputEvent] = []
+        for event in output.events {
+            if case .pointerButton(_, isDown: false, _, _) = event {
+                releaseEvents.append(event)
+            } else {
+                ordinaryEvents.append(event)
+            }
+        }
+        if !ordinaryEvents.isEmpty {
+            store.enqueueTrackpadOutput(
+                TrackpadGestureOutput(events: ordinaryEvents, haptic: nil),
+                scrollSource: .trackpad
+            )
+        }
+        store.enqueueButtonReleases(releaseEvents, preferredSurfaceRevision: dragRevision)
+    }
+
     func partitionTouches(_ touches: Set<UITouch>) -> (finger: [UITouch], indirect: [UITouch]) {
         var finger: [UITouch] = []
         var indirect: [UITouch] = []

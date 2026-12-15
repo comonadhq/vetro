@@ -106,4 +106,84 @@ extension FullScreenTrackpadModeTests {
         #expect(sent.filter { $0 == .systemAction(.missionControl) }.count == 2)
         #expect(sent.filter { $0 == .systemAction(.appExpose) }.count == 2)
     }
+
+    @Test("Split Trackpad releases early drag before swipe on third finger")
+    func splitTrackpadReleasesEarlyDragBeforeSwipe() async throws {
+        let (store, transport) = try await makeConnectedStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        let trackpadView = TrackpadControlUIView(store: store)
+        trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let t1 = SyntheticDirectTouch(location: CGPoint(x: 80, y: 140))
+        trackpadView.touchesBegan([t1], with: nil)
+        _ = store.trackpadEngine.evaluateHoldTimer(
+            at: CACurrentMediaTime() + TrackpadGestureEngine.holdCueDurationSeconds + 0.05,
+            cursor: &store.cursorState
+        )
+        let t2 = SyntheticDirectTouch(location: CGPoint(x: 130, y: 140))
+        trackpadView.touchesBegan([t2], with: nil)
+        t2.location = CGPoint(x: 138, y: 140)
+        trackpadView.touchesMoved([t2], with: nil)
+        #expect(store.trackpadEngine.isDragging)
+        let t3 = SyntheticDirectTouch(location: CGPoint(x: 180, y: 140))
+        trackpadView.touchesBegan([t3], with: nil)
+        t1.location = CGPoint(x: 80, y: 72)
+        t2.location = CGPoint(x: 138, y: 72)
+        t3.location = CGPoint(x: 180, y: 72)
+        trackpadView.touchesMoved([t1, t2, t3], with: nil)
+        trackpadView.touchesEnded([t1, t2, t3], with: nil)
+        await store.sendQueueTail?.value
+
+        let events = await transport.sentInputEvents
+        let upIndex = events.firstIndex {
+            if case .pointerButton(.left, false, _, _) = $0 { return true }
+            return false
+        }
+        let swipeIndex = events.firstIndex(of: .systemAction(.missionControl))
+        #expect(upIndex != nil)
+        #expect(swipeIndex != nil)
+        if let upIndex, let swipeIndex {
+            #expect(upIndex < swipeIndex)
+        }
+    }
+
+    @Test("Full-screen Trackpad releases early drag before swipe on third finger")
+    func fullScreenTrackpadReleasesEarlyDragBeforeSwipe() async throws {
+        let (store, transport) = try await makeConnectedStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        store.setFullScreenTrackpadMode(true)
+        let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: true)
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let f1 = SyntheticDirectTouch(location: CGPoint(x: 80, y: 140))
+        view.touchesBegan([f1], with: nil)
+        view.evaluateRelativeHoldTimer(
+            at: CACurrentMediaTime() + TrackpadGestureEngine.holdCueDurationSeconds + 0.05
+        )
+        let f2 = SyntheticDirectTouch(location: CGPoint(x: 130, y: 140))
+        view.touchesBegan([f2], with: nil)
+        f2.location = CGPoint(x: 138, y: 140)
+        view.touchesMoved([f2], with: nil)
+        #expect(store.trackpadEngine.isDragging)
+        let f3 = SyntheticDirectTouch(location: CGPoint(x: 180, y: 140))
+        view.touchesBegan([f3], with: nil)
+        f1.location = CGPoint(x: 80, y: 72)
+        f2.location = CGPoint(x: 138, y: 72)
+        f3.location = CGPoint(x: 180, y: 72)
+        view.touchesMoved([f1, f2, f3], with: nil)
+        view.touchesEnded([f1, f2, f3], with: nil)
+        await store.sendQueueTail?.value
+
+        let events = await transport.sentInputEvents
+        let upIndex = events.firstIndex {
+            if case .pointerButton(.left, false, _, _) = $0 { return true }
+            return false
+        }
+        let swipeIndex = events.firstIndex(of: .systemAction(.missionControl))
+        #expect(upIndex != nil)
+        #expect(swipeIndex != nil)
+        if let upIndex, let swipeIndex {
+            #expect(upIndex < swipeIndex)
+        }
+    }
 }
