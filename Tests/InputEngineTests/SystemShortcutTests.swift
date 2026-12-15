@@ -126,7 +126,7 @@ struct SystemShortcutTests {
 
     #if os(macOS)
         @Test(
-            "CGEventInjector preserves SecondaryFn and NumericPad flags for arrow and function shortcuts [control:system-shortcut-cg-flags]"
+            "CGEventInjector keeps intrinsic flags for gesture shortcuts [control:system-shortcut-cg-flags]"
         )
         func makeKeyEventPreservesIntrinsicFlagsForGestureShortcuts() throws {
             let arrowActions: [SystemAction] = [.missionControl, .appExpose, .spaceLeft, .spaceRight]

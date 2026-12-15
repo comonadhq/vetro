@@ -135,7 +135,9 @@ enum TouchGestureCatalog {
             capability: .swipe(fingers: [.three], direction: .down, action: .appExpose),
             title: "App Exposé",
             gesture: "Three-finger swipe down",
-            detail: "Swipe down with three fingers on the Trackpad or Mac picture to show windows of the frontmost app.",
+            detail: LocalizedStringResource(
+                "Swipe down with three fingers on the Trackpad or Mac picture to show windows of the frontmost app."
+            ),
             spokenLabel: "App Exposé. Three-finger swipe down on the Trackpad or Mac picture.",
             systemImage: "rectangle.on.rectangle",
             tint: .purple
@@ -159,7 +161,9 @@ enum TouchGestureCatalog {
             capability: .swipe(fingers: [.three, .four], direction: .right, action: .spaceLeft),
             title: "Previous Space",
             gesture: "Three- or four-finger swipe right",
-            detail: "Swipe right with three or four fingers on the Trackpad or Mac picture to move to the previous Space.",
+            detail: LocalizedStringResource(
+                "Swipe right with three or four fingers on the Trackpad or Mac picture to move to the previous Space."
+            ),
             spokenLabel: "Previous Space. Three- or four-finger swipe right on the Trackpad or Mac picture.",
             systemImage: "arrow.left.square",
             tint: .purple

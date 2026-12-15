@@ -203,4 +203,47 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         }
         return TrackpadGestureOutput(events: events, haptic: wasDragging ? .dragEnded : nil)
     }
+
+    func currentCentroid() -> CGPoint {
+        guard !activeTouches.isEmpty else {
+            return .zero
+        }
+        var sumX: CGFloat = 0
+        var sumY: CGFloat = 0
+        for point in activeTouches.values {
+            sumX += point.x
+            sumY += point.y
+        }
+        let divisor = CGFloat(activeTouches.count)
+        return CGPoint(x: sumX / divisor, y: sumY / divisor)
+    }
+
+    func currentTwoFingerSpread() -> CGFloat {
+        let points = Array(activeTouches.values)
+        guard points.count >= 2 else {
+            return 0
+        }
+        return Self.distance(from: points[0], to: points[1])
+    }
+
+    static func distance(from start: CGPoint, to end: CGPoint) -> CGFloat {
+        hypot(end.x - start.x, end.y - start.y)
+    }
+
+    static func detectSwipe(fingers: SwipeFingers, from start: CGPoint, to end: CGPoint) -> SwipeOutcome {
+        let dx = end.x - start.x
+        let dy = end.y - start.y
+        let direction: SwipeDirection
+        if abs(dx) >= abs(dy), abs(dx) >= swipeThresholdPoints {
+            direction = dx < 0 ? .left : .right
+        } else if abs(dy) > abs(dx), abs(dy) >= swipeThresholdPoints {
+            direction = dy < 0 ? .up : .down
+        } else {
+            return .none
+        }
+        guard let action = TouchGestureCatalog.swipeAction(for: fingers, direction: direction) else {
+            return .none
+        }
+        return .action(action)
+    }
 }

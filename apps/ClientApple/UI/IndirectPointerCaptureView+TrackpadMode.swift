@@ -270,6 +270,54 @@ extension IndirectPointerCaptureUIView {
         relativeHoldTimer?.invalidate()
         relativeHoldTimer = nil
     }
+
+    func dispatchDirectTouchEndOutput(
+        _ output: TrackpadGestureOutput,
+        wasDragging: Bool,
+        dragRevision: UInt64?
+    ) {
+        guard wasDragging else {
+            store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
+            return
+        }
+        var ordinaryEvents: [InputEvent] = []
+        var releaseEvents: [InputEvent] = []
+        for event in output.events {
+            if case .pointerButton(_, isDown: false, _, _) = event {
+                releaseEvents.append(event)
+            } else {
+                ordinaryEvents.append(event)
+            }
+        }
+        if !ordinaryEvents.isEmpty {
+            store.enqueueTrackpadOutput(
+                TrackpadGestureOutput(events: ordinaryEvents, haptic: nil),
+                scrollSource: .directPicture
+            )
+        }
+        store.enqueueButtonReleases(releaseEvents, preferredSurfaceRevision: dragRevision)
+    }
+
+    func partitionTouches(_ touches: Set<UITouch>) -> (direct: [UITouch], indirect: [UITouch]) {
+        var direct: [UITouch] = []
+        var indirect: [UITouch] = []
+        for touch in touches {
+            let kind: PointerTouchKind = switch touch.type {
+            case .indirectPointer:
+                .indirectPointer
+            case .pencil:
+                .pencil
+            default:
+                .directTouch
+            }
+            if PhysicalPointerClassifier.classify(touchKind: kind) == .physicalMouse {
+                indirect.append(touch)
+            } else {
+                direct.append(touch)
+            }
+        }
+        return (direct, indirect)
+    }
 }
 
 private extension IndirectPointerCaptureUIView {

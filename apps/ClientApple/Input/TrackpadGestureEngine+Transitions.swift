@@ -24,22 +24,10 @@ extension TrackpadGestureEngine {
             }
             return .empty
         case .singleFingerCandidate, .singleFingerMove:
-            if count == 2 {
-                scrollVelocityTracker.reset(at: timestamp)
-                mode = .twoFingerCandidate(makeTwoFingerCandidate(at: timestamp))
-            } else if count >= 3 {
-                mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
-            }
+            promoteSingleTouchOnTouchDown(count: count, at: timestamp)
             return .empty
         case let .holdCueArmed(cue):
-            if count >= 3 {
-                mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
-            } else if cue.dragTouchID == nil,
-                      let second = samples.first(where: { $0.id != cue.anchorTouchID }) {
-                mode = .holdCueArmed(
-                    HoldCueState(anchorTouchID: cue.anchorTouchID, anchorStart: cue.anchorStart, dragTouchID: second.id)
-                )
-            }
+            updateHoldCueOnTouchDown(cue, samples: samples, count: count)
             return .empty
         case .twoFingerCandidate where count >= 3:
             mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
@@ -51,13 +39,35 @@ extension TrackpadGestureEngine {
                 events: [.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled))],
                 haptic: nil
             )
-        case let .swipePending(fingerCount, _):
-            if count != fingerCount {
-                mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
-            }
+        case let .swipePending(fingerCount, _) where count != fingerCount:
+            mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
             return .empty
-        case .dragging, .twoFingerCandidate, .twoFingerScroll, .swipeCommitted:
+        case .dragging, .twoFingerCandidate, .twoFingerScroll, .swipePending, .swipeCommitted:
             return .empty
+        }
+    }
+
+    mutating func promoteSingleTouchOnTouchDown(count: Int, at timestamp: TimeInterval) {
+        if count == 2 {
+            scrollVelocityTracker.reset(at: timestamp)
+            mode = .twoFingerCandidate(makeTwoFingerCandidate(at: timestamp))
+        } else if count >= 3 {
+            mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+        }
+    }
+
+    mutating func updateHoldCueOnTouchDown(
+        _ cue: HoldCueState,
+        samples: [TrackpadTouchSample],
+        count: Int
+    ) {
+        if count >= 3 {
+            mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+        } else if cue.dragTouchID == nil,
+                  let second = samples.first(where: { $0.id != cue.anchorTouchID }) {
+            mode = .holdCueArmed(
+                HoldCueState(anchorTouchID: cue.anchorTouchID, anchorStart: cue.anchorStart, dragTouchID: second.id)
+            )
         }
     }
 
@@ -455,48 +465,5 @@ extension TrackpadGestureEngine {
             events: [.scroll(deltaX: Float(dx), deltaY: Float(dy), isPrecise: true, phase: phase)],
             haptic: nil
         )
-    }
-
-    func currentCentroid() -> CGPoint {
-        guard !activeTouches.isEmpty else {
-            return .zero
-        }
-        var sumX: CGFloat = 0
-        var sumY: CGFloat = 0
-        for point in activeTouches.values {
-            sumX += point.x
-            sumY += point.y
-        }
-        let divisor = CGFloat(activeTouches.count)
-        return CGPoint(x: sumX / divisor, y: sumY / divisor)
-    }
-
-    func currentTwoFingerSpread() -> CGFloat {
-        let points = Array(activeTouches.values)
-        guard points.count >= 2 else {
-            return 0
-        }
-        return Self.distance(from: points[0], to: points[1])
-    }
-
-    static func distance(from start: CGPoint, to end: CGPoint) -> CGFloat {
-        hypot(end.x - start.x, end.y - start.y)
-    }
-
-    static func detectSwipe(fingers: SwipeFingers, from start: CGPoint, to end: CGPoint) -> SwipeOutcome {
-        let dx = end.x - start.x
-        let dy = end.y - start.y
-        let direction: SwipeDirection
-        if abs(dx) >= abs(dy), abs(dx) >= swipeThresholdPoints {
-            direction = dx < 0 ? .left : .right
-        } else if abs(dy) > abs(dx), abs(dy) >= swipeThresholdPoints {
-            direction = dy < 0 ? .up : .down
-        } else {
-            return .none
-        }
-        guard let action = TouchGestureCatalog.swipeAction(for: fingers, direction: direction) else {
-            return .none
-        }
-        return .action(action)
     }
 }

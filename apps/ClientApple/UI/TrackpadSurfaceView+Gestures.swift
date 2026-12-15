@@ -1,0 +1,258 @@
+import CoreProtocol
+import UIKit
+
+extension TrackpadControlUIView {
+    func installIndirectPointerGestures() {
+        let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleIndirectHover(_:)))
+        addGestureRecognizer(hover)
+        let scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleIndirectScroll(_:)))
+        scrollPan.allowedScrollTypesMask = .all
+        scrollPan.allowedTouchTypes = []
+        addGestureRecognizer(scrollPan)
+        pinchGestureRecognizer.cancelsTouchesInView = false
+        pinchGestureRecognizer.delegate = self
+        addGestureRecognizer(pinchGestureRecognizer)
+    }
+
+    @objc func handleTrackpadPinch(_ recognizer: UIPinchGestureRecognizer) {
+        handleContentPinch(
+            state: recognizer.state,
+            scale: recognizer.scale,
+            touchCount: recognizer.numberOfTouches
+        )
+        let isActivePinch = contentPinchTracker.isActive
+            && (recognizer.state == .began || recognizer.state == .changed)
+        let points = isActivePinch
+            ? (0 ..< recognizer.numberOfTouches).map { recognizer.location(ofTouch: $0, in: self) }
+            : []
+        dotRenderer.syncPinchPoints(points, isBegan: recognizer.state == .began)
+    }
+
+    func handleContentPinch(
+        state: UIGestureRecognizer.State,
+        scale: CGFloat,
+        touchCount: Int = 2
+    ) {
+        guard store.isWorkspaceFocused, store.isEffectiveInputEnabled else {
+            resetContentPinch()
+            return
+        }
+        if hasDragPinchPriority {
+            isDragPriorityTouchSequence = true
+            resetContentPinch()
+            return
+        }
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        if state == .began {
+            guard !shouldBlockPinch(touchCount: touchCount),
+                  let readyRevision = store.readyInputSurfaceRevision
+            else {
+                resetContentPinch()
+                return
+            }
+            activeContentPinchSurfaceRevision = readyRevision
+            suppressActiveFingers(emitScrollCancel: true)
+        } else {
+            let pinchRevision = activeContentPinchSurfaceRevision
+            if state == .ended || state == .cancelled || state == .failed {
+                activeContentPinchSurfaceRevision = nil
+            }
+            guard let pinchRevision, pinchRevision == currentOutcomeRevision else {
+                resetContentPinch()
+                return
+            }
+            if state == .changed, touchCount > 2 || touchIdentifiers.count >= 3 {
+                let cancelled = contentPinchTracker.handlePinch(state: .cancelled, scale: scale)
+                activeContentPinchSurfaceRevision = nil
+                dotRenderer.endPinchTouches()
+                if !cancelled.isEmpty {
+                    store.enqueueTrackpadOutput(TrackpadGestureOutput(events: cancelled, haptic: nil))
+                }
+                return
+            }
+        }
+        let events = contentPinchTracker.handlePinch(state: state, scale: scale)
+        guard !events.isEmpty else {
+            return
+        }
+        store.enqueueTrackpadOutput(TrackpadGestureOutput(events: events, haptic: nil))
+    }
+
+    @objc func handleIndirectHover(_ recognizer: UIHoverGestureRecognizer) {
+        guard recognizer.state == .began || recognizer.state == .changed, store.isWorkspaceFocused else {
+            return
+        }
+        let location = recognizer.location(in: self)
+        let event = PhysicalPointerClassifier.pointerMoveEvent(
+            location: location,
+            in: bounds.size,
+            cursor: &store.cursorState
+        )
+        store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
+    }
+
+    @objc func handleIndirectScroll(_ recognizer: UIPanGestureRecognizer) {
+        guard recognizer.state == .changed, store.isWorkspaceFocused else {
+            return
+        }
+        let translation = recognizer.translation(in: self)
+        recognizer.setTranslation(.zero, in: self)
+        let event = PhysicalPointerClassifier.mouseScrollEvent(
+            deltaX: translation.x,
+            deltaY: translation.y,
+            isPrecise: true
+        )
+        store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
+    }
+
+    func scheduleHoldTimerIfNeeded() {
+        holdTimer?.invalidate()
+        guard touchIdentifiers.count == 1 else {
+            holdTimer = nil
+            return
+        }
+        holdFeedback.prepare()
+        holdTimer = Timer.scheduledTimer(
+            withTimeInterval: TrackpadGestureEngine.holdCueDurationSeconds,
+            repeats: false
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else {
+                    return
+                }
+                let output = self.store.trackpadEngine.evaluateHoldTimer(
+                    at: CACurrentMediaTime(),
+                    cursor: &self.store.cursorState
+                )
+                self.syncDragPinchPriority()
+                self.handleOutput(output)
+            }
+        }
+    }
+
+    func cancelHoldTimerIfIdle() {
+        if touchIdentifiers.isEmpty {
+            holdTimer?.invalidate()
+            holdTimer = nil
+        }
+    }
+
+    func handleOutput(_ output: TrackpadGestureOutput, allowWhileUnfocused: Bool = false) {
+        if let haptic = output.haptic {
+            switch haptic {
+            case .dragCueArmed:
+                holdFeedback.impactOccurred()
+                dotRenderer.triggerPulseAtActiveCentroid()
+            case .dragEnded:
+                releaseFeedback.impactOccurred()
+            }
+        }
+        guard !output.events.isEmpty || output.momentumCoast != nil else {
+            return
+        }
+        store.enqueueTrackpadOutput(output, allowWhileUnfocused: allowWhileUnfocused, scrollSource: .trackpad)
+    }
+
+    func partitionTouches(_ touches: Set<UITouch>) -> (finger: [UITouch], indirect: [UITouch]) {
+        var finger: [UITouch] = []
+        var indirect: [UITouch] = []
+        for touch in touches {
+            let kind: PointerTouchKind = switch touch.type {
+            case .indirectPointer:
+                .indirectPointer
+            case .pencil:
+                .pencil
+            default:
+                .directTouch
+            }
+            if PhysicalPointerClassifier.classify(touchKind: kind) == .physicalMouse {
+                indirect.append(touch)
+            } else {
+                finger.append(touch)
+            }
+        }
+        return (finger, indirect)
+    }
+
+    func makeSamples(from touches: [UITouch]) -> [TrackpadTouchSample] {
+        touches.map { touch in
+            let key = ObjectIdentifier(touch)
+            let identifier: Int
+            if let existing = touchIdentifiers[key] {
+                identifier = existing
+            } else {
+                identifier = nextTouchID
+                nextTouchID += 1
+                touchIdentifiers[key] = identifier
+            }
+            return TrackpadTouchSample(id: identifier, location: touch.location(in: self))
+        }
+    }
+
+    func dotTouchIDs(for touches: [UITouch]) -> [TrackpadDotTouchID] {
+        touches.compactMap { touchIdentifiers[ObjectIdentifier($0)].map(TrackpadDotTouchID.finger) }
+    }
+
+    func removeIdentifiers(for touches: [UITouch]) {
+        for touch in touches {
+            touchIdentifiers.removeValue(forKey: ObjectIdentifier(touch))
+        }
+        if touchIdentifiers.isEmpty {
+            isDragPriorityTouchSequence = false
+            activeFingerTouchSurfaceRevision = nil
+        }
+    }
+
+    func suppressFingerTouches(_ touches: [UITouch]) {
+        for touch in touches {
+            suppressedFingerTouches.insert(ObjectIdentifier(touch))
+        }
+    }
+
+    func resetContentPinch() {
+        activeContentPinchSurfaceRevision = nil
+        contentPinchTracker.reset()
+        dotRenderer.endPinchTouches()
+    }
+
+    func extractUnsuppressedFingers(from touches: [UITouch]) -> [UITouch] {
+        var unsuppressed: [UITouch] = []
+        for touch in touches {
+            let key = ObjectIdentifier(touch)
+            if suppressedFingerTouches.remove(key) == nil, touchIdentifiers[key] != nil {
+                unsuppressed.append(touch)
+            }
+        }
+        return unsuppressed
+    }
+
+    func suppressActiveFingers(emitScrollCancel: Bool) {
+        store.cancelScrollMomentum(emitEndedIfDispatched: true)
+        for key in touchIdentifiers.keys {
+            suppressedFingerTouches.insert(key)
+        }
+        touchIdentifiers.removeAll()
+        isDragPriorityTouchSequence = false
+        activeFingerTouchSurfaceRevision = nil
+        dotRenderer.endAllTouches()
+        holdTimer?.invalidate()
+        holdTimer = nil
+        let cancelled = store.trackpadEngine.cancelActiveTouches(
+            cursor: &store.cursorState,
+            emitScrollCancel: emitScrollCancel
+        )
+        handleCancelledOutput(cancelled)
+    }
+
+    func handleCancelledOutput(_ output: TrackpadGestureOutput) {
+        if let haptic = output.haptic {
+            switch haptic {
+            case .dragCueArmed:
+                holdFeedback.impactOccurred()
+            case .dragEnded:
+                releaseFeedback.impactOccurred()
+            }
+        }
+        store.dispatchCancelledTouchOutput(output, scrollSource: .trackpad)
+    }
+}

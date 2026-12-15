@@ -222,7 +222,7 @@ struct ContentZoomPinchTests {
     }
 
     @Test(
-        "Trackpad pinch stays blocked during three- and four-finger swipes and disables editing gestures [control:pinch-yields-to-swipes]"
+        "Trackpad pinch yields to multi-finger swipes [control:pinch-yields-to-swipes]"
     )
     func trackpadPinchYieldsToMultiFingerSwipes() async throws {
         let (store, transport) = try await makeConnectedStore()

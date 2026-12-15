@@ -130,7 +130,7 @@ struct TrackpadSwipeTests {
     }
 
     @Test(
-        "Staggered finger landing from pointer move or two-finger scroll still emits swipe and cancels scroll [control:swipe-staggered-landing]"
+        "Staggered finger landing promotes to swipe and cancels scroll [control:swipe-staggered-landing]"
     )
     func staggeredFingerLandingPromotesToSwipeAndCancelsActiveScroll() {
         var engine = TrackpadGestureEngine()
