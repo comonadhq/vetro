@@ -1,4 +1,5 @@
 import AppKit
+import CoreML
 import SwiftUI
 import Testing
 import Vision
@@ -47,9 +48,22 @@ func recognizedText(in view: NSView) throws -> String {
     ))
     bitmap.size = bounds.size
     view.cacheDisplay(in: bounds, to: bitmap)
+    let request = try makeAccurateCPUTextRecognitionRequest()
+    try VNImageRequestHandler(cgImage: #require(bitmap.cgImage)).perform([request])
+    return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+}
+
+private func makeAccurateCPUTextRecognitionRequest() throws -> VNRecognizeTextRequest {
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
     request.usesLanguageCorrection = false
-    try VNImageRequestHandler(cgImage: #require(bitmap.cgImage)).perform([request])
-    return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+    for (stage, devices) in try request.supportedComputeStageDevices {
+        if let cpuDevice = devices.first(where: {
+            if case .cpu = $0 { return true }
+            return false
+        }) {
+            request.setComputeDevice(cpuDevice, for: stage)
+        }
+    }
+    return request
 }

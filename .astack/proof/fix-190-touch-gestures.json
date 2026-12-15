@@ -32,6 +32,10 @@
       "obligation": "TOUCH-1"
     },
     {
+      "path": "apps/HostMacTests/**",
+      "obligation": "SHORTCUT-1"
+    },
+    {
       "path": "docs/reference/b15-s1-swipes-contract.md",
       "obligation": "SWIPE-1"
     },
