@@ -608,6 +608,8 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
             loc_keys,
             errors,
         )
+        if action_id not in action_params:
+            errors.append(f"ITMS-90626 autoShortcuts[{idx}] references unknown action {action_id!r} in {label}")
         allowed_placeholders = {"applicationName"} | action_params.get(action_id, set())
         action_phrases = observed_shortcuts.setdefault(action_id, set())
         for pt_idx, pt in enumerate(shortcut.get("phraseTemplates") or []):
@@ -619,7 +621,20 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 errors,
             )
             for k in pt_keys:
-                shortcut_phrase_params[k] = allowed_placeholders
+                template_placeholders = Counter(placeholder_re.findall(k))
+                if template_placeholders.get("applicationName", 0) != 1:
+                    errors.append(
+                        f"ITMS-90626 shortcut phrase template {k!r} for {action_id} in {label} must contain exactly one applicationName placeholder"
+                    )
+                unknown_template = sorted(set(template_placeholders) - allowed_placeholders)
+                if unknown_template:
+                    errors.append(
+                        f"ITMS-90626 unknown placeholder(s) {unknown_template} in {label}.autoShortcuts[{idx}] ({action_id}) phrase template {k!r}"
+                    )
+                if k in shortcut_phrase_params:
+                    shortcut_phrase_params[k] = shortcut_phrase_params[k] & allowed_placeholders
+                else:
+                    shortcut_phrase_params[k] = set(allowed_placeholders)
                 action_phrases.add(k)
 
     if expect_shortcuts:
@@ -1580,6 +1595,29 @@ PY
   fi
   if [[ "$itms_imac_err" != *"ITMS-90626 forbidden Siri Support term 'iMac'"* ]]; then
     echo "Expected ITMS-90626 iMac shortcut error, got: $itms_imac_err" >&2
+    exit 1
+  fi
+
+  local itms_cross_action_app="$TMP_ROOT/meta_app_cross_action_phrase"
+  cp -R "$meta_app" "$itms_cross_action_app"
+  python3 - "$itms_cross_action_app/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["autoShortcuts"] = [doc["autoShortcuts"][1], doc["autoShortcuts"][0]]
+doc["autoShortcuts"][0]["phraseTemplates"].append(
+    {"key": "Connect to ${host} in ${applicationName}", "alternatives": []}
+)
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_cross_action_err=""
+  if itms_cross_action_err=$(audit_app_intents_metadata "$itms_cross_action_app" "$meta_widget" 2>&1); then
+    echo "Expected cross-action Host phrase on Group action negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_cross_action_err" != *"ConnectToGroupIntent"* ]] || [[ "$itms_cross_action_err" != *"unknown placeholder"* ]]; then
+    echo "Expected ConnectToGroupIntent unknown placeholder error, got: $itms_cross_action_err" >&2
     exit 1
   fi
 }
