@@ -458,14 +458,23 @@ forbidden_text_re = re.compile(
     r")(?![A-Za-z])",
     re.IGNORECASE,
 )
-nlu_forbidden_words = forbidden_words - {"siri", "facetime"}
-nlu_forbidden_text_re = re.compile(
-    r"(?<![A-Za-z])("
-    r"macs?|macbooks?|imacs?|macos|osx|iphones?|ipads?|ipados|ios|apple|watch|watchos|tvos|visionos|"
-    r"airpods|homepod|carplay|icloud|imessage|control\s+center"
-    r")(?![A-Za-z])",
-    re.IGNORECASE,
-)
+apple_ssu_prefixes = {
+    "de": ("hey Siri ", "Siri "),
+    "es": ("oye Siri ", "Siri "),
+    "fr": ("dis Siri ", "Siri "),
+    "it": ("ehi Siri ", "Siri "),
+    "ja": ("hey Siri ", "Siri "),
+    "ko": ("Siri야 ", "Siri "),
+    "pt-BR": ("e aí Siri ", "Siri "),
+}
+apple_ssu_facetime_negatives = {
+    "es": {"FaceTime con Vetro"},
+    "fr": {"lance un Facetime sur Vetro"},
+    "it": {"FaceTime Vetro"},
+    "ja": {"Vetro FaceTime"},
+    "ko": {"Vetro FaceTime"},
+    "pt-BR": {"FaceTime Vetro"},
+}
 camel_token_re = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|[A-Z]?[a-z]+|[0-9]+")
 any_placeholder_re = re.compile(r"\$\{([^}]*)\}")
 valid_placeholder_name_re = re.compile(r"^[A-Za-z0-9_]+$")
@@ -500,19 +509,27 @@ def find_forbidden_text(text: str):
     return match.group(1) if match else None
 
 
-def find_forbidden_ident(ident: str, words=forbidden_words, text_re=forbidden_text_re):
-    match = text_re.search(ident)
-    if match:
-        return match.group(1)
+def find_forbidden_ident(ident: str):
+    direct = find_forbidden_text(ident)
+    if direct:
+        return direct
     for segment in re.findall(r"[A-Za-z0-9]+", ident):
         tokens = camel_token_re.findall(segment)
         for i in range(len(tokens)):
             for span in (1, 2, 3):
                 if i + span <= len(tokens):
                     joined = "".join(tokens[i : i + span])
-                    if joined.lower() in words:
+                    if joined.lower() in forbidden_words:
                         return joined
     return None
+
+
+def strip_apple_ssu_prefix(lang: str, text: str) -> str:
+    low = text.lower()
+    for prefix in apple_ssu_prefixes.get(lang, ()):
+        if low.startswith(prefix.lower()):
+            return text[len(prefix) :]
+    return text
 
 
 def check_text(origin: str, text: str, errors: list[str]):
@@ -1007,7 +1024,10 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                         f"ITMS-90626 missing SSU training entity {required_entity!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse"
                     )
             for text in fb_strings:
-                hit = find_forbidden_ident(text, words=nlu_forbidden_words, text_re=nlu_forbidden_text_re)
+                remainder = strip_apple_ssu_prefix(lang, text)
+                if remainder in apple_ssu_facetime_negatives.get(lang, set()):
+                    continue
+                hit = find_forbidden_ident(remainder)
                 if hit:
                     errors.append(
                         f"ITMS-90626 forbidden Siri Support term {hit!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse: {text!r}"
@@ -2098,6 +2118,50 @@ PY
   fi
   if [[ "$itms_nlu_mac_err" != *"ITMS-90626 forbidden Siri Support term 'Mac'"* ]]; then
     echo "Expected ITMS-90626 Mac error in nlu.lzfse, got: $itms_nlu_mac_err" >&2
+    exit 1
+  fi
+
+  local itms_nlu_siri="$TMP_ROOT/meta_app_nlu_siri"
+  cp -R "$itms_nlu_app" "$itms_nlu_siri"
+  python3 - "$itms_nlu_siri/en-GB.lproj/nlu.appintents/nlu.lzfse" <<'PY'
+import struct, subprocess, sys
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "en-GB", "Open Siri with Vetro"]
+payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
+subprocess.run(
+    ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
+    input=payload,
+    check=True,
+)
+PY
+  local itms_nlu_siri_err=""
+  if itms_nlu_siri_err=$(audit_app_intents_metadata "$itms_nlu_siri" "$meta_widget" 2>&1); then
+    echo "Expected Open Siri with Vetro inside nlu.lzfse negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_siri_err" != *"ITMS-90626 forbidden Siri Support term 'Siri'"* ]]; then
+    echo "Expected ITMS-90626 Siri error in nlu.lzfse, got: $itms_nlu_siri_err" >&2
+    exit 1
+  fi
+
+  local itms_nlu_facetime="$TMP_ROOT/meta_app_nlu_facetime"
+  cp -R "$itms_nlu_app" "$itms_nlu_facetime"
+  python3 - "$itms_nlu_facetime/ja.lproj/nlu.appintents/nlu.lzfse" <<'PY'
+import struct, subprocess, sys
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "ja", "Open FaceTime with Vetro"]
+payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
+subprocess.run(
+    ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
+    input=payload,
+    check=True,
+)
+PY
+  local itms_nlu_facetime_err=""
+  if itms_nlu_facetime_err=$(audit_app_intents_metadata "$itms_nlu_facetime" "$meta_widget" 2>&1); then
+    echo "Expected Open FaceTime with Vetro inside nlu.lzfse negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_facetime_err" != *"ITMS-90626 forbidden Siri Support term 'FaceTime'"* ]]; then
+    echo "Expected ITMS-90626 FaceTime error in nlu.lzfse, got: $itms_nlu_facetime_err" >&2
     exit 1
   fi
 
