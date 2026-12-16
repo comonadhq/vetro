@@ -109,53 +109,66 @@
     },
     "objects": [
       {
-        "name": "ConnectToHostIntent",
+        "name": "AppIntentsMetadata",
         "link": {
           "path": "apps/ClientApple/Intents/VetroAppIntents.swift",
-          "symbol": "ConnectToHostIntent"
+          "symbol": "VetroAppShortcuts"
         }
       },
       {
-        "name": "LaunchVetroControlIntent",
+        "name": "ControlIntentMetadata",
         "link": {
           "path": "apps/ClientApple/WidgetShared/VetroControlIntents.swift",
           "symbol": "LaunchVetroControlIntent"
         }
       },
       {
-        "name": "WidgetHostEntity",
+        "name": "ArchiveAuditResult",
         "link": {
-          "path": "apps/ClientApple/WidgetShared/VetroControlIntents.swift",
-          "symbol": "WidgetHostEntity"
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "audit_app_intents_metadata"
+        }
+      },
+      {
+        "name": "SiriComplianceResult",
+        "link": {
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "audit_siri_compliance"
         }
       }
     ],
     "arrows": [
       {
-        "name": "performConnectToHost",
-        "from": "ConnectToHostIntent",
-        "to": "ConnectToHostIntent",
+        "name": "auditReleaseArchiveMetadata",
+        "from": "AppIntentsMetadata",
+        "to": "ArchiveAuditResult",
         "link": {
-          "path": "apps/ClientApple/Intents/VetroAppIntents.swift",
-          "symbol": "perform"
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "audit_app_intents_metadata"
         },
-        "effects": []
+        "effects": [
+          "fs-read",
+          "spawn"
+        ]
       },
       {
-        "name": "performLaunchControl",
-        "from": "LaunchVetroControlIntent",
-        "to": "LaunchVetroControlIntent",
+        "name": "auditSiriMetadataCompliance",
+        "from": "ControlIntentMetadata",
+        "to": "SiriComplianceResult",
         "link": {
-          "path": "apps/ClientApple/WidgetShared/VetroControlIntents.swift",
-          "symbol": "perform"
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "audit_siri_compliance"
         },
-        "effects": []
+        "effects": [
+          "fs-read",
+          "spawn"
+        ]
       }
     ],
     "composites": [],
-    "equality": "Renaming the App Intent symbol, parameter name, and localized strings from Mac to Host preserves identical OSSurfaceLaunchDispatch target routing while replacing forbidden Apple trademark tokens across all nine locales and both bundles.",
+    "equality": "Auditing compiled VetroClient and VetroWidgets App Intents metadata, autoShortcuts templates, SSU training data, and nine-locale strings produces an admitted release archive only when zero Apple trademark tokens, zero placeholder mismatches, and zero missing keys remain.",
     "laws": [],
-    "typedWitness": "apps/ClientAppleTests/VetroAppIntentsTests.swift"
+    "typedWitness": "scripts/verify-client-release-archive.sh"
   },
   "abstraction": {
     "hides": "Xcode AppIntents metadata extraction, SSU training generation, and per-locale compiled strings validation across VetroClient.app and PlugIns/VetroWidgets.appex.",
