@@ -594,6 +594,7 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
         if summary is not None:
             collect_localized_resource(summary, f"{label}.actions.{action_id}.parameterSummary", loc_keys, errors)
 
+    observed_shortcuts: dict[str, set[str]] = {}
     for idx, shortcut in enumerate(doc.get("autoShortcuts") or []):
         action_id = shortcut.get("actionIdentifier", "")
         check_ident(f"{label}.autoShortcuts[{idx}].actionIdentifier", action_id, errors)
@@ -604,6 +605,7 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
             errors,
         )
         allowed_placeholders = {"applicationName"} | action_params.get(action_id, set())
+        action_phrases = observed_shortcuts.setdefault(action_id, set())
         for pt_idx, pt in enumerate(shortcut.get("phraseTemplates") or []):
             pt_keys: set[str] = set()
             collect_localized_resource(
@@ -614,6 +616,28 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
             )
             for k in pt_keys:
                 shortcut_phrase_params[k] = allowed_placeholders
+                action_phrases.add(k)
+
+    if expect_shortcuts:
+        expected_auto_shortcuts = {
+            "ConnectToHostIntent": {
+                "Connect to ${host} in ${applicationName}",
+                "Open ${host} with ${applicationName}",
+            },
+            "ConnectToGroupIntent": {
+                "Connect to ${group} in ${applicationName}",
+                "Open ${group} with ${applicationName}",
+            },
+        }
+        for expected_action, expected_phrases in sorted(expected_auto_shortcuts.items()):
+            if expected_action not in observed_shortcuts:
+                errors.append(f"ITMS-90626 missing autoShortcuts entry for {expected_action} in {label}")
+                continue
+            missing_phrases = sorted(expected_phrases - observed_shortcuts[expected_action])
+            if missing_phrases:
+                errors.append(
+                    f"ITMS-90626 missing autoShortcuts phrase template(s) for {expected_action} in {label}: {missing_phrases}"
+                )
 
     for entity_id, entity in doc.get("entities", {}).items():
         check_ident(f"{label}.entities.{entity_id}.typeName", entity.get("typeName", entity_id), errors)
@@ -1473,6 +1497,46 @@ PY
   fi
   if [[ "$itms_missing_appname_err" != *"ITMS-90626 placeholder mismatch"* ]]; then
     echo "Expected ITMS-90626 placeholder mismatch error for missing applicationName, got: $itms_missing_appname_err" >&2
+    exit 1
+  fi
+
+  local itms_empty_sc_app="$TMP_ROOT/meta_app_empty_autoshortcuts"
+  cp -R "$meta_app" "$itms_empty_sc_app"
+  python3 - "$itms_empty_sc_app/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["autoShortcuts"] = []
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_empty_sc_err=""
+  if itms_empty_sc_err=$(audit_app_intents_metadata "$itms_empty_sc_app" "$meta_widget" 2>&1); then
+    echo "Expected empty autoShortcuts negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_empty_sc_err" != *"ITMS-90626 missing autoShortcuts entry for ConnectToHostIntent"* ]]; then
+    echo "Expected ITMS-90626 missing autoShortcuts entry error, got: $itms_empty_sc_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_tpl_app="$TMP_ROOT/meta_app_missing_phrase_tpl"
+  cp -R "$meta_app" "$itms_missing_tpl_app"
+  python3 - "$itms_missing_tpl_app/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["autoShortcuts"][0]["phraseTemplates"] = [doc["autoShortcuts"][0]["phraseTemplates"][0]]
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_missing_tpl_err=""
+  if itms_missing_tpl_err=$(audit_app_intents_metadata "$itms_missing_tpl_app" "$meta_widget" 2>&1); then
+    echo "Expected missing autoShortcuts phrase template negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_tpl_err" != *"ITMS-90626 missing autoShortcuts phrase template(s) for ConnectToHostIntent"* ]]; then
+    echo "Expected ITMS-90626 missing phrase template error, got: $itms_missing_tpl_err" >&2
     exit 1
   fi
 }
