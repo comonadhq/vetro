@@ -19,6 +19,7 @@ audit_app_bundle() {
   local shortcuts_catalog_path=${4:-$REPO_ROOT/apps/ClientApple/AppShortcuts.xcstrings}
 
   python3 - "$app_dir" "$catalog_path" "$widget_catalog_path" "$shortcuts_catalog_path" <<'PY'
+from collections import Counter
 import json, os, plistlib, re, subprocess, sys
 
 app_dir, catalog_path, widget_catalog_path, shortcuts_catalog_path = sys.argv[1:5]
@@ -93,6 +94,7 @@ forbidden_siri_term_re = re.compile(
     r")(?![A-Za-z])",
     re.I,
 )
+placeholder_re = re.compile(r"\$\{([A-Za-z0-9_]+)\}")
 
 info_path = os.path.join(app_dir, "Info.plist")
 if not os.path.isfile(info_path):
@@ -235,6 +237,17 @@ for lang in expected_langs:
         if val_hit:
             sys.exit(
                 f"ITMS-90626 forbidden Siri Support term {val_hit.group(1)!r} in {lang}.lproj/AppShortcuts.strings ({k!r}): {v!r}"
+            )
+        expected_placeholders = Counter(placeholder_re.findall(k))
+        if expected_placeholders.get("applicationName", 0) != 1:
+            sys.exit(
+                f"ITMS-90626 placeholder mismatch in {lang}.lproj/AppShortcuts.strings key {k!r}: must contain exactly one applicationName placeholder"
+            )
+        actual_placeholders = Counter(placeholder_re.findall(v))
+        if actual_placeholders != expected_placeholders:
+            sys.exit(
+                f"ITMS-90626 placeholder mismatch in {lang}.lproj/AppShortcuts.strings ({k!r}): "
+                f"expected {dict(sorted(expected_placeholders.items()))}, got {dict(sorted(actual_placeholders.items()))} in {v!r}"
             )
     shortcut_pairs = collect_strings(shortcuts_strings, "AppShortcuts")
     scan_forbidden(f"{lang}.lproj/AppShortcuts.strings", shortcut_pairs)
@@ -636,6 +649,29 @@ PY
     echo "Expected ITMS-90626 forbidden Siri Support term error, got: $siri_term_err" >&2
     exit 1
   fi
+
+  # Negative control 12: missing placeholder in AppShortcuts.strings must fail
+  local missing_ph_app="$TMP_ROOT/neg_missing_placeholder.app"
+  rm -rf "$missing_ph_app"
+  cp -R "$source_app" "$missing_ph_app"
+  python3 - "$missing_ph_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Connect to ${host} in ${applicationName}"] = "Mit Host in ${applicationName} verbinden"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local missing_ph_err=""
+  if missing_ph_err=$(audit_app_bundle "$missing_ph_app" 2>&1); then
+    echo "Expected missing placeholder in AppShortcuts.strings to fail" >&2
+    exit 1
+  fi
+  if [[ "$missing_ph_err" != *"ITMS-90626 placeholder mismatch"* ]]; then
+    echo "Expected ITMS-90626 placeholder mismatch error, got: $missing_ph_err" >&2
+    exit 1
+  fi
 }
 
 checkLocalizations() {
@@ -657,7 +693,7 @@ checkLocalizations() {
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
   verify_negative_controls "$archived_app"
   audit_app_bundle "$archived_app"
-  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 11 negative controls passed."
+  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 12 negative controls passed."
 }
 
 if [[ "${1:-}" == "--audit-app" ]]; then

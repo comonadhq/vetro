@@ -20,6 +20,7 @@ audit_archive_app() {
   local dsym_binary=${4:-}
 
   python3 - "$app_dir" "$expected_notices" "$check_legal_links" "$dsym_binary" <<'PY'
+from collections import Counter
 import json, os, plistlib, re, subprocess, sys
 
 app_dir, expected_notices, check_legal_links, dsym_binary = sys.argv[1:5]
@@ -405,6 +406,7 @@ audit_app_intents_metadata() {
   local widget_dir=$2
 
   python3 - "$app_dir" "$widget_dir" <<'PY'
+from collections import Counter
 import json, os, plistlib, re, subprocess, sys
 
 app_dir, widget_dir = sys.argv[1:3]
@@ -693,16 +695,39 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                     errors.append(f"ITMS-90626 empty AppShortcuts string for {sc_key!r} in {label}/{lang}.lproj")
                 else:
                     check_text(f"{label}/{lang}.lproj/AppShortcuts.strings[{sc_key!r}]", sc_val, errors)
+                    if sc_key not in shortcut_phrase_params:
+                        expected_sc_ph = Counter(placeholder_re.findall(sc_key))
+                        actual_sc_ph = Counter(placeholder_re.findall(sc_val))
+                        if actual_sc_ph != expected_sc_ph:
+                            errors.append(
+                                f"ITMS-90626 placeholder mismatch in {label}/{lang}.lproj/AppShortcuts.strings[{sc_key!r}]: "
+                                f"expected {dict(sorted(expected_sc_ph.items()))}, got {dict(sorted(actual_sc_ph.items()))} in {sc_val!r}"
+                            )
             for phrase_key, allowed_placeholders in sorted(shortcut_phrase_params.items()):
+                expected_placeholders = Counter(placeholder_re.findall(phrase_key))
+                if expected_placeholders.get("applicationName", 0) != 1:
+                    errors.append(
+                        f"ITMS-90626 shortcut phrase template {phrase_key!r} in {label} must contain exactly one applicationName placeholder"
+                    )
+                unknown_template = sorted(set(expected_placeholders) - allowed_placeholders)
+                if unknown_template:
+                    errors.append(
+                        f"ITMS-90626 unknown placeholder(s) {unknown_template} in {label} phrase template {phrase_key!r}"
+                    )
                 val = sc_table.get(phrase_key)
                 if not isinstance(val, str) or not val.strip():
                     errors.append(f"ITMS-90626 missing AppShortcuts phrase {phrase_key!r} in {label}/{lang}.lproj/AppShortcuts.strings")
                     continue
-                used_placeholders = set(placeholder_re.findall(val))
-                unknown = sorted(used_placeholders - allowed_placeholders)
+                actual_placeholders = Counter(placeholder_re.findall(val))
+                unknown = sorted(set(actual_placeholders) - allowed_placeholders)
                 if unknown:
                     errors.append(
                         f"ITMS-90626 unknown placeholder(s) {unknown} in {label}/{lang}.lproj/AppShortcuts.strings[{phrase_key!r}]: {val!r}"
+                    )
+                if actual_placeholders != expected_placeholders:
+                    errors.append(
+                        f"ITMS-90626 placeholder mismatch in {label}/{lang}.lproj/AppShortcuts.strings[{phrase_key!r}]: "
+                        f"expected {dict(sorted(expected_placeholders.items()))}, got {dict(sorted(actual_placeholders.items()))} in {val!r}"
                     )
 
     ssu_path = os.path.join(bundle_dir, "Metadata.appintents", "root.ssu.yaml")
@@ -1408,6 +1433,46 @@ PY
   fi
   if [[ "$itms_cjk_err" != *"ITMS-90626 forbidden Siri Support term 'Mac'"* ]]; then
     echo "Expected ITMS-90626 CJK-adjacent Mac error, got: $itms_cjk_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_host_app="$TMP_ROOT/meta_app_missing_host_ph"
+  cp -R "$meta_app" "$itms_missing_host_app"
+  python3 - "$itms_missing_host_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Connect to ${host} in ${applicationName}"] = "Mit Host in ${applicationName} verbinden"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_missing_host_err=""
+  if itms_missing_host_err=$(audit_app_intents_metadata "$itms_missing_host_app" "$meta_widget" 2>&1); then
+    echo "Expected missing host placeholder negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_host_err" != *"ITMS-90626 placeholder mismatch"* ]]; then
+    echo "Expected ITMS-90626 placeholder mismatch error for missing host, got: $itms_missing_host_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_appname_app="$TMP_ROOT/meta_app_missing_appname_ph"
+  cp -R "$meta_app" "$itms_missing_appname_app"
+  python3 - "$itms_missing_appname_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Open ${host} with ${applicationName}"] = "${host} öffnen"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_missing_appname_err=""
+  if itms_missing_appname_err=$(audit_app_intents_metadata "$itms_missing_appname_app" "$meta_widget" 2>&1); then
+    echo "Expected missing applicationName placeholder negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_appname_err" != *"ITMS-90626 placeholder mismatch"* ]]; then
+    echo "Expected ITMS-90626 placeholder mismatch error for missing applicationName, got: $itms_missing_appname_err" >&2
     exit 1
   fi
 }
