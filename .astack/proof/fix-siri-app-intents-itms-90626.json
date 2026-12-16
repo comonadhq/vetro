@@ -193,8 +193,8 @@
       },
       {
         "concrete": {
-          "path": "apps/ClientAppleTests/VetroAppIntentsTests.swift",
-          "symbol": "appIntentsAndShortcutsMetadataOmitAppleTrademarkTerms"
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "audit_app_intents_metadata"
         },
         "modelAction": "RunReleaseAudit"
       }
