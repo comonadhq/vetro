@@ -458,6 +458,14 @@ forbidden_text_re = re.compile(
     r")(?![A-Za-z])",
     re.IGNORECASE,
 )
+nlu_forbidden_words = forbidden_words - {"siri", "facetime"}
+nlu_forbidden_text_re = re.compile(
+    r"(?<![A-Za-z])("
+    r"macs?|macbooks?|imacs?|macos|osx|iphones?|ipads?|ipados|ios|apple|watch|watchos|tvos|visionos|"
+    r"airpods|homepod|carplay|icloud|imessage|control\s+center"
+    r")(?![A-Za-z])",
+    re.IGNORECASE,
+)
 camel_token_re = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|[A-Z]?[a-z]+|[0-9]+")
 any_placeholder_re = re.compile(r"\$\{([^}]*)\}")
 valid_placeholder_name_re = re.compile(r"^[A-Za-z0-9_]+$")
@@ -492,17 +500,17 @@ def find_forbidden_text(text: str):
     return match.group(1) if match else None
 
 
-def find_forbidden_ident(ident: str):
-    direct = find_forbidden_text(ident)
-    if direct:
-        return direct
+def find_forbidden_ident(ident: str, words=forbidden_words, text_re=forbidden_text_re):
+    match = text_re.search(ident)
+    if match:
+        return match.group(1)
     for segment in re.findall(r"[A-Za-z0-9]+", ident):
         tokens = camel_token_re.findall(segment)
         for i in range(len(tokens)):
             for span in (1, 2, 3):
                 if i + span <= len(tokens):
                     joined = "".join(tokens[i : i + span])
-                    if joined.lower() in forbidden_words:
+                    if joined.lower() in words:
                         return joined
     return None
 
@@ -905,9 +913,19 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                     )
 
     ssu_path = os.path.join(bundle_dir, "Metadata.appintents", "root.ssu.yaml")
-    if expect_shortcuts and not os.path.isfile(ssu_path):
-        errors.append(f"ITMS-90626 missing {label}/Metadata.appintents/root.ssu.yaml")
-    elif os.path.isfile(ssu_path):
+    has_ssu_yaml = os.path.isfile(ssu_path)
+    nlu_paths = {
+        lang: os.path.join(bundle_dir, f"{lang}.lproj", "nlu.appintents", "nlu.lzfse")
+        for lang in expected_langs
+    }
+    has_nlu_lzfse = any(os.path.isfile(p) for p in nlu_paths.values())
+
+    if expect_shortcuts and not has_ssu_yaml and not has_nlu_lzfse:
+        errors.append(
+            f"ITMS-90626 missing SSU training artifacts (root.ssu.yaml or <lang>.lproj/nlu.appintents/nlu.lzfse) in {label}"
+        )
+
+    if has_ssu_yaml:
         with open(ssu_path, encoding="utf-8") as f:
             ssu_lines = f.readlines()
         for lineno, line in enumerate(ssu_lines, 1):
@@ -937,6 +955,38 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                         errors.append(
                             f"ITMS-90626 missing SSU training utterances for {required_intent} ({lang}) in {label}/Metadata.appintents/root.ssu.yaml"
                         )
+
+    if has_nlu_lzfse:
+        for lang in expected_langs:
+            nlu_path = nlu_paths[lang]
+            if not os.path.isfile(nlu_path):
+                errors.append(f"ITMS-90626 missing {label}/{lang}.lproj/nlu.appintents/nlu.lzfse")
+                continue
+            try:
+                decoded = subprocess.check_output(
+                    ["/usr/bin/compression_tool", "-decode", "-a", "lzfse", "-i", nlu_path]
+                ).decode("utf-8", errors="ignore")
+            except subprocess.CalledProcessError as exc:
+                errors.append(f"ITMS-90626 failed to decode {label}/{lang}.lproj/nlu.appintents/nlu.lzfse: {exc}")
+                continue
+            for required_marker in (
+                "ConnectToHostIntent",
+                "ConnectToGroupIntent",
+                "WidgetHostEntity",
+                "WidgetGroupEntity",
+                lang,
+            ):
+                if required_marker not in decoded:
+                    errors.append(
+                        f"ITMS-90626 missing SSU training marker {required_marker!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse"
+                    )
+            for chunk in re.findall(r"[A-Za-z0-9_\-\.\+\$\{\}\s\u00c0-\u024f\u3000-\u9fff\uac00-\ud7af]{2,}", decoded):
+                hit = find_forbidden_ident(chunk, words=nlu_forbidden_words, text_re=nlu_forbidden_text_re)
+                if hit:
+                    errors.append(
+                        f"ITMS-90626 forbidden Siri Support term {hit!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse: {chunk!r}"
+                    )
+                    break
 
 
 audit_siri_compliance("VetroClient", app_dir, app_doc, True)
@@ -1949,8 +1999,61 @@ PY
     echo "Expected missing root.ssu.yaml negative control to fail" >&2
     exit 1
   fi
-  if [[ "$itms_missing_ssu_err" != *"ITMS-90626 missing VetroClient/Metadata.appintents/root.ssu.yaml"* ]]; then
-    echo "Expected missing root.ssu.yaml error, got: $itms_missing_ssu_err" >&2
+  if [[ "$itms_missing_ssu_err" != *"ITMS-90626 missing SSU training artifacts"* ]]; then
+    echo "Expected missing SSU training artifacts error, got: $itms_missing_ssu_err" >&2
+    exit 1
+  fi
+
+  local itms_nlu_app="$TMP_ROOT/meta_app_nlu_lzfse"
+  cp -R "$meta_app" "$itms_nlu_app"
+  rm -f "$itms_nlu_app/Metadata.appintents/root.ssu.yaml"
+  python3 - "$itms_nlu_app" <<'PY'
+import os, subprocess, sys
+app_dir = sys.argv[1]
+langs = ["en-GB", "zh-Hans", "ja", "ko", "de", "fr", "es", "pt-BR", "it"]
+for lang in langs:
+    nlu_dir = os.path.join(app_dir, f"{lang}.lproj", "nlu.appintents")
+    os.makedirs(nlu_dir, exist_ok=True)
+    payload = f"ConnectToHostIntent_0\x00WidgetHostEntity\x00ConnectToGroupIntent_1\x00WidgetGroupEntity\x00{lang}\x00Open Host with Vetro\x00".encode("utf-8")
+    subprocess.run(
+        ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", os.path.join(nlu_dir, "nlu.lzfse")],
+        input=payload,
+        check=True,
+    )
+PY
+  audit_app_intents_metadata "$itms_nlu_app" "$meta_widget"
+
+  local itms_nlu_missing_ja="$TMP_ROOT/meta_app_nlu_missing_ja"
+  cp -R "$itms_nlu_app" "$itms_nlu_missing_ja"
+  rm -rf "$itms_nlu_missing_ja/ja.lproj/nlu.appintents"
+  local itms_nlu_missing_err=""
+  if itms_nlu_missing_err=$(audit_app_intents_metadata "$itms_nlu_missing_ja" "$meta_widget" 2>&1); then
+    echo "Expected missing ja nlu.lzfse negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_missing_err" != *"ITMS-90626 missing VetroClient/ja.lproj/nlu.appintents/nlu.lzfse"* ]]; then
+    echo "Expected missing ja nlu.lzfse error, got: $itms_nlu_missing_err" >&2
+    exit 1
+  fi
+
+  local itms_nlu_mac="$TMP_ROOT/meta_app_nlu_mac"
+  cp -R "$itms_nlu_app" "$itms_nlu_mac"
+  python3 - "$itms_nlu_mac/ja.lproj/nlu.appintents/nlu.lzfse" <<'PY'
+import subprocess, sys
+payload = "ConnectToHostIntent_0\x00WidgetHostEntity\x00ConnectToGroupIntent_1\x00WidgetGroupEntity\x00ja\x00ペアリング済みのMacに接続\x00".encode("utf-8")
+subprocess.run(
+    ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
+    input=payload,
+    check=True,
+)
+PY
+  local itms_nlu_mac_err=""
+  if itms_nlu_mac_err=$(audit_app_intents_metadata "$itms_nlu_mac" "$meta_widget" 2>&1); then
+    echo "Expected Mac inside ja nlu.lzfse negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_mac_err" != *"ITMS-90626 forbidden Siri Support term 'Mac'"* ]]; then
+    echo "Expected ITMS-90626 Mac error in nlu.lzfse, got: $itms_nlu_mac_err" >&2
     exit 1
   fi
 
