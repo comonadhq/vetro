@@ -1243,7 +1243,6 @@ PY
     exit 1
   fi
 
-  # App Intents metadata and ITMS-90626 controls
   local meta_app="$TMP_ROOT/meta_app"
   local meta_widget="$TMP_ROOT/meta_widget"
   python3 - "$meta_app" "$meta_widget" <<'PY'

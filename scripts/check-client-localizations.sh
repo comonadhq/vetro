@@ -627,7 +627,6 @@ PY
     exit 1
   fi
 
-  # Negative control 11: forbidden Siri Support term in AppShortcuts.strings must fail
   local siri_term_app="$TMP_ROOT/neg_siri_term.app"
   rm -rf "$siri_term_app"
   cp -R "$source_app" "$siri_term_app"
@@ -650,7 +649,6 @@ PY
     exit 1
   fi
 
-  # Negative control 12: missing placeholder in AppShortcuts.strings must fail
   local missing_ph_app="$TMP_ROOT/neg_missing_placeholder.app"
   rm -rf "$missing_ph_app"
   cp -R "$source_app" "$missing_ph_app"
