@@ -130,6 +130,7 @@ extension WorkspaceStore {
         do {
             let group = try await groupStore.createGroup(name: name, nowUnixSeconds: clock())
             deviceGroups = try await groupStore.loadGroups()
+            await syncWidgetSnapshotsSerialized()
             return group
         } catch {
             lastErrorMessage = "Could not create Device Group: \(String(describing: error))"
@@ -150,6 +151,7 @@ extension WorkspaceStore {
             }
             deviceGroups = try await groupStore.loadGroups()
             await loadPairedHosts()
+            await syncWidgetSnapshotsSerialized()
         } catch {
             lastErrorMessage = "Could not delete Device Group: \(String(describing: error))"
         }
@@ -163,6 +165,7 @@ extension WorkspaceStore {
         do {
             try await hostStore.updateGroupID(publicKeyHex: host.publicKeyHex, groupID: groupID)
             await loadPairedHosts()
+            await syncWidgetSnapshotsSerialized()
         } catch {
             lastErrorMessage = "Could not update Device Group: \(String(describing: error))"
         }
@@ -220,6 +223,7 @@ extension WorkspaceStore {
             )
             await dials.end()
             await loadPairedHosts()
+            await syncWidgetSnapshotsSerialized()
             connectionState = .disconnected
             return record
         } catch {
@@ -279,7 +283,7 @@ extension WorkspaceStore {
     }
 
     func renderVideoPacket(_ packet: VideoFramePacket) {
-        if faceIDLockController.shouldBlockVideoFrames {
+        if faceIDLockController.shouldBlockVideoFrames || !isSceneActive {
             faceIDLockController.recordBlockedVideoFrame()
             return
         }

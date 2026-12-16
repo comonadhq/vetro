@@ -1,0 +1,342 @@
+import Foundation
+import WidgetKit
+
+extension WorkspaceStore {
+    nonisolated static func defaultReloadWidgetTimelines() {
+        WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadAllControls()
+    }
+
+    nonisolated static func resolveWidgetTimelineReloader(
+        override: (@Sendable () -> Void)?,
+        enableBonjour: Bool
+    ) -> @Sendable () -> Void {
+        if let override {
+            return override
+        }
+        if enableBonjour {
+            return { defaultReloadWidgetTimelines() }
+        }
+        return {}
+    }
+
+    func registerForOSSurfaceLaunches() {
+        WidgetSnapshotStoreRegistry.setOverride(widgetSnapshotStore)
+        let buffered = OSSurfaceLaunchDispatch.registerHandler { [weak self] target, source in
+            guard let self else {
+                return
+            }
+            _ = self.submitSurfaceLaunchNonBlocking(target: target, source: source)
+        }
+        if let buffered {
+            _ = submitSurfaceLaunchNonBlocking(target: buffered.target, source: buffered.source)
+        }
+    }
+
+    func unregisterForOSSurfaceLaunches() {
+        _ = OSSurfaceLaunchDispatch.registerHandler(nil)
+        WidgetSnapshotStoreRegistry.setOverride(nil)
+    }
+
+    func reconcileWidgetSnapshotsOnStartup() async {
+        await syncWidgetSnapshotsSerialized()
+    }
+
+    func syncWidgetSnapshotsSerialized() async {
+        let store = widgetSnapshotStore
+        let reload = onReloadWidgetTimelines
+        await enqueueHostKeychainOperation { () async in
+            let hosts: [PairedHostRecord]
+            do {
+                hosts = try await self.hostStore.loadHosts()
+            } catch {
+                return
+            }
+            let groups = await (try? self.groupStore.loadGroups()) ?? []
+            let now = self.clock()
+            let groupNameByID = Dictionary(
+                groups.map { ($0.id, $0.name) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            let hostSnapshots = hosts.map { record in
+                let parsedGroupID = record.groupID.flatMap(UUID.init(uuidString:))
+                let groupName = record.groupID.flatMap { groupNameByID[$0] }
+                return WidgetHostSnapshot(
+                    id: WidgetHostSnapshot.stableHostID(forPublicKeyHex: record.publicKeyHex),
+                    displayName: record.hostName,
+                    groupID: parsedGroupID,
+                    groupName: groupName,
+                    powerState: .unknown,
+                    lastConnectedAtUnixSeconds: record.lastConnectedAtUnixSeconds,
+                    updatedAtUnixSeconds: now
+                )
+            }
+            var seenGroupUUIDs: Set<UUID> = []
+            let groupSnapshots: [WidgetGroupSnapshot] = groups.compactMap { group in
+                guard let uuid = UUID(uuidString: group.id),
+                      seenGroupUUIDs.insert(uuid).inserted
+                else {
+                    return nil
+                }
+                let count = hostSnapshots.count { $0.groupID == uuid }
+                return WidgetGroupSnapshot(
+                    id: uuid,
+                    name: group.name,
+                    hostCount: count,
+                    updatedAtUnixSeconds: now
+                )
+            }
+            let bounded = WidgetSnapshotPayload.boundedForStorage(
+                hosts: hostSnapshots,
+                groups: groupSnapshots,
+                nowUnixSeconds: now
+            )
+            do {
+                try store.save(bounded)
+                reload()
+            } catch {
+                return
+            }
+        }
+    }
+
+    @discardableResult
+    func submitSurfaceLaunchNonBlocking(
+        target: WidgetLaunchTarget,
+        source: OSSurfaceLaunchSource
+    ) -> OSSurfaceLaunchDecision {
+        let decision = surfaceLaunchCoordinator.queueSurfaceLaunch(
+            target: target,
+            source: source,
+            isPairing: operationState == .pairing
+        )
+        switch decision {
+        case let .deferredUntilReady(request):
+            cancelSupersededInFlightDialIfNeeded(
+                beforeSequence: request.sequence,
+                reason: "Replaced by newer launch request."
+            )
+        case let .readyToExecute(request):
+            cancelSupersededInFlightDialIfNeeded(
+                beforeSequence: request.sequence,
+                reason: "Replaced by newer launch request."
+            )
+            startDrainingSurfaceLaunchQueueIfNeeded()
+        case .deduplicated, .refusedWhilePairing:
+            break
+        }
+        return decision
+    }
+
+    @discardableResult
+    func handleIncomingSurfaceURL(_ url: URL) async -> OSSurfaceLaunchOutcome {
+        do {
+            let target = try WidgetLaunchRoute.parseLaunchURL(url)
+            return await handleIncomingSurfaceTarget(target, source: .widgetURL)
+        } catch {
+            surfaceLaunchCoordinator.recordInvalidURL(error)
+            lastErrorMessage = "Unsupported Vetro launch link."
+            return .invalidURL(error)
+        }
+    }
+
+    @discardableResult
+    func handleIncomingSurfaceTarget(
+        _ target: WidgetLaunchTarget,
+        source: OSSurfaceLaunchSource
+    ) async -> OSSurfaceLaunchOutcome {
+        let decision = surfaceLaunchCoordinator.queueSurfaceLaunch(
+            target: target,
+            source: source,
+            isPairing: operationState == .pairing
+        )
+        switch decision {
+        case .refusedWhilePairing:
+            lastErrorMessage = "Finish pairing before launching another Mac."
+            return .refusedWhilePairing
+        case let .deferredUntilReady(request):
+            cancelSupersededInFlightDialIfNeeded(
+                beforeSequence: request.sequence,
+                reason: "Replaced by newer launch request."
+            )
+            return .deferred(request)
+        case let .deduplicated(request):
+            if surfaceLaunchCoordinator.inFlightRequest == request {
+                await waitForSurfaceLaunchOutcome(sequence: request.sequence)
+                return surfaceLaunchCoordinator.outcome(for: request.sequence) ?? .cancelled
+            }
+            if surfaceLaunchCoordinator.awaitingWelcomeRequest == request {
+                if isSceneActive, !faceIDLockController.shouldBlockVideoFrames {
+                    triggerSurfaceLaunchSheetDismissal(preserveUpgradePrompt: false)
+                }
+                return surfaceLaunchCoordinator.outcome(for: request.sequence) ?? .deferred(request)
+            }
+            return .deferred(request)
+        case let .readyToExecute(request):
+            cancelSupersededInFlightDialIfNeeded(
+                beforeSequence: request.sequence,
+                reason: "Replaced by newer launch request."
+            )
+            startDrainingSurfaceLaunchQueueIfNeeded()
+            await waitForSurfaceLaunchOutcome(sequence: request.sequence)
+            return surfaceLaunchCoordinator.outcome(for: request.sequence) ?? .cancelled
+        }
+    }
+
+    func markSurfaceLaunchHydratedAndDrainIfReady() {
+        let shouldDrain = surfaceLaunchCoordinator.markHydrated()
+        if shouldDrain {
+            startDrainingSurfaceLaunchQueueIfNeeded()
+        }
+    }
+
+    func reconcileSurfaceLaunchLifecycle(didEnterBackground: Bool) {
+        let transition = surfaceLaunchCoordinator.reconcileLifecycle(
+            isBlockedForPrivacy: faceIDLockController.shouldBlockVideoFrames,
+            isSceneActive: isSceneActive,
+            lockGeneration: faceIDLockController.lockGeneration,
+            didEnterBackground: didEnterBackground
+        )
+        if transition.shouldCancelActiveDial {
+            cancelSurfaceLaunchDialSynchronously(reason: "Cancelled launch for privacy lock.")
+        } else if transition.shouldDrainPending {
+            startDrainingSurfaceLaunchQueueIfNeeded()
+        }
+    }
+
+    func handleSurfaceLaunchBiometricOutcome(unlocked: Bool) {
+        if unlocked {
+            reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
+            return
+        }
+        if faceIDLockController.lastAuthOutcome == .cancelled {
+            let hadWork = surfaceLaunchCoordinator.handleBiometricAuthCancelled()
+            if hadWork || inFlightSurfaceLaunchToken != nil || activeConnectToken != nil {
+                cancelSurfaceLaunchDialSynchronously(reason: "Face ID unlock was cancelled.")
+            }
+        }
+    }
+
+    func triggerSurfaceLaunchSheetDismissal(preserveUpgradePrompt: Bool) {
+        surfaceLaunchSheetDismissal = SurfaceLaunchSheetDismissal(
+            epoch: surfaceLaunchSheetDismissal.epoch &+ 1,
+            preserveUpgradePrompt: preserveUpgradePrompt
+        )
+    }
+
+    func clearInFlightSurfaceLaunchToken(ifMatching token: UUID) {
+        guard let bound = inFlightSurfaceLaunchToken, bound.token == token else {
+            return
+        }
+        inFlightSurfaceLaunchToken = nil
+        surfaceLaunchCoordinator.clearAwaitingWelcome(sequence: bound.sequence)
+    }
+
+    @discardableResult
+    func cancelPendingConnectSynchronously(token: UUID, reason: String) -> Task<Void, Never>? {
+        guard activeConnectToken == token else {
+            return nil
+        }
+        activeConnectToken = nil
+        clearInFlightSurfaceLaunchToken(ifMatching: token)
+        pendingConnectAttempt = nil
+        if operationState == .connecting {
+            operationState = .idle
+        }
+        activeConnectDialTask?.cancel()
+        activeConnectDialTask = nil
+        guard activeSessionToken == token else {
+            return nil
+        }
+        if connectionState.isConnected {
+            return Task { @MainActor [weak self] in
+                guard let self, self.activeSessionToken == token else {
+                    return
+                }
+                await self.disconnect(reason: reason)
+            }
+        }
+        cancelFailover()
+        resetLocalInputStateForSessionEnd()
+        connectionState = .disconnected
+        return retireActiveSessionSynchronously(reason: reason)
+    }
+
+    func isSurfaceLaunchStillAllowed(
+        _ request: OSSurfaceLaunchRequest,
+        cancelEpoch: UInt64
+    ) -> Bool {
+        isSceneActive
+            && !faceIDLockController.shouldBlockVideoFrames
+            && surfaceLaunchCoordinator.isRequestStillCurrent(request, cancelEpoch: cancelEpoch)
+    }
+
+    private func waitForSurfaceLaunchOutcome(sequence: UInt64) async {
+        while surfaceLaunchCoordinator.outcome(for: sequence) == nil,
+              let drainTask = surfaceLaunchDrainTask {
+            await drainTask.value
+        }
+    }
+
+    private func cancelSupersededInFlightDialIfNeeded(beforeSequence: UInt64, reason: String) {
+        guard let bound = inFlightSurfaceLaunchToken, bound.sequence < beforeSequence else {
+            return
+        }
+        if cancelPendingConnectSynchronously(token: bound.token, reason: reason) == nil {
+            clearInFlightSurfaceLaunchToken(ifMatching: bound.token)
+        }
+    }
+
+    private func cancelSurfaceLaunchDialSynchronously(reason: String) {
+        surfaceLaunchDrainTask?.cancel()
+        let targetToken = inFlightSurfaceLaunchToken?.token ?? activeConnectToken
+        if let bound = inFlightSurfaceLaunchToken {
+            clearInFlightSurfaceLaunchToken(ifMatching: bound.token)
+        }
+        if let token = targetToken {
+            _ = cancelPendingConnectSynchronously(token: token, reason: reason)
+        }
+    }
+
+    private func startDrainingSurfaceLaunchQueueIfNeeded() {
+        guard surfaceLaunchDrainTask == nil else {
+            return
+        }
+        surfaceLaunchDrainID &+= 1
+        let drainID = surfaceLaunchDrainID
+        surfaceLaunchDrainTask = Task { @MainActor [weak self] in
+            guard let self else {
+                return
+            }
+            defer {
+                if self.surfaceLaunchDrainID == drainID {
+                    self.surfaceLaunchDrainTask = nil
+                    if self.surfaceLaunchCoordinator.hasReadyPendingRequest {
+                        self.startDrainingSurfaceLaunchQueueIfNeeded()
+                    }
+                }
+            }
+            await self.drainSurfaceLaunchQueue()
+        }
+    }
+
+    private func drainSurfaceLaunchQueue() async {
+        while !Task.isCancelled, let claimed = surfaceLaunchCoordinator.claimNextReadyRequest() {
+            let outcome = await executeClaimedSurfaceLaunch(
+                claimed.request,
+                cancelEpoch: claimed.cancelEpoch
+            )
+            let isAwaitingWelcome = inFlightSurfaceLaunchToken?.sequence == claimed.request.sequence
+                && inFlightSurfaceLaunchToken?.token == activeConnectToken
+            let hasMore = surfaceLaunchCoordinator.finishRequest(
+                claimed.request,
+                cancelEpoch: claimed.cancelEpoch,
+                outcome: outcome,
+                isAwaitingWelcome: isAwaitingWelcome
+            )
+            if !hasMore {
+                break
+            }
+        }
+    }
+}

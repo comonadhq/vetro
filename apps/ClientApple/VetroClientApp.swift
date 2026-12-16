@@ -152,10 +152,14 @@ enum ClientAppBootstrap {
     @MainActor
     private static func makeLiveStore() -> WorkspaceStore {
         let tailnetSettings = ClientTailnetSettings()
-        return WorkspaceStore(
+        let store = WorkspaceStore(
+            faceIDLockController: FaceIDLockController(initialSceneState: .inactive),
             clientTailnet: makeClientTailnet(settings: tailnetSettings),
-            tailnetSettings: tailnetSettings
+            tailnetSettings: tailnetSettings,
+            initialSceneActive: false
         )
+        store.registerForOSSurfaceLaunches()
+        return store
     }
 
     @MainActor
@@ -209,14 +213,20 @@ struct VetroClientApp: App {
                         showPrivacySnapshotSentinel: showPrivacySnapshotSentinel
                     )
                     .preferredColorScheme(preferredAppearance)
-                    .onChange(of: scenePhase) { _, nextPhase in
+                    .onOpenURL { url in
+                        Task { await store.handleIncomingSurfaceURL(url) }
+                    }
+                    .onChange(of: scenePhase, initial: !showPrivacySnapshotSentinel) { _, nextPhase in
                         _ = store.applyScenePhaseChangeSynchronously(nextPhase)
                     }
                 }
             #else
                 WorkspaceRootView(store: store)
                     .preferredColorScheme(preferredAppearance)
-                    .onChange(of: scenePhase) { _, nextPhase in
+                    .onOpenURL { url in
+                        Task { await store.handleIncomingSurfaceURL(url) }
+                    }
+                    .onChange(of: scenePhase, initial: true) { _, nextPhase in
                         _ = store.applyScenePhaseChangeSynchronously(nextPhase)
                     }
             #endif

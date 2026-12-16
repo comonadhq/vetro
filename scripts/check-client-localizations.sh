@@ -15,11 +15,13 @@ trap cleanup EXIT
 audit_app_bundle() {
   local app_dir=$1
   local catalog_path=${2:-$REPO_ROOT/apps/ClientApple/Localizable.xcstrings}
+  local widget_catalog_path=${3:-$REPO_ROOT/apps/ClientApple/Widgets/Localizable.xcstrings}
+  local shortcuts_catalog_path=${4:-$REPO_ROOT/apps/ClientApple/AppShortcuts.xcstrings}
 
-  python3 - "$app_dir" "$catalog_path" <<'PY'
+  python3 - "$app_dir" "$catalog_path" "$widget_catalog_path" "$shortcuts_catalog_path" <<'PY'
 import json, os, plistlib, re, subprocess, sys
 
-app_dir, catalog_path = sys.argv[1:3]
+app_dir, catalog_path, widget_catalog_path, shortcuts_catalog_path = sys.argv[1:5]
 expected_langs = [
     "en-GB",
     "zh-Hans",
@@ -152,6 +154,7 @@ def scan_forbidden(origin: str, pairs):
 
 
 per_lang_localizable_keys = {}
+per_lang_shortcut_keys = {}
 scanned_values = 0
 
 for lang in expected_langs:
@@ -159,6 +162,7 @@ for lang in expected_langs:
     info_strings_path = os.path.join(lproj, "InfoPlist.strings")
     loc_strings_path = os.path.join(lproj, "Localizable.strings")
     loc_dict_path = os.path.join(lproj, "Localizable.stringsdict")
+    shortcuts_strings_path = os.path.join(lproj, "AppShortcuts.strings")
 
     if not os.path.isfile(info_strings_path):
         sys.exit(f"missing {lang}.lproj/InfoPlist.strings")
@@ -206,6 +210,19 @@ for lang in expected_langs:
 
     per_lang_localizable_keys[lang] = lang_keys
 
+    if not os.path.isfile(shortcuts_strings_path):
+        sys.exit(f"missing {lang}.lproj/AppShortcuts.strings")
+    shortcuts_strings = load_plist_file(shortcuts_strings_path)
+    if not isinstance(shortcuts_strings, dict) or not shortcuts_strings:
+        sys.exit(f"empty or invalid {lang}.lproj/AppShortcuts.strings")
+    for k, v in shortcuts_strings.items():
+        if not isinstance(v, str) or not v.strip():
+            sys.exit(f"empty AppShortcuts value for key {k!r} in {lang}.lproj/AppShortcuts.strings")
+    shortcut_pairs = collect_strings(shortcuts_strings, "AppShortcuts")
+    scan_forbidden(f"{lang}.lproj/AppShortcuts.strings", shortcut_pairs)
+    scanned_values += len(shortcut_pairs)
+    per_lang_shortcut_keys[lang] = set(shortcuts_strings.keys())
+
 base_keys = per_lang_localizable_keys["en-GB"]
 with open(catalog_path, encoding="utf-8") as f:
     catalog_doc = json.load(f)
@@ -224,6 +241,28 @@ for lang in expected_langs:
     if missing_keys:
         sys.exit(
             f"{lang}.lproj missing {len(missing_keys)} Localizable keys compared to en-GB: {missing_keys[:5]}"
+        )
+
+with open(shortcuts_catalog_path, encoding="utf-8") as f:
+    shortcuts_catalog_doc = json.load(f)
+expected_shortcut_keys = {
+    k for k, v in shortcuts_catalog_doc.get("strings", {}).items()
+    if v.get("shouldTranslate", True) is not False
+}
+required_shortcut_phrases = {
+    "Connect to ${mac} in ${applicationName}",
+    "Open ${mac} with ${applicationName}",
+    "Connect to ${group} in ${applicationName}",
+    "Open ${group} with ${applicationName}",
+}
+missing_declared_phrases = sorted(required_shortcut_phrases - expected_shortcut_keys)
+if missing_declared_phrases:
+    sys.exit(f"AppShortcuts.xcstrings missing required spoken phrases: {missing_declared_phrases}")
+for lang in expected_langs:
+    missing_shortcut_keys = sorted(expected_shortcut_keys - per_lang_shortcut_keys[lang])
+    if missing_shortcut_keys:
+        sys.exit(
+            f"{lang}.lproj/AppShortcuts.strings missing {len(missing_shortcut_keys)} spoken phrases: {missing_shortcut_keys}"
         )
 
 for entry in sorted(os.listdir(app_dir)):
@@ -249,8 +288,89 @@ for marker in binary_forbidden:
     if marker.lower().encode("utf-8") in binary_lower:
         sys.exit(f"forbidden self-build string {marker!r} in StoreKit executable: {binary_path}")
 
+widget_dir = os.path.join(app_dir, "PlugIns", "VetroWidgets.appex")
+if not os.path.isdir(widget_dir):
+    sys.exit(f"missing embedded widget extension bundle: {widget_dir}")
+
+widget_info_path = os.path.join(widget_dir, "Info.plist")
+if not os.path.isfile(widget_info_path):
+    sys.exit(f"missing Info.plist in widget extension: {widget_info_path}")
+with open(widget_info_path, "rb") as f:
+    widget_info = plistlib.load(f)
+if widget_info.get("CFBundleDevelopmentRegion") != "en-GB":
+    sys.exit(f"unexpected widget CFBundleDevelopmentRegion: {widget_info.get('CFBundleDevelopmentRegion')!r}")
+if widget_info.get("CFBundleLocalizations") != expected_langs:
+    sys.exit(f"unexpected widget CFBundleLocalizations: {widget_info.get('CFBundleLocalizations')!r}")
+
+widget_lproj_dirs = sorted(
+    entry[:-6]
+    for entry in os.listdir(widget_dir)
+    if entry.endswith(".lproj") and os.path.isdir(os.path.join(widget_dir, entry))
+)
+if sorted(expected_langs) != widget_lproj_dirs:
+    missing = sorted(set(expected_langs) - set(widget_lproj_dirs))
+    extra = sorted(set(widget_lproj_dirs) - set(expected_langs))
+    sys.exit(
+        f"unexpected widget .lproj directories: missing={missing} extra={extra} found={widget_lproj_dirs}"
+    )
+
+widget_per_lang_keys = {}
+for lang in expected_langs:
+    lproj = os.path.join(widget_dir, f"{lang}.lproj")
+    loc_strings_path = os.path.join(lproj, "Localizable.strings")
+    if not os.path.isfile(loc_strings_path):
+        sys.exit(f"missing widget {lang}.lproj/Localizable.strings")
+    loc_strings = load_plist_file(loc_strings_path)
+    if not isinstance(loc_strings, dict) or not loc_strings:
+        sys.exit(f"empty or invalid widget {lang}.lproj/Localizable.strings")
+    for k, v in loc_strings.items():
+        if not isinstance(v, str) or not v.strip():
+            sys.exit(f"empty widget localized value for key {k!r} in {lang}.lproj/Localizable.strings")
+    loc_pairs = collect_strings(loc_strings, "WidgetLocalizable")
+    scan_forbidden(f"VetroWidgets.appex/{lang}.lproj/Localizable.strings", loc_pairs)
+    scanned_values += len(loc_pairs)
+    widget_per_lang_keys[lang] = set(loc_strings.keys())
+
+with open(widget_catalog_path, encoding="utf-8") as f:
+    widget_catalog_doc = json.load(f)
+expected_widget_keys = {
+    k for k, v in widget_catalog_doc.get("strings", {}).items()
+    if v.get("shouldTranslate", True) is not False
+}
+widget_base_keys = widget_per_lang_keys["en-GB"]
+missing_widget_base = sorted(expected_widget_keys - widget_base_keys)
+if missing_widget_base:
+    sys.exit(
+        f"widget en-GB.lproj missing {len(missing_widget_base)} keys from Widgets/Localizable.xcstrings: {missing_widget_base[:5]}"
+    )
+for lang in expected_langs:
+    missing_lang_keys = sorted(widget_base_keys - widget_per_lang_keys[lang])
+    if missing_lang_keys:
+        sys.exit(
+            f"widget {lang}.lproj missing {len(missing_lang_keys)} Localizable keys compared to en-GB: {missing_lang_keys[:5]}"
+        )
+
+for entry in sorted(os.listdir(widget_dir)):
+    if entry.endswith(".loctable"):
+        loctable_path = os.path.join(widget_dir, entry)
+        loctable = load_plist_file(loctable_path)
+        pairs = collect_strings(loctable, f"VetroWidgets/{entry}")
+        scan_forbidden(f"VetroWidgets.appex/{entry}", pairs)
+        scanned_values += len(pairs)
+
+widget_binary_path = os.path.join(widget_dir, "VetroWidgets")
+if not os.path.isfile(widget_binary_path):
+    sys.exit(f"missing VetroWidgets executable in bundle: {widget_binary_path}")
+with open(widget_binary_path, "rb") as f:
+    widget_binary_lower = f.read().lower()
+for marker in binary_forbidden:
+    if marker.lower().encode("utf-8") in widget_binary_lower:
+        sys.exit(f"forbidden self-build string {marker!r} in VetroWidgets executable: {widget_binary_path}")
+
 print(
     f"AUDIT_OK lproj={len(lproj_dirs)} keys_per_language={len(base_keys)} "
+    f"shortcut_phrases_per_language={len(expected_shortcut_keys)} "
+    f"widget_lproj={len(widget_lproj_dirs)} widget_keys_per_language={len(widget_base_keys)} "
     f"usage_keys={len(required_usage_keys)} scanned_values={scanned_values}"
 )
 PY
@@ -398,6 +518,83 @@ PY
     echo "Expected localized self-build phrase error, got: $fr_self_build_err" >&2
     exit 1
   fi
+
+  # Negative control 7: missing ja.lproj in PlugIns/VetroWidgets.appex must fail
+  local missing_widget_lproj_app="$TMP_ROOT/neg_missing_widget_lproj.app"
+  rm -rf "$missing_widget_lproj_app"
+  cp -R "$source_app" "$missing_widget_lproj_app"
+  rm -rf "$missing_widget_lproj_app/PlugIns/VetroWidgets.appex/ja.lproj"
+  local widget_lproj_err=""
+  if widget_lproj_err=$(audit_app_bundle "$missing_widget_lproj_app" 2>&1); then
+    echo "Expected missing widget ja.lproj negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$widget_lproj_err" != *"unexpected widget .lproj directories"* ]] || [[ "$widget_lproj_err" != *"ja"* ]]; then
+    echo "Expected missing widget ja.lproj error, got: $widget_lproj_err" >&2
+    exit 1
+  fi
+
+  # Negative control 8: planted self-build token in widget Localizable.strings must fail
+  local widget_token_app="$TMP_ROOT/neg_widget_token.app"
+  rm -rf "$widget_token_app"
+  cp -R "$source_app" "$widget_token_app"
+  python3 - "$widget_token_app/PlugIns/VetroWidgets.appex/fr.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+first_key = next(iter(doc.keys()))
+doc[first_key] = "Build with VETRO_DISABLE_BILLING"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local widget_token_err=""
+  if widget_token_err=$(audit_app_bundle "$widget_token_app" 2>&1); then
+    echo "Expected widget self-build token negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$widget_token_err" != *"forbidden self-build word or web URL"* ]] || [[ "$widget_token_err" != *"VETRO_DISABLE_BILLING"* ]]; then
+    echo "Expected widget VETRO_DISABLE_BILLING error, got: $widget_token_err" >&2
+    exit 1
+  fi
+
+  # Negative control 9: planted self-build string in VetroWidgets executable must fail
+  local widget_exec_app="$TMP_ROOT/neg_widget_exec.app"
+  rm -rf "$widget_exec_app"
+  cp -R "$source_app" "$widget_exec_app"
+  printf '\nSelf-built binary with billing disabled.\n' >> "$widget_exec_app/PlugIns/VetroWidgets.appex/VetroWidgets"
+  local widget_exec_err=""
+  if widget_exec_err=$(audit_app_bundle "$widget_exec_app" 2>&1); then
+    echo "Expected VetroWidgets executable self-build string negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$widget_exec_err" != *"forbidden self-build string"* ]] || [[ "$widget_exec_err" != *"VetroWidgets"* ]]; then
+    echo "Expected VetroWidgets executable self-build error, got: $widget_exec_err" >&2
+    exit 1
+  fi
+
+  # Negative control 10: missing spoken phrase in de.lproj/AppShortcuts.strings must fail
+  local missing_shortcut_app="$TMP_ROOT/neg_missing_shortcut.app"
+  rm -rf "$missing_shortcut_app"
+  cp -R "$source_app" "$missing_shortcut_app"
+  python3 - "$missing_shortcut_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc.pop("Connect to ${mac} in ${applicationName}", None)
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local shortcut_err=""
+  if shortcut_err=$(audit_app_bundle "$missing_shortcut_app" 2>&1); then
+    echo "Expected missing AppShortcuts spoken phrase negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$shortcut_err" != *"AppShortcuts.strings missing"* ]]; then
+    echo "Expected missing AppShortcuts spoken phrase error, got: $shortcut_err" >&2
+    exit 1
+  fi
 }
 
 checkLocalizations() {
@@ -419,7 +616,7 @@ checkLocalizations() {
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
   verify_negative_controls "$archived_app"
   audit_app_bundle "$archived_app"
-  echo "VetroClient Release localizations verified: 9 .lproj directories, 4 usage descriptions per language, 0 self-build words or web URLs, and 6 negative controls passed."
+  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 self-build words or web URLs, and 10 negative controls passed."
 }
 
 if [[ "${1:-}" == "--audit-app" ]]; then

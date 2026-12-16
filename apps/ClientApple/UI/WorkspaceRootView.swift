@@ -321,6 +321,9 @@ struct WorkspaceRootView: View {
                 dismissAllSheetsForLock()
             }
         }
+        .onChange(of: store.surfaceLaunchSheetDismissal) { _, dismissal in
+            dismissSheets(clearUpgradePrompt: !dismissal.preserveUpgradePrompt)
+        }
         .onAppear {
             if store.faceIDLockController.shouldBlockVideoFrames {
                 dismissAllSheetsForLock()
@@ -417,6 +420,10 @@ private extension WorkspaceRootView {
     }
 
     func dismissAllSheetsForLock() {
+        dismissSheets(clearUpgradePrompt: true)
+    }
+
+    func dismissSheets(clearUpgradePrompt: Bool) {
         showingSettingsSheet = false
         detailsHost = nil
         pendingSheet = nil
@@ -434,7 +441,9 @@ private extension WorkspaceRootView {
         store.closeHostUpdateSheet()
         Task { await store.closeCareSheet() }
         store.dismissSleepConfirmation()
-        store.upgradePromptReason = nil
+        if clearUpgradePrompt {
+            store.upgradePromptReason = nil
+        }
     }
 
     func presentPendingSheet() {

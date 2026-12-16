@@ -97,4 +97,52 @@ extension WorkspaceStore {
         }
         return jwt
     }
+
+    func removeHost(_ record: PairedHostRecord) async {
+        let didRemove = await enqueueHostKeychainOperation { () async -> Bool in
+            await self.performHostRemovalKeychainSteps(record)
+        }
+        guard didRemove else {
+            return
+        }
+        if activeConnectedHostPublicKeyHex == record.publicKeyHex {
+            await disconnect(reason: "host removed")
+        }
+        await loadPairedHosts()
+        await syncWidgetSnapshotsSerialized()
+    }
+
+    private func performHostRemovalKeychainSteps(_ record: PairedHostRecord) async -> Bool {
+        lastErrorMessage = nil
+        let existingHosts: [PairedHostRecord]
+        do {
+            existingHosts = try await hostStore.loadHosts()
+        } catch {
+            lastErrorMessage = "Could not remove paired Mac: \(String(describing: error))"
+            return false
+        }
+        let orphaned = CloudflareAuthStore.orphanedHostnames(
+            removingHostPublicKeyHex: record.publicKeyHex,
+            from: existingHosts
+        )
+        if !orphaned.isEmpty {
+            do {
+                try await cloudflareAuthStore.clearAuth(forHostnames: orphaned)
+            } catch {
+                lastErrorMessage = "Could not clear saved credentials."
+                return false
+            }
+        }
+        do {
+            try await hostStore.removeHost(publicKeyHex: record.publicKeyHex)
+        } catch {
+            bumpCloudflareOrphanClearEpoch(for: orphaned)
+            lastErrorMessage = "Could not remove paired Mac: \(String(describing: error))"
+            return false
+        }
+        bumpCloudflareOrphanClearEpoch(for: orphaned)
+        pairedHosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
+        if failoverTargetHost?.publicKeyHex == record.publicKeyHex { cancelFailover() }
+        return true
+    }
 }

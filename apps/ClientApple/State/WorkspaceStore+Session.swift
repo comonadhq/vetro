@@ -26,7 +26,8 @@ extension WorkspaceStore {
     func connect(
         to record: PairedHostRecord,
         preferredRoute: TransportRoute? = nil,
-        replacePendingConnect: Bool = false
+        replacePendingConnect: Bool = false,
+        connectToken: UUID = UUID()
     ) async throws {
         let canProceed = operationState == .idle || (replacePendingConnect && operationState == .connecting)
         guard canProceed else {
@@ -42,7 +43,7 @@ extension WorkspaceStore {
             routeSelection: routeSelection
         )
         cancelFailover()
-        let token = UUID()
+        let token = connectToken
         operationState = .connecting
         activeConnectToken = token
         pendingConnectAttempt = PendingConnectAttempt(token: token, hostName: record.hostName)
@@ -125,9 +126,11 @@ extension WorkspaceStore {
             unixSeconds: clock()
         )) ?? false
         await loadPairedHosts()
+        await syncWidgetSnapshotsSerialized()
         let draftAccess = access(to: draft.record, over: draft.route)
         let isCurrentAttempt = activeSessionToken == draft.token && activeConnectToken == draft.token
-        guard persisted, draftAccess == .allowed, isCurrentAttempt else {
+        let canActivateInScene = isSceneActive && !faceIDLockController.shouldBlockVideoFrames
+        guard persisted, draftAccess == .allowed, isCurrentAttempt, canActivateInScene else {
             try await rollbackRejectedConnectedSession(draft, access: draftAccess)
             return false
         }
@@ -160,8 +163,12 @@ extension WorkspaceStore {
                 )
             )
         )
-        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
-            await draft.transport.close()
+        guard activeSessionToken == draft.token,
+              activeConnectToken == draft.token,
+              isSceneActive,
+              !faceIDLockController.shouldBlockVideoFrames
+        else {
+            try? await rollbackRejectedConnectedSession(draft, access: draftAccess)
             return false
         }
 
@@ -198,6 +205,12 @@ extension WorkspaceStore {
             presentRouteDenial(denial)
         }
         activeSessionToken = UUID()
+        activeConnectToken = nil
+        clearInFlightSurfaceLaunchToken(ifMatching: draft.token)
+        pendingConnectAttempt = nil
+        if operationState == .connecting {
+            operationState = .idle
+        }
         activeTransport = nil
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
@@ -214,19 +227,10 @@ extension WorkspaceStore {
     }
 
     func cancelPendingConnect(token: UUID, reason: String = "Cancelled connection attempt.") async {
-        guard activeConnectToken == token else {
+        guard let teardownTask = cancelPendingConnectSynchronously(token: token, reason: reason) else {
             return
         }
-        activeConnectToken = nil
-        pendingConnectAttempt = nil
-        if operationState == .connecting {
-            operationState = .idle
-        }
-        activeConnectDialTask?.cancel()
-        activeConnectDialTask = nil
-        if activeSessionToken == token {
-            await disconnect(reason: reason)
-        }
+        await teardownTask.value
     }
 
     private func performDisconnect(
@@ -248,6 +252,7 @@ extension WorkspaceStore {
             drainTask = nil
         }
         connectionState = .disconnected
+        clearInFlightSurfaceLaunchToken(ifMatching: token)
         if clearConnectingOperation, operationState == .connecting {
             activeConnectToken = nil
             pendingConnectAttempt = nil
@@ -258,37 +263,42 @@ extension WorkspaceStore {
         if let drainTask {
             await drainTask.value
         }
-        if activeSessionToken == token {
-            activeSessionToken = UUID()
-            let teardownSessionToken = activeSessionToken
-            sendQueueTail?.cancel()
-            sendQueueTail = nil
-            resetDispatchedInputTracking()
-            receiveLoopTask?.cancel()
-            receiveLoopTask = nil
-            let transportToClose = activeTransport
-            let closedHostKey = activeConnectedHostPublicKeyHex
-            activeTransport = nil
-            sessionStateMachine.close(reason: reason)
-            resetClientProductivitySynchronouslyForSessionEnd()
-            resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
-            videoRenderer.resetForNewSession()
-            cursorState.resetCueAndDrag()
-            clearConnectedSessionMetadata()
-            if let transportToClose {
-                let teardownTask = enqueueSerializedTransportTeardown(
-                    transport: transportToClose,
-                    hostPublicKeyHex: closedHostKey,
-                    expectedSessionToken: teardownSessionToken
-                )
-                await teardownTask.value
-            } else {
-                await cancelClientFileDropForSessionEnd(expectedSessionToken: teardownSessionToken)
-            }
+        if activeSessionToken == token,
+           let teardownTask = retireActiveSessionSynchronously(reason: reason) {
+            await teardownTask.value
         }
         if let waitForHostPublicKeyHex,
            let pending = pendingTransportTeardownsByHost[waitForHostPublicKeyHex] {
             await pending.task.value
+        }
+    }
+
+    func retireActiveSessionSynchronously(reason: String) -> Task<Void, Never>? {
+        activeSessionToken = UUID()
+        let teardownSessionToken = activeSessionToken
+        sendQueueTail?.cancel()
+        sendQueueTail = nil
+        resetDispatchedInputTracking()
+        receiveLoopTask?.cancel()
+        receiveLoopTask = nil
+        let transportToClose = activeTransport
+        let closedHostKey = activeConnectedHostPublicKeyHex
+        activeTransport = nil
+        sessionStateMachine.close(reason: reason)
+        resetClientProductivitySynchronouslyForSessionEnd()
+        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
+        videoRenderer.resetForNewSession()
+        cursorState.resetCueAndDrag()
+        clearConnectedSessionMetadata()
+        if let transportToClose {
+            return enqueueSerializedTransportTeardown(
+                transport: transportToClose,
+                hostPublicKeyHex: closedHostKey,
+                expectedSessionToken: teardownSessionToken
+            )
+        }
+        return Task { @MainActor [weak self] in
+            await self?.cancelClientFileDropForSessionEnd(expectedSessionToken: teardownSessionToken)
         }
     }
 
@@ -301,7 +311,7 @@ extension WorkspaceStore {
         activeHostAccessLevel = .fullControl
     }
 
-    private func resetLocalInputStateForSessionEnd() {
+    func resetLocalInputStateForSessionEnd() {
         resetScrollTrackingForBlockedInput()
         _ = keyboardForwarder.pauseAndReleaseAll(reason: .sessionDisconnected)
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
@@ -410,6 +420,7 @@ extension WorkspaceStore {
                 operationState = .idle
             }
         }
+        clearInFlightSurfaceLaunchToken(ifMatching: token)
         sendQueueTail?.cancel()
         sendQueueTail = nil
         resetDispatchedInputTracking()

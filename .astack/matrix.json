@@ -37,7 +37,8 @@
     "docs/reference/b16-s2-voiceover-localization-contract.md",
     "docs/reference/b06-s3-host-notices-contract.md",
     "docs/reference/b06-s3-legal-links-contract.md",
-    "docs/reference/b06-s3-host-remote-update-contract.md"
+    "docs/reference/b06-s3-host-remote-update-contract.md",
+    "docs/reference/b08-s1-os-surfaces-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -196,7 +197,10 @@
     "Tests/CoreProtocolTests/HostRemoteUpdateProtocolTests.swift",
     "Tests/NetworkAdaptersTests/HostRemoteUpdateArbiterTests.swift",
     "apps/HostMacTests/HostRemoteUpdateTests.swift",
-    "apps/ClientAppleTests/ClientHostUpdateTests.swift"
+    "apps/ClientAppleTests/ClientHostUpdateTests.swift",
+    "apps/ClientAppleTests/WidgetSnapshotStoreTests.swift",
+    "apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift",
+    "apps/ClientAppleTests/VetroAppIntentsTests.swift"
   ],
   "links": [
     {
@@ -1298,6 +1302,87 @@
       "controls": [
         "client-host-update-sheet",
         "client-host-update-reconnect"
+      ]
+    },
+    {
+      "criterion": "OSSURF-1",
+      "controls": [
+        "widget-snapshot-write-boundary",
+        "os-surface-cold-launch-hydration"
+      ]
+    },
+    {
+      "criterion": "OSSURF-2",
+      "controls": [
+        "widget-snapshot-write-boundary",
+        "client-release-archive"
+      ]
+    },
+    {
+      "criterion": "OSSURF-3",
+      "controls": [
+        "widget-snapshot-zero-secrets",
+        "widget-snapshot-and-lockscreen-safety"
+      ]
+    },
+    {
+      "criterion": "OSSURF-4",
+      "controls": [
+        "os-surface-cold-launch-hydration",
+        "os-surface-locked-keychain"
+      ]
+    },
+    {
+      "criterion": "OSSURF-5",
+      "controls": [
+        "os-surface-faceid-gating"
+      ]
+    },
+    {
+      "criterion": "OSSURF-6",
+      "controls": [
+        "os-surface-background-cancel"
+      ]
+    },
+    {
+      "criterion": "OSSURF-7",
+      "controls": [
+        "os-surface-same-host-and-pairing"
+      ]
+    },
+    {
+      "criterion": "OSSURF-8",
+      "controls": [
+        "os-surface-live-keychain-and-tier"
+      ]
+    },
+    {
+      "criterion": "OSSURF-9",
+      "controls": [
+        "os-surface-monotonic-latest-wins",
+        "os-surface-intent-locked-prompt-return"
+      ]
+    },
+    {
+      "criterion": "OSSURF-10",
+      "controls": [
+        "widget-invalid-launch-refused"
+      ]
+    },
+    {
+      "criterion": "OSSURF-11",
+      "controls": [
+        "widget-snapshot-and-lockscreen-safety"
+      ]
+    },
+    {
+      "criterion": "OSSURF-13",
+      "controls": [
+        "client-version-1-0",
+        "client-privacy-manifest",
+        "client-release-archive",
+        "client-release-audit-isolation",
+        "client-localization-export"
       ]
     }
   ],
