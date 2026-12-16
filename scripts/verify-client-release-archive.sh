@@ -571,6 +571,19 @@ for duplicate in ("ConnectToHostIntent", "ConnectToMacIntent", "ConnectToGroupIn
     if duplicate in widget_actions:
         sys.exit(f"VetroWidgets must not duplicate app-only shortcut intent: {duplicate}")
 
+for widget_config in ("VetroHostWidgetConfiguration", "VetroControlCenterConfiguration"):
+    if widget_config not in widget_actions:
+        sys.exit(f"VetroWidgets missing expected App Intent metadata: {widget_config}")
+
+app_entities = app_doc.get("entities", {})
+for entity_name in ("WidgetHostEntity", "WidgetGroupEntity"):
+    if entity_name not in app_entities:
+        sys.exit(f"VetroClient missing expected App Entity metadata: {entity_name}")
+
+widget_entities = widget_doc.get("entities", {})
+if "WidgetHostEntity" not in widget_entities:
+    sys.exit("VetroWidgets missing expected App Entity metadata: WidgetHostEntity")
+
 errors: list[str] = []
 
 
@@ -1380,7 +1393,13 @@ app_doc = {
             "fullyQualifiedTypeName": "VetroClient.WidgetHostEntity",
             "displayTypeName": {"key": "Host", "alternatives": []},
             "numericFormatTypeName": {"key": "Host", "alternatives": []},
-        }
+        },
+        "WidgetGroupEntity": {
+            "typeName": "WidgetGroupEntity",
+            "fullyQualifiedTypeName": "VetroClient.WidgetGroupEntity",
+            "displayTypeName": {"key": "Device Group", "alternatives": []},
+            "numericFormatTypeName": {"key": "Device Group", "alternatives": []},
+        },
     },
 }
 widget_doc = {
@@ -1396,7 +1415,27 @@ widget_doc = {
                 "searchKeywords": [],
             },
             "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
-        }
+        },
+        "VetroHostWidgetConfiguration": {
+            "identifier": "VetroHostWidgetConfiguration",
+            "fullyQualifiedTypeName": "VetroWidgets.VetroHostWidgetConfiguration",
+            "title": {"key": "Paired Host", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Choose a paired Host to open from this widget.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+        "VetroControlCenterConfiguration": {
+            "identifier": "VetroControlCenterConfiguration",
+            "fullyQualifiedTypeName": "VetroWidgets.VetroControlCenterConfiguration",
+            "title": {"key": "Vetro Quick Connect", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Choose a paired Host to open quickly.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
     },
     "autoShortcuts": [],
     "entities": {
@@ -1422,6 +1461,10 @@ base_loc = {
     "Launch Vetro and connect to a paired Host.": "Launch Vetro and connect to a paired Host.",
     "Open Vetro and connect to a paired Host.": "Open Vetro and connect to a paired Host.",
     "Open Vetro for a paired Device Group.": "Open Vetro for a paired Device Group.",
+    "Paired Host": "Paired Host",
+    "Choose a paired Host to open from this widget.": "Choose a paired Host to open from this widget.",
+    "Vetro Quick Connect": "Vetro Quick Connect",
+    "Choose a paired Host to open quickly.": "Choose a paired Host to open quickly.",
 }
 base_shortcuts = {
     "Connect to ${host} in ${applicationName}": "Connect to ${host} in ${applicationName}",
@@ -1728,6 +1771,51 @@ PY
   fi
   if [[ "$itms_missing_short_title_err" != *"ITMS-90626 missing required localized resource key at VetroClient.autoShortcuts[1].shortTitle"* ]]; then
     echo "Expected missing required localized resource key error, got: $itms_missing_short_title_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_widget_cfg="$TMP_ROOT/meta_widget_missing_cfg"
+  cp -R "$meta_widget" "$itms_missing_widget_cfg"
+  python3 - "$itms_missing_widget_cfg/Metadata.appintents/extract.actionsdata" "$itms_missing_widget_cfg/ja.lproj/Localizable.strings" <<'PY'
+import json, plistlib, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+del doc["actions"]["VetroHostWidgetConfiguration"]
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+with open(sys.argv[2], "rb") as f:
+    loc = plistlib.load(f)
+loc.pop("Paired Host", None)
+with open(sys.argv[2], "wb") as f:
+    plistlib.dump(loc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_missing_widget_cfg_err=""
+  if itms_missing_widget_cfg_err=$(audit_app_intents_metadata "$meta_app" "$itms_missing_widget_cfg" 2>&1); then
+    echo "Expected missing VetroHostWidgetConfiguration negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_widget_cfg_err" != *"VetroWidgets missing expected App Intent metadata: VetroHostWidgetConfiguration"* ]]; then
+    echo "Expected missing VetroHostWidgetConfiguration error, got: $itms_missing_widget_cfg_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_entity="$TMP_ROOT/meta_widget_missing_entity"
+  cp -R "$meta_widget" "$itms_missing_entity"
+  python3 - "$itms_missing_entity/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+del doc["entities"]["WidgetHostEntity"]
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_missing_entity_err=""
+  if itms_missing_entity_err=$(audit_app_intents_metadata "$meta_app" "$itms_missing_entity" 2>&1); then
+    echo "Expected missing WidgetHostEntity negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_entity_err" != *"VetroWidgets missing expected App Entity metadata: WidgetHostEntity"* ]]; then
+    echo "Expected missing WidgetHostEntity error, got: $itms_missing_entity_err" >&2
     exit 1
   fi
 }
