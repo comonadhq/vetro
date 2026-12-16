@@ -4,10 +4,10 @@ import WidgetKit
 
 struct VetroControlCenterConfiguration: ControlConfigurationIntent {
     static let title: LocalizedStringResource = "Vetro Quick Connect"
-    static let description = IntentDescription("Choose a paired Mac to open from Control Center.")
+    static let description = IntentDescription("Choose a paired Host to open quickly.")
 
-    @Parameter(title: "Mac")
-    var mac: WidgetHostEntity?
+    @Parameter(title: "Host")
+    var host: WidgetHostEntity?
 }
 
 struct VetroControlCenterValueProvider: AppIntentControlValueProvider {
@@ -21,7 +21,7 @@ struct VetroControlCenterValueProvider: AppIntentControlValueProvider {
 
     private func resolveHost(configuration: VetroControlCenterConfiguration) -> WidgetHostSnapshot? {
         let payload = WidgetSnapshotStore().loadRecovering()
-        return payload.resolveConfiguredHost(selectedID: configuration.mac?.id)
+        return payload.resolveConfiguredHost(selectedID: configuration.host?.id)
     }
 }
 
@@ -33,7 +33,7 @@ struct VetroControlCenterWidget: ControlWidget {
             kind: Self.kind,
             provider: VetroControlCenterValueProvider()
         ) { host in
-            ControlWidgetButton(action: LaunchVetroControlIntent(mac: host.map(WidgetHostEntity.init(snapshot:)))) {
+            ControlWidgetButton(action: LaunchVetroControlIntent(host: host.map(WidgetHostEntity.init(snapshot:)))) {
                 Label {
                     Text(verbatim: WidgetPrivacyCopy.controlCenterText(for: host))
                 } icon: {
@@ -43,7 +43,7 @@ struct VetroControlCenterWidget: ControlWidget {
             }
             .disabled(host == nil)
         }
-        .displayName("Connect to Mac")
-        .description("Open Vetro to connect to a paired Mac.")
+        .displayName("Connect to Host")
+        .description("Open Vetro to connect to a paired Host.")
     }
 }

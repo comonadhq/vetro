@@ -1382,7 +1382,8 @@
         "client-privacy-manifest",
         "client-release-archive",
         "client-release-audit-isolation",
-        "client-localization-export"
+        "client-localization-export",
+        "siri-app-intents-itms-90626"
       ]
     }
   ],

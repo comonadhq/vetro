@@ -86,6 +86,14 @@ forbidden_regexes = [
     ),
 ]
 
+forbidden_siri_term_re = re.compile(
+    r"(?<![A-Za-z])("
+    r"macs?|macos|osx|iphones?|ipads?|ipados|ios|apple|siri|watch|watchos|tvos|visionos|"
+    r"airpods|homepod|carplay|icloud|facetime|imessage|control\s+center"
+    r")(?![A-Za-z])",
+    re.I,
+)
+
 info_path = os.path.join(app_dir, "Info.plist")
 if not os.path.isfile(info_path):
     sys.exit(f"missing Info.plist in bundle: {info_path}")
@@ -218,6 +226,16 @@ for lang in expected_langs:
     for k, v in shortcuts_strings.items():
         if not isinstance(v, str) or not v.strip():
             sys.exit(f"empty AppShortcuts value for key {k!r} in {lang}.lproj/AppShortcuts.strings")
+        key_hit = forbidden_siri_term_re.search(k)
+        if key_hit:
+            sys.exit(
+                f"ITMS-90626 forbidden Siri Support term {key_hit.group(1)!r} in {lang}.lproj/AppShortcuts.strings key: {k!r}"
+            )
+        val_hit = forbidden_siri_term_re.search(v)
+        if val_hit:
+            sys.exit(
+                f"ITMS-90626 forbidden Siri Support term {val_hit.group(1)!r} in {lang}.lproj/AppShortcuts.strings ({k!r}): {v!r}"
+            )
     shortcut_pairs = collect_strings(shortcuts_strings, "AppShortcuts")
     scan_forbidden(f"{lang}.lproj/AppShortcuts.strings", shortcut_pairs)
     scanned_values += len(shortcut_pairs)
@@ -250,8 +268,8 @@ expected_shortcut_keys = {
     if v.get("shouldTranslate", True) is not False
 }
 required_shortcut_phrases = {
-    "Connect to ${mac} in ${applicationName}",
-    "Open ${mac} with ${applicationName}",
+    "Connect to ${host} in ${applicationName}",
+    "Open ${host} with ${applicationName}",
     "Connect to ${group} in ${applicationName}",
     "Open ${group} with ${applicationName}",
 }
@@ -582,7 +600,7 @@ import plistlib, sys
 p = sys.argv[1]
 with open(p, "rb") as f:
     doc = plistlib.load(f)
-doc.pop("Connect to ${mac} in ${applicationName}", None)
+doc.pop("Connect to ${host} in ${applicationName}", None)
 with open(p, "wb") as f:
     plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
 PY
@@ -593,6 +611,29 @@ PY
   fi
   if [[ "$shortcut_err" != *"AppShortcuts.strings missing"* ]]; then
     echo "Expected missing AppShortcuts spoken phrase error, got: $shortcut_err" >&2
+    exit 1
+  fi
+
+  # Negative control 11: forbidden Siri Support term in AppShortcuts.strings must fail
+  local siri_term_app="$TMP_ROOT/neg_siri_term.app"
+  rm -rf "$siri_term_app"
+  cp -R "$source_app" "$siri_term_app"
+  python3 - "$siri_term_app/ja.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Connect to ${host} in ${applicationName}"] = "${applicationName}で${mac}に接続"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local siri_term_err=""
+  if siri_term_err=$(audit_app_bundle "$siri_term_app" 2>&1); then
+    echo "Expected forbidden Siri Support term in AppShortcuts.strings to fail" >&2
+    exit 1
+  fi
+  if [[ "$siri_term_err" != *"ITMS-90626 forbidden Siri Support term 'mac'"* ]]; then
+    echo "Expected ITMS-90626 forbidden Siri Support term error, got: $siri_term_err" >&2
     exit 1
   fi
 }
@@ -616,7 +657,7 @@ checkLocalizations() {
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
   verify_negative_controls "$archived_app"
   audit_app_bundle "$archived_app"
-  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 self-build words or web URLs, and 10 negative controls passed."
+  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 11 negative controls passed."
 }
 
 if [[ "${1:-}" == "--audit-app" ]]; then

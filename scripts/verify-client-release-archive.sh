@@ -405,23 +405,123 @@ audit_app_intents_metadata() {
   local widget_dir=$2
 
   python3 - "$app_dir" "$widget_dir" <<'PY'
-import json, os, sys
+import json, os, plistlib, re, subprocess, sys
 
 app_dir, widget_dir = sys.argv[1:3]
 app_meta = os.path.join(app_dir, "Metadata.appintents", "extract.actionsdata")
 widget_meta = os.path.join(widget_dir, "Metadata.appintents", "extract.actionsdata")
+expected_langs = [
+    "en-GB",
+    "zh-Hans",
+    "ja",
+    "ko",
+    "de",
+    "fr",
+    "es",
+    "pt-BR",
+    "it",
+]
+forbidden_words = {
+    "mac",
+    "macs",
+    "macos",
+    "osx",
+    "iphone",
+    "iphones",
+    "ipad",
+    "ipads",
+    "ipados",
+    "ios",
+    "apple",
+    "siri",
+    "watch",
+    "watchos",
+    "tvos",
+    "visionos",
+    "airpods",
+    "homepod",
+    "carplay",
+    "icloud",
+    "facetime",
+    "imessage",
+}
+forbidden_text_re = re.compile(
+    r"(?<![A-Za-z])("
+    r"macs?|macos|osx|iphones?|ipads?|ipados|ios|apple|siri|watch|watchos|tvos|visionos|"
+    r"airpods|homepod|carplay|icloud|facetime|imessage|control\s+center"
+    r")(?![A-Za-z])",
+    re.IGNORECASE,
+)
+camel_token_re = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|[A-Z]?[a-z]+|[0-9]+")
+placeholder_re = re.compile(r"\$\{([A-Za-z0-9_]+)\}")
+
+
+def load_strings(path: str):
+    with open(path, "rb") as f:
+        raw = f.read()
+    try:
+        return plistlib.loads(raw)
+    except Exception:
+        xml_bytes = subprocess.check_output(["plutil", "-convert", "xml1", "-o", "-", path])
+        return plistlib.loads(xml_bytes)
+
+
+def find_forbidden_text(text: str):
+    match = forbidden_text_re.search(text)
+    return match.group(1) if match else None
+
+
+def find_forbidden_ident(ident: str):
+    direct = find_forbidden_text(ident)
+    if direct:
+        return direct
+    for token in camel_token_re.findall(ident):
+        if token.lower() in forbidden_words:
+            return token
+    return None
+
+
+def check_text(origin: str, text: str, errors: list[str]):
+    hit = find_forbidden_text(text)
+    if hit:
+        errors.append(f"ITMS-90626 forbidden Siri Support term {hit!r} in {origin}: {text!r}")
+
+
+def check_ident(origin: str, ident: str, errors: list[str]):
+    hit = find_forbidden_ident(ident)
+    if hit:
+        errors.append(f"ITMS-90626 forbidden Siri Support identifier term {hit!r} in {origin}: {ident!r}")
+
+
+def collect_localized_resource(obj, origin: str, keys: set[str], errors: list[str]):
+    if isinstance(obj, str):
+        if obj:
+            keys.add(obj)
+            check_text(origin, obj, errors)
+    elif isinstance(obj, dict):
+        key = obj.get("key")
+        if isinstance(key, str) and key:
+            keys.add(key)
+            check_text(origin, key, errors)
+        for alt in obj.get("alternatives", []):
+            if isinstance(alt, str) and alt:
+                check_text(f"{origin}.alternatives", alt, errors)
+
 
 for path in (app_meta, widget_meta):
     if not os.path.isfile(path):
         sys.exit(f"missing App Intents metadata file: {path}")
 
 with open(app_meta, encoding="utf-8") as f:
-    app_actions = json.load(f).get("actions", {})
+    app_doc = json.load(f)
 with open(widget_meta, encoding="utf-8") as f:
-    widget_actions = json.load(f).get("actions", {})
+    widget_doc = json.load(f)
+
+app_actions = app_doc.get("actions", {})
+widget_actions = widget_doc.get("actions", {})
 
 for name, expected_discoverable in (
-    ("ConnectToMacIntent", True),
+    ("ConnectToHostIntent", True),
     ("ConnectToGroupIntent", True),
     ("LaunchVetroControlIntent", False),
 ):
@@ -441,9 +541,189 @@ if widget_launch.get("supportedModes") != 2 and widget_launch.get("openAppWhenRu
 if widget_launch.get("isDiscoverable") is not False:
     sys.exit(f"VetroWidgets LaunchVetroControlIntent must not be discoverable: {widget_launch.get('isDiscoverable')}")
 
-for duplicate in ("ConnectToMacIntent", "ConnectToGroupIntent"):
+for duplicate in ("ConnectToHostIntent", "ConnectToMacIntent", "ConnectToGroupIntent"):
     if duplicate in widget_actions:
         sys.exit(f"VetroWidgets must not duplicate app-only shortcut intent: {duplicate}")
+
+errors: list[str] = []
+
+
+def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcuts: bool):
+    loc_keys: set[str] = set()
+    shortcut_phrase_params: dict[str, set[str]] = {}
+    action_params: dict[str, set[str]] = {}
+
+    for action_id, action in doc.get("actions", {}).items():
+        check_ident(f"{label}.actions.{action_id}.identifier", action.get("identifier", action_id), errors)
+        check_ident(
+            f"{label}.actions.{action_id}.fullyQualifiedTypeName",
+            action.get("fullyQualifiedTypeName", ""),
+            errors,
+        )
+        collect_localized_resource(action.get("title"), f"{label}.actions.{action_id}.title", loc_keys, errors)
+        desc = action.get("descriptionMetadata") or {}
+        collect_localized_resource(
+            desc.get("descriptionText"),
+            f"{label}.actions.{action_id}.description",
+            loc_keys,
+            errors,
+        )
+        for idx, kw in enumerate(desc.get("searchKeywords") or []):
+            collect_localized_resource(
+                kw,
+                f"{label}.actions.{action_id}.searchKeywords[{idx}]",
+                loc_keys,
+                errors,
+            )
+        param_names: set[str] = set()
+        for param in action.get("parameters") or []:
+            pname = param.get("name", "")
+            if pname:
+                param_names.add(pname)
+                check_ident(f"{label}.actions.{action_id}.parameters.{pname}.name", pname, errors)
+            collect_localized_resource(
+                param.get("title"),
+                f"{label}.actions.{action_id}.parameters.{pname}.title",
+                loc_keys,
+                errors,
+            )
+        action_params[action_id] = param_names
+        summary = action.get("parameterSummary")
+        if summary is not None:
+            collect_localized_resource(summary, f"{label}.actions.{action_id}.parameterSummary", loc_keys, errors)
+
+    for idx, shortcut in enumerate(doc.get("autoShortcuts") or []):
+        action_id = shortcut.get("actionIdentifier", "")
+        check_ident(f"{label}.autoShortcuts[{idx}].actionIdentifier", action_id, errors)
+        collect_localized_resource(
+            shortcut.get("shortTitle"),
+            f"{label}.autoShortcuts[{idx}].shortTitle",
+            loc_keys,
+            errors,
+        )
+        allowed_placeholders = {"applicationName"} | action_params.get(action_id, set())
+        for pt_idx, pt in enumerate(shortcut.get("phraseTemplates") or []):
+            pt_keys: set[str] = set()
+            collect_localized_resource(
+                pt,
+                f"{label}.autoShortcuts[{idx}].phraseTemplates[{pt_idx}]",
+                pt_keys,
+                errors,
+            )
+            for k in pt_keys:
+                shortcut_phrase_params[k] = allowed_placeholders
+
+    for entity_id, entity in doc.get("entities", {}).items():
+        check_ident(f"{label}.entities.{entity_id}.typeName", entity.get("typeName", entity_id), errors)
+        check_ident(
+            f"{label}.entities.{entity_id}.fullyQualifiedTypeName",
+            entity.get("fullyQualifiedTypeName", ""),
+            errors,
+        )
+        collect_localized_resource(
+            entity.get("displayTypeName"),
+            f"{label}.entities.{entity_id}.displayTypeName",
+            loc_keys,
+            errors,
+        )
+        collect_localized_resource(
+            entity.get("numericFormatTypeName"),
+            f"{label}.entities.{entity_id}.numericFormatTypeName",
+            loc_keys,
+            errors,
+        )
+        for prop in entity.get("properties") or []:
+            pname = prop.get("name", "")
+            if pname:
+                check_ident(f"{label}.entities.{entity_id}.properties.{pname}.name", pname, errors)
+            collect_localized_resource(
+                prop.get("title"),
+                f"{label}.entities.{entity_id}.properties.{pname}.title",
+                loc_keys,
+                errors,
+            )
+
+    raw_enums = doc.get("enums") or []
+    enum_pairs = (
+        list(raw_enums.items())
+        if isinstance(raw_enums, dict)
+        else [(str(e.get("identifier") or e.get("typeName") or idx), e) for idx, e in enumerate(raw_enums) if isinstance(e, dict)]
+    )
+    for enum_id, enum_obj in enum_pairs:
+        check_ident(f"{label}.enums.{enum_id}.typeName", enum_obj.get("typeName", enum_id), errors)
+        collect_localized_resource(
+            enum_obj.get("displayTypeName"),
+            f"{label}.enums.{enum_id}.displayTypeName",
+            loc_keys,
+            errors,
+        )
+        for case in enum_obj.get("cases") or []:
+            collect_localized_resource(
+                case.get("displayRepresentation", {}).get("title")
+                if isinstance(case.get("displayRepresentation"), dict)
+                else case.get("title"),
+                f"{label}.enums.{enum_id}.cases",
+                loc_keys,
+                errors,
+            )
+
+    for lang in expected_langs:
+        lproj = os.path.join(bundle_dir, f"{lang}.lproj")
+        loc_path = os.path.join(lproj, "Localizable.strings")
+        if not os.path.isfile(loc_path):
+            errors.append(f"ITMS-90626 missing {label}/{lang}.lproj/Localizable.strings for App Intents")
+            continue
+        loc_table = load_strings(loc_path)
+        for key in sorted(loc_keys):
+            val = loc_table.get(key)
+            if not isinstance(val, str) or not val.strip():
+                errors.append(f"ITMS-90626 missing localized App Intent string {key!r} in {label}/{lang}.lproj/Localizable.strings")
+            else:
+                check_text(f"{label}/{lang}.lproj/Localizable.strings[{key!r}]", val, errors)
+
+        if expect_shortcuts:
+            sc_path = os.path.join(lproj, "AppShortcuts.strings")
+            if not os.path.isfile(sc_path):
+                errors.append(f"ITMS-90626 missing {label}/{lang}.lproj/AppShortcuts.strings")
+                continue
+            sc_table = load_strings(sc_path)
+            for sc_key, sc_val in sorted(sc_table.items()):
+                check_text(f"{label}/{lang}.lproj/AppShortcuts.strings key", sc_key, errors)
+                if not isinstance(sc_val, str) or not sc_val.strip():
+                    errors.append(f"ITMS-90626 empty AppShortcuts string for {sc_key!r} in {label}/{lang}.lproj")
+                else:
+                    check_text(f"{label}/{lang}.lproj/AppShortcuts.strings[{sc_key!r}]", sc_val, errors)
+            for phrase_key, allowed_placeholders in sorted(shortcut_phrase_params.items()):
+                val = sc_table.get(phrase_key)
+                if not isinstance(val, str) or not val.strip():
+                    errors.append(f"ITMS-90626 missing AppShortcuts phrase {phrase_key!r} in {label}/{lang}.lproj/AppShortcuts.strings")
+                    continue
+                used_placeholders = set(placeholder_re.findall(val))
+                unknown = sorted(used_placeholders - allowed_placeholders)
+                if unknown:
+                    errors.append(
+                        f"ITMS-90626 unknown placeholder(s) {unknown} in {label}/{lang}.lproj/AppShortcuts.strings[{phrase_key!r}]: {val!r}"
+                    )
+
+    ssu_path = os.path.join(bundle_dir, "Metadata.appintents", "root.ssu.yaml")
+    if os.path.isfile(ssu_path):
+        with open(ssu_path, encoding="utf-8") as f:
+            for lineno, line in enumerate(f, 1):
+                stripped = line.strip()
+                if not stripped or stripped.startswith("bundleIdentifier:") or stripped.startswith("$ref:"):
+                    continue
+                hit = find_forbidden_ident(stripped)
+                if hit:
+                    errors.append(
+                        f"ITMS-90626 forbidden Siri Support term {hit!r} in {label}/Metadata.appintents/root.ssu.yaml:L{lineno}: {stripped!r}"
+                    )
+
+
+audit_siri_compliance("VetroClient", app_dir, app_doc, True)
+audit_siri_compliance("VetroWidgets", widget_dir, widget_doc, False)
+
+if errors:
+    sys.exit("\n".join(errors))
 PY
 }
 
@@ -914,37 +1194,220 @@ PY
     exit 1
   fi
 
-  # App Intents metadata negative control: duplicate ConnectToMacIntent in VetroWidgets must fail
+  # App Intents metadata and ITMS-90626 controls
   local meta_app="$TMP_ROOT/meta_app"
   local meta_widget="$TMP_ROOT/meta_widget"
-  mkdir -p "$meta_app/Metadata.appintents" "$meta_widget/Metadata.appintents"
-  python3 - "$meta_app/Metadata.appintents/extract.actionsdata" "$meta_widget/Metadata.appintents/extract.actionsdata" <<'PY'
-import json, sys
+  python3 - "$meta_app" "$meta_widget" <<'PY'
+import json, os, plistlib, sys
+
+meta_app, meta_widget = sys.argv[1:3]
+langs = ["en-GB", "zh-Hans", "ja", "ko", "de", "fr", "es", "pt-BR", "it"]
+os.makedirs(os.path.join(meta_app, "Metadata.appintents"), exist_ok=True)
+os.makedirs(os.path.join(meta_widget, "Metadata.appintents"), exist_ok=True)
+
 app_doc = {
     "actions": {
-        "ConnectToMacIntent": {"supportedModes": 2, "isDiscoverable": True},
-        "ConnectToGroupIntent": {"supportedModes": 2, "isDiscoverable": True},
-        "LaunchVetroControlIntent": {"supportedModes": 2, "isDiscoverable": False},
-    }
+        "ConnectToHostIntent": {
+            "identifier": "ConnectToHostIntent",
+            "fullyQualifiedTypeName": "VetroClient.ConnectToHostIntent",
+            "supportedModes": 2,
+            "isDiscoverable": True,
+            "title": {"key": "Connect to Host", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Open Vetro and connect to a paired Host.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+        "ConnectToGroupIntent": {
+            "identifier": "ConnectToGroupIntent",
+            "fullyQualifiedTypeName": "VetroClient.ConnectToGroupIntent",
+            "supportedModes": 2,
+            "isDiscoverable": True,
+            "title": {"key": "Connect to Device Group", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Open Vetro for a paired Device Group.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "group", "title": {"key": "Device Group", "alternatives": []}}],
+        },
+        "LaunchVetroControlIntent": {
+            "identifier": "LaunchVetroControlIntent",
+            "fullyQualifiedTypeName": "VetroClient.LaunchVetroControlIntent",
+            "supportedModes": 2,
+            "isDiscoverable": False,
+            "title": {"key": "Connect to Host", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Launch Vetro and connect to a paired Host.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+    },
+    "autoShortcuts": [
+        {
+            "actionIdentifier": "ConnectToHostIntent",
+            "shortTitle": {"key": "Connect to Host", "alternatives": []},
+            "phraseTemplates": [
+                {"key": "Connect to ${host} in ${applicationName}", "alternatives": []},
+                {"key": "Open ${host} with ${applicationName}", "alternatives": []},
+            ],
+        },
+        {
+            "actionIdentifier": "ConnectToGroupIntent",
+            "shortTitle": {"key": "Connect to Group", "alternatives": []},
+            "phraseTemplates": [
+                {"key": "Connect to ${group} in ${applicationName}", "alternatives": []},
+                {"key": "Open ${group} with ${applicationName}", "alternatives": []},
+            ],
+        },
+    ],
+    "entities": {
+        "WidgetHostEntity": {
+            "typeName": "WidgetHostEntity",
+            "fullyQualifiedTypeName": "VetroClient.WidgetHostEntity",
+            "displayTypeName": {"key": "Host", "alternatives": []},
+            "numericFormatTypeName": {"key": "Host", "alternatives": []},
+        }
+    },
 }
 widget_doc = {
     "actions": {
-        "LaunchVetroControlIntent": {"supportedModes": 2, "isDiscoverable": False},
-        "ConnectToMacIntent": {"supportedModes": 2, "isDiscoverable": True},
-    }
+        "LaunchVetroControlIntent": {
+            "identifier": "LaunchVetroControlIntent",
+            "fullyQualifiedTypeName": "VetroWidgets.LaunchVetroControlIntent",
+            "supportedModes": 2,
+            "isDiscoverable": False,
+            "title": {"key": "Connect to Host", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Launch Vetro and connect to a paired Host.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        }
+    },
+    "autoShortcuts": [],
+    "entities": {
+        "WidgetHostEntity": {
+            "typeName": "WidgetHostEntity",
+            "fullyQualifiedTypeName": "VetroWidgets.WidgetHostEntity",
+            "displayTypeName": {"key": "Host", "alternatives": []},
+            "numericFormatTypeName": {"key": "Host", "alternatives": []},
+        }
+    },
 }
-with open(sys.argv[1], "w", encoding="utf-8") as f:
+with open(os.path.join(meta_app, "Metadata.appintents", "extract.actionsdata"), "w", encoding="utf-8") as f:
     json.dump(app_doc, f)
-with open(sys.argv[2], "w", encoding="utf-8") as f:
+with open(os.path.join(meta_widget, "Metadata.appintents", "extract.actionsdata"), "w", encoding="utf-8") as f:
     json.dump(widget_doc, f)
+
+base_loc = {
+    "Connect to Host": "Connect to Host",
+    "Connect to Device Group": "Connect to Device Group",
+    "Connect to Group": "Connect to Group",
+    "Device Group": "Device Group",
+    "Host": "Host",
+    "Launch Vetro and connect to a paired Host.": "Launch Vetro and connect to a paired Host.",
+    "Open Vetro and connect to a paired Host.": "Open Vetro and connect to a paired Host.",
+    "Open Vetro for a paired Device Group.": "Open Vetro for a paired Device Group.",
+}
+base_shortcuts = {
+    "Connect to ${host} in ${applicationName}": "Connect to ${host} in ${applicationName}",
+    "Open ${host} with ${applicationName}": "Open ${host} with ${applicationName}",
+    "Connect to ${group} in ${applicationName}": "Connect to ${group} in ${applicationName}",
+    "Open ${group} with ${applicationName}": "Open ${group} with ${applicationName}",
+}
+for lang in langs:
+    app_lproj = os.path.join(meta_app, f"{lang}.lproj")
+    widget_lproj = os.path.join(meta_widget, f"{lang}.lproj")
+    os.makedirs(app_lproj, exist_ok=True)
+    os.makedirs(widget_lproj, exist_ok=True)
+    with open(os.path.join(app_lproj, "Localizable.strings"), "wb") as f:
+        plistlib.dump(base_loc, f, fmt=plistlib.FMT_BINARY)
+    with open(os.path.join(app_lproj, "AppShortcuts.strings"), "wb") as f:
+        plistlib.dump(base_shortcuts, f, fmt=plistlib.FMT_BINARY)
+    with open(os.path.join(widget_lproj, "Localizable.strings"), "wb") as f:
+        plistlib.dump(base_loc, f, fmt=plistlib.FMT_BINARY)
+PY
+  audit_app_intents_metadata "$meta_app" "$meta_widget"
+
+  local dup_widget="$TMP_ROOT/meta_widget_dup"
+  cp -R "$meta_widget" "$dup_widget"
+  python3 - "$dup_widget/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["actions"]["ConnectToHostIntent"] = {"supportedModes": 2, "isDiscoverable": True}
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
 PY
   local meta_err=""
-  if meta_err=$(audit_app_intents_metadata "$meta_app" "$meta_widget" 2>&1); then
-    echo "Expected duplicate ConnectToMacIntent in VetroWidgets metadata to fail" >&2
+  if meta_err=$(audit_app_intents_metadata "$meta_app" "$dup_widget" 2>&1); then
+    echo "Expected duplicate ConnectToHostIntent in VetroWidgets metadata to fail" >&2
     exit 1
   fi
   if [[ "$meta_err" != *"must not duplicate"* ]]; then
     echo "Expected duplicate shortcut intent error, got: $meta_err" >&2
+    exit 1
+  fi
+
+  local itms_desc_app="$TMP_ROOT/meta_app_itms_desc"
+  cp -R "$meta_app" "$itms_desc_app"
+  python3 - "$itms_desc_app/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["actions"]["ConnectToHostIntent"]["descriptionMetadata"]["descriptionText"]["key"] = "Open Vetro and connect to a paired Mac."
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_desc_err=""
+  if itms_desc_err=$(audit_app_intents_metadata "$itms_desc_app" "$meta_widget" 2>&1); then
+    echo "Expected ITMS-90626 Mac description negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_desc_err" != *"ITMS-90626 forbidden Siri Support term 'Mac'"* ]]; then
+    echo "Expected ITMS-90626 Mac description error, got: $itms_desc_err" >&2
+    exit 1
+  fi
+
+  local itms_sc_app="$TMP_ROOT/meta_app_itms_sc"
+  cp -R "$meta_app" "$itms_sc_app"
+  python3 - "$itms_sc_app/zh-Hans.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Connect to ${host} in ${applicationName}"] = "在${applicationName}中连接到${mac}"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_sc_err=""
+  if itms_sc_err=$(audit_app_intents_metadata "$itms_sc_app" "$meta_widget" 2>&1); then
+    echo "Expected ITMS-90626 AppShortcuts placeholder negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_sc_err" != *"ITMS-90626 forbidden Siri Support term 'mac'"* ]]; then
+    echo "Expected ITMS-90626 AppShortcuts mac placeholder error, got: $itms_sc_err" >&2
+    exit 1
+  fi
+
+  local itms_cjk_widget="$TMP_ROOT/meta_widget_itms_cjk"
+  cp -R "$meta_widget" "$itms_cjk_widget"
+  python3 - "$itms_cjk_widget/ja.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Launch Vetro and connect to a paired Host."] = "ペアリング済みのMacに接続します。"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_cjk_err=""
+  if itms_cjk_err=$(audit_app_intents_metadata "$meta_app" "$itms_cjk_widget" 2>&1); then
+    echo "Expected ITMS-90626 CJK-adjacent Mac widget localization negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_cjk_err" != *"ITMS-90626 forbidden Siri Support term 'Mac'"* ]]; then
+    echo "Expected ITMS-90626 CJK-adjacent Mac error, got: $itms_cjk_err" >&2
     exit 1
   fi
 }

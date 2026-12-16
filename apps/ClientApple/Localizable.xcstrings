@@ -6911,120 +6911,120 @@
         }
       }
     },
-    "Choose a paired Mac to open from Control Center." : {
+    "Choose a paired Host to open from this widget." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle einen gekoppelten Mac für das Kontrollzentrum."
+            "value" : "Wähle einen gekoppelten Host für dieses Widget."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose a paired Mac to open from Control Center."
+            "value" : "Choose a paired Host to open from this widget."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige un Mac enlazado para abrir desde el centro de control."
+            "value" : "Elige un host enlazado para abrir desde este widget."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez un Mac jumelé à ouvrir depuis le centre de contrôle."
+            "value" : "Choisissez un hôte jumelé à ouvrir depuis ce widget."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scegli un Mac abbinato da aprire dal Centro di Controllo."
+            "value" : "Scegli un host abbinato da aprire da questo widget."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コントロールセンターから開くペアリング済みの Mac を選択します。"
+            "value" : "このウィジェットから開くペアリング済みのホストを選択します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "제어 센터에서 열 페어링된 Mac을 선택합니다."
+            "value" : "이 위젯에서 열 페어링된 호스트를 선택합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escolha um Mac emparelhado para abrir pela Central de Controle."
+            "value" : "Escolha um host emparelhado para abrir por este widget."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择从控制中心打开的已配对 Mac。"
+            "value" : "选择从此小组件打开的已配对主机。"
           }
         }
       }
     },
-    "Choose a paired Mac to open from this widget." : {
+    "Choose a paired Host to open quickly." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle einen gekoppelten Mac für dieses Widget."
+            "value" : "Wähle einen gekoppelten Host zum schnellen Öffnen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose a paired Mac to open from this widget."
+            "value" : "Choose a paired Host to open quickly."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige un Mac enlazado para abrir desde este widget."
+            "value" : "Elige un host enlazado para abrir rápidamente."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez un Mac jumelé à ouvrir depuis ce widget."
+            "value" : "Choisissez un hôte jumelé à ouvrir rapidement."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scegli un Mac abbinato da aprire da questo widget."
+            "value" : "Scegli un host abbinato da aprire rapidamente."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このウィジェットから開くペアリング済みの Mac を選択します。"
+            "value" : "すばやく開くペアリング済みのホストを選択します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 위젯에서 열 페어링된 Mac을 선택합니다."
+            "value" : "빠르게 열 페어링된 호스트를 선택합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escolha um Mac emparelhado para abrir por este widget."
+            "value" : "Escolha um host emparelhado para abrir rapidamente."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择从此小组件打开的已配对 Mac。"
+            "value" : "选择要快速打开的已配对主机。"
           }
         }
       }
@@ -10038,61 +10038,61 @@
         }
       }
     },
-    "Connect to Mac" : {
+    "Connect to Host" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit Mac verbinden"
+            "value" : "Mit Host verbinden"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect to Mac"
+            "value" : "Connect to Host"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conectar al Mac"
+            "value" : "Conectar al host"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se connecter au Mac"
+            "value" : "Se connecter à l’hôte"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connetti al Mac"
+            "value" : "Connetti all’host"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac に接続"
+            "value" : "ホストに接続"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac에 연결"
+            "value" : "호스트에 연결"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conectar ao Mac"
+            "value" : "Conectar ao host"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "连接到 Mac"
+            "value" : "连接到主机"
           }
         }
       }
@@ -20422,6 +20422,65 @@
         }
       }
     },
+    "Host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hôte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホスト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "호스트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主机"
+          }
+        }
+      }
+    },
     "Host Key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22795,61 +22854,120 @@
         }
       }
     },
-    "Launch a Vetro Session to a paired Mac." : {
+    "Launch Vetro and connect to a paired Host." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Vetro-Sitzung zu einem gekoppelten Mac starten."
+            "value" : "Vetro starten und mit einem gekoppelten Host verbinden."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Launch a Vetro Session to a paired Mac."
+            "value" : "Launch Vetro and connect to a paired Host."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inicia una sesión de Vetro con un Mac enlazado."
+            "value" : "Inicia Vetro y conéctate a un host enlazado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lancer une session Vetro vers un Mac jumelé."
+            "value" : "Lancer Vetro et se connecter à un hôte jumelé."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avvia una sessione Vetro verso un Mac abbinato."
+            "value" : "Avvia Vetro e connettiti a un host abbinato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ペアリング済みの Mac への Vetro セッションを開始します。"
+            "value" : "Vetro を起動してペアリング済みのホストに接続します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "페어링된 Mac으로 Vetro 세션을 시작합니다."
+            "value" : "Vetro를 실행하고 페어링된 호스트에 연결합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inicie uma sessão do Vetro com um Mac emparelhado."
+            "value" : "Inicie o Vetro e conecte-se a um host emparelhado."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "启动前往已配对 Mac 的 Vetro 会话。"
+            "value" : "启动 Vetro 并连接到已配对的主机。"
+          }
+        }
+      }
+    },
+    "Launch a Vetro Session to a paired Host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Vetro-Sitzung zu einem gekoppelten Host starten."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Launch a Vetro Session to a paired Host."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia una sesión de Vetro con un host enlazado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancer une session Vetro vers un hôte jumelé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvia una sessione Vetro verso un host abbinato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリング済みのホストへの Vetro セッションを開始します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페어링된 호스트로 Vetro 세션을 시작합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie uma sessão do Vetro com um host emparelhado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启动前往已配对主机的 Vetro 会话。"
           }
         }
       }
@@ -30111,120 +30229,61 @@
         }
       }
     },
-    "Open Vetro and connect to a paired Mac from Control Center." : {
+    "Open Vetro and connect to a paired Host." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro über das Kontrollzentrum öffnen und mit einem gekoppelten Mac verbinden."
+            "value" : "Vetro öffnen und mit einem gekoppelten Host verbinden."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Vetro and connect to a paired Mac from Control Center."
+            "value" : "Open Vetro and connect to a paired Host."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Vetro y conéctate a un Mac enlazado desde el centro de control."
+            "value" : "Abre Vetro y conéctate a un host enlazado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir Vetro et se connecter à un Mac jumelé depuis le centre de contrôle."
+            "value" : "Ouvrir Vetro et se connecter à un hôte jumelé."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri Vetro e connettiti a un Mac abbinato dal Centro di Controllo."
+            "value" : "Apri Vetro e connettiti a un host abbinato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コントロールセンターから Vetro を開いてペアリング済みの Mac に接続します。"
+            "value" : "Vetro を開いてペアリング済みのホストに接続します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "제어 센터에서 Vetro를 열고 페어링된 Mac에 연결합니다."
+            "value" : "Vetro를 열고 페어링된 호스트에 연결합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abra o Vetro e conecte-se a um Mac emparelhado pela Central de Controle."
+            "value" : "Abra o Vetro e conecte-se a um host emparelhado."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从控制中心打开 Vetro 并连接到已配对的 Mac。"
-          }
-        }
-      }
-    },
-    "Open Vetro and connect to a paired Mac." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro öffnen und mit einem gekoppelten Mac verbinden."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Vetro and connect to a paired Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Vetro y conéctate a un Mac enlazado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Vetro et se connecter à un Mac jumelé."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Vetro e connettiti a un Mac abbinato."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro を開いてペアリング済みの Mac に接続します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro를 열고 페어링된 Mac에 연결합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra o Vetro e conecte-se a um Mac emparelhado."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开 Vetro 并连接到已配对的 Mac。"
+            "value" : "打开 Vetro 并连接到已配对的主机。"
           }
         }
       }
@@ -30288,61 +30347,61 @@
         }
       }
     },
-    "Open Vetro to connect to a paired Mac." : {
+    "Open Vetro to connect to a paired Host." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro öffnen, um mit einem gekoppelten Mac zu verbinden."
+            "value" : "Vetro öffnen, um mit einem gekoppelten Host zu verbinden."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Vetro to connect to a paired Mac."
+            "value" : "Open Vetro to connect to a paired Host."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Vetro para conectarte a un Mac enlazado."
+            "value" : "Abre Vetro para conectarte a un host enlazado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrez Vetro pour vous connecter à un Mac jumelé."
+            "value" : "Ouvrez Vetro pour vous connecter à un hôte jumelé."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri Vetro per connetterti a un Mac abbinato."
+            "value" : "Apri Vetro per connetterti a un host abbinato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro を開いてペアリング済みの Mac に接続します。"
+            "value" : "Vetro を開いてペアリング済みのホストに接続します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro를 열어 페어링된 Mac에 연결합니다."
+            "value" : "Vetro를 열어 페어링된 호스트에 연결합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abra o Vetro para se conectar a um Mac emparelhado."
+            "value" : "Abra o Vetro para se conectar a um host emparelhado."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Vetro 以连接到已配对的 Mac。"
+            "value" : "打开 Vetro 以连接到已配对的主机。"
           }
         }
       }
@@ -31645,61 +31704,61 @@
         }
       }
     },
-    "Paired Mac" : {
+    "Paired Host" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gekoppelter Mac"
+            "value" : "Gekoppelter Host"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Paired Mac"
+            "value" : "Paired Host"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac enlazado"
+            "value" : "Host enlazado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac jumelé"
+            "value" : "Hôte jumelé"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac abbinato"
+            "value" : "Host abbinato"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ペアリング済みの Mac"
+            "value" : "ペアリング済みのホスト"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "페어링된 Mac"
+            "value" : "페어링된 호스트"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac emparelhado"
+            "value" : "Host emparelhado"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已配对的 Mac"
+            "value" : "已配对的主机"
           }
         }
       }

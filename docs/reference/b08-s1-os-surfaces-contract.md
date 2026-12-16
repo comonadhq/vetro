@@ -33,13 +33,14 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 ## Widgets, Control Center, App Intents, and release compliance
 
 - `apps/ClientApple/WidgetShared/VetroControlIntents.swift` defines `LaunchVetroControlIntent` (`supportedModes = .foreground`, `isDiscoverable = false`) shared by `VetroClient` and `VetroWidgets`.
-- `apps/ClientApple/Intents/VetroAppIntents.swift` defines app-only `ConnectToMacIntent`, `ConnectToGroupIntent`, and `VetroAppShortcuts` so `VetroWidgets` registers zero duplicate Siri intents.
+- `apps/ClientApple/Intents/VetroAppIntents.swift` defines app-only `ConnectToHostIntent`, `ConnectToGroupIntent`, and `VetroAppShortcuts` so `VetroWidgets` registers zero duplicate Siri intents.
+- All App Intents, App Entities, and `AppShortcuts` metadata strings across `VetroClient` and `VetroWidgets` use `Host` terminology and omit Apple trademark terms (`ITMS-90626`).
 - `apps/ClientApple/AppShortcuts.xcstrings` translates all 4 spoken App Shortcuts phrases across all 9 languages.
 - `apps/ClientApple/Widgets/VetroHostWidget.swift` applies `.privacySensitive()` to Home Screen names and renders generic `"Vetro"` text and VoiceOver labels on Lock Screen accessories.
 - `apps/ClientApple/Widgets/VetroControlCenterWidget.swift` renders generic `"Vetro"` text and VoiceOver labels in Control Center with zero paired Host names.
 - `Config/Base.xcconfig` and `project.yml` derive `VetroWidgets` bundle and App Group identifiers with `MARKETING_VERSION = 1.0`, `APPLICATION_EXTENSION_API_ONLY = YES`, and `SKIP_INSTALL = YES`.
 - `apps/ClientApple/PrivacyInfo.xcprivacy` declares `CA92.1` and `1C8F.1`. `apps/ClientApple/Widgets/PrivacyInfo.xcprivacy` declares `1C8F.1` with zero tracking and zero collected data.
-- `scripts/verify-client-release-archive.sh` and `scripts/check-client-localizations.sh` audit `VetroClient.app` and `PlugIns/VetroWidgets.appex` across App Intents metadata, 9 locales, dSYM symbols, and heavy framework exclusions. `apps/ci_scripts/ci_post_xcodebuild.sh` runs `--signed-archive` to audit embedded signed entitlements on Xcode Cloud.
+- `scripts/verify-client-release-archive.sh` and `scripts/check-client-localizations.sh` audit `VetroClient.app` and `PlugIns/VetroWidgets.appex` across App Intents `ITMS-90626` compliance, 9 locales, dSYM symbols, and heavy framework exclusions. `apps/ci_scripts/ci_post_xcodebuild.sh` runs `--signed-archive` to audit embedded signed entitlements on Xcode Cloud.
 
 ## Acceptance criteria
 
@@ -81,6 +82,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 | OSSURF-13 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient and VetroWidgets Release archive verified" |
 | OSSURF-13 | `client-release-audit-isolation` | `scripts/verify-client-release-archive.sh` | "VetroClient and VetroWidgets Release archive verified" |
 | OSSURF-13 | `client-localization-export` | `scripts/check-client-localizations.sh` | "VetroClient and VetroWidgets Release localizations verified" |
+| OSSURF-13 | `siri-app-intents-itms-90626` | `apps/ClientAppleTests/VetroAppIntentsTests.swift` | "App Intents and AppShortcuts metadata omit Apple trademark terms" |
 
 ## Formal model
 
