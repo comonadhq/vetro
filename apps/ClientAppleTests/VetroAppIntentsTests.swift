@@ -190,7 +190,7 @@ struct VetroAppIntentsTests {
         #expect(!Self.containsForbiddenSiriTerm("Connect to ${host} in ${applicationName}", regex: regex))
         #expect(!Self.containsForbiddenSiriTerm("Vetro を開いてペアリング済みのホストに接続します。", regex: regex))
 
-        let intentKeys = [
+        let clientIntentKeys = [
             "Connect to Host",
             "Connect to Device Group",
             "Connect to Group",
@@ -198,13 +198,20 @@ struct VetroAppIntentsTests {
             "Host",
             "Launch Vetro and connect to a paired Host.",
             "Open Vetro and connect to a paired Host.",
-            "Open Vetro for a paired Device Group.",
+            "Open Vetro for a paired Device Group."
+        ]
+        let widgetIntentKeys = [
+            "Connect to Host",
+            "Host",
+            "Launch Vetro and connect to a paired Host.",
             "Paired Host",
             "Choose a paired Host to open from this widget.",
+            "Launch a Vetro Session to a paired Host.",
+            "Vetro Quick Connect",
             "Choose a paired Host to open quickly.",
-            "Vetro Quick Connect"
+            "Open Vetro to connect to a paired Host."
         ]
-        for key in intentKeys {
+        for key in Set(clientIntentKeys).union(widgetIntentKeys) {
             #expect(!Self.containsForbiddenSiriTerm(key, regex: regex), "Forbidden Siri term in key: \(key)")
         }
 
@@ -217,13 +224,13 @@ struct VetroAppIntentsTests {
         try Self.assertCatalogIntentKeysClean(
             repoRoot: repoRoot,
             relativePath: "apps/ClientApple/Localizable.xcstrings",
-            keys: intentKeys,
+            keys: clientIntentKeys,
             regex: regex
         )
         try Self.assertCatalogIntentKeysClean(
             repoRoot: repoRoot,
             relativePath: "apps/ClientApple/Widgets/Localizable.xcstrings",
-            keys: intentKeys.filter { $0 != "Connect to Group" },
+            keys: widgetIntentKeys,
             regex: regex
         )
     }
