@@ -21,7 +21,7 @@ audit_archive_app() {
 
   python3 - "$app_dir" "$expected_notices" "$check_legal_links" "$dsym_binary" <<'PY'
 from collections import Counter
-import json, os, plistlib, re, struct, subprocess, sys
+import json, os, plistlib, re, struct, subprocess, sys, unicodedata
 
 app_dir, expected_notices, check_legal_links, dsym_binary = sys.argv[1:5]
 info_path = os.path.join(app_dir, "Info.plist")
@@ -407,7 +407,7 @@ audit_app_intents_metadata() {
 
   python3 - "$app_dir" "$widget_dir" <<'PY'
 from collections import Counter
-import json, os, plistlib, re, struct, subprocess, sys
+import json, os, plistlib, re, struct, subprocess, sys, unicodedata
 
 app_dir, widget_dir = sys.argv[1:3]
 app_meta = os.path.join(app_dir, "Metadata.appintents", "extract.actionsdata")
@@ -696,7 +696,7 @@ def extract_flatbuffer_strings(raw: bytes) -> list[str]:
             if b"\x00" not in chunk:
                 try:
                     text = chunk.decode("utf-8")
-                    if all(ch.isprintable() for ch in text):
+                    if all(ch in "\t\n\r" or unicodedata.category(ch) not in ("Cc", "Cs", "Co", "Cn") for ch in text):
                         strings.append(text)
                         i += 4 + slen + 1
                         continue
@@ -2162,6 +2162,28 @@ PY
   fi
   if [[ "$itms_nlu_facetime_err" != *"ITMS-90626 forbidden Siri Support term 'FaceTime'"* ]]; then
     echo "Expected ITMS-90626 FaceTime error in nlu.lzfse, got: $itms_nlu_facetime_err" >&2
+    exit 1
+  fi
+
+  local itms_nlu_nbsp="$TMP_ROOT/meta_app_nlu_nbsp"
+  cp -R "$itms_nlu_app" "$itms_nlu_nbsp"
+  python3 - "$itms_nlu_nbsp/en-GB.lproj/nlu.appintents/nlu.lzfse" <<'PY'
+import struct, subprocess, sys
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "en-GB", "Open Mac\u00a0via Vetro"]
+payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
+subprocess.run(
+    ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
+    input=payload,
+    check=True,
+)
+PY
+  local itms_nlu_nbsp_err=""
+  if itms_nlu_nbsp_err=$(audit_app_intents_metadata "$itms_nlu_nbsp" "$meta_widget" 2>&1); then
+    echo "Expected U+00A0 Mac phrase inside nlu.lzfse negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_nbsp_err" != *"ITMS-90626 forbidden Siri Support term 'Mac'"* ]]; then
+    echo "Expected ITMS-90626 Mac error for U+00A0 phrase in nlu.lzfse, got: $itms_nlu_nbsp_err" >&2
     exit 1
   fi
 
