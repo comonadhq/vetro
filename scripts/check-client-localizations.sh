@@ -41,6 +41,27 @@ required_usage_keys = {
     "NSLocalNetworkUsageDescription",
     "NSMicrophoneUsageDescription",
 }
+client_intent_keys = {
+    "Connect to Host",
+    "Connect to Device Group",
+    "Connect to Group",
+    "Device Group",
+    "Host",
+    "Launch Vetro and connect to a paired Host.",
+    "Open Vetro and connect to a paired Host.",
+    "Open Vetro for a paired Device Group.",
+}
+widget_intent_keys = {
+    "Connect to Host",
+    "Host",
+    "Launch Vetro and connect to a paired Host.",
+    "Paired Host",
+    "Choose a paired Host to open from this widget.",
+    "Launch a Vetro Session to a paired Host.",
+    "Vetro Quick Connect",
+    "Choose a paired Host to open quickly.",
+    "Open Vetro to connect to a paired Host.",
+}
 forbidden_tokens = [
     "VETRO_DISABLE_BILLING",
     "self-build",
@@ -214,6 +235,15 @@ for lang in expected_langs:
     for k, v in loc_strings.items():
         if not isinstance(v, str) or not v.strip():
             sys.exit(f"empty localized value for key {k!r} in {lang}.lproj/Localizable.strings")
+    for intent_key in sorted(client_intent_keys):
+        intent_val = loc_strings.get(intent_key)
+        if not isinstance(intent_val, str) or not intent_val.strip():
+            sys.exit(f"ITMS-90626 missing intent localization {intent_key!r} in {lang}.lproj/Localizable.strings")
+        intent_hit = forbidden_siri_term_re.search(intent_val)
+        if intent_hit:
+            sys.exit(
+                f"ITMS-90626 forbidden Siri Support term {intent_hit.group(1)!r} in {lang}.lproj/Localizable.strings ({intent_key!r}): {intent_val!r}"
+            )
     scan_forbidden(f"{lang}.lproj/Localizable.strings", loc_pairs)
     scanned_values += len(loc_pairs)
 
@@ -371,6 +401,17 @@ for lang in expected_langs:
     for k, v in loc_strings.items():
         if not isinstance(v, str) or not v.strip():
             sys.exit(f"empty widget localized value for key {k!r} in {lang}.lproj/Localizable.strings")
+    for intent_key in sorted(widget_intent_keys):
+        intent_val = loc_strings.get(intent_key)
+        if not isinstance(intent_val, str) or not intent_val.strip():
+            sys.exit(
+                f"ITMS-90626 missing widget intent localization {intent_key!r} in VetroWidgets.appex/{lang}.lproj/Localizable.strings"
+            )
+        intent_hit = forbidden_siri_term_re.search(intent_val)
+        if intent_hit:
+            sys.exit(
+                f"ITMS-90626 forbidden Siri Support term {intent_hit.group(1)!r} in VetroWidgets.appex/{lang}.lproj/Localizable.strings ({intent_key!r}): {intent_val!r}"
+            )
     loc_pairs = collect_strings(loc_strings, "WidgetLocalizable")
     scan_forbidden(f"VetroWidgets.appex/{lang}.lproj/Localizable.strings", loc_pairs)
     scanned_values += len(loc_pairs)
@@ -728,6 +769,28 @@ PY
     echo "Expected ITMS-90626 malformed placeholder error, got: $malformed_ph_err" >&2
     exit 1
   fi
+
+  local widget_siri_app="$TMP_ROOT/neg_widget_siri_term.app"
+  rm -rf "$widget_siri_app"
+  cp -R "$source_app" "$widget_siri_app"
+  python3 - "$widget_siri_app/PlugIns/VetroWidgets.appex/ja.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Launch Vetro and connect to a paired Host."] = "ペアリング済みのMacBookに接続します。"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local widget_siri_err=""
+  if widget_siri_err=$(audit_app_bundle "$widget_siri_app" 2>&1); then
+    echo "Expected MacBook in widget intent localization to fail" >&2
+    exit 1
+  fi
+  if [[ "$widget_siri_err" != *"ITMS-90626 forbidden Siri Support term 'MacBook'"* ]]; then
+    echo "Expected ITMS-90626 MacBook widget localization error, got: $widget_siri_err" >&2
+    exit 1
+  fi
 }
 
 checkLocalizations() {
@@ -749,7 +812,7 @@ checkLocalizations() {
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
   verify_negative_controls "$archived_app"
   audit_app_bundle "$archived_app"
-  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 14 negative controls passed."
+  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 15 negative controls passed."
 }
 
 if [[ "${1:-}" == "--audit-app" ]]; then
