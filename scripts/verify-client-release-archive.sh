@@ -21,7 +21,7 @@ audit_archive_app() {
 
   python3 - "$app_dir" "$expected_notices" "$check_legal_links" "$dsym_binary" <<'PY'
 from collections import Counter
-import json, os, plistlib, re, subprocess, sys
+import json, os, plistlib, re, struct, subprocess, sys
 
 app_dir, expected_notices, check_legal_links, dsym_binary = sys.argv[1:5]
 info_path = os.path.join(app_dir, "Info.plist")
@@ -407,7 +407,7 @@ audit_app_intents_metadata() {
 
   python3 - "$app_dir" "$widget_dir" <<'PY'
 from collections import Counter
-import json, os, plistlib, re, subprocess, sys
+import json, os, plistlib, re, struct, subprocess, sys
 
 app_dir, widget_dir = sys.argv[1:3]
 app_meta = os.path.join(app_dir, "Metadata.appintents", "extract.actionsdata")
@@ -666,6 +666,27 @@ def parse_ssu_training(lines: list[str]) -> dict[str, dict[str, list[str]]]:
                     if utt:
                         intents[current_intent][current_locale].append(utt)
     return intents
+
+
+def extract_flatbuffer_strings(raw: bytes) -> list[str]:
+    strings: list[str] = []
+    i = 0
+    n = len(raw)
+    while i + 5 <= n:
+        slen = struct.unpack_from("<I", raw, i)[0]
+        if 1 <= slen <= 512 and i + 4 + slen < n and raw[i + 4 + slen] == 0:
+            chunk = raw[i + 4 : i + 4 + slen]
+            if b"\x00" not in chunk:
+                try:
+                    text = chunk.decode("utf-8")
+                    if all(ch.isprintable() for ch in text):
+                        strings.append(text)
+                        i += 4 + slen + 1
+                        continue
+                except UnicodeDecodeError:
+                    pass
+        i += 1
+    return strings
 
 
 def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcuts: bool):
@@ -963,28 +984,33 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 errors.append(f"ITMS-90626 missing {label}/{lang}.lproj/nlu.appintents/nlu.lzfse")
                 continue
             try:
-                decoded = subprocess.check_output(
+                raw_nlu = subprocess.check_output(
                     ["/usr/bin/compression_tool", "-decode", "-a", "lzfse", "-i", nlu_path]
-                ).decode("utf-8", errors="ignore")
+                )
             except subprocess.CalledProcessError as exc:
                 errors.append(f"ITMS-90626 failed to decode {label}/{lang}.lproj/nlu.appintents/nlu.lzfse: {exc}")
                 continue
-            for required_marker in (
-                "ConnectToHostIntent",
-                "ConnectToGroupIntent",
-                "WidgetHostEntity",
-                "WidgetGroupEntity",
-                lang,
-            ):
-                if required_marker not in decoded:
+            fb_strings = extract_flatbuffer_strings(raw_nlu)
+            fb_set = set(fb_strings)
+            if lang not in fb_set:
+                errors.append(
+                    f"ITMS-90626 missing SSU locale {lang!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse"
+                )
+            for required_intent in ("ConnectToHostIntent", "ConnectToGroupIntent"):
+                if not any(s == required_intent or s.startswith(f"{required_intent}_") for s in fb_strings):
                     errors.append(
-                        f"ITMS-90626 missing SSU training marker {required_marker!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse"
+                        f"ITMS-90626 missing SSU training intent {required_intent!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse"
                     )
-            for chunk in re.findall(r"[A-Za-z0-9_\-\.\+\$\{\}\s\u00c0-\u024f\u3000-\u9fff\uac00-\ud7af]{2,}", decoded):
-                hit = find_forbidden_ident(chunk, words=nlu_forbidden_words, text_re=nlu_forbidden_text_re)
+            for required_entity in ("WidgetHostEntity", "WidgetGroupEntity"):
+                if required_entity not in fb_set:
+                    errors.append(
+                        f"ITMS-90626 missing SSU training entity {required_entity!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse"
+                    )
+            for text in fb_strings:
+                hit = find_forbidden_ident(text, words=nlu_forbidden_words, text_re=nlu_forbidden_text_re)
                 if hit:
                     errors.append(
-                        f"ITMS-90626 forbidden Siri Support term {hit!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse: {chunk!r}"
+                        f"ITMS-90626 forbidden Siri Support term {hit!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse: {text!r}"
                     )
                     break
 
@@ -2008,20 +2034,37 @@ PY
   cp -R "$meta_app" "$itms_nlu_app"
   rm -f "$itms_nlu_app/Metadata.appintents/root.ssu.yaml"
   python3 - "$itms_nlu_app" <<'PY'
-import os, subprocess, sys
+import os, struct, subprocess, sys
 app_dir = sys.argv[1]
 langs = ["en-GB", "zh-Hans", "ja", "ko", "de", "fr", "es", "pt-BR", "it"]
+def pack_fb(items):
+    return b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 for lang in langs:
     nlu_dir = os.path.join(app_dir, f"{lang}.lproj", "nlu.appintents")
     os.makedirs(nlu_dir, exist_ok=True)
-    payload = f"ConnectToHostIntent_0\x00WidgetHostEntity\x00ConnectToGroupIntent_1\x00WidgetGroupEntity\x00{lang}\x00Open Host with Vetro\x00".encode("utf-8")
+    items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", lang, "Open Host with Vetro"]
+    if lang == "ja":
+        items.append("Siri Vetro FaceTime")
     subprocess.run(
         ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", os.path.join(nlu_dir, "nlu.lzfse")],
-        input=payload,
+        input=pack_fb(items),
         check=True,
     )
 PY
   audit_app_intents_metadata "$itms_nlu_app" "$meta_widget"
+
+  local itms_nlu_wrong_locale="$TMP_ROOT/meta_app_nlu_wrong_locale"
+  cp -R "$itms_nlu_app" "$itms_nlu_wrong_locale"
+  cp "$itms_nlu_wrong_locale/ja.lproj/nlu.appintents/nlu.lzfse" "$itms_nlu_wrong_locale/it.lproj/nlu.appintents/nlu.lzfse"
+  local itms_nlu_wrong_locale_err=""
+  if itms_nlu_wrong_locale_err=$(audit_app_intents_metadata "$itms_nlu_wrong_locale" "$meta_widget" 2>&1); then
+    echo "Expected Japanese nlu.lzfse copied into Italian lproj to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_wrong_locale_err" != *"ITMS-90626 missing SSU locale 'it' in VetroClient/it.lproj/nlu.appintents/nlu.lzfse"* ]]; then
+    echo "Expected missing SSU locale 'it' error, got: $itms_nlu_wrong_locale_err" >&2
+    exit 1
+  fi
 
   local itms_nlu_missing_ja="$TMP_ROOT/meta_app_nlu_missing_ja"
   cp -R "$itms_nlu_app" "$itms_nlu_missing_ja"
@@ -2039,8 +2082,9 @@ PY
   local itms_nlu_mac="$TMP_ROOT/meta_app_nlu_mac"
   cp -R "$itms_nlu_app" "$itms_nlu_mac"
   python3 - "$itms_nlu_mac/ja.lproj/nlu.appintents/nlu.lzfse" <<'PY'
-import subprocess, sys
-payload = "ConnectToHostIntent_0\x00WidgetHostEntity\x00ConnectToGroupIntent_1\x00WidgetGroupEntity\x00ja\x00ペアリング済みのMacに接続\x00".encode("utf-8")
+import struct, subprocess, sys
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "ja", "ペアリング済みのMacに接続"]
+payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
     input=payload,
