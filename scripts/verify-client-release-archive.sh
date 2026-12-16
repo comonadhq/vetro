@@ -459,7 +459,22 @@ forbidden_text_re = re.compile(
     re.IGNORECASE,
 )
 camel_token_re = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|[A-Z]?[a-z]+|[0-9]+")
-placeholder_re = re.compile(r"\$\{([A-Za-z0-9_]+)\}")
+any_placeholder_re = re.compile(r"\$\{([^}]*)\}")
+valid_placeholder_name_re = re.compile(r"^[A-Za-z0-9_]+$")
+
+
+def extract_placeholders(origin: str, text: str, errors: list[str]) -> Counter:
+    counts: Counter = Counter()
+    for match in any_placeholder_re.finditer(text):
+        token = match.group(1)
+        if not valid_placeholder_name_re.fullmatch(token):
+            errors.append(f"ITMS-90626 malformed placeholder '${{{token}}}' in {origin}: {text!r}")
+        else:
+            counts[token] += 1
+    stripped = any_placeholder_re.sub("", text)
+    if "$" in stripped or "{" in stripped or "}" in stripped:
+        errors.append(f"ITMS-90626 malformed placeholder delimiter in {origin}: {text!r}")
+    return counts
 
 
 def load_strings(path: str):
@@ -621,7 +636,9 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 errors,
             )
             for k in pt_keys:
-                template_placeholders = Counter(placeholder_re.findall(k))
+                template_placeholders = extract_placeholders(
+                    f"{label}.autoShortcuts[{idx}] ({action_id}) phrase template", k, errors
+                )
                 if template_placeholders.get("applicationName", 0) != 1:
                     errors.append(
                         f"ITMS-90626 shortcut phrase template {k!r} for {action_id} in {label} must contain exactly one applicationName placeholder"
@@ -739,15 +756,25 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 else:
                     check_text(f"{label}/{lang}.lproj/AppShortcuts.strings[{sc_key!r}]", sc_val, errors)
                     if sc_key not in shortcut_phrase_params:
-                        expected_sc_ph = Counter(placeholder_re.findall(sc_key))
-                        actual_sc_ph = Counter(placeholder_re.findall(sc_val))
+                        expected_sc_ph = extract_placeholders(
+                            f"{label}/{lang}.lproj/AppShortcuts.strings key", sc_key, errors
+                        )
+                        if expected_sc_ph.get("applicationName", 0) != 1:
+                            errors.append(
+                                f"ITMS-90626 AppShortcuts phrase {sc_key!r} in {label}/{lang}.lproj/AppShortcuts.strings must contain exactly one applicationName placeholder"
+                            )
+                        actual_sc_ph = extract_placeholders(
+                            f"{label}/{lang}.lproj/AppShortcuts.strings[{sc_key!r}]", sc_val, errors
+                        )
                         if actual_sc_ph != expected_sc_ph:
                             errors.append(
                                 f"ITMS-90626 placeholder mismatch in {label}/{lang}.lproj/AppShortcuts.strings[{sc_key!r}]: "
                                 f"expected {dict(sorted(expected_sc_ph.items()))}, got {dict(sorted(actual_sc_ph.items()))} in {sc_val!r}"
                             )
             for phrase_key, allowed_placeholders in sorted(shortcut_phrase_params.items()):
-                expected_placeholders = Counter(placeholder_re.findall(phrase_key))
+                expected_placeholders = extract_placeholders(
+                    f"{label}/{lang}.lproj/AppShortcuts.strings template", phrase_key, errors
+                )
                 if expected_placeholders.get("applicationName", 0) != 1:
                     errors.append(
                         f"ITMS-90626 shortcut phrase template {phrase_key!r} in {label} must contain exactly one applicationName placeholder"
@@ -761,7 +788,9 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 if not isinstance(val, str) or not val.strip():
                     errors.append(f"ITMS-90626 missing AppShortcuts phrase {phrase_key!r} in {label}/{lang}.lproj/AppShortcuts.strings")
                     continue
-                actual_placeholders = Counter(placeholder_re.findall(val))
+                actual_placeholders = extract_placeholders(
+                    f"{label}/{lang}.lproj/AppShortcuts.strings[{phrase_key!r}]", val, errors
+                )
                 unknown = sorted(set(actual_placeholders) - allowed_placeholders)
                 if unknown:
                     errors.append(
@@ -1618,6 +1647,46 @@ PY
   fi
   if [[ "$itms_cross_action_err" != *"ConnectToGroupIntent"* ]] || [[ "$itms_cross_action_err" != *"unknown placeholder"* ]]; then
     echo "Expected ConnectToGroupIntent unknown placeholder error, got: $itms_cross_action_err" >&2
+    exit 1
+  fi
+
+  local itms_malformed_ph_app="$TMP_ROOT/meta_app_malformed_ph"
+  cp -R "$meta_app" "$itms_malformed_ph_app"
+  python3 - "$itms_malformed_ph_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Open ${host} with ${applicationName}"] = "Open ${host} ${host-name} with ${applicationName}"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_malformed_ph_err=""
+  if itms_malformed_ph_err=$(audit_app_intents_metadata "$itms_malformed_ph_app" "$meta_widget" 2>&1); then
+    echo "Expected malformed placeholder negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_malformed_ph_err" != *"ITMS-90626 malformed placeholder"* ]]; then
+    echo "Expected ITMS-90626 malformed placeholder error, got: $itms_malformed_ph_err" >&2
+    exit 1
+  fi
+
+  local itms_unreg_app="$TMP_ROOT/meta_app_unreg_no_appname"
+  cp -R "$meta_app" "$itms_unreg_app"
+  python3 - "$itms_unreg_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Launch ${host}"] = "Launch ${host}"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_unreg_err=""
+  if itms_unreg_err=$(audit_app_intents_metadata "$itms_unreg_app" "$meta_widget" 2>&1); then
+    echo "Expected unregistered phrase without applicationName negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_unreg_err" != *"must contain exactly one applicationName placeholder"* ]]; then
+    echo "Expected applicationName placeholder error for unregistered phrase, got: $itms_unreg_err" >&2
     exit 1
   fi
 }

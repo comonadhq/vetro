@@ -94,7 +94,21 @@ forbidden_siri_term_re = re.compile(
     r")(?![A-Za-z])",
     re.I,
 )
-placeholder_re = re.compile(r"\$\{([A-Za-z0-9_]+)\}")
+any_placeholder_re = re.compile(r"\$\{([^}]*)\}")
+valid_placeholder_name_re = re.compile(r"^[A-Za-z0-9_]+$")
+
+
+def extract_placeholders(origin: str, text: str) -> Counter:
+    counts: Counter = Counter()
+    for match in any_placeholder_re.finditer(text):
+        token = match.group(1)
+        if not valid_placeholder_name_re.fullmatch(token):
+            sys.exit(f"ITMS-90626 malformed placeholder '${{{token}}}' in {origin}: {text!r}")
+        counts[token] += 1
+    stripped = any_placeholder_re.sub("", text)
+    if "$" in stripped or "{" in stripped or "}" in stripped:
+        sys.exit(f"ITMS-90626 malformed placeholder delimiter in {origin}: {text!r}")
+    return counts
 
 info_path = os.path.join(app_dir, "Info.plist")
 if not os.path.isfile(info_path):
@@ -238,12 +252,12 @@ for lang in expected_langs:
             sys.exit(
                 f"ITMS-90626 forbidden Siri Support term {val_hit.group(1)!r} in {lang}.lproj/AppShortcuts.strings ({k!r}): {v!r}"
             )
-        expected_placeholders = Counter(placeholder_re.findall(k))
+        expected_placeholders = extract_placeholders(f"{lang}.lproj/AppShortcuts.strings key", k)
         if expected_placeholders.get("applicationName", 0) != 1:
             sys.exit(
                 f"ITMS-90626 placeholder mismatch in {lang}.lproj/AppShortcuts.strings key {k!r}: must contain exactly one applicationName placeholder"
             )
-        actual_placeholders = Counter(placeholder_re.findall(v))
+        actual_placeholders = extract_placeholders(f"{lang}.lproj/AppShortcuts.strings ({k!r})", v)
         if actual_placeholders != expected_placeholders:
             sys.exit(
                 f"ITMS-90626 placeholder mismatch in {lang}.lproj/AppShortcuts.strings ({k!r}): "
@@ -692,6 +706,28 @@ PY
     echo "Expected ITMS-90626 iMac error, got: $imac_sc_err" >&2
     exit 1
   fi
+
+  local malformed_ph_app="$TMP_ROOT/neg_malformed_placeholder.app"
+  rm -rf "$malformed_ph_app"
+  cp -R "$source_app" "$malformed_ph_app"
+  python3 - "$malformed_ph_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Open ${host} with ${applicationName}"] = "Open ${host} ${host-name} with ${applicationName}"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local malformed_ph_err=""
+  if malformed_ph_err=$(audit_app_bundle "$malformed_ph_app" 2>&1); then
+    echo "Expected malformed placeholder in AppShortcuts.strings to fail" >&2
+    exit 1
+  fi
+  if [[ "$malformed_ph_err" != *"ITMS-90626 malformed placeholder"* ]]; then
+    echo "Expected ITMS-90626 malformed placeholder error, got: $malformed_ph_err" >&2
+    exit 1
+  fi
 }
 
 checkLocalizations() {
@@ -713,7 +749,7 @@ checkLocalizations() {
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
   verify_negative_controls "$archived_app"
   audit_app_bundle "$archived_app"
-  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 13 negative controls passed."
+  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 14 negative controls passed."
 }
 
 if [[ "${1:-}" == "--audit-app" ]]; then
