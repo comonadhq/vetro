@@ -514,19 +514,24 @@ def check_ident(origin: str, ident: str, errors: list[str]):
         errors.append(f"ITMS-90626 forbidden Siri Support identifier term {hit!r} in {origin}: {ident!r}")
 
 
-def collect_localized_resource(obj, origin: str, keys: set[str], errors: list[str]):
+def collect_localized_resource(obj, origin: str, keys: set[str], errors: list[str], required: bool = False):
+    found_key = False
     if isinstance(obj, str):
-        if obj:
+        if obj.strip():
+            found_key = True
             keys.add(obj)
             check_text(origin, obj, errors)
     elif isinstance(obj, dict):
         key = obj.get("key")
-        if isinstance(key, str) and key:
+        if isinstance(key, str) and key.strip():
+            found_key = True
             keys.add(key)
             check_text(origin, key, errors)
         for alt in obj.get("alternatives", []):
             if isinstance(alt, str) and alt:
                 check_text(f"{origin}.alternatives", alt, errors)
+    if required and not found_key:
+        errors.append(f"ITMS-90626 missing required localized resource key at {origin}")
 
 
 for path in (app_meta, widget_meta):
@@ -581,13 +586,20 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
             action.get("fullyQualifiedTypeName", ""),
             errors,
         )
-        collect_localized_resource(action.get("title"), f"{label}.actions.{action_id}.title", loc_keys, errors)
+        collect_localized_resource(
+            action.get("title"),
+            f"{label}.actions.{action_id}.title",
+            loc_keys,
+            errors,
+            required=True,
+        )
         desc = action.get("descriptionMetadata") or {}
         collect_localized_resource(
             desc.get("descriptionText"),
             f"{label}.actions.{action_id}.description",
             loc_keys,
             errors,
+            required=True,
         )
         for idx, kw in enumerate(desc.get("searchKeywords") or []):
             collect_localized_resource(
@@ -607,6 +619,7 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 f"{label}.actions.{action_id}.parameters.{pname}.title",
                 loc_keys,
                 errors,
+                required=True,
             )
         action_params[action_id] = param_names
         summary = action.get("parameterSummary")
@@ -622,6 +635,7 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
             f"{label}.autoShortcuts[{idx}].shortTitle",
             loc_keys,
             errors,
+            required=True,
         )
         if action_id not in action_params:
             errors.append(f"ITMS-90626 autoShortcuts[{idx}] references unknown action {action_id!r} in {label}")
@@ -634,6 +648,7 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 f"{label}.autoShortcuts[{idx}].phraseTemplates[{pt_idx}]",
                 pt_keys,
                 errors,
+                required=True,
             )
             for k in pt_keys:
                 template_placeholders = extract_placeholders(
@@ -687,6 +702,7 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
             f"{label}.entities.{entity_id}.displayTypeName",
             loc_keys,
             errors,
+            required=True,
         )
         collect_localized_resource(
             entity.get("numericFormatTypeName"),
@@ -1687,6 +1703,31 @@ PY
   fi
   if [[ "$itms_unreg_err" != *"must contain exactly one applicationName placeholder"* ]]; then
     echo "Expected applicationName placeholder error for unregistered phrase, got: $itms_unreg_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_short_title_app="$TMP_ROOT/meta_app_missing_short_title"
+  cp -R "$meta_app" "$itms_missing_short_title_app"
+  python3 - "$itms_missing_short_title_app/Metadata.appintents/extract.actionsdata" "$itms_missing_short_title_app/ja.lproj/Localizable.strings" <<'PY'
+import json, plistlib, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+del doc["autoShortcuts"][1]["shortTitle"]
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+with open(sys.argv[2], "rb") as f:
+    loc = plistlib.load(f)
+loc.pop("Connect to Group", None)
+with open(sys.argv[2], "wb") as f:
+    plistlib.dump(loc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_missing_short_title_err=""
+  if itms_missing_short_title_err=$(audit_app_intents_metadata "$itms_missing_short_title_app" "$meta_widget" 2>&1); then
+    echo "Expected missing autoShortcut shortTitle negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_short_title_err" != *"ITMS-90626 missing required localized resource key at VetroClient.autoShortcuts[1].shortTitle"* ]]; then
+    echo "Expected missing required localized resource key error, got: $itms_missing_short_title_err" >&2
     exit 1
   fi
 }
