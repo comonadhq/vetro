@@ -587,6 +587,74 @@ if "WidgetHostEntity" not in widget_entities:
 errors: list[str] = []
 
 
+def parse_ssu_training(lines: list[str]) -> dict[str, dict[str, list[str]]]:
+    intents: dict[str, dict[str, list[str]]] = {}
+    in_intents = False
+    intents_indent = -1
+    current_intent: str | None = None
+    in_training = False
+    training_indent = -1
+    current_locale: str | None = None
+    in_utterances = False
+    utterances_indent = -1
+    for raw_line in lines:
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+        if not in_intents:
+            if stripped == "intents:":
+                in_intents = True
+                intents_indent = indent
+            continue
+        if indent < intents_indent or (indent == intents_indent and not stripped.startswith("-")):
+            break
+        if stripped.startswith("- metadata:"):
+            current_intent = None
+            in_training = False
+            current_locale = None
+            in_utterances = False
+            continue
+        if stripped.startswith("name:") and current_intent is None and not in_training:
+            val = stripped[5:].strip().strip("'\"")
+            if val:
+                current_intent = val
+                intents.setdefault(current_intent, {})
+            continue
+        if stripped == "training:" and current_intent is not None:
+            in_training = True
+            training_indent = indent
+            current_locale = None
+            in_utterances = False
+            continue
+        if in_training:
+            if indent < training_indent or (indent == training_indent and not stripped.startswith("-")):
+                in_training = False
+                current_locale = None
+                in_utterances = False
+                continue
+            if stripped.startswith("- locale:"):
+                current_locale = stripped[9:].strip().strip("'\"")
+                if current_locale and current_intent is not None:
+                    intents[current_intent].setdefault(current_locale, [])
+                in_utterances = False
+                continue
+            if stripped.startswith("utterances:") and current_locale is not None:
+                rest = stripped[11:].strip()
+                in_utterances = rest == ""
+                utterances_indent = indent
+                continue
+            if in_utterances and current_intent is not None and current_locale is not None:
+                if indent < utterances_indent or (indent == utterances_indent and not stripped.startswith("- ")):
+                    in_utterances = False
+                    continue
+                if stripped.startswith("- "):
+                    utt = stripped[2:].strip().strip("'\"")
+                    if utt:
+                        intents[current_intent][current_locale].append(utt)
+    return intents
+
+
 def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcuts: bool):
     loc_keys: set[str] = set()
     shortcut_phrase_params: dict[str, set[str]] = {}
@@ -832,17 +900,38 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                     )
 
     ssu_path = os.path.join(bundle_dir, "Metadata.appintents", "root.ssu.yaml")
-    if os.path.isfile(ssu_path):
+    if expect_shortcuts and not os.path.isfile(ssu_path):
+        errors.append(f"ITMS-90626 missing {label}/Metadata.appintents/root.ssu.yaml")
+    elif os.path.isfile(ssu_path):
         with open(ssu_path, encoding="utf-8") as f:
-            for lineno, line in enumerate(f, 1):
-                stripped = line.strip()
-                if not stripped or stripped.startswith("bundleIdentifier:") or stripped.startswith("$ref:"):
-                    continue
-                hit = find_forbidden_ident(stripped)
-                if hit:
+            ssu_lines = f.readlines()
+        for lineno, line in enumerate(ssu_lines, 1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("bundleIdentifier:") or stripped.startswith("$ref:"):
+                continue
+            hit = find_forbidden_ident(stripped)
+            if hit:
+                errors.append(
+                    f"ITMS-90626 forbidden Siri Support term {hit!r} in {label}/Metadata.appintents/root.ssu.yaml:L{lineno}: {stripped!r}"
+                )
+        if expect_shortcuts:
+            ssu_intents = parse_ssu_training(ssu_lines)
+            for required_intent in ("ConnectToHostIntent", "ConnectToGroupIntent"):
+                matched_locales: dict[str, list[str]] = {}
+                for intent_name, locale_map in ssu_intents.items():
+                    if intent_name == required_intent or intent_name.startswith(f"{required_intent}_"):
+                        for loc, utts in locale_map.items():
+                            matched_locales.setdefault(loc, []).extend(utts)
+                if not matched_locales:
                     errors.append(
-                        f"ITMS-90626 forbidden Siri Support term {hit!r} in {label}/Metadata.appintents/root.ssu.yaml:L{lineno}: {stripped!r}"
+                        f"ITMS-90626 missing SSU training intent {required_intent} in {label}/Metadata.appintents/root.ssu.yaml"
                     )
+                    continue
+                for lang in expected_langs:
+                    if len(matched_locales.get(lang, [])) < 2:
+                        errors.append(
+                            f"ITMS-90626 missing SSU training utterances for {required_intent} ({lang}) in {label}/Metadata.appintents/root.ssu.yaml"
+                        )
 
 
 audit_siri_compliance("VetroClient", app_dir, app_doc, True)
@@ -1483,6 +1572,34 @@ for lang in langs:
         plistlib.dump(base_shortcuts, f, fmt=plistlib.FMT_BINARY)
     with open(os.path.join(widget_lproj, "Localizable.strings"), "wb") as f:
         plistlib.dump(base_loc, f, fmt=plistlib.FMT_BINARY)
+
+ssu_lines = [
+    "apiVersion: ssu/v1",
+    "nlu:",
+    "  shortcuts:",
+    "    bundleIdentifier: uk.co.comonad.vetro.client",
+    "    intents:",
+]
+for intent_name, title, entity in (
+    ("ConnectToHostIntent_0", "Connect to Host", "WidgetHostEntity"),
+    ("ConnectToGroupIntent_1", "Connect to Device Group", "WidgetGroupEntity"),
+):
+    ssu_lines.extend([
+        "    - metadata:",
+        f"        name: {intent_name}",
+        f"        title: {title}",
+        "      corpuses:",
+        "        training:",
+    ])
+    for lang in langs:
+        ssu_lines.extend([
+            f"        - locale: {lang}",
+            "          utterances:",
+            f"          - Connect to ${{{entity}}} in ${{+applicationName}}",
+            f"          - Open ${{{entity}}} with ${{+applicationName}}",
+        ])
+with open(os.path.join(meta_app, "Metadata.appintents", "root.ssu.yaml"), "w", encoding="utf-8") as f:
+    f.write("\n".join(ssu_lines) + "\n")
 PY
   audit_app_intents_metadata "$meta_app" "$meta_widget"
 
@@ -1816,6 +1933,38 @@ PY
   fi
   if [[ "$itms_missing_entity_err" != *"VetroWidgets missing expected App Entity metadata: WidgetHostEntity"* ]]; then
     echo "Expected missing WidgetHostEntity error, got: $itms_missing_entity_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_ssu_app="$TMP_ROOT/meta_app_missing_ssu"
+  cp -R "$meta_app" "$itms_missing_ssu_app"
+  rm -f "$itms_missing_ssu_app/Metadata.appintents/root.ssu.yaml"
+  local itms_missing_ssu_err=""
+  if itms_missing_ssu_err=$(audit_app_intents_metadata "$itms_missing_ssu_app" "$meta_widget" 2>&1); then
+    echo "Expected missing root.ssu.yaml negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_ssu_err" != *"ITMS-90626 missing VetroClient/Metadata.appintents/root.ssu.yaml"* ]]; then
+    echo "Expected missing root.ssu.yaml error, got: $itms_missing_ssu_err" >&2
+    exit 1
+  fi
+
+  local itms_empty_ssu_app="$TMP_ROOT/meta_app_empty_ssu"
+  cp -R "$meta_app" "$itms_empty_ssu_app"
+  cat > "$itms_empty_ssu_app/Metadata.appintents/root.ssu.yaml" <<'YAML'
+apiVersion: ssu/v1
+nlu:
+  shortcuts:
+    bundleIdentifier: uk.co.comonad.vetro.client
+    intents: []
+YAML
+  local itms_empty_ssu_err=""
+  if itms_empty_ssu_err=$(audit_app_intents_metadata "$itms_empty_ssu_app" "$meta_widget" 2>&1); then
+    echo "Expected empty root.ssu.yaml training data negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_empty_ssu_err" != *"ITMS-90626 missing SSU training intent ConnectToHostIntent"* ]]; then
+    echo "Expected missing SSU training intent error, got: $itms_empty_ssu_err" >&2
     exit 1
   fi
 }
