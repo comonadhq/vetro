@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "change": "fix-host-bootstrap-keychain-isolation",
+  "base": "12639f4902513ffc7807d233983db293edc4ed42",
+  "scope": [
+    {
+      "path": "apps/HostMac/VetroHostApp.swift",
+      "obligation": "HOST-DEFAULTS-1"
+    },
+    {
+      "path": "apps/HostMac/Security/KeychainPeerStore.swift",
+      "obligation": "HOST-KEYCHAIN-1"
+    },
+    {
+      "path": "apps/HostMac/Security/SystemKeychainRecordBackend.swift",
+      "obligation": "HOST-KEYCHAIN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "HOST-KEYCHAIN-1"
+    },
+    {
+      "path": "apps/HostMacTests/VetroHostSmokeTests.swift",
+      "obligation": "HOST-DEFAULTS-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostDefaultsCleanupTests.swift",
+      "obligation": "HOST-KEYCHAIN-1"
+    },
+    {
+      "path": "apps/HostMacTests/KeychainPeerStoreTests.swift",
+      "obligation": "HOST-KEYCHAIN-1"
+    },
+    {
+      "path": "docs/reference/b13-s1-timing-contract.md",
+      "obligation": "HOST-KEYCHAIN-1"
+    },
+    {
+      "path": "formal/HostBootstrapKeychainIsolation.tla",
+      "obligation": "HOST-DEFAULTS-1"
+    },
+    {
+      "path": "formal/HostBootstrapKeychainIsolation.cfg",
+      "obligation": "HOST-DEFAULTS-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "HOST-KEYCHAIN-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/VetroHostApp.swift",
+      "symbol": "HostAppBootstrap"
+    },
+    "terms": [
+      "Host",
+      "Tailnet Node"
+    ],
+    "invariants": [
+      {
+        "name": "Test-host bootstrap evaluates zero Keychain store autoclosures and reads zero system Keychain items.",
+        "modelRef": "TestBootstrapNeverTouchesSystemKeychain"
+      },
+      {
+        "name": "Live bootstrap tests inject stub Keychain backends for all five Host stores, load Cloudflare drafts only from the stub, and never touch login.keychain-db.",
+        "modelRef": "LiveStubBootstrapNeverTouchesSystemKeychain"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "HOST-DEFAULTS-1",
+        "HOST-KEYCHAIN-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Injects all five Host Keychain stores into HostAppBootstrap.makeInitialController through autoclosure defaults, blocks SystemKeychainRecordBackend operations under tests unless VETRO_RUN_SYSTEM_KEYCHAIN_TESTS=1, reuses an injected KeychainPeerStore backend for default HostSessionController revoke marks, and keeps all SecItem and SecKeychain calls inside SystemKeychainRecordBackend."
+    },
+    "objects": [
+      {
+        "name": "HostAppBootstrap",
+        "link": {
+          "path": "apps/HostMac/VetroHostApp.swift",
+          "symbol": "HostAppBootstrap"
+        }
+      },
+      {
+        "name": "HostCloudflareConfigStore",
+        "link": {
+          "path": "apps/HostMac/Security/HostCloudflareConfigStore.swift",
+          "symbol": "HostCloudflareConfigStore"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "makeInitialController",
+        "from": "HostAppBootstrap",
+        "to": "HostAppBootstrap",
+        "link": {
+          "path": "apps/HostMac/VetroHostApp.swift",
+          "symbol": "makeInitialController"
+        },
+        "effects": [
+          "env",
+          "fs-read",
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Production calls with omitted store parameters keep identical live Keychain defaults while test calls evaluate zero Keychain autoclosures and regular HostMacTests runs touch zero login.keychain-db items.",
+    "laws": [],
+    "typedWitness": "apps/HostMacTests/VetroHostSmokeTests.swift"
+  },
+  "abstraction": {
+    "hides": "Autoclosure deferral of the five Keychain store constructors in HostAppBootstrap.makeInitialController and the test-process runtime gate inside SystemKeychainRecordBackend.",
+    "callersKnow": [
+      "HostAppBootstrap.makeInitialController accepts optional autoclosures for identityStore, tailnetStateKeyStore, peerStore, revokeMarkStore, and cloudflareConfigStore.",
+      "SystemKeychainRecordBackend is the sole SecItem and SecKeychain chokepoint in VetroHost, rejects calls under tests unless VETRO_RUN_SYSTEM_KEYCHAIN_TESTS=1, and HostSessionController reuses an injected KeychainPeerStore backend when revokeMarkStore is nil."
+    ],
+    "deletionTest": "Removing cloudflareConfigStore injection or the SystemKeychainRecordBackend test-process gate lets regular VetroHost tests read or write login.keychain-db and trigger macOS Keychain unlock prompts.",
+    "alternatives": [
+      {
+        "name": "Enforce Keychain isolation solely by parsing Swift source text in tests",
+        "rejectedBecause": "Hand-written source scanners can be bypassed by Swift syntax variants whereas enforcing the test-process gate at the single SecItem chokepoint blocks all paths at runtime."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/VetroHostApp.swift",
+          "symbol": "makeInitialController"
+        },
+        "modelAction": "BootstrapUnderTests"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMacTests/VetroHostSmokeTests.swift",
+          "symbol": "hostBootstrapSkipsSystemKeychainIdentityStore"
+        },
+        "modelAction": "BootstrapLiveWithStubs"
+      }
+    ],
+    "omitted": [
+      "macOS Security.framework ACL prompt behavior is blocked by the SystemKeychainRecordBackend runtime gate, the SecItem source chokepoint check, and CI VetroHost plus VetroHostSelfHosted test runs."
+    ]
+  },
+  "model": {
+    "module": "formal/HostBootstrapKeychainIsolation.tla",
+    "config": "formal/HostBootstrapKeychainIsolation.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Five Host Keychain store domains mapped to none, stub, or system backends across idle, test, and liveStubbed bootstrap modes."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "TestBootstrapNeverTouchesSystemKeychain",
+      "LiveStubBootstrapNeverTouchesSystemKeychain"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/HostBootstrapKeychainIsolation.tla",
+      "action": "BootstrapLiveWithStubs",
+      "original": "    /\\ storeBackend' = [s \\in Stores |-> \"stub\"]",
+      "replacement": "    /\\ storeBackend' = [s \\in Stores |-> IF s = \"cloudflare\" THEN \"system\" ELSE \"stub\"]",
+      "defect": "Hardcode HostCloudflareConfigStore() on the real login Keychain in makeInitialController instead of injecting a stub backend.",
+      "expect": {
+        "kind": "invariant",
+        "name": "LiveStubBootstrapNeverTouchesSystemKeychain"
+      }
+    },
+    {
+      "file": "formal/HostBootstrapKeychainIsolation.tla",
+      "action": "BootstrapUnderTests",
+      "original": "    /\\ storeBackend' = [s \\in Stores |-> \"none\"]",
+      "replacement": "    /\\ storeBackend' = [s \\in Stores |-> IF s = \"cloudflare\" THEN \"stub\" ELSE \"none\"]",
+      "defect": "Evaluate a Keychain store autoclosure eagerly during test-host bootstrap.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TestBootstrapNeverTouchesSystemKeychain"
+      }
+    }
+  ],
+  "limits": [
+    "The finite TLA+ model derives touched Keychain items and Cloudflare draft provenance from each store's selected backend; concrete Swift compilation, autoclosure evaluation counts, controller default revoke-store reuse, and the SystemKeychainRecordBackend runtime gate are verified by VetroHostSmokeTests, KeychainPeerStoreTests, and HostDefaultsCleanupTests on xcode-27 CI."
+  ]
+}
