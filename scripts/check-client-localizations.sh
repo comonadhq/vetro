@@ -89,7 +89,7 @@ forbidden_regexes = [
 
 forbidden_siri_term_re = re.compile(
     r"(?<![A-Za-z])("
-    r"macs?|macos|osx|iphones?|ipads?|ipados|ios|apple|siri|watch|watchos|tvos|visionos|"
+    r"macs?|macbooks?|imacs?|macos|osx|iphones?|ipads?|ipados|ios|apple|siri|watch|watchos|tvos|visionos|"
     r"airpods|homepod|carplay|icloud|facetime|imessage|control\s+center"
     r")(?![A-Za-z])",
     re.I,
@@ -670,6 +670,28 @@ PY
     echo "Expected ITMS-90626 placeholder mismatch error, got: $missing_ph_err" >&2
     exit 1
   fi
+
+  local imac_sc_app="$TMP_ROOT/neg_imac_shortcut.app"
+  rm -rf "$imac_sc_app"
+  cp -R "$source_app" "$imac_sc_app"
+  python3 - "$imac_sc_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Open ${host} with ${applicationName}"] = "iMac ${host} mit ${applicationName} öffnen"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local imac_sc_err=""
+  if imac_sc_err=$(audit_app_bundle "$imac_sc_app" 2>&1); then
+    echo "Expected iMac in AppShortcuts.strings to fail" >&2
+    exit 1
+  fi
+  if [[ "$imac_sc_err" != *"ITMS-90626 forbidden Siri Support term 'iMac'"* ]]; then
+    echo "Expected ITMS-90626 iMac error, got: $imac_sc_err" >&2
+    exit 1
+  fi
 }
 
 checkLocalizations() {
@@ -691,7 +713,7 @@ checkLocalizations() {
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
   verify_negative_controls "$archived_app"
   audit_app_bundle "$archived_app"
-  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 12 negative controls passed."
+  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 13 negative controls passed."
 }
 
 if [[ "${1:-}" == "--audit-app" ]]; then

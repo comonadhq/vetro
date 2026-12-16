@@ -426,6 +426,10 @@ expected_langs = [
 forbidden_words = {
     "mac",
     "macs",
+    "macbook",
+    "macbooks",
+    "imac",
+    "imacs",
     "macos",
     "osx",
     "iphone",
@@ -449,7 +453,7 @@ forbidden_words = {
 }
 forbidden_text_re = re.compile(
     r"(?<![A-Za-z])("
-    r"macs?|macos|osx|iphones?|ipads?|ipados|ios|apple|siri|watch|watchos|tvos|visionos|"
+    r"macs?|macbooks?|imacs?|macos|osx|iphones?|ipads?|ipados|ios|apple|siri|watch|watchos|tvos|visionos|"
     r"airpods|homepod|carplay|icloud|facetime|imessage|control\s+center"
     r")(?![A-Za-z])",
     re.IGNORECASE,
@@ -1536,6 +1540,46 @@ PY
   fi
   if [[ "$itms_missing_tpl_err" != *"ITMS-90626 missing autoShortcuts phrase template(s) for ConnectToHostIntent"* ]]; then
     echo "Expected ITMS-90626 missing phrase template error, got: $itms_missing_tpl_err" >&2
+    exit 1
+  fi
+
+  local itms_macbook_widget="$TMP_ROOT/meta_widget_itms_macbook"
+  cp -R "$meta_widget" "$itms_macbook_widget"
+  python3 - "$itms_macbook_widget/ja.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Launch Vetro and connect to a paired Host."] = "ペアリング済みのMacBookに接続します。"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_macbook_err=""
+  if itms_macbook_err=$(audit_app_intents_metadata "$meta_app" "$itms_macbook_widget" 2>&1); then
+    echo "Expected ITMS-90626 MacBook widget localization negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_macbook_err" != *"ITMS-90626 forbidden Siri Support term 'MacBook'"* ]]; then
+    echo "Expected ITMS-90626 MacBook widget error, got: $itms_macbook_err" >&2
+    exit 1
+  fi
+
+  local itms_imac_app="$TMP_ROOT/meta_app_itms_imac"
+  cp -R "$meta_app" "$itms_imac_app"
+  python3 - "$itms_imac_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Open ${host} with ${applicationName}"] = "iMac ${host} mit ${applicationName} öffnen"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_imac_err=""
+  if itms_imac_err=$(audit_app_intents_metadata "$itms_imac_app" "$meta_widget" 2>&1); then
+    echo "Expected ITMS-90626 iMac shortcut negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_imac_err" != *"ITMS-90626 forbidden Siri Support term 'iMac'"* ]]; then
+    echo "Expected ITMS-90626 iMac shortcut error, got: $itms_imac_err" >&2
     exit 1
   fi
 }

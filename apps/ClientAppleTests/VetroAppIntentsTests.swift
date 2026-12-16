@@ -172,7 +172,7 @@ struct VetroAppIntentsTests {
     )
     func appIntentsAndShortcutsMetadataOmitAppleTrademarkTerms() throws {
         let forbiddenTerms = [
-            "macs?", "macos", "osx", "iphones?", "ipads?", "ipados", "ios",
+            "macs?", "macbooks?", "imacs?", "macos", "osx", "iphones?", "ipads?", "ipados", "ios",
             "apple", "siri", "watch", "watchos", "tvos", "visionos",
             "airpods", "homepod", "carplay", "icloud", "facetime", "imessage",
             #"control\s+center"#
@@ -187,6 +187,8 @@ struct VetroAppIntentsTests {
             )
         )
         #expect(Self.containsForbiddenSiriTerm("ペアリング済みのMacに接続", regex: regex))
+        #expect(Self.containsForbiddenSiriTerm("ペアリング済みのMacBookに接続", regex: regex))
+        #expect(Self.containsForbiddenSiriTerm("iMac ${host} mit ${applicationName} öffnen", regex: regex))
         #expect(!Self.containsForbiddenSiriTerm("Connect to ${host} in ${applicationName}", regex: regex))
         #expect(!Self.containsForbiddenSiriTerm("Vetro を開いてペアリング済みのホストに接続します。", regex: regex))
 
