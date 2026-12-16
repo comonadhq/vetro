@@ -19,6 +19,7 @@ audit_app_bundle() {
   local shortcuts_catalog_path=${4:-$REPO_ROOT/apps/ClientApple/AppShortcuts.xcstrings}
 
   python3 - "$app_dir" "$catalog_path" "$widget_catalog_path" "$shortcuts_catalog_path" <<'PY'
+from collections import Counter
 import json, os, plistlib, re, subprocess, sys
 
 app_dir, catalog_path, widget_catalog_path, shortcuts_catalog_path = sys.argv[1:5]
@@ -39,6 +40,27 @@ required_usage_keys = {
     "NSFaceIDUsageDescription",
     "NSLocalNetworkUsageDescription",
     "NSMicrophoneUsageDescription",
+}
+client_intent_keys = {
+    "Connect to Host",
+    "Connect to Device Group",
+    "Connect to Group",
+    "Device Group",
+    "Host",
+    "Launch Vetro and connect to a paired Host.",
+    "Open Vetro and connect to a paired Host.",
+    "Open Vetro for a paired Device Group.",
+}
+widget_intent_keys = {
+    "Connect to Host",
+    "Host",
+    "Launch Vetro and connect to a paired Host.",
+    "Paired Host",
+    "Choose a paired Host to open from this widget.",
+    "Launch a Vetro Session to a paired Host.",
+    "Vetro Quick Connect",
+    "Choose a paired Host to open quickly.",
+    "Open Vetro to connect to a paired Host.",
 }
 forbidden_tokens = [
     "VETRO_DISABLE_BILLING",
@@ -85,6 +107,29 @@ forbidden_regexes = [
         ),
     ),
 ]
+
+forbidden_siri_term_re = re.compile(
+    r"(?<![A-Za-z])("
+    r"macs?|macbooks?|imacs?|macos|osx|iphones?|ipads?|ipados|ios|apple|siri|watch|watchos|tvos|visionos|"
+    r"airpods|homepod|carplay|icloud|facetime|imessage|control\s+center"
+    r")(?![A-Za-z])",
+    re.I,
+)
+any_placeholder_re = re.compile(r"\$\{([^}]*)\}")
+valid_placeholder_name_re = re.compile(r"^[A-Za-z0-9_]+$")
+
+
+def extract_placeholders(origin: str, text: str) -> Counter:
+    counts: Counter = Counter()
+    for match in any_placeholder_re.finditer(text):
+        token = match.group(1)
+        if not valid_placeholder_name_re.fullmatch(token):
+            sys.exit(f"ITMS-90626 malformed placeholder '${{{token}}}' in {origin}: {text!r}")
+        counts[token] += 1
+    stripped = any_placeholder_re.sub("", text)
+    if "$" in stripped or "{" in stripped or "}" in stripped:
+        sys.exit(f"ITMS-90626 malformed placeholder delimiter in {origin}: {text!r}")
+    return counts
 
 info_path = os.path.join(app_dir, "Info.plist")
 if not os.path.isfile(info_path):
@@ -190,6 +235,15 @@ for lang in expected_langs:
     for k, v in loc_strings.items():
         if not isinstance(v, str) or not v.strip():
             sys.exit(f"empty localized value for key {k!r} in {lang}.lproj/Localizable.strings")
+    for intent_key in sorted(client_intent_keys):
+        intent_val = loc_strings.get(intent_key)
+        if not isinstance(intent_val, str) or not intent_val.strip():
+            sys.exit(f"ITMS-90626 missing intent localization {intent_key!r} in {lang}.lproj/Localizable.strings")
+        intent_hit = forbidden_siri_term_re.search(intent_val)
+        if intent_hit:
+            sys.exit(
+                f"ITMS-90626 forbidden Siri Support term {intent_hit.group(1)!r} in {lang}.lproj/Localizable.strings ({intent_key!r}): {intent_val!r}"
+            )
     scan_forbidden(f"{lang}.lproj/Localizable.strings", loc_pairs)
     scanned_values += len(loc_pairs)
 
@@ -218,6 +272,27 @@ for lang in expected_langs:
     for k, v in shortcuts_strings.items():
         if not isinstance(v, str) or not v.strip():
             sys.exit(f"empty AppShortcuts value for key {k!r} in {lang}.lproj/AppShortcuts.strings")
+        key_hit = forbidden_siri_term_re.search(k)
+        if key_hit:
+            sys.exit(
+                f"ITMS-90626 forbidden Siri Support term {key_hit.group(1)!r} in {lang}.lproj/AppShortcuts.strings key: {k!r}"
+            )
+        val_hit = forbidden_siri_term_re.search(v)
+        if val_hit:
+            sys.exit(
+                f"ITMS-90626 forbidden Siri Support term {val_hit.group(1)!r} in {lang}.lproj/AppShortcuts.strings ({k!r}): {v!r}"
+            )
+        expected_placeholders = extract_placeholders(f"{lang}.lproj/AppShortcuts.strings key", k)
+        if expected_placeholders.get("applicationName", 0) != 1:
+            sys.exit(
+                f"ITMS-90626 placeholder mismatch in {lang}.lproj/AppShortcuts.strings key {k!r}: must contain exactly one applicationName placeholder"
+            )
+        actual_placeholders = extract_placeholders(f"{lang}.lproj/AppShortcuts.strings ({k!r})", v)
+        if actual_placeholders != expected_placeholders:
+            sys.exit(
+                f"ITMS-90626 placeholder mismatch in {lang}.lproj/AppShortcuts.strings ({k!r}): "
+                f"expected {dict(sorted(expected_placeholders.items()))}, got {dict(sorted(actual_placeholders.items()))} in {v!r}"
+            )
     shortcut_pairs = collect_strings(shortcuts_strings, "AppShortcuts")
     scan_forbidden(f"{lang}.lproj/AppShortcuts.strings", shortcut_pairs)
     scanned_values += len(shortcut_pairs)
@@ -250,8 +325,8 @@ expected_shortcut_keys = {
     if v.get("shouldTranslate", True) is not False
 }
 required_shortcut_phrases = {
-    "Connect to ${mac} in ${applicationName}",
-    "Open ${mac} with ${applicationName}",
+    "Connect to ${host} in ${applicationName}",
+    "Open ${host} with ${applicationName}",
     "Connect to ${group} in ${applicationName}",
     "Open ${group} with ${applicationName}",
 }
@@ -326,6 +401,17 @@ for lang in expected_langs:
     for k, v in loc_strings.items():
         if not isinstance(v, str) or not v.strip():
             sys.exit(f"empty widget localized value for key {k!r} in {lang}.lproj/Localizable.strings")
+    for intent_key in sorted(widget_intent_keys):
+        intent_val = loc_strings.get(intent_key)
+        if not isinstance(intent_val, str) or not intent_val.strip():
+            sys.exit(
+                f"ITMS-90626 missing widget intent localization {intent_key!r} in VetroWidgets.appex/{lang}.lproj/Localizable.strings"
+            )
+        intent_hit = forbidden_siri_term_re.search(intent_val)
+        if intent_hit:
+            sys.exit(
+                f"ITMS-90626 forbidden Siri Support term {intent_hit.group(1)!r} in VetroWidgets.appex/{lang}.lproj/Localizable.strings ({intent_key!r}): {intent_val!r}"
+            )
     loc_pairs = collect_strings(loc_strings, "WidgetLocalizable")
     scan_forbidden(f"VetroWidgets.appex/{lang}.lproj/Localizable.strings", loc_pairs)
     scanned_values += len(loc_pairs)
@@ -582,7 +668,7 @@ import plistlib, sys
 p = sys.argv[1]
 with open(p, "rb") as f:
     doc = plistlib.load(f)
-doc.pop("Connect to ${mac} in ${applicationName}", None)
+doc.pop("Connect to ${host} in ${applicationName}", None)
 with open(p, "wb") as f:
     plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
 PY
@@ -593,6 +679,116 @@ PY
   fi
   if [[ "$shortcut_err" != *"AppShortcuts.strings missing"* ]]; then
     echo "Expected missing AppShortcuts spoken phrase error, got: $shortcut_err" >&2
+    exit 1
+  fi
+
+  local siri_term_app="$TMP_ROOT/neg_siri_term.app"
+  rm -rf "$siri_term_app"
+  cp -R "$source_app" "$siri_term_app"
+  python3 - "$siri_term_app/ja.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Connect to ${host} in ${applicationName}"] = "${applicationName}で${mac}に接続"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local siri_term_err=""
+  if siri_term_err=$(audit_app_bundle "$siri_term_app" 2>&1); then
+    echo "Expected forbidden Siri Support term in AppShortcuts.strings to fail" >&2
+    exit 1
+  fi
+  if [[ "$siri_term_err" != *"ITMS-90626 forbidden Siri Support term 'mac'"* ]]; then
+    echo "Expected ITMS-90626 forbidden Siri Support term error, got: $siri_term_err" >&2
+    exit 1
+  fi
+
+  local missing_ph_app="$TMP_ROOT/neg_missing_placeholder.app"
+  rm -rf "$missing_ph_app"
+  cp -R "$source_app" "$missing_ph_app"
+  python3 - "$missing_ph_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Connect to ${host} in ${applicationName}"] = "Mit Host in ${applicationName} verbinden"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local missing_ph_err=""
+  if missing_ph_err=$(audit_app_bundle "$missing_ph_app" 2>&1); then
+    echo "Expected missing placeholder in AppShortcuts.strings to fail" >&2
+    exit 1
+  fi
+  if [[ "$missing_ph_err" != *"ITMS-90626 placeholder mismatch"* ]]; then
+    echo "Expected ITMS-90626 placeholder mismatch error, got: $missing_ph_err" >&2
+    exit 1
+  fi
+
+  local imac_sc_app="$TMP_ROOT/neg_imac_shortcut.app"
+  rm -rf "$imac_sc_app"
+  cp -R "$source_app" "$imac_sc_app"
+  python3 - "$imac_sc_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Open ${host} with ${applicationName}"] = "iMac ${host} mit ${applicationName} öffnen"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local imac_sc_err=""
+  if imac_sc_err=$(audit_app_bundle "$imac_sc_app" 2>&1); then
+    echo "Expected iMac in AppShortcuts.strings to fail" >&2
+    exit 1
+  fi
+  if [[ "$imac_sc_err" != *"ITMS-90626 forbidden Siri Support term 'iMac'"* ]]; then
+    echo "Expected ITMS-90626 iMac error, got: $imac_sc_err" >&2
+    exit 1
+  fi
+
+  local malformed_ph_app="$TMP_ROOT/neg_malformed_placeholder.app"
+  rm -rf "$malformed_ph_app"
+  cp -R "$source_app" "$malformed_ph_app"
+  python3 - "$malformed_ph_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Open ${host} with ${applicationName}"] = "Open ${host} ${host-name} with ${applicationName}"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local malformed_ph_err=""
+  if malformed_ph_err=$(audit_app_bundle "$malformed_ph_app" 2>&1); then
+    echo "Expected malformed placeholder in AppShortcuts.strings to fail" >&2
+    exit 1
+  fi
+  if [[ "$malformed_ph_err" != *"ITMS-90626 malformed placeholder"* ]]; then
+    echo "Expected ITMS-90626 malformed placeholder error, got: $malformed_ph_err" >&2
+    exit 1
+  fi
+
+  local widget_siri_app="$TMP_ROOT/neg_widget_siri_term.app"
+  rm -rf "$widget_siri_app"
+  cp -R "$source_app" "$widget_siri_app"
+  python3 - "$widget_siri_app/PlugIns/VetroWidgets.appex/ja.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    doc = plistlib.load(f)
+doc["Launch Vetro and connect to a paired Host."] = "ペアリング済みのMacBookに接続します。"
+with open(p, "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local widget_siri_err=""
+  if widget_siri_err=$(audit_app_bundle "$widget_siri_app" 2>&1); then
+    echo "Expected MacBook in widget intent localization to fail" >&2
+    exit 1
+  fi
+  if [[ "$widget_siri_err" != *"ITMS-90626 forbidden Siri Support term 'MacBook'"* ]]; then
+    echo "Expected ITMS-90626 MacBook widget localization error, got: $widget_siri_err" >&2
     exit 1
   fi
 }
@@ -616,7 +812,7 @@ checkLocalizations() {
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
   verify_negative_controls "$archived_app"
   audit_app_bundle "$archived_app"
-  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 self-build words or web URLs, and 10 negative controls passed."
+  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 15 negative controls passed."
 }
 
 if [[ "${1:-}" == "--audit-app" ]]; then

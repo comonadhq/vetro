@@ -20,7 +20,8 @@ audit_archive_app() {
   local dsym_binary=${4:-}
 
   python3 - "$app_dir" "$expected_notices" "$check_legal_links" "$dsym_binary" <<'PY'
-import json, os, plistlib, re, subprocess, sys
+from collections import Counter
+import json, os, plistlib, re, struct, subprocess, sys, unicodedata
 
 app_dir, expected_notices, check_legal_links, dsym_binary = sys.argv[1:5]
 info_path = os.path.join(app_dir, "Info.plist")
@@ -405,23 +406,178 @@ audit_app_intents_metadata() {
   local widget_dir=$2
 
   python3 - "$app_dir" "$widget_dir" <<'PY'
-import json, os, sys
+from collections import Counter
+import json, os, plistlib, re, struct, subprocess, sys, unicodedata
 
 app_dir, widget_dir = sys.argv[1:3]
 app_meta = os.path.join(app_dir, "Metadata.appintents", "extract.actionsdata")
 widget_meta = os.path.join(widget_dir, "Metadata.appintents", "extract.actionsdata")
+expected_langs = [
+    "en-GB",
+    "zh-Hans",
+    "ja",
+    "ko",
+    "de",
+    "fr",
+    "es",
+    "pt-BR",
+    "it",
+]
+forbidden_words = {
+    "mac",
+    "macs",
+    "macbook",
+    "macbooks",
+    "imac",
+    "imacs",
+    "macos",
+    "osx",
+    "iphone",
+    "iphones",
+    "ipad",
+    "ipads",
+    "ipados",
+    "ios",
+    "apple",
+    "siri",
+    "watch",
+    "watchos",
+    "tvos",
+    "visionos",
+    "airpods",
+    "homepod",
+    "carplay",
+    "icloud",
+    "facetime",
+    "imessage",
+}
+forbidden_text_re = re.compile(
+    r"(?<![A-Za-z])("
+    r"macs?|macbooks?|imacs?|macos|osx|iphones?|ipads?|ipados|ios|apple|siri|watch|watchos|tvos|visionos|"
+    r"airpods|homepod|carplay|icloud|facetime|imessage|control\s+center"
+    r")(?![A-Za-z])",
+    re.IGNORECASE,
+)
+apple_ssu_prefixes = {
+    "de": ("hey Siri ", "Siri "),
+    "es": ("oye Siri ", "Siri "),
+    "fr": ("dis Siri ", "Siri "),
+    "it": ("ehi Siri ", "Siri "),
+    "ja": ("hey Siri ", "Siri "),
+    "ko": ("Siri야 ", "Siri "),
+    "pt-BR": ("e aí Siri ", "Siri "),
+}
+apple_ssu_facetime_negatives = {
+    "es": {"FaceTime con Vetro"},
+    "fr": {"lance un Facetime sur Vetro"},
+    "it": {"FaceTime Vetro"},
+    "ja": {"Vetro FaceTime"},
+    "ko": {"Vetro FaceTime"},
+    "pt-BR": {"FaceTime Vetro"},
+}
+camel_token_re = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|[A-Z]?[a-z]+|[0-9]+")
+any_placeholder_re = re.compile(r"\$\{([^}]*)\}")
+valid_placeholder_name_re = re.compile(r"^[A-Za-z0-9_]+$")
+
+
+def extract_placeholders(origin: str, text: str, errors: list[str]) -> Counter:
+    counts: Counter = Counter()
+    for match in any_placeholder_re.finditer(text):
+        token = match.group(1)
+        if not valid_placeholder_name_re.fullmatch(token):
+            errors.append(f"ITMS-90626 malformed placeholder '${{{token}}}' in {origin}: {text!r}")
+        else:
+            counts[token] += 1
+    stripped = any_placeholder_re.sub("", text)
+    if "$" in stripped or "{" in stripped or "}" in stripped:
+        errors.append(f"ITMS-90626 malformed placeholder delimiter in {origin}: {text!r}")
+    return counts
+
+
+def load_strings(path: str):
+    with open(path, "rb") as f:
+        raw = f.read()
+    try:
+        return plistlib.loads(raw)
+    except Exception:
+        xml_bytes = subprocess.check_output(["plutil", "-convert", "xml1", "-o", "-", path])
+        return plistlib.loads(xml_bytes)
+
+
+def find_forbidden_text(text: str):
+    match = forbidden_text_re.search(text)
+    return match.group(1) if match else None
+
+
+def find_forbidden_ident(ident: str):
+    direct = find_forbidden_text(ident)
+    if direct:
+        return direct
+    for segment in re.findall(r"[A-Za-z0-9]+", ident):
+        tokens = camel_token_re.findall(segment)
+        for i in range(len(tokens)):
+            for span in (1, 2, 3):
+                if i + span <= len(tokens):
+                    joined = "".join(tokens[i : i + span])
+                    if joined.lower() in forbidden_words:
+                        return joined
+    return None
+
+
+def strip_apple_ssu_prefix(lang: str, text: str) -> str:
+    low = text.lower()
+    for prefix in apple_ssu_prefixes.get(lang, ()):
+        if low.startswith(prefix.lower()):
+            return text[len(prefix) :]
+    return text
+
+
+def check_text(origin: str, text: str, errors: list[str]):
+    hit = find_forbidden_text(text)
+    if hit:
+        errors.append(f"ITMS-90626 forbidden Siri Support term {hit!r} in {origin}: {text!r}")
+
+
+def check_ident(origin: str, ident: str, errors: list[str]):
+    hit = find_forbidden_ident(ident)
+    if hit:
+        errors.append(f"ITMS-90626 forbidden Siri Support identifier term {hit!r} in {origin}: {ident!r}")
+
+
+def collect_localized_resource(obj, origin: str, keys: set[str], errors: list[str], required: bool = False):
+    found_key = False
+    if isinstance(obj, str):
+        if obj.strip():
+            found_key = True
+            keys.add(obj)
+            check_text(origin, obj, errors)
+    elif isinstance(obj, dict):
+        key = obj.get("key")
+        if isinstance(key, str) and key.strip():
+            found_key = True
+            keys.add(key)
+            check_text(origin, key, errors)
+        for alt in obj.get("alternatives", []):
+            if isinstance(alt, str) and alt:
+                check_text(f"{origin}.alternatives", alt, errors)
+    if required and not found_key:
+        errors.append(f"ITMS-90626 missing required localized resource key at {origin}")
+
 
 for path in (app_meta, widget_meta):
     if not os.path.isfile(path):
         sys.exit(f"missing App Intents metadata file: {path}")
 
 with open(app_meta, encoding="utf-8") as f:
-    app_actions = json.load(f).get("actions", {})
+    app_doc = json.load(f)
 with open(widget_meta, encoding="utf-8") as f:
-    widget_actions = json.load(f).get("actions", {})
+    widget_doc = json.load(f)
+
+app_actions = app_doc.get("actions", {})
+widget_actions = widget_doc.get("actions", {})
 
 for name, expected_discoverable in (
-    ("ConnectToMacIntent", True),
+    ("ConnectToHostIntent", True),
     ("ConnectToGroupIntent", True),
     ("LaunchVetroControlIntent", False),
 ):
@@ -441,9 +597,449 @@ if widget_launch.get("supportedModes") != 2 and widget_launch.get("openAppWhenRu
 if widget_launch.get("isDiscoverable") is not False:
     sys.exit(f"VetroWidgets LaunchVetroControlIntent must not be discoverable: {widget_launch.get('isDiscoverable')}")
 
-for duplicate in ("ConnectToMacIntent", "ConnectToGroupIntent"):
+for duplicate in ("ConnectToHostIntent", "ConnectToMacIntent", "ConnectToGroupIntent"):
     if duplicate in widget_actions:
         sys.exit(f"VetroWidgets must not duplicate app-only shortcut intent: {duplicate}")
+
+for widget_config in ("VetroHostWidgetConfiguration", "VetroControlCenterConfiguration"):
+    if widget_config not in widget_actions:
+        sys.exit(f"VetroWidgets missing expected App Intent metadata: {widget_config}")
+
+app_entities = app_doc.get("entities", {})
+for entity_name in ("WidgetHostEntity", "WidgetGroupEntity"):
+    if entity_name not in app_entities:
+        sys.exit(f"VetroClient missing expected App Entity metadata: {entity_name}")
+
+widget_entities = widget_doc.get("entities", {})
+if "WidgetHostEntity" not in widget_entities:
+    sys.exit("VetroWidgets missing expected App Entity metadata: WidgetHostEntity")
+
+errors: list[str] = []
+
+
+def parse_ssu_training(lines: list[str]) -> dict[str, dict[str, list[str]]]:
+    intents: dict[str, dict[str, list[str]]] = {}
+    in_intents = False
+    intents_indent = -1
+    current_intent: str | None = None
+    in_training = False
+    training_indent = -1
+    current_locale: str | None = None
+    in_utterances = False
+    utterances_indent = -1
+    for raw_line in lines:
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+        if not in_intents:
+            if stripped == "intents:":
+                in_intents = True
+                intents_indent = indent
+            continue
+        if indent < intents_indent or (indent == intents_indent and not stripped.startswith("-")):
+            break
+        if stripped.startswith("- metadata:"):
+            current_intent = None
+            in_training = False
+            current_locale = None
+            in_utterances = False
+            continue
+        if stripped.startswith("name:") and current_intent is None and not in_training:
+            val = stripped[5:].strip().strip("'\"")
+            if val:
+                current_intent = val
+                intents.setdefault(current_intent, {})
+            continue
+        if stripped == "training:" and current_intent is not None:
+            in_training = True
+            training_indent = indent
+            current_locale = None
+            in_utterances = False
+            continue
+        if in_training:
+            if indent < training_indent or (indent == training_indent and not stripped.startswith("-")):
+                in_training = False
+                current_locale = None
+                in_utterances = False
+                continue
+            if stripped.startswith("- locale:"):
+                current_locale = stripped[9:].strip().strip("'\"")
+                if current_locale and current_intent is not None:
+                    intents[current_intent].setdefault(current_locale, [])
+                in_utterances = False
+                continue
+            if stripped.startswith("utterances:") and current_locale is not None:
+                rest = stripped[11:].strip()
+                in_utterances = rest == ""
+                utterances_indent = indent
+                continue
+            if in_utterances and current_intent is not None and current_locale is not None:
+                if indent < utterances_indent or (indent == utterances_indent and not stripped.startswith("- ")):
+                    in_utterances = False
+                    continue
+                if stripped.startswith("- "):
+                    utt = stripped[2:].strip().strip("'\"")
+                    if utt:
+                        intents[current_intent][current_locale].append(utt)
+    return intents
+
+
+def extract_flatbuffer_strings(raw: bytes) -> list[str]:
+    strings: list[str] = []
+    i = 0
+    n = len(raw)
+    while i + 5 <= n:
+        slen = struct.unpack_from("<I", raw, i)[0]
+        if 1 <= slen <= 512 and i + 4 + slen < n and raw[i + 4 + slen] == 0:
+            chunk = raw[i + 4 : i + 4 + slen]
+            if b"\x00" not in chunk:
+                try:
+                    text = chunk.decode("utf-8")
+                    if all(ch in "\t\n\r" or unicodedata.category(ch) not in ("Cc", "Cs", "Co", "Cn") for ch in text):
+                        strings.append(text)
+                        i += 4 + slen + 1
+                        continue
+                except UnicodeDecodeError:
+                    pass
+        i += 1
+    return strings
+
+
+def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcuts: bool):
+    loc_keys: set[str] = set()
+    shortcut_phrase_params: dict[str, set[str]] = {}
+    action_params: dict[str, set[str]] = {}
+
+    for action_id, action in doc.get("actions", {}).items():
+        check_ident(f"{label}.actions.{action_id}.identifier", action.get("identifier", action_id), errors)
+        check_ident(
+            f"{label}.actions.{action_id}.fullyQualifiedTypeName",
+            action.get("fullyQualifiedTypeName", ""),
+            errors,
+        )
+        collect_localized_resource(
+            action.get("title"),
+            f"{label}.actions.{action_id}.title",
+            loc_keys,
+            errors,
+            required=True,
+        )
+        desc = action.get("descriptionMetadata") or {}
+        collect_localized_resource(
+            desc.get("descriptionText"),
+            f"{label}.actions.{action_id}.description",
+            loc_keys,
+            errors,
+            required=True,
+        )
+        for idx, kw in enumerate(desc.get("searchKeywords") or []):
+            collect_localized_resource(
+                kw,
+                f"{label}.actions.{action_id}.searchKeywords[{idx}]",
+                loc_keys,
+                errors,
+            )
+        param_names: set[str] = set()
+        for param in action.get("parameters") or []:
+            pname = param.get("name", "")
+            if pname:
+                param_names.add(pname)
+                check_ident(f"{label}.actions.{action_id}.parameters.{pname}.name", pname, errors)
+            collect_localized_resource(
+                param.get("title"),
+                f"{label}.actions.{action_id}.parameters.{pname}.title",
+                loc_keys,
+                errors,
+                required=True,
+            )
+        action_params[action_id] = param_names
+        summary = action.get("parameterSummary")
+        if summary is not None:
+            collect_localized_resource(summary, f"{label}.actions.{action_id}.parameterSummary", loc_keys, errors)
+
+    observed_shortcuts: dict[str, set[str]] = {}
+    for idx, shortcut in enumerate(doc.get("autoShortcuts") or []):
+        action_id = shortcut.get("actionIdentifier", "")
+        check_ident(f"{label}.autoShortcuts[{idx}].actionIdentifier", action_id, errors)
+        collect_localized_resource(
+            shortcut.get("shortTitle"),
+            f"{label}.autoShortcuts[{idx}].shortTitle",
+            loc_keys,
+            errors,
+            required=True,
+        )
+        if action_id not in action_params:
+            errors.append(f"ITMS-90626 autoShortcuts[{idx}] references unknown action {action_id!r} in {label}")
+        allowed_placeholders = {"applicationName"} | action_params.get(action_id, set())
+        action_phrases = observed_shortcuts.setdefault(action_id, set())
+        for pt_idx, pt in enumerate(shortcut.get("phraseTemplates") or []):
+            pt_keys: set[str] = set()
+            collect_localized_resource(
+                pt,
+                f"{label}.autoShortcuts[{idx}].phraseTemplates[{pt_idx}]",
+                pt_keys,
+                errors,
+                required=True,
+            )
+            for k in pt_keys:
+                template_placeholders = extract_placeholders(
+                    f"{label}.autoShortcuts[{idx}] ({action_id}) phrase template", k, errors
+                )
+                if template_placeholders.get("applicationName", 0) != 1:
+                    errors.append(
+                        f"ITMS-90626 shortcut phrase template {k!r} for {action_id} in {label} must contain exactly one applicationName placeholder"
+                    )
+                unknown_template = sorted(set(template_placeholders) - allowed_placeholders)
+                if unknown_template:
+                    errors.append(
+                        f"ITMS-90626 unknown placeholder(s) {unknown_template} in {label}.autoShortcuts[{idx}] ({action_id}) phrase template {k!r}"
+                    )
+                if k in shortcut_phrase_params:
+                    shortcut_phrase_params[k] = shortcut_phrase_params[k] & allowed_placeholders
+                else:
+                    shortcut_phrase_params[k] = set(allowed_placeholders)
+                action_phrases.add(k)
+
+    if expect_shortcuts:
+        expected_auto_shortcuts = {
+            "ConnectToHostIntent": {
+                "Connect to ${host} in ${applicationName}",
+                "Open ${host} with ${applicationName}",
+            },
+            "ConnectToGroupIntent": {
+                "Connect to ${group} in ${applicationName}",
+                "Open ${group} with ${applicationName}",
+            },
+        }
+        for expected_action, expected_phrases in sorted(expected_auto_shortcuts.items()):
+            if expected_action not in observed_shortcuts:
+                errors.append(f"ITMS-90626 missing autoShortcuts entry for {expected_action} in {label}")
+                continue
+            missing_phrases = sorted(expected_phrases - observed_shortcuts[expected_action])
+            if missing_phrases:
+                errors.append(
+                    f"ITMS-90626 missing autoShortcuts phrase template(s) for {expected_action} in {label}: {missing_phrases}"
+                )
+
+    for entity_id, entity in doc.get("entities", {}).items():
+        check_ident(f"{label}.entities.{entity_id}.typeName", entity.get("typeName", entity_id), errors)
+        check_ident(
+            f"{label}.entities.{entity_id}.fullyQualifiedTypeName",
+            entity.get("fullyQualifiedTypeName", ""),
+            errors,
+        )
+        collect_localized_resource(
+            entity.get("displayTypeName"),
+            f"{label}.entities.{entity_id}.displayTypeName",
+            loc_keys,
+            errors,
+            required=True,
+        )
+        collect_localized_resource(
+            entity.get("numericFormatTypeName"),
+            f"{label}.entities.{entity_id}.numericFormatTypeName",
+            loc_keys,
+            errors,
+        )
+        for prop in entity.get("properties") or []:
+            pname = prop.get("name", "")
+            if pname:
+                check_ident(f"{label}.entities.{entity_id}.properties.{pname}.name", pname, errors)
+            collect_localized_resource(
+                prop.get("title"),
+                f"{label}.entities.{entity_id}.properties.{pname}.title",
+                loc_keys,
+                errors,
+            )
+
+    raw_enums = doc.get("enums") or []
+    enum_pairs = (
+        list(raw_enums.items())
+        if isinstance(raw_enums, dict)
+        else [(str(e.get("identifier") or e.get("typeName") or idx), e) for idx, e in enumerate(raw_enums) if isinstance(e, dict)]
+    )
+    for enum_id, enum_obj in enum_pairs:
+        check_ident(f"{label}.enums.{enum_id}.typeName", enum_obj.get("typeName", enum_id), errors)
+        collect_localized_resource(
+            enum_obj.get("displayTypeName"),
+            f"{label}.enums.{enum_id}.displayTypeName",
+            loc_keys,
+            errors,
+        )
+        for case in enum_obj.get("cases") or []:
+            collect_localized_resource(
+                case.get("displayRepresentation", {}).get("title")
+                if isinstance(case.get("displayRepresentation"), dict)
+                else case.get("title"),
+                f"{label}.enums.{enum_id}.cases",
+                loc_keys,
+                errors,
+            )
+
+    for lang in expected_langs:
+        lproj = os.path.join(bundle_dir, f"{lang}.lproj")
+        loc_path = os.path.join(lproj, "Localizable.strings")
+        if not os.path.isfile(loc_path):
+            errors.append(f"ITMS-90626 missing {label}/{lang}.lproj/Localizable.strings for App Intents")
+            continue
+        loc_table = load_strings(loc_path)
+        for key in sorted(loc_keys):
+            val = loc_table.get(key)
+            if not isinstance(val, str) or not val.strip():
+                errors.append(f"ITMS-90626 missing localized App Intent string {key!r} in {label}/{lang}.lproj/Localizable.strings")
+            else:
+                check_text(f"{label}/{lang}.lproj/Localizable.strings[{key!r}]", val, errors)
+
+        if expect_shortcuts:
+            sc_path = os.path.join(lproj, "AppShortcuts.strings")
+            if not os.path.isfile(sc_path):
+                errors.append(f"ITMS-90626 missing {label}/{lang}.lproj/AppShortcuts.strings")
+                continue
+            sc_table = load_strings(sc_path)
+            for sc_key, sc_val in sorted(sc_table.items()):
+                check_text(f"{label}/{lang}.lproj/AppShortcuts.strings key", sc_key, errors)
+                if not isinstance(sc_val, str) or not sc_val.strip():
+                    errors.append(f"ITMS-90626 empty AppShortcuts string for {sc_key!r} in {label}/{lang}.lproj")
+                else:
+                    check_text(f"{label}/{lang}.lproj/AppShortcuts.strings[{sc_key!r}]", sc_val, errors)
+                    if sc_key not in shortcut_phrase_params:
+                        expected_sc_ph = extract_placeholders(
+                            f"{label}/{lang}.lproj/AppShortcuts.strings key", sc_key, errors
+                        )
+                        if expected_sc_ph.get("applicationName", 0) != 1:
+                            errors.append(
+                                f"ITMS-90626 AppShortcuts phrase {sc_key!r} in {label}/{lang}.lproj/AppShortcuts.strings must contain exactly one applicationName placeholder"
+                            )
+                        actual_sc_ph = extract_placeholders(
+                            f"{label}/{lang}.lproj/AppShortcuts.strings[{sc_key!r}]", sc_val, errors
+                        )
+                        if actual_sc_ph != expected_sc_ph:
+                            errors.append(
+                                f"ITMS-90626 placeholder mismatch in {label}/{lang}.lproj/AppShortcuts.strings[{sc_key!r}]: "
+                                f"expected {dict(sorted(expected_sc_ph.items()))}, got {dict(sorted(actual_sc_ph.items()))} in {sc_val!r}"
+                            )
+            for phrase_key, allowed_placeholders in sorted(shortcut_phrase_params.items()):
+                expected_placeholders = extract_placeholders(
+                    f"{label}/{lang}.lproj/AppShortcuts.strings template", phrase_key, errors
+                )
+                if expected_placeholders.get("applicationName", 0) != 1:
+                    errors.append(
+                        f"ITMS-90626 shortcut phrase template {phrase_key!r} in {label} must contain exactly one applicationName placeholder"
+                    )
+                unknown_template = sorted(set(expected_placeholders) - allowed_placeholders)
+                if unknown_template:
+                    errors.append(
+                        f"ITMS-90626 unknown placeholder(s) {unknown_template} in {label} phrase template {phrase_key!r}"
+                    )
+                val = sc_table.get(phrase_key)
+                if not isinstance(val, str) or not val.strip():
+                    errors.append(f"ITMS-90626 missing AppShortcuts phrase {phrase_key!r} in {label}/{lang}.lproj/AppShortcuts.strings")
+                    continue
+                actual_placeholders = extract_placeholders(
+                    f"{label}/{lang}.lproj/AppShortcuts.strings[{phrase_key!r}]", val, errors
+                )
+                unknown = sorted(set(actual_placeholders) - allowed_placeholders)
+                if unknown:
+                    errors.append(
+                        f"ITMS-90626 unknown placeholder(s) {unknown} in {label}/{lang}.lproj/AppShortcuts.strings[{phrase_key!r}]: {val!r}"
+                    )
+                if actual_placeholders != expected_placeholders:
+                    errors.append(
+                        f"ITMS-90626 placeholder mismatch in {label}/{lang}.lproj/AppShortcuts.strings[{phrase_key!r}]: "
+                        f"expected {dict(sorted(expected_placeholders.items()))}, got {dict(sorted(actual_placeholders.items()))} in {val!r}"
+                    )
+
+    ssu_path = os.path.join(bundle_dir, "Metadata.appintents", "root.ssu.yaml")
+    has_ssu_yaml = os.path.isfile(ssu_path)
+    nlu_paths = {
+        lang: os.path.join(bundle_dir, f"{lang}.lproj", "nlu.appintents", "nlu.lzfse")
+        for lang in expected_langs
+    }
+    has_nlu_lzfse = any(os.path.isfile(p) for p in nlu_paths.values())
+
+    if expect_shortcuts and not has_ssu_yaml and not has_nlu_lzfse:
+        errors.append(
+            f"ITMS-90626 missing SSU training artifacts (root.ssu.yaml or <lang>.lproj/nlu.appintents/nlu.lzfse) in {label}"
+        )
+
+    if has_ssu_yaml:
+        with open(ssu_path, encoding="utf-8") as f:
+            ssu_lines = f.readlines()
+        for lineno, line in enumerate(ssu_lines, 1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("bundleIdentifier:") or stripped.startswith("$ref:"):
+                continue
+            hit = find_forbidden_ident(stripped)
+            if hit:
+                errors.append(
+                    f"ITMS-90626 forbidden Siri Support term {hit!r} in {label}/Metadata.appintents/root.ssu.yaml:L{lineno}: {stripped!r}"
+                )
+        if expect_shortcuts:
+            ssu_intents = parse_ssu_training(ssu_lines)
+            for required_intent in ("ConnectToHostIntent", "ConnectToGroupIntent"):
+                matched_locales: dict[str, list[str]] = {}
+                for intent_name, locale_map in ssu_intents.items():
+                    if intent_name == required_intent or intent_name.startswith(f"{required_intent}_"):
+                        for loc, utts in locale_map.items():
+                            matched_locales.setdefault(loc, []).extend(utts)
+                if not matched_locales:
+                    errors.append(
+                        f"ITMS-90626 missing SSU training intent {required_intent} in {label}/Metadata.appintents/root.ssu.yaml"
+                    )
+                    continue
+                for lang in expected_langs:
+                    if len(matched_locales.get(lang, [])) < 2:
+                        errors.append(
+                            f"ITMS-90626 missing SSU training utterances for {required_intent} ({lang}) in {label}/Metadata.appintents/root.ssu.yaml"
+                        )
+
+    if has_nlu_lzfse:
+        for lang in expected_langs:
+            nlu_path = nlu_paths[lang]
+            if not os.path.isfile(nlu_path):
+                errors.append(f"ITMS-90626 missing {label}/{lang}.lproj/nlu.appintents/nlu.lzfse")
+                continue
+            try:
+                raw_nlu = subprocess.check_output(
+                    ["/usr/bin/compression_tool", "-decode", "-a", "lzfse", "-i", nlu_path]
+                )
+            except subprocess.CalledProcessError as exc:
+                errors.append(f"ITMS-90626 failed to decode {label}/{lang}.lproj/nlu.appintents/nlu.lzfse: {exc}")
+                continue
+            fb_strings = extract_flatbuffer_strings(raw_nlu)
+            fb_set = set(fb_strings)
+            if lang not in fb_set:
+                errors.append(
+                    f"ITMS-90626 missing SSU locale {lang!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse"
+                )
+            for required_intent in ("ConnectToHostIntent", "ConnectToGroupIntent"):
+                if not any(s == required_intent or s.startswith(f"{required_intent}_") for s in fb_strings):
+                    errors.append(
+                        f"ITMS-90626 missing SSU training intent {required_intent!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse"
+                    )
+            for required_entity in ("WidgetHostEntity", "WidgetGroupEntity"):
+                if required_entity not in fb_set:
+                    errors.append(
+                        f"ITMS-90626 missing SSU training entity {required_entity!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse"
+                    )
+            for text in fb_strings:
+                remainder = strip_apple_ssu_prefix(lang, text)
+                if remainder in apple_ssu_facetime_negatives.get(lang, set()):
+                    continue
+                hit = find_forbidden_ident(remainder)
+                if hit:
+                    errors.append(
+                        f"ITMS-90626 forbidden Siri Support term {hit!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse: {text!r}"
+                    )
+                    break
+
+
+audit_siri_compliance("VetroClient", app_dir, app_doc, True)
+audit_siri_compliance("VetroWidgets", widget_dir, widget_doc, False)
+
+if errors:
+    sys.exit("\n".join(errors))
 PY
 }
 
@@ -914,37 +1510,739 @@ PY
     exit 1
   fi
 
-  # App Intents metadata negative control: duplicate ConnectToMacIntent in VetroWidgets must fail
   local meta_app="$TMP_ROOT/meta_app"
   local meta_widget="$TMP_ROOT/meta_widget"
-  mkdir -p "$meta_app/Metadata.appintents" "$meta_widget/Metadata.appintents"
-  python3 - "$meta_app/Metadata.appintents/extract.actionsdata" "$meta_widget/Metadata.appintents/extract.actionsdata" <<'PY'
-import json, sys
+  python3 - "$meta_app" "$meta_widget" <<'PY'
+import json, os, plistlib, sys
+
+meta_app, meta_widget = sys.argv[1:3]
+langs = ["en-GB", "zh-Hans", "ja", "ko", "de", "fr", "es", "pt-BR", "it"]
+os.makedirs(os.path.join(meta_app, "Metadata.appintents"), exist_ok=True)
+os.makedirs(os.path.join(meta_widget, "Metadata.appintents"), exist_ok=True)
+
 app_doc = {
     "actions": {
-        "ConnectToMacIntent": {"supportedModes": 2, "isDiscoverable": True},
-        "ConnectToGroupIntent": {"supportedModes": 2, "isDiscoverable": True},
-        "LaunchVetroControlIntent": {"supportedModes": 2, "isDiscoverable": False},
-    }
+        "ConnectToHostIntent": {
+            "identifier": "ConnectToHostIntent",
+            "fullyQualifiedTypeName": "VetroClient.ConnectToHostIntent",
+            "supportedModes": 2,
+            "isDiscoverable": True,
+            "title": {"key": "Connect to Host", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Open Vetro and connect to a paired Host.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+        "ConnectToGroupIntent": {
+            "identifier": "ConnectToGroupIntent",
+            "fullyQualifiedTypeName": "VetroClient.ConnectToGroupIntent",
+            "supportedModes": 2,
+            "isDiscoverable": True,
+            "title": {"key": "Connect to Device Group", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Open Vetro for a paired Device Group.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "group", "title": {"key": "Device Group", "alternatives": []}}],
+        },
+        "LaunchVetroControlIntent": {
+            "identifier": "LaunchVetroControlIntent",
+            "fullyQualifiedTypeName": "VetroClient.LaunchVetroControlIntent",
+            "supportedModes": 2,
+            "isDiscoverable": False,
+            "title": {"key": "Connect to Host", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Launch Vetro and connect to a paired Host.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+    },
+    "autoShortcuts": [
+        {
+            "actionIdentifier": "ConnectToHostIntent",
+            "shortTitle": {"key": "Connect to Host", "alternatives": []},
+            "phraseTemplates": [
+                {"key": "Connect to ${host} in ${applicationName}", "alternatives": []},
+                {"key": "Open ${host} with ${applicationName}", "alternatives": []},
+            ],
+        },
+        {
+            "actionIdentifier": "ConnectToGroupIntent",
+            "shortTitle": {"key": "Connect to Group", "alternatives": []},
+            "phraseTemplates": [
+                {"key": "Connect to ${group} in ${applicationName}", "alternatives": []},
+                {"key": "Open ${group} with ${applicationName}", "alternatives": []},
+            ],
+        },
+    ],
+    "entities": {
+        "WidgetHostEntity": {
+            "typeName": "WidgetHostEntity",
+            "fullyQualifiedTypeName": "VetroClient.WidgetHostEntity",
+            "displayTypeName": {"key": "Host", "alternatives": []},
+            "numericFormatTypeName": {"key": "Host", "alternatives": []},
+        },
+        "WidgetGroupEntity": {
+            "typeName": "WidgetGroupEntity",
+            "fullyQualifiedTypeName": "VetroClient.WidgetGroupEntity",
+            "displayTypeName": {"key": "Device Group", "alternatives": []},
+            "numericFormatTypeName": {"key": "Device Group", "alternatives": []},
+        },
+    },
 }
 widget_doc = {
     "actions": {
-        "LaunchVetroControlIntent": {"supportedModes": 2, "isDiscoverable": False},
-        "ConnectToMacIntent": {"supportedModes": 2, "isDiscoverable": True},
-    }
+        "LaunchVetroControlIntent": {
+            "identifier": "LaunchVetroControlIntent",
+            "fullyQualifiedTypeName": "VetroWidgets.LaunchVetroControlIntent",
+            "supportedModes": 2,
+            "isDiscoverable": False,
+            "title": {"key": "Connect to Host", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Launch Vetro and connect to a paired Host.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+        "VetroHostWidgetConfiguration": {
+            "identifier": "VetroHostWidgetConfiguration",
+            "fullyQualifiedTypeName": "VetroWidgets.VetroHostWidgetConfiguration",
+            "title": {"key": "Paired Host", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Choose a paired Host to open from this widget.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+        "VetroControlCenterConfiguration": {
+            "identifier": "VetroControlCenterConfiguration",
+            "fullyQualifiedTypeName": "VetroWidgets.VetroControlCenterConfiguration",
+            "title": {"key": "Vetro Quick Connect", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Choose a paired Host to open quickly.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+    },
+    "autoShortcuts": [],
+    "entities": {
+        "WidgetHostEntity": {
+            "typeName": "WidgetHostEntity",
+            "fullyQualifiedTypeName": "VetroWidgets.WidgetHostEntity",
+            "displayTypeName": {"key": "Host", "alternatives": []},
+            "numericFormatTypeName": {"key": "Host", "alternatives": []},
+        }
+    },
 }
-with open(sys.argv[1], "w", encoding="utf-8") as f:
+with open(os.path.join(meta_app, "Metadata.appintents", "extract.actionsdata"), "w", encoding="utf-8") as f:
     json.dump(app_doc, f)
-with open(sys.argv[2], "w", encoding="utf-8") as f:
+with open(os.path.join(meta_widget, "Metadata.appintents", "extract.actionsdata"), "w", encoding="utf-8") as f:
     json.dump(widget_doc, f)
+
+base_loc = {
+    "Connect to Host": "Connect to Host",
+    "Connect to Device Group": "Connect to Device Group",
+    "Connect to Group": "Connect to Group",
+    "Device Group": "Device Group",
+    "Host": "Host",
+    "Launch Vetro and connect to a paired Host.": "Launch Vetro and connect to a paired Host.",
+    "Open Vetro and connect to a paired Host.": "Open Vetro and connect to a paired Host.",
+    "Open Vetro for a paired Device Group.": "Open Vetro for a paired Device Group.",
+    "Paired Host": "Paired Host",
+    "Choose a paired Host to open from this widget.": "Choose a paired Host to open from this widget.",
+    "Vetro Quick Connect": "Vetro Quick Connect",
+    "Choose a paired Host to open quickly.": "Choose a paired Host to open quickly.",
+}
+base_shortcuts = {
+    "Connect to ${host} in ${applicationName}": "Connect to ${host} in ${applicationName}",
+    "Open ${host} with ${applicationName}": "Open ${host} with ${applicationName}",
+    "Connect to ${group} in ${applicationName}": "Connect to ${group} in ${applicationName}",
+    "Open ${group} with ${applicationName}": "Open ${group} with ${applicationName}",
+}
+for lang in langs:
+    app_lproj = os.path.join(meta_app, f"{lang}.lproj")
+    widget_lproj = os.path.join(meta_widget, f"{lang}.lproj")
+    os.makedirs(app_lproj, exist_ok=True)
+    os.makedirs(widget_lproj, exist_ok=True)
+    with open(os.path.join(app_lproj, "Localizable.strings"), "wb") as f:
+        plistlib.dump(base_loc, f, fmt=plistlib.FMT_BINARY)
+    with open(os.path.join(app_lproj, "AppShortcuts.strings"), "wb") as f:
+        plistlib.dump(base_shortcuts, f, fmt=plistlib.FMT_BINARY)
+    with open(os.path.join(widget_lproj, "Localizable.strings"), "wb") as f:
+        plistlib.dump(base_loc, f, fmt=plistlib.FMT_BINARY)
+
+ssu_lines = [
+    "apiVersion: ssu/v1",
+    "nlu:",
+    "  shortcuts:",
+    "    bundleIdentifier: uk.co.comonad.vetro.client",
+    "    intents:",
+]
+for intent_name, title, entity in (
+    ("ConnectToHostIntent_0", "Connect to Host", "WidgetHostEntity"),
+    ("ConnectToGroupIntent_1", "Connect to Device Group", "WidgetGroupEntity"),
+):
+    ssu_lines.extend([
+        "    - metadata:",
+        f"        name: {intent_name}",
+        f"        title: {title}",
+        "      corpuses:",
+        "        training:",
+    ])
+    for lang in langs:
+        ssu_lines.extend([
+            f"        - locale: {lang}",
+            "          utterances:",
+            f"          - Connect to ${{{entity}}} in ${{+applicationName}}",
+            f"          - Open ${{{entity}}} with ${{+applicationName}}",
+        ])
+with open(os.path.join(meta_app, "Metadata.appintents", "root.ssu.yaml"), "w", encoding="utf-8") as f:
+    f.write("\n".join(ssu_lines) + "\n")
+PY
+  audit_app_intents_metadata "$meta_app" "$meta_widget"
+
+  local dup_widget="$TMP_ROOT/meta_widget_dup"
+  cp -R "$meta_widget" "$dup_widget"
+  python3 - "$dup_widget/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["actions"]["ConnectToHostIntent"] = {"supportedModes": 2, "isDiscoverable": True}
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
 PY
   local meta_err=""
-  if meta_err=$(audit_app_intents_metadata "$meta_app" "$meta_widget" 2>&1); then
-    echo "Expected duplicate ConnectToMacIntent in VetroWidgets metadata to fail" >&2
+  if meta_err=$(audit_app_intents_metadata "$meta_app" "$dup_widget" 2>&1); then
+    echo "Expected duplicate ConnectToHostIntent in VetroWidgets metadata to fail" >&2
     exit 1
   fi
   if [[ "$meta_err" != *"must not duplicate"* ]]; then
     echo "Expected duplicate shortcut intent error, got: $meta_err" >&2
+    exit 1
+  fi
+
+  local itms_desc_app="$TMP_ROOT/meta_app_itms_desc"
+  cp -R "$meta_app" "$itms_desc_app"
+  python3 - "$itms_desc_app/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["actions"]["ConnectToHostIntent"]["descriptionMetadata"]["descriptionText"]["key"] = "Open Vetro and connect to a paired Mac."
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_desc_err=""
+  if itms_desc_err=$(audit_app_intents_metadata "$itms_desc_app" "$meta_widget" 2>&1); then
+    echo "Expected ITMS-90626 Mac description negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_desc_err" != *"ITMS-90626 forbidden Siri Support term 'Mac'"* ]]; then
+    echo "Expected ITMS-90626 Mac description error, got: $itms_desc_err" >&2
+    exit 1
+  fi
+
+  local itms_sc_app="$TMP_ROOT/meta_app_itms_sc"
+  cp -R "$meta_app" "$itms_sc_app"
+  python3 - "$itms_sc_app/zh-Hans.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Connect to ${host} in ${applicationName}"] = "在${applicationName}中连接到${mac}"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_sc_err=""
+  if itms_sc_err=$(audit_app_intents_metadata "$itms_sc_app" "$meta_widget" 2>&1); then
+    echo "Expected ITMS-90626 AppShortcuts placeholder negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_sc_err" != *"ITMS-90626 forbidden Siri Support term 'mac'"* ]]; then
+    echo "Expected ITMS-90626 AppShortcuts mac placeholder error, got: $itms_sc_err" >&2
+    exit 1
+  fi
+
+  local itms_cjk_widget="$TMP_ROOT/meta_widget_itms_cjk"
+  cp -R "$meta_widget" "$itms_cjk_widget"
+  python3 - "$itms_cjk_widget/ja.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Launch Vetro and connect to a paired Host."] = "ペアリング済みのMacに接続します。"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_cjk_err=""
+  if itms_cjk_err=$(audit_app_intents_metadata "$meta_app" "$itms_cjk_widget" 2>&1); then
+    echo "Expected ITMS-90626 CJK-adjacent Mac widget localization negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_cjk_err" != *"ITMS-90626 forbidden Siri Support term 'Mac'"* ]]; then
+    echo "Expected ITMS-90626 CJK-adjacent Mac error, got: $itms_cjk_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_host_app="$TMP_ROOT/meta_app_missing_host_ph"
+  cp -R "$meta_app" "$itms_missing_host_app"
+  python3 - "$itms_missing_host_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Connect to ${host} in ${applicationName}"] = "Mit Host in ${applicationName} verbinden"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_missing_host_err=""
+  if itms_missing_host_err=$(audit_app_intents_metadata "$itms_missing_host_app" "$meta_widget" 2>&1); then
+    echo "Expected missing host placeholder negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_host_err" != *"ITMS-90626 placeholder mismatch"* ]]; then
+    echo "Expected ITMS-90626 placeholder mismatch error for missing host, got: $itms_missing_host_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_appname_app="$TMP_ROOT/meta_app_missing_appname_ph"
+  cp -R "$meta_app" "$itms_missing_appname_app"
+  python3 - "$itms_missing_appname_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Open ${host} with ${applicationName}"] = "${host} öffnen"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_missing_appname_err=""
+  if itms_missing_appname_err=$(audit_app_intents_metadata "$itms_missing_appname_app" "$meta_widget" 2>&1); then
+    echo "Expected missing applicationName placeholder negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_appname_err" != *"ITMS-90626 placeholder mismatch"* ]]; then
+    echo "Expected ITMS-90626 placeholder mismatch error for missing applicationName, got: $itms_missing_appname_err" >&2
+    exit 1
+  fi
+
+  local itms_empty_sc_app="$TMP_ROOT/meta_app_empty_autoshortcuts"
+  cp -R "$meta_app" "$itms_empty_sc_app"
+  python3 - "$itms_empty_sc_app/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["autoShortcuts"] = []
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_empty_sc_err=""
+  if itms_empty_sc_err=$(audit_app_intents_metadata "$itms_empty_sc_app" "$meta_widget" 2>&1); then
+    echo "Expected empty autoShortcuts negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_empty_sc_err" != *"ITMS-90626 missing autoShortcuts entry for ConnectToHostIntent"* ]]; then
+    echo "Expected ITMS-90626 missing autoShortcuts entry error, got: $itms_empty_sc_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_tpl_app="$TMP_ROOT/meta_app_missing_phrase_tpl"
+  cp -R "$meta_app" "$itms_missing_tpl_app"
+  python3 - "$itms_missing_tpl_app/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["autoShortcuts"][0]["phraseTemplates"] = [doc["autoShortcuts"][0]["phraseTemplates"][0]]
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_missing_tpl_err=""
+  if itms_missing_tpl_err=$(audit_app_intents_metadata "$itms_missing_tpl_app" "$meta_widget" 2>&1); then
+    echo "Expected missing autoShortcuts phrase template negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_tpl_err" != *"ITMS-90626 missing autoShortcuts phrase template(s) for ConnectToHostIntent"* ]]; then
+    echo "Expected ITMS-90626 missing phrase template error, got: $itms_missing_tpl_err" >&2
+    exit 1
+  fi
+
+  local itms_macbook_widget="$TMP_ROOT/meta_widget_itms_macbook"
+  cp -R "$meta_widget" "$itms_macbook_widget"
+  python3 - "$itms_macbook_widget/ja.lproj/Localizable.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Launch Vetro and connect to a paired Host."] = "ペアリング済みのMacBookに接続します。"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_macbook_err=""
+  if itms_macbook_err=$(audit_app_intents_metadata "$meta_app" "$itms_macbook_widget" 2>&1); then
+    echo "Expected ITMS-90626 MacBook widget localization negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_macbook_err" != *"ITMS-90626 forbidden Siri Support term 'MacBook'"* ]]; then
+    echo "Expected ITMS-90626 MacBook widget error, got: $itms_macbook_err" >&2
+    exit 1
+  fi
+
+  local itms_imac_app="$TMP_ROOT/meta_app_itms_imac"
+  cp -R "$meta_app" "$itms_imac_app"
+  python3 - "$itms_imac_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Open ${host} with ${applicationName}"] = "iMac ${host} mit ${applicationName} öffnen"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_imac_err=""
+  if itms_imac_err=$(audit_app_intents_metadata "$itms_imac_app" "$meta_widget" 2>&1); then
+    echo "Expected ITMS-90626 iMac shortcut negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_imac_err" != *"ITMS-90626 forbidden Siri Support term 'iMac'"* ]]; then
+    echo "Expected ITMS-90626 iMac shortcut error, got: $itms_imac_err" >&2
+    exit 1
+  fi
+
+  local itms_cross_action_app="$TMP_ROOT/meta_app_cross_action_phrase"
+  cp -R "$meta_app" "$itms_cross_action_app"
+  python3 - "$itms_cross_action_app/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["autoShortcuts"] = [doc["autoShortcuts"][1], doc["autoShortcuts"][0]]
+doc["autoShortcuts"][0]["phraseTemplates"].append(
+    {"key": "Connect to ${host} in ${applicationName}", "alternatives": []}
+)
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_cross_action_err=""
+  if itms_cross_action_err=$(audit_app_intents_metadata "$itms_cross_action_app" "$meta_widget" 2>&1); then
+    echo "Expected cross-action Host phrase on Group action negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_cross_action_err" != *"ConnectToGroupIntent"* ]] || [[ "$itms_cross_action_err" != *"unknown placeholder"* ]]; then
+    echo "Expected ConnectToGroupIntent unknown placeholder error, got: $itms_cross_action_err" >&2
+    exit 1
+  fi
+
+  local itms_malformed_ph_app="$TMP_ROOT/meta_app_malformed_ph"
+  cp -R "$meta_app" "$itms_malformed_ph_app"
+  python3 - "$itms_malformed_ph_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Open ${host} with ${applicationName}"] = "Open ${host} ${host-name} with ${applicationName}"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_malformed_ph_err=""
+  if itms_malformed_ph_err=$(audit_app_intents_metadata "$itms_malformed_ph_app" "$meta_widget" 2>&1); then
+    echo "Expected malformed placeholder negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_malformed_ph_err" != *"ITMS-90626 malformed placeholder"* ]]; then
+    echo "Expected ITMS-90626 malformed placeholder error, got: $itms_malformed_ph_err" >&2
+    exit 1
+  fi
+
+  local itms_unreg_app="$TMP_ROOT/meta_app_unreg_no_appname"
+  cp -R "$meta_app" "$itms_unreg_app"
+  python3 - "$itms_unreg_app/de.lproj/AppShortcuts.strings" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["Launch ${host}"] = "Launch ${host}"
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_unreg_err=""
+  if itms_unreg_err=$(audit_app_intents_metadata "$itms_unreg_app" "$meta_widget" 2>&1); then
+    echo "Expected unregistered phrase without applicationName negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_unreg_err" != *"must contain exactly one applicationName placeholder"* ]]; then
+    echo "Expected applicationName placeholder error for unregistered phrase, got: $itms_unreg_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_short_title_app="$TMP_ROOT/meta_app_missing_short_title"
+  cp -R "$meta_app" "$itms_missing_short_title_app"
+  python3 - "$itms_missing_short_title_app/Metadata.appintents/extract.actionsdata" "$itms_missing_short_title_app/ja.lproj/Localizable.strings" <<'PY'
+import json, plistlib, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+del doc["autoShortcuts"][1]["shortTitle"]
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+with open(sys.argv[2], "rb") as f:
+    loc = plistlib.load(f)
+loc.pop("Connect to Group", None)
+with open(sys.argv[2], "wb") as f:
+    plistlib.dump(loc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_missing_short_title_err=""
+  if itms_missing_short_title_err=$(audit_app_intents_metadata "$itms_missing_short_title_app" "$meta_widget" 2>&1); then
+    echo "Expected missing autoShortcut shortTitle negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_short_title_err" != *"ITMS-90626 missing required localized resource key at VetroClient.autoShortcuts[1].shortTitle"* ]]; then
+    echo "Expected missing required localized resource key error, got: $itms_missing_short_title_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_widget_cfg="$TMP_ROOT/meta_widget_missing_cfg"
+  cp -R "$meta_widget" "$itms_missing_widget_cfg"
+  python3 - "$itms_missing_widget_cfg/Metadata.appintents/extract.actionsdata" "$itms_missing_widget_cfg/ja.lproj/Localizable.strings" <<'PY'
+import json, plistlib, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+del doc["actions"]["VetroHostWidgetConfiguration"]
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+with open(sys.argv[2], "rb") as f:
+    loc = plistlib.load(f)
+loc.pop("Paired Host", None)
+with open(sys.argv[2], "wb") as f:
+    plistlib.dump(loc, f, fmt=plistlib.FMT_BINARY)
+PY
+  local itms_missing_widget_cfg_err=""
+  if itms_missing_widget_cfg_err=$(audit_app_intents_metadata "$meta_app" "$itms_missing_widget_cfg" 2>&1); then
+    echo "Expected missing VetroHostWidgetConfiguration negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_widget_cfg_err" != *"VetroWidgets missing expected App Intent metadata: VetroHostWidgetConfiguration"* ]]; then
+    echo "Expected missing VetroHostWidgetConfiguration error, got: $itms_missing_widget_cfg_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_entity="$TMP_ROOT/meta_widget_missing_entity"
+  cp -R "$meta_widget" "$itms_missing_entity"
+  python3 - "$itms_missing_entity/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+del doc["entities"]["WidgetHostEntity"]
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_missing_entity_err=""
+  if itms_missing_entity_err=$(audit_app_intents_metadata "$meta_app" "$itms_missing_entity" 2>&1); then
+    echo "Expected missing WidgetHostEntity negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_entity_err" != *"VetroWidgets missing expected App Entity metadata: WidgetHostEntity"* ]]; then
+    echo "Expected missing WidgetHostEntity error, got: $itms_missing_entity_err" >&2
+    exit 1
+  fi
+
+  local itms_missing_ssu_app="$TMP_ROOT/meta_app_missing_ssu"
+  cp -R "$meta_app" "$itms_missing_ssu_app"
+  rm -f "$itms_missing_ssu_app/Metadata.appintents/root.ssu.yaml"
+  local itms_missing_ssu_err=""
+  if itms_missing_ssu_err=$(audit_app_intents_metadata "$itms_missing_ssu_app" "$meta_widget" 2>&1); then
+    echo "Expected missing root.ssu.yaml negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_missing_ssu_err" != *"ITMS-90626 missing SSU training artifacts"* ]]; then
+    echo "Expected missing SSU training artifacts error, got: $itms_missing_ssu_err" >&2
+    exit 1
+  fi
+
+  local itms_nlu_app="$TMP_ROOT/meta_app_nlu_lzfse"
+  cp -R "$meta_app" "$itms_nlu_app"
+  rm -f "$itms_nlu_app/Metadata.appintents/root.ssu.yaml"
+  python3 - "$itms_nlu_app" <<'PY'
+import os, struct, subprocess, sys
+app_dir = sys.argv[1]
+langs = ["en-GB", "zh-Hans", "ja", "ko", "de", "fr", "es", "pt-BR", "it"]
+def pack_fb(items):
+    return b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
+for lang in langs:
+    nlu_dir = os.path.join(app_dir, f"{lang}.lproj", "nlu.appintents")
+    os.makedirs(nlu_dir, exist_ok=True)
+    items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", lang, "Open Host with Vetro"]
+    if lang == "ja":
+        items.append("Siri Vetro FaceTime")
+    subprocess.run(
+        ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", os.path.join(nlu_dir, "nlu.lzfse")],
+        input=pack_fb(items),
+        check=True,
+    )
+PY
+  audit_app_intents_metadata "$itms_nlu_app" "$meta_widget"
+
+  local itms_nlu_wrong_locale="$TMP_ROOT/meta_app_nlu_wrong_locale"
+  cp -R "$itms_nlu_app" "$itms_nlu_wrong_locale"
+  cp "$itms_nlu_wrong_locale/ja.lproj/nlu.appintents/nlu.lzfse" "$itms_nlu_wrong_locale/it.lproj/nlu.appintents/nlu.lzfse"
+  local itms_nlu_wrong_locale_err=""
+  if itms_nlu_wrong_locale_err=$(audit_app_intents_metadata "$itms_nlu_wrong_locale" "$meta_widget" 2>&1); then
+    echo "Expected Japanese nlu.lzfse copied into Italian lproj to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_wrong_locale_err" != *"ITMS-90626 missing SSU locale 'it' in VetroClient/it.lproj/nlu.appintents/nlu.lzfse"* ]]; then
+    echo "Expected missing SSU locale 'it' error, got: $itms_nlu_wrong_locale_err" >&2
+    exit 1
+  fi
+
+  local itms_nlu_missing_ja="$TMP_ROOT/meta_app_nlu_missing_ja"
+  cp -R "$itms_nlu_app" "$itms_nlu_missing_ja"
+  rm -rf "$itms_nlu_missing_ja/ja.lproj/nlu.appintents"
+  local itms_nlu_missing_err=""
+  if itms_nlu_missing_err=$(audit_app_intents_metadata "$itms_nlu_missing_ja" "$meta_widget" 2>&1); then
+    echo "Expected missing ja nlu.lzfse negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_missing_err" != *"ITMS-90626 missing VetroClient/ja.lproj/nlu.appintents/nlu.lzfse"* ]]; then
+    echo "Expected missing ja nlu.lzfse error, got: $itms_nlu_missing_err" >&2
+    exit 1
+  fi
+
+  local itms_nlu_mac="$TMP_ROOT/meta_app_nlu_mac"
+  cp -R "$itms_nlu_app" "$itms_nlu_mac"
+  python3 - "$itms_nlu_mac/ja.lproj/nlu.appintents/nlu.lzfse" <<'PY'
+import struct, subprocess, sys
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "ja", "ペアリング済みのMacに接続"]
+payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
+subprocess.run(
+    ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
+    input=payload,
+    check=True,
+)
+PY
+  local itms_nlu_mac_err=""
+  if itms_nlu_mac_err=$(audit_app_intents_metadata "$itms_nlu_mac" "$meta_widget" 2>&1); then
+    echo "Expected Mac inside ja nlu.lzfse negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_mac_err" != *"ITMS-90626 forbidden Siri Support term 'Mac'"* ]]; then
+    echo "Expected ITMS-90626 Mac error in nlu.lzfse, got: $itms_nlu_mac_err" >&2
+    exit 1
+  fi
+
+  local itms_nlu_siri="$TMP_ROOT/meta_app_nlu_siri"
+  cp -R "$itms_nlu_app" "$itms_nlu_siri"
+  python3 - "$itms_nlu_siri/en-GB.lproj/nlu.appintents/nlu.lzfse" <<'PY'
+import struct, subprocess, sys
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "en-GB", "Open Siri with Vetro"]
+payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
+subprocess.run(
+    ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
+    input=payload,
+    check=True,
+)
+PY
+  local itms_nlu_siri_err=""
+  if itms_nlu_siri_err=$(audit_app_intents_metadata "$itms_nlu_siri" "$meta_widget" 2>&1); then
+    echo "Expected Open Siri with Vetro inside nlu.lzfse negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_siri_err" != *"ITMS-90626 forbidden Siri Support term 'Siri'"* ]]; then
+    echo "Expected ITMS-90626 Siri error in nlu.lzfse, got: $itms_nlu_siri_err" >&2
+    exit 1
+  fi
+
+  local itms_nlu_facetime="$TMP_ROOT/meta_app_nlu_facetime"
+  cp -R "$itms_nlu_app" "$itms_nlu_facetime"
+  python3 - "$itms_nlu_facetime/ja.lproj/nlu.appintents/nlu.lzfse" <<'PY'
+import struct, subprocess, sys
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "ja", "Open FaceTime with Vetro"]
+payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
+subprocess.run(
+    ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
+    input=payload,
+    check=True,
+)
+PY
+  local itms_nlu_facetime_err=""
+  if itms_nlu_facetime_err=$(audit_app_intents_metadata "$itms_nlu_facetime" "$meta_widget" 2>&1); then
+    echo "Expected Open FaceTime with Vetro inside nlu.lzfse negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_facetime_err" != *"ITMS-90626 forbidden Siri Support term 'FaceTime'"* ]]; then
+    echo "Expected ITMS-90626 FaceTime error in nlu.lzfse, got: $itms_nlu_facetime_err" >&2
+    exit 1
+  fi
+
+  local itms_nlu_nbsp="$TMP_ROOT/meta_app_nlu_nbsp"
+  cp -R "$itms_nlu_app" "$itms_nlu_nbsp"
+  python3 - "$itms_nlu_nbsp/en-GB.lproj/nlu.appintents/nlu.lzfse" <<'PY'
+import struct, subprocess, sys
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "en-GB", "Open Mac\u00a0via Vetro"]
+payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
+subprocess.run(
+    ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
+    input=payload,
+    check=True,
+)
+PY
+  local itms_nlu_nbsp_err=""
+  if itms_nlu_nbsp_err=$(audit_app_intents_metadata "$itms_nlu_nbsp" "$meta_widget" 2>&1); then
+    echo "Expected U+00A0 Mac phrase inside nlu.lzfse negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_nlu_nbsp_err" != *"ITMS-90626 forbidden Siri Support term 'Mac'"* ]]; then
+    echo "Expected ITMS-90626 Mac error for U+00A0 phrase in nlu.lzfse, got: $itms_nlu_nbsp_err" >&2
+    exit 1
+  fi
+
+  local itms_empty_ssu_app="$TMP_ROOT/meta_app_empty_ssu"
+  cp -R "$meta_app" "$itms_empty_ssu_app"
+  cat > "$itms_empty_ssu_app/Metadata.appintents/root.ssu.yaml" <<'YAML'
+apiVersion: ssu/v1
+nlu:
+  shortcuts:
+    bundleIdentifier: uk.co.comonad.vetro.client
+    intents: []
+YAML
+  local itms_empty_ssu_err=""
+  if itms_empty_ssu_err=$(audit_app_intents_metadata "$itms_empty_ssu_app" "$meta_widget" 2>&1); then
+    echo "Expected empty root.ssu.yaml training data negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_empty_ssu_err" != *"ITMS-90626 missing SSU training intent ConnectToHostIntent"* ]]; then
+    echo "Expected missing SSU training intent error, got: $itms_empty_ssu_err" >&2
+    exit 1
+  fi
+
+  local itms_iphone_ident="$TMP_ROOT/meta_widget_iphone_ident"
+  cp -R "$meta_widget" "$itms_iphone_ident"
+  python3 - "$itms_iphone_ident/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["actions"]["LaunchVetroControlIntent"]["parameters"][0]["name"] = "iPhoneHost"
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_iphone_err=""
+  if itms_iphone_err=$(audit_app_intents_metadata "$meta_app" "$itms_iphone_ident" 2>&1); then
+    echo "Expected iPhoneHost identifier negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_iphone_err" != *"ITMS-90626 forbidden Siri Support identifier term 'iPhone'"* ]]; then
+    echo "Expected ITMS-90626 iPhone identifier error, got: $itms_iphone_err" >&2
+    exit 1
+  fi
+
+  local itms_ipad_ident="$TMP_ROOT/meta_widget_ipad_ident"
+  cp -R "$meta_widget" "$itms_ipad_ident"
+  python3 - "$itms_ipad_ident/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["actions"]["LaunchVetroControlIntent"]["parameters"][0]["name"] = "iPadHost"
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_ipad_err=""
+  if itms_ipad_err=$(audit_app_intents_metadata "$meta_app" "$itms_ipad_ident" 2>&1); then
+    echo "Expected iPadHost identifier negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_ipad_err" != *"ITMS-90626 forbidden Siri Support identifier term 'iPad'"* ]]; then
+    echo "Expected ITMS-90626 iPad identifier error, got: $itms_ipad_err" >&2
     exit 1
   fi
 }

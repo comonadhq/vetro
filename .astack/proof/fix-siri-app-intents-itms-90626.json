@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "change": "fix-siri-app-intents-itms-90626",
+  "base": "f4cbf7fabc974257f5e5a57b118c0332cf74c00b",
+  "scope": [
+    {
+      "path": "apps/ClientApple/Intents/VetroAppIntents.swift",
+      "obligation": "OSSURF-9"
+    },
+    {
+      "path": "apps/ClientApple/WidgetShared/VetroControlIntents.swift",
+      "obligation": "OSSURF-11"
+    },
+    {
+      "path": "apps/ClientApple/Widgets/VetroHostWidget.swift",
+      "obligation": "OSSURF-11"
+    },
+    {
+      "path": "apps/ClientApple/Widgets/VetroControlCenterWidget.swift",
+      "obligation": "OSSURF-11"
+    },
+    {
+      "path": "apps/ClientApple/AppShortcuts.xcstrings",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "apps/ClientApple/Localizable.xcstrings",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "apps/ClientApple/Widgets/Localizable.xcstrings",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "apps/ClientAppleTests/VetroAppIntentsTests.swift",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "scripts/verify-client-release-archive.sh",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "scripts/check-client-localizations.sh",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "docs/reference/b08-s1-os-surfaces-contract.md",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "formal/AppIntentsMetadataCompliance.tla",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "formal/AppIntentsMetadataCompliance.cfg",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "OSSURF-13"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Intents/VetroAppIntents.swift",
+      "symbol": "ConnectToHostIntent"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session",
+      "Device Group"
+    ],
+    "invariants": [
+      {
+        "name": "No App Store Connect upload is accepted while any App Intent metadata field, AppShortcuts placeholder, SSU training entry, or 9-locale intent translation across VetroClient or VetroWidgets contains a forbidden Apple trademark term or missing key.",
+        "modelRef": "NoForbiddenTermAccepted"
+      },
+      {
+        "name": "The release audit rejects every defective App Intents metadata, shortcut phrase, SSU training, or localization state across both targets and all locales.",
+        "modelRef": "AuditRejectsEveryViolation"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "OSSURF-9",
+        "OSSURF-11",
+        "OSSURF-13"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Emits ITMS-90626-compliant App Intents, App Entities, Widget and Control configuration intents, AppShortcuts phrases, and 9-language intent localizations across VetroClient.app and PlugIns/VetroWidgets.appex with zero Apple hardware or OS trademark terms and complete per-locale coverage."
+    },
+    "objects": [
+      {
+        "name": "AppIntentsMetadata",
+        "link": {
+          "path": "apps/ClientApple/Intents/VetroAppIntents.swift",
+          "symbol": "VetroAppShortcuts"
+        }
+      },
+      {
+        "name": "ControlIntentMetadata",
+        "link": {
+          "path": "apps/ClientApple/WidgetShared/VetroControlIntents.swift",
+          "symbol": "LaunchVetroControlIntent"
+        }
+      },
+      {
+        "name": "ArchiveAuditResult",
+        "link": {
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "audit_app_intents_metadata"
+        }
+      },
+      {
+        "name": "SiriComplianceResult",
+        "link": {
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "audit_siri_compliance"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "auditReleaseArchiveMetadata",
+        "from": "AppIntentsMetadata",
+        "to": "ArchiveAuditResult",
+        "link": {
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "audit_app_intents_metadata"
+        },
+        "effects": [
+          "fs-read",
+          "spawn"
+        ]
+      },
+      {
+        "name": "auditSiriMetadataCompliance",
+        "from": "ControlIntentMetadata",
+        "to": "SiriComplianceResult",
+        "link": {
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "audit_siri_compliance"
+        },
+        "effects": [
+          "fs-read",
+          "spawn"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Auditing compiled VetroClient and VetroWidgets App Intents metadata, autoShortcuts templates, SSU training data, and nine-locale strings produces an admitted release archive only when zero Apple trademark tokens, zero placeholder mismatches, and zero missing keys remain.",
+    "laws": [],
+    "typedWitness": "scripts/verify-client-release-archive.sh"
+  },
+  "abstraction": {
+    "hides": "Xcode AppIntents metadata extraction, SSU training generation, and per-locale compiled strings validation across VetroClient.app and PlugIns/VetroWidgets.appex.",
+    "callersKnow": [
+      "ConnectToHostIntent, LaunchVetroControlIntent, VetroHostWidgetConfiguration, and VetroControlCenterConfiguration use the host parameter and Host domain terminology with zero Apple trademark words in titles, descriptions, entity names, or AppShortcuts templates.",
+      "verify-client-release-archive.sh and check-client-localizations.sh reject any ITMS-90626 forbidden term, placeholder mismatch, or missing intent localization across both targets and all nine languages."
+    ],
+    "deletionTest": "Removing the Host parameter rename or the ITMS-90626 audit in verify-client-release-archive.sh lets AppShortcuts ${mac} placeholders or Mac intent descriptions reach App Store Connect and fail binary delivery with ITMS-90626.",
+    "alternatives": [
+      {
+        "name": "Edit only the 20 strings listed in the Build 70 App Store Connect email",
+        "rejectedBecause": "App Store Connect caps ITMS error emails and also extracts titles, shortTitles, WidgetHostEntity names, root.ssu.yaml synonyms, and VetroWidgets configuration intents; auditing all extracted App Intents surfaces across both bundles prevents a second rejection."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Intents/VetroAppIntents.swift",
+          "symbol": "ConnectToHostIntent"
+        },
+        "modelAction": "ExtractCleanMetadata"
+      },
+      {
+        "concrete": {
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "audit_app_intents_metadata"
+        },
+        "modelAction": "RunReleaseAudit"
+      }
+    ],
+    "omitted": [
+      "Real Xcode extract.actionsdata, root.ssu.yaml, and compiled 9-language .lproj strings parsing are verified by VetroAppIntentsTests, scripts/verify-client-release-archive.sh, and scripts/check-client-localizations.sh."
+    ]
+  },
+  "model": {
+    "module": "formal/AppIntentsMetadataCompliance.tla",
+    "config": "formal/AppIntentsMetadataCompliance.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two bundles (client, widgets), four metadata surfaces (intentMeta, appShortcuts, intentLocalizations, ssuTraining), three representative locales (enGB, ja, zhHans), and three defect classes (forbiddenMac, forbiddenPlaceholder, missingKey)."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoForbiddenTermAccepted",
+      "AuditRejectsEveryViolation"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/AppIntentsMetadataCompliance.tla",
+      "action": "RunReleaseAudit",
+      "original": "    /\\ auditResult' = IF AllApplicableClean THEN \"passed\" ELSE \"rejected\"",
+      "replacement": "    /\\ auditResult' = IF \\A t \\in Targets, s \\in Surfaces, l \\in Locales : (SurfaceApplies(t, s) /\\ s /= \"appShortcuts\") => metadataTerm[<<t, s, l>>] = \"cleanHost\" THEN \"passed\" ELSE \"rejected\"",
+      "defect": "Skip checking AppShortcuts phrases for ${mac} placeholders during the release audit.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AuditRejectsEveryViolation"
+      }
+    },
+    {
+      "file": "formal/AppIntentsMetadataCompliance.tla",
+      "action": "RunReleaseAudit",
+      "original": "    /\\ auditResult' = IF AllApplicableClean THEN \"passed\" ELSE \"rejected\"",
+      "replacement": "    /\\ auditResult' = IF \\A t \\in Targets, s \\in Surfaces, l \\in Locales : (SurfaceApplies(t, s) /\\ l /= \"ja\") => metadataTerm[<<t, s, l>>] = \"cleanHost\" THEN \"passed\" ELSE \"rejected\"",
+      "defect": "Skip CJK locale ja when auditing localized App Intent strings for adjacent Mac tokens.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AuditRejectsEveryViolation"
+      }
+    },
+    {
+      "file": "formal/AppIntentsMetadataCompliance.tla",
+      "action": "RunReleaseAudit",
+      "original": "    /\\ auditResult' = IF AllApplicableClean THEN \"passed\" ELSE \"rejected\"",
+      "replacement": "    /\\ auditResult' = IF \\A t \\in Targets, s \\in Surfaces, l \\in Locales : (SurfaceApplies(t, s) /\\ t /= \"widgets\") => metadataTerm[<<t, s, l>>] = \"cleanHost\" THEN \"passed\" ELSE \"rejected\"",
+      "defect": "Audit only VetroClient and skip VetroWidgets App Intents metadata.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AuditRejectsEveryViolation"
+      }
+    },
+    {
+      "file": "formal/AppIntentsMetadataCompliance.tla",
+      "action": "SubmitToAppStore",
+      "original": "    /\\ uploadResult' = IF auditResult = \"passed\" THEN \"accepted\" ELSE \"blocked\"",
+      "replacement": "    /\\ uploadResult' = \"accepted\"",
+      "defect": "Allow an App Store upload to proceed after the release audit rejected a metadata violation.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoForbiddenTermAccepted"
+      }
+    }
+  ],
+  "limits": [
+    "The finite TLA+ model abstracts Apple's server-side ITMS-90626 rules to three defect classes across three representative locales and two bundles; concrete regex boundary behavior, placeholder matching, and all nine real .lproj catalogs are verified by VetroAppIntentsTests, scripts/verify-client-release-archive.sh, and scripts/check-client-localizations.sh."
+  ]
+}

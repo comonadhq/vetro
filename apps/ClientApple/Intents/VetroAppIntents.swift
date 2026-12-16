@@ -51,23 +51,23 @@ struct WidgetGroupEntityQuery: EntityStringQuery, Sendable {
     }
 }
 
-struct ConnectToMacIntent: AppIntent {
-    static let title: LocalizedStringResource = "Connect to Mac"
-    static let description = IntentDescription("Open Vetro and connect to a paired Mac.")
+struct ConnectToHostIntent: AppIntent {
+    static let title: LocalizedStringResource = "Connect to Host"
+    static let description = IntentDescription("Open Vetro and connect to a paired Host.")
     static let supportedModes: IntentModes = .foreground
 
-    @Parameter(title: "Mac")
-    var mac: WidgetHostEntity
+    @Parameter(title: "Host")
+    var host: WidgetHostEntity
 
     init() {}
 
-    init(mac: WidgetHostEntity) {
-        self.mac = mac
+    init(host: WidgetHostEntity) {
+        self.host = host
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await OSSurfaceLaunchDispatch.submit(target: .host(mac.id), source: .appIntent)
+        await OSSurfaceLaunchDispatch.submit(target: .host(host.id), source: .appIntent)
         return .result()
     }
 }
@@ -96,12 +96,12 @@ struct ConnectToGroupIntent: AppIntent {
 struct VetroAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
-            intent: ConnectToMacIntent(),
+            intent: ConnectToHostIntent(),
             phrases: [
-                "Connect to \(\.$mac) in \(.applicationName)",
-                "Open \(\.$mac) with \(.applicationName)"
+                "Connect to \(\.$host) in \(.applicationName)",
+                "Open \(\.$host) with \(.applicationName)"
             ],
-            shortTitle: "Connect to Mac",
+            shortTitle: "Connect to Host",
             systemImageName: "desktopcomputer"
         )
         AppShortcut(

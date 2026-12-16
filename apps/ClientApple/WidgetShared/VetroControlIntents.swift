@@ -79,7 +79,7 @@ enum OSSurfaceLaunchDispatch {
 }
 
 struct WidgetHostEntity: AppEntity, Equatable, Hashable, Sendable {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Mac")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Host")
     static let defaultQuery = WidgetHostEntityQuery()
 
     let id: UUID
@@ -129,24 +129,24 @@ struct WidgetHostEntityQuery: EntityStringQuery, Sendable {
 }
 
 struct LaunchVetroControlIntent: AppIntent {
-    static let title: LocalizedStringResource = "Connect to Mac"
-    static let description = IntentDescription("Open Vetro and connect to a paired Mac from Control Center.")
+    static let title: LocalizedStringResource = "Connect to Host"
+    static let description = IntentDescription("Launch Vetro and connect to a paired Host.")
     static let supportedModes: IntentModes = .foreground
     static let isDiscoverable = false
 
-    @Parameter(title: "Mac")
-    var mac: WidgetHostEntity?
+    @Parameter(title: "Host")
+    var host: WidgetHostEntity?
 
     init() {}
 
-    init(mac: WidgetHostEntity?) {
-        self.mac = mac
+    init(host: WidgetHostEntity?) {
+        self.host = host
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        if let mac {
-            await OSSurfaceLaunchDispatch.submit(target: .host(mac.id), source: .controlCenter)
+        if let host {
+            await OSSurfaceLaunchDispatch.submit(target: .host(host.id), source: .controlCenter)
         }
         return .result()
     }

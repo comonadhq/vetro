@@ -60,61 +60,61 @@
         }
       }
     },
-    "Connect to ${mac} in ${applicationName}": {
+    "Connect to ${host} in ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mit ${mac} in ${applicationName} verbinden"
+            "value": "Mit ${host} in ${applicationName} verbinden"
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect to ${mac} in ${applicationName}"
+            "value": "Connect to ${host} in ${applicationName}"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conectar con ${mac} en ${applicationName}"
+            "value": "Conectar con ${host} en ${applicationName}"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se connecter à ${mac} dans ${applicationName}"
+            "value": "Se connecter à ${host} dans ${applicationName}"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connetti a ${mac} in ${applicationName}"
+            "value": "Connetti a ${host} in ${applicationName}"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "${applicationName}で${mac}に接続"
+            "value": "${applicationName}で${host}に接続"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "${applicationName}에서 ${mac}에 연결"
+            "value": "${applicationName}에서 ${host}에 연결"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conectar a ${mac} no ${applicationName}"
+            "value": "Conectar a ${host} no ${applicationName}"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在${applicationName}中连接到${mac}"
+            "value": "在${applicationName}中连接到${host}"
           }
         }
       }
@@ -178,61 +178,61 @@
         }
       }
     },
-    "Open ${mac} with ${applicationName}": {
+    "Open ${host} with ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "${mac} mit ${applicationName} öffnen"
+            "value": "${host} mit ${applicationName} öffnen"
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open ${mac} with ${applicationName}"
+            "value": "Open ${host} with ${applicationName}"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir ${mac} con ${applicationName}"
+            "value": "Abrir ${host} con ${applicationName}"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrir ${mac} avec ${applicationName}"
+            "value": "Ouvrir ${host} avec ${applicationName}"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri ${mac} con ${applicationName}"
+            "value": "Apri ${host} con ${applicationName}"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "${applicationName}で${mac}を開く"
+            "value": "${applicationName}で${host}を開く"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "${applicationName}으로 ${mac} 열기"
+            "value": "${applicationName}으로 ${host} 열기"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir ${mac} com ${applicationName}"
+            "value": "Abrir ${host} com ${applicationName}"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用${applicationName}打开${mac}"
+            "value": "使用${applicationName}打开${host}"
           }
         }
       }

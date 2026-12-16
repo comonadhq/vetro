@@ -3,11 +3,11 @@ import SwiftUI
 import WidgetKit
 
 struct VetroHostWidgetConfiguration: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Paired Mac"
-    static let description = IntentDescription("Choose a paired Mac to open from this widget.")
+    static let title: LocalizedStringResource = "Paired Host"
+    static let description = IntentDescription("Choose a paired Host to open from this widget.")
 
-    @Parameter(title: "Mac")
-    var mac: WidgetHostEntity?
+    @Parameter(title: "Host")
+    var host: WidgetHostEntity?
 }
 
 struct VetroHostTimelineEntry: TimelineEntry {
@@ -23,7 +23,7 @@ struct VetroHostTimelineProvider: AppIntentTimelineProvider {
             date: Date(),
             primaryHost: WidgetHostSnapshot(
                 id: UUID(),
-                displayName: "Mac",
+                displayName: "Host",
                 groupID: nil,
                 groupName: nil,
                 powerState: .unknown,
@@ -49,7 +49,7 @@ struct VetroHostTimelineProvider: AppIntentTimelineProvider {
 
     private func buildEntry(for configuration: VetroHostWidgetConfiguration) -> VetroHostTimelineEntry {
         let payload = WidgetSnapshotStore().loadRecovering()
-        let selectedID = configuration.mac?.id
+        let selectedID = configuration.host?.id
         let selected = payload.resolveConfiguredHost(selectedID: selectedID)
         return VetroHostTimelineEntry(
             date: Date(),
@@ -71,8 +71,8 @@ struct VetroHostWidget: Widget {
         ) { entry in
             VetroHostWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("Paired Mac")
-        .description("Launch a Vetro Session to a paired Mac.")
+        .configurationDisplayName("Paired Host")
+        .description("Launch a Vetro Session to a paired Host.")
         .supportedFamilies([
             .systemSmall,
             .systemMedium,
