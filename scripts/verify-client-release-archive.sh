@@ -496,9 +496,14 @@ def find_forbidden_ident(ident: str):
     direct = find_forbidden_text(ident)
     if direct:
         return direct
-    for token in camel_token_re.findall(ident):
-        if token.lower() in forbidden_words:
-            return token
+    for segment in re.findall(r"[A-Za-z0-9]+", ident):
+        tokens = camel_token_re.findall(segment)
+        for i in range(len(tokens)):
+            for span in (1, 2, 3):
+                if i + span <= len(tokens):
+                    joined = "".join(tokens[i : i + span])
+                    if joined.lower() in forbidden_words:
+                        return joined
     return None
 
 
@@ -1965,6 +1970,46 @@ YAML
   fi
   if [[ "$itms_empty_ssu_err" != *"ITMS-90626 missing SSU training intent ConnectToHostIntent"* ]]; then
     echo "Expected missing SSU training intent error, got: $itms_empty_ssu_err" >&2
+    exit 1
+  fi
+
+  local itms_iphone_ident="$TMP_ROOT/meta_widget_iphone_ident"
+  cp -R "$meta_widget" "$itms_iphone_ident"
+  python3 - "$itms_iphone_ident/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["actions"]["LaunchVetroControlIntent"]["parameters"][0]["name"] = "iPhoneHost"
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_iphone_err=""
+  if itms_iphone_err=$(audit_app_intents_metadata "$meta_app" "$itms_iphone_ident" 2>&1); then
+    echo "Expected iPhoneHost identifier negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_iphone_err" != *"ITMS-90626 forbidden Siri Support identifier term 'iPhone'"* ]]; then
+    echo "Expected ITMS-90626 iPhone identifier error, got: $itms_iphone_err" >&2
+    exit 1
+  fi
+
+  local itms_ipad_ident="$TMP_ROOT/meta_widget_ipad_ident"
+  cp -R "$meta_widget" "$itms_ipad_ident"
+  python3 - "$itms_ipad_ident/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["actions"]["LaunchVetroControlIntent"]["parameters"][0]["name"] = "iPadHost"
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local itms_ipad_err=""
+  if itms_ipad_err=$(audit_app_intents_metadata "$meta_app" "$itms_ipad_ident" 2>&1); then
+    echo "Expected iPadHost identifier negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$itms_ipad_err" != *"ITMS-90626 forbidden Siri Support identifier term 'iPad'"* ]]; then
+    echo "Expected ITMS-90626 iPad identifier error, got: $itms_ipad_err" >&2
     exit 1
   fi
 }
