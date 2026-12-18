@@ -38,7 +38,10 @@ extension WorkspaceStore {
             return await self.handleOSSurfacePowerRequest(request)
         }
         if let bufferedPower {
-            pendingControlCenterPowerRequest = bufferedPower
+            pendingControlCenterPowerRequest = PendingControlCenterPowerRequest(
+                request: bufferedPower,
+                lockGeneration: faceIDLockController.lockGeneration
+            )
             drainPendingControlCenterPowerRequestIfReady()
         }
     }
@@ -250,7 +253,11 @@ extension WorkspaceStore {
             startDrainingSurfaceLaunchQueueIfNeeded()
         }
         if faceIDLockController.isLocked {
-            cancelAllPendingPowerActionsForLock()
+            cancelActivePowerActionTasks()
+            if didEnterBackground
+                || pendingControlCenterPowerRequest?.lockGeneration != faceIDLockController.lockGeneration {
+                clearPendingControlCenterPowerRequest()
+            }
         } else if didEnterBackground {
             clearPendingControlCenterPowerRequest()
         } else {

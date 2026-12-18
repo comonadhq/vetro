@@ -185,7 +185,7 @@ final class WorkspaceStore {
     @ObservationIgnored var surfaceLaunchDrainTask: Task<Void, Never>?
     @ObservationIgnored var surfaceLaunchDrainID: UInt64 = 0
     @ObservationIgnored var inFlightSurfaceLaunchToken: PendingSurfaceConnect?
-    @ObservationIgnored var pendingControlCenterPowerRequest: OSSurfacePowerRequest?
+    @ObservationIgnored var pendingControlCenterPowerRequest: PendingControlCenterPowerRequest?
     @ObservationIgnored var controlCenterPowerTask: Task<Void, Never>?
     @ObservationIgnored var activePowerActionTasks: [UUID: Task<OSSurfacePowerExecutionResult, Never>] = [:]
     @ObservationIgnored var isProtectedDataAvailable: (@MainActor @Sendable () -> Bool)?

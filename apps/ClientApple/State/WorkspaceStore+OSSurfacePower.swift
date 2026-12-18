@@ -6,11 +6,23 @@ import Synchronization
 import TransportCore
 import UIKit
 
+struct PendingControlCenterPowerRequest: Equatable, Sendable {
+    let request: OSSurfacePowerRequest
+    let lockGeneration: UInt64
+
+    var hostID: UUID {
+        request.hostID
+    }
+}
+
 extension WorkspaceStore {
     func handleOSSurfacePowerRequest(_ request: OSSurfacePowerRequest) async -> OSSurfacePowerExecutionResult {
         if request.source == .controlCenter {
             if faceIDLockController.isLocked || !isSceneActive {
-                pendingControlCenterPowerRequest = request
+                pendingControlCenterPowerRequest = PendingControlCenterPowerRequest(
+                    request: request,
+                    lockGeneration: faceIDLockController.lockGeneration
+                )
                 return .deferred
             }
             pendingControlCenterPowerRequest = nil
@@ -21,12 +33,15 @@ extension WorkspaceStore {
     func drainPendingControlCenterPowerRequestIfReady() {
         guard !faceIDLockController.isLocked,
               isSceneActive,
-              let request = pendingControlCenterPowerRequest,
+              let pending = pendingControlCenterPowerRequest,
               controlCenterPowerTask == nil
         else {
             return
         }
         pendingControlCenterPowerRequest = nil
+        guard pending.lockGeneration == faceIDLockController.lockGeneration else {
+            return
+        }
         controlCenterPowerTask = Task { @MainActor [weak self] in
             defer {
                 self?.controlCenterPowerTask = nil
@@ -35,7 +50,7 @@ extension WorkspaceStore {
             guard let self else {
                 return
             }
-            _ = await self.executeOSSurfacePowerRequest(request)
+            _ = await self.executeOSSurfacePowerRequest(pending.request)
         }
     }
 
@@ -45,13 +60,19 @@ extension WorkspaceStore {
         controlCenterPowerTask = nil
     }
 
-    func cancelAllPendingPowerActionsForLock() {
-        clearPendingControlCenterPowerRequest()
+    func cancelActivePowerActionTasks() {
+        controlCenterPowerTask?.cancel()
+        controlCenterPowerTask = nil
         let running = activePowerActionTasks
         activePowerActionTasks.removeAll()
         for task in running.values {
             task.cancel()
         }
+    }
+
+    func cancelAllPendingPowerActionsForLock() {
+        clearPendingControlCenterPowerRequest()
+        cancelActivePowerActionTasks()
     }
 
     func handleProtectedDataWillBecomeUnavailable() {
