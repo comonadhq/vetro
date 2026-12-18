@@ -177,6 +177,78 @@ struct HostShortPowerActionTests {
         try await waitUntilMain { controller.activeSessionID == nil }
         #expect(controller.sessionHold.activeAssertionCount == 0)
     }
+
+    @Test("Session cleanup during short Sleep authorization does not allow a second Sleep")
+    func sessionCleanupDuringShortSleepAuthPreventsConcurrentSleep() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let powerPort = StubHostPowerControlPort(canSleep: true, sleepSucceeds: true)
+        let controller = try makeController(
+            hostKey: hostKey,
+            pairedKeys: [clientKey.publicKey],
+            powerPort: powerPort,
+            accessibilityTrusted: true
+        )
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        let (enteredSecondAuth, enteredSecondAuthCont) = AsyncStream<Void>.makeStream()
+        let (resumeSecondAuth, resumeSecondAuthCont) = AsyncStream<Void>.makeStream()
+        let authCallCounter = CounterBox()
+        let firstID = UUID()
+        let firstRequest = ShortPowerActionRequest(
+            requestID: firstID,
+            action: .sleep,
+            peerPublicKey: clientKey.publicKey,
+            transportKind: .localNetwork,
+            isStillAuthorized: {
+                let count = authCallCounter.increment()
+                if count == 2 {
+                    enteredSecondAuthCont.yield()
+                    for await _ in resumeSecondAuth {
+                        break
+                    }
+                }
+                return true
+            }
+        )
+
+        let firstTask = Task { @MainActor in
+            await controller.handleShortPowerAction(firstRequest)
+        }
+        for await _ in enteredSecondAuth {
+            break
+        }
+        controller.releaseAllSessionHolds()
+
+        let secondID = UUID()
+        let secondRequest = ShortPowerActionRequest(
+            requestID: secondID,
+            action: .sleep,
+            peerPublicKey: clientKey.publicKey,
+            transportKind: .localNetwork,
+            isStillAuthorized: { true }
+        )
+        let secondResult = await controller.handleShortPowerAction(secondRequest)
+        resumeSecondAuthCont.yield()
+        let firstResult = await firstTask.value
+
+        #expect(secondResult == PowerActionResult(requestID: secondID, action: .sleep, status: .refusedNotReady))
+        #expect(firstResult == PowerActionResult(requestID: firstID, action: .sleep, status: .done))
+        #expect(powerPort.sleepCallCount() == 1)
+    }
+}
+
+private final class CounterBox: Sendable {
+    private let lock = NSLock()
+    private nonisolated(unsafe) var value = 0
+
+    func increment() -> Int {
+        lock.withLock {
+            value += 1
+            return value
+        }
+    }
 }
 
 private extension HostShortPowerActionTests {

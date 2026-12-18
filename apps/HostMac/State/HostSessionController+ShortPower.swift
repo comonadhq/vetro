@@ -68,8 +68,13 @@ extension HostSessionController {
         guard power.powerControlPort.canSleepSystem() else {
             return PowerActionResult(requestID: request.requestID, action: .sleep, status: .failed)
         }
-        power.isShortPowerSleepInFlight = true
-        defer { power.isShortPowerSleepInFlight = false }
+        let sleepOwnerID = UUID()
+        power.shortPowerSleepOwnerID = sleepOwnerID
+        defer {
+            if power.shortPowerSleepOwnerID == sleepOwnerID {
+                power.shortPowerSleepOwnerID = nil
+            }
+        }
 
         let priorSessionID = activeSessionID
         let priorHolds = (

@@ -9,11 +9,11 @@ struct HostPowerState {
     let resourceSampler: any HostResourceSampling
     let sleepGate = HostSleepGate()
     var sleepInFlightSessionID: UUID?
-    var isShortPowerSleepInFlight = false
+    var shortPowerSleepOwnerID: UUID?
     var resourceWatchSessionID: UUID?
 
     var isAnySleepInFlight: Bool {
-        sleepInFlightSessionID != nil || isShortPowerSleepInFlight
+        sleepInFlightSessionID != nil || shortPowerSleepOwnerID != nil
     }
 
     var resourceWatchEpoch: UInt64 = 0
@@ -62,7 +62,6 @@ extension HostSessionController {
         stopResourceWatch(for: nil)
         sessionHold.releaseAllSessions()
         power.sleepInFlightSessionID = nil
-        power.isShortPowerSleepInFlight = false
     }
 
     func handlePowerAndResourceControlMessage(
