@@ -32,6 +32,12 @@ extension HostSessionController {
         await arbiter.setRejectedPreNegotiationCareHandler { [weak self] rejection in
             await self?.recordPreNegotiationCareRefusal(rejection)
         }
+        await arbiter.setPowerActionHandler { [weak self] request in
+            guard let self else {
+                return PowerActionResult(requestID: request.requestID, action: request.action, status: .refusedNotReady)
+            }
+            return await self.handleShortPowerAction(request)
+        }
     }
 
     func awaitManualSASConfirmation(_ request: ManualSASRequest) async -> Bool {

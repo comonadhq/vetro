@@ -9,7 +9,13 @@ struct HostPowerState {
     let resourceSampler: any HostResourceSampling
     let sleepGate = HostSleepGate()
     var sleepInFlightSessionID: UUID?
+    var isShortPowerSleepInFlight = false
     var resourceWatchSessionID: UUID?
+
+    var isAnySleepInFlight: Bool {
+        sleepInFlightSessionID != nil || isShortPowerSleepInFlight
+    }
+
     var resourceWatchEpoch: UInt64 = 0
     var resourceWatchTask: Task<Void, Never>?
 
@@ -25,7 +31,7 @@ struct HostPowerState {
     }
 }
 
-private func sleepPowerClock<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {
+func sleepPowerClock<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {
     try await clock.sleep(for: duration)
 }
 
@@ -56,6 +62,7 @@ extension HostSessionController {
         stopResourceWatch(for: nil)
         sessionHold.releaseAllSessions()
         power.sleepInFlightSessionID = nil
+        power.isShortPowerSleepInFlight = false
     }
 
     func handlePowerAndResourceControlMessage(
@@ -104,7 +111,7 @@ extension HostSessionController {
     }
 
     func handleSleepMac(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard power.sleepInFlightSessionID != sessionID,
+        guard !power.isAnySleepInFlight,
               let allowed = await verifyPowerActionAllowed(
                   action: .sleep,
                   requestID: requestID,
@@ -181,7 +188,7 @@ extension HostSessionController {
     }
 
     private func canExecuteSleepSynchronously(for sessionID: UUID) -> Bool {
-        power.sleepInFlightSessionID != sessionID
+        !power.isAnySleepInFlight
             && isHosting
             && activeSessionID == sessionID
             && activeSessionWelcomeSent
