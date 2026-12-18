@@ -276,6 +276,46 @@ struct VetroPowerIntentsTests {
         #expect(refused == .failed(.hostViewOnly))
         #expect(try snapshotStore.load().host(withID: hostID)?.powerState == .awake)
     }
+
+    @Test("Control Center power widget requires explicit Host selection")
+    func controlCenterPowerWidgetRequiresExplicitHostSelection() throws {
+        let alpha = WidgetHostSnapshot(
+            id: UUID(),
+            displayName: "Alpha Mac",
+            groupID: nil,
+            groupName: nil,
+            powerState: .awake,
+            lastConnectedAtUnixSeconds: 100,
+            updatedAtUnixSeconds: 100
+        )
+        let studio = WidgetHostSnapshot(
+            id: UUID(),
+            displayName: "Studio Mac",
+            groupID: nil,
+            groupName: nil,
+            powerState: .awake,
+            lastConnectedAtUnixSeconds: 100,
+            updatedAtUnixSeconds: 100
+        )
+        let payload = WidgetSnapshotPayload(hosts: [alpha, studio], groups: [], updatedAtUnixSeconds: 100)
+        #expect(payload.resolveExplicitHost(selectedID: nil) == nil)
+        #expect(payload.resolveExplicitHost(selectedID: studio.id) == studio)
+        #expect(payload.resolveExplicitHost(selectedID: UUID()) == nil)
+
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let controlSource = try String(
+            contentsOf: repoRoot.appendingPathComponent("apps/ClientApple/Widgets/VetroControlCenterWidget.swift"),
+            encoding: .utf8
+        )
+        let powerRange = try #require(controlSource.range(of: "struct VetroControlCenterPowerValueProvider"))
+        let powerSection = String(controlSource[powerRange.lowerBound...])
+        #expect(powerSection.contains("resolveExplicitHost(selectedID: configuration.host?.id)"))
+        #expect(!powerSection.contains("resolveConfiguredHost"))
+        #expect(powerSection.contains(".disabled(value.host == nil)"))
+    }
 }
 
 private struct PowerIntentFixture {

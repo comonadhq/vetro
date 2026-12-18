@@ -202,6 +202,13 @@ struct WidgetSnapshotPayload: Codable, Equatable, Sendable {
         return hosts.first
     }
 
+    func resolveExplicitHost(selectedID: UUID?) -> WidgetHostSnapshot? {
+        guard let selectedID else {
+            return nil
+        }
+        return host(withID: selectedID)
+    }
+
     func resolveMediumWidgetHosts(selectedID: UUID?, limit: Int = 4) -> [WidgetHostSnapshot] {
         guard limit > 0 else {
             return []

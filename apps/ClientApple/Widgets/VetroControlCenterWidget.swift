@@ -76,7 +76,7 @@ struct VetroControlCenterPowerValueProvider: AppIntentControlValueProvider {
 
     private func resolveValue(configuration: VetroControlCenterPowerConfiguration) -> VetroControlCenterPowerValue {
         let payload = WidgetSnapshotStore().loadRecovering()
-        let host = payload.resolveConfiguredHost(selectedID: configuration.host?.id)
+        let host = payload.resolveExplicitHost(selectedID: configuration.host?.id)
         return VetroControlCenterPowerValue(host: host, action: configuration.action)
     }
 }
