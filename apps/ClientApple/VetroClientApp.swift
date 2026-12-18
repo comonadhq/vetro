@@ -4,6 +4,7 @@ import NetworkAdapters
 import SwiftUI
 import TailnetLive
 import TransportCore
+import UIKit
 
 #if DEBUG
     private struct UITestBiometricAuthPort: BiometricAuthPort {
@@ -219,6 +220,13 @@ struct VetroClientApp: App {
                     .onChange(of: scenePhase, initial: !showPrivacySnapshotSentinel) { _, nextPhase in
                         _ = store.applyScenePhaseChangeSynchronously(nextPhase)
                     }
+                    .onReceive(
+                        NotificationCenter.default.publisher(
+                            for: UIApplication.protectedDataWillBecomeUnavailableNotification
+                        )
+                    ) { _ in
+                        store.handleProtectedDataWillBecomeUnavailable()
+                    }
                 }
             #else
                 WorkspaceRootView(store: store)
@@ -228,6 +236,13 @@ struct VetroClientApp: App {
                     }
                     .onChange(of: scenePhase, initial: true) { _, nextPhase in
                         _ = store.applyScenePhaseChangeSynchronously(nextPhase)
+                    }
+                    .onReceive(
+                        NotificationCenter.default.publisher(
+                            for: UIApplication.protectedDataWillBecomeUnavailableNotification
+                        )
+                    ) { _ in
+                        store.handleProtectedDataWillBecomeUnavailable()
                     }
             #endif
         }

@@ -46,7 +46,7 @@ extension WorkspaceStore {
     func unregisterForOSSurfaceLaunches() {
         _ = OSSurfaceLaunchDispatch.registerHandler(nil)
         _ = OSSurfacePowerDispatch.registerHandler(nil)
-        clearPendingControlCenterPowerRequest()
+        cancelAllPendingPowerActionsForLock()
         WidgetSnapshotStoreRegistry.setOverride(nil)
     }
 
@@ -255,7 +255,9 @@ extension WorkspaceStore {
         } else if transition.shouldDrainPending {
             startDrainingSurfaceLaunchQueueIfNeeded()
         }
-        if didEnterBackground {
+        if faceIDLockController.isLocked {
+            cancelAllPendingPowerActionsForLock()
+        } else if didEnterBackground {
             clearPendingControlCenterPowerRequest()
         } else {
             drainPendingControlCenterPowerRequestIfReady()
@@ -268,7 +270,7 @@ extension WorkspaceStore {
             return
         }
         if faceIDLockController.lastAuthOutcome == .cancelled {
-            clearPendingControlCenterPowerRequest()
+            cancelAllPendingPowerActionsForLock()
             let hadWork = surfaceLaunchCoordinator.handleBiometricAuthCancelled()
             if hadWork || inFlightSurfaceLaunchToken != nil || activeConnectToken != nil {
                 cancelSurfaceLaunchDialSynchronously(reason: "Face ID unlock was cancelled.")

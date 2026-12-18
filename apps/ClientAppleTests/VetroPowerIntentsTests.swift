@@ -90,9 +90,9 @@ struct VetroPowerIntentsTests {
             endpoints: ["lan://192.168.1.20:51000"],
             enableFaceIDLock: true
         )
-        lockedFixture.store.shortPowerQUICSenderOverride = { action, id, _, _, _, _ throws(NetworkAdapterError) in
+        lockedFixture.store.shortPowerQUICSenderOverride = { request, _, _ throws(NetworkAdapterError) in
             networkCalls.withLock { $0 += 1 }
-            return PowerActionResult(requestID: id, action: action, status: .done)
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
         }
         let lockedRes = await lockedFixture.store.handleOSSurfacePowerRequest(
             OSSurfacePowerRequest(hostID: lockedFixture.hostID, action: .lock, source: .appIntent)
@@ -122,9 +122,9 @@ struct VetroPowerIntentsTests {
             widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
             onReloadWidgetTimelines: {}
         )
-        keychainStore.shortPowerQUICSenderOverride = { action, id, _, _, _, _ throws(NetworkAdapterError) in
+        keychainStore.shortPowerQUICSenderOverride = { request, _, _ throws(NetworkAdapterError) in
             networkCalls.withLock { $0 += 1 }
-            return PowerActionResult(requestID: id, action: action, status: .done)
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
         }
         let kcOutcome = await keychainStore.handleOSSurfacePowerRequest(
             OSSurfacePowerRequest(hostID: UUID(), action: .lock, source: .appIntent)
@@ -133,9 +133,9 @@ struct VetroPowerIntentsTests {
         #expect(networkCalls.withLock { $0 } == 0)
 
         let extraHostFixture = try await makeFreeTierTwoHostFixture(clientStaticKey: clientKey)
-        extraHostFixture.store.shortPowerQUICSenderOverride = { action, id, _, _, _, _ throws(NetworkAdapterError) in
+        extraHostFixture.store.shortPowerQUICSenderOverride = { request, _, _ throws(NetworkAdapterError) in
             networkCalls.withLock { $0 += 1 }
-            return PowerActionResult(requestID: id, action: action, status: .done)
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
         }
         let viewOnlyOutcome = await extraHostFixture.store.handleOSSurfacePowerRequest(
             OSSurfacePowerRequest(hostID: extraHostFixture.extraHostID, action: .lock, source: .appIntent)
@@ -248,23 +248,26 @@ struct VetroPowerIntentsTests {
 
         let refusingClient = ShortPowerActionClient(
             hostAddressResolver: { [$0] },
-            sendQUIC: { action, id, _, _, _, _ throws(NetworkAdapterError) in
-                PowerActionResult(requestID: id, action: action, status: .refusedViewOnly)
+            sendQUIC: { request, _, _ throws(NetworkAdapterError) in
+                PowerActionResult(requestID: request.requestID, action: request.action, status: .refusedViewOnly)
             },
-            sendDualWSS: { _, _, _, _, _, _ throws(NetworkAdapterError) in throw .connectionClosed }
+            sendDualWSS: { _, _, _ throws(NetworkAdapterError) in throw .connectionClosed }
         )
         let coordinator = OSSurfacePowerCoordinator(
-            isAppLocked: { false },
+            authorizationState: {
+                PowerAuthorizationState(isAppLocked: false, lockGeneration: 0, isProtectedDataAvailable: true)
+            },
             isPairing: { false },
             loadHosts: { [record] },
             loadIdentityKey: { clientKey },
             isHostFullControl: { _, _ in true },
-            sendPowerAction: { action, hostRecord, _, hostPublicKey, _ in
+            sendPowerAction: { action, hostRecord, _, hostPublicKey, _, canSendPowerFrame in
                 await refusingClient.sendPowerAction(
                     action,
                     routes: hostRecord.parsedRoutes,
                     hostPublicKey: hostPublicKey,
-                    hostAllowance: .personal
+                    hostAllowance: .personal,
+                    canSendPowerFrame: canSendPowerFrame
                 )
             },
             snapshotStore: snapshotStore,
@@ -350,15 +353,155 @@ struct VetroPowerIntentsTests {
             endpoints: ["lan://192.168.1.25:51000"]
         )
         defer { fixture.tearDown() }
-        fixture.store.shortPowerQUICSenderOverride = { action, id, _, _, _, _ throws(NetworkAdapterError) in
-            received.withLock { $0.append(action) }
-            return PowerActionResult(requestID: id, action: action, status: .done)
+        fixture.store.shortPowerQUICSenderOverride = { request, _, _ throws(NetworkAdapterError) in
+            received.withLock { $0.append(request.action) }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
         }
         let entity = WidgetHostEntity(id: fixture.hostID, displayName: "Desk Mac")
         _ = try await RunHostPowerControlIntent(host: entity, action: .lock).perform()
         _ = try await RunHostPowerControlIntent(host: entity, action: .sleep).perform()
         #expect(received.withLock { $0 } == [.lock, .sleep])
         #expect(fixture.store.connectionState == .disconnected)
+    }
+
+    @Test("Locking the app mid-flight cancels pending power sends before frame transmission")
+    func lockingAppMidFlightCancelsPendingPowerSend() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let fixture = try await makeStoreFixture(
+            hostName: "Studio Mac",
+            hostPublicKey: hostKey.publicKey,
+            clientStaticKey: clientKey,
+            endpoints: ["lan://192.168.1.25:51000"],
+            enableFaceIDLock: false,
+            authPort: AlwaysAvailableBiometricPort()
+        )
+        defer { fixture.tearDown() }
+        #expect(fixture.store.faceIDLockController.enableLock())
+
+        let (enteredSend, enteredSendCont) = AsyncStream<Void>.makeStream()
+        let (resumeSend, resumeSendCont) = AsyncStream<Void>.makeStream()
+        let transmittedFrame = Mutex(false)
+        fixture.store.shortPowerQUICSenderOverride = { request, _, _ throws(NetworkAdapterError) in
+            enteredSendCont.yield()
+            for await _ in resumeSend {
+                break
+            }
+            guard !Task.isCancelled, await request.canSendPowerFrame() else {
+                throw .powerActionCancelledByCaller
+            }
+            transmittedFrame.withLock { $0 = true }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+
+        let sendTask = Task { @MainActor in
+            await fixture.store.handleOSSurfacePowerRequest(
+                OSSurfacePowerRequest(hostID: fixture.hostID, action: .lock, source: .appIntent)
+            )
+        }
+        for await _ in enteredSend {
+            break
+        }
+        _ = fixture.store.applyScenePhaseChangeSynchronously(.inactive)
+        #expect(fixture.store.faceIDLockController.isLocked)
+        resumeSendCont.yield()
+        let outcome = await sendTask.value
+
+        #expect(outcome == .failed(.appLocked))
+        #expect(transmittedFrame.withLock { $0 } == false)
+
+        let protectedAvailable = Mutex(true)
+        let protectedFixture = try await makeStoreFixture(
+            hostName: "Desk Mac",
+            hostPublicKey: hostKey.publicKey,
+            clientStaticKey: clientKey,
+            endpoints: ["lan://192.168.1.26:51000"],
+            enableFaceIDLock: false
+        )
+        defer { protectedFixture.tearDown() }
+        protectedFixture.store.isProtectedDataAvailable = { protectedAvailable.withLock { $0 } }
+
+        let (enteredProtected, enteredProtectedCont) = AsyncStream<Void>.makeStream()
+        let (resumeProtected, resumeProtectedCont) = AsyncStream<Void>.makeStream()
+        let protectedTransmitted = Mutex(false)
+        protectedFixture.store.shortPowerQUICSenderOverride = { request, _, _ throws(NetworkAdapterError) in
+            enteredProtectedCont.yield()
+            for await _ in resumeProtected {
+                break
+            }
+            guard !Task.isCancelled, await request.canSendPowerFrame() else {
+                throw .powerActionCancelledByCaller
+            }
+            protectedTransmitted.withLock { $0 = true }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+        let protectedTask = Task { @MainActor in
+            await protectedFixture.store.handleOSSurfacePowerRequest(
+                OSSurfacePowerRequest(hostID: protectedFixture.hostID, action: .sleep, source: .appIntent)
+            )
+        }
+        for await _ in enteredProtected {
+            break
+        }
+        protectedAvailable.withLock { $0 = false }
+        protectedFixture.store.handleProtectedDataWillBecomeUnavailable()
+        resumeProtectedCont.yield()
+        let protectedOutcome = await protectedTask.value
+
+        #expect(protectedOutcome == .failed(.keychainLocked))
+        #expect(protectedTransmitted.withLock { $0 } == false)
+
+        let generation = Mutex<UInt64>(1)
+        let generationClient = ShortPowerActionClient(
+            hostAddressResolver: { [$0] },
+            sendQUIC: { request, _, _ throws(NetworkAdapterError) in
+                generation.withLock { $0 = 2 }
+                guard await request.canSendPowerFrame() else {
+                    throw .powerActionCancelledByCaller
+                }
+                return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+            },
+            sendDualWSS: { _, _, _ throws(NetworkAdapterError) in throw .connectionClosed }
+        )
+        let record = PairedHostRecord(
+            hostName: "Gen Mac",
+            publicKeyHex: hostKey.publicKey.hexString,
+            endpoints: ["lan://192.168.1.27:51000"],
+            pairedAtUnixSeconds: 1_799_000_000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let genCoordinator = OSSurfacePowerCoordinator(
+            authorizationState: {
+                PowerAuthorizationState(
+                    isAppLocked: false,
+                    lockGeneration: generation.withLock { $0 },
+                    isProtectedDataAvailable: true
+                )
+            },
+            isPairing: { false },
+            loadHosts: { [record] },
+            loadIdentityKey: { clientKey },
+            isHostFullControl: { _, _ in true },
+            sendPowerAction: { action, hostRecord, _, hostPublicKey, _, canSendPowerFrame in
+                await generationClient.sendPowerAction(
+                    action,
+                    routes: hostRecord.parsedRoutes,
+                    hostPublicKey: hostPublicKey,
+                    hostAllowance: .personal,
+                    canSendPowerFrame: canSendPowerFrame
+                )
+            },
+            snapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
+            clock: { 1_800_000_000 },
+            onReloadWidgetTimelines: {},
+            onHostMissing: {}
+        )
+        let genOutcome = await genCoordinator.runPowerIntent(
+            hostID: WidgetHostSnapshot.stableHostID(forPublicKeyHex: record.publicKeyHex),
+            action: .lock,
+            source: .appIntent
+        )
+        #expect(genOutcome == .failed(.appLocked))
     }
 }
 
@@ -386,6 +529,16 @@ private struct FreeTierTwoHostFixture {
     }
 }
 
+private struct AlwaysAvailableBiometricPort: BiometricAuthPort {
+    func canEvaluateBiometrics() -> Bool {
+        true
+    }
+
+    func authenticate(reason _: String) async -> BiometricAuthOutcome {
+        .authenticated
+    }
+}
+
 private final class LockedReadClientKeychainBackend: ClientKeychainBackend, Sendable {
     func readData(service _: String, account _: String) throws(ClientKeychainError) -> Data? {
         throw .readFailed("errSecInteractionNotAllowed")
@@ -407,6 +560,7 @@ private extension VetroPowerIntentsTests {
         clientStaticKey: NoisePrivateKey,
         endpoints: [String],
         enableFaceIDLock: Bool = false,
+        authPort: any BiometricAuthPort = LocalAuthenticationBiometricPort(),
         clock: @escaping @Sendable () -> Int64 = { 1_800_000_000 },
         onReload: @escaping @Sendable () -> Void = {}
     ) async throws -> PowerIntentFixture {
@@ -438,7 +592,7 @@ private extension VetroPowerIntentsTests {
             identityStore: identityStore,
             groupStore: DeviceGroupStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-            faceIDLockController: FaceIDLockController(preferences: prefs),
+            faceIDLockController: FaceIDLockController(authPort: authPort, preferences: prefs),
             enableBonjour: false,
             clock: clock,
             networkPathMonitor: nil,

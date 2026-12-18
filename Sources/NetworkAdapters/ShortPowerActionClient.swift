@@ -3,8 +3,31 @@ import CryptoNoise
 import Foundation
 import TransportCore
 
+public struct ShortPowerActionRequestContext: Sendable {
+    public let action: PowerActionKind
+    public let requestID: UUID
+    public let hostPublicKey: NoisePublicKey
+    public let timeoutSeconds: TimeInterval
+    public let canSendPowerFrame: @Sendable () async -> Bool
+
+    public init(
+        action: PowerActionKind,
+        requestID: UUID,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval,
+        canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
+    ) {
+        self.action = action
+        self.requestID = requestID
+        self.hostPublicKey = hostPublicKey
+        self.timeoutSeconds = timeoutSeconds
+        self.canSendPowerFrame = canSendPowerFrame
+    }
+}
+
 public enum ShortPowerActionOutcome: Equatable, Sendable {
     case completed(result: PowerActionResult, route: TransportRoute)
+    case cancelled
     case replyUncertain
     case tierRestricted(RouteDenial)
     case authFailed(RouteAuthFailureReason)
@@ -17,6 +40,8 @@ public enum ShortPowerActionOutcome: Equatable, Sendable {
         switch self {
         case .completed:
             100
+        case .cancelled:
+            98
         case .replyUncertain:
             95
         case .hostUnsupported, .protocolVersionMismatch:
@@ -34,7 +59,7 @@ public enum ShortPowerActionOutcome: Equatable, Sendable {
 
     var stopsRouteSearch: Bool {
         switch self {
-        case .completed, .replyUncertain, .hostUnsupported, .protocolVersionMismatch:
+        case .completed, .cancelled, .replyUncertain, .hostUnsupported, .protocolVersionMismatch:
             true
         case .authFailed(.hostRejectedClientKey):
             true
@@ -48,20 +73,14 @@ public struct ShortPowerActionClient: Sendable {
     public typealias HostAddressResolver = ConnectionCheckEngine.HostAddressResolver
     public typealias CloudflareAuthProvider = ConnectionCheckEngine.CloudflareAuthProvider
     public typealias QUICPowerActionSender = @Sendable (
-        PowerActionKind,
-        UUID,
+        ShortPowerActionRequestContext,
         String,
-        UInt16,
-        NoisePublicKey,
-        TimeInterval
+        UInt16
     ) async throws(NetworkAdapterError) -> PowerActionResult
     public typealias DualWSSPowerActionSender = @Sendable (
-        PowerActionKind,
-        UUID,
+        ShortPowerActionRequestContext,
         TransportRoute,
-        CloudflareTunnelAuth,
-        NoisePublicKey,
-        TimeInterval
+        CloudflareTunnelAuth
     ) async throws(NetworkAdapterError) -> PowerActionResult
 
     fileprivate struct RouteAttemptContext: Sendable {
@@ -70,6 +89,7 @@ public struct ShortPowerActionClient: Sendable {
         let hostPublicKey: NoisePublicKey
         let hostAllowance: @Sendable () async -> HostAllowance
         let timeoutSeconds: TimeInterval
+        let canSendPowerFrame: @Sendable () async -> Bool
     }
 
     private let sendQUIC: QUICPowerActionSender
@@ -89,26 +109,28 @@ public struct ShortPowerActionClient: Sendable {
         self.hostAddressResolver = hostAddressResolver
         self.tailnetDialEndpoint = tailnetDialEndpoint
         self.cloudflareAuthProvider = cloudflareAuthProvider
-        sendQUIC = { action, requestID, host, port, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
+        sendQUIC = { request, host, port throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: clientStaticKey)
             return try await transport.sendPowerAction(
-                action,
-                requestID: requestID,
+                request.action,
+                requestID: request.requestID,
                 host: host,
                 port: port,
-                hostPublicKey: hostPublicKey,
-                timeoutSeconds: timeoutSeconds
+                hostPublicKey: request.hostPublicKey,
+                timeoutSeconds: request.timeoutSeconds,
+                canSendPowerFrame: request.canSendPowerFrame
             )
         }
-        sendDualWSS = { action, requestID, route, auth, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
+        sendDualWSS = { request, route, auth throws(NetworkAdapterError) in
             let endpoint = try DualWebSocketEndpoint(route: route, auth: auth)
             let transport = ClientDualWebSocketTransport(clientStaticKey: clientStaticKey)
             return try await transport.sendPowerAction(
-                action,
-                requestID: requestID,
+                request.action,
+                requestID: request.requestID,
                 endpoint: endpoint,
-                hostPublicKey: hostPublicKey,
-                timeoutSeconds: timeoutSeconds
+                hostPublicKey: request.hostPublicKey,
+                timeoutSeconds: request.timeoutSeconds,
+                canSendPowerFrame: request.canSendPowerFrame
             )
         }
     }
@@ -135,7 +157,8 @@ public struct ShortPowerActionClient: Sendable {
         routes: [TransportRoute],
         hostPublicKey: NoisePublicKey,
         hostAllowance: HostAllowance,
-        timeoutSeconds: TimeInterval = 5.0
+        timeoutSeconds: TimeInterval = 5.0,
+        canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async -> ShortPowerActionOutcome {
         await sendPowerAction(
             action,
@@ -143,7 +166,8 @@ public struct ShortPowerActionClient: Sendable {
             routes: routes,
             hostPublicKey: hostPublicKey,
             hostAllowance: { hostAllowance },
-            timeoutSeconds: timeoutSeconds
+            timeoutSeconds: timeoutSeconds,
+            canSendPowerFrame: canSendPowerFrame
         )
     }
 
@@ -153,20 +177,22 @@ public struct ShortPowerActionClient: Sendable {
         routes: [TransportRoute],
         hostPublicKey: NoisePublicKey,
         hostAllowance: @escaping @Sendable () async -> HostAllowance,
-        timeoutSeconds: TimeInterval = 5.0
+        timeoutSeconds: TimeInterval = 5.0,
+        canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async -> ShortPowerActionOutcome {
         let context = RouteAttemptContext(
             action: action,
             requestID: requestID,
             hostPublicKey: hostPublicKey,
             hostAllowance: hostAllowance,
-            timeoutSeconds: max(0.05, timeoutSeconds)
+            timeoutSeconds: max(0.05, timeoutSeconds),
+            canSendPowerFrame: canSendPowerFrame
         )
         var bestFailure: ShortPowerActionOutcome?
 
         for route in routes {
-            if Task.isCancelled {
-                return .unreachable(.connectionClosedBeforeHandshake)
+            guard !Task.isCancelled, await context.canSendPowerFrame() else {
+                return .cancelled
             }
             let outcome = await sendOnRoute(route, context: context)
             if outcome.stopsRouteSearch {
@@ -247,8 +273,8 @@ private extension ShortPowerActionClient {
     ) async -> ShortPowerActionOutcome {
         var lastOutcome: ShortPowerActionOutcome = .unreachable(.timedOut)
         for address in target.dialHosts {
-            if Task.isCancelled {
-                return .unreachable(.connectionClosedBeforeHandshake)
+            guard !Task.isCancelled, await context.canSendPowerFrame() else {
+                return .cancelled
             }
             let remaining = Self.remainingSeconds(until: deadline)
             guard remaining > 0 else {
@@ -260,15 +286,15 @@ private extension ShortPowerActionClient {
             ) {
                 return .tierRestricted(denial)
             }
+            let request = ShortPowerActionRequestContext(
+                action: context.action,
+                requestID: context.requestID,
+                hostPublicKey: context.hostPublicKey,
+                timeoutSeconds: remaining,
+                canSendPowerFrame: context.canSendPowerFrame
+            )
             do throws(NetworkAdapterError) {
-                let result = try await sendQUIC(
-                    context.action,
-                    context.requestID,
-                    address,
-                    target.port,
-                    context.hostPublicKey,
-                    remaining
-                )
+                let result = try await sendQUIC(request, address, target.port)
                 return .completed(result: result, route: target.effectiveRoute)
             } catch {
                 let mapped = mapError(error)
@@ -285,22 +311,28 @@ private extension ShortPowerActionClient {
         _ route: TransportRoute,
         context: RouteAttemptContext
     ) async -> ShortPowerActionOutcome {
+        guard !Task.isCancelled, await context.canSendPowerFrame() else {
+            return .cancelled
+        }
         if case let .needsPersonal(denial) = await routeAccess(route, for: context.hostAllowance()) {
             return .tierRestricted(denial)
         }
         let auth = await cloudflareAuthProvider(route)
+        guard !Task.isCancelled, await context.canSendPowerFrame() else {
+            return .cancelled
+        }
         if case let .needsPersonal(denial) = await routeAccess(route, for: context.hostAllowance()) {
             return .tierRestricted(denial)
         }
+        let request = ShortPowerActionRequestContext(
+            action: context.action,
+            requestID: context.requestID,
+            hostPublicKey: context.hostPublicKey,
+            timeoutSeconds: context.timeoutSeconds,
+            canSendPowerFrame: context.canSendPowerFrame
+        )
         do throws(NetworkAdapterError) {
-            let result = try await sendDualWSS(
-                context.action,
-                context.requestID,
-                route,
-                auth,
-                context.hostPublicKey,
-                context.timeoutSeconds
-            )
+            let result = try await sendDualWSS(request, route, auth)
             return .completed(result: result, route: route)
         } catch {
             return mapError(error)
@@ -312,6 +344,8 @@ private extension ShortPowerActionClient {
             return cloudflareOutcome
         }
         switch error {
+        case .powerActionCancelledByCaller:
+            return .cancelled
         case .powerActionReplyUncertain:
             return .replyUncertain
         case .hostDoesNotSupportQuickPower:

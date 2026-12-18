@@ -4,6 +4,7 @@ import CryptoNoise
 import Foundation
 import NetworkAdapters
 import TransportCore
+import UIKit
 
 extension HostPowerControlAction {
     var powerActionKind: PowerActionKind {
@@ -16,16 +17,23 @@ extension HostPowerControlAction {
     }
 }
 
+struct PowerAuthorizationState: Equatable, Sendable {
+    let isAppLocked: Bool
+    let lockGeneration: UInt64
+    let isProtectedDataAvailable: Bool
+}
+
 struct OSSurfacePowerCoordinator: Sendable {
     typealias ShortPowerActionSender = @Sendable (
         PowerActionKind,
         PairedHostRecord,
         [PairedHostRecord],
         NoisePublicKey,
-        NoisePrivateKey
+        NoisePrivateKey,
+        @escaping @Sendable () async -> Bool
     ) async -> ShortPowerActionOutcome
 
-    let isAppLocked: @Sendable () async -> Bool
+    let authorizationState: @Sendable () async -> PowerAuthorizationState
     let isPairing: @Sendable () async -> Bool
     let loadHosts: @Sendable () async throws -> [PairedHostRecord]
     let loadIdentityKey: @Sendable () async throws -> NoisePrivateKey?
@@ -41,8 +49,19 @@ struct OSSurfacePowerCoordinator: Sendable {
         action: PowerActionKind,
         source _: OSSurfacePowerSource = .appIntent
     ) async -> OSSurfacePowerExecutionResult {
-        if await isAppLocked() {
-            return .failed(.appLocked)
+        let initialAuth = await authorizationState()
+        if let blocked = blockedError(from: initialAuth, expectedGeneration: initialAuth.lockGeneration) {
+            return .failed(blocked)
+        }
+        let expectedLockGeneration = initialAuth.lockGeneration
+        let canSendPowerFrame: @Sendable () async -> Bool = {
+            guard !Task.isCancelled else {
+                return false
+            }
+            let current = await authorizationState()
+            return current.isProtectedDataAvailable
+                && !current.isAppLocked
+                && current.lockGeneration == expectedLockGeneration
         }
         if await isPairing() {
             return .failed(.busyPairing)
@@ -52,6 +71,9 @@ struct OSSurfacePowerCoordinator: Sendable {
             liveHosts = try await loadHosts()
         } catch {
             return .failed(.keychainLocked)
+        }
+        if let blocked = await checkAuthorizationError(expectedGeneration: expectedLockGeneration) {
+            return .failed(blocked)
         }
         guard let record = liveHosts.first(where: {
             WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == hostID
@@ -74,11 +96,46 @@ struct OSSurfacePowerCoordinator: Sendable {
         guard let hostPublicKey = try? record.noisePublicKey() else {
             return .failed(.authFailed)
         }
-        if await isAppLocked() {
-            return .failed(.appLocked)
+        if let blocked = await checkAuthorizationError(expectedGeneration: expectedLockGeneration) {
+            return .failed(blocked)
         }
-        let outcome = await sendPowerAction(action, record, liveHosts, hostPublicKey, identityKey)
+        let outcome = await sendPowerAction(
+            action,
+            record,
+            liveHosts,
+            hostPublicKey,
+            identityKey,
+            canSendPowerFrame
+        )
+        if case .cancelled = outcome {
+            let blocked = await checkAuthorizationError(expectedGeneration: expectedLockGeneration) ?? .appLocked
+            return .failed(blocked)
+        }
         return finalizeOutcome(outcome, hostID: hostID, hostName: record.hostName, action: action)
+    }
+
+    private func blockedError(
+        from state: PowerAuthorizationState,
+        expectedGeneration: UInt64
+    ) -> OSSurfacePowerError? {
+        if !state.isProtectedDataAvailable {
+            return .keychainLocked
+        }
+        if state.isAppLocked || state.lockGeneration != expectedGeneration {
+            return .appLocked
+        }
+        return nil
+    }
+
+    private func checkAuthorizationError(expectedGeneration: UInt64) async -> OSSurfacePowerError? {
+        let current = await authorizationState()
+        if let blocked = blockedError(from: current, expectedGeneration: expectedGeneration) {
+            return blocked
+        }
+        if Task.isCancelled {
+            return .appLocked
+        }
+        return nil
     }
 
     private func finalizeOutcome(
@@ -90,6 +147,8 @@ struct OSSurfacePowerCoordinator: Sendable {
         switch outcome {
         case let .completed(result, _):
             finalizeHostResult(result, hostID: hostID, hostName: hostName, action: action)
+        case .cancelled:
+            .failed(.appLocked)
         case .replyUncertain:
             .failed(.replyUncertain)
         case .tierRestricted:
@@ -141,8 +200,14 @@ struct OSSurfacePowerCoordinator: Sendable {
         let snapshotStore = WidgetSnapshotStoreRegistry.activeStore()
         let lockPreferenceKey = FaceIDLockController.preferenceKey
         return Self(
-            isAppLocked: {
-                UserDefaultsClientPreferenceBackend().bool(forKey: lockPreferenceKey)
+            authorizationState: {
+                let locked = UserDefaultsClientPreferenceBackend().bool(forKey: lockPreferenceKey)
+                let protectedAvailable = await MainActor.run { UIApplication.shared.isProtectedDataAvailable }
+                return PowerAuthorizationState(
+                    isAppLocked: locked,
+                    lockGeneration: 0,
+                    isProtectedDataAvailable: protectedAvailable
+                )
             },
             isPairing: { false },
             loadHosts: { try await hostStore.loadHosts() },
@@ -151,7 +216,7 @@ struct OSSurfacePowerCoordinator: Sendable {
                 let snapshot = await entitlementAdapter.verifyEntitlement()
                 return snapshot.accessLevel(for: host, in: allHosts) == .fullControl
             },
-            sendPowerAction: { action, record, allHosts, hostPublicKey, clientKey in
+            sendPowerAction: { action, record, allHosts, hostPublicKey, clientKey, canSendPowerFrame in
                 let snapshot = await entitlementAdapter.verifyEntitlement()
                 let allowance = snapshot.hostAllowance(forHostPublicKeyHex: record.publicKeyHex, in: allHosts)
                 let client = ShortPowerActionClient(
@@ -167,7 +232,8 @@ struct OSSurfacePowerCoordinator: Sendable {
                     action,
                     routes: record.parsedRoutes,
                     hostPublicKey: hostPublicKey,
-                    hostAllowance: allowance
+                    hostAllowance: allowance,
+                    canSendPowerFrame: canSendPowerFrame
                 )
             },
             snapshotStore: snapshotStore,

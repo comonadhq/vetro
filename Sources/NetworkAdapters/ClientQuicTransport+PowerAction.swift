@@ -23,7 +23,8 @@ extension ClientQuicTransport {
         host: String,
         port: UInt16,
         hostPublicKey: NoisePublicKey,
-        timeoutSeconds: TimeInterval = 5.0
+        timeoutSeconds: TimeInterval = 5.0,
+        canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> PowerActionResult {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             throw .connectionFailed("invalid port \(port)")
@@ -33,7 +34,8 @@ extension ClientQuicTransport {
             requestID: requestID,
             endpoint: .hostPort(host: NWEndpoint.Host(host), port: nwPort),
             hostPublicKey: hostPublicKey,
-            timeoutSeconds: timeoutSeconds
+            timeoutSeconds: timeoutSeconds,
+            canSendPowerFrame: canSendPowerFrame
         )
     }
 
@@ -42,18 +44,24 @@ extension ClientQuicTransport {
         requestID: UUID = UUID(),
         endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey,
-        timeoutSeconds: TimeInterval = 5.0
+        timeoutSeconds: TimeInterval = 5.0,
+        canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> PowerActionResult {
         let deadline = deadlineFromNow(seconds: max(0.05, timeoutSeconds))
         let lifetime = CompositeSocketLifetime()
         let submission = PowerActionSubmissionFlag()
+        let request = ShortPowerActionRequestContext(
+            action: action,
+            requestID: requestID,
+            hostPublicKey: hostPublicKey,
+            timeoutSeconds: max(0.05, timeoutSeconds),
+            canSendPowerFrame: canSendPowerFrame
+        )
         do throws(NetworkAdapterError) {
             return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
                 try await self.executePowerAction(
-                    action: action,
-                    requestID: requestID,
+                    request: request,
                     endpoint: endpoint,
-                    hostPublicKey: hostPublicKey,
                     lifetime: lifetime,
                     submission: submission
                 )
@@ -75,25 +83,29 @@ extension ClientQuicTransport {
     }
 
     private func executePowerAction(
-        action: PowerActionKind,
-        requestID: UUID,
+        request: ShortPowerActionRequestContext,
         endpoint: NWEndpoint,
-        hostPublicKey: NoisePublicKey,
         lifetime: CompositeSocketLifetime,
         submission: PowerActionSubmissionFlag
     ) async throws(NetworkAdapterError) -> PowerActionResult {
+        guard !Task.isCancelled, await request.canSendPowerFrame() else {
+            throw .powerActionCancelledByCaller
+        }
         let streamChannel = try await openIsolatedPowerStreamChannel(to: endpoint, lifetime: lifetime)
 
         do throws(NetworkAdapterError) {
             var session = try await completePowerActionHandshake(
-                hostPublicKey: hostPublicKey,
+                hostPublicKey: request.hostPublicKey,
                 on: streamChannel
             )
             let requestCiphertext = try encodeEncryptedPowerActionRequest(
-                action: action,
-                requestID: requestID,
+                action: request.action,
+                requestID: request.requestID,
                 session: &session
             )
+            guard !Task.isCancelled, await request.canSendPowerFrame() else {
+                throw .powerActionCancelledByCaller
+            }
             submission.markSubmitted()
             try await streamChannel.sendLengthPrefixedCiphertext(requestCiphertext)
 
@@ -102,8 +114,8 @@ extension ClientQuicTransport {
             )
             let result = try decodeEncryptedPowerActionResult(
                 replyCiphertext,
-                expectedRequestID: requestID,
-                expectedAction: action,
+                expectedRequestID: request.requestID,
+                expectedAction: request.action,
                 session: &session
             )
             await streamChannel.close()

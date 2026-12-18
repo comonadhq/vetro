@@ -46,6 +46,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
     case cloudflaredUnavailable(String)
     case hostDoesNotSupportQuickPower
     case powerActionReplyUncertain(String)
+    case powerActionCancelledByCaller
     case noise(NoiseError)
     case protocolViolation(ProtocolError)
 
@@ -87,6 +88,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
              .cloudflaredUnavailable,
              .hostDoesNotSupportQuickPower,
              .powerActionReplyUncertain,
+             .powerActionCancelledByCaller,
              .noise,
              .protocolViolation:
             .authenticationFailed
@@ -123,6 +125,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
              .cloudflaredUnavailable,
              .hostDoesNotSupportQuickPower,
              .powerActionReplyUncertain,
+             .powerActionCancelledByCaller,
              .noise,
              .protocolViolation:
             false

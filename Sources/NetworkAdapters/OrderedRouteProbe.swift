@@ -85,7 +85,7 @@ public enum OrderedRouteProbe {
     public static func defaultHostWideTerminal(_ error: NetworkAdapterError) -> Bool {
         switch error {
         case .hostBusy, .unauthorizedPeer, .hostDoesNotSupportQuickPower,
-             .powerActionReplyUncertain,
+             .powerActionReplyUncertain, .powerActionCancelledByCaller,
              .protocolViolation(.unsupportedProtocolVersion):
             true
         case .identityGenerationFailed,

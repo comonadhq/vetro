@@ -261,11 +261,11 @@ extension ShortNoisePowerActionTests {
 
         let stopAfterFirst = ShortPowerActionClient(
             hostAddressResolver: { [$0] },
-            sendQUIC: { action, id, host, _, _, _ throws(NetworkAdapterError) in
+            sendQUIC: { request, host, _ throws(NetworkAdapterError) in
                 attempted.withLock { $0.append("quic:\(host)") }
-                return PowerActionResult(requestID: id, action: action, status: .refusedViewOnly)
+                return PowerActionResult(requestID: request.requestID, action: request.action, status: .refusedViewOnly)
             },
-            sendDualWSS: { _, _, route, _, _, _ throws(NetworkAdapterError) in
+            sendDualWSS: { _, route, _ throws(NetworkAdapterError) in
                 attempted.withLock { $0.append("wss:\(route.canonicalString)") }
                 throw .connectionClosed
             }
@@ -298,8 +298,8 @@ extension ShortNoisePowerActionTests {
 
         let freeClient = ShortPowerActionClient(
             hostAddressResolver: { [$0] },
-            sendQUIC: { _, _, _, _, _, _ throws(NetworkAdapterError) in throw .connectionFailed("LAN unreachable") },
-            sendDualWSS: { _, _, _, _, _, _ throws(NetworkAdapterError) in
+            sendQUIC: { _, _, _ throws(NetworkAdapterError) in throw .connectionFailed("LAN unreachable") },
+            sendDualWSS: { _, _, _ throws(NetworkAdapterError) in
                 remoteCalls.withLock { $0 += 1 }
                 throw .connectionClosed
             }
@@ -315,9 +315,9 @@ extension ShortNoisePowerActionTests {
 
         let fallbackClient = ShortPowerActionClient(
             hostAddressResolver: { [$0] },
-            sendQUIC: { _, _, _, _, _, _ throws(NetworkAdapterError) in throw .connectionFailed("LAN unreachable") },
-            sendDualWSS: { action, id, _, _, _, _ throws(NetworkAdapterError) in
-                PowerActionResult(requestID: id, action: action, status: .done)
+            sendQUIC: { _, _, _ throws(NetworkAdapterError) in throw .connectionFailed("LAN unreachable") },
+            sendDualWSS: { request, _, _ throws(NetworkAdapterError) in
+                PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
             }
         )
         let fallbackOutcome = await fallbackClient.sendPowerAction(
@@ -407,19 +407,20 @@ extension ShortNoisePowerActionTests {
         let tunnelRoute = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
         let client = ShortPowerActionClient(
             hostAddressResolver: { _ in ["127.0.0.1", "127.0.0.1"] },
-            sendQUIC: { action, id, host, port, hostPublicKey, timeout throws(NetworkAdapterError) in
+            sendQUIC: { request, host, port throws(NetworkAdapterError) in
                 attempted.withLock { $0.append("quic:\(host)") }
                 let transport = ClientQuicTransport(clientStaticKey: clientKey)
                 return try await transport.sendPowerAction(
-                    action,
-                    requestID: id,
+                    request.action,
+                    requestID: request.requestID,
                     host: host,
                     port: port,
-                    hostPublicKey: hostPublicKey,
-                    timeoutSeconds: timeout
+                    hostPublicKey: request.hostPublicKey,
+                    timeoutSeconds: request.timeoutSeconds,
+                    canSendPowerFrame: request.canSendPowerFrame
                 )
             },
-            sendDualWSS: { _, _, route, _, _, _ throws(NetworkAdapterError) in
+            sendDualWSS: { _, route, _ throws(NetworkAdapterError) in
                 attempted.withLock { $0.append("wss:\(route.canonicalString)") }
                 throw .connectionClosed
             }
@@ -450,6 +451,71 @@ extension ShortNoisePowerActionTests {
                 return
             }
         }
+    }
+
+    @Test("Pre-transmit power frame gate aborts QUIC and Dual-WSS with 0 Host calls")
+    func preTransmitGateAbortsBeforeFrameSubmission() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let store = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "iphone", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1000)
+        ])
+        let arbiter = HostSessionArbiter(
+            hostStaticKey: hostKey,
+            peerStore: store,
+            controlHeartbeatPolicy: .disabled
+        )
+        let hostCalls = Mutex(0)
+        await arbiter.setPowerActionHandler { request in
+            hostCalls.withLock { $0 += 1 }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+        let quicServer = HostQuicServer(arbiter: arbiter)
+        let quicPort = try await quicServer.listen(port: 0)
+        defer { Task { await quicServer.stop() } }
+
+        let wssServer = HostDualWebSocketServer(arbiter: arbiter)
+        let wssPort = try await wssServer.listen(port: 0)
+        defer { Task { await wssServer.stop() } }
+        let wssEndpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
+
+        let quicChecks = Mutex(0)
+        let quicClient = ClientQuicTransport(clientStaticKey: clientKey)
+        await #expect(throws: NetworkAdapterError.powerActionCancelledByCaller) {
+            _ = try await quicClient.sendPowerAction(
+                .lock,
+                host: "127.0.0.1",
+                port: quicPort,
+                hostPublicKey: hostKey.publicKey,
+                canSendPowerFrame: {
+                    let count = quicChecks.withLock {
+                        $0 += 1
+                        return $0
+                    }
+                    return count == 1
+                }
+            )
+        }
+        #expect(quicChecks.withLock { $0 } == 2)
+
+        let wssChecks = Mutex(0)
+        let wssClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        await #expect(throws: NetworkAdapterError.powerActionCancelledByCaller) {
+            _ = try await wssClient.sendPowerAction(
+                .sleep,
+                endpoint: wssEndpoint,
+                hostPublicKey: hostKey.publicKey,
+                canSendPowerFrame: {
+                    let count = wssChecks.withLock {
+                        $0 += 1
+                        return $0
+                    }
+                    return count == 1
+                }
+            )
+        }
+        #expect(wssChecks.withLock { $0 } == 2)
+        #expect(hostCalls.withLock { $0 } == 0)
     }
 
     private func makeForbiddenPowerActionFrames() throws -> [WireFrame] {

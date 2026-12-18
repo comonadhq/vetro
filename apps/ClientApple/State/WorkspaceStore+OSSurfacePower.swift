@@ -43,6 +43,19 @@ extension WorkspaceStore {
         controlCenterPowerTask = nil
     }
 
+    func cancelAllPendingPowerActionsForLock() {
+        clearPendingControlCenterPowerRequest()
+        let running = activePowerActionTasks
+        activePowerActionTasks.removeAll()
+        for task in running.values {
+            task.cancel()
+        }
+    }
+
+    func handleProtectedDataWillBecomeUnavailable() {
+        cancelAllPendingPowerActionsForLock()
+    }
+
     func recordWidgetHostPowerState(
         forHostPublicKeyHex publicKeyHex: String,
         powerState: WidgetHostPowerState
@@ -73,12 +86,21 @@ extension WorkspaceStore {
     private func executeOSSurfacePowerRequest(
         _ request: OSSurfacePowerRequest
     ) async -> OSSurfacePowerExecutionResult {
-        let coordinator = makeOSSurfacePowerCoordinator()
-        let result = await coordinator.runPowerIntent(
-            hostID: request.hostID,
-            action: request.action.powerActionKind,
-            source: request.source
-        )
+        let taskID = UUID()
+        let task = Task<OSSurfacePowerExecutionResult, Never> { @MainActor [weak self] in
+            guard let self else {
+                return .failed(.hostNotReady)
+            }
+            let coordinator = self.makeOSSurfacePowerCoordinator()
+            return await coordinator.runPowerIntent(
+                hostID: request.hostID,
+                action: request.action.powerActionKind,
+                source: request.source
+            )
+        }
+        activePowerActionTasks[taskID] = task
+        let result = await task.value
+        activePowerActionTasks.removeValue(forKey: taskID)
         let fallbackName = pairedHosts.first(where: {
             WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == request.hostID
         })?.hostName ?? "Host"
@@ -96,8 +118,21 @@ extension WorkspaceStore {
 
     private func makeOSSurfacePowerCoordinator() -> OSSurfacePowerCoordinator {
         OSSurfacePowerCoordinator(
-            isAppLocked: { [weak self] in
-                await MainActor.run { self?.faceIDLockController.isLocked ?? true }
+            authorizationState: { [weak self] in
+                await MainActor.run {
+                    guard let self else {
+                        return PowerAuthorizationState(
+                            isAppLocked: true,
+                            lockGeneration: 0,
+                            isProtectedDataAvailable: false
+                        )
+                    }
+                    return PowerAuthorizationState(
+                        isAppLocked: self.faceIDLockController.isLocked,
+                        lockGeneration: self.faceIDLockController.lockGeneration,
+                        isProtectedDataAvailable: self.isProtectedDataAvailable()
+                    )
+                }
             },
             isPairing: { [weak self] in
                 await MainActor.run { self?.operationState == .pairing }
@@ -121,7 +156,7 @@ extension WorkspaceStore {
                     return self.effectiveEntitlement().accessLevel(for: host, in: allHosts) == .fullControl
                 }
             },
-            sendPowerAction: { [weak self] action, record, _, hostPublicKey, clientKey in
+            sendPowerAction: { [weak self] action, record, _, hostPublicKey, clientKey, canSendPowerFrame in
                 guard let self else {
                     return .unreachable(.connectionClosedBeforeHandshake)
                 }
@@ -129,7 +164,8 @@ extension WorkspaceStore {
                     action: action,
                     record: record,
                     hostPublicKey: hostPublicKey,
-                    clientKey: clientKey
+                    clientKey: clientKey,
+                    canSendPowerFrame: canSendPowerFrame
                 )
             },
             snapshotStore: widgetSnapshotStore,
@@ -157,7 +193,8 @@ extension WorkspaceStore {
         action: PowerActionKind,
         record: PairedHostRecord,
         hostPublicKey: NoisePublicKey,
-        clientKey: NoisePrivateKey
+        clientKey: NoisePrivateKey,
+        canSendPowerFrame: @escaping @Sendable () async -> Bool
     ) async -> ShortPowerActionOutcome {
         let suppressedToken = prepareSleepFailoverSuppressionIfNeeded(
             action: action,
@@ -172,7 +209,8 @@ extension WorkspaceStore {
             action,
             routes: record.parsedRoutes,
             hostPublicKey: hostPublicKey,
-            hostAllowance: allowance
+            hostAllowance: allowance,
+            canSendPowerFrame: canSendPowerFrame
         )
         if suppressedToken != nil, case let .completed(result, _) = outcome, result.status == .done {
             return outcome
@@ -225,15 +263,16 @@ extension WorkspaceStore {
     private func makeDefaultShortPowerQUICSender(
         identityKey: NoisePrivateKey
     ) -> ShortPowerActionClient.QUICPowerActionSender {
-        { action, requestID, host, port, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
+        { request, host, port throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: identityKey)
             return try await transport.sendPowerAction(
-                action,
-                requestID: requestID,
+                request.action,
+                requestID: request.requestID,
                 host: host,
                 port: port,
-                hostPublicKey: hostPublicKey,
-                timeoutSeconds: timeoutSeconds
+                hostPublicKey: request.hostPublicKey,
+                timeoutSeconds: request.timeoutSeconds,
+                canSendPowerFrame: request.canSendPowerFrame
             )
         }
     }
@@ -242,15 +281,16 @@ extension WorkspaceStore {
         identityKey: NoisePrivateKey
     ) -> ShortPowerActionClient.DualWSSPowerActionSender {
         let resolver = dualWSSEndpointResolver
-        return { action, requestID, route, auth, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
+        return { request, route, auth throws(NetworkAdapterError) in
             let endpoint = try resolver(route, auth)
             let client = ClientDualWebSocketTransport(clientStaticKey: identityKey)
             return try await client.sendPowerAction(
-                action,
-                requestID: requestID,
+                request.action,
+                requestID: request.requestID,
                 endpoint: endpoint,
-                hostPublicKey: hostPublicKey,
-                timeoutSeconds: timeoutSeconds
+                hostPublicKey: request.hostPublicKey,
+                timeoutSeconds: request.timeoutSeconds,
+                canSendPowerFrame: request.canSendPowerFrame
             )
         }
     }

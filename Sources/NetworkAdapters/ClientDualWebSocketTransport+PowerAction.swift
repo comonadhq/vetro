@@ -14,6 +14,7 @@ extension ClientDualWebSocketTransport {
         let timeoutSeconds: TimeInterval
         let lifetime: CompositeSocketLifetime
         let submission: PowerActionSubmissionFlag
+        let canSendPowerFrame: @Sendable () async -> Bool
     }
 
     private struct OlderHostProbeContext {
@@ -31,8 +32,12 @@ extension ClientDualWebSocketTransport {
         requestID: UUID = UUID(),
         endpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
-        timeoutSeconds: TimeInterval = 5.0
+        timeoutSeconds: TimeInterval = 5.0,
+        canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> PowerActionResult {
+        guard !Task.isCancelled, await canSendPowerFrame() else {
+            throw .powerActionCancelledByCaller
+        }
         let clampedTimeout = max(0.05, timeoutSeconds)
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
         let session = makeURLSession(
@@ -56,7 +61,8 @@ extension ClientDualWebSocketTransport {
             deadline: deadline,
             timeoutSeconds: clampedTimeout,
             lifetime: lifetime,
-            submission: submission
+            submission: submission,
+            canSendPowerFrame: canSendPowerFrame
         )
 
         do throws(NetworkAdapterError) {
@@ -98,6 +104,9 @@ extension ClientDualWebSocketTransport {
             requestID: context.requestID,
             transport: &transport
         )
+        guard !Task.isCancelled, await context.canSendPowerFrame() else {
+            throw .powerActionCancelledByCaller
+        }
         context.submission.markSubmitted()
         try await sendBinary(requestCiphertext, on: controlWS, delegate: context.delegate, deadline: context.deadline)
 

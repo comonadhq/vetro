@@ -138,6 +138,7 @@ extension QRScannerAdapter {
              .cloudflaredUnavailable,
              .hostDoesNotSupportQuickPower,
              .powerActionReplyUncertain,
+             .powerActionCancelledByCaller,
              .noise,
              .identityGenerationFailed,
              .listenerFailed,
