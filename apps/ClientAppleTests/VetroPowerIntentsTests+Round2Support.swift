@@ -90,7 +90,9 @@ actor BlockedFirstStatusTailnetDriver: TailnetNodeDriver {
     private let firstStatusDelay: Duration
     private var openNodeSockets = 0
     private var statusCalls = 0
+    private var firstStatusWaitTask: Task<Void, Never>?
     private(set) var completedFirstStatus = false
+    var isStopped: Bool { openNodeSockets == 0 }
 
     init(readyStatus: TailnetNodeStatus, firstStatusDelay: Duration) {
         self.readyStatus = readyStatus
@@ -107,7 +109,11 @@ actor BlockedFirstStatusTailnetDriver: TailnetNodeDriver {
         }
         statusCalls += 1
         if statusCalls == 1 {
-            try? await Task.sleep(for: firstStatusDelay)
+            let delay = firstStatusDelay
+            let waitTask = Task<Void, Never> { try? await Task.sleep(for: delay) }
+            firstStatusWaitTask = waitTask
+            await waitTask.value
+            firstStatusWaitTask = nil
             completedFirstStatus = true
         }
         return readyStatus
@@ -123,7 +129,11 @@ actor BlockedFirstStatusTailnetDriver: TailnetNodeDriver {
     }
 
     func logout() async throws(TailnetDriverError) {}
-    func stop() async { openNodeSockets = 0 }
+    func stop() async {
+        await firstStatusWaitTask?.value
+        openNodeSockets = 0
+    }
+
     func startRelay(tailnetPort _: UInt16, loopbackPort _: UInt16) async throws(TailnetDriverError) {
         throw .relayFailed("Client runs no relay")
     }

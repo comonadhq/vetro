@@ -108,9 +108,7 @@ extension OSSurfacePowerCoordinator {
                 hostAllowance: allowance,
                 canSendPowerFrame: canSendPowerFrame
             )
-            await Task {
-                await tailnetLease.end()
-            }.value
+            await tailnetLease.end(waitSeconds: 0.25)
             return outcome
         }
     }
@@ -178,6 +176,8 @@ actor FallbackBackgroundTailnetLease {
     private let hostStore: PairedHostStore
     private let makeTailnet: (@MainActor @Sendable () -> ClientTailnet?)?
     private var tailnet: ClientTailnet?
+    private var startApplyTask: Task<Void, Never>?
+    private var shutdownTask: Task<Void, Never>?
     private var openEndpoints: [QuicDialEndpoint] = []
 
     init(
@@ -203,22 +203,37 @@ actor FallbackBackgroundTailnetLease {
         return endpoint
     }
 
-    func end() async {
+    func end(waitSeconds: TimeInterval = 0.25) async {
         guard let node = tailnet else {
             return
         }
         let endpoints = openEndpoints
+        let priorApply = startApplyTask
         openEndpoints = []
         tailnet = nil
-        for endpoint in endpoints {
-            await node.closeDialEndpoint(endpoint)
+        startApplyTask = nil
+        let cleanup = Task<Void, Never> {
+            await priorApply?.value
+            for endpoint in endpoints {
+                await node.closeDialEndpoint(endpoint)
+            }
+            try? await node.apply(presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
         }
-        try? await node.apply(presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
+        shutdownTask = cleanup
+        _ = await BoundedTaskWait.awaitTask(cleanup, until: ContinuousClock.now + .seconds(waitSeconds))
+    }
+
+    func awaitScheduledShutdown() async {
+        await shutdownTask?.value
     }
 
     private func startIfPermitted() async -> ClientTailnet? {
+        let deadline = ContinuousClock.now + .seconds(3.0)
         if let tailnet {
-            return tailnet
+            guard await BoundedTaskWait.awaitTask(startApplyTask, until: deadline) else {
+                return nil
+            }
+            return await tailnet.waitUntilRunning(until: deadline) ? tailnet : nil
         }
         let nodeFactory = makeTailnet
         guard let node = await MainActor.run(body: { () -> ClientTailnet? in
@@ -234,9 +249,8 @@ actor FallbackBackgroundTailnetLease {
             return nil
         }
         tailnet = node
-        let deadline = ContinuousClock.now + .seconds(3.0)
         let applyResult = Mutex<Bool>(false)
-        let applyTask = Task {
+        let applyTask = Task<Void, Never> {
             do {
                 try await node.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
                 applyResult.withLock { $0 = true }
@@ -244,6 +258,7 @@ actor FallbackBackgroundTailnetLease {
                 applyResult.withLock { $0 = false }
             }
         }
+        startApplyTask = applyTask
         guard await BoundedTaskWait.awaitTask(applyTask, until: deadline),
               applyResult.withLock({ $0 })
         else {

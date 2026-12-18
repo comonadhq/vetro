@@ -450,6 +450,40 @@ extension VetroPowerIntentsTests {
         cancelStore.unregisterForOSSurfaceLaunches()
     }
 
+    @Test("Fallback Tailnet lease bounds cleanup wait during blocked start and eventually shuts down")
+    func fallbackTailnetLeaseBoundsCleanupOnCancelledBlockedStartAndEventuallyShutsDown() async throws {
+        let running = try signedInClientStatus()
+        let driver = BlockedFirstStatusTailnetDriver(
+            readyStatus: running,
+            firstStatusDelay: .milliseconds(350)
+        )
+        let tailnet = makeBlockedStatusTailnet(driver: driver)
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let lease = FallbackBackgroundTailnetLease(
+            hostStore: hostStore,
+            makeTailnet: { tailnet }
+        )
+        let route = try TailnetRoute(magicDNSName: "studio-vetro.tail1a2b3.ts.net")
+
+        let dialStartedAt = ContinuousClock.now
+        let dialTask = Task {
+            let endpoint = await lease.dialEndpoint(for: route)
+            await lease.end()
+            return endpoint
+        }
+        try? await Task.sleep(for: .milliseconds(35))
+        dialTask.cancel()
+        let endpoint = await dialTask.value
+        let elapsed = ContinuousClock.now - dialStartedAt
+
+        #expect(endpoint == nil)
+        #expect(elapsed < .milliseconds(220))
+        await lease.awaitScheduledShutdown()
+        #expect(await driver.completedFirstStatus)
+        #expect(await driver.isStopped)
+    }
+
     private func makeDelayedTailnet(driver: DelayedStartTailnetDriver) -> ClientTailnet {
         ClientTailnet(
             driver: driver,
