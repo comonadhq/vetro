@@ -270,7 +270,7 @@ extension ShortNoisePowerActionTests {
                 throw .connectionClosed
             }
         )
-        let firstOutcome = await stopAfterFirst.send(
+        let firstOutcome = await stopAfterFirst.sendPowerAction(
             .lock,
             requestID: requestID,
             routes: [lanRoute, tunnelRoute],
@@ -304,7 +304,7 @@ extension ShortNoisePowerActionTests {
                 throw .connectionClosed
             }
         )
-        let freeOutcome = await freeClient.send(
+        let freeOutcome = await freeClient.sendPowerAction(
             .sleep,
             routes: [tunnelRoute],
             hostPublicKey: hostKey,
@@ -320,7 +320,7 @@ extension ShortNoisePowerActionTests {
                 PowerActionResult(requestID: id, action: action, status: .done)
             }
         )
-        let fallbackOutcome = await fallbackClient.send(
+        let fallbackOutcome = await fallbackClient.sendPowerAction(
             .sleep,
             requestID: requestID,
             routes: [lanRoute, tunnelRoute],

@@ -31,10 +31,22 @@ extension WorkspaceStore {
         if let buffered {
             _ = submitSurfaceLaunchNonBlocking(target: buffered.target, source: buffered.source)
         }
+        let bufferedPower = OSSurfacePowerDispatch.registerHandler { [weak self] request in
+            guard let self else {
+                return .failed(.hostNotReady)
+            }
+            return await self.handleOSSurfacePowerRequest(request)
+        }
+        if let bufferedPower {
+            pendingControlCenterPowerRequest = bufferedPower
+            drainPendingControlCenterPowerRequestIfReady()
+        }
     }
 
     func unregisterForOSSurfaceLaunches() {
         _ = OSSurfaceLaunchDispatch.registerHandler(nil)
+        _ = OSSurfacePowerDispatch.registerHandler(nil)
+        clearPendingControlCenterPowerRequest()
         WidgetSnapshotStoreRegistry.setOverride(nil)
     }
 
@@ -54,38 +66,21 @@ extension WorkspaceStore {
             }
             let groups = await (try? self.groupStore.loadGroups()) ?? []
             let now = self.clock()
-            let groupNameByID = Dictionary(
-                groups.map { ($0.id, $0.name) },
+            let existingByID = Dictionary(
+                store.loadRecovering().hosts.map { ($0.id, $0) },
                 uniquingKeysWith: { first, _ in first }
             )
-            let hostSnapshots = hosts.map { record in
-                let parsedGroupID = record.groupID.flatMap(UUID.init(uuidString:))
-                let groupName = record.groupID.flatMap { groupNameByID[$0] }
-                return WidgetHostSnapshot(
-                    id: WidgetHostSnapshot.stableHostID(forPublicKeyHex: record.publicKeyHex),
-                    displayName: record.hostName,
-                    groupID: parsedGroupID,
-                    groupName: groupName,
-                    powerState: .unknown,
-                    lastConnectedAtUnixSeconds: record.lastConnectedAtUnixSeconds,
-                    updatedAtUnixSeconds: now
-                )
-            }
-            var seenGroupUUIDs: Set<UUID> = []
-            let groupSnapshots: [WidgetGroupSnapshot] = groups.compactMap { group in
-                guard let uuid = UUID(uuidString: group.id),
-                      seenGroupUUIDs.insert(uuid).inserted
-                else {
-                    return nil
-                }
-                let count = hostSnapshots.count { $0.groupID == uuid }
-                return WidgetGroupSnapshot(
-                    id: uuid,
-                    name: group.name,
-                    hostCount: count,
-                    updatedAtUnixSeconds: now
-                )
-            }
+            let hostSnapshots = self.buildWidgetHostSnapshots(
+                hosts: hosts,
+                groups: groups,
+                existingByID: existingByID,
+                now: now
+            )
+            let groupSnapshots = self.buildWidgetGroupSnapshots(
+                groups: groups,
+                hostSnapshots: hostSnapshots,
+                now: now
+            )
             let bounded = WidgetSnapshotPayload.boundedForStorage(
                 hosts: hostSnapshots,
                 groups: groupSnapshots,
@@ -97,6 +92,64 @@ extension WorkspaceStore {
             } catch {
                 return
             }
+        }
+    }
+
+    private func buildWidgetHostSnapshots(
+        hosts: [PairedHostRecord],
+        groups: [DeviceGroup],
+        existingByID: [UUID: WidgetHostSnapshot],
+        now: Int64
+    ) -> [WidgetHostSnapshot] {
+        let groupNameByID = Dictionary(
+            groups.map { ($0.id, $0.name) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return hosts.map { record in
+            let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: record.publicKeyHex)
+            let parsedGroupID = record.groupID.flatMap(UUID.init(uuidString:))
+            let groupName = record.groupID.flatMap { groupNameByID[$0] }
+            let existing = existingByID[hostID]
+            let isLiveConnected = connectionState.isConnected
+                && activeConnectedHostPublicKeyHex == record.publicKeyHex
+            let powerState: WidgetHostPowerState = isLiveConnected
+                ? .awake
+                : (existing?.powerState ?? .unknown)
+            let powerUpdatedAt: Int64? = isLiveConnected
+                ? now
+                : existing?.effectivePowerStateUpdatedAtUnixSeconds
+            return WidgetHostSnapshot(
+                id: hostID,
+                displayName: record.hostName,
+                groupID: parsedGroupID,
+                groupName: groupName,
+                powerState: powerState,
+                lastConnectedAtUnixSeconds: record.lastConnectedAtUnixSeconds,
+                updatedAtUnixSeconds: now,
+                powerStateUpdatedAtUnixSeconds: powerUpdatedAt
+            )
+        }
+    }
+
+    private func buildWidgetGroupSnapshots(
+        groups: [DeviceGroup],
+        hostSnapshots: [WidgetHostSnapshot],
+        now: Int64
+    ) -> [WidgetGroupSnapshot] {
+        var seenGroupUUIDs: Set<UUID> = []
+        return groups.compactMap { group in
+            guard let uuid = UUID(uuidString: group.id),
+                  seenGroupUUIDs.insert(uuid).inserted
+            else {
+                return nil
+            }
+            let count = hostSnapshots.count { $0.groupID == uuid }
+            return WidgetGroupSnapshot(
+                id: uuid,
+                name: group.name,
+                hostCount: count,
+                updatedAtUnixSeconds: now
+            )
         }
     }
 
@@ -202,6 +255,11 @@ extension WorkspaceStore {
         } else if transition.shouldDrainPending {
             startDrainingSurfaceLaunchQueueIfNeeded()
         }
+        if didEnterBackground {
+            clearPendingControlCenterPowerRequest()
+        } else {
+            drainPendingControlCenterPowerRequestIfReady()
+        }
     }
 
     func handleSurfaceLaunchBiometricOutcome(unlocked: Bool) {
@@ -210,6 +268,7 @@ extension WorkspaceStore {
             return
         }
         if faceIDLockController.lastAuthOutcome == .cancelled {
+            clearPendingControlCenterPowerRequest()
             let hadWork = surfaceLaunchCoordinator.handleBiometricAuthCancelled()
             if hadWork || inFlightSurfaceLaunchToken != nil || activeConnectToken != nil {
                 cancelSurfaceLaunchDialSynchronously(reason: "Face ID unlock was cancelled.")

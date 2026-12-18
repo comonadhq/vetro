@@ -10,6 +10,7 @@ enum WidgetHostPowerState: String, Codable, Equatable, Hashable, Sendable {
 
 struct WidgetHostSnapshot: Codable, Equatable, Hashable, Identifiable, Sendable {
     static let idDomainSeparator = "vetro.widget.host.id.v1"
+    static let powerStateStalenessSeconds: Int64 = 300
 
     let id: UUID
     let displayName: String
@@ -18,6 +19,48 @@ struct WidgetHostSnapshot: Codable, Equatable, Hashable, Identifiable, Sendable 
     let powerState: WidgetHostPowerState
     let lastConnectedAtUnixSeconds: Int64?
     let updatedAtUnixSeconds: Int64
+    let powerStateUpdatedAtUnixSeconds: Int64?
+
+    init(
+        id: UUID,
+        displayName: String,
+        groupID: UUID?,
+        groupName: String?,
+        powerState: WidgetHostPowerState,
+        lastConnectedAtUnixSeconds: Int64?,
+        updatedAtUnixSeconds: Int64,
+        powerStateUpdatedAtUnixSeconds: Int64? = nil
+    ) {
+        self.id = id
+        self.displayName = displayName
+        self.groupID = groupID
+        self.groupName = groupName
+        self.powerState = powerState
+        self.lastConnectedAtUnixSeconds = lastConnectedAtUnixSeconds
+        self.updatedAtUnixSeconds = updatedAtUnixSeconds
+        self.powerStateUpdatedAtUnixSeconds = powerStateUpdatedAtUnixSeconds
+    }
+
+    var effectivePowerStateUpdatedAtUnixSeconds: Int64? {
+        guard powerState != .unknown else {
+            return nil
+        }
+        return powerStateUpdatedAtUnixSeconds ?? updatedAtUnixSeconds
+    }
+
+    func isPowerStateStale(atUnixSeconds now: Int64) -> Bool {
+        guard let recordedAt = effectivePowerStateUpdatedAtUnixSeconds else {
+            return false
+        }
+        return now - recordedAt >= Self.powerStateStalenessSeconds
+    }
+
+    func powerStateStaleDate() -> Date? {
+        guard let recordedAt = effectivePowerStateUpdatedAtUnixSeconds else {
+            return nil
+        }
+        return Date(timeIntervalSince1970: TimeInterval(recordedAt + Self.powerStateStalenessSeconds))
+    }
 
     static func stableHostID(forPublicKeyHex publicKeyHex: String) -> UUID {
         let normalized = publicKeyHex
@@ -37,6 +80,75 @@ struct WidgetHostSnapshot: Codable, Equatable, Hashable, Identifiable, Sendable 
             bytes[12], bytes[13], bytes[14], bytes[15]
         )
         return UUID(uuid: uuidBytes)
+    }
+}
+
+struct WidgetHostTimelineSpec: Equatable, Sendable {
+    let date: Date
+    let primaryHost: WidgetHostSnapshot?
+    let hosts: [WidgetHostSnapshot]
+    let isConfiguredHostMissing: Bool
+}
+
+enum WidgetHostTimelineBuilder {
+    static func makeEntries(
+        payload: WidgetSnapshotPayload,
+        selectedID: UUID?,
+        now: Date
+    ) -> [WidgetHostTimelineSpec] {
+        let selected = payload.resolveConfiguredHost(selectedID: selectedID)
+        let mediumHosts = payload.resolveMediumWidgetHosts(selectedID: selectedID, limit: 4)
+        let isMissing = selectedID != nil && selected == nil
+        var dates = [now]
+        var seenTimestamps: Set<Int64> = [Int64(now.timeIntervalSince1970)]
+
+        var visibleHosts = mediumHosts
+        if let selected, !visibleHosts.contains(where: { $0.id == selected.id }) {
+            visibleHosts.insert(selected, at: 0)
+        }
+        let staleDates = visibleHosts
+            .compactMap { $0.powerStateStaleDate() }
+            .filter { $0 > now }
+            .sorted()
+        for staleDate in staleDates {
+            let stamp = Int64(staleDate.timeIntervalSince1970)
+            if seenTimestamps.insert(stamp).inserted {
+                dates.append(staleDate)
+            }
+        }
+        return dates.map { entryDate in
+            WidgetHostTimelineSpec(
+                date: entryDate,
+                primaryHost: selected,
+                hosts: mediumHosts,
+                isConfiguredHostMissing: isMissing
+            )
+        }
+    }
+}
+
+enum WidgetPowerStatusCopy {
+    static func homeScreenBadge(for host: WidgetHostSnapshot, at date: Date) -> LocalizedStringResource? {
+        guard host.powerState != .unknown else {
+            return nil
+        }
+        let isStale = host.isPowerStateStale(atUnixSeconds: Int64(date.timeIntervalSince1970))
+        switch (host.powerState, isStale) {
+        case (.awake, false):
+            return "Awake"
+        case (.awake, true):
+            return "Awake · Stale"
+        case (.locked, false):
+            return "Locked"
+        case (.locked, true):
+            return "Locked · Stale"
+        case (.asleep, false):
+            return "Asleep"
+        case (.asleep, true):
+            return "Asleep · Stale"
+        case (.unknown, _):
+            return nil
+        }
     }
 }
 
@@ -142,7 +254,8 @@ struct WidgetSnapshotPayload: Codable, Equatable, Sendable {
                 groupName: host.groupName.map { truncateUTF8($0, maxBytes: maxGroupNameBytes) },
                 powerState: host.powerState,
                 lastConnectedAtUnixSeconds: host.lastConnectedAtUnixSeconds,
-                updatedAtUnixSeconds: host.updatedAtUnixSeconds
+                updatedAtUnixSeconds: host.updatedAtUnixSeconds,
+                powerStateUpdatedAtUnixSeconds: host.powerStateUpdatedAtUnixSeconds
             )
         }
         var trimmedGroups = Array(groups.prefix(maxGroupCount)).map { group in

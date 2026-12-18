@@ -1,0 +1,326 @@
+import AppIntents
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import TransportCore
+
+extension HostPowerControlAction {
+    var powerActionKind: PowerActionKind {
+        switch self {
+        case .lock:
+            .lock
+        case .sleep:
+            .sleep
+        }
+    }
+}
+
+struct OSSurfacePowerCoordinator: Sendable {
+    typealias ShortPowerActionSender = @Sendable (
+        PowerActionKind,
+        PairedHostRecord,
+        [PairedHostRecord],
+        NoisePublicKey,
+        NoisePrivateKey
+    ) async -> ShortPowerActionOutcome
+
+    let isAppLocked: @Sendable () async -> Bool
+    let isPairing: @Sendable () async -> Bool
+    let loadHosts: @Sendable () async throws -> [PairedHostRecord]
+    let loadIdentityKey: @Sendable () async throws -> NoisePrivateKey?
+    let isHostFullControl: @Sendable (PairedHostRecord, [PairedHostRecord]) async -> Bool
+    let sendPowerAction: ShortPowerActionSender
+    let snapshotStore: WidgetSnapshotStore
+    let clock: @Sendable () -> Int64
+    let onReloadWidgetTimelines: @Sendable () -> Void
+    let onHostMissing: @Sendable () async -> Void
+
+    func runPowerIntent(
+        hostID: UUID,
+        action: PowerActionKind,
+        source _: OSSurfacePowerSource = .appIntent
+    ) async -> OSSurfacePowerExecutionResult {
+        if await isAppLocked() {
+            return .failed(.appLocked)
+        }
+        if await isPairing() {
+            return .failed(.busyPairing)
+        }
+        let liveHosts: [PairedHostRecord]
+        do {
+            liveHosts = try await loadHosts()
+        } catch {
+            return .failed(.keychainLocked)
+        }
+        guard let record = liveHosts.first(where: {
+            WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == hostID
+        }) else {
+            await onHostMissing()
+            return .failed(.hostNotFound)
+        }
+        guard await isHostFullControl(record, liveHosts) else {
+            return .failed(.viewOnlyPairing)
+        }
+        let identityKey: NoisePrivateKey
+        do {
+            guard let existingKey = try await loadIdentityKey() else {
+                return .failed(.authFailed)
+            }
+            identityKey = existingKey
+        } catch {
+            return .failed(.keychainLocked)
+        }
+        guard let hostPublicKey = try? record.noisePublicKey() else {
+            return .failed(.authFailed)
+        }
+        if await isAppLocked() {
+            return .failed(.appLocked)
+        }
+        let outcome = await sendPowerAction(action, record, liveHosts, hostPublicKey, identityKey)
+        return finalizeOutcome(outcome, hostID: hostID, hostName: record.hostName, action: action)
+    }
+
+    private func finalizeOutcome(
+        _ outcome: ShortPowerActionOutcome,
+        hostID: UUID,
+        hostName: String,
+        action: PowerActionKind
+    ) -> OSSurfacePowerExecutionResult {
+        switch outcome {
+        case let .completed(result, _):
+            finalizeHostResult(result, hostID: hostID, hostName: hostName, action: action)
+        case .tierRestricted:
+            .failed(.tierRestricted)
+        case .authFailed:
+            .failed(.authFailed)
+        case .hostUnsupported:
+            .failed(.hostUnsupported)
+        case let .protocolVersionMismatch(version):
+            .failed(.protocolVersionMismatch(version))
+        case .peerDeniedByHost:
+            .failed(.peerDeniedByHost)
+        case .unreachable:
+            .failed(.unreachable)
+        }
+    }
+
+    private func finalizeHostResult(
+        _ result: PowerActionResult,
+        hostID: UUID,
+        hostName: String,
+        action: PowerActionKind
+    ) -> OSSurfacePowerExecutionResult {
+        switch result.status {
+        case .done:
+            let nextState: WidgetHostPowerState = action == .lock ? .locked : .asleep
+            try? snapshotStore.updatePowerStateSnapshot(
+                hostID: hostID,
+                powerState: nextState,
+                nowUnixSeconds: clock()
+            )
+            onReloadWidgetTimelines()
+            return .succeeded(HostPowerUpdate(hostID: hostID, hostName: hostName, powerState: nextState))
+        case .refusedViewOnly:
+            return .failed(.hostViewOnly)
+        case .refusedNotReady:
+            return .failed(.hostNotReady)
+        case .failed:
+            return .failed(.hostFailed)
+        }
+    }
+
+    @MainActor
+    static func makeLiveFallback() -> Self {
+        let hostStore = PairedHostStore()
+        let identityStore = ClientIdentityStore()
+        let authStore = CloudflareAuthStore()
+        let entitlementAdapter = StoreKitEntitlementAdapter()
+        let snapshotStore = WidgetSnapshotStoreRegistry.activeStore()
+        let lockPreferenceKey = FaceIDLockController.preferenceKey
+        return Self(
+            isAppLocked: {
+                UserDefaultsClientPreferenceBackend().bool(forKey: lockPreferenceKey)
+            },
+            isPairing: { false },
+            loadHosts: { try await hostStore.loadHosts() },
+            loadIdentityKey: { try identityStore.loadExistingStaticKey() },
+            isHostFullControl: { host, allHosts in
+                let snapshot = await entitlementAdapter.verifyEntitlement()
+                return snapshot.accessLevel(for: host, in: allHosts) == .fullControl
+            },
+            sendPowerAction: { action, record, allHosts, hostPublicKey, clientKey in
+                let snapshot = await entitlementAdapter.verifyEntitlement()
+                let allowance = snapshot.hostAllowance(forHostPublicKeyHex: record.publicKeyHex, in: allHosts)
+                let client = ShortPowerActionClient(
+                    clientStaticKey: clientKey,
+                    cloudflareAuthProvider: { route in
+                        if case let .cloudflareNamedTunnel(hostname) = route {
+                            return await authStore.auth(forHostname: hostname)
+                        }
+                        return .none
+                    }
+                )
+                return await client.sendPowerAction(
+                    action,
+                    routes: record.parsedRoutes,
+                    hostPublicKey: hostPublicKey,
+                    hostAllowance: allowance
+                )
+            },
+            snapshotStore: snapshotStore,
+            clock: { Int64(Date().timeIntervalSince1970) },
+            onReloadWidgetTimelines: { WorkspaceStore.defaultReloadWidgetTimelines() },
+            onHostMissing: {}
+        )
+    }
+}
+
+enum OSSurfacePowerDialogCopy {
+    static func message(
+        for result: OSSurfacePowerExecutionResult,
+        action: HostPowerControlAction,
+        hostName: String
+    ) -> LocalizedStringResource {
+        switch result {
+        case let .succeeded(update):
+            switch update.powerState {
+            case .locked:
+                "Locked \(update.hostName)."
+            case .asleep:
+                "\(update.hostName) is going to sleep."
+            case .awake, .unknown:
+                "Completed power action for \(update.hostName)."
+            }
+        case .deferred:
+            "Open Vetro to finish the power action for \(hostName)."
+        case let .failed(error):
+            errorMessage(for: error, action: action, hostName: hostName)
+        }
+    }
+
+    private static func errorMessage(
+        for error: OSSurfacePowerError,
+        action: HostPowerControlAction,
+        hostName: String
+    ) -> LocalizedStringResource {
+        switch error {
+        case .appLocked:
+            "Unlock Vetro before running power actions."
+        case .keychainLocked:
+            "Unlock this device to access paired Hosts."
+        case .busyPairing:
+            "Finish pairing before running a Host power action."
+        case .hostNotFound:
+            "\(hostName) is no longer paired."
+        case .viewOnlyPairing, .hostViewOnly:
+            "Power actions require full control."
+        case .hostNotReady:
+            "\(hostName) is not ready for that power action."
+        case .hostFailed:
+            action == .lock
+                ? "Could not lock \(hostName)."
+                : "Could not put \(hostName) to sleep."
+        case .hostUnsupported:
+            "Update Vetro on \(hostName) to use quick power actions."
+        case .protocolVersionMismatch:
+            "Update Vetro on both devices to run power actions."
+        case .tierRestricted:
+            "Remote power actions require Vetro Personal."
+        case .authFailed, .peerDeniedByHost:
+            "Pair \(hostName) again to run power actions."
+        case .unreachable:
+            "Could not reach \(hostName)."
+        }
+    }
+}
+
+struct LockHostIntent: AppIntent {
+    static let title: LocalizedStringResource = "Lock Host"
+    static let description = IntentDescription("Lock a paired Host without opening a Session.")
+    static let supportedModes: IntentModes = .background
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @Parameter(title: "Host")
+    var host: WidgetHostEntity
+
+    init() {}
+
+    init(host: WidgetHostEntity) {
+        self.host = host
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let result = await executeBackgroundPowerIntent(hostID: host.id, action: .lock)
+        return .result(dialog: IntentDialog(OSSurfacePowerDialogCopy.message(
+            for: result,
+            action: .lock,
+            hostName: host.displayName
+        )))
+    }
+}
+
+struct SleepHostIntent: AppIntent {
+    static let title: LocalizedStringResource = "Sleep Host"
+    static let description = IntentDescription("Put a paired Host to sleep without opening a Session.")
+    static let supportedModes: IntentModes = .background
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @Parameter(title: "Host")
+    var host: WidgetHostEntity
+
+    init() {}
+
+    init(host: WidgetHostEntity) {
+        self.host = host
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let result = await executeBackgroundPowerIntent(hostID: host.id, action: .sleep)
+        return .result(dialog: IntentDialog(OSSurfacePowerDialogCopy.message(
+            for: result,
+            action: .sleep,
+            hostName: host.displayName
+        )))
+    }
+}
+
+struct WakeHostIntent: AppIntent {
+    static let title: LocalizedStringResource = "Wake Host"
+    static let description = IntentDescription("Wake a paired Host on your local network.")
+    static let supportedModes: IntentModes = .background
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @Parameter(title: "Host")
+    var host: WidgetHostEntity
+
+    init() {}
+
+    init(host: WidgetHostEntity) {
+        self.host = host
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        .result(dialog: IntentDialog("Wake on local network is coming soon for \(host.displayName)."))
+    }
+}
+
+@MainActor
+private func executeBackgroundPowerIntent(
+    hostID: UUID,
+    action: HostPowerControlAction
+) async -> OSSurfacePowerExecutionResult {
+    if OSSurfacePowerDispatch.hasRegisteredHandler() {
+        return await OSSurfacePowerDispatch.submit(
+            OSSurfacePowerRequest(hostID: hostID, action: action, source: .appIntent)
+        )
+    }
+    return await OSSurfacePowerCoordinator.makeLiveFallback().runPowerIntent(
+        hostID: hostID,
+        action: action.powerActionKind,
+        source: .appIntent
+    )
+}

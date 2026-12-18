@@ -173,6 +173,9 @@ extension WorkspaceStore {
             displays: welcome.displays,
             hostInputEnabled: welcome.inputEnabled
         )
+        if let activeHex = activeConnectedHostPublicKeyHex {
+            recordWidgetHostPowerState(forHostPublicKeyHex: activeHex, powerState: .awake)
+        }
         _ = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         if !welcome.inputEnabled {
             cancelDictationSynchronously(reason: .viewOnly)

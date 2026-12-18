@@ -71,10 +71,16 @@ extension WorkspaceStore {
         switch (result.action, result.status) {
         case (.lock, .done):
             productivity.lastPowerActionNotice = "Mac locked."
+            if let activeHex = activeConnectedHostPublicKeyHex {
+                recordWidgetHostPowerState(forHostPublicKeyHex: activeHex, powerState: .locked)
+            }
         case (.sleep, .done):
             productivity.suppressAutoFailoverForSleepToken = token
             cancelFailover()
             productivity.lastPowerActionNotice = "Mac is going to sleep."
+            if let activeHex = activeConnectedHostPublicKeyHex {
+                recordWidgetHostPowerState(forHostPublicKeyHex: activeHex, powerState: .asleep)
+            }
         case (_, .refusedViewOnly):
             productivity.lastPowerActionNotice = "Power actions require full control."
         case (_, .refusedNotReady):

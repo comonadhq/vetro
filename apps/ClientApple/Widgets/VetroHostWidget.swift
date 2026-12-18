@@ -15,6 +15,25 @@ struct VetroHostTimelineEntry: TimelineEntry {
     let primaryHost: WidgetHostSnapshot?
     let hosts: [WidgetHostSnapshot]
     let isConfiguredHostMissing: Bool
+
+    init(
+        date: Date,
+        primaryHost: WidgetHostSnapshot?,
+        hosts: [WidgetHostSnapshot],
+        isConfiguredHostMissing: Bool
+    ) {
+        self.date = date
+        self.primaryHost = primaryHost
+        self.hosts = hosts
+        self.isConfiguredHostMissing = isConfiguredHostMissing
+    }
+
+    init(spec: WidgetHostTimelineSpec) {
+        date = spec.date
+        primaryHost = spec.primaryHost
+        hosts = spec.hosts
+        isConfiguredHostMissing = spec.isConfiguredHostMissing
+    }
 }
 
 struct VetroHostTimelineProvider: AppIntentTimelineProvider {
@@ -36,27 +55,31 @@ struct VetroHostTimelineProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: VetroHostWidgetConfiguration, in _: Context) async -> VetroHostTimelineEntry {
-        buildEntry(for: configuration)
+        let now = Date()
+        let payload = WidgetSnapshotStore().loadRecovering()
+        let specs = WidgetHostTimelineBuilder.makeEntries(
+            payload: payload,
+            selectedID: configuration.host?.id,
+            now: now
+        )
+        if let first = specs.first {
+            return VetroHostTimelineEntry(spec: first)
+        }
+        return VetroHostTimelineEntry(date: now, primaryHost: nil, hosts: [], isConfiguredHostMissing: false)
     }
 
     func timeline(
         for configuration: VetroHostWidgetConfiguration,
         in _: Context
     ) async -> Timeline<VetroHostTimelineEntry> {
-        let entry = buildEntry(for: configuration)
-        return Timeline(entries: [entry], policy: .never)
-    }
-
-    private func buildEntry(for configuration: VetroHostWidgetConfiguration) -> VetroHostTimelineEntry {
+        let now = Date()
         let payload = WidgetSnapshotStore().loadRecovering()
-        let selectedID = configuration.host?.id
-        let selected = payload.resolveConfiguredHost(selectedID: selectedID)
-        return VetroHostTimelineEntry(
-            date: Date(),
-            primaryHost: selected,
-            hosts: payload.resolveMediumWidgetHosts(selectedID: selectedID, limit: 4),
-            isConfiguredHostMissing: selectedID != nil && selected == nil
-        )
+        let entries = WidgetHostTimelineBuilder.makeEntries(
+            payload: payload,
+            selectedID: configuration.host?.id,
+            now: now
+        ).map(VetroHostTimelineEntry.init(spec:))
+        return Timeline(entries: entries, policy: .never)
     }
 }
 
@@ -162,9 +185,17 @@ private struct VetroHostWidgetEntryView: View {
                     .font(.headline)
                     .lineLimit(2)
                     .privacySensitive()
-                Text("Connect")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if let powerBadge = WidgetPowerStatusCopy.homeScreenBadge(for: host, at: entry.date) {
+                    Text(powerBadge)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .privacySensitive()
+                } else {
+                    Text("Connect")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             } else if entry.isConfiguredHostMissing {
                 Text("Mac unavailable")
                     .font(.headline)
@@ -219,10 +250,19 @@ private struct VetroHostWidgetEntryView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: "desktopcomputer")
                                     .font(.caption.weight(.semibold))
-                                Text(host.displayName)
-                                    .font(.subheadline.weight(.medium))
-                                    .lineLimit(1)
-                                    .privacySensitive()
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(host.displayName)
+                                        .font(.subheadline.weight(.medium))
+                                        .lineLimit(1)
+                                        .privacySensitive()
+                                    if let badge = WidgetPowerStatusCopy.homeScreenBadge(for: host, at: entry.date) {
+                                        Text(badge)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                            .privacySensitive()
+                                    }
+                                }
                                 Spacer(minLength: 0)
                             }
                             .padding(.horizontal, 10)

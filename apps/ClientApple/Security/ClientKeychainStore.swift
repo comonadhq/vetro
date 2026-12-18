@@ -138,6 +138,17 @@ struct ClientIdentityStore: Sendable {
         self.account = account
     }
 
+    func loadExistingStaticKey() throws(ClientKeychainError) -> NoisePrivateKey? {
+        guard let rawBytes = try backend.readData(service: service, account: account) else {
+            return nil
+        }
+        do {
+            return try NoisePrivateKey(rawBytes: rawBytes)
+        } catch {
+            throw .decodingFailed("Failed to decode persisted client static key")
+        }
+    }
+
     func loadOrCreateStaticKey() throws(ClientKeychainError) -> ClientIdentityLoadResult {
         if let rawBytes = try backend.readData(service: service, account: account) {
             do {

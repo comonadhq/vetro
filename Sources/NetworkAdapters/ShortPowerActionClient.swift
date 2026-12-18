@@ -126,7 +126,7 @@ public struct ShortPowerActionClient: Sendable {
         self.sendDualWSS = sendDualWSS
     }
 
-    public func send(
+    public func sendPowerAction(
         _ action: PowerActionKind,
         requestID: UUID = UUID(),
         routes: [TransportRoute],
@@ -134,7 +134,7 @@ public struct ShortPowerActionClient: Sendable {
         hostAllowance: HostAllowance,
         timeoutSeconds: TimeInterval = 5.0
     ) async -> ShortPowerActionOutcome {
-        await send(
+        await sendPowerAction(
             action,
             requestID: requestID,
             routes: routes,
@@ -144,7 +144,7 @@ public struct ShortPowerActionClient: Sendable {
         )
     }
 
-    public func send(
+    public func sendPowerAction(
         _ action: PowerActionKind,
         requestID: UUID = UUID(),
         routes: [TransportRoute],

@@ -184,6 +184,10 @@ final class WorkspaceStore {
     @ObservationIgnored var surfaceLaunchDrainTask: Task<Void, Never>?
     @ObservationIgnored var surfaceLaunchDrainID: UInt64 = 0
     @ObservationIgnored var inFlightSurfaceLaunchToken: PendingSurfaceConnect?
+    @ObservationIgnored var pendingControlCenterPowerRequest: OSSurfacePowerRequest?
+    @ObservationIgnored var controlCenterPowerTask: Task<Void, Never>?
+    @ObservationIgnored var shortPowerQUICSenderOverride: ShortPowerActionClient.QUICPowerActionSender?
+    @ObservationIgnored var shortPowerDualWSSSenderOverride: ShortPowerActionClient.DualWSSPowerActionSender?
 
     let widgetSnapshotStore: WidgetSnapshotStore
     let onReloadWidgetTimelines: @Sendable () -> Void
