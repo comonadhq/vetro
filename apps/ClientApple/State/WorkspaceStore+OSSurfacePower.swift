@@ -62,24 +62,49 @@ extension WorkspaceStore {
         powerState: WidgetHostPowerState
     ) {
         let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: publicKeyHex)
-        let store = widgetSnapshotStore
-        let reload = onReloadWidgetTimelines
         let now = clock()
         Task { @MainActor [weak self] in
             guard let self else {
                 return
             }
-            await self.enqueueHostKeychainOperation { () async in
-                do {
-                    try store.updatePowerStateSnapshot(
-                        hostID: hostID,
-                        powerState: powerState,
-                        nowUnixSeconds: now
-                    )
-                    reload()
-                } catch {
-                    return
-                }
+            await self.updateWidgetHostPowerStateSerialized(
+                hostID: hostID,
+                powerState: powerState,
+                nowUnixSeconds: now
+            )
+        }
+    }
+
+    func updateWidgetHostPowerStateSerialized(
+        hostID: UUID,
+        powerState: WidgetHostPowerState,
+        nowUnixSeconds: Int64
+    ) async {
+        let store = widgetSnapshotStore
+        let reload = onReloadWidgetTimelines
+        await enqueueHostKeychainOperation { () async in
+            let liveHosts: [PairedHostRecord]
+            do {
+                liveHosts = try await self.hostStore.loadHosts()
+            } catch {
+                return
+            }
+            guard liveHosts.contains(where: {
+                WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == hostID
+            }) else {
+                try? store.removeHost(id: hostID, nowUnixSeconds: nowUnixSeconds)
+                reload()
+                return
+            }
+            do {
+                try store.updatePowerStateSnapshot(
+                    hostID: hostID,
+                    powerState: powerState,
+                    nowUnixSeconds: nowUnixSeconds
+                )
+                reload()
+            } catch {
+                return
             }
         }
     }
@@ -175,9 +200,14 @@ extension WorkspaceStore {
                     canSendPowerFrame: canSendPowerFrame
                 )
             },
-            snapshotStore: widgetSnapshotStore,
+            updatePowerStateSnapshot: { [weak self] hostID, powerState, nowUnixSeconds in
+                await self?.updateWidgetHostPowerStateSerialized(
+                    hostID: hostID,
+                    powerState: powerState,
+                    nowUnixSeconds: nowUnixSeconds
+                )
+            },
             clock: clock,
-            onReloadWidgetTimelines: onReloadWidgetTimelines,
             onHostMissing: { [weak self] in
                 await self?.syncWidgetSnapshotsSerialized()
             }

@@ -39,9 +39,8 @@ struct OSSurfacePowerCoordinator: Sendable {
     let loadIdentityKey: @Sendable () async throws -> NoisePrivateKey?
     let isHostFullControl: @Sendable (PairedHostRecord, [PairedHostRecord]) async -> Bool
     let sendPowerAction: ShortPowerActionSender
-    let snapshotStore: WidgetSnapshotStore
+    let updatePowerStateSnapshot: @Sendable (UUID, WidgetHostPowerState, Int64) async -> Void
     let clock: @Sendable () -> Int64
-    let onReloadWidgetTimelines: @Sendable () -> Void
     let onHostMissing: @Sendable () async -> Void
 
     func runPowerIntent(
@@ -111,7 +110,7 @@ struct OSSurfacePowerCoordinator: Sendable {
             let blocked = await checkAuthorizationError(expectedGeneration: expectedLockGeneration) ?? .appLocked
             return .failed(blocked)
         }
-        return finalizeOutcome(outcome, hostID: hostID, hostName: record.hostName, action: action)
+        return await finalizeOutcome(outcome, hostID: hostID, hostName: record.hostName, action: action)
     }
 
     private func blockedError(
@@ -143,10 +142,10 @@ struct OSSurfacePowerCoordinator: Sendable {
         hostID: UUID,
         hostName: String,
         action: PowerActionKind
-    ) -> OSSurfacePowerExecutionResult {
+    ) async -> OSSurfacePowerExecutionResult {
         switch outcome {
         case let .completed(result, _):
-            finalizeHostResult(result, hostID: hostID, hostName: hostName, action: action)
+            await finalizeHostResult(result, hostID: hostID, hostName: hostName, action: action)
         case .cancelled:
             .failed(.appLocked)
         case .replyUncertain:
@@ -171,16 +170,11 @@ struct OSSurfacePowerCoordinator: Sendable {
         hostID: UUID,
         hostName: String,
         action: PowerActionKind
-    ) -> OSSurfacePowerExecutionResult {
+    ) async -> OSSurfacePowerExecutionResult {
         switch result.status {
         case .done:
             let nextState: WidgetHostPowerState = action == .lock ? .locked : .asleep
-            try? snapshotStore.updatePowerStateSnapshot(
-                hostID: hostID,
-                powerState: nextState,
-                nowUnixSeconds: clock()
-            )
-            onReloadWidgetTimelines()
+            await updatePowerStateSnapshot(hostID, nextState, clock())
             return .succeeded(HostPowerUpdate(hostID: hostID, hostName: hostName, powerState: nextState))
         case .refusedViewOnly:
             return .failed(.hostViewOnly)
@@ -244,9 +238,17 @@ struct OSSurfacePowerCoordinator: Sendable {
                 }.value
                 return outcome
             },
-            snapshotStore: snapshotStore,
+            updatePowerStateSnapshot: { hostID, powerState, nowUnixSeconds in
+                await FallbackWidgetSnapshotSerializer.shared.updatePowerState(
+                    hostID: hostID,
+                    powerState: powerState,
+                    nowUnixSeconds: nowUnixSeconds,
+                    hostStore: hostStore,
+                    snapshotStore: snapshotStore,
+                    reloadTimelines: { WorkspaceStore.defaultReloadWidgetTimelines() }
+                )
+            },
             clock: { Int64(Date().timeIntervalSince1970) },
-            onReloadWidgetTimelines: { WorkspaceStore.defaultReloadWidgetTimelines() },
             onHostMissing: {}
         )
     }
@@ -469,5 +471,42 @@ private actor FallbackBackgroundTailnetLease {
             try? await Task.sleep(for: .milliseconds(25))
         }
         return (try? await node.statusSnapshot()) != nil ? node : nil
+    }
+}
+
+private actor FallbackWidgetSnapshotSerializer {
+    static let shared = FallbackWidgetSnapshotSerializer()
+
+    func updatePowerState(
+        hostID: UUID,
+        powerState: WidgetHostPowerState,
+        nowUnixSeconds: Int64,
+        hostStore: PairedHostStore,
+        snapshotStore: WidgetSnapshotStore,
+        reloadTimelines: @Sendable () -> Void
+    ) async {
+        let liveHosts: [PairedHostRecord]
+        do {
+            liveHosts = try await hostStore.loadHosts()
+        } catch {
+            return
+        }
+        guard liveHosts.contains(where: {
+            WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == hostID
+        }) else {
+            try? snapshotStore.removeHost(id: hostID, nowUnixSeconds: nowUnixSeconds)
+            reloadTimelines()
+            return
+        }
+        do {
+            try snapshotStore.updatePowerStateSnapshot(
+                hostID: hostID,
+                powerState: powerState,
+                nowUnixSeconds: nowUnixSeconds
+            )
+            reloadTimelines()
+        } catch {
+            return
+        }
     }
 }

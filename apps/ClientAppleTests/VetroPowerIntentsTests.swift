@@ -270,9 +270,14 @@ struct VetroPowerIntentsTests {
                     canSendPowerFrame: canSendPowerFrame
                 )
             },
-            snapshotStore: snapshotStore,
+            updatePowerStateSnapshot: { updatedHostID, powerState, nowUnixSeconds in
+                try? snapshotStore.updatePowerStateSnapshot(
+                    hostID: updatedHostID,
+                    powerState: powerState,
+                    nowUnixSeconds: nowUnixSeconds
+                )
+            },
             clock: { 1_800_000_100 },
-            onReloadWidgetTimelines: {},
             onHostMissing: {}
         )
         let refused = await coordinator.runPowerIntent(hostID: hostID, action: .lock, source: .appIntent)
@@ -491,9 +496,8 @@ struct VetroPowerIntentsTests {
                     canSendPowerFrame: canSendPowerFrame
                 )
             },
-            snapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
+            updatePowerStateSnapshot: { _, _, _ in },
             clock: { 1_800_000_000 },
-            onReloadWidgetTimelines: {},
             onHostMissing: {}
         )
         let genOutcome = await genCoordinator.runPowerIntent(
@@ -636,6 +640,105 @@ struct VetroPowerIntentsTests {
         )
         #expect(offOutcome == .failed(.unreachable))
         #expect(await driver.calls.count { $0 == .start } == startsBeforeOff)
+    }
+
+    @Test("Late power reply serializes snapshot updates and never restores a removed Host")
+    func latePowerReplySerializesSnapshotUpdatesAndNeverRestoresRemovedHost() async throws {
+        let clientKey = NoisePrivateKey()
+        let hostAKey = NoisePrivateKey()
+        let hostBKey = NoisePrivateKey()
+        let keychain = InMemoryClientKeychainBackend()
+        try keychain.writeData(
+            clientKey.rawRepresentation,
+            service: ClientIdentityStore.defaultService,
+            account: ClientIdentityStore.defaultAccount
+        )
+        let hostStore = PairedHostStore(backend: keychain)
+        let hostA = PairedHostRecord(
+            hostName: "Host A",
+            publicKeyHex: hostAKey.publicKey.hexString,
+            endpoints: ["lan://192.168.1.10:51000"],
+            pairedAtUnixSeconds: 1_799_000_000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let hostB = PairedHostRecord(
+            hostName: "Host B",
+            publicKeyHex: hostBKey.publicKey.hexString,
+            endpoints: ["lan://192.168.1.11:51000"],
+            pairedAtUnixSeconds: 1_799_000_100,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(hostA)
+        try await hostStore.saveHost(hostB)
+
+        let hostAID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: hostA.publicKeyHex)
+        let hostBID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: hostB.publicKeyHex)
+        let snapshotBackend = InMemoryWidgetSnapshotBackend()
+        let snapshotStore = WidgetSnapshotStore(backend: snapshotBackend)
+        let now = Mutex<Int64>(1_800_000_000)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            enableBonjour: false,
+            clock: { now.withLock { $0 } },
+            networkPathMonitor: nil,
+            widgetSnapshotStore: snapshotStore,
+            onReloadWidgetTimelines: {}
+        )
+        await store.loadPairedHosts()
+        await store.syncWidgetSnapshotsSerialized()
+
+        let (enteredPowerA, enteredPowerACont) = AsyncStream<Void>.makeStream()
+        let (resumePowerA, resumePowerACont) = AsyncStream<Void>.makeStream()
+        store.shortPowerQUICSenderOverride = { request, host, _ throws(NetworkAdapterError) in
+            if host == "192.168.1.10" {
+                enteredPowerACont.yield()
+                for await _ in resumePowerA {
+                    break
+                }
+            }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+
+        let powerATask = Task { @MainActor in
+            await store.handleOSSurfacePowerRequest(
+                OSSurfacePowerRequest(hostID: hostAID, action: .lock, source: .appIntent)
+            )
+        }
+        for await _ in enteredPowerA {
+            break
+        }
+
+        let (enteredBarrier, enteredBarrierCont) = AsyncStream<Void>.makeStream()
+        let (resumeBarrier, resumeBarrierCont) = AsyncStream<Void>.makeStream()
+        let barrierTask = Task { @MainActor in
+            await store.enqueueHostKeychainOperation { () async in
+                try? await hostStore.removeHost(publicKeyHex: hostA.publicKeyHex)
+                enteredBarrierCont.yield()
+                for await _ in resumeBarrier {
+                    break
+                }
+            }
+        }
+        for await _ in enteredBarrier {
+            break
+        }
+
+        now.withLock { $0 = 1_800_000_020 }
+        resumePowerACont.yield()
+        try? await Task.sleep(for: .milliseconds(50))
+        let wroteOutsideQueue = (try? snapshotStore.load().host(withID: hostAID)?.powerState) == .locked
+        resumeBarrierCont.yield()
+        await barrierTask.value
+        _ = await powerATask.value
+
+        #expect(wroteOutsideQueue == false)
+        let finalPayload = try snapshotStore.load()
+        #expect(finalPayload.host(withID: hostAID) == nil)
+        #expect(finalPayload.host(withID: hostBID) != nil)
     }
 }
 
