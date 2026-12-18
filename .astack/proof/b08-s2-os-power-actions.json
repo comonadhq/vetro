@@ -68,7 +68,7 @@
       "obligation": "OSSURF-13"
     },
     {
-      "path": "apps/ClientAppleTests/VetroPowerIntentsTests.swift",
+      "path": "apps/ClientAppleTests/VetroPowerIntentsTests*.swift",
       "obligation": "OSSURF-12"
     },
     {

@@ -73,6 +73,7 @@ struct VetroPowerIntentsTests {
 
         _ = try await WakeHostIntent(host: entity).perform()
         #expect(receivedActions.withLock { $0 } == [.lock, .sleep])
+        try await Self.assertLeftIdentityAndAssociativityLaws()
     }
 
     @Test(
@@ -148,7 +149,7 @@ struct VetroPowerIntentsTests {
     @Test(
         "Widget power state marks stale at 5m and preserves prior snapshot [control:widget-power-staleness]"
     )
-    func widgetPowerStateStalenessTimelineAndAtomicFallback() throws {
+    func widgetPowerStateStalenessTimelineAndAtomicFallback() async throws {
         let secretKeyHex = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
         let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: secretKeyHex)
         let recordedAt: Int64 = 1_800_000_000
@@ -214,6 +215,7 @@ struct VetroPowerIntentsTests {
         #expect(WidgetPrivacyCopy.lockScreenAccessibilityLabel(for: updated) == "Vetro")
         #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .lock) == "Lock Host")
         #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .sleep) == "Sleep Host")
+        try await Self.assertRightIdentityLaws()
     }
 
     @Test("Coordinator composes sendPowerAction and snapshot update")
