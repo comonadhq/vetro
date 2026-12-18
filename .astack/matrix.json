@@ -200,7 +200,10 @@
     "apps/ClientAppleTests/ClientHostUpdateTests.swift",
     "apps/ClientAppleTests/WidgetSnapshotStoreTests.swift",
     "apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift",
-    "apps/ClientAppleTests/VetroAppIntentsTests.swift"
+    "apps/ClientAppleTests/VetroAppIntentsTests.swift",
+    "Tests/NetworkAdaptersTests/ShortNoisePowerActionTests.swift",
+    "apps/HostMacTests/HostShortPowerActionTests.swift",
+    "apps/ClientAppleTests/VetroPowerIntentsTests.swift"
   ],
   "links": [
     {
@@ -1373,6 +1376,15 @@
       "criterion": "OSSURF-11",
       "controls": [
         "widget-snapshot-and-lockscreen-safety"
+      ]
+    },
+    {
+      "criterion": "OSSURF-12",
+      "controls": [
+        "short-noise-power-action",
+        "host-short-noise-power-action",
+        "os-surface-power-intents",
+        "widget-power-staleness"
       ]
     },
     {

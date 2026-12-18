@@ -9,7 +9,7 @@ import TransportCore
 
 @Suite("Short Authenticated Noise Power Actions")
 struct ShortNoisePowerActionTests {
-    @Test("Wire codec isolates mode 0x04 and enforces protocol 11 [control:short-noise-power-action]")
+    @Test("Wire codec isolates mode 0x04 and enforces protocol 11")
     func wireCodecAndConfirmationTags() throws {
         #expect(ProtocolFeatureSet.v1Baseline.contains(.shortNoisePowerAction))
         #expect(HandshakeWireMode.powerAction.rawValue == 0x04)
@@ -95,7 +95,7 @@ struct ShortNoisePowerActionTests {
         #expect(receivedActions.withLock { $0 } == [.lock, .sleep])
     }
 
-    @Test("Dual-WSS power action opens 0 media sockets and preserves active Session [control:short-noise-power-action]")
+    @Test("Dual-WSS power action opens 0 media sockets and preserves active Session")
     func dualWebSocketPowerActionOpensZeroMediaSockets() async throws {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
@@ -138,7 +138,7 @@ struct ShortNoisePowerActionTests {
         #expect(await arbiter.activeSessionID == originalSessionID)
     }
 
-    @Test("Unauthorized, revoked, and non-power frames run 0 Host power calls [control:short-noise-power-action]")
+    @Test("Unauthorized, revoked, and non-power frames run 0 Host power calls")
     func unauthorizedRevokedAndNonPowerFramesRunZeroCalls() async throws {
         let hostKey = NoisePrivateKey()
         let pairedKey = NoisePrivateKey()
@@ -196,7 +196,7 @@ struct ShortNoisePowerActionTests {
 }
 
 extension ShortNoisePowerActionTests {
-    @Test("Older protocol 11 Host reports unsupported while wrong key fails auth [control:short-noise-power-action]")
+    @Test("Older protocol 11 Host reports unsupported while wrong key fails auth")
     func olderProtocol11HostDetectionAndWrongKeyIsolation() async throws {
         let hostKey = NoisePrivateKey()
         let wrongHostKey = NoisePrivateKey()
@@ -250,7 +250,7 @@ extension ShortNoisePowerActionTests {
     }
 
     @Test(
-        "ShortPowerActionClient stops after first Host reply [control:short-noise-power-action]"
+        "ShortPowerActionClient stops after first Host reply"
     )
     func shortPowerActionClientStopsAfterFirstReplyAndEnforcesTierGating() async {
         let hostKey = NoisePrivateKey().publicKey
@@ -287,7 +287,7 @@ extension ShortNoisePowerActionTests {
     }
 
     @Test(
-        "ShortPowerActionClient blocks Free tunnel and falls back on Personal [control:short-noise-power-action]"
+        "ShortPowerActionClient blocks Free tunnel and falls back on Personal"
     )
     func shortPowerActionClientTierBlockAndFallback() async {
         let hostKey = NoisePrivateKey().publicKey

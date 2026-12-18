@@ -47,14 +47,33 @@ client_intent_keys = {
     "Connect to Group",
     "Device Group",
     "Host",
+    "Host Power Action",
+    "Lock",
+    "Lock Host",
+    "Power Action",
+    "Sleep",
+    "Sleep Host",
+    "Wake Host",
     "Launch Vetro and connect to a paired Host.",
+    "Lock a paired Host without opening a Session.",
+    "Lock or sleep a paired Host without opening a Session.",
     "Open Vetro and connect to a paired Host.",
     "Open Vetro for a paired Device Group.",
+    "Put a paired Host to sleep without opening a Session.",
+    "Wake a paired Host on your local network.",
 }
 widget_intent_keys = {
     "Connect to Host",
     "Host",
+    "Host Power Action",
+    "Lock",
+    "Lock Host",
+    "Power Action",
+    "Sleep",
+    "Sleep Host",
     "Launch Vetro and connect to a paired Host.",
+    "Lock or sleep a paired Host without opening a Session.",
+    "Choose a paired Host and a Lock or Sleep action.",
     "Paired Host",
     "Choose a paired Host to open from this widget.",
     "Launch a Vetro Session to a paired Host.",
@@ -329,6 +348,8 @@ required_shortcut_phrases = {
     "Open ${host} with ${applicationName}",
     "Connect to ${group} in ${applicationName}",
     "Open ${group} with ${applicationName}",
+    "Lock ${host} in ${applicationName}",
+    "Sleep ${host} in ${applicationName}",
 }
 missing_declared_phrases = sorted(required_shortcut_phrases - expected_shortcut_keys)
 if missing_declared_phrases:
@@ -812,7 +833,7 @@ checkLocalizations() {
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
   verify_negative_controls "$archived_app"
   audit_app_bundle "$archived_app"
-  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 4 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 15 negative controls passed."
+  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 6 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 15 negative controls passed."
 }
 
 if [[ "${1:-}" == "--audit-app" ]]; then

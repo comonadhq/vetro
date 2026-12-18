@@ -76,7 +76,7 @@ struct VetroPowerIntentsTests {
     }
 
     @Test(
-        "Face ID lock, locked Keychain, and view-only pairing run 0 Host power calls [control:os-surface-power-intents]"
+        "Face ID lock, locked Keychain, and view-only pairing run 0 Host power calls"
     )
     func lockedAppLockedKeychainAndViewOnlyRunZeroHostCalls() async throws {
         let hostKey = NoisePrivateKey()
@@ -214,6 +214,67 @@ struct VetroPowerIntentsTests {
         #expect(WidgetPrivacyCopy.lockScreenAccessibilityLabel(for: updated) == "Vetro")
         #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .lock) == "Lock Host")
         #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .sleep) == "Sleep Host")
+    }
+
+    @Test("Coordinator composes sendPowerAction and snapshot update")
+    func coordinatorComposesSendPowerActionAndSnapshotUpdate() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let record = PairedHostRecord(
+            hostName: "Studio Host",
+            publicKeyHex: hostKey.publicKey.hexString,
+            endpoints: ["lan://192.168.1.40:51000"],
+            pairedAtUnixSeconds: 1_799_000_000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: record.publicKeyHex)
+        let snapshotStore = WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
+        try snapshotStore.syncWidgetSnapshots(
+            hosts: [
+                WidgetHostSnapshot(
+                    id: hostID,
+                    displayName: record.hostName,
+                    groupID: nil,
+                    groupName: nil,
+                    powerState: .awake,
+                    lastConnectedAtUnixSeconds: nil,
+                    updatedAtUnixSeconds: 1_800_000_000,
+                    powerStateUpdatedAtUnixSeconds: 1_800_000_000
+                )
+            ],
+            groups: [],
+            nowUnixSeconds: 1_800_000_000
+        )
+
+        let refusingClient = ShortPowerActionClient(
+            hostAddressResolver: { [$0] },
+            sendQUIC: { action, id, _, _, _, _ throws(NetworkAdapterError) in
+                PowerActionResult(requestID: id, action: action, status: .refusedViewOnly)
+            },
+            sendDualWSS: { _, _, _, _, _, _ throws(NetworkAdapterError) in throw .connectionClosed }
+        )
+        let coordinator = OSSurfacePowerCoordinator(
+            isAppLocked: { false },
+            isPairing: { false },
+            loadHosts: { [record] },
+            loadIdentityKey: { clientKey },
+            isHostFullControl: { _, _ in true },
+            sendPowerAction: { action, hostRecord, _, hostPublicKey, _ in
+                await refusingClient.sendPowerAction(
+                    action,
+                    routes: hostRecord.parsedRoutes,
+                    hostPublicKey: hostPublicKey,
+                    hostAllowance: .personal
+                )
+            },
+            snapshotStore: snapshotStore,
+            clock: { 1_800_000_100 },
+            onReloadWidgetTimelines: {},
+            onHostMissing: {}
+        )
+        let refused = await coordinator.runPowerIntent(hostID: hostID, action: .lock, source: .appIntent)
+        #expect(refused == .failed(.hostViewOnly))
+        #expect(try snapshotStore.load().host(withID: hostID)?.powerState == .awake)
     }
 }
 

@@ -11,7 +11,7 @@ import Testing
 @MainActor
 struct HostShortPowerActionTests {
     @Test(
-        "No-Session short Noise Lock and Sleep run with 0 Sessions [control:short-noise-power-action]"
+        "No-Session short Noise Lock and Sleep run with 0 Sessions [control:host-short-noise-power-action]"
     )
     func noSessionShortNoiseLockAndSleep() async throws {
         let hostKey = NoisePrivateKey()
@@ -60,7 +60,7 @@ struct HostShortPowerActionTests {
     }
 
     @Test(
-        "View-only and untrusted Accessibility refuse short power [control:short-noise-power-action]"
+        "View-only and untrusted Accessibility refuse short power"
     )
     func viewOnlyAndUntrustedAccessibilityRefuseWithZeroCalls() async throws {
         let hostKey = NoisePrivateKey()
@@ -115,7 +115,7 @@ struct HostShortPowerActionTests {
     }
 
     @Test(
-        "Short Noise Lock keeps Session while Sleep ends it cleanly [control:short-noise-power-action]"
+        "Short Noise Lock keeps Session while Sleep ends it cleanly"
     )
     func shortNoiseLockPreservesSessionAndSleepEndsWithHostSleeping() async throws {
         let hostKey = NoisePrivateKey()
