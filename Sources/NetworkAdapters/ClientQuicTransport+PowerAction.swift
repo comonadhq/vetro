@@ -31,7 +31,6 @@ extension ClientQuicTransport {
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval = 5.0
     ) async throws(NetworkAdapterError) -> PowerActionResult {
-        await close()
         let deadline = deadlineFromNow(seconds: max(0.05, timeoutSeconds))
         let lifetime = CompositeSocketLifetime()
         do throws(NetworkAdapterError) {
@@ -61,17 +60,7 @@ extension ClientQuicTransport {
         hostPublicKey: NoisePublicKey,
         lifetime: CompositeSocketLifetime
     ) async throws(NetworkAdapterError) -> PowerActionResult {
-        let streamChannel = try await openReadyStreamChannel(
-            to: endpoint,
-            lifetime: lifetime,
-            connectTimeoutSeconds: nil
-        )
-        handshakeChannel = streamChannel
-        defer {
-            if handshakeChannel === streamChannel {
-                handshakeChannel = nil
-            }
-        }
+        let streamChannel = try await openIsolatedPowerStreamChannel(to: endpoint, lifetime: lifetime)
 
         do throws(NetworkAdapterError) {
             var session = try await completePowerActionHandshake(
@@ -100,6 +89,32 @@ extension ClientQuicTransport {
             await streamChannel.close()
             throw error
         }
+    }
+
+    private func openIsolatedPowerStreamChannel(
+        to endpoint: NWEndpoint,
+        lifetime: CompositeSocketLifetime
+    ) async throws(NetworkAdapterError) -> QuicStreamChannel {
+        let parameters = makeClientQuicParameters(to: endpoint, queue: queue)
+        let connection = NWConnection(to: endpoint, using: parameters)
+        let targetQueue = queue
+        lifetime.register(abort: { connection.cancel() })
+        do throws(NetworkAdapterError) {
+            try await waitUntilConnectionReady(connection, queue: targetQueue)
+        } catch {
+            connection.cancel()
+            throw error
+        }
+        guard !Task.isCancelled, !lifetime.isAborted else {
+            connection.cancel()
+            throw .connectionClosed
+        }
+        let streamChannel = QuicStreamChannel(connection: connection)
+        lifetime.register(
+            abort: { connection.cancel() },
+            waitForClosure: { await streamChannel.close() }
+        )
+        return streamChannel
     }
 
     private func completePowerActionHandshake(
@@ -156,8 +171,9 @@ extension ClientQuicTransport {
                 .probe(noiseMessage1: message1)
             }
         )
+        let probeClient = ClientQuicTransport(clientStaticKey: clientStaticKey)
         do throws(NetworkAdapterError) {
-            _ = try await performHandshake(request, deadline: deadline)
+            _ = try await probeClient.performHandshake(request, deadline: deadline)
         } catch let .protocolViolation(.unsupportedProtocolVersion(version)) {
             throw .protocolViolation(.unsupportedProtocolVersion(version))
         } catch .unauthorizedPeer {

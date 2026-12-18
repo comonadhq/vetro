@@ -335,6 +335,46 @@ extension ShortNoisePowerActionTests {
         )
     }
 
+    @Test("QUIC sendPowerAction on connected transport keeps active Session open")
+    func quicSendPowerActionKeepsConnectedSessionOpen() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let store = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "iphone", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1000)
+        ])
+        let arbiter = HostSessionArbiter(
+            hostStaticKey: hostKey,
+            peerStore: store,
+            controlHeartbeatPolicy: .disabled
+        )
+        await arbiter.setPowerActionHandler { request in
+            PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+        let server = HostQuicServer(arbiter: arbiter)
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        defer { Task { await client.close() } }
+        _ = try await negotiateTestSession(on: arbiter, send: client.sendFrame, receive: client.receiveFrame)
+        let originalSessionID = try #require(await arbiter.activeSessionID)
+
+        let lockID = UUID()
+        let result = try await client.sendPowerAction(
+            .lock,
+            requestID: lockID,
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey
+        )
+        #expect(result == PowerActionResult(requestID: lockID, action: .lock, status: .done))
+        #expect(await client.isConnected)
+        #expect(await arbiter.activeSessionID == originalSessionID)
+        let pingFrame = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 42).encode())
+        try await client.sendFrame(pingFrame)
+    }
+
     private func makeForbiddenPowerActionFrames() throws -> [WireFrame] {
         try [
             WireFrame(
