@@ -113,5 +113,21 @@ struct VetroAppShortcuts: AppShortcutsProvider {
             shortTitle: "Connect to Group",
             systemImageName: "folder"
         )
+        AppShortcut(
+            intent: LockHostIntent(),
+            phrases: [
+                "Lock \(\.$host) in \(.applicationName)"
+            ],
+            shortTitle: "Lock Host",
+            systemImageName: "lock.fill"
+        )
+        AppShortcut(
+            intent: SleepHostIntent(),
+            phrases: [
+                "Sleep \(\.$host) in \(.applicationName)"
+            ],
+            shortTitle: "Sleep Host",
+            systemImageName: "moon.fill"
+        )
     }
 }

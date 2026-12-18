@@ -1,0 +1,466 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import Synchronization
+import TransportCore
+import UIKit
+
+struct PendingControlCenterPowerRequest: Equatable, Sendable {
+    let request: OSSurfacePowerRequest
+    let lockGeneration: UInt64
+
+    var hostID: UUID {
+        request.hostID
+    }
+}
+
+extension WorkspaceStore {
+    func handleOSSurfacePowerRequest(_ request: OSSurfacePowerRequest) async -> OSSurfacePowerExecutionResult {
+        if request.source == .controlCenter {
+            if faceIDLockController.isLocked || !isSceneActive {
+                pendingControlCenterPowerRequest = PendingControlCenterPowerRequest(
+                    request: request,
+                    lockGeneration: faceIDLockController.lockGeneration
+                )
+                return .deferred
+            }
+            pendingControlCenterPowerRequest = nil
+        }
+        return await executeOSSurfacePowerRequest(request)
+    }
+
+    func drainPendingControlCenterPowerRequestIfReady() {
+        guard !faceIDLockController.isLocked,
+              isSceneActive,
+              let pending = pendingControlCenterPowerRequest,
+              controlCenterPowerTask == nil
+        else {
+            return
+        }
+        pendingControlCenterPowerRequest = nil
+        guard pending.lockGeneration == faceIDLockController.lockGeneration else {
+            return
+        }
+        controlCenterPowerTask = Task { @MainActor [weak self] in
+            defer {
+                self?.controlCenterPowerTask = nil
+                self?.drainPendingControlCenterPowerRequestIfReady()
+            }
+            guard let self else {
+                return
+            }
+            _ = await self.executeOSSurfacePowerRequest(pending.request)
+        }
+    }
+
+    func clearPendingControlCenterPowerRequest() {
+        pendingControlCenterPowerRequest = nil
+        controlCenterPowerTask?.cancel()
+        controlCenterPowerTask = nil
+    }
+
+    func cancelActivePowerActionTasks() {
+        controlCenterPowerTask?.cancel()
+        controlCenterPowerTask = nil
+        let running = activePowerActionTasks
+        activePowerActionTasks.removeAll()
+        for task in running.values {
+            task.cancel()
+        }
+    }
+
+    func cancelAllPendingPowerActionsForLock() {
+        clearPendingControlCenterPowerRequest()
+        cancelActivePowerActionTasks()
+    }
+
+    func handleProtectedDataWillBecomeUnavailable() {
+        cancelAllPendingPowerActionsForLock()
+    }
+
+    func recordWidgetHostPowerState(
+        forHostPublicKeyHex publicKeyHex: String,
+        powerState: WidgetHostPowerState
+    ) {
+        let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: publicKeyHex)
+        let now = clock()
+        Task { @MainActor [weak self] in
+            guard let self else {
+                return
+            }
+            await self.updateWidgetHostPowerStateSerialized(
+                hostID: hostID,
+                powerState: powerState,
+                nowUnixSeconds: now
+            )
+        }
+    }
+
+    func updateWidgetHostPowerStateSerialized(
+        hostID: UUID,
+        powerState: WidgetHostPowerState,
+        nowUnixSeconds: Int64
+    ) async {
+        let store = widgetSnapshotStore
+        let reload = onReloadWidgetTimelines
+        let hostStore = hostStore
+        await enqueueHostKeychainOperation { () async in
+            await WidgetSnapshotWriteCoordinator.shared.updatePowerState(
+                PowerSnapshotWriteRequest(
+                    hostID: hostID,
+                    powerState: powerState,
+                    nowUnixSeconds: nowUnixSeconds
+                ),
+                hostStore: hostStore,
+                snapshotStore: store,
+                reloadTimelines: reload
+            )
+        }
+    }
+
+    private func executeOSSurfacePowerRequest(
+        _ request: OSSurfacePowerRequest
+    ) async -> OSSurfacePowerExecutionResult {
+        let taskID = UUID()
+        let task = Task<OSSurfacePowerExecutionResult, Never> { @MainActor [weak self] in
+            guard let self else {
+                return .failed(.hostNotReady)
+            }
+            let coordinator = self.makeOSSurfacePowerCoordinator()
+            return await coordinator.runPowerIntent(
+                hostID: request.hostID,
+                action: request.action.powerActionKind,
+                source: request.source
+            )
+        }
+        activePowerActionTasks[taskID] = task
+        let result = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        activePowerActionTasks.removeValue(forKey: taskID)
+        let fallbackName = pairedHosts.first(where: {
+            WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == request.hostID
+        })?.hostName ?? "Host"
+        let notice = OSSurfacePowerDialogCopy.message(
+            for: result,
+            action: request.action,
+            hostName: fallbackName
+        )
+        productivity.lastPowerActionNotice = notice
+        if case .failed = result {
+            lastErrorMessage = notice
+        }
+        return result
+    }
+
+    private func makeOSSurfacePowerCoordinator() -> OSSurfacePowerCoordinator {
+        OSSurfacePowerCoordinator(
+            authorizationState: { [weak self] in
+                await MainActor.run { self?.currentPowerAuthorizationState() ?? .lockedUnavailable }
+            },
+            isPairing: { [weak self] in
+                await MainActor.run { self?.operationState == .pairing }
+            },
+            loadHosts: { [weak self] in
+                guard let self else {
+                    throw ClientKeychainError.readFailed("WorkspaceStore unavailable")
+                }
+                return try await self.loadLiveHostsForPowerIntent()
+            },
+            loadIdentityKey: { [weak self] in
+                guard let self else {
+                    throw ClientKeychainError.readFailed("WorkspaceStore unavailable")
+                }
+                return try await MainActor.run { try self.identityStore.loadExistingStaticKey() }
+            },
+            isHostFullControl: { [weak self] host, allHosts in
+                await self?.verifyHostFullControlForPower(host, in: allHosts) ?? false
+            },
+            sendPowerAction: { [weak self] action, record, _, hostPublicKey, clientKey, canSendPowerFrame in
+                guard let self else {
+                    return .unreachable(.connectionClosedBeforeHandshake)
+                }
+                return await self.dispatchShortPowerAction(
+                    action: action,
+                    record: record,
+                    hostPublicKey: hostPublicKey,
+                    clientKey: clientKey,
+                    canSendPowerFrame: canSendPowerFrame
+                )
+            },
+            updatePowerStateSnapshot: { [weak self] hostID, powerState, nowUnixSeconds in
+                await self?.updateWidgetHostPowerStateSerialized(
+                    hostID: hostID,
+                    powerState: powerState,
+                    nowUnixSeconds: nowUnixSeconds
+                )
+            },
+            clock: clock,
+            onHostMissing: { [weak self] in
+                await self?.syncWidgetSnapshotsSerialized()
+            }
+        )
+    }
+
+    var effectiveTailnetPresence: TailnetAppPresence {
+        tailnetPresence == .background && tailnetBackgroundLeaseCount > 0 ? .foreground : tailnetPresence
+    }
+
+    private func currentPowerAuthorizationState() -> PowerAuthorizationState {
+        PowerAuthorizationState(
+            isAppLocked: faceIDLockController.isLocked,
+            lockGeneration: faceIDLockController.lockGeneration,
+            isProtectedDataAvailable: isProtectedDataAvailable?() ?? UIApplication.shared.isProtectedDataAvailable
+        )
+    }
+
+    private func verifyHostFullControlForPower(
+        _ host: PairedHostRecord,
+        in allHosts: [PairedHostRecord]
+    ) async -> Bool {
+        pairedHosts = allHosts
+        if entitlementAdapter.entitlementMode.requiresSubscriptionCheck {
+            await refreshEntitlement()
+        }
+        return effectiveEntitlement().accessLevel(for: host, in: allHosts) == .fullControl
+    }
+
+    private func loadLiveHostsForPowerIntent() async throws -> [PairedHostRecord] {
+        let result: Result<[PairedHostRecord], any Error> = await enqueueHostKeychainOperation { () async in
+            do {
+                let hosts = try await self.hostStore.loadHosts()
+                return .success(hosts)
+            } catch {
+                return .failure(error)
+            }
+        }
+        return try result.get()
+    }
+
+    private func dispatchShortPowerAction(
+        action: PowerActionKind,
+        record: PairedHostRecord,
+        hostPublicKey: NoisePublicKey,
+        clientKey: NoisePrivateKey,
+        canSendPowerFrame: @escaping @Sendable () async -> Bool
+    ) async -> ShortPowerActionOutcome {
+        let suppressedToken = prepareSleepFailoverSuppressionIfNeeded(
+            action: action,
+            hostPublicKeyHex: record.publicKeyHex
+        )
+        let dials = makeTailnetDials()
+        let leaseAcquired = PowerLeaseFlag()
+
+        let client = makeShortPowerActionClient(
+            identityKey: clientKey,
+            dials: dials,
+            leaseAcquired: leaseAcquired
+        )
+        let allowance = liveHostAllowance(forHostPublicKeyHex: record.publicKeyHex)
+        let outcome = await client.sendPowerAction(
+            action,
+            routes: record.parsedRoutes,
+            hostPublicKey: hostPublicKey,
+            hostAllowance: allowance,
+            canSendPowerFrame: canSendPowerFrame
+        )
+        let shouldReleaseLease = leaseAcquired.takeIfAcquired()
+        await Task { @MainActor [weak self] in
+            await dials.end()
+            if shouldReleaseLease {
+                await self?.endBackgroundTailnetPowerLease()
+            }
+        }.value
+        if suppressedToken != nil {
+            switch outcome {
+            case let .completed(result, _) where result.status == .done:
+                return outcome
+            case .replyUncertain:
+                return outcome
+            default:
+                break
+            }
+        }
+        if let suppressedToken, productivity.suppressAutoFailoverForSleepToken == suppressedToken {
+            productivity.suppressAutoFailoverForSleepToken = nil
+        }
+        return outcome
+    }
+
+    private func prepareSleepFailoverSuppressionIfNeeded(
+        action: PowerActionKind,
+        hostPublicKeyHex: String
+    ) -> UUID? {
+        guard action == .sleep,
+              connectionState.isConnected,
+              activeConnectedHostPublicKeyHex == hostPublicKeyHex
+        else {
+            return nil
+        }
+        let token = activeSessionToken
+        productivity.suppressAutoFailoverForSleepToken = token
+        cancelFailover()
+        return token
+    }
+
+    private func makeShortPowerActionClient(
+        identityKey: NoisePrivateKey,
+        dials: TailnetDialScope,
+        leaseAcquired: PowerLeaseFlag
+    ) -> ShortPowerActionClient {
+        let authStore = cloudflareAuthStore
+        let authProvider: ShortPowerActionClient.CloudflareAuthProvider = { route in
+            if case let .cloudflareNamedTunnel(hostname) = route {
+                return await authStore.auth(forHostname: hostname)
+            }
+            return .none
+        }
+        let quicSender = shortPowerQUICSenderOverride ?? makeDefaultShortPowerQUICSender(identityKey: identityKey)
+        let dualWSSSender = shortPowerDualWSSSenderOverride
+            ?? makeDefaultShortPowerDualWSSSender(identityKey: identityKey)
+        return ShortPowerActionClient(
+            hostAddressResolver: hostAddressResolver,
+            tailnetDialEndpoint: { [weak self] route in
+                if let self {
+                    let ready = await self.prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: leaseAcquired)
+                    guard ready else {
+                        return nil
+                    }
+                }
+                return await dials.dialEndpoint(for: route)
+            },
+            cloudflareAuthProvider: authProvider,
+            sendQUIC: quicSender,
+            sendDualWSS: dualWSSSender
+        )
+    }
+
+    private var powerTailnetReadinessTimeoutSeconds: TimeInterval {
+        let configured = Double(surfaceRequestTimeout.components.seconds)
+            + Double(surfaceRequestTimeout.components.attoseconds) / 1_000_000_000_000_000_000
+        return max(0.05, min(3.0, configured))
+    }
+
+    private func prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: PowerLeaseFlag) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(powerTailnetReadinessTimeoutSeconds)
+        if tailnetPresence == .background {
+            if leaseAcquired.claimFirstAttempt() {
+                guard let policyTask = beginBackgroundTailnetPowerLease() else {
+                    leaseAcquired.clear()
+                    return false
+                }
+                guard await BoundedTaskWait.awaitTask(policyTask, until: deadline) else {
+                    return false
+                }
+            } else {
+                guard leaseAcquired.isAcquired,
+                      await BoundedTaskWait.awaitTask(tailnetPolicyTail, until: deadline)
+                else {
+                    return false
+                }
+            }
+            return await waitForTailnetRunningForPowerIntent(until: deadline)
+        }
+        guard clientTailnet != nil else {
+            return true
+        }
+        guard isRemoteAccessOn, tailnetSettings.hasStoredSignIn, await BoundedTaskWait.awaitTask(
+            tailnetPolicyTail,
+            until: deadline
+        ) else {
+            return false
+        }
+        return await waitForTailnetRunningForPowerIntent(until: deadline)
+    }
+
+    private func beginBackgroundTailnetPowerLease() -> Task<Void, Never>? {
+        guard clientTailnet != nil, isRemoteAccessOn, tailnetSettings.hasStoredSignIn else {
+            return nil
+        }
+        tailnetBackgroundLeaseCount += 1
+        return enqueueTailnetPolicy()
+    }
+
+    private func endBackgroundTailnetPowerLease() async {
+        guard tailnetBackgroundLeaseCount > 0 else {
+            return
+        }
+        tailnetBackgroundLeaseCount -= 1
+        let stopTask = enqueueTailnetPolicy()
+        _ = await BoundedTaskWait.awaitTask(stopTask, until: ContinuousClock.now + .milliseconds(250))
+    }
+
+    private func waitForTailnetRunningForPowerIntent(until deadline: ContinuousClock.Instant) async -> Bool {
+        guard let clientTailnet else {
+            return false
+        }
+        return await clientTailnet.waitUntilRunning(until: deadline)
+    }
+
+    private func makeDefaultShortPowerQUICSender(
+        identityKey: NoisePrivateKey
+    ) -> ShortPowerActionClient.QUICPowerActionSender {
+        { request, host, port throws(NetworkAdapterError) in
+            let transport = ClientQuicTransport(clientStaticKey: identityKey)
+            return try await transport.sendPowerAction(
+                request.action,
+                requestID: request.requestID,
+                host: host,
+                port: port,
+                hostPublicKey: request.hostPublicKey,
+                timeoutSeconds: request.timeoutSeconds,
+                canSendPowerFrame: request.canSendPowerFrame
+            )
+        }
+    }
+
+    private func makeDefaultShortPowerDualWSSSender(
+        identityKey: NoisePrivateKey
+    ) -> ShortPowerActionClient.DualWSSPowerActionSender {
+        let resolver = dualWSSEndpointResolver
+        return { request, route, auth throws(NetworkAdapterError) in
+            let endpoint = try resolver(route, auth)
+            let client = ClientDualWebSocketTransport(clientStaticKey: identityKey)
+            return try await client.sendPowerAction(
+                request.action,
+                requestID: request.requestID,
+                endpoint: endpoint,
+                hostPublicKey: request.hostPublicKey,
+                timeoutSeconds: request.timeoutSeconds,
+                canSendPowerFrame: request.canSendPowerFrame
+            )
+        }
+    }
+}
+
+private final class PowerLeaseFlag: Sendable {
+    private let acquired = Mutex(false)
+
+    var isAcquired: Bool {
+        acquired.withLock { $0 }
+    }
+
+    func claimFirstAttempt() -> Bool {
+        acquired.withLock { current in
+            guard !current else {
+                return false
+            }
+            current = true
+            return true
+        }
+    }
+
+    func clear() {
+        acquired.withLock { $0 = false }
+    }
+
+    func takeIfAcquired() -> Bool {
+        acquired.withLock { current in
+            defer { current = false }
+            return current
+        }
+    }
+}

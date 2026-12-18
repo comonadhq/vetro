@@ -17,7 +17,7 @@ struct MediaRegistrationHooks: Sendable {
 }
 
 extension HostSessionArbiter {
-    private func requireUnmarkedPeer(_ publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
+    func requireUnmarkedPeer(_ publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
         try ensurePeerNotRevoking(publicKey)
         guard try await revokeMarkStore.loadMarks().contains(publicKey) == false else {
             throw .unauthorizedPeer
@@ -56,6 +56,13 @@ extension HostSessionArbiter {
                 routeContext: routeContext,
                 on: channel,
                 mediaProbeRegistrar: mediaHooks.probeRegistrar
+            )
+            return nil
+        case let .powerAction(noiseMessage1):
+            try await authenticatePowerActionPeer(
+                noiseMessage1: noiseMessage1,
+                routeContext: routeContext,
+                on: channel
             )
             return nil
         }
@@ -410,7 +417,7 @@ extension HostSessionArbiter {
         try await channel.sendHandshakeBytes(readyBytes)
     }
 
-    private func readBoundedHandshakeConfirmation(
+    func readBoundedHandshakeConfirmation(
         from channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) -> Data {
         let lifetime = CompositeSocketLifetime()
@@ -426,9 +433,10 @@ extension HostSessionArbiter {
         }
     }
 
-    private func sendAuthenticatedPreConfirmRejection(
+    func sendAuthenticatedPreConfirmRejection(
         _ code: HandshakeRejectionCode,
         responder: ResponderHandshakeOutput,
+        expectedClientTag: Data = HandshakeConfirmation.clientTag,
         on channel: any HostSessionWireChannel
     ) async {
         guard let message2Bytes = try? HandshakeServerResponse.accepted(noiseMessage2: responder.message2).encode()
@@ -440,14 +448,18 @@ extension HostSessionArbiter {
             try await channel.sendHandshakeBytes(message2Bytes)
             var transport = responder.transport
             let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
-            try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
+            try verifyClientHandshakeConfirmationBytes(
+                confirmationBytes,
+                expectedTag: expectedClientTag,
+                transport: &transport
+            )
             await sendAuthenticatedFinalRejection(code, transport: &transport, on: channel)
         } catch {
             await channel.close()
         }
     }
 
-    private func sendAuthenticatedFinalRejection(
+    func sendAuthenticatedFinalRejection(
         _ code: HandshakeRejectionCode,
         transport: inout TransportSession,
         on channel: any HostSessionWireChannel

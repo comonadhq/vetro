@@ -13,8 +13,31 @@ struct VetroHostWidgetConfiguration: WidgetConfigurationIntent {
 struct VetroHostTimelineEntry: TimelineEntry {
     let date: Date
     let primaryHost: WidgetHostSnapshot?
+    let powerTargetHost: WidgetHostSnapshot?
     let hosts: [WidgetHostSnapshot]
     let isConfiguredHostMissing: Bool
+
+    init(
+        date: Date,
+        primaryHost: WidgetHostSnapshot?,
+        powerTargetHost: WidgetHostSnapshot? = nil,
+        hosts: [WidgetHostSnapshot],
+        isConfiguredHostMissing: Bool
+    ) {
+        self.date = date
+        self.primaryHost = primaryHost
+        self.powerTargetHost = powerTargetHost
+        self.hosts = hosts
+        self.isConfiguredHostMissing = isConfiguredHostMissing
+    }
+
+    init(spec: WidgetHostTimelineSpec) {
+        date = spec.date
+        primaryHost = spec.primaryHost
+        powerTargetHost = spec.powerTargetHost
+        hosts = spec.hosts
+        isConfiguredHostMissing = spec.isConfiguredHostMissing
+    }
 }
 
 struct VetroHostTimelineProvider: AppIntentTimelineProvider {
@@ -36,27 +59,31 @@ struct VetroHostTimelineProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: VetroHostWidgetConfiguration, in _: Context) async -> VetroHostTimelineEntry {
-        buildEntry(for: configuration)
+        let now = Date()
+        let payload = WidgetSnapshotStore().loadRecovering()
+        let specs = WidgetHostTimelineBuilder.makeEntries(
+            payload: payload,
+            selectedID: configuration.host?.id,
+            now: now
+        )
+        if let first = specs.first {
+            return VetroHostTimelineEntry(spec: first)
+        }
+        return VetroHostTimelineEntry(date: now, primaryHost: nil, hosts: [], isConfiguredHostMissing: false)
     }
 
     func timeline(
         for configuration: VetroHostWidgetConfiguration,
         in _: Context
     ) async -> Timeline<VetroHostTimelineEntry> {
-        let entry = buildEntry(for: configuration)
-        return Timeline(entries: [entry], policy: .never)
-    }
-
-    private func buildEntry(for configuration: VetroHostWidgetConfiguration) -> VetroHostTimelineEntry {
+        let now = Date()
         let payload = WidgetSnapshotStore().loadRecovering()
-        let selectedID = configuration.host?.id
-        let selected = payload.resolveConfiguredHost(selectedID: selectedID)
-        return VetroHostTimelineEntry(
-            date: Date(),
-            primaryHost: selected,
-            hosts: payload.resolveMediumWidgetHosts(selectedID: selectedID, limit: 4),
-            isConfiguredHostMissing: selectedID != nil && selected == nil
-        )
+        let entries = WidgetHostTimelineBuilder.makeEntries(
+            payload: payload,
+            selectedID: configuration.host?.id,
+            now: now
+        ).map(VetroHostTimelineEntry.init(spec:))
+        return Timeline(entries: entries, policy: .never)
     }
 }
 
@@ -146,7 +173,7 @@ private struct VetroHostWidgetEntryView: View {
     }
 
     private var systemSmallView: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Image(systemName: "desktopcomputer")
                     .font(.title3.weight(.semibold))
@@ -160,11 +187,22 @@ private struct VetroHostWidgetEntryView: View {
             if let host = entry.primaryHost {
                 Text(host.displayName)
                     .font(.headline)
-                    .lineLimit(2)
+                    .lineLimit(1)
                     .privacySensitive()
-                Text("Connect")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if let powerBadge = WidgetPowerStatusCopy.homeScreenBadge(for: host, at: entry.date) {
+                    Text(powerBadge)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .privacySensitive()
+                } else {
+                    Text("Connect")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let powerTarget = entry.powerTargetHost, powerTarget.id == host.id {
+                    powerActionButtons(for: powerTarget)
+                }
             } else if entry.isConfiguredHostMissing {
                 Text("Mac unavailable")
                     .font(.headline)
@@ -186,7 +224,7 @@ private struct VetroHostWidgetEntryView: View {
 
     private var systemMediumView: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 6) {
                 Label {
                     Text(verbatim: "Vetro")
                 } icon: {
@@ -194,7 +232,15 @@ private struct VetroHostWidgetEntryView: View {
                 }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-                Spacer()
+                Spacer(minLength: 4)
+                if let powerTarget = entry.powerTargetHost {
+                    Text(powerTarget.displayName)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .privacySensitive()
+                    powerActionButtons(for: powerTarget)
+                }
             }
             if entry.isConfiguredHostMissing {
                 Spacer(minLength: 0)
@@ -219,10 +265,19 @@ private struct VetroHostWidgetEntryView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: "desktopcomputer")
                                     .font(.caption.weight(.semibold))
-                                Text(host.displayName)
-                                    .font(.subheadline.weight(.medium))
-                                    .lineLimit(1)
-                                    .privacySensitive()
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(host.displayName)
+                                        .font(.subheadline.weight(.medium))
+                                        .lineLimit(1)
+                                        .privacySensitive()
+                                    if let badge = WidgetPowerStatusCopy.homeScreenBadge(for: host, at: entry.date) {
+                                        Text(badge)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                            .privacySensitive()
+                                    }
+                                }
                                 Spacer(minLength: 0)
                             }
                             .padding(.horizontal, 10)
@@ -236,5 +291,32 @@ private struct VetroHostWidgetEntryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .containerBackground(.background, for: .widget)
+    }
+
+    private func powerActionButtons(for host: WidgetHostSnapshot) -> some View {
+        let entity = WidgetHostEntity(snapshot: host)
+        return HStack(spacing: 6) {
+            Button(intent: RunHostPowerControlIntent(host: entity, action: .lock)) {
+                Label("Lock", systemImage: "lock.fill")
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.quaternary, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(WidgetPrivacyCopy.controlCenterPowerAccessibilityLabel(for: .lock)))
+
+            Button(intent: RunHostPowerControlIntent(host: entity, action: .sleep)) {
+                Label("Sleep", systemImage: "moon.fill")
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.quaternary, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(WidgetPrivacyCopy.controlCenterPowerAccessibilityLabel(for: .sleep)))
+        }
     }
 }

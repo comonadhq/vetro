@@ -576,32 +576,58 @@ with open(widget_meta, encoding="utf-8") as f:
 app_actions = app_doc.get("actions", {})
 widget_actions = widget_doc.get("actions", {})
 
-for name, expected_discoverable in (
-    ("ConnectToHostIntent", True),
-    ("ConnectToGroupIntent", True),
-    ("LaunchVetroControlIntent", False),
+for name, expected_discoverable, expected_mode, expected_auth in (
+    ("ConnectToHostIntent", True, 2, None),
+    ("ConnectToGroupIntent", True, 2, None),
+    ("LaunchVetroControlIntent", False, 2, None),
+    ("LockHostIntent", True, 1, 1),
+    ("SleepHostIntent", True, 1, 1),
+    ("WakeHostIntent", True, 1, 1),
+    ("RunHostPowerControlIntent", False, 2, 1),
 ):
     action = app_actions.get(name)
     if not action:
         sys.exit(f"VetroClient missing expected App Intent metadata: {name}")
-    if action.get("supportedModes") != 2 and action.get("openAppWhenRun") is not True:
-        sys.exit(f"VetroClient App Intent {name} must require foreground mode")
+    if expected_mode == 2:
+        if action.get("supportedModes") != 2 and action.get("openAppWhenRun") is not True:
+            sys.exit(f"VetroClient App Intent {name} must require foreground mode")
+    elif action.get("supportedModes") != 1:
+        sys.exit(f"VetroClient App Intent {name} must support background mode, got: {action.get('supportedModes')}")
+    if expected_auth is not None and action.get("authenticationPolicy") != expected_auth:
+        sys.exit(f"VetroClient App Intent {name} must require authentication, got: {action.get('authenticationPolicy')}")
     if action.get("isDiscoverable") is not expected_discoverable:
         sys.exit(f"VetroClient App Intent {name} unexpected isDiscoverable: {action.get('isDiscoverable')}")
 
-widget_launch = widget_actions.get("LaunchVetroControlIntent")
-if not widget_launch:
-    sys.exit("VetroWidgets missing LaunchVetroControlIntent metadata for Control Center")
-if widget_launch.get("supportedModes") != 2 and widget_launch.get("openAppWhenRun") is not True:
-    sys.exit("VetroWidgets LaunchVetroControlIntent must require foreground mode")
-if widget_launch.get("isDiscoverable") is not False:
-    sys.exit(f"VetroWidgets LaunchVetroControlIntent must not be discoverable: {widget_launch.get('isDiscoverable')}")
+for name, expected_auth in (
+    ("LaunchVetroControlIntent", None),
+    ("RunHostPowerControlIntent", 1),
+):
+    widget_control = widget_actions.get(name)
+    if not widget_control:
+        sys.exit(f"VetroWidgets missing {name} metadata for Control Center")
+    if widget_control.get("supportedModes") != 2 and widget_control.get("openAppWhenRun") is not True:
+        sys.exit(f"VetroWidgets {name} must require foreground mode")
+    if expected_auth is not None and widget_control.get("authenticationPolicy") != expected_auth:
+        sys.exit(f"VetroWidgets {name} must require authentication, got: {widget_control.get('authenticationPolicy')}")
+    if widget_control.get("isDiscoverable") is not False:
+        sys.exit(f"VetroWidgets {name} must not be discoverable: {widget_control.get('isDiscoverable')}")
 
-for duplicate in ("ConnectToHostIntent", "ConnectToMacIntent", "ConnectToGroupIntent"):
+for duplicate in (
+    "ConnectToHostIntent",
+    "ConnectToMacIntent",
+    "ConnectToGroupIntent",
+    "LockHostIntent",
+    "SleepHostIntent",
+    "WakeHostIntent",
+):
     if duplicate in widget_actions:
         sys.exit(f"VetroWidgets must not duplicate app-only shortcut intent: {duplicate}")
 
-for widget_config in ("VetroHostWidgetConfiguration", "VetroControlCenterConfiguration"):
+for widget_config in (
+    "VetroHostWidgetConfiguration",
+    "VetroControlCenterConfiguration",
+    "VetroControlCenterPowerConfiguration",
+):
     if widget_config not in widget_actions:
         sys.exit(f"VetroWidgets missing expected App Intent metadata: {widget_config}")
 
@@ -613,6 +639,16 @@ for entity_name in ("WidgetHostEntity", "WidgetGroupEntity"):
 widget_entities = widget_doc.get("entities", {})
 if "WidgetHostEntity" not in widget_entities:
     sys.exit("VetroWidgets missing expected App Entity metadata: WidgetHostEntity")
+
+for bundle_label, bundle_doc in (("VetroClient", app_doc), ("VetroWidgets", widget_doc)):
+    raw_enums = bundle_doc.get("enums") or {}
+    enum_ids = (
+        set(raw_enums.keys())
+        if isinstance(raw_enums, dict)
+        else {str(e.get("identifier") or e.get("typeName") or "") for e in raw_enums if isinstance(e, dict)}
+    )
+    if "HostPowerControlAction" not in enum_ids:
+        sys.exit(f"{bundle_label} missing expected App Enum metadata: HostPowerControlAction")
 
 errors: list[str] = []
 
@@ -811,6 +847,12 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 "Connect to ${group} in ${applicationName}",
                 "Open ${group} with ${applicationName}",
             },
+            "LockHostIntent": {
+                "Lock ${host} in ${applicationName}",
+            },
+            "SleepHostIntent": {
+                "Sleep ${host} in ${applicationName}",
+            },
         }
         for expected_action, expected_phrases in sorted(expected_auto_shortcuts.items()):
             if expected_action not in observed_shortcuts:
@@ -977,7 +1019,12 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 )
         if expect_shortcuts:
             ssu_intents = parse_ssu_training(ssu_lines)
-            for required_intent in ("ConnectToHostIntent", "ConnectToGroupIntent"):
+            for required_intent, min_utts in (
+                ("ConnectToHostIntent", 2),
+                ("ConnectToGroupIntent", 2),
+                ("LockHostIntent", 1),
+                ("SleepHostIntent", 1),
+            ):
                 matched_locales: dict[str, list[str]] = {}
                 for intent_name, locale_map in ssu_intents.items():
                     if intent_name == required_intent or intent_name.startswith(f"{required_intent}_"):
@@ -989,7 +1036,7 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                     )
                     continue
                 for lang in expected_langs:
-                    if len(matched_locales.get(lang, [])) < 2:
+                    if len(matched_locales.get(lang, [])) < min_utts:
                         errors.append(
                             f"ITMS-90626 missing SSU training utterances for {required_intent} ({lang}) in {label}/Metadata.appintents/root.ssu.yaml"
                         )
@@ -1013,7 +1060,12 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 errors.append(
                     f"ITMS-90626 missing SSU locale {lang!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse"
                 )
-            for required_intent in ("ConnectToHostIntent", "ConnectToGroupIntent"):
+            for required_intent in (
+                "ConnectToHostIntent",
+                "ConnectToGroupIntent",
+                "LockHostIntent",
+                "SleepHostIntent",
+            ):
                 if not any(s == required_intent or s.startswith(f"{required_intent}_") for s in fb_strings):
                     errors.append(
                         f"ITMS-90626 missing SSU training intent {required_intent!r} in {label}/{lang}.lproj/nlu.appintents/nlu.lzfse"
@@ -1558,6 +1610,61 @@ app_doc = {
             },
             "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
         },
+        "LockHostIntent": {
+            "identifier": "LockHostIntent",
+            "fullyQualifiedTypeName": "VetroClient.LockHostIntent",
+            "supportedModes": 1,
+            "authenticationPolicy": 1,
+            "isDiscoverable": True,
+            "title": {"key": "Lock Host", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Lock a paired Host without opening a Session.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+        "SleepHostIntent": {
+            "identifier": "SleepHostIntent",
+            "fullyQualifiedTypeName": "VetroClient.SleepHostIntent",
+            "supportedModes": 1,
+            "authenticationPolicy": 1,
+            "isDiscoverable": True,
+            "title": {"key": "Sleep Host", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Put a paired Host to sleep without opening a Session.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+        "WakeHostIntent": {
+            "identifier": "WakeHostIntent",
+            "fullyQualifiedTypeName": "VetroClient.WakeHostIntent",
+            "supportedModes": 1,
+            "authenticationPolicy": 1,
+            "isDiscoverable": True,
+            "title": {"key": "Wake Host", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Wake a paired Host on your local network.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+        "RunHostPowerControlIntent": {
+            "identifier": "RunHostPowerControlIntent",
+            "fullyQualifiedTypeName": "VetroClient.RunHostPowerControlIntent",
+            "supportedModes": 2,
+            "authenticationPolicy": 1,
+            "isDiscoverable": False,
+            "title": {"key": "Host Power Action", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Lock or sleep a paired Host without opening a Session.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [
+                {"name": "host", "title": {"key": "Host", "alternatives": []}},
+                {"name": "action", "title": {"key": "Power Action", "alternatives": []}},
+            ],
+        },
     },
     "autoShortcuts": [
         {
@@ -1576,6 +1683,20 @@ app_doc = {
                 {"key": "Open ${group} with ${applicationName}", "alternatives": []},
             ],
         },
+        {
+            "actionIdentifier": "LockHostIntent",
+            "shortTitle": {"key": "Lock Host", "alternatives": []},
+            "phraseTemplates": [
+                {"key": "Lock ${host} in ${applicationName}", "alternatives": []},
+            ],
+        },
+        {
+            "actionIdentifier": "SleepHostIntent",
+            "shortTitle": {"key": "Sleep Host", "alternatives": []},
+            "phraseTemplates": [
+                {"key": "Sleep ${host} in ${applicationName}", "alternatives": []},
+            ],
+        },
     ],
     "entities": {
         "WidgetHostEntity": {
@@ -1591,6 +1712,16 @@ app_doc = {
             "numericFormatTypeName": {"key": "Device Group", "alternatives": []},
         },
     },
+    "enums": {
+        "HostPowerControlAction": {
+            "typeName": "HostPowerControlAction",
+            "displayTypeName": {"key": "Power Action", "alternatives": []},
+            "cases": [
+                {"displayRepresentation": {"title": {"key": "Lock", "alternatives": []}}},
+                {"displayRepresentation": {"title": {"key": "Sleep", "alternatives": []}}},
+            ],
+        }
+    },
 }
 widget_doc = {
     "actions": {
@@ -1605,6 +1736,22 @@ widget_doc = {
                 "searchKeywords": [],
             },
             "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+        },
+        "RunHostPowerControlIntent": {
+            "identifier": "RunHostPowerControlIntent",
+            "fullyQualifiedTypeName": "VetroWidgets.RunHostPowerControlIntent",
+            "supportedModes": 2,
+            "authenticationPolicy": 1,
+            "isDiscoverable": False,
+            "title": {"key": "Host Power Action", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Lock or sleep a paired Host without opening a Session.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [
+                {"name": "host", "title": {"key": "Host", "alternatives": []}},
+                {"name": "action", "title": {"key": "Power Action", "alternatives": []}},
+            ],
         },
         "VetroHostWidgetConfiguration": {
             "identifier": "VetroHostWidgetConfiguration",
@@ -1626,6 +1773,19 @@ widget_doc = {
             },
             "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
         },
+        "VetroControlCenterPowerConfiguration": {
+            "identifier": "VetroControlCenterPowerConfiguration",
+            "fullyQualifiedTypeName": "VetroWidgets.VetroControlCenterPowerConfiguration",
+            "title": {"key": "Host Power Action", "alternatives": []},
+            "descriptionMetadata": {
+                "descriptionText": {"key": "Choose a paired Host and a Lock or Sleep action.", "alternatives": []},
+                "searchKeywords": [],
+            },
+            "parameters": [
+                {"name": "host", "title": {"key": "Host", "alternatives": []}},
+                {"name": "action", "title": {"key": "Power Action", "alternatives": []}},
+            ],
+        },
     },
     "autoShortcuts": [],
     "entities": {
@@ -1634,6 +1794,16 @@ widget_doc = {
             "fullyQualifiedTypeName": "VetroWidgets.WidgetHostEntity",
             "displayTypeName": {"key": "Host", "alternatives": []},
             "numericFormatTypeName": {"key": "Host", "alternatives": []},
+        }
+    },
+    "enums": {
+        "HostPowerControlAction": {
+            "typeName": "HostPowerControlAction",
+            "displayTypeName": {"key": "Power Action", "alternatives": []},
+            "cases": [
+                {"displayRepresentation": {"title": {"key": "Lock", "alternatives": []}}},
+                {"displayRepresentation": {"title": {"key": "Sleep", "alternatives": []}}},
+            ],
         }
     },
 }
@@ -1648,11 +1818,23 @@ base_loc = {
     "Connect to Group": "Connect to Group",
     "Device Group": "Device Group",
     "Host": "Host",
+    "Host Power Action": "Host Power Action",
+    "Lock": "Lock",
+    "Lock Host": "Lock Host",
+    "Power Action": "Power Action",
+    "Sleep": "Sleep",
+    "Sleep Host": "Sleep Host",
+    "Wake Host": "Wake Host",
     "Launch Vetro and connect to a paired Host.": "Launch Vetro and connect to a paired Host.",
+    "Lock a paired Host without opening a Session.": "Lock a paired Host without opening a Session.",
+    "Lock or sleep a paired Host without opening a Session.": "Lock or sleep a paired Host without opening a Session.",
     "Open Vetro and connect to a paired Host.": "Open Vetro and connect to a paired Host.",
     "Open Vetro for a paired Device Group.": "Open Vetro for a paired Device Group.",
+    "Put a paired Host to sleep without opening a Session.": "Put a paired Host to sleep without opening a Session.",
+    "Wake a paired Host on your local network.": "Wake a paired Host on your local network.",
     "Paired Host": "Paired Host",
     "Choose a paired Host to open from this widget.": "Choose a paired Host to open from this widget.",
+    "Choose a paired Host and a Lock or Sleep action.": "Choose a paired Host and a Lock or Sleep action.",
     "Vetro Quick Connect": "Vetro Quick Connect",
     "Choose a paired Host to open quickly.": "Choose a paired Host to open quickly.",
 }
@@ -1661,6 +1843,8 @@ base_shortcuts = {
     "Open ${host} with ${applicationName}": "Open ${host} with ${applicationName}",
     "Connect to ${group} in ${applicationName}": "Connect to ${group} in ${applicationName}",
     "Open ${group} with ${applicationName}": "Open ${group} with ${applicationName}",
+    "Lock ${host} in ${applicationName}": "Lock ${host} in ${applicationName}",
+    "Sleep ${host} in ${applicationName}": "Sleep ${host} in ${applicationName}",
 }
 for lang in langs:
     app_lproj = os.path.join(meta_app, f"{lang}.lproj")
@@ -1684,6 +1868,8 @@ ssu_lines = [
 for intent_name, title, entity in (
     ("ConnectToHostIntent_0", "Connect to Host", "WidgetHostEntity"),
     ("ConnectToGroupIntent_1", "Connect to Device Group", "WidgetGroupEntity"),
+    ("LockHostIntent_2", "Lock Host", "WidgetHostEntity"),
+    ("SleepHostIntent_3", "Sleep Host", "WidgetHostEntity"),
 ):
     ssu_lines.extend([
         "    - metadata:",
@@ -2062,7 +2248,16 @@ def pack_fb(items):
 for lang in langs:
     nlu_dir = os.path.join(app_dir, f"{lang}.lproj", "nlu.appintents")
     os.makedirs(nlu_dir, exist_ok=True)
-    items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", lang, "Open Host with Vetro"]
+    items = [
+        "ConnectToHostIntent_0",
+        "WidgetHostEntity",
+        "ConnectToGroupIntent_1",
+        "WidgetGroupEntity",
+        "LockHostIntent_2",
+        "SleepHostIntent_3",
+        lang,
+        "Open Host with Vetro",
+    ]
     if lang == "ja":
         items.append("Siri Vetro FaceTime")
     subprocess.run(
@@ -2103,7 +2298,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_mac"
   python3 - "$itms_nlu_mac/ja.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "ja", "ペアリング済みのMacに接続"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "ja", "ペアリング済みのMacに接続"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
@@ -2125,7 +2320,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_siri"
   python3 - "$itms_nlu_siri/en-GB.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "en-GB", "Open Siri with Vetro"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "en-GB", "Open Siri with Vetro"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
@@ -2147,7 +2342,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_facetime"
   python3 - "$itms_nlu_facetime/ja.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "ja", "Open FaceTime with Vetro"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "ja", "Open FaceTime with Vetro"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
@@ -2169,7 +2364,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_nbsp"
   python3 - "$itms_nlu_nbsp/en-GB.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "en-GB", "Open Mac\u00a0via Vetro"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "en-GB", "Open Mac\u00a0via Vetro"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],

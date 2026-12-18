@@ -44,6 +44,7 @@ public actor QuicStreamChannel {
     private let disconnectTracker = DisconnectTracker()
     private var readBuffer = Data()
     var isClosed = false
+    private var isDrainingFinalClose = false
 
     public init(connection: NWConnection) {
         self.connection = connection
@@ -72,30 +73,23 @@ public actor QuicStreamChannel {
         switch mode {
         case .pairing:
             let ticketID = try await readExact(count: PairingTicket.ticketIDByteCount)
-            let lengthBytes = try await readExact(count: 2)
-            let messageLength = decodeBigEndianUInt16(lengthBytes)
-            guard messageLength <= HandshakeState.maxHandshakeMessageBytes else {
-                throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: messageLength)
-            }
-            let message1 = try await readExact(count: messageLength)
-            return .pairing(ticketID: ticketID, noiseMessage1: message1)
+            return try await .pairing(ticketID: ticketID, noiseMessage1: readHandshakeNoiseMessage1())
         case .reconnect:
-            let lengthBytes = try await readExact(count: 2)
-            let messageLength = decodeBigEndianUInt16(lengthBytes)
-            guard messageLength <= HandshakeState.maxHandshakeMessageBytes else {
-                throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: messageLength)
-            }
-            let message1 = try await readExact(count: messageLength)
-            return .reconnect(noiseMessage1: message1)
+            return try await .reconnect(noiseMessage1: readHandshakeNoiseMessage1())
         case .probe:
-            let lengthBytes = try await readExact(count: 2)
-            let messageLength = decodeBigEndianUInt16(lengthBytes)
-            guard messageLength <= HandshakeState.maxHandshakeMessageBytes else {
-                throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: messageLength)
-            }
-            let message1 = try await readExact(count: messageLength)
-            return .probe(noiseMessage1: message1)
+            return try await .probe(noiseMessage1: readHandshakeNoiseMessage1())
+        case .powerAction:
+            return try await .powerAction(noiseMessage1: readHandshakeNoiseMessage1())
         }
+    }
+
+    private func readHandshakeNoiseMessage1() async throws(NetworkAdapterError) -> Data {
+        let lengthBytes = try await readExact(count: 2)
+        let messageLength = decodeBigEndianUInt16(lengthBytes)
+        guard messageLength <= HandshakeState.maxHandshakeMessageBytes else {
+            throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: messageLength)
+        }
+        return try await readExact(count: messageLength)
     }
 
     public func sendLengthPrefixedCiphertext(_ ciphertext: Data) async throws(NetworkAdapterError) {
@@ -124,15 +118,19 @@ public actor QuicStreamChannel {
         guard isClosed == false else { return }
         guard let packet = try? Self.lengthPrefixedPacket(ciphertext) else { return close() }
         isClosed = true
+        isDrainingFinalClose = true
         disconnectTracker.markDisconnected()
         connection.closeAfterFinalPayload(packet)
     }
 
-    public func readLengthPrefixedCiphertext() async throws(NetworkAdapterError) -> Data {
+    public func readLengthPrefixedCiphertext(
+        maxCiphertextBytes: Int = QuicStreamChannel.maxCiphertextFrameBytes
+    ) async throws(NetworkAdapterError) -> Data {
+        let bound = min(maxCiphertextBytes, Self.maxCiphertextFrameBytes)
         let header = try await readExact(count: 4)
         let length = decodeBigEndianUInt32(header)
-        guard length > 0, length <= Self.maxCiphertextFrameBytes else {
-            throw .messageTooLarge(maxBytes: Self.maxCiphertextFrameBytes, actual: length)
+        guard length > 0, length <= bound else {
+            throw .messageTooLarge(maxBytes: bound, actual: length)
         }
         return try await readExact(count: length)
     }
@@ -213,6 +211,9 @@ public actor QuicStreamChannel {
     }
 
     public func close() {
+        guard !isDrainingFinalClose else {
+            return
+        }
         isClosed = true
         disconnectTracker.markDisconnected()
         connection.cancel()

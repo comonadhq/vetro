@@ -167,7 +167,8 @@ final class WorkspaceStore {
     var tailnetStatus: TailnetStatusSnapshot?
     var tailnetRouteTests: [String: TailnetRouteTest] = [:]
     var tailnetCommand: TailnetNodeCommand = .stop
-    var tailnetPresence: TailnetAppPresence = .foreground
+    var tailnetPresence: TailnetAppPresence
+    @ObservationIgnored var tailnetBackgroundLeaseCount = 0
     var isRemoteAccessOn: Bool
     private(set) var clientDeviceName: String
     var pendingTailnetPairing: PendingTailnetPairing?
@@ -184,6 +185,12 @@ final class WorkspaceStore {
     @ObservationIgnored var surfaceLaunchDrainTask: Task<Void, Never>?
     @ObservationIgnored var surfaceLaunchDrainID: UInt64 = 0
     @ObservationIgnored var inFlightSurfaceLaunchToken: PendingSurfaceConnect?
+    @ObservationIgnored var pendingControlCenterPowerRequest: PendingControlCenterPowerRequest?
+    @ObservationIgnored var controlCenterPowerTask: Task<Void, Never>?
+    @ObservationIgnored var activePowerActionTasks: [UUID: Task<OSSurfacePowerExecutionResult, Never>] = [:]
+    @ObservationIgnored var isProtectedDataAvailable: (@MainActor @Sendable () -> Bool)?
+    @ObservationIgnored var shortPowerQUICSenderOverride: ShortPowerActionClient.QUICPowerActionSender?
+    @ObservationIgnored var shortPowerDualWSSSenderOverride: ShortPowerActionClient.DualWSSPowerActionSender?
 
     let widgetSnapshotStore: WidgetSnapshotStore
     let onReloadWidgetTimelines: @Sendable () -> Void
@@ -248,6 +255,7 @@ final class WorkspaceStore {
         initialSceneActive: Bool = true
     ) {
         isSceneActive = initialSceneActive
+        tailnetPresence = initialSceneActive ? .foreground : .background
         let resolvedLockController = faceIDLockController
             ?? FaceIDLockController(initialSceneState: initialSceneActive ? .active : .inactive)
         self.widgetSnapshotStore = widgetSnapshotStore

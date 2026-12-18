@@ -28,7 +28,7 @@ extension ClientQuicTransport {
         }
     }
 
-    private func openReadyStreamChannel(
+    func openReadyStreamChannel(
         to endpoint: NWEndpoint,
         lifetime: CompositeSocketLifetime,
         connectTimeoutSeconds: TimeInterval? = 5.0
@@ -113,8 +113,10 @@ extension ClientQuicTransport {
         }
     }
 
-    private func verifyServerReadyResponse(
+    func verifyServerReadyResponse(
         _ finalResponse: HandshakeFinalResponse,
+        expectedTag: Data = HandshakeConfirmation.serverReadyTag,
+        versionPrefix: String = HandshakeConfirmation.serverReadyPrefix,
         session: inout TransportSession
     ) throws(NetworkAdapterError) {
         switch finalResponse {
@@ -127,8 +129,8 @@ extension ClientQuicTransport {
             let ackPlaintext = try decryptHandshakeMessage(&session, ciphertext: encryptedAck)
             try HandshakeConfirmation.verifyServerTag(
                 ackPlaintext,
-                expected: HandshakeConfirmation.serverReadyTag,
-                versionPrefix: HandshakeConfirmation.serverReadyPrefix
+                expected: expectedTag,
+                versionPrefix: versionPrefix
             )
         }
     }
@@ -160,7 +162,7 @@ extension ClientQuicTransport {
         return session
     }
 
-    private func encryptHandshakeMessage(
+    func encryptHandshakeMessage(
         _ session: inout TransportSession,
         plaintext: Data
     ) throws(NetworkAdapterError) -> Data {
@@ -171,7 +173,7 @@ extension ClientQuicTransport {
         }
     }
 
-    private func decryptHandshakeMessage(
+    func decryptHandshakeMessage(
         _ session: inout TransportSession,
         ciphertext: Data
     ) throws(NetworkAdapterError) -> Data {
@@ -182,7 +184,7 @@ extension ClientQuicTransport {
         }
     }
 
-    private func makeInitiator(
+    func makeInitiator(
         pattern: NoisePattern,
         hostPublicKey: NoisePublicKey,
         preSharedKey: NoisePreSharedKey?
@@ -201,7 +203,7 @@ extension ClientQuicTransport {
         }
     }
 
-    private func writeInitiatorMessage1(
+    func writeInitiatorMessage1(
         _ initiator: inout HandshakeState,
         payload: Data
     ) throws(NetworkAdapterError) -> Data {
@@ -212,7 +214,7 @@ extension ClientQuicTransport {
         }
     }
 
-    private func finishInitiatorHandshake(
+    func finishInitiatorHandshake(
         _ initiator: inout HandshakeState,
         message2: Data
     ) throws(NetworkAdapterError) -> TransportSession {

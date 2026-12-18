@@ -45,30 +45,7 @@ struct VetroAppIntentsTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let hostWidgetSource = try String(
-            contentsOf: repoRoot.appendingPathComponent("apps/ClientApple/Widgets/VetroHostWidget.swift"),
-            encoding: .utf8
-        )
-        #expect(hostWidgetSource.contains(".privacySensitive()"))
-        #expect(hostWidgetSource.contains("WidgetPrivacyCopy.lockScreenText"))
-        #expect(hostWidgetSource.contains("WidgetPrivacyCopy.lockScreenAccessibilityLabel"))
-
-        let controlWidgetSource = try String(
-            contentsOf: repoRoot.appendingPathComponent("apps/ClientApple/Widgets/VetroControlCenterWidget.swift"),
-            encoding: .utf8
-        )
-        #expect(controlWidgetSource.contains("WidgetPrivacyCopy.controlCenterText"))
-        #expect(controlWidgetSource.contains("WidgetPrivacyCopy.controlCenterAccessibilityLabel"))
-        #expect(controlWidgetSource.contains("LaunchVetroControlIntent"))
-        #expect(controlWidgetSource.contains("resolveConfiguredHost"))
-        #expect(!controlWidgetSource.contains("OpenURLIntent"))
-        #expect(!controlWidgetSource.contains("host.displayName"))
-
-        let hostWidgetConfiguredSource = try String(
-            contentsOf: repoRoot.appendingPathComponent("apps/ClientApple/Widgets/VetroHostWidget.swift"),
-            encoding: .utf8
-        )
-        #expect(hostWidgetConfiguredSource.contains("resolveConfiguredHost"))
+        try Self.assertWidgetSourcesHidePrivateNames(repoRoot: repoRoot)
     }
 
     @Test("Entity queries read hosts and groups from WidgetSnapshotStore without Keychain")
@@ -192,28 +169,7 @@ struct VetroAppIntentsTests {
         #expect(!Self.containsForbiddenSiriTerm("Connect to ${host} in ${applicationName}", regex: regex))
         #expect(!Self.containsForbiddenSiriTerm("Vetro を開いてペアリング済みのホストに接続します。", regex: regex))
 
-        let clientIntentKeys = [
-            "Connect to Host",
-            "Connect to Device Group",
-            "Connect to Group",
-            "Device Group",
-            "Host",
-            "Launch Vetro and connect to a paired Host.",
-            "Open Vetro and connect to a paired Host.",
-            "Open Vetro for a paired Device Group."
-        ]
-        let widgetIntentKeys = [
-            "Connect to Host",
-            "Host",
-            "Launch Vetro and connect to a paired Host.",
-            "Paired Host",
-            "Choose a paired Host to open from this widget.",
-            "Launch a Vetro Session to a paired Host.",
-            "Vetro Quick Connect",
-            "Choose a paired Host to open quickly.",
-            "Open Vetro to connect to a paired Host."
-        ]
-        for key in Set(clientIntentKeys).union(widgetIntentKeys) {
+        for key in Set(Self.clientIntentKeys).union(Self.widgetIntentKeys) {
             #expect(!Self.containsForbiddenSiriTerm(key, regex: regex), "Forbidden Siri term in key: \(key)")
         }
 
@@ -226,13 +182,13 @@ struct VetroAppIntentsTests {
         try Self.assertCatalogIntentKeysClean(
             repoRoot: repoRoot,
             relativePath: "apps/ClientApple/Localizable.xcstrings",
-            keys: clientIntentKeys,
+            keys: Self.clientIntentKeys,
             regex: regex
         )
         try Self.assertCatalogIntentKeysClean(
             repoRoot: repoRoot,
             relativePath: "apps/ClientApple/Widgets/Localizable.xcstrings",
-            keys: widgetIntentKeys,
+            keys: Self.widgetIntentKeys,
             regex: regex
         )
     }
@@ -240,6 +196,75 @@ struct VetroAppIntentsTests {
     private static let expectedLanguages = [
         "de", "en-GB", "es", "fr", "it", "ja", "ko", "pt-BR", "zh-Hans"
     ]
+
+    private static let clientIntentKeys = [
+        "Connect to Host",
+        "Connect to Device Group",
+        "Connect to Group",
+        "Device Group",
+        "Host",
+        "Host Power Action",
+        "Lock",
+        "Lock Host",
+        "Power Action",
+        "Sleep",
+        "Sleep Host",
+        "Wake Host",
+        "Launch Vetro and connect to a paired Host.",
+        "Lock a paired Host without opening a Session.",
+        "Lock or sleep a paired Host without opening a Session.",
+        "Open Vetro and connect to a paired Host.",
+        "Open Vetro for a paired Device Group.",
+        "Put a paired Host to sleep without opening a Session.",
+        "Wake a paired Host on your local network."
+    ]
+
+    private static let widgetIntentKeys = [
+        "Connect to Host",
+        "Host",
+        "Host Power Action",
+        "Lock",
+        "Lock Host",
+        "Power Action",
+        "Sleep",
+        "Sleep Host",
+        "Launch Vetro and connect to a paired Host.",
+        "Lock or sleep a paired Host without opening a Session.",
+        "Choose a paired Host and a Lock or Sleep action.",
+        "Paired Host",
+        "Choose a paired Host to open from this widget.",
+        "Launch a Vetro Session to a paired Host.",
+        "Vetro Quick Connect",
+        "Choose a paired Host to open quickly.",
+        "Open Vetro to connect to a paired Host."
+    ]
+
+    private static func assertWidgetSourcesHidePrivateNames(repoRoot: URL) throws {
+        let hostWidgetSource = try String(
+            contentsOf: repoRoot.appendingPathComponent("apps/ClientApple/Widgets/VetroHostWidget.swift"),
+            encoding: .utf8
+        )
+        #expect(hostWidgetSource.contains(".privacySensitive()"))
+        #expect(hostWidgetSource.contains("WidgetPrivacyCopy.lockScreenText"))
+        #expect(hostWidgetSource.contains("WidgetPrivacyCopy.lockScreenAccessibilityLabel"))
+        #expect(hostWidgetSource.contains("WidgetHostTimelineBuilder.makeEntries"))
+        #expect(hostWidgetSource.contains("WidgetPowerStatusCopy.homeScreenBadge"))
+
+        let controlWidgetSource = try String(
+            contentsOf: repoRoot.appendingPathComponent("apps/ClientApple/Widgets/VetroControlCenterWidget.swift"),
+            encoding: .utf8
+        )
+        #expect(controlWidgetSource.contains("WidgetPrivacyCopy.controlCenterText"))
+        #expect(controlWidgetSource.contains("WidgetPrivacyCopy.controlCenterAccessibilityLabel"))
+        #expect(controlWidgetSource.contains("WidgetPrivacyCopy.controlCenterPowerText"))
+        #expect(controlWidgetSource.contains("LaunchVetroControlIntent"))
+        #expect(controlWidgetSource.contains("RunHostPowerControlIntent"))
+        #expect(controlWidgetSource.contains("VetroControlCenterPowerWidget"))
+        #expect(controlWidgetSource.contains("resolveConfiguredHost"))
+        #expect(!controlWidgetSource.contains("OpenURLIntent"))
+        #expect(!controlWidgetSource.contains("host.displayName"))
+        #expect(!controlWidgetSource.contains("value.host.displayName"))
+    }
 
     private static func containsForbiddenSiriTerm(_ text: String, regex: NSRegularExpression) -> Bool {
         let range = NSRange(text.startIndex ..< text.endIndex, in: text)
@@ -250,7 +275,7 @@ struct VetroAppIntentsTests {
         let shortcutsURL = repoRoot.appendingPathComponent("apps/ClientApple/AppShortcuts.xcstrings")
         let doc = try JSONSerialization.jsonObject(with: Data(contentsOf: shortcutsURL)) as? [String: Any]
         let strings = try #require(doc?["strings"] as? [String: Any])
-        #expect(strings.count == 4)
+        #expect(strings.count == 6)
         for (phraseKey, rawEntry) in strings {
             #expect(!containsForbiddenSiriTerm(phraseKey, regex: regex))
             let entry = try #require(rawEntry as? [String: Any])

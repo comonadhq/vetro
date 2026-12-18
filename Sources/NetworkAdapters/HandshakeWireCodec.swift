@@ -6,12 +6,14 @@ public enum HandshakeWireMode: UInt8, Equatable, Sendable {
     case pairing = 0x01
     case reconnect = 0x02
     case probe = 0x03
+    case powerAction = 0x04
 }
 
 public enum HandshakeClientMessage: Equatable, Sendable {
     case pairing(ticketID: Data, noiseMessage1: Data)
     case reconnect(noiseMessage1: Data)
     case probe(noiseMessage1: Data)
+    case powerAction(noiseMessage1: Data)
 
     public func encode() throws(NetworkAdapterError) -> Data {
         switch self {
@@ -32,6 +34,8 @@ public enum HandshakeClientMessage: Equatable, Sendable {
             return try encodeModeWithMessage(.reconnect, message1: message1)
         case let .probe(message1):
             return try encodeModeWithMessage(.probe, message1: message1)
+        case let .powerAction(message1):
+            return try encodeModeWithMessage(.powerAction, message1: message1)
         }
     }
 
@@ -57,6 +61,9 @@ public enum HandshakeClientMessage: Equatable, Sendable {
         case .probe:
             let message1 = try decodeTrailingLengthPrefixedMessage(in: data, from: cursor)
             return .probe(noiseMessage1: message1)
+        case .powerAction:
+            let message1 = try decodeTrailingLengthPrefixedMessage(in: data, from: cursor)
+            return .powerAction(noiseMessage1: message1)
         }
     }
 
@@ -171,6 +178,11 @@ public enum HandshakeConfirmation {
     public static let mediaProbeReadyPrefix = "vetro-media-probe-ok-v"
     public static let mediaProbeReadyTag = Data(
         "\(mediaProbeReadyPrefix)\(ControlMessage.currentProtocolVersion)".utf8
+    )
+    public static let powerActionClientTag = Data("vetro-power-confirm-v1".utf8)
+    public static let powerActionReadyPrefix = "vetro-power-ready-v"
+    public static let powerActionReadyTag = Data(
+        "\(powerActionReadyPrefix)\(ControlMessage.currentProtocolVersion)".utf8
     )
 
     public static func verifyServerTag(
@@ -326,6 +338,7 @@ public enum HandshakeFinalResponse: Equatable, Sendable {
 
 func verifyClientHandshakeConfirmationBytes(
     _ ciphertext: Data,
+    expectedTag: Data = HandshakeConfirmation.clientTag,
     transport: inout TransportSession
 ) throws(NetworkAdapterError) {
     let plaintext: Data
@@ -334,7 +347,7 @@ func verifyClientHandshakeConfirmationBytes(
     } catch {
         throw .noise(error)
     }
-    guard plaintext == HandshakeConfirmation.clientTag else {
+    guard plaintext == expectedTag else {
         throw .noise(.authenticationFailed)
     }
 }
@@ -356,11 +369,12 @@ func verifyClientHandshakeConfirmation(
 }
 
 func encodeServerHandshakeReady(
+    tag: Data = HandshakeConfirmation.serverReadyTag,
     transport: inout TransportSession
 ) throws(NetworkAdapterError) -> Data {
     let encryptedAck: Data
     do {
-        encryptedAck = try transport.encrypt(HandshakeConfirmation.serverReadyTag)
+        encryptedAck = try transport.encrypt(tag)
     } catch {
         throw .noise(error)
     }

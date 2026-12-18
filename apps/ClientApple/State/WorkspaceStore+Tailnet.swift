@@ -329,7 +329,7 @@ extension WorkspaceStore {
             return
         }
         await followTailnetIfNeeded(clientTailnet)
-        let presence = tailnetPresence
+        let presence = effectiveTailnetPresence
         let remoteAccessOn = isRemoteAccessOn
         let hasStoredSignIn = tailnetSettings.hasStoredSignIn
         let nextCommand = clientNodeCommand(TailnetClientContext(presence: presence, isRemoteAccessOn: remoteAccessOn))

@@ -1,0 +1,420 @@
+{
+  "version": 1,
+  "change": "b08-s2-os-power-actions",
+  "base": "e1782d42a3fe616751c1d9f38c831e9b1db7c950",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/ProtocolFeatureSet.swift",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/ProtocolFeatureNegotiationTests.swift",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/ShortNoisePowerAction*.swift",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "apps/HostMac/State/**",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "apps/HostMacTests/HostShortPowerActionTests.swift",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "apps/ClientApple/Intents/**",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "apps/ClientApple/Pairing/QRScannerAdapter+DualWSS.swift",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "apps/ClientApple/Security/ClientKeychainStore.swift",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "apps/ClientApple/State/**",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "apps/ClientApple/VetroClientApp.swift",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "apps/ClientApple/WidgetShared/**",
+      "obligation": "OSSURF-11"
+    },
+    {
+      "path": "apps/ClientApple/Widgets/**",
+      "obligation": "OSSURF-11"
+    },
+    {
+      "path": "apps/ClientApple/AppShortcuts.xcstrings",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "apps/ClientApple/Localizable.xcstrings",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "apps/ClientAppleTests/VetroAppIntentsTests.swift",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "apps/ClientAppleTests/VetroPowerIntentsTests*.swift",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "docs/adr/**",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "docs/reference/b08-s1-os-surfaces-contract.md",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "scripts/check-client-localizations.sh",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "scripts/verify-client-release-archive.sh",
+      "obligation": "OSSURF-13"
+    },
+    {
+      "path": "formal/ShortNoisePowerAction.tla",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": "formal/ShortNoisePowerAction.cfg",
+      "obligation": "OSSURF-12"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "OSSURF-12"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Intents/VetroPowerIntents.swift",
+      "symbol": "OSSurfacePowerCoordinator"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session",
+      "Transport Route"
+    ],
+    "invariants": [
+      {
+        "name": "No OS surface power intent runs Host power calls while device lock, Face ID lock, locked Keychain, view-only pairing, Host view-only policy, untrusted Accessibility, or peer revocation holds, and 0 desktop frames render.",
+        "modelRef": "NoPowerCallWhenBlocked"
+      },
+      {
+        "name": "Short authenticated Noise mode 0x04 accepts only lockMac or sleepMac frames, opens 0 media lanes, keeps active Sessions intact on Lock, and ends active Sessions with hostSleeping on Sleep.",
+        "modelRef": "NoPowerCallWhenBlocked"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0012-short-noise-power-action.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0012-short-noise-power-action.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "OSSURF-11",
+        "OSSURF-12",
+        "OSSURF-13"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "promise-result",
+      "error": "OSSurfacePowerError",
+      "observation": "Final OSSurfacePowerExecutionResult, ordered Host power call count, and persisted WidgetHostSnapshot state",
+      "rejection": "Any failure short-circuits before subsequent route dials or snapshot updates and leaves prior snapshots untouched"
+    },
+    "objects": [
+      {
+        "name": "PowerIntentInput",
+        "link": {
+          "path": "apps/ClientApple/WidgetShared/VetroControlIntents.swift",
+          "symbol": "OSSurfacePowerRequest"
+        }
+      },
+      {
+        "name": "ShortPowerResult",
+        "link": {
+          "path": "Sources/NetworkAdapters/ShortPowerActionClient.swift",
+          "symbol": "ShortPowerActionOutcome"
+        }
+      },
+      {
+        "name": "HostPowerUpdate",
+        "link": {
+          "path": "apps/ClientApple/WidgetShared/VetroControlIntents.swift",
+          "symbol": "HostPowerUpdate"
+        }
+      },
+      {
+        "name": "WidgetPowerSnapshot",
+        "link": {
+          "path": "apps/ClientApple/WidgetShared/WidgetHostSnapshot.swift",
+          "symbol": "WidgetHostSnapshot"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "sendPowerAction",
+        "from": "PowerIntentInput",
+        "to": "ShortPowerResult",
+        "link": {
+          "path": "Sources/NetworkAdapters/ShortPowerActionClient.swift",
+          "symbol": "sendPowerAction"
+        },
+        "effects": [
+          "network"
+        ]
+      },
+      {
+        "name": "runPowerIntent",
+        "from": "PowerIntentInput",
+        "to": "HostPowerUpdate",
+        "link": {
+          "path": "apps/ClientApple/Intents/VetroPowerIntents.swift",
+          "symbol": "runPowerIntent"
+        },
+        "effects": [
+          "fs-read",
+          "network",
+          "fs-write",
+          "clock"
+        ]
+      },
+      {
+        "name": "updatePowerStateSnapshot",
+        "from": "HostPowerUpdate",
+        "to": "WidgetPowerSnapshot",
+        "link": {
+          "path": "apps/ClientApple/WidgetShared/WidgetSnapshotStore.swift",
+          "symbol": "updatePowerStateSnapshot"
+        },
+        "effects": [
+          "fs-read",
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [
+      {
+        "arrows": [
+          "runPowerIntent",
+          "updatePowerStateSnapshot"
+        ],
+        "op": ">=>"
+      }
+    ],
+    "equality": "Power intents stop on the first authenticated Host response, leave prior widget snapshots intact on write failure, and emit generic Lock Screen text regardless of cached power state.",
+    "laws": [
+      {
+        "law": "id-left",
+        "status": "witnessed",
+        "witness": "control:os-surface-power-intents"
+      },
+      {
+        "law": "id-right",
+        "status": "witnessed",
+        "witness": "control:widget-power-staleness"
+      },
+      {
+        "law": "assoc",
+        "status": "witnessed",
+        "witness": "control:os-surface-power-intents"
+      },
+      {
+        "law": "monad-left",
+        "status": "witnessed",
+        "witness": "control:os-surface-power-intents"
+      },
+      {
+        "law": "monad-right",
+        "status": "witnessed",
+        "witness": "control:widget-power-staleness"
+      },
+      {
+        "law": "monad-assoc",
+        "status": "witnessed",
+        "witness": "control:os-surface-power-intents"
+      }
+    ],
+    "typedWitness": "apps/ClientAppleTests/VetroPowerIntentsTests.swift"
+  },
+  "abstraction": {
+    "hides": "HandshakeWireMode 0x04 Noise_IK framing, ordered route fallback, Host power gating, and WidgetKit 5-minute timeline staleness scheduling behind typed power intent and snapshot contracts.",
+    "callersKnow": [
+      "LockHostIntent, SleepHostIntent, WakeHostIntent, and RunHostPowerControlIntent enforce requiresAuthentication and emit 0 Apple hardware or OS trademark terms.",
+      "ShortNoisePower runs Lock and Sleep with 0 media sockets, 0 desktop frames, and 0 Session preemption on Lock.",
+      "WidgetHostTimelineBuilder schedules an automatic 5-minute staleness entry with policy never while Lock Screen widgets emit generic Vetro text only."
+    ],
+    "deletionTest": "Removing mode 0x04 or the Face ID, Keychain, and view-only gates either forces power intents to open a full remote desktop Session that preempts active Sessions or lets locked or view-only callers lock or sleep the Host.",
+    "alternatives": [
+      {
+        "name": "Open a full ControlSession (0x02) and send lockMac or sleepMac before disconnecting",
+        "rejectedBecause": "Opening a full Session preempts active Sessions, initializes Dual-WSS media lanes, starts screen capture setup, and risks rendering desktop frames."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Intents/VetroPowerIntents.swift",
+          "symbol": "runPowerIntent"
+        },
+        "modelAction": "RunBackgroundPowerIntent"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+OSSurfacePower.swift",
+          "symbol": "handleOSSurfacePowerRequest"
+        },
+        "modelAction": "TriggerControlCenterPower"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+OSSurfacePower.swift",
+          "symbol": "drainPendingControlCenterPowerRequestIfReady"
+        },
+        "modelAction": "DrainControlCenterPower"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+PowerAction.swift",
+          "symbol": "authenticatePowerActionPeer"
+        },
+        "modelAction": "HostProcessPowerActionFrame"
+      }
+    ],
+    "omitted": [
+      "Real QUIC and Dual-WSS wire encryption, older protocol 11 Host probe fallback, macOS Accessibility polling, and AppIntents compiled metadata audits are verified by ShortNoisePowerActionTests, HostShortPowerActionTests, VetroPowerIntentsTests, and verify-client-release-archive.sh."
+    ]
+  },
+  "model": {
+    "module": "formal/ShortNoisePowerAction.tla",
+    "config": "formal/ShortNoisePowerAction.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Single paired peer with boolean device lock, Face ID lock, Keychain lock, Client view-only, Host view-only, Accessibility trust, and revocation flags; active Session state in none/connected/endedHostSleeping; single in-flight 0x04 channel; MaxPowerCalls = 2."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoPowerCallWhenBlocked"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/ShortNoisePowerAction.tla",
+      "action": "RunBackgroundPowerIntent",
+      "original": "    /\\ ~deviceLocked\n    /\\ ~appLocked",
+      "replacement": "    /\\ ~deviceLocked\n    /\\ TRUE",
+      "defect": "Allow a background power intent to dial the Host while Face ID app lock is active.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPowerCallWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/ShortNoisePowerAction.tla",
+      "action": "HostProcessPowerActionFrame",
+      "original": "    /\\ IF inFlightFrame \\notin PowerActions \\/ HostBlocked",
+      "replacement": "    /\\ IF inFlightFrame \\notin PowerActions",
+      "defect": "Allow Host mode 0x04 to run OS power actions while view-only, untrusted Accessibility, or peer revocation holds.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPowerCallWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/ShortNoisePowerAction.tla",
+      "action": "HostProcessPowerActionFrame",
+      "original": "    /\\ IF inFlightFrame \\notin PowerActions \\/ HostBlocked",
+      "replacement": "    /\\ IF HostBlocked",
+      "defect": "Allow non-power frames on mode 0x04 to trigger Host power actions.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPowerCallWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/ShortNoisePowerAction.tla",
+      "action": "HostProcessPowerActionFrame",
+      "original": "                IF inFlightFrame = \"sleep\" /\\ activeSession = \"connected\"",
+      "replacement": "                IF inFlightFrame \\in PowerActions /\\ activeSession = \"connected\"",
+      "defect": "Disconnect an active Session when handling a short Noise Lock action.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPowerCallWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/ShortNoisePowerAction.tla",
+      "action": "BackgroundApp",
+      "original": "    /\\ pendingControlAction' = \"none\"\n    /\\ pendingControlStale'",
+      "replacement": "    /\\ pendingControlAction' = pendingControlAction\n    /\\ pendingControlStale'",
+      "defect": "Retain a queued Control Center power action across app backgrounding.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPowerCallWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/ShortNoisePowerAction.tla",
+      "action": "TriggerControlCenterPower",
+      "original": "TriggerControlCenterPower(act) ==\n    /\\ act \\in PowerActions\n    /\\ ~deviceLocked",
+      "replacement": "TriggerControlCenterPower(act) ==\n    /\\ act \\in PowerActions\n    /\\ TRUE",
+      "defect": "Allow Control Center power actions to bypass device lock authentication.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPowerCallWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/ShortNoisePowerAction.tla",
+      "action": "HostProcessPowerActionFrame",
+      "original": "                IF inFlightFrame = \"sleep\" /\\ activeSession = \"connected\"\n                THEN \"endedHostSleeping\"",
+      "replacement": "                IF FALSE\n                THEN \"endedHostSleeping\"",
+      "defect": "Leave an active Session connected after an accepted short Noise Sleep action.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPowerCallWhenBlocked"
+      }
+    }
+  ],
+  "limits": [
+    "The finite TLA+ model abstracts Noise cryptography, ordered multi-route probing, and 5-minute wall-clock timestamps; those concrete guarantees are verified by ShortNoisePowerActionTests, HostShortPowerActionTests, VetroPowerIntentsTests, and verify-client-release-archive.sh."
+  ]
+}

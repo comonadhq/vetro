@@ -204,6 +204,38 @@ struct WidgetSnapshotStore: Sendable {
         try save(payload)
     }
 
+    func updatePowerStateSnapshot(
+        hostID: UUID,
+        powerState: WidgetHostPowerState,
+        nowUnixSeconds: Int64
+    ) throws(WidgetSnapshotError) {
+        let current = try load()
+        guard current.hosts.contains(where: { $0.id == hostID }) else {
+            return
+        }
+        let updatedHosts = current.hosts.map { host in
+            guard host.id == hostID else {
+                return host
+            }
+            return WidgetHostSnapshot(
+                id: host.id,
+                displayName: host.displayName,
+                groupID: host.groupID,
+                groupName: host.groupName,
+                powerState: powerState,
+                lastConnectedAtUnixSeconds: host.lastConnectedAtUnixSeconds,
+                updatedAtUnixSeconds: nowUnixSeconds,
+                powerStateUpdatedAtUnixSeconds: powerState == .unknown ? nil : nowUnixSeconds
+            )
+        }
+        let bounded = WidgetSnapshotPayload.boundedForStorage(
+            hosts: updatedHosts,
+            groups: current.groups,
+            nowUnixSeconds: nowUnixSeconds
+        )
+        try save(bounded)
+    }
+
     func removeHost(id: UUID, nowUnixSeconds: Int64) throws(WidgetSnapshotError) {
         let current = try load()
         let remainingHosts = current.hosts.filter { $0.id != id }

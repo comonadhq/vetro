@@ -55,6 +55,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 - A single monotonic slot deduplicates repeats, applies latest-wins across `A -> B -> A`, and returns locked `AppIntent.perform()` promptly [criterion:OSSURF-9].
 - Disallowed routes, uppercase schemes, extra query items, and invalid URLs fail with typed errors and start zero dials [criterion:OSSURF-10].
 - Lock Screen and Control Center text plus VoiceOver emit generic `"Vetro"` only, and Home Screen names use `.privacySensitive()` [criterion:OSSURF-11].
+- Short authenticated Noise connections (`0x04`) run Lock and Sleep without opening a Session, enforce `requiresAuthentication` plus Face ID lock and locked Keychain refusal, and mark cached Widget power states older than 5 minutes stale [criterion:OSSURF-12].
 - Release audits pass for `VetroClient.app` and `PlugIns/VetroWidgets.appex` across `1C8F.1`, version `1.0`, 9 locales, signed entitlements, and zero heavy frameworks [criterion:OSSURF-13].
 
 ## Controls
@@ -77,6 +78,10 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 | OSSURF-9 | `os-surface-intent-locked-prompt-return` | `apps/ClientAppleTests/VetroAppIntentsTests.swift` | "Locked AppIntent.perform returns promptly" |
 | OSSURF-10 | `widget-invalid-launch-refused` | `apps/ClientAppleTests/WidgetSnapshotStoreTests.swift` | "Launch URL allowlist refuses bad or disallowed routes" |
 | OSSURF-11 | `widget-snapshot-and-lockscreen-safety` | `apps/ClientAppleTests/VetroAppIntentsTests.swift` | "Lock Screen and Control Center hide Host and Group names" |
+| OSSURF-12 | `short-noise-power-action` | `Tests/NetworkAdaptersTests/ShortNoisePowerActionTests.swift` | "QUIC Lock and Sleep preserve an active Session" |
+| OSSURF-12 | `host-short-noise-power-action` | `apps/HostMacTests/HostShortPowerActionTests.swift` | "No-Session short Noise Lock and Sleep run with 0 Sessions" |
+| OSSURF-12 | `os-surface-power-intents` | `apps/ClientAppleTests/VetroPowerIntentsTests.swift` | "Power intents enforce requiresAuthentication, Face ID lock, locked Keychain, and view-only refusal with 0 desktop frames" |
+| OSSURF-12 | `widget-power-staleness` | `apps/ClientAppleTests/VetroPowerIntentsTests.swift` | "Widget power state marks stale at 5 minutes and preserves prior snapshot on write error" |
 | OSSURF-13 | `client-version-1-0` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "VetroClient builds with CFBundleShortVersionString 1.0" |
 | OSSURF-13 | `client-privacy-manifest` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "PrivacyInfo.xcprivacy declares required-reason APIs and zero tracking" |
 | OSSURF-13 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient and VetroWidgets Release archive verified" |

@@ -2,6 +2,17 @@ import AppIntents
 import Foundation
 import Synchronization
 
+enum HostPowerControlAction: String, AppEnum, Equatable, Hashable, Sendable {
+    case lock
+    case sleep
+
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Power Action")
+    static let caseDisplayRepresentations: [HostPowerControlAction: DisplayRepresentation] = [
+        .lock: DisplayRepresentation(title: "Lock", image: .init(systemName: "lock.fill")),
+        .sleep: DisplayRepresentation(title: "Sleep", image: .init(systemName: "moon.fill"))
+    ]
+}
+
 enum WidgetPrivacyCopy {
     static let genericLockScreenTitle = "Vetro"
     static let genericLockScreenAccessibilityLabel = "Vetro"
@@ -22,6 +33,19 @@ enum WidgetPrivacyCopy {
 
     static func controlCenterAccessibilityLabel(for _: WidgetHostSnapshot?) -> String {
         genericControlCenterAccessibilityLabel
+    }
+
+    static func controlCenterPowerText(for action: HostPowerControlAction) -> LocalizedStringResource {
+        switch action {
+        case .lock:
+            "Lock Host"
+        case .sleep:
+            "Sleep Host"
+        }
+    }
+
+    static func controlCenterPowerAccessibilityLabel(for action: HostPowerControlAction) -> LocalizedStringResource {
+        controlCenterPowerText(for: action)
     }
 }
 
@@ -75,6 +99,95 @@ enum OSSurfaceLaunchDispatch {
         if let handler {
             await handler(target, source)
         }
+    }
+}
+
+enum OSSurfacePowerSource: Equatable, Sendable {
+    case appIntent
+    case controlCenter
+}
+
+struct OSSurfacePowerRequest: Equatable, Sendable {
+    let hostID: UUID
+    let action: HostPowerControlAction
+    let source: OSSurfacePowerSource
+}
+
+struct HostPowerUpdate: Equatable, Sendable {
+    let hostID: UUID
+    let hostName: String
+    let powerState: WidgetHostPowerState
+}
+
+enum OSSurfacePowerError: Error, Equatable, Sendable {
+    case appLocked
+    case keychainLocked
+    case busyPairing
+    case hostNotFound
+    case viewOnlyPairing
+    case hostViewOnly
+    case hostNotReady
+    case hostFailed
+    case hostUnsupported
+    case protocolVersionMismatch(UInt16)
+    case tierRestricted
+    case authFailed
+    case peerDeniedByHost
+    case replyUncertain
+    case unreachable
+}
+
+enum OSSurfacePowerExecutionResult: Equatable, Sendable {
+    case succeeded(HostPowerUpdate)
+    case deferred
+    case failed(OSSurfacePowerError)
+}
+
+enum OSSurfacePowerDispatch {
+    typealias Handler = @MainActor @Sendable (OSSurfacePowerRequest) async -> OSSurfacePowerExecutionResult
+
+    private struct DispatchState: Sendable {
+        var handler: Handler?
+        var bufferedRequest: OSSurfacePowerRequest?
+    }
+
+    private static let state = Mutex(DispatchState())
+
+    static func registerHandler(_ handler: Handler?) -> OSSurfacePowerRequest? {
+        state.withLock { current in
+            current.handler = handler
+            guard handler != nil else {
+                return nil
+            }
+            let buffered = current.bufferedRequest
+            current.bufferedRequest = nil
+            return buffered
+        }
+    }
+
+    static func clearBufferedRequest() {
+        state.withLock { $0.bufferedRequest = nil }
+    }
+
+    static func hasRegisteredHandler() -> Bool {
+        state.withLock { $0.handler != nil }
+    }
+
+    @MainActor
+    static func submit(_ request: OSSurfacePowerRequest) async -> OSSurfacePowerExecutionResult {
+        let handler = state.withLock { current -> Handler? in
+            if let existing = current.handler {
+                return existing
+            }
+            if request.source == .controlCenter {
+                current.bufferedRequest = request
+            }
+            return nil
+        }
+        if let handler {
+            return await handler(request)
+        }
+        return request.source == .controlCenter ? .deferred : .failed(.hostNotReady)
     }
 }
 
@@ -147,6 +260,39 @@ struct LaunchVetroControlIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         if let host {
             await OSSurfaceLaunchDispatch.submit(target: .host(host.id), source: .controlCenter)
+        }
+        return .result()
+    }
+}
+
+struct RunHostPowerControlIntent: AppIntent {
+    static let title: LocalizedStringResource = "Host Power Action"
+    static let description = IntentDescription("Lock or sleep a paired Host without opening a Session.")
+    static let supportedModes: IntentModes = .foreground
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    static let isDiscoverable = false
+
+    @Parameter(title: "Host")
+    var host: WidgetHostEntity?
+
+    @Parameter(title: "Power Action")
+    var action: HostPowerControlAction
+
+    init() {
+        action = .lock
+    }
+
+    init(host: WidgetHostEntity?, action: HostPowerControlAction) {
+        self.host = host
+        self.action = action
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        if let host {
+            _ = await OSSurfacePowerDispatch.submit(
+                OSSurfacePowerRequest(hostID: host.id, action: action, source: .controlCenter)
+            )
         }
         return .result()
     }

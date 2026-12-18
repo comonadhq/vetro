@@ -59,7 +59,7 @@ struct ProtocolFeatureNegotiationTests {
             ProtocolFeatureSet([]),
             ProtocolFeatureSet.v1Baseline,
             ProtocolFeatureSet.virtualDisplay,
-            ProtocolFeatureSet(rawValue: ProtocolFeatureSet.v1Baseline.rawValue | (UInt64(1) << 9)),
+            ProtocolFeatureSet(rawValue: ProtocolFeatureSet.v1Baseline.rawValue | (UInt64(1) << 16)),
             ProtocolFeatureSet(rawValue: (UInt64(1) << 42) | (UInt64(1) << 63)),
             ProtocolFeatureSet(rawValue: UInt64.max)
         ]
@@ -96,7 +96,7 @@ struct ProtocolFeatureNegotiationTests {
             (UInt64(0), ProtocolFeatureSet.v1Baseline.rawValue, UInt64.max),
             (
                 ProtocolFeatureSet.v1Baseline.rawValue,
-                ProtocolFeatureSet.v1Baseline.rawValue | (UInt64(1) << 9),
+                ProtocolFeatureSet.v1Baseline.rawValue | (UInt64(1) << 16),
                 ProtocolFeatureSet.v1Baseline.rawValue | (UInt64(1) << 42)
             ),
             (
@@ -144,8 +144,8 @@ struct ProtocolFeatureNegotiationTests {
 
     @Test("SessionStateMachine negotiates features once per Session and clears them on close or revocation")
     func sessionStateMachineNegotiatesOnceAndClearsOnClose() throws {
-        let futureHostBit = ProtocolFeatureSet(rawValue: UInt64(1) << 10)
-        let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 11)
+        let futureHostBit = ProtocolFeatureSet(rawValue: UInt64(1) << 12)
+        let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 13)
         let hostFeatures = ProtocolFeatureSet.v1Baseline.union(futureHostBit).union(sharedFutureBit)
         let clientFeatures = ProtocolFeatureSet.v1Baseline.union(sharedFutureBit)
         let expected = ProtocolFeatureSet.v1Baseline.union(sharedFutureBit)

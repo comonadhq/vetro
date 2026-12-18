@@ -35,6 +35,10 @@ final class DualWebSocketControlChannel: HostSessionWireChannel {
         try await stream.readBinaryMessage()
     }
 
+    func readEncryptedFrame(maxCiphertextBytes: Int) async throws(NetworkAdapterError) -> Data {
+        try await stream.readBinaryMessage(maxBytes: maxCiphertextBytes)
+    }
+
     func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) async {
         await stream.setDisconnectHandler(handler)
     }

@@ -1,0 +1,74 @@
+# 0012. Short authenticated Noise connections run Lock and Sleep without opening a Session
+
+Status: Accepted
+Date: 2026-12-18
+Ticket: #169
+Supersedes: none
+Amends: 0011
+
+## Context
+
+Users trigger Lock and Sleep from Siri, Shortcuts, Control Center, and Widgets (`#169`).
+Opening a full remote desktop Session to lock or sleep a Mac starts screen capture and allocates media lanes.
+It also preempts an active Session and risks rendering frames on a locked Client.
+
+`HandshakeWireMode.probe` (`0x03`) already proves mutual `Noise_IK` authentication across QUIC and Dual-WSS without preempting an active Session (`Sources/NetworkAdapters/HandshakeWireCodec.swift`).
+`B06` invariant `FN4` requires every full `ControlSession` (`0x01` pairing and `0x02` reconnect) to complete protocol 11 `hello` and `welcome` before application frames.
+
+## Decisions
+
+### D1. Add `HandshakeWireMode.powerAction` (`0x04`) and `ProtocolFeatureSet` bit 10 at protocol version 11
+
+`ControlMessage.currentProtocolVersion` stays at 11 (`index D33`).
+`ProtocolFeatureSet` allocates bit 10 (`shortNoisePowerAction = 1 << 10`) inside `v1Baseline`.
+Older protocol 11 peers stay interoperable on full Sessions without bit 10, and reject mode `0x04` cleanly with `invalidHandshakeHeader`.
+
+`HandshakeWireMode` adds `powerAction = 0x04` with wire framing `[0x04][2-byte BE length][Noise_IK message 1]`.
+After mutual `Noise_IK` authentication, the Client encrypts the domain-separated tag `vetro-power-confirm-v1`, and the Host replies with `vetro-power-ready-v11`.
+This mode runs on QUIC or the Dual-WSS control socket only.
+It opens 0 media sockets, starts 0 capture streams, and never preempts an active Session or consumes a handshake slot.
+
+### D2. Reconcile `HandshakeWireMode.powerAction` with `B06 FN4` through strict single-frame allowlisting
+
+`B06 FN4` continues to govern every full `ControlSession` (`0x01` and `0x02`).
+`HandshakeWireMode.powerAction` (`0x04`) is a separate single-shot RPC mode that never creates a `SessionStateMachine` and never enters `runActiveSessionLoop`.
+
+Before accepting a power frame, the Host verifies peer authorization, revoke marks, listener epoch, update lock, and Tailscale peer policy.
+The Host reads at most one encrypted `.control` `WireFrame` up to 1024 plaintext bytes within `handshakeTimeoutSeconds`.
+Only `ControlMessage.lockMac(requestID:)` and `ControlMessage.sleepMac(requestID:)` are allowed.
+Any other message, channel, or oversized payload closes the connection immediately with 0 power calls.
+
+Before invoking `lockScreen()` or `sleepSystem()`, the Host checks live hosting state, view-only policy, Accessibility trust, and current peer revocation state.
+View-only or untrusted Accessibility returns `PowerActionStatus.refusedViewOnly` with 0 OS power calls.
+Lock never disconnects an active Session and releases only an active display hold.
+Sleep serializes with in-Session sleep, returns `PowerActionResult(.done)` over the short Noise channel, and ends any active Session with `RevokeSessionReason.hostSleeping`.
+
+## Domain and effects
+
+Terms. Host, Client, Session, Transport Route
+
+```domain
+context Protocol
+agg  ShortPowerRPC @ Sources/NetworkAdapters/HostSessionArbiter+PowerAction.swift: HostSessionArbiter
+inv  SP1 ShortPowerRPC: mode 0x04 accepts only lockMac or sleepMac from authorized non-revoked peers and closes after one reply
+inv  SP2 ShortPowerRPC: view-only, untrusted Accessibility, revoked peers, and non-power frames run 0 Host power calls
+inv  SP3 ShortPowerRPC: mode 0x04 never preempts an active Session on Lock and never opens media lanes or capture streams
+step sendPowerAction : PowerActionKind -> Eff<never, NetworkAdapterError, PowerActionResult>
+law  L1 SP1 mode 0x04 rejects unauthorized peers, revoked peers, and non-power frames with 0 power calls  check: prop short-noise-power-action
+law  L2 SP2 view-only mode and untrusted Accessibility return refusedViewOnly with 0 OS calls  check: prop short-noise-power-action
+law  L3 SP3 Lock preserves an active Session while Sleep ends it cleanly with hostSleeping  check: tla ShortNoisePowerAction.NoPowerCallWhenBlocked
+rung R4
+```
+
+## Consequences
+
+- Siri, Shortcuts, Control Center, and Widgets lock or sleep a reachable Mac over LAN, Tailscale, or Cloudflare Tunnel.
+- The flow renders 0 video frames and causes 0 Session preemption on Lock.
+- `B06 FN4` remains intact for every full `ControlSession`, while `0x04` stays tightly bounded to one authenticated request and one typed reply.
+- Clients talking to an older protocol 11 Host receive a typed `hostDoesNotSupportQuickPower` error instead of hanging or opening an unwanted video Session.
+
+## Alternatives considered
+
+- Open a full `ControlSession` (`0x02`), exchange `hello` and `welcome`, send `lockMac` or `sleepMac`, and disconnect. Rejected because it preempts any active Session, initializes media lanes on Dual-WSS, and starts video capture setup.
+- Bump `ControlMessage.currentProtocolVersion` to 12. Rejected by `index D33`, which keeps protocol 11 across `B08`, `B18`, and `B07`.
+- Allow an unauthenticated or widget-extension-direct power call without Keychain Noise keys. Rejected by `B08 D2` and the Vetro security model, which require mutual Noise authentication for every Host action.
