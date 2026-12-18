@@ -209,6 +209,12 @@ public actor ClientTailnet {
     /// failure, sign-out, cancellation, or timeout.
     public func waitUntilRunning(timeoutSeconds: TimeInterval = 3.0) async -> Bool {
         let deadline = ContinuousClock.now + .seconds(max(0.05, timeoutSeconds))
+        return await waitUntilRunning(until: deadline)
+    }
+
+    /// Waits until the runtime publishes `.running` before `deadline`, or returns `false` on stop,
+    /// failure, sign-out, cancellation, or timeout.
+    public func waitUntilRunning(until deadline: ContinuousClock.Instant) async -> Bool {
         while !Task.isCancelled, ContinuousClock.now < deadline {
             guard command == .run else {
                 return false

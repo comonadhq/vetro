@@ -85,6 +85,64 @@ actor DelayedStartTailnetDriver: TailnetNodeDriver {
     func closeRelays() async {}
 }
 
+actor BlockedFirstStatusTailnetDriver: TailnetNodeDriver {
+    private let readyStatus: TailnetNodeStatus
+    private let firstStatusDelay: Duration
+    private var openNodeSockets = 0
+    private var statusCalls = 0
+    private(set) var completedFirstStatus = false
+
+    init(readyStatus: TailnetNodeStatus, firstStatusDelay: Duration) {
+        self.readyStatus = readyStatus
+        self.firstStatusDelay = firstStatusDelay
+    }
+
+    func start(_: TailnetNodeConfiguration) async throws(TailnetDriverError) {
+        openNodeSockets = max(openNodeSockets, 1)
+    }
+
+    func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
+        guard openNodeSockets > 0 else {
+            throw .notStarted
+        }
+        statusCalls += 1
+        if statusCalls == 1 {
+            try? await Task.sleep(for: firstStatusDelay)
+            completedFirstStatus = true
+        }
+        return readyStatus
+    }
+
+    func beginInteractiveLogin() async throws(TailnetDriverError) {}
+    func whois(remoteAddress _: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        throw .tailscalePeerDenied("Client serves no whois")
+    }
+
+    func ping(_: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {
+        .reply(latency: .milliseconds(5))
+    }
+
+    func logout() async throws(TailnetDriverError) {}
+    func stop() async { openNodeSockets = 0 }
+    func startRelay(tailnetPort _: UInt16, loopbackPort _: UInt16) async throws(TailnetDriverError) {
+        throw .relayFailed("Client runs no relay")
+    }
+
+    nonisolated func tailnetSource(ofLoopbackPort _: UInt16) -> TailnetEndpoint? { nil }
+    func closeFlow(loopbackPort _: UInt16, peer _: TailnetEndpoint) async {}
+    func openPacketPath(to _: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {
+        guard openNodeSockets > 0 else { throw .notStarted }
+        openNodeSockets += 1
+        return 50001
+    }
+
+    func closePacketPath(port _: UInt16) async {
+        if openNodeSockets > 1 { openNodeSockets -= 1 }
+    }
+
+    func closeRelays() async {}
+}
+
 final class GatedWidgetSnapshotBackend: WidgetSnapshotBackend, Sendable {
     private let storage = InMemoryWidgetSnapshotBackend()
     private let pauseHook = Mutex<(@Sendable () -> Void, @Sendable () async -> Void)?>(nil)
@@ -201,7 +259,8 @@ extension VetroPowerIntentsTests {
         hostKey: NoisePrivateKey,
         clientKey: NoisePrivateKey,
         tailnet: ClientTailnet,
-        entitlementMode: EntitlementMode
+        entitlementMode: EntitlementMode,
+        surfaceRequestTimeout: Duration = .seconds(5)
     ) async throws -> (WorkspaceStore, UUID) {
         let hostNodeID = try TailnetStableNodeID(validating: "nStudio1CNTRL")
         let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
@@ -239,6 +298,7 @@ extension VetroPowerIntentsTests {
             clientTailnet: tailnet,
             tailnetSettings: settings,
             networkPathMonitor: nil,
+            surfaceRequestTimeout: surfaceRequestTimeout,
             widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
             onReloadWidgetTimelines: {},
             initialSceneActive: false
@@ -249,7 +309,8 @@ extension VetroPowerIntentsTests {
     func makeColdLockedTailnetStore(
         hostKey: NoisePrivateKey,
         clientKey: NoisePrivateKey,
-        tailnet: ClientTailnet
+        tailnet: ClientTailnet,
+        surfaceRequestTimeout: Duration = .seconds(5)
     ) async throws -> (WorkspaceStore, UUID) {
         let hostNodeID = try TailnetStableNodeID(validating: "nStudio1CNTRL")
         let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
@@ -286,6 +347,7 @@ extension VetroPowerIntentsTests {
             clientTailnet: tailnet,
             tailnetSettings: settings,
             networkPathMonitor: nil,
+            surfaceRequestTimeout: surfaceRequestTimeout,
             widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
             onReloadWidgetTimelines: {},
             initialSceneActive: false
@@ -363,6 +425,18 @@ extension VetroPowerIntentsTests {
             endpoints: ["lan://\(ip):51000"],
             pairedAtUnixSeconds: pairedAt,
             lastConnectedAtUnixSeconds: nil
+        )
+    }
+
+    func makeBlockedStatusTailnet(driver: BlockedFirstStatusTailnetDriver) -> ClientTailnet {
+        ClientTailnet(
+            driver: driver,
+            configuration: TailnetNodeConfiguration(
+                nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
+                stateDirectory: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("tailnet-blocked-\(UUID().uuidString)"),
+                stateKey: SymmetricKey(size: .bits256)
+            )
         )
     }
 }

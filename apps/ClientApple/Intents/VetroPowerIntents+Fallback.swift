@@ -234,11 +234,91 @@ actor FallbackBackgroundTailnetLease {
             return nil
         }
         tailnet = node
-        do {
-            try await node.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
-        } catch {
+        let deadline = ContinuousClock.now + .seconds(3.0)
+        let applyResult = Mutex<Bool>(false)
+        let applyTask = Task {
+            do {
+                try await node.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+                applyResult.withLock { $0 = true }
+            } catch {
+                applyResult.withLock { $0 = false }
+            }
+        }
+        guard await BoundedTaskWait.awaitTask(applyTask, until: deadline),
+              applyResult.withLock({ $0 })
+        else {
             return nil
         }
-        return await node.waitUntilRunning(timeoutSeconds: 3.0) ? node : nil
+        return await node.waitUntilRunning(until: deadline) ? node : nil
+    }
+}
+
+enum BoundedTaskWait {
+    static func awaitTask(
+        _ task: Task<Void, Never>?,
+        until deadline: ContinuousClock.Instant
+    ) async -> Bool {
+        guard !Task.isCancelled, ContinuousClock.now < deadline else {
+            return false
+        }
+        guard let task else {
+            return true
+        }
+        let gate = BoundedWaitGate()
+        let observer = Task {
+            await task.value
+            gate.resume(with: true)
+        }
+        let timer = Task {
+            try? await Task.sleep(until: deadline)
+            gate.resume(with: false)
+        }
+        let completed = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                gate.install(continuation)
+            }
+        } onCancel: {
+            observer.cancel()
+            timer.cancel()
+            gate.resume(with: false)
+        }
+        timer.cancel()
+        observer.cancel()
+        return completed && !Task.isCancelled && ContinuousClock.now < deadline
+    }
+}
+
+private final class BoundedWaitGate: Sendable {
+    private struct State {
+        var continuation: CheckedContinuation<Bool, Never>?
+        var result: Bool?
+    }
+
+    private let state = Mutex(State())
+
+    func install(_ continuation: CheckedContinuation<Bool, Never>) {
+        let immediate = state.withLock { current -> Bool? in
+            if let result = current.result {
+                return result
+            }
+            current.continuation = continuation
+            return nil
+        }
+        if let immediate {
+            continuation.resume(returning: immediate)
+        }
+    }
+
+    func resume(with value: Bool) {
+        let continuation = state.withLock { current -> CheckedContinuation<Bool, Never>? in
+            guard current.result == nil else {
+                return nil
+            }
+            current.result = value
+            let waiting = current.continuation
+            current.continuation = nil
+            return waiting
+        }
+        continuation?.resume(returning: value)
     }
 }

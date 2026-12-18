@@ -392,6 +392,64 @@ extension VetroPowerIntentsTests {
         store.unregisterForOSSurfaceLaunches()
     }
 
+    @Test("Foreground power request bounds blocked first Tailnet status read to one deadline and cancellation")
+    func foregroundPowerRequestBoundsBlockedFirstTailnetStatusRead() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let running = try signedInClientStatus()
+        let driver = BlockedFirstStatusTailnetDriver(readyStatus: running, firstStatusDelay: .milliseconds(350))
+        let (store, hostID) = try await makeColdLockedTailnetStore(
+            hostKey: hostKey,
+            clientKey: clientKey,
+            tailnet: makeBlockedStatusTailnet(driver: driver),
+            surfaceRequestTimeout: .milliseconds(80)
+        )
+        let dialedHost = Mutex<String?>(nil)
+        store.shortPowerQUICSenderOverride = { request, host, _ throws(NetworkAdapterError) in
+            dialedHost.withLock { $0 = host }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+
+        _ = await store.handleOSSurfacePowerRequest(
+            OSSurfacePowerRequest(hostID: hostID, action: .lock, source: .controlCenter)
+        )
+        _ = store.applyScenePhaseChangeSynchronously(.active)
+        #expect(await store.unlockWithFaceID())
+        let startedAt = ContinuousClock.now
+        await store.controlCenterPowerTask?.value
+        let elapsed = ContinuousClock.now - startedAt
+        #expect(elapsed < .milliseconds(240))
+        #expect(dialedHost.withLock { $0 } == nil)
+        await store.tailnetPolicyTail?.value
+        #expect(store.tailnetCommand == .run)
+        #expect(await driver.completedFirstStatus)
+
+        let cancelDriver = BlockedFirstStatusTailnetDriver(readyStatus: running, firstStatusDelay: .milliseconds(350))
+        let (cancelStore, cancelHostID) = try await makeColdLockedTailnetStore(
+            hostKey: hostKey,
+            clientKey: clientKey,
+            tailnet: makeBlockedStatusTailnet(driver: cancelDriver),
+            surfaceRequestTimeout: .seconds(3)
+        )
+        _ = cancelStore.applyScenePhaseChangeSynchronously(.active)
+        #expect(await cancelStore.unlockWithFaceID())
+        let cancelStart = ContinuousClock.now
+        let callerTask = Task { @MainActor in
+            await cancelStore.handleOSSurfacePowerRequest(
+                OSSurfacePowerRequest(hostID: cancelHostID, action: .sleep, source: .appIntent)
+            )
+        }
+        try? await Task.sleep(for: .milliseconds(35))
+        callerTask.cancel()
+        _ = await callerTask.value
+        let cancelElapsed = ContinuousClock.now - cancelStart
+        #expect(cancelElapsed < .milliseconds(220))
+        await cancelStore.tailnetPolicyTail?.value
+        #expect(await cancelDriver.completedFirstStatus)
+        store.unregisterForOSSurfaceLaunches()
+        cancelStore.unregisterForOSSurfaceLaunches()
+    }
+
     private func makeDelayedTailnet(driver: DelayedStartTailnetDriver) -> ClientTailnet {
         ClientTailnet(
             driver: driver,

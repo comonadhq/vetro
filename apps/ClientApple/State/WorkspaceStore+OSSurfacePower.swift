@@ -331,37 +331,50 @@ extension WorkspaceStore {
         )
     }
 
+    private var powerTailnetReadinessTimeoutSeconds: TimeInterval {
+        let configured = Double(surfaceRequestTimeout.components.seconds)
+            + Double(surfaceRequestTimeout.components.attoseconds) / 1_000_000_000_000_000_000
+        return max(0.05, min(3.0, configured))
+    }
+
     private func prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: PowerLeaseFlag) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(powerTailnetReadinessTimeoutSeconds)
         if tailnetPresence == .background {
             if leaseAcquired.claimFirstAttempt() {
-                let started = await beginBackgroundTailnetPowerLease()
-                if !started {
+                guard let policyTask = beginBackgroundTailnetPowerLease() else {
                     leaseAcquired.clear()
                     return false
                 }
+                guard await BoundedTaskWait.awaitTask(policyTask, until: deadline) else {
+                    return false
+                }
+            } else {
+                guard leaseAcquired.isAcquired,
+                      await BoundedTaskWait.awaitTask(tailnetPolicyTail, until: deadline)
+                else {
+                    return false
+                }
             }
-            guard leaseAcquired.isAcquired else {
-                return false
-            }
-            return await waitForTailnetRunningForPowerIntent()
+            return await waitForTailnetRunningForPowerIntent(until: deadline)
         }
         guard clientTailnet != nil else {
             return true
         }
-        guard isRemoteAccessOn, tailnetSettings.hasStoredSignIn else {
+        guard isRemoteAccessOn, tailnetSettings.hasStoredSignIn, await BoundedTaskWait.awaitTask(
+            tailnetPolicyTail,
+            until: deadline
+        ) else {
             return false
         }
-        await tailnetPolicyTail?.value
-        return await waitForTailnetRunningForPowerIntent()
+        return await waitForTailnetRunningForPowerIntent(until: deadline)
     }
 
-    private func beginBackgroundTailnetPowerLease() async -> Bool {
+    private func beginBackgroundTailnetPowerLease() -> Task<Void, Never>? {
         guard clientTailnet != nil, isRemoteAccessOn, tailnetSettings.hasStoredSignIn else {
-            return false
+            return nil
         }
         tailnetBackgroundLeaseCount += 1
-        await enqueueTailnetPolicy().value
-        return true
+        return enqueueTailnetPolicy()
     }
 
     private func endBackgroundTailnetPowerLease() async {
@@ -369,14 +382,15 @@ extension WorkspaceStore {
             return
         }
         tailnetBackgroundLeaseCount -= 1
-        await enqueueTailnetPolicy().value
+        let stopTask = enqueueTailnetPolicy()
+        _ = await BoundedTaskWait.awaitTask(stopTask, until: ContinuousClock.now + .milliseconds(250))
     }
 
-    private func waitForTailnetRunningForPowerIntent(timeoutSeconds: TimeInterval = 3.0) async -> Bool {
+    private func waitForTailnetRunningForPowerIntent(until deadline: ContinuousClock.Instant) async -> Bool {
         guard let clientTailnet else {
             return false
         }
-        return await clientTailnet.waitUntilRunning(timeoutSeconds: timeoutSeconds)
+        return await clientTailnet.waitUntilRunning(until: deadline)
     }
 
     private func makeDefaultShortPowerQUICSender(
