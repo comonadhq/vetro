@@ -95,13 +95,18 @@ private struct FallbackPowerSnapshotUpdate: Sendable {
     let nowUnixSeconds: Int64
 }
 
-private actor FallbackBackgroundTailnetLease {
+actor FallbackBackgroundTailnetLease {
     private let hostStore: PairedHostStore
+    private let makeTailnet: (@MainActor @Sendable () -> ClientTailnet?)?
     private var tailnet: ClientTailnet?
     private var openEndpoints: [QuicDialEndpoint] = []
 
-    init(hostStore: PairedHostStore) {
+    init(
+        hostStore: PairedHostStore,
+        makeTailnet: (@MainActor @Sendable () -> ClientTailnet?)? = nil
+    ) {
         self.hostStore = hostStore
+        self.makeTailnet = makeTailnet
     }
 
     func dialEndpoint(for route: TailnetRoute) async -> QuicDialEndpoint? {
@@ -136,7 +141,11 @@ private actor FallbackBackgroundTailnetLease {
         if let tailnet {
             return tailnet
         }
+        let nodeFactory = makeTailnet
         guard let node = await MainActor.run(body: { () -> ClientTailnet? in
+            if let nodeFactory {
+                return nodeFactory()
+            }
             let settings = ClientTailnetSettings()
             guard settings.isRemoteAccessOn, settings.hasStoredSignIn else {
                 return nil
@@ -151,14 +160,7 @@ private actor FallbackBackgroundTailnetLease {
         } catch {
             return nil
         }
-        let deadline = ContinuousClock.now + .seconds(3.0)
-        while ContinuousClock.now < deadline, !Task.isCancelled {
-            if await (try? node.statusSnapshot()) != nil {
-                return node
-            }
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-        return await (try? node.statusSnapshot()) != nil ? node : nil
+        return await node.waitUntilRunning(timeoutSeconds: 3.0) ? node : nil
     }
 }
 

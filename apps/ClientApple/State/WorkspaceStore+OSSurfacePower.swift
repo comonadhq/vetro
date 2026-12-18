@@ -378,27 +378,7 @@ extension WorkspaceStore {
         guard let clientTailnet else {
             return false
         }
-        let deadline = ContinuousClock.now + .seconds(max(0.05, timeoutSeconds))
-        while ContinuousClock.now < deadline, !Task.isCancelled {
-            if case .running = tailnetNodeState {
-                return true
-            }
-            if await (try? clientTailnet.statusSnapshot()) != nil {
-                return true
-            }
-            switch tailnetNodeState {
-            case .failed, .signedOut, .awaitingLogin, .awaitingApproval:
-                return false
-            case .stopped, .starting:
-                try? await Task.sleep(for: .milliseconds(25))
-            case .running:
-                return true
-            }
-        }
-        if case .running = tailnetNodeState {
-            return true
-        }
-        return await (try? clientTailnet.statusSnapshot()) != nil
+        return await clientTailnet.waitUntilRunning(timeoutSeconds: timeoutSeconds)
     }
 
     private func makeDefaultShortPowerQUICSender(

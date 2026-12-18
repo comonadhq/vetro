@@ -193,6 +193,13 @@ actor TailnetNodeRuntime {
         publish(.stopped)
     }
 
+    func refreshStatusNow() async {
+        guard pollTask != nil else {
+            return
+        }
+        await readStatus(generation: generation)
+    }
+
     func reset() async throws(TailnetDriverError) {
         let resetting = await stopDriver()
         guard resetting == generation else {

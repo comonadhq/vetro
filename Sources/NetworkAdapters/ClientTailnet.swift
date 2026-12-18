@@ -205,6 +205,37 @@ public actor ClientTailnet {
         return try await driver.ping(peer)
     }
 
+    /// Waits until the runtime publishes `.running` for a commanded `.run` node, or returns `false` on stop,
+    /// failure, sign-out, cancellation, or timeout.
+    public func waitUntilRunning(timeoutSeconds: TimeInterval = 3.0) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(max(0.05, timeoutSeconds))
+        while !Task.isCancelled {
+            guard command == .run else {
+                return false
+            }
+            switch await present(runtime.state) {
+            case .running:
+                return true
+            case .failed, .signedOut, .awaitingLogin, .awaitingApproval:
+                return false
+            case .stopped, .starting:
+                break
+            }
+            if ContinuousClock.now >= deadline {
+                return false
+            }
+            await runtime.refreshStatusNow()
+            if command == .run, case .running = await present(runtime.state) {
+                return true
+            }
+            if ContinuousClock.now >= deadline {
+                return false
+            }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        return false
+    }
+
     public func statusSnapshot() async throws(TailnetDriverError) -> TailnetStatusSnapshot? {
         guard command == .run else {
             return nil

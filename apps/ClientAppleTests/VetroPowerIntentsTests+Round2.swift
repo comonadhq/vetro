@@ -1,5 +1,6 @@
 import AppIntents
 import CoreProtocol
+import CryptoKit
 import CryptoNoise
 import Foundation
 import NetworkAdapters
@@ -189,6 +190,74 @@ extension VetroPowerIntentsTests {
         #expect(billingStore.tailnetCommand == .stop)
         #expect(await billingDriver.openNodeSockets == 0)
     }
+
+    @Test("Background power intent waits for Tailnet runtime running state when driver starts between polls")
+    func backgroundPowerIntentWaitsForRuntimeRunningStateBetweenPolls() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let startingStatus = TailnetNodeStatus(
+            backendState: .starting,
+            signInURL: nil,
+            selfNode: nil,
+            homeRelayRegion: nil,
+            peers: []
+        )
+        let runningStatus = try signedInClientStatus()
+        let driver = DelayedStartTailnetDriver(
+            statuses: [startingStatus, runningStatus],
+            steadyStatus: runningStatus
+        )
+        let (store, hostID) = try await makeColdBackgroundTailnetStore(
+            hostKey: hostKey,
+            clientKey: clientKey,
+            tailnet: makeDelayedTailnet(driver: driver),
+            entitlementMode: .selfBuilt
+        )
+        let dialedHost = Mutex<String?>(nil)
+        store.shortPowerQUICSenderOverride = { request, host, _ throws(NetworkAdapterError) in
+            dialedHost.withLock { $0 = host }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+
+        let outcome = await store.handleOSSurfacePowerRequest(
+            OSSurfacePowerRequest(hostID: hostID, action: .lock, source: .appIntent)
+        )
+        #expect(
+            outcome == .succeeded(
+                HostPowerUpdate(hostID: hostID, hostName: "Tailscale Mac", powerState: .locked)
+            )
+        )
+        #expect(dialedHost.withLock { $0 } == "127.0.0.1")
+        #expect(store.tailnetCommand == .stop)
+        #expect(await driver.openNodeSockets == 0)
+
+        let fallbackDriver = DelayedStartTailnetDriver(
+            statuses: [startingStatus, runningStatus],
+            steadyStatus: runningStatus
+        )
+        let fallbackTailnet = makeDelayedTailnet(driver: fallbackDriver)
+        let fallbackLease = FallbackBackgroundTailnetLease(
+            hostStore: store.hostStore,
+            makeTailnet: { fallbackTailnet }
+        )
+        let route = try TailnetRoute(magicDNSName: "studio-vetro.tail1a2b3.ts.net")
+        let fallbackEndpoint = await fallbackLease.dialEndpoint(for: route)
+        #expect(fallbackEndpoint?.host == "127.0.0.1")
+        await fallbackLease.end()
+        #expect(await fallbackDriver.openNodeSockets == 0)
+    }
+
+    private func makeDelayedTailnet(driver: DelayedStartTailnetDriver) -> ClientTailnet {
+        ClientTailnet(
+            driver: driver,
+            configuration: TailnetNodeConfiguration(
+                nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
+                stateDirectory: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("tailnet-delayed-\(UUID().uuidString)"),
+                stateKey: SymmetricKey(size: .bits256)
+            )
+        )
+    }
 }
 
 struct ControlledBiometricAuthPort: BiometricAuthPort {
@@ -201,6 +270,72 @@ struct ControlledBiometricAuthPort: BiometricAuthPort {
     func authenticate(reason _: String) async -> BiometricAuthOutcome {
         await onAuthenticate()
     }
+}
+
+actor DelayedStartTailnetDriver: TailnetNodeDriver {
+    private var queuedStatuses: [TailnetNodeStatus]
+    private let steadyStatus: TailnetNodeStatus
+    private(set) var openNodeSockets = 0
+
+    init(statuses: [TailnetNodeStatus], steadyStatus: TailnetNodeStatus) {
+        queuedStatuses = statuses
+        self.steadyStatus = steadyStatus
+    }
+
+    func start(_: TailnetNodeConfiguration) async throws(TailnetDriverError) {
+        openNodeSockets = max(openNodeSockets, 1)
+    }
+
+    func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
+        guard openNodeSockets > 0 else {
+            throw .notStarted
+        }
+        if !queuedStatuses.isEmpty {
+            return queuedStatuses.removeFirst()
+        }
+        return steadyStatus
+    }
+
+    func beginInteractiveLogin() async throws(TailnetDriverError) {}
+    func whois(remoteAddress _: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        throw .tailscalePeerDenied("Client serves no whois")
+    }
+
+    func ping(_: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {
+        .reply(latency: .milliseconds(5))
+    }
+
+    func logout() async throws(TailnetDriverError) {}
+
+    func stop() async {
+        openNodeSockets = 0
+    }
+
+    func startRelay(tailnetPort _: UInt16, loopbackPort _: UInt16) async throws(TailnetDriverError) {
+        throw .relayFailed("Client runs no relay")
+    }
+
+    nonisolated func tailnetSource(ofLoopbackPort _: UInt16) -> TailnetEndpoint? {
+        nil
+    }
+
+    func closeFlow(loopbackPort _: UInt16, peer _: TailnetEndpoint) async {}
+
+    func openPacketPath(to _: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {
+        guard openNodeSockets > 0 else {
+            throw .notStarted
+        }
+        openNodeSockets += 1
+        return 50001
+    }
+
+    func closePacketPath(port _: UInt16) async {
+        if openNodeSockets > 1 {
+            openNodeSockets -= 1
+        }
+    }
+
+    func closeRelays() async {}
 }
 
 extension VetroPowerIntentsTests {
@@ -260,8 +395,21 @@ extension VetroPowerIntentsTests {
         driver: RecordingTailnetNodeDriver,
         entitlementMode: EntitlementMode
     ) async throws -> (WorkspaceStore, UUID) {
+        try await makeColdBackgroundTailnetStore(
+            hostKey: hostKey,
+            clientKey: clientKey,
+            tailnet: makeTestClientTailnet(driver: driver),
+            entitlementMode: entitlementMode
+        )
+    }
+
+    func makeColdBackgroundTailnetStore(
+        hostKey: NoisePrivateKey,
+        clientKey: NoisePrivateKey,
+        tailnet: ClientTailnet,
+        entitlementMode: EntitlementMode
+    ) async throws -> (WorkspaceStore, UUID) {
         let hostNodeID = try TailnetStableNodeID(validating: "nStudio1CNTRL")
-        let tailnet = makeTestClientTailnet(driver: driver)
         let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
         let keychain = InMemoryClientKeychainBackend()
         try keychain.writeData(
