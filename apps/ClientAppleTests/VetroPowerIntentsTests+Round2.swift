@@ -345,6 +345,44 @@ extension VetroPowerIntentsTests {
         #expect(missingSelected.first?.powerTargetHost == nil)
     }
 
+    @Test("Deferred Control Center power over Tailscale awaits foreground policy and node readiness after unlock")
+    func deferredControlCenterPowerOverTailscaleAwaitsForegroundReadinessAfterUnlock() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let starting = TailnetNodeStatus(
+            backendState: .starting,
+            signInURL: nil,
+            selfNode: nil,
+            homeRelayRegion: nil,
+            peers: []
+        )
+        let running = try signedInClientStatus()
+        let driver = DelayedStartTailnetDriver(statuses: [starting, running], steadyStatus: running)
+        let (store, hostID) = try await makeColdLockedTailnetStore(
+            hostKey: hostKey,
+            clientKey: clientKey,
+            tailnet: makeDelayedTailnet(driver: driver)
+        )
+        let dialedHost = Mutex<String?>(nil)
+        store.shortPowerQUICSenderOverride = { request, host, _ throws(NetworkAdapterError) in
+            dialedHost.withLock { $0 = host }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+
+        let deferred = await store.handleOSSurfacePowerRequest(
+            OSSurfacePowerRequest(hostID: hostID, action: .lock, source: .controlCenter)
+        )
+        #expect(deferred == .deferred)
+
+        _ = store.applyScenePhaseChangeSynchronously(.active)
+        #expect(await store.unlockWithFaceID())
+        await store.controlCenterPowerTask?.value
+
+        #expect(dialedHost.withLock { $0 } == "127.0.0.1")
+        #expect(store.lastErrorMessage == nil)
+        store.unregisterForOSSurfaceLaunches()
+    }
+
     private func makeDelayedTailnet(driver: DelayedStartTailnetDriver) -> ClientTailnet {
         ClientTailnet(
             driver: driver,

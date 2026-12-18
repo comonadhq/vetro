@@ -246,6 +246,55 @@ extension VetroPowerIntentsTests {
         return (store, WidgetHostSnapshot.stableHostID(forPublicKeyHex: hostRecord.publicKeyHex))
     }
 
+    func makeColdLockedTailnetStore(
+        hostKey: NoisePrivateKey,
+        clientKey: NoisePrivateKey,
+        tailnet: ClientTailnet
+    ) async throws -> (WorkspaceStore, UUID) {
+        let hostNodeID = try TailnetStableNodeID(validating: "nStudio1CNTRL")
+        let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        let keychain = InMemoryClientKeychainBackend()
+        try keychain.writeData(
+            clientKey.rawRepresentation,
+            service: ClientIdentityStore.defaultService,
+            account: ClientIdentityStore.defaultAccount
+        )
+        let hostStore = PairedHostStore(backend: keychain)
+        let hostRecord = PairedHostRecord(
+            hostName: "Tailscale Mac",
+            publicKeyHex: hostKey.publicKey.hexString,
+            endpoints: ["ts://studio-vetro.tail1a2b3.ts.net"],
+            pairedAtUnixSeconds: 1_799_000_000,
+            lastConnectedAtUnixSeconds: nil,
+            stableNodeID: hostNodeID.rawValue
+        )
+        try await hostStore.saveHost(hostRecord)
+        let prefs = InMemoryClientPreferenceBackend()
+        prefs.set(true, forKey: FaceIDLockController.preferenceKey)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(
+                authPort: PowerAlwaysAvailableBiometricPort(),
+                preferences: prefs,
+                initialSceneState: .inactive
+            ),
+            enableBonjour: false,
+            clientTailnet: tailnet,
+            tailnetSettings: settings,
+            networkPathMonitor: nil,
+            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
+            onReloadWidgetTimelines: {},
+            initialSceneActive: false
+        )
+        store.registerForOSSurfaceLaunches()
+        await store.loadPairedHosts()
+        return (store, WidgetHostSnapshot.stableHostID(forPublicKeyHex: hostRecord.publicKeyHex))
+    }
+
     func makeFallbackSnapshotRaceFixture() async throws -> FallbackSnapshotRaceFixture {
         let clientKey = NoisePrivateKey()
         let hostA = makeTestHostRecord(name: "Host A", ip: "192.168.1.10", pairedAt: 1_799_000_000)

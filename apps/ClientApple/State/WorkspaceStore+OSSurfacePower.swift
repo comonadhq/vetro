@@ -332,17 +332,27 @@ extension WorkspaceStore {
     }
 
     private func prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: PowerLeaseFlag) async -> Bool {
-        if tailnetPresence == .background, leaseAcquired.claimFirstAttempt() {
-            let started = await beginBackgroundTailnetPowerLease()
-            if !started {
-                leaseAcquired.clear()
+        if tailnetPresence == .background {
+            if leaseAcquired.claimFirstAttempt() {
+                let started = await beginBackgroundTailnetPowerLease()
+                if !started {
+                    leaseAcquired.clear()
+                    return false
+                }
+            }
+            guard leaseAcquired.isAcquired else {
                 return false
             }
-        }
-        if leaseAcquired.isAcquired {
             return await waitForTailnetRunningForPowerIntent()
         }
-        return true
+        guard clientTailnet != nil else {
+            return true
+        }
+        guard isRemoteAccessOn, tailnetSettings.hasStoredSignIn else {
+            return false
+        }
+        await tailnetPolicyTail?.value
+        return await waitForTailnetRunningForPowerIntent()
     }
 
     private func beginBackgroundTailnetPowerLease() async -> Bool {
