@@ -147,7 +147,11 @@ extension WorkspaceStore {
             )
         }
         activePowerActionTasks[taskID] = task
-        let result = await task.value
+        let result = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
         activePowerActionTasks.removeValue(forKey: taskID)
         let fallbackName = pairedHosts.first(where: {
             WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == request.hostID

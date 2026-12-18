@@ -93,6 +93,50 @@ extension VetroPowerIntentsTests {
         _ = await cancelTask.value
         #expect(fixture.store.pendingControlCenterPowerRequest == nil)
     }
+
+    @Test("Cancelling a Shortcut caller task aborts the tracked power send before frame transmission")
+    func cancellingCallerTaskAbortsInFlightPowerSendBeforeFrameTransmit() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let fixture = try await makeStoreFixture(
+            hostName: "Desk Host",
+            hostPublicKey: hostKey.publicKey,
+            clientStaticKey: clientKey,
+            endpoints: ["lan://192.168.1.25:51000"]
+        )
+        defer { fixture.tearDown() }
+
+        let (enteredSend, enteredSendCont) = AsyncStream<Void>.makeStream()
+        let (resumeSend, resumeSendCont) = AsyncStream<Void>.makeStream()
+        let transmittedFrame = Mutex(false)
+        fixture.store.shortPowerQUICSenderOverride = { request, _, _ throws(NetworkAdapterError) in
+            enteredSendCont.yield()
+            for await _ in resumeSend {
+                break
+            }
+            guard !Task.isCancelled, await request.canSendPowerFrame() else {
+                throw .powerActionCancelledByCaller
+            }
+            transmittedFrame.withLock { $0 = true }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+
+        let callerTask = Task { @MainActor in
+            await fixture.store.handleOSSurfacePowerRequest(
+                OSSurfacePowerRequest(hostID: fixture.hostID, action: .sleep, source: .appIntent)
+            )
+        }
+        for await _ in enteredSend {
+            break
+        }
+        callerTask.cancel()
+        resumeSendCont.yield()
+        let outcome = await callerTask.value
+
+        #expect(transmittedFrame.withLock { $0 } == false)
+        #expect(outcome == .failed(.appLocked))
+        #expect(fixture.store.activePowerActionTasks.isEmpty)
+    }
 }
 
 struct ControlledBiometricAuthPort: BiometricAuthPort {
