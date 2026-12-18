@@ -8,7 +8,7 @@ delegate: on
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
 execute: none
-reviewed: 2026-12-15
+reviewed: 2026-12-18
 terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cursor, Vetro Display, Focus Window, Device Group, Entitlement Mode, Tailnet Node, Remote Setup]
 ---
 
@@ -126,7 +126,6 @@ Fog. Android Chrome WebCodecs HEVC fallback matrix, multi-region relay scaling b
 ## Not yet specified
 
 - Launch-week early-bird Lifetime price window and promo codes.
-- `B07` initial VPS provider, region choice, and DNS hostname before staging deploy (`B07/S1`).
 - `B17` stub notes. `B17/S1` waits on `B06/S3` and `B10/S3` (question 1). Browser cipher passes Noise vectors.
 
 ## Premises
