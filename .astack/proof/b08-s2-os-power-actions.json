@@ -44,6 +44,10 @@
       "obligation": "OSSURF-12"
     },
     {
+      "path": "apps/ClientApple/VetroClientApp.swift",
+      "obligation": "OSSURF-12"
+    },
+    {
       "path": "apps/ClientApple/WidgetShared/**",
       "obligation": "OSSURF-11"
     },
@@ -393,6 +397,17 @@
       "original": "TriggerControlCenterPower(act) ==\n    /\\ act \\in PowerActions\n    /\\ ~deviceLocked",
       "replacement": "TriggerControlCenterPower(act) ==\n    /\\ act \\in PowerActions\n    /\\ TRUE",
       "defect": "Allow Control Center power actions to bypass device lock authentication.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPowerCallWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/ShortNoisePowerAction.tla",
+      "action": "HostProcessPowerActionFrame",
+      "original": "                IF inFlightFrame = \"sleep\" /\\ activeSession = \"connected\"\n                THEN \"endedHostSleeping\"",
+      "replacement": "                IF FALSE\n                THEN \"endedHostSleeping\"",
+      "defect": "Leave an active Session connected after an accepted short Noise Sleep action.",
       "expect": {
         "kind": "invariant",
         "name": "NoPowerCallWhenBlocked"

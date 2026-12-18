@@ -21,6 +21,7 @@ VARIABLES
     clientSentWhileBlocked,
     hostExecutedWhileBlocked,
     lockPreemptedSession,
+    sleepLeftSessionConnected,
     pendingControlStale,
     queuedWhileDeviceLocked,
     renderedDesktopFrames,
@@ -32,7 +33,7 @@ vars == <<
     activeSession, displayHoldActive, pendingControlAction,
     wireMode, inFlightFrame, hostPowerCalls,
     clientSentWhileBlocked, hostExecutedWhileBlocked,
-    lockPreemptedSession, pendingControlStale, queuedWhileDeviceLocked,
+    lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
     renderedDesktopFrames, mediaLanesOpened
 >>
 
@@ -66,6 +67,7 @@ TypeOK ==
     /\ clientSentWhileBlocked \in BOOLEAN
     /\ hostExecutedWhileBlocked \in BOOLEAN
     /\ lockPreemptedSession \in BOOLEAN
+    /\ sleepLeftSessionConnected \in BOOLEAN
     /\ pendingControlStale \in BOOLEAN
     /\ queuedWhileDeviceLocked \in BOOLEAN
     /\ renderedDesktopFrames \in 0..1
@@ -89,6 +91,7 @@ Init ==
     /\ clientSentWhileBlocked = FALSE
     /\ hostExecutedWhileBlocked = FALSE
     /\ lockPreemptedSession = FALSE
+    /\ sleepLeftSessionConnected = FALSE
     /\ pendingControlStale = FALSE
     /\ queuedWhileDeviceLocked = FALSE
     /\ renderedDesktopFrames = 0
@@ -101,7 +104,7 @@ ToggleDeviceLock ==
         hostViewOnly, accessibilityTrusted, peerRevoked, activeSession,
         displayHoldActive, pendingControlAction, wireMode, inFlightFrame,
         hostPowerCalls, clientSentWhileBlocked, hostExecutedWhileBlocked,
-        lockPreemptedSession, pendingControlStale, queuedWhileDeviceLocked,
+        lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -114,7 +117,7 @@ UnlockAppWithFaceID ==
         hostViewOnly, accessibilityTrusted, peerRevoked, activeSession,
         displayHoldActive, pendingControlAction, wireMode, inFlightFrame,
         hostPowerCalls, clientSentWhileBlocked, hostExecutedWhileBlocked,
-        lockPreemptedSession, pendingControlStale, queuedWhileDeviceLocked,
+        lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -127,7 +130,7 @@ BackgroundApp ==
         hostViewOnly, accessibilityTrusted, peerRevoked, activeSession,
         displayHoldActive, wireMode, inFlightFrame, hostPowerCalls,
         clientSentWhileBlocked, hostExecutedWhileBlocked,
-        lockPreemptedSession, queuedWhileDeviceLocked,
+        lockPreemptedSession, sleepLeftSessionConnected, queuedWhileDeviceLocked,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -138,7 +141,7 @@ ToggleKeychainLock ==
         hostViewOnly, accessibilityTrusted, peerRevoked, activeSession,
         displayHoldActive, pendingControlAction, wireMode, inFlightFrame,
         hostPowerCalls, clientSentWhileBlocked, hostExecutedWhileBlocked,
-        lockPreemptedSession, pendingControlStale, queuedWhileDeviceLocked,
+        lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -149,7 +152,7 @@ ToggleHostViewOnly ==
         clientViewOnly, accessibilityTrusted, peerRevoked, activeSession,
         displayHoldActive, pendingControlAction, wireMode, inFlightFrame,
         hostPowerCalls, clientSentWhileBlocked, hostExecutedWhileBlocked,
-        lockPreemptedSession, pendingControlStale, queuedWhileDeviceLocked,
+        lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -160,7 +163,7 @@ ToggleAccessibility ==
         clientViewOnly, hostViewOnly, peerRevoked, activeSession,
         displayHoldActive, pendingControlAction, wireMode, inFlightFrame,
         hostPowerCalls, clientSentWhileBlocked, hostExecutedWhileBlocked,
-        lockPreemptedSession, pendingControlStale, queuedWhileDeviceLocked,
+        lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -172,7 +175,7 @@ RevokePeer ==
         clientViewOnly, hostViewOnly, accessibilityTrusted, activeSession,
         displayHoldActive, pendingControlAction, wireMode, inFlightFrame,
         hostPowerCalls, clientSentWhileBlocked, hostExecutedWhileBlocked,
-        lockPreemptedSession, pendingControlStale, queuedWhileDeviceLocked,
+        lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -190,7 +193,7 @@ RunBackgroundPowerIntent(act) ==
         deviceLocked, faceIDLockEnabled, appLocked, keychainLocked,
         clientViewOnly, hostViewOnly, accessibilityTrusted, peerRevoked,
         activeSession, displayHoldActive, pendingControlAction,
-        hostPowerCalls, hostExecutedWhileBlocked, lockPreemptedSession,
+        hostPowerCalls, hostExecutedWhileBlocked, lockPreemptedSession, sleepLeftSessionConnected,
         pendingControlStale, queuedWhileDeviceLocked,
         renderedDesktopFrames, mediaLanesOpened
         >>
@@ -207,7 +210,7 @@ TriggerControlCenterPower(act) ==
                clientViewOnly, hostViewOnly, accessibilityTrusted, peerRevoked,
                activeSession, displayHoldActive, wireMode, inFlightFrame,
                hostPowerCalls, clientSentWhileBlocked, hostExecutedWhileBlocked,
-               lockPreemptedSession, pendingControlStale,
+               lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale,
                renderedDesktopFrames, mediaLanesOpened
                >>
        ELSE
@@ -222,7 +225,7 @@ TriggerControlCenterPower(act) ==
                deviceLocked, faceIDLockEnabled, appLocked, keychainLocked,
                clientViewOnly, hostViewOnly, accessibilityTrusted, peerRevoked,
                activeSession, displayHoldActive, hostPowerCalls,
-               hostExecutedWhileBlocked, lockPreemptedSession,
+               hostExecutedWhileBlocked, lockPreemptedSession, sleepLeftSessionConnected,
                pendingControlStale, renderedDesktopFrames, mediaLanesOpened
                >>
 
@@ -241,7 +244,7 @@ DrainControlCenterPower ==
         deviceLocked, faceIDLockEnabled, appLocked, keychainLocked,
         clientViewOnly, hostViewOnly, accessibilityTrusted, peerRevoked,
         activeSession, displayHoldActive, hostPowerCalls,
-        hostExecutedWhileBlocked, lockPreemptedSession,
+        hostExecutedWhileBlocked, lockPreemptedSession, sleepLeftSessionConnected,
         pendingControlStale, queuedWhileDeviceLocked,
         renderedDesktopFrames, mediaLanesOpened
         >>
@@ -255,7 +258,7 @@ SendForbiddenFrameOnPowerMode ==
         clientViewOnly, hostViewOnly, accessibilityTrusted, peerRevoked,
         activeSession, displayHoldActive, pendingControlAction,
         hostPowerCalls, clientSentWhileBlocked, hostExecutedWhileBlocked,
-        lockPreemptedSession, pendingControlStale, queuedWhileDeviceLocked,
+        lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -270,7 +273,7 @@ HostProcessPowerActionFrame ==
                clientViewOnly, hostViewOnly, accessibilityTrusted, peerRevoked,
                activeSession, displayHoldActive, pendingControlAction,
                hostPowerCalls, clientSentWhileBlocked, hostExecutedWhileBlocked,
-               lockPreemptedSession, pendingControlStale, queuedWhileDeviceLocked,
+               lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
                renderedDesktopFrames, mediaLanesOpened
                >>
        ELSE
@@ -285,6 +288,8 @@ HostProcessPowerActionFrame ==
                 ELSE activeSession
            /\ lockPreemptedSession' =
                 (lockPreemptedSession \/ (inFlightFrame = "lock" /\ activeSession = "connected" /\ activeSession' /= "connected"))
+           /\ sleepLeftSessionConnected' =
+                (sleepLeftSessionConnected \/ (inFlightFrame = "sleep" /\ activeSession = "connected" /\ activeSession' /= "endedHostSleeping"))
            /\ UNCHANGED <<
                deviceLocked, faceIDLockEnabled, appLocked, keychainLocked,
                clientViewOnly, hostViewOnly, accessibilityTrusted, peerRevoked,
@@ -313,6 +318,7 @@ NoPowerCallWhenBlocked ==
     /\ ~clientSentWhileBlocked
     /\ ~hostExecutedWhileBlocked
     /\ ~lockPreemptedSession
+    /\ ~sleepLeftSessionConnected
     /\ ~pendingControlStale
     /\ ~queuedWhileDeviceLocked
     /\ renderedDesktopFrames = 0
