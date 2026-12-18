@@ -4,6 +4,7 @@ import CryptoNoise
 import Foundation
 import InputEngine
 import NetworkAdapters
+import Synchronization
 import Testing
 @testable import VetroHost
 
@@ -240,13 +241,12 @@ struct HostShortPowerActionTests {
 }
 
 private final class CounterBox: Sendable {
-    private let lock = NSLock()
-    private nonisolated(unsafe) var value = 0
+    private let count = Mutex(0)
 
     func increment() -> Int {
-        lock.withLock {
-            value += 1
-            return value
+        count.withLock {
+            $0 += 1
+            return $0
         }
     }
 }

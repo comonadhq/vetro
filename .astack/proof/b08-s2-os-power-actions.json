@@ -16,7 +16,7 @@
       "obligation": "OSSURF-12"
     },
     {
-      "path": "Tests/NetworkAdaptersTests/ShortNoisePowerActionTests.swift",
+      "path": "Tests/NetworkAdaptersTests/ShortNoisePowerAction*.swift",
       "obligation": "OSSURF-12"
     },
     {

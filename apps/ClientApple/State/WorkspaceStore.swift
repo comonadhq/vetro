@@ -188,9 +188,7 @@ final class WorkspaceStore {
     @ObservationIgnored var pendingControlCenterPowerRequest: OSSurfacePowerRequest?
     @ObservationIgnored var controlCenterPowerTask: Task<Void, Never>?
     @ObservationIgnored var activePowerActionTasks: [UUID: Task<OSSurfacePowerExecutionResult, Never>] = [:]
-    @ObservationIgnored var isProtectedDataAvailable: @MainActor @Sendable () -> Bool = {
-        UIApplication.shared.isProtectedDataAvailable
-    }
+    @ObservationIgnored var isProtectedDataAvailable: (@MainActor @Sendable () -> Bool)?
     @ObservationIgnored var shortPowerQUICSenderOverride: ShortPowerActionClient.QUICPowerActionSender?
     @ObservationIgnored var shortPowerDualWSSSenderOverride: ShortPowerActionClient.DualWSSPowerActionSender?
 

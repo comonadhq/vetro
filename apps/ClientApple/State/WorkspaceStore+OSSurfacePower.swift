@@ -4,6 +4,7 @@ import Foundation
 import NetworkAdapters
 import Synchronization
 import TransportCore
+import UIKit
 
 extension WorkspaceStore {
     func handleOSSurfacePowerRequest(_ request: OSSurfacePowerRequest) async -> OSSurfacePowerExecutionResult {
@@ -145,20 +146,7 @@ extension WorkspaceStore {
     private func makeOSSurfacePowerCoordinator() -> OSSurfacePowerCoordinator {
         OSSurfacePowerCoordinator(
             authorizationState: { [weak self] in
-                await MainActor.run {
-                    guard let self else {
-                        return PowerAuthorizationState(
-                            isAppLocked: true,
-                            lockGeneration: 0,
-                            isProtectedDataAvailable: false
-                        )
-                    }
-                    return PowerAuthorizationState(
-                        isAppLocked: self.faceIDLockController.isLocked,
-                        lockGeneration: self.faceIDLockController.lockGeneration,
-                        isProtectedDataAvailable: self.isProtectedDataAvailable()
-                    )
-                }
+                await MainActor.run { self?.currentPowerAuthorizationState() ?? .lockedUnavailable }
             },
             isPairing: { [weak self] in
                 await MainActor.run { self?.operationState == .pairing }
@@ -176,17 +164,7 @@ extension WorkspaceStore {
                 return try await MainActor.run { try self.identityStore.loadExistingStaticKey() }
             },
             isHostFullControl: { [weak self] host, allHosts in
-                guard let self else { return false }
-                let needsCheck = await MainActor.run {
-                    self.pairedHosts = allHosts
-                    return self.entitlementAdapter.entitlementMode.requiresSubscriptionCheck
-                }
-                if needsCheck {
-                    await self.refreshEntitlement()
-                }
-                return await MainActor.run {
-                    self.effectiveEntitlement().accessLevel(for: host, in: allHosts) == .fullControl
-                }
+                await self?.verifyHostFullControlForPower(host, in: allHosts) ?? false
             },
             sendPowerAction: { [weak self] action, record, _, hostPublicKey, clientKey, canSendPowerFrame in
                 guard let self else {
@@ -212,6 +190,29 @@ extension WorkspaceStore {
                 await self?.syncWidgetSnapshotsSerialized()
             }
         )
+    }
+
+    var effectiveTailnetPresence: TailnetAppPresence {
+        tailnetPresence == .background && tailnetBackgroundLeaseCount > 0 ? .foreground : tailnetPresence
+    }
+
+    private func currentPowerAuthorizationState() -> PowerAuthorizationState {
+        PowerAuthorizationState(
+            isAppLocked: faceIDLockController.isLocked,
+            lockGeneration: faceIDLockController.lockGeneration,
+            isProtectedDataAvailable: isProtectedDataAvailable?() ?? UIApplication.shared.isProtectedDataAvailable
+        )
+    }
+
+    private func verifyHostFullControlForPower(
+        _ host: PairedHostRecord,
+        in allHosts: [PairedHostRecord]
+    ) async -> Bool {
+        pairedHosts = allHosts
+        if entitlementAdapter.entitlementMode.requiresSubscriptionCheck {
+            await refreshEntitlement()
+        }
+        return effectiveEntitlement().accessLevel(for: host, in: allHosts) == .fullControl
     }
 
     private func loadLiveHostsForPowerIntent() async throws -> [PairedHostRecord] {
@@ -329,6 +330,50 @@ extension WorkspaceStore {
             return await waitForTailnetRunningForPowerIntent()
         }
         return true
+    }
+
+    private func beginBackgroundTailnetPowerLease() async -> Bool {
+        guard clientTailnet != nil, isRemoteAccessOn, tailnetSettings.hasStoredSignIn else {
+            return false
+        }
+        tailnetBackgroundLeaseCount += 1
+        await enqueueTailnetPolicy().value
+        return true
+    }
+
+    private func endBackgroundTailnetPowerLease() async {
+        guard tailnetBackgroundLeaseCount > 0 else {
+            return
+        }
+        tailnetBackgroundLeaseCount -= 1
+        await enqueueTailnetPolicy().value
+    }
+
+    private func waitForTailnetRunningForPowerIntent(timeoutSeconds: TimeInterval = 3.0) async -> Bool {
+        guard let clientTailnet else {
+            return false
+        }
+        let deadline = ContinuousClock.now + .seconds(max(0.05, timeoutSeconds))
+        while ContinuousClock.now < deadline, !Task.isCancelled {
+            if case .running = tailnetNodeState {
+                return true
+            }
+            if await (try? clientTailnet.statusSnapshot()) != nil {
+                return true
+            }
+            switch tailnetNodeState {
+            case .failed, .signedOut, .awaitingLogin, .awaitingApproval:
+                return false
+            case .stopped, .starting:
+                try? await Task.sleep(for: .milliseconds(25))
+            case .running:
+                return true
+            }
+        }
+        if case .running = tailnetNodeState {
+            return true
+        }
+        return await (try? clientTailnet.statusSnapshot()) != nil
     }
 
     private func makeDefaultShortPowerQUICSender(

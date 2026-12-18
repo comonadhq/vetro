@@ -329,15 +329,10 @@ extension WorkspaceStore {
             return
         }
         await followTailnetIfNeeded(clientTailnet)
-        let effectivePresence: TailnetAppPresence =
-            (tailnetPresence == .background && tailnetBackgroundLeaseCount > 0)
-            ? .foreground
-            : tailnetPresence
+        let presence = effectiveTailnetPresence
         let remoteAccessOn = isRemoteAccessOn
         let hasStoredSignIn = tailnetSettings.hasStoredSignIn
-        let nextCommand = clientNodeCommand(
-            TailnetClientContext(presence: effectivePresence, isRemoteAccessOn: remoteAccessOn)
-        )
+        let nextCommand = clientNodeCommand(TailnetClientContext(presence: presence, isRemoteAccessOn: remoteAccessOn))
         if tailnetCommand != nextCommand {
             tailnetCommand = nextCommand
         }
@@ -349,7 +344,7 @@ extension WorkspaceStore {
         }
         await runTailnetCommand { () throws(TailnetDriverError) in
             try await clientTailnet.apply(
-                presence: effectivePresence,
+                presence: presence,
                 remoteAccessOn: remoteAccessOn,
                 hasStoredSignIn: hasStoredSignIn
             )
@@ -357,50 +352,6 @@ extension WorkspaceStore {
         if tailnetCommand == .run, tailnetSignInPhase == .interrupted {
             await runTailnetSignIn(clientTailnet)
         }
-    }
-
-    func beginBackgroundTailnetPowerLease() async -> Bool {
-        guard clientTailnet != nil, isRemoteAccessOn, tailnetSettings.hasStoredSignIn else {
-            return false
-        }
-        tailnetBackgroundLeaseCount += 1
-        await enqueueTailnetPolicy().value
-        return true
-    }
-
-    func endBackgroundTailnetPowerLease() async {
-        guard tailnetBackgroundLeaseCount > 0 else {
-            return
-        }
-        tailnetBackgroundLeaseCount -= 1
-        await enqueueTailnetPolicy().value
-    }
-
-    func waitForTailnetRunningForPowerIntent(timeoutSeconds: TimeInterval = 3.0) async -> Bool {
-        guard let clientTailnet else {
-            return false
-        }
-        let deadline = ContinuousClock.now + .seconds(max(0.05, timeoutSeconds))
-        while ContinuousClock.now < deadline, !Task.isCancelled {
-            if case .running = tailnetNodeState {
-                return true
-            }
-            if (try? await clientTailnet.statusSnapshot()) != nil {
-                return true
-            }
-            switch tailnetNodeState {
-            case .failed, .signedOut, .awaitingLogin, .awaitingApproval:
-                return false
-            case .stopped, .starting:
-                try? await Task.sleep(for: .milliseconds(25))
-            case .running:
-                return true
-            }
-        }
-        if case .running = tailnetNodeState {
-            return true
-        }
-        return (try? await clientTailnet.statusSnapshot()) != nil
     }
 
     func runTailnetSignIn(_ clientTailnet: ClientTailnet) async {
