@@ -86,6 +86,7 @@ struct WidgetHostSnapshot: Codable, Equatable, Hashable, Identifiable, Sendable 
 struct WidgetHostTimelineSpec: Equatable, Sendable {
     let date: Date
     let primaryHost: WidgetHostSnapshot?
+    let powerTargetHost: WidgetHostSnapshot?
     let hosts: [WidgetHostSnapshot]
     let isConfiguredHostMissing: Bool
 }
@@ -97,6 +98,7 @@ enum WidgetHostTimelineBuilder {
         now: Date
     ) -> [WidgetHostTimelineSpec] {
         let selected = payload.resolveConfiguredHost(selectedID: selectedID)
+        let powerTarget = payload.resolveWidgetPowerHost(selectedID: selectedID)
         let mediumHosts = payload.resolveMediumWidgetHosts(selectedID: selectedID, limit: 4)
         let isMissing = selectedID != nil && selected == nil
         var dates = [now]
@@ -120,6 +122,7 @@ enum WidgetHostTimelineBuilder {
             WidgetHostTimelineSpec(
                 date: entryDate,
                 primaryHost: selected,
+                powerTargetHost: powerTarget,
                 hosts: mediumHosts,
                 isConfiguredHostMissing: isMissing
             )
@@ -207,6 +210,13 @@ struct WidgetSnapshotPayload: Codable, Equatable, Sendable {
             return nil
         }
         return host(withID: selectedID)
+    }
+
+    func resolveWidgetPowerHost(selectedID: UUID?) -> WidgetHostSnapshot? {
+        if let selectedID {
+            return host(withID: selectedID)
+        }
+        return hosts.count == 1 ? hosts.first : nil
     }
 
     func resolveMediumWidgetHosts(selectedID: UUID?, limit: Int = 4) -> [WidgetHostSnapshot] {

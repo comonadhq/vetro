@@ -64,9 +64,9 @@ extension VetroPowerIntentsTests {
         let smallSection = String(widgetSource[smallRange.lowerBound ..< mediumRange.lowerBound])
         let mediumSection = String(widgetSource[mediumRange.lowerBound...])
 
-        #expect(smallSection.contains("powerActionButtons(for: host)"))
+        #expect(smallSection.contains("powerActionButtons(for: powerTarget)"))
         #expect(smallSection.contains(".widgetURL(primaryLaunchURL)"))
-        #expect(mediumSection.contains("powerActionButtons(for: selected)"))
+        #expect(mediumSection.contains("powerActionButtons(for: powerTarget)"))
         #expect(mediumSection.contains("Link(destination: WidgetLaunchRoute.url(for: .host(host.id)))"))
         #expect(widgetSource.contains("RunHostPowerControlIntent(host: entity, action: .lock)"))
         #expect(widgetSource.contains("RunHostPowerControlIntent(host: entity, action: .sleep)"))

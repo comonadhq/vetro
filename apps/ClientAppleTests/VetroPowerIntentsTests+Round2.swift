@@ -283,6 +283,68 @@ extension VetroPowerIntentsTests {
         #expect(finalPayload.host(withID: setup.hostBID) != nil)
     }
 
+    @Test("Home Screen widget power buttons require unambiguous target and label target on medium widget")
+    func homeScreenWidgetPowerButtonsIdentifyTargetAndAvoidSilentRetargeting() throws {
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let widgetSource = try String(
+            contentsOf: repoRoot.appendingPathComponent("apps/ClientApple/Widgets/VetroHostWidget.swift"),
+            encoding: .utf8
+        )
+        let smallRange = try #require(widgetSource.range(of: "private var systemSmallView: some View"))
+        let mediumRange = try #require(widgetSource.range(of: "private var systemMediumView: some View"))
+        let smallSection = String(widgetSource[smallRange.lowerBound ..< mediumRange.lowerBound])
+        let mediumSection = String(widgetSource[mediumRange.lowerBound...])
+
+        #expect(smallSection.contains("entry.powerTargetHost"))
+        #expect(mediumSection.contains("entry.powerTargetHost"))
+        #expect(mediumSection.contains("Text(powerTarget.displayName)"))
+        #expect(!mediumSection.contains("if let selected = entry.primaryHost"))
+
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let studio = WidgetHostSnapshot(
+            id: UUID(),
+            displayName: "Studio Host",
+            groupID: nil,
+            groupName: nil,
+            powerState: .awake,
+            lastConnectedAtUnixSeconds: 1_800_000_000,
+            updatedAtUnixSeconds: 1_800_000_000
+        )
+        let alpha = WidgetHostSnapshot(
+            id: UUID(),
+            displayName: "Alpha Host",
+            groupID: nil,
+            groupName: nil,
+            powerState: .awake,
+            lastConnectedAtUnixSeconds: 1_800_000_000,
+            updatedAtUnixSeconds: 1_800_000_000
+        )
+        let singlePayload = WidgetSnapshotPayload(hosts: [studio], groups: [], updatedAtUnixSeconds: 1_800_000_000)
+        let singleSpecs = WidgetHostTimelineBuilder.makeEntries(payload: singlePayload, selectedID: nil, now: now)
+        #expect(singleSpecs.first?.powerTargetHost == studio)
+
+        let multiPayload = WidgetSnapshotPayload(
+            hosts: [alpha, studio],
+            groups: [],
+            updatedAtUnixSeconds: 1_800_000_000
+        )
+        let unconfiguredMulti = WidgetHostTimelineBuilder.makeEntries(payload: multiPayload, selectedID: nil, now: now)
+        #expect(unconfiguredMulti.first?.powerTargetHost == nil)
+
+        let explicitMulti = WidgetHostTimelineBuilder.makeEntries(
+            payload: multiPayload,
+            selectedID: studio.id,
+            now: now
+        )
+        #expect(explicitMulti.first?.powerTargetHost == studio)
+
+        let missingSelected = WidgetHostTimelineBuilder.makeEntries(payload: multiPayload, selectedID: UUID(), now: now)
+        #expect(missingSelected.first?.powerTargetHost == nil)
+    }
+
     private func makeDelayedTailnet(driver: DelayedStartTailnetDriver) -> ClientTailnet {
         ClientTailnet(
             driver: driver,

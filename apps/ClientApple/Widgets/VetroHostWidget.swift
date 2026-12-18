@@ -13,17 +13,20 @@ struct VetroHostWidgetConfiguration: WidgetConfigurationIntent {
 struct VetroHostTimelineEntry: TimelineEntry {
     let date: Date
     let primaryHost: WidgetHostSnapshot?
+    let powerTargetHost: WidgetHostSnapshot?
     let hosts: [WidgetHostSnapshot]
     let isConfiguredHostMissing: Bool
 
     init(
         date: Date,
         primaryHost: WidgetHostSnapshot?,
+        powerTargetHost: WidgetHostSnapshot? = nil,
         hosts: [WidgetHostSnapshot],
         isConfiguredHostMissing: Bool
     ) {
         self.date = date
         self.primaryHost = primaryHost
+        self.powerTargetHost = powerTargetHost
         self.hosts = hosts
         self.isConfiguredHostMissing = isConfiguredHostMissing
     }
@@ -31,6 +34,7 @@ struct VetroHostTimelineEntry: TimelineEntry {
     init(spec: WidgetHostTimelineSpec) {
         date = spec.date
         primaryHost = spec.primaryHost
+        powerTargetHost = spec.powerTargetHost
         hosts = spec.hosts
         isConfiguredHostMissing = spec.isConfiguredHostMissing
     }
@@ -196,7 +200,9 @@ private struct VetroHostWidgetEntryView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                powerActionButtons(for: host)
+                if let powerTarget = entry.powerTargetHost, powerTarget.id == host.id {
+                    powerActionButtons(for: powerTarget)
+                }
             } else if entry.isConfiguredHostMissing {
                 Text("Mac unavailable")
                     .font(.headline)
@@ -218,7 +224,7 @@ private struct VetroHostWidgetEntryView: View {
 
     private var systemMediumView: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 6) {
                 Label {
                     Text(verbatim: "Vetro")
                 } icon: {
@@ -226,9 +232,14 @@ private struct VetroHostWidgetEntryView: View {
                 }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-                Spacer()
-                if let selected = entry.primaryHost {
-                    powerActionButtons(for: selected)
+                Spacer(minLength: 4)
+                if let powerTarget = entry.powerTargetHost {
+                    Text(powerTarget.displayName)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .privacySensitive()
+                    powerActionButtons(for: powerTarget)
                 }
             }
             if entry.isConfiguredHostMissing {
