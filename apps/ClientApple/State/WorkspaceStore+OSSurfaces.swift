@@ -60,93 +60,46 @@ extension WorkspaceStore {
     func syncWidgetSnapshotsSerialized() async {
         let store = widgetSnapshotStore
         let reload = onReloadWidgetTimelines
+        let hostStore = hostStore
+        let groupStore = groupStore
+        let clock = clock
         await enqueueHostKeychainOperation { () async in
-            let hosts: [PairedHostRecord]
-            do {
-                hosts = try await self.hostStore.loadHosts()
-            } catch {
-                return
+            await WidgetSnapshotWriteCoordinator.shared.enqueue {
+                let hosts: [PairedHostRecord]
+                do {
+                    hosts = try await hostStore.loadHosts()
+                } catch {
+                    return
+                }
+                let groups = await (try? groupStore.loadGroups()) ?? []
+                let now = clock()
+                let existingByID = Dictionary(
+                    store.loadRecovering().hosts.map { ($0.id, $0) },
+                    uniquingKeysWith: { first, _ in first }
+                )
+                let hostSnapshots = WidgetSnapshotPayloadBuilder.buildHostSnapshots(
+                    hosts: hosts,
+                    groups: groups,
+                    existingByID: existingByID,
+                    now: now
+                )
+                let groupSnapshots = WidgetSnapshotPayloadBuilder.buildGroupSnapshots(
+                    groups: groups,
+                    hostSnapshots: hostSnapshots,
+                    now: now
+                )
+                let bounded = WidgetSnapshotPayload.boundedForStorage(
+                    hosts: hostSnapshots,
+                    groups: groupSnapshots,
+                    nowUnixSeconds: now
+                )
+                do {
+                    try store.save(bounded)
+                    reload()
+                } catch {
+                    return
+                }
             }
-            let groups = await (try? self.groupStore.loadGroups()) ?? []
-            let now = self.clock()
-            let existingByID = Dictionary(
-                store.loadRecovering().hosts.map { ($0.id, $0) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            let hostSnapshots = self.buildWidgetHostSnapshots(
-                hosts: hosts,
-                groups: groups,
-                existingByID: existingByID,
-                now: now
-            )
-            let groupSnapshots = self.buildWidgetGroupSnapshots(
-                groups: groups,
-                hostSnapshots: hostSnapshots,
-                now: now
-            )
-            let bounded = WidgetSnapshotPayload.boundedForStorage(
-                hosts: hostSnapshots,
-                groups: groupSnapshots,
-                nowUnixSeconds: now
-            )
-            do {
-                try store.save(bounded)
-                reload()
-            } catch {
-                return
-            }
-        }
-    }
-
-    private func buildWidgetHostSnapshots(
-        hosts: [PairedHostRecord],
-        groups: [DeviceGroup],
-        existingByID: [UUID: WidgetHostSnapshot],
-        now: Int64
-    ) -> [WidgetHostSnapshot] {
-        let groupNameByID = Dictionary(
-            groups.map { ($0.id, $0.name) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        return hosts.map { record in
-            let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: record.publicKeyHex)
-            let parsedGroupID = record.groupID.flatMap(UUID.init(uuidString:))
-            let groupName = record.groupID.flatMap { groupNameByID[$0] }
-            let existing = existingByID[hostID]
-            let powerState = existing?.powerState ?? .unknown
-            let powerUpdatedAt = existing?.effectivePowerStateUpdatedAtUnixSeconds
-            return WidgetHostSnapshot(
-                id: hostID,
-                displayName: record.hostName,
-                groupID: parsedGroupID,
-                groupName: groupName,
-                powerState: powerState,
-                lastConnectedAtUnixSeconds: record.lastConnectedAtUnixSeconds,
-                updatedAtUnixSeconds: now,
-                powerStateUpdatedAtUnixSeconds: powerUpdatedAt
-            )
-        }
-    }
-
-    private func buildWidgetGroupSnapshots(
-        groups: [DeviceGroup],
-        hostSnapshots: [WidgetHostSnapshot],
-        now: Int64
-    ) -> [WidgetGroupSnapshot] {
-        var seenGroupUUIDs: Set<UUID> = []
-        return groups.compactMap { group in
-            guard let uuid = UUID(uuidString: group.id),
-                  seenGroupUUIDs.insert(uuid).inserted
-            else {
-                return nil
-            }
-            let count = hostSnapshots.count { $0.groupID == uuid }
-            return WidgetGroupSnapshot(
-                id: uuid,
-                name: group.name,
-                hostCount: count,
-                updatedAtUnixSeconds: now
-            )
         }
     }
 
@@ -399,6 +352,60 @@ extension WorkspaceStore {
             if !hasMore {
                 break
             }
+        }
+    }
+}
+
+private enum WidgetSnapshotPayloadBuilder {
+    static func buildHostSnapshots(
+        hosts: [PairedHostRecord],
+        groups: [DeviceGroup],
+        existingByID: [UUID: WidgetHostSnapshot],
+        now: Int64
+    ) -> [WidgetHostSnapshot] {
+        let groupNameByID = Dictionary(
+            groups.map { ($0.id, $0.name) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return hosts.map { record in
+            let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: record.publicKeyHex)
+            let parsedGroupID = record.groupID.flatMap(UUID.init(uuidString:))
+            let groupName = record.groupID.flatMap { groupNameByID[$0] }
+            let existing = existingByID[hostID]
+            let powerState = existing?.powerState ?? .unknown
+            let powerUpdatedAt = existing?.effectivePowerStateUpdatedAtUnixSeconds
+            return WidgetHostSnapshot(
+                id: hostID,
+                displayName: record.hostName,
+                groupID: parsedGroupID,
+                groupName: groupName,
+                powerState: powerState,
+                lastConnectedAtUnixSeconds: record.lastConnectedAtUnixSeconds,
+                updatedAtUnixSeconds: now,
+                powerStateUpdatedAtUnixSeconds: powerUpdatedAt
+            )
+        }
+    }
+
+    static func buildGroupSnapshots(
+        groups: [DeviceGroup],
+        hostSnapshots: [WidgetHostSnapshot],
+        now: Int64
+    ) -> [WidgetGroupSnapshot] {
+        var seenGroupUUIDs: Set<UUID> = []
+        return groups.compactMap { group in
+            guard let uuid = UUID(uuidString: group.id),
+                  seenGroupUUIDs.insert(uuid).inserted
+            else {
+                return nil
+            }
+            let count = hostSnapshots.count { $0.groupID == uuid }
+            return WidgetGroupSnapshot(
+                id: uuid,
+                name: group.name,
+                hostCount: count,
+                updatedAtUnixSeconds: now
+            )
         }
     }
 }

@@ -2,17 +2,42 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import Synchronization
 import TransportCore
 import UIKit
 
+struct FallbackPowerDependencies {
+    let hostStore: PairedHostStore
+    let identityStore: ClientIdentityStore
+    let authStore: CloudflareAuthStore
+    let entitlementAdapter: StoreKitEntitlementAdapter
+    let snapshotStore: WidgetSnapshotStore
+    let reloadTimelines: @Sendable () -> Void
+    let shortPowerSender: OSSurfacePowerCoordinator.ShortPowerActionSender?
+
+    @MainActor
+    static func live() -> Self {
+        Self(
+            hostStore: PairedHostStore(),
+            identityStore: ClientIdentityStore(),
+            authStore: CloudflareAuthStore(),
+            entitlementAdapter: StoreKitEntitlementAdapter(),
+            snapshotStore: WidgetSnapshotStoreRegistry.activeStore(),
+            reloadTimelines: { WorkspaceStore.defaultReloadWidgetTimelines() },
+            shortPowerSender: nil
+        )
+    }
+}
+
 extension OSSurfacePowerCoordinator {
     @MainActor
-    static func makeLiveFallback() -> Self {
-        let hostStore = PairedHostStore()
-        let identityStore = ClientIdentityStore()
-        let authStore = CloudflareAuthStore()
-        let entitlementAdapter = StoreKitEntitlementAdapter()
-        let snapshotStore = WidgetSnapshotStoreRegistry.activeStore()
+    static func makeLiveFallback(dependencies: FallbackPowerDependencies = .live()) -> Self {
+        let hostStore = dependencies.hostStore
+        let identityStore = dependencies.identityStore
+        let authStore = dependencies.authStore
+        let entitlementAdapter = dependencies.entitlementAdapter
+        let snapshotStore = dependencies.snapshotStore
+        let reloadTimelines = dependencies.reloadTimelines
         let lockPreferenceKey = FaceIDLockController.preferenceKey
         return Self(
             authorizationState: {
@@ -31,21 +56,21 @@ extension OSSurfacePowerCoordinator {
                 let snapshot = await entitlementAdapter.verifyEntitlement()
                 return snapshot.accessLevel(for: host, in: allHosts) == .fullControl
             },
-            sendPowerAction: makeLiveFallbackSender(
+            sendPowerAction: dependencies.shortPowerSender ?? makeLiveFallbackSender(
                 hostStore: hostStore,
                 authStore: authStore,
                 entitlementAdapter: entitlementAdapter
             ),
             updatePowerStateSnapshot: { hostID, powerState, nowUnixSeconds in
-                await FallbackWidgetSnapshotSerializer.shared.updatePowerState(
-                    FallbackPowerSnapshotUpdate(
+                await WidgetSnapshotWriteCoordinator.shared.updatePowerState(
+                    PowerSnapshotWriteRequest(
                         hostID: hostID,
                         powerState: powerState,
                         nowUnixSeconds: nowUnixSeconds
                     ),
                     hostStore: hostStore,
                     snapshotStore: snapshotStore,
-                    reloadTimelines: { WorkspaceStore.defaultReloadWidgetTimelines() }
+                    reloadTimelines: reloadTimelines
                 )
             },
             clock: { Int64(Date().timeIntervalSince1970) },
@@ -89,10 +114,62 @@ extension OSSurfacePowerCoordinator {
     }
 }
 
-private struct FallbackPowerSnapshotUpdate: Sendable {
+struct PowerSnapshotWriteRequest: Sendable {
     let hostID: UUID
     let powerState: WidgetHostPowerState
     let nowUnixSeconds: Int64
+}
+
+final class WidgetSnapshotWriteCoordinator: Sendable {
+    static let shared = WidgetSnapshotWriteCoordinator()
+
+    private let tail = Mutex<Task<Void, Never>?>(nil)
+
+    func enqueue(_ operation: @escaping @Sendable () async -> Void) async {
+        let task = tail.withLock { previous -> Task<Void, Never> in
+            let prior = previous
+            let next = Task {
+                await prior?.value
+                await operation()
+            }
+            previous = next
+            return next
+        }
+        await task.value
+    }
+
+    func updatePowerState(
+        _ update: PowerSnapshotWriteRequest,
+        hostStore: PairedHostStore,
+        snapshotStore: WidgetSnapshotStore,
+        reloadTimelines: @escaping @Sendable () -> Void
+    ) async {
+        await enqueue {
+            let liveHosts: [PairedHostRecord]
+            do {
+                liveHosts = try await hostStore.loadHosts()
+            } catch {
+                return
+            }
+            guard liveHosts.contains(where: {
+                WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == update.hostID
+            }) else {
+                try? snapshotStore.removeHost(id: update.hostID, nowUnixSeconds: update.nowUnixSeconds)
+                reloadTimelines()
+                return
+            }
+            do {
+                try snapshotStore.updatePowerStateSnapshot(
+                    hostID: update.hostID,
+                    powerState: update.powerState,
+                    nowUnixSeconds: update.nowUnixSeconds
+                )
+                reloadTimelines()
+            } catch {
+                return
+            }
+        }
+    }
 }
 
 actor FallbackBackgroundTailnetLease {
@@ -161,40 +238,5 @@ actor FallbackBackgroundTailnetLease {
             return nil
         }
         return await node.waitUntilRunning(timeoutSeconds: 3.0) ? node : nil
-    }
-}
-
-private actor FallbackWidgetSnapshotSerializer {
-    static let shared = FallbackWidgetSnapshotSerializer()
-
-    func updatePowerState(
-        _ update: FallbackPowerSnapshotUpdate,
-        hostStore: PairedHostStore,
-        snapshotStore: WidgetSnapshotStore,
-        reloadTimelines: @Sendable () -> Void
-    ) async {
-        let liveHosts: [PairedHostRecord]
-        do {
-            liveHosts = try await hostStore.loadHosts()
-        } catch {
-            return
-        }
-        guard liveHosts.contains(where: {
-            WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == update.hostID
-        }) else {
-            try? snapshotStore.removeHost(id: update.hostID, nowUnixSeconds: update.nowUnixSeconds)
-            reloadTimelines()
-            return
-        }
-        do {
-            try snapshotStore.updatePowerStateSnapshot(
-                hostID: update.hostID,
-                powerState: update.powerState,
-                nowUnixSeconds: update.nowUnixSeconds
-            )
-            reloadTimelines()
-        } catch {
-            return
-        }
     }
 }

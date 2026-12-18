@@ -104,30 +104,18 @@ extension WorkspaceStore {
     ) async {
         let store = widgetSnapshotStore
         let reload = onReloadWidgetTimelines
+        let hostStore = hostStore
         await enqueueHostKeychainOperation { () async in
-            let liveHosts: [PairedHostRecord]
-            do {
-                liveHosts = try await self.hostStore.loadHosts()
-            } catch {
-                return
-            }
-            guard liveHosts.contains(where: {
-                WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == hostID
-            }) else {
-                try? store.removeHost(id: hostID, nowUnixSeconds: nowUnixSeconds)
-                reload()
-                return
-            }
-            do {
-                try store.updatePowerStateSnapshot(
+            await WidgetSnapshotWriteCoordinator.shared.updatePowerState(
+                PowerSnapshotWriteRequest(
                     hostID: hostID,
                     powerState: powerState,
                     nowUnixSeconds: nowUnixSeconds
-                )
-                reload()
-            } catch {
-                return
-            }
+                ),
+                hostStore: hostStore,
+                snapshotStore: store,
+                reloadTimelines: reload
+            )
         }
     }
 

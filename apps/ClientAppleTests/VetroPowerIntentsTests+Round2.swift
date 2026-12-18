@@ -247,6 +247,42 @@ extension VetroPowerIntentsTests {
         #expect(await fallbackDriver.openNodeSockets == 0)
     }
 
+    @Test("Fallback power snapshot update shares one writer with WorkspaceStore Host removal")
+    func fallbackPowerUpdateSharesWriterWithWorkspaceHostRemoval() async throws {
+        let setup = try await makeFallbackSnapshotRaceFixture()
+        let (enteredFallbackWrite, enteredFallbackWriteCont) = AsyncStream<Void>.makeStream()
+        let (resumeFallbackWrite, resumeFallbackWriteCont) = AsyncStream<Void>.makeStream()
+        setup.gatedBackend.armPauseBeforeNextWrite(
+            onPaused: { enteredFallbackWriteCont.yield() },
+            waitUntilResumed: {
+                for await _ in resumeFallbackWrite {
+                    break
+                }
+            }
+        )
+        let fallbackTask = Task {
+            await setup.fallbackCoordinator.runPowerIntent(
+                hostID: setup.hostAID,
+                action: .lock,
+                source: .appIntent
+            )
+        }
+        for await _ in enteredFallbackWrite {
+            break
+        }
+        let removeTask = Task { @MainActor in
+            await setup.store.removeHost(setup.hostA)
+        }
+        try? await Task.sleep(for: .milliseconds(50))
+        resumeFallbackWriteCont.yield()
+        _ = await fallbackTask.value
+        await removeTask.value
+
+        let finalPayload = try setup.snapshotStore.load()
+        #expect(finalPayload.host(withID: setup.hostAID) == nil)
+        #expect(finalPayload.host(withID: setup.hostBID) != nil)
+    }
+
     private func makeDelayedTailnet(driver: DelayedStartTailnetDriver) -> ClientTailnet {
         ClientTailnet(
             driver: driver,
@@ -257,198 +293,5 @@ extension VetroPowerIntentsTests {
                 stateKey: SymmetricKey(size: .bits256)
             )
         )
-    }
-}
-
-struct ControlledBiometricAuthPort: BiometricAuthPort {
-    let onAuthenticate: @Sendable () async -> BiometricAuthOutcome
-
-    func canEvaluateBiometrics() -> Bool {
-        true
-    }
-
-    func authenticate(reason _: String) async -> BiometricAuthOutcome {
-        await onAuthenticate()
-    }
-}
-
-actor DelayedStartTailnetDriver: TailnetNodeDriver {
-    private var queuedStatuses: [TailnetNodeStatus]
-    private let steadyStatus: TailnetNodeStatus
-    private(set) var openNodeSockets = 0
-
-    init(statuses: [TailnetNodeStatus], steadyStatus: TailnetNodeStatus) {
-        queuedStatuses = statuses
-        self.steadyStatus = steadyStatus
-    }
-
-    func start(_: TailnetNodeConfiguration) async throws(TailnetDriverError) {
-        openNodeSockets = max(openNodeSockets, 1)
-    }
-
-    func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
-        guard openNodeSockets > 0 else {
-            throw .notStarted
-        }
-        if !queuedStatuses.isEmpty {
-            return queuedStatuses.removeFirst()
-        }
-        return steadyStatus
-    }
-
-    func beginInteractiveLogin() async throws(TailnetDriverError) {}
-    func whois(remoteAddress _: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
-        throw .tailscalePeerDenied("Client serves no whois")
-    }
-
-    func ping(_: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {
-        .reply(latency: .milliseconds(5))
-    }
-
-    func logout() async throws(TailnetDriverError) {}
-
-    func stop() async {
-        openNodeSockets = 0
-    }
-
-    func startRelay(tailnetPort _: UInt16, loopbackPort _: UInt16) async throws(TailnetDriverError) {
-        throw .relayFailed("Client runs no relay")
-    }
-
-    nonisolated func tailnetSource(ofLoopbackPort _: UInt16) -> TailnetEndpoint? {
-        nil
-    }
-
-    func closeFlow(loopbackPort _: UInt16, peer _: TailnetEndpoint) async {}
-
-    func openPacketPath(to _: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {
-        guard openNodeSockets > 0 else {
-            throw .notStarted
-        }
-        openNodeSockets += 1
-        return 50001
-    }
-
-    func closePacketPath(port _: UInt16) async {
-        if openNodeSockets > 1 {
-            openNodeSockets -= 1
-        }
-    }
-
-    func closeRelays() async {}
-}
-
-extension VetroPowerIntentsTests {
-    func makeColdLockedPowerFixture(
-        hostKey: NoisePrivateKey,
-        clientKey: NoisePrivateKey,
-        authPort: any BiometricAuthPort
-    ) async throws -> PowerIntentFixture {
-        OSSurfacePowerDispatch.clearBufferedRequest()
-        OSSurfaceLaunchDispatch.clearBufferedLaunch()
-        let keychain = InMemoryClientKeychainBackend()
-        try keychain.writeData(
-            clientKey.rawRepresentation,
-            service: ClientIdentityStore.defaultService,
-            account: ClientIdentityStore.defaultAccount
-        )
-        let hostStore = PairedHostStore(backend: keychain)
-        let record = PairedHostRecord(
-            hostName: "Studio Host",
-            publicKeyHex: hostKey.publicKey.hexString,
-            endpoints: ["lan://192.168.1.25:51000"],
-            pairedAtUnixSeconds: 1_799_000_000,
-            lastConnectedAtUnixSeconds: nil
-        )
-        try await hostStore.saveHost(record)
-        let snapshotStore = WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
-        let prefs = InMemoryClientPreferenceBackend()
-        prefs.set(true, forKey: FaceIDLockController.preferenceKey)
-        let store = WorkspaceStore(
-            hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-            faceIDLockController: FaceIDLockController(
-                authPort: authPort,
-                preferences: prefs,
-                initialSceneState: .inactive
-            ),
-            enableBonjour: false,
-            networkPathMonitor: nil,
-            widgetSnapshotStore: snapshotStore,
-            onReloadWidgetTimelines: {},
-            initialSceneActive: false
-        )
-        store.registerForOSSurfaceLaunches()
-        await store.loadPairedHosts()
-        return PowerIntentFixture(
-            store: store,
-            snapshotStore: snapshotStore,
-            hostID: WidgetHostSnapshot.stableHostID(forPublicKeyHex: hostKey.publicKey.hexString)
-        )
-    }
-
-    func makeColdBackgroundTailnetStore(
-        hostKey: NoisePrivateKey,
-        clientKey: NoisePrivateKey,
-        driver: RecordingTailnetNodeDriver,
-        entitlementMode: EntitlementMode
-    ) async throws -> (WorkspaceStore, UUID) {
-        try await makeColdBackgroundTailnetStore(
-            hostKey: hostKey,
-            clientKey: clientKey,
-            tailnet: makeTestClientTailnet(driver: driver),
-            entitlementMode: entitlementMode
-        )
-    }
-
-    func makeColdBackgroundTailnetStore(
-        hostKey: NoisePrivateKey,
-        clientKey: NoisePrivateKey,
-        tailnet: ClientTailnet,
-        entitlementMode: EntitlementMode
-    ) async throws -> (WorkspaceStore, UUID) {
-        let hostNodeID = try TailnetStableNodeID(validating: "nStudio1CNTRL")
-        let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
-        let keychain = InMemoryClientKeychainBackend()
-        try keychain.writeData(
-            clientKey.rawRepresentation,
-            service: ClientIdentityStore.defaultService,
-            account: ClientIdentityStore.defaultAccount
-        )
-        let hostStore = PairedHostStore(backend: keychain)
-        let hostRecord = PairedHostRecord(
-            hostName: "Tailscale Mac",
-            publicKeyHex: hostKey.publicKey.hexString,
-            endpoints: ["ts://studio-vetro.tail1a2b3.ts.net"],
-            pairedAtUnixSeconds: 1_799_000_000,
-            lastConnectedAtUnixSeconds: nil,
-            stableNodeID: hostNodeID.rawValue
-        )
-        try await hostStore.saveHost(hostRecord)
-        let billing = CountingStoreKitClient()
-        billing.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
-        let store = WorkspaceStore(
-            hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(
-                entitlementMode: entitlementMode,
-                billingClient: billing
-            ),
-            faceIDLockController: FaceIDLockController(
-                preferences: InMemoryClientPreferenceBackend(),
-                initialSceneState: .inactive
-            ),
-            enableBonjour: false,
-            clientTailnet: tailnet,
-            tailnetSettings: settings,
-            networkPathMonitor: nil,
-            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
-            onReloadWidgetTimelines: {},
-            initialSceneActive: false
-        )
-        return (store, WidgetHostSnapshot.stableHostID(forPublicKeyHex: hostRecord.publicKeyHex))
     }
 }
