@@ -34,12 +34,6 @@ extension HostSessionWireChannel {
     }
 }
 
-public extension HostQuicServer {
-    func setPowerActionHandler(_ handler: HostSessionArbiter.PowerActionHandler?) async {
-        await arbiter.setPowerActionHandler(handler)
-    }
-}
-
 extension HostSessionArbiter {
     public static let maxPowerActionPlaintextBytes = 1024
     public static let maxPowerActionCiphertextBytes = maxPowerActionPlaintextBytes + CipherState.tagByteCount
