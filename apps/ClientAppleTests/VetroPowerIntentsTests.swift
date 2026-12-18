@@ -503,6 +503,69 @@ struct VetroPowerIntentsTests {
         )
         #expect(genOutcome == .failed(.appLocked))
     }
+
+    @Test("Cold-launch power intent awaits StoreKit verification for Personal second Host and Cloudflare route")
+    func coldLaunchPowerIntentAwaitsStoreKitVerification() async throws {
+        let clientKey = NoisePrivateKey()
+        let keychain = InMemoryClientKeychainBackend()
+        try keychain.writeData(
+            clientKey.rawRepresentation,
+            service: ClientIdentityStore.defaultService,
+            account: ClientIdentityStore.defaultAccount
+        )
+        let hostStore = PairedHostStore(backend: keychain)
+        let firstHost = PairedHostRecord(
+            hostName: "First Host",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://192.168.1.10:51000"],
+            pairedAtUnixSeconds: 1_799_000_000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let secondHost = PairedHostRecord(
+            hostName: "Second Cloudflare Host",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["cf://second.example.com"],
+            pairedAtUnixSeconds: 1_799_000_100,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(firstHost)
+        try await hostStore.saveHost(secondHost)
+
+        let billing = CountingStoreKitClient()
+        billing.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
+        let adapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: billing
+        )
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: adapter,
+            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            enableBonjour: false,
+            networkPathMonitor: nil,
+            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
+            onReloadWidgetTimelines: {}
+        )
+        #expect(store.entitlementSnapshot.tier == .free)
+        let dualWSSCalls = Mutex(0)
+        store.shortPowerDualWSSSenderOverride = { request, _, _ throws(NetworkAdapterError) in
+            dualWSSCalls.withLock { $0 += 1 }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+        let secondHostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: secondHost.publicKeyHex)
+        let result = await store.handleOSSurfacePowerRequest(
+            OSSurfacePowerRequest(hostID: secondHostID, action: .lock, source: .appIntent)
+        )
+        #expect(
+            result == .succeeded(
+                HostPowerUpdate(hostID: secondHostID, hostName: "Second Cloudflare Host", powerState: .locked)
+            )
+        )
+        #expect(dualWSSCalls.withLock { $0 } == 1)
+        #expect(store.entitlementSnapshot.tier == .personalLifetime)
+    }
 }
 
 private struct PowerIntentFixture {
@@ -637,7 +700,10 @@ private extension VetroPowerIntentsTests {
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
             groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: .storeKitManaged,
+                billingClient: CountingStoreKitClient()
+            ),
             faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
             enableBonjour: false,
             networkPathMonitor: nil,

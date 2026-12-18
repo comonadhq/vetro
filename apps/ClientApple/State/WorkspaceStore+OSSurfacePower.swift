@@ -150,10 +150,16 @@ extension WorkspaceStore {
                 return try await MainActor.run { try self.identityStore.loadExistingStaticKey() }
             },
             isHostFullControl: { [weak self] host, allHosts in
-                await MainActor.run {
-                    guard let self else { return false }
+                guard let self else { return false }
+                let needsCheck = await MainActor.run {
                     self.pairedHosts = allHosts
-                    return self.effectiveEntitlement().accessLevel(for: host, in: allHosts) == .fullControl
+                    return self.entitlementAdapter.entitlementMode.requiresSubscriptionCheck
+                }
+                if needsCheck {
+                    await self.refreshEntitlement()
+                }
+                return await MainActor.run {
+                    self.effectiveEntitlement().accessLevel(for: host, in: allHosts) == .fullControl
                 }
             },
             sendPowerAction: { [weak self] action, record, _, hostPublicKey, clientKey, canSendPowerFrame in
