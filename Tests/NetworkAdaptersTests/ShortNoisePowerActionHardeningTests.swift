@@ -1,4 +1,5 @@
 import CoreProtocol
+import CryptoKit
 import CryptoNoise
 import Foundation
 import Synchronization
@@ -197,4 +198,128 @@ struct ShortNoisePowerActionHardeningTests {
             }
         }
     }
+
+    @Test("ClientTailnet waitUntilRunning bounds slow status refresh to remaining timeout and cancellation")
+    func waitUntilRunningRespectsTimeoutAndCancellationOnSlowStatus() async throws {
+        let starting = TailnetNodeStatus(
+            backendState: .starting,
+            signInURL: nil,
+            selfNode: nil,
+            homeRelayRegion: nil,
+            peers: []
+        )
+        let running = try makeRunningTailnetStatus()
+        let driver = SlowRefreshTailnetDriver(
+            initialStatus: starting,
+            delayedStatus: running,
+            slowDelay: .milliseconds(350)
+        )
+        let tailnet = ClientTailnet(
+            driver: driver,
+            configuration: TailnetNodeConfiguration(
+                nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
+                stateDirectory: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("tailnet-slow-\(UUID().uuidString)"),
+                stateKey: SymmetricKey(size: .bits256)
+            )
+        )
+        try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+
+        let startedAt = ContinuousClock.now
+        let ready = await tailnet.waitUntilRunning(timeoutSeconds: 0.08)
+        let elapsed = ContinuousClock.now - startedAt
+        #expect(ready == false)
+        #expect(elapsed < .milliseconds(250))
+
+        try await tailnet.apply(presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
+        await driver.resetToInitial()
+        try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+
+        let cancelStart = ContinuousClock.now
+        let waitTask = Task {
+            await tailnet.waitUntilRunning(timeoutSeconds: 2.0)
+        }
+        try? await Task.sleep(for: .milliseconds(40))
+        waitTask.cancel()
+        let cancelledReady = await waitTask.value
+        let cancelElapsed = ContinuousClock.now - cancelStart
+        #expect(cancelledReady == false)
+        #expect(cancelElapsed < .milliseconds(250))
+        try await tailnet.apply(presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
+    }
+
+    private func makeRunningTailnetStatus() throws -> TailnetNodeStatus {
+        try TailnetNodeStatus(
+            backendState: .running,
+            signInURL: nil,
+            selfNode: TailnetSelf(
+                stableNodeID: TailnetStableNodeID(validating: "nPhone1CNTRL"),
+                nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
+                account: TailnetAccount(
+                    loginName: "alex@example.com",
+                    tailnetName: "example.com",
+                    magicDNSSuffix: "tail1a2b3.ts.net"
+                ),
+                addresses: ["100.80.12.20"],
+                keyExpiry: nil
+            ),
+            homeRelayRegion: "lhr",
+            peers: []
+        )
+    }
+}
+
+private actor SlowRefreshTailnetDriver: TailnetNodeDriver {
+    private let initialStatus: TailnetNodeStatus
+    private let delayedStatus: TailnetNodeStatus
+    private let slowDelay: Duration
+    private var statusReadCount = 0
+    private var running = false
+
+    init(initialStatus: TailnetNodeStatus, delayedStatus: TailnetNodeStatus, slowDelay: Duration) {
+        self.initialStatus = initialStatus
+        self.delayedStatus = delayedStatus
+        self.slowDelay = slowDelay
+    }
+
+    func resetToInitial() {
+        statusReadCount = 0
+    }
+
+    func start(_: TailnetNodeConfiguration) async throws(TailnetDriverError) {
+        running = true
+    }
+
+    func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
+        guard running else {
+            throw .notStarted
+        }
+        statusReadCount += 1
+        if statusReadCount == 1 {
+            return initialStatus
+        }
+        try? await Task.sleep(for: slowDelay)
+        return delayedStatus
+    }
+
+    func beginInteractiveLogin() async throws(TailnetDriverError) {}
+    func whois(remoteAddress _: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        throw .tailscalePeerDenied("Client serves no whois")
+    }
+
+    func ping(_: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {
+        .reply(latency: .milliseconds(5))
+    }
+
+    func logout() async throws(TailnetDriverError) {}
+    func stop() async { running = false }
+    func startRelay(tailnetPort _: UInt16, loopbackPort _: UInt16) async throws(TailnetDriverError) {
+        throw .relayFailed("Client runs no relay")
+    }
+
+    nonisolated func tailnetSource(ofLoopbackPort _: UInt16) -> TailnetEndpoint? { nil }
+    func closeFlow(loopbackPort _: UInt16, peer _: TailnetEndpoint) async {}
+    func openPacketPath(to _: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 { 50001 }
+    func closePacketPath(port _: UInt16) async {}
+    func closeRelays() async {}
 }

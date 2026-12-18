@@ -209,31 +209,64 @@ public actor ClientTailnet {
     /// failure, sign-out, cancellation, or timeout.
     public func waitUntilRunning(timeoutSeconds: TimeInterval = 3.0) async -> Bool {
         let deadline = ContinuousClock.now + .seconds(max(0.05, timeoutSeconds))
-        while !Task.isCancelled {
+        while !Task.isCancelled, ContinuousClock.now < deadline {
             guard command == .run else {
                 return false
             }
             switch await present(runtime.state) {
             case .running:
-                return true
+                return !Task.isCancelled && ContinuousClock.now < deadline
             case .failed, .signedOut, .awaitingLogin, .awaitingApproval:
                 return false
             case .stopped, .starting:
                 break
             }
-            if ContinuousClock.now >= deadline {
+            let refreshed = await refreshStatusWithinDeadline(until: deadline)
+            guard refreshed, !Task.isCancelled, ContinuousClock.now < deadline, command == .run else {
                 return false
             }
-            await runtime.refreshStatusNow()
-            if command == .run, case .running = await present(runtime.state) {
-                return true
+            switch await present(runtime.state) {
+            case .running:
+                return !Task.isCancelled && ContinuousClock.now < deadline
+            case .failed, .signedOut, .awaitingLogin, .awaitingApproval:
+                return false
+            case .stopped, .starting:
+                break
             }
-            if ContinuousClock.now >= deadline {
+            let remaining = deadline - ContinuousClock.now
+            guard remaining > .zero else {
                 return false
             }
-            try? await Task.sleep(for: .milliseconds(25))
+            try? await Task.sleep(for: min(.milliseconds(25), remaining))
         }
         return false
+    }
+
+    private func refreshStatusWithinDeadline(until deadline: ContinuousClock.Instant) async -> Bool {
+        let runtime = runtime
+        let gate = SingleResumeWaiter()
+        let refreshTask = Task {
+            await runtime.refreshStatusNow()
+            gate.resume(with: true)
+        }
+        let timerTask = Task {
+            try? await Task.sleep(until: deadline)
+            gate.resume(with: false)
+        }
+        let finished = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                gate.install(continuation)
+            }
+        } onCancel: {
+            refreshTask.cancel()
+            timerTask.cancel()
+            gate.resume(with: false)
+        }
+        timerTask.cancel()
+        if !finished {
+            refreshTask.cancel()
+        }
+        return finished
     }
 
     public func statusSnapshot() async throws(TailnetDriverError) -> TailnetStatusSnapshot? {
@@ -384,5 +417,40 @@ public actor TailnetTransportPath {
         }
         taken = nil
         await dials.closeTaken(endpoint)
+    }
+}
+
+private final class SingleResumeWaiter: Sendable {
+    private struct State {
+        var continuation: CheckedContinuation<Bool, Never>?
+        var result: Bool?
+    }
+
+    private let state = Mutex(State())
+
+    func install(_ continuation: CheckedContinuation<Bool, Never>) {
+        let immediate = state.withLock { current -> Bool? in
+            if let result = current.result {
+                return result
+            }
+            current.continuation = continuation
+            return nil
+        }
+        if let immediate {
+            continuation.resume(returning: immediate)
+        }
+    }
+
+    func resume(with value: Bool) {
+        let continuation = state.withLock { current -> CheckedContinuation<Bool, Never>? in
+            guard current.result == nil else {
+                return nil
+            }
+            current.result = value
+            let waiting = current.continuation
+            current.continuation = nil
+            return waiting
+        }
+        continuation?.resume(returning: value)
     }
 }
