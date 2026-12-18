@@ -740,6 +740,44 @@ struct VetroPowerIntentsTests {
         #expect(finalPayload.host(withID: hostAID) == nil)
         #expect(finalPayload.host(withID: hostBID) != nil)
     }
+
+    @Test("Metadata sync preserves Locked state and timestamp while a Session stays connected")
+    func metadataSyncPreservesLockedStateAndTimestampWhileConnected() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let now = Mutex<Int64>(1_800_000_000)
+        let fixture = try await makeStoreFixture(
+            hostName: "Studio Host",
+            hostPublicKey: hostKey.publicKey,
+            clientStaticKey: clientKey,
+            endpoints: ["lan://192.168.1.30:51000"],
+            clock: { now.withLock { $0 } }
+        )
+        defer { fixture.tearDown() }
+
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 720, scaleFactor: 2)
+        fixture.store.activeConnectedHostPublicKeyHex = hostKey.publicKey.hexString
+        fixture.store.connectionState = .connected(
+            hostName: "Studio Host",
+            displays: [display],
+            hostInputEnabled: true
+        )
+
+        now.withLock { $0 = 1_800_000_010 }
+        await fixture.store.updateWidgetHostPowerStateSerialized(
+            hostID: fixture.hostID,
+            powerState: .locked,
+            nowUnixSeconds: 1_800_000_010
+        )
+
+        now.withLock { $0 = 1_800_000_500 }
+        _ = await fixture.store.createDeviceGroup(named: "Work")
+
+        let afterGroupEdit = try #require(try fixture.snapshotStore.load().host(withID: fixture.hostID))
+        #expect(afterGroupEdit.powerState == .locked)
+        #expect(afterGroupEdit.powerStateUpdatedAtUnixSeconds == 1_800_000_010)
+        #expect(afterGroupEdit.isPowerStateStale(atUnixSeconds: 1_800_000_500))
+    }
 }
 
 private struct PowerIntentFixture {

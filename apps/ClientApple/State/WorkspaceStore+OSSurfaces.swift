@@ -110,14 +110,8 @@ extension WorkspaceStore {
             let parsedGroupID = record.groupID.flatMap(UUID.init(uuidString:))
             let groupName = record.groupID.flatMap { groupNameByID[$0] }
             let existing = existingByID[hostID]
-            let isLiveConnected = connectionState.isConnected
-                && activeConnectedHostPublicKeyHex == record.publicKeyHex
-            let powerState: WidgetHostPowerState = isLiveConnected
-                ? .awake
-                : (existing?.powerState ?? .unknown)
-            let powerUpdatedAt: Int64? = isLiveConnected
-                ? now
-                : existing?.effectivePowerStateUpdatedAtUnixSeconds
+            let powerState = existing?.powerState ?? .unknown
+            let powerUpdatedAt = existing?.effectivePowerStateUpdatedAtUnixSeconds
             return WidgetHostSnapshot(
                 id: hostID,
                 displayName: record.hostName,
