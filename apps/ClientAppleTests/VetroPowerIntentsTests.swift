@@ -566,6 +566,77 @@ struct VetroPowerIntentsTests {
         #expect(dualWSSCalls.withLock { $0 } == 1)
         #expect(store.entitlementSnapshot.tier == .personalLifetime)
     }
+
+    @Test("Background power intent uses bounded Tailscale node lifetime and restores stopped policy")
+    func backgroundPowerIntentUsesBoundedTailnetLifetime() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let hostNodeID = try TailnetStableNodeID(validating: "nStudio1CNTRL")
+        let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
+        let tailnet = makeTestClientTailnet(driver: driver)
+        let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        let keychain = InMemoryClientKeychainBackend()
+        try keychain.writeData(
+            clientKey.rawRepresentation,
+            service: ClientIdentityStore.defaultService,
+            account: ClientIdentityStore.defaultAccount
+        )
+        let hostStore = PairedHostStore(backend: keychain)
+        let hostRecord = PairedHostRecord(
+            hostName: "Tailscale Mac",
+            publicKeyHex: hostKey.publicKey.hexString,
+            endpoints: ["ts://studio-vetro.tail1a2b3.ts.net"],
+            pairedAtUnixSeconds: 1_799_000_000,
+            lastConnectedAtUnixSeconds: nil,
+            stableNodeID: hostNodeID.rawValue
+        )
+        try await hostStore.saveHost(hostRecord)
+
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            enableBonjour: false,
+            clientTailnet: tailnet,
+            tailnetSettings: settings,
+            networkPathMonitor: nil,
+            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
+            onReloadWidgetTimelines: {}
+        )
+        await store.loadPairedHosts()
+        await store.handleScenePhaseChange(.background)
+        #expect(store.tailnetNodeState == .stopped)
+        #expect(await driver.openNodeSockets == 0)
+
+        let dialedHost = Mutex<String?>(nil)
+        store.shortPowerQUICSenderOverride = { request, host, _ throws(NetworkAdapterError) in
+            dialedHost.withLock { $0 = host }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+        let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: hostRecord.publicKeyHex)
+        let outcome = await store.handleOSSurfacePowerRequest(
+            OSSurfacePowerRequest(hostID: hostID, action: .lock, source: .appIntent)
+        )
+        #expect(
+            outcome == .succeeded(
+                HostPowerUpdate(hostID: hostID, hostName: "Tailscale Mac", powerState: .locked)
+            )
+        )
+        #expect(dialedHost.withLock { $0 } == "127.0.0.1")
+        #expect(store.tailnetCommand == .stop)
+        #expect(await driver.openNodeSockets == 0)
+        #expect(await driver.calls.contains(.stop))
+
+        await store.setRemoteAccessOn(false)
+        let startsBeforeOff = await driver.calls.count { $0 == .start }
+        let offOutcome = await store.handleOSSurfacePowerRequest(
+            OSSurfacePowerRequest(hostID: hostID, action: .sleep, source: .appIntent)
+        )
+        #expect(offOutcome == .failed(.unreachable))
+        #expect(await driver.calls.count { $0 == .start } == startsBeforeOff)
+    }
 }
 
 private struct PowerIntentFixture {

@@ -2,6 +2,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import Synchronization
 import TransportCore
 
 extension WorkspaceStore {
@@ -207,9 +208,13 @@ extension WorkspaceStore {
             hostPublicKeyHex: record.publicKeyHex
         )
         let dials = makeTailnetDials()
-        defer { Task { await dials.end() } }
+        let leaseAcquired = PowerLeaseFlag()
 
-        let client = makeShortPowerActionClient(identityKey: clientKey, dials: dials)
+        let client = makeShortPowerActionClient(
+            identityKey: clientKey,
+            dials: dials,
+            leaseAcquired: leaseAcquired
+        )
         let allowance = liveHostAllowance(forHostPublicKeyHex: record.publicKeyHex)
         let outcome = await client.sendPowerAction(
             action,
@@ -218,6 +223,13 @@ extension WorkspaceStore {
             hostAllowance: allowance,
             canSendPowerFrame: canSendPowerFrame
         )
+        let shouldReleaseLease = leaseAcquired.takeIfAcquired()
+        await Task { @MainActor [weak self] in
+            await dials.end()
+            if shouldReleaseLease {
+                await self?.endBackgroundTailnetPowerLease()
+            }
+        }.value
         if suppressedToken != nil, case let .completed(result, _) = outcome, result.status == .done {
             return outcome
         }
@@ -245,7 +257,8 @@ extension WorkspaceStore {
 
     private func makeShortPowerActionClient(
         identityKey: NoisePrivateKey,
-        dials: TailnetDialScope
+        dials: TailnetDialScope,
+        leaseAcquired: PowerLeaseFlag
     ) -> ShortPowerActionClient {
         let authStore = cloudflareAuthStore
         let authProvider: ShortPowerActionClient.CloudflareAuthProvider = { route in
@@ -259,11 +272,33 @@ extension WorkspaceStore {
             ?? makeDefaultShortPowerDualWSSSender(identityKey: identityKey)
         return ShortPowerActionClient(
             hostAddressResolver: hostAddressResolver,
-            tailnetDialEndpoint: { await dials.dialEndpoint(for: $0) },
+            tailnetDialEndpoint: { [weak self] route in
+                if let self {
+                    let ready = await self.prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: leaseAcquired)
+                    guard ready else {
+                        return nil
+                    }
+                }
+                return await dials.dialEndpoint(for: route)
+            },
             cloudflareAuthProvider: authProvider,
             sendQUIC: quicSender,
             sendDualWSS: dualWSSSender
         )
+    }
+
+    private func prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: PowerLeaseFlag) async -> Bool {
+        if tailnetPresence == .background, leaseAcquired.claimFirstAttempt() {
+            let started = await beginBackgroundTailnetPowerLease()
+            if !started {
+                leaseAcquired.clear()
+                return false
+            }
+        }
+        if leaseAcquired.isAcquired {
+            return await waitForTailnetRunningForPowerIntent()
+        }
+        return true
     }
 
     private func makeDefaultShortPowerQUICSender(
@@ -298,6 +333,35 @@ extension WorkspaceStore {
                 timeoutSeconds: request.timeoutSeconds,
                 canSendPowerFrame: request.canSendPowerFrame
             )
+        }
+    }
+}
+
+private final class PowerLeaseFlag: Sendable {
+    private let acquired = Mutex(false)
+
+    var isAcquired: Bool {
+        acquired.withLock { $0 }
+    }
+
+    func claimFirstAttempt() -> Bool {
+        acquired.withLock { current in
+            guard !current else {
+                return false
+            }
+            current = true
+            return true
+        }
+    }
+
+    func clear() {
+        acquired.withLock { $0 = false }
+    }
+
+    func takeIfAcquired() -> Bool {
+        acquired.withLock { current in
+            defer { current = false }
+            return current
         }
     }
 }

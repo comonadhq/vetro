@@ -219,8 +219,12 @@ struct OSSurfacePowerCoordinator: Sendable {
             sendPowerAction: { action, record, allHosts, hostPublicKey, clientKey, canSendPowerFrame in
                 let snapshot = await entitlementAdapter.verifyEntitlement()
                 let allowance = snapshot.hostAllowance(forHostPublicKeyHex: record.publicKeyHex, in: allHosts)
+                let tailnetLease = FallbackBackgroundTailnetLease(hostStore: hostStore)
                 let client = ShortPowerActionClient(
                     clientStaticKey: clientKey,
+                    tailnetDialEndpoint: { route in
+                        await tailnetLease.dialEndpoint(for: route)
+                    },
                     cloudflareAuthProvider: { route in
                         if case let .cloudflareNamedTunnel(hostname) = route {
                             return await authStore.auth(forHostname: hostname)
@@ -228,13 +232,17 @@ struct OSSurfacePowerCoordinator: Sendable {
                         return .none
                     }
                 )
-                return await client.sendPowerAction(
+                let outcome = await client.sendPowerAction(
                     action,
                     routes: record.parsedRoutes,
                     hostPublicKey: hostPublicKey,
                     hostAllowance: allowance,
                     canSendPowerFrame: canSendPowerFrame
                 )
+                await Task {
+                    await tailnetLease.end()
+                }.value
+                return outcome
             },
             snapshotStore: snapshotStore,
             clock: { Int64(Date().timeIntervalSince1970) },
@@ -395,4 +403,71 @@ private func executeBackgroundPowerIntent(
         action: action.powerActionKind,
         source: .appIntent
     )
+}
+
+private actor FallbackBackgroundTailnetLease {
+    private let hostStore: PairedHostStore
+    private var tailnet: ClientTailnet?
+    private var openEndpoints: [QuicDialEndpoint] = []
+
+    init(hostStore: PairedHostStore) {
+        self.hostStore = hostStore
+    }
+
+    func dialEndpoint(for route: TailnetRoute) async -> QuicDialEndpoint? {
+        guard let node = await startIfPermitted() else {
+            return nil
+        }
+        let savedNodeID = await (try? hostStore.loadHosts())?
+            .first { $0.tailnetRoute == route }?
+            .stableNodeID
+            .flatMap { try? TailnetStableNodeID(validating: $0) }
+        guard let endpoint = await node.dialEndpoint(for: route, stableNodeID: savedNodeID) else {
+            return nil
+        }
+        openEndpoints.append(endpoint)
+        return endpoint
+    }
+
+    func end() async {
+        guard let node = tailnet else {
+            return
+        }
+        let endpoints = openEndpoints
+        openEndpoints = []
+        tailnet = nil
+        for endpoint in endpoints {
+            await node.closeDialEndpoint(endpoint)
+        }
+        try? await node.apply(presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
+    }
+
+    private func startIfPermitted() async -> ClientTailnet? {
+        if let tailnet {
+            return tailnet
+        }
+        guard let node = await MainActor.run(body: { () -> ClientTailnet? in
+            let settings = ClientTailnetSettings()
+            guard settings.isRemoteAccessOn, settings.hasStoredSignIn else {
+                return nil
+            }
+            return ClientAppBootstrap.makeClientTailnet(settings: settings)
+        }) else {
+            return nil
+        }
+        tailnet = node
+        do {
+            try await node.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+        } catch {
+            return nil
+        }
+        let deadline = ContinuousClock.now + .seconds(3.0)
+        while ContinuousClock.now < deadline, !Task.isCancelled {
+            if (try? await node.statusSnapshot()) != nil {
+                return node
+            }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        return (try? await node.statusSnapshot()) != nil ? node : nil
+    }
 }

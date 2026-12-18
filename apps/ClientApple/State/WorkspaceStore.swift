@@ -168,6 +168,7 @@ final class WorkspaceStore {
     var tailnetRouteTests: [String: TailnetRouteTest] = [:]
     var tailnetCommand: TailnetNodeCommand = .stop
     var tailnetPresence: TailnetAppPresence = .foreground
+    @ObservationIgnored var tailnetBackgroundLeaseCount = 0
     var isRemoteAccessOn: Bool
     private(set) var clientDeviceName: String
     var pendingTailnetPairing: PendingTailnetPairing?
