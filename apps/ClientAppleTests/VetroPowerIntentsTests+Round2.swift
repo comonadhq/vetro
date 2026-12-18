@@ -137,6 +137,58 @@ extension VetroPowerIntentsTests {
         #expect(outcome == .failed(.appLocked))
         #expect(fixture.store.activePowerActionTasks.isEmpty)
     }
+
+    @Test("Background power intent before any scene callback uses bounded Tailscale lease")
+    func backgroundPowerIntentBeforeFirstSceneCallbackUsesBoundedTailnetLease() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
+        let (store, hostID) = try await makeColdBackgroundTailnetStore(
+            hostKey: hostKey,
+            clientKey: clientKey,
+            driver: driver,
+            entitlementMode: .selfBuilt
+        )
+        let dialedHost = Mutex<String?>(nil)
+        store.shortPowerQUICSenderOverride = { request, host, _ throws(NetworkAdapterError) in
+            dialedHost.withLock { $0 = host }
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+
+        let outcome = await store.handleOSSurfacePowerRequest(
+            OSSurfacePowerRequest(hostID: hostID, action: .lock, source: .appIntent)
+        )
+        #expect(
+            outcome == .succeeded(
+                HostPowerUpdate(hostID: hostID, hostName: "Tailscale Mac", powerState: .locked)
+            )
+        )
+        #expect(dialedHost.withLock { $0 } == "127.0.0.1")
+        #expect(store.tailnetCommand == .stop)
+        #expect(await driver.openNodeSockets == 0)
+        #expect(await driver.calls.contains(.stop))
+
+        let billingDriver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
+        let (billingStore, billingHostID) = try await makeColdBackgroundTailnetStore(
+            hostKey: hostKey,
+            clientKey: clientKey,
+            driver: billingDriver,
+            entitlementMode: .storeKitManaged
+        )
+        billingStore.shortPowerQUICSenderOverride = { request, _, _ throws(NetworkAdapterError) in
+            PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+        let billingOutcome = await billingStore.handleOSSurfacePowerRequest(
+            OSSurfacePowerRequest(hostID: billingHostID, action: .sleep, source: .appIntent)
+        )
+        #expect(
+            billingOutcome == .succeeded(
+                HostPowerUpdate(hostID: billingHostID, hostName: "Tailscale Mac", powerState: .asleep)
+            )
+        )
+        #expect(billingStore.tailnetCommand == .stop)
+        #expect(await billingDriver.openNodeSockets == 0)
+    }
 }
 
 struct ControlledBiometricAuthPort: BiometricAuthPort {
@@ -200,5 +252,55 @@ extension VetroPowerIntentsTests {
             snapshotStore: snapshotStore,
             hostID: WidgetHostSnapshot.stableHostID(forPublicKeyHex: hostKey.publicKey.hexString)
         )
+    }
+
+    func makeColdBackgroundTailnetStore(
+        hostKey: NoisePrivateKey,
+        clientKey: NoisePrivateKey,
+        driver: RecordingTailnetNodeDriver,
+        entitlementMode: EntitlementMode
+    ) async throws -> (WorkspaceStore, UUID) {
+        let hostNodeID = try TailnetStableNodeID(validating: "nStudio1CNTRL")
+        let tailnet = makeTestClientTailnet(driver: driver)
+        let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        let keychain = InMemoryClientKeychainBackend()
+        try keychain.writeData(
+            clientKey.rawRepresentation,
+            service: ClientIdentityStore.defaultService,
+            account: ClientIdentityStore.defaultAccount
+        )
+        let hostStore = PairedHostStore(backend: keychain)
+        let hostRecord = PairedHostRecord(
+            hostName: "Tailscale Mac",
+            publicKeyHex: hostKey.publicKey.hexString,
+            endpoints: ["ts://studio-vetro.tail1a2b3.ts.net"],
+            pairedAtUnixSeconds: 1_799_000_000,
+            lastConnectedAtUnixSeconds: nil,
+            stableNodeID: hostNodeID.rawValue
+        )
+        try await hostStore.saveHost(hostRecord)
+        let billing = CountingStoreKitClient()
+        billing.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: entitlementMode,
+                billingClient: billing
+            ),
+            faceIDLockController: FaceIDLockController(
+                preferences: InMemoryClientPreferenceBackend(),
+                initialSceneState: .inactive
+            ),
+            enableBonjour: false,
+            clientTailnet: tailnet,
+            tailnetSettings: settings,
+            networkPathMonitor: nil,
+            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
+            onReloadWidgetTimelines: {},
+            initialSceneActive: false
+        )
+        return (store, WidgetHostSnapshot.stableHostID(forPublicKeyHex: hostRecord.publicKeyHex))
     }
 }

@@ -167,7 +167,7 @@ final class WorkspaceStore {
     var tailnetStatus: TailnetStatusSnapshot?
     var tailnetRouteTests: [String: TailnetRouteTest] = [:]
     var tailnetCommand: TailnetNodeCommand = .stop
-    var tailnetPresence: TailnetAppPresence = .foreground
+    var tailnetPresence: TailnetAppPresence
     @ObservationIgnored var tailnetBackgroundLeaseCount = 0
     var isRemoteAccessOn: Bool
     private(set) var clientDeviceName: String
@@ -255,6 +255,7 @@ final class WorkspaceStore {
         initialSceneActive: Bool = true
     ) {
         isSceneActive = initialSceneActive
+        tailnetPresence = initialSceneActive ? .foreground : .background
         let resolvedLockController = faceIDLockController
             ?? FaceIDLockController(initialSceneState: initialSceneActive ? .active : .inactive)
         self.widgetSnapshotStore = widgetSnapshotStore
