@@ -44,6 +44,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
     case quickTunnelApprovalDenied
     case dualWebSocketMediaBindFailed(String)
     case cloudflaredUnavailable(String)
+    case hostDoesNotSupportQuickPower
     case noise(NoiseError)
     case protocolViolation(ProtocolError)
 
@@ -83,6 +84,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
              .invalidHandshakeHeader,
              .messageTooLarge,
              .cloudflaredUnavailable,
+             .hostDoesNotSupportQuickPower,
              .noise,
              .protocolViolation:
             .authenticationFailed
@@ -117,6 +119,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
              .quickTunnelApprovalDenied,
              .dualWebSocketMediaBindFailed,
              .cloudflaredUnavailable,
+             .hostDoesNotSupportQuickPower,
              .noise,
              .protocolViolation:
             false

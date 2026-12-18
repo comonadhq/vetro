@@ -70,11 +70,14 @@ extension ClientDualWebSocketTransport {
         on wsTask: URLSessionWebSocketTask,
         transport: inout TransportSession,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
-        deadline: ContinuousClock.Instant
+        deadline: ContinuousClock.Instant,
+        clientTag: Data = HandshakeConfirmation.clientTag,
+        expectedServerTag: Data = HandshakeConfirmation.serverReadyTag,
+        versionPrefix: String = HandshakeConfirmation.serverReadyPrefix
     ) async throws(NetworkAdapterError) {
         let confirmCiphertext: Data
         do {
-            confirmCiphertext = try transport.encrypt(HandshakeConfirmation.clientTag)
+            confirmCiphertext = try transport.encrypt(clientTag)
         } catch {
             throw .noise(error)
         }
@@ -96,8 +99,8 @@ extension ClientDualWebSocketTransport {
             }
             try HandshakeConfirmation.verifyServerTag(
                 ackPlaintext,
-                expected: HandshakeConfirmation.serverReadyTag,
-                versionPrefix: HandshakeConfirmation.serverReadyPrefix
+                expected: expectedServerTag,
+                versionPrefix: versionPrefix
             )
         }
     }

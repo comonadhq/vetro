@@ -17,6 +17,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let powerAndResources = Self(rawValue: 1 << 7)
     public static let hostCare = Self(rawValue: 1 << 8)
     public static let hostRemoteUpdate = Self(rawValue: 1 << 9)
+    public static let shortNoisePowerAction = Self(rawValue: 1 << 10)
 
     public static let v1Baseline: Self = [
         .virtualDisplay,
@@ -28,7 +29,8 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .hardwareMediaKeys,
         .powerAndResources,
         .hostCare,
-        .hostRemoteUpdate
+        .hostRemoteUpdate,
+        .shortNoisePowerAction
     ]
 
     public static let knownMask: UInt64 = v1Baseline.rawValue

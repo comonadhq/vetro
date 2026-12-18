@@ -78,6 +78,10 @@ extension QuicStreamChannel: HostSessionWireChannel {
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
         try await readLengthPrefixedCiphertext()
     }
+
+    func readEncryptedFrame(maxCiphertextBytes: Int) async throws(NetworkAdapterError) -> Data {
+        try await readLengthPrefixedCiphertext(maxCiphertextBytes: maxCiphertextBytes)
+    }
 }
 
 private enum SingleHostControlSendOutcome {

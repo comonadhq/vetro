@@ -97,6 +97,7 @@ protocol HostSessionWireChannel: AnyObject, Sendable {
         _ performSelectionAndSubmit: @escaping SelectedCiphertextSubmit
     ) async throws(NetworkAdapterError)
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data
+    func readEncryptedFrame(maxCiphertextBytes: Int) async throws(NetworkAdapterError) -> Data
     func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) async
     func close() async
     func closeWithFinalFrame(_ ciphertext: Data) async
@@ -160,6 +161,7 @@ public actor HostSessionArbiter {
     public typealias FrameHandler = @Sendable (UUID, SessionAction, HostSessionArbiter) async -> Void
     public typealias RejectedInputHandler = @Sendable (ProtocolError) async -> Void
     public typealias SessionEventHandler = @Sendable (HostSessionEvent) async -> Void
+    public typealias PowerActionHandler = @Sendable (ShortPowerActionRequest) async -> PowerActionResult
 
     typealias MediaSubsessionRegistrar = @Sendable (
         UUID,
@@ -268,6 +270,7 @@ public actor HostSessionArbiter {
     var rejectedInputHandler: RejectedInputHandler?
     var rejectedPreNegotiationCareHandler: (@Sendable (PreNegotiationCareRejection) async -> Void)?
     var sessionEventHandler: SessionEventHandler?
+    var powerActionHandler: PowerActionHandler?
     var pairingRollbackObserver: (@Sendable (NoisePublicKey) async -> Void)?
     var revokeWaitObserver: (@Sendable (NoisePublicKey) async -> Void)?
 

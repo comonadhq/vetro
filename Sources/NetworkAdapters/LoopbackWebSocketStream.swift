@@ -163,15 +163,21 @@ actor LoopbackWebSocketStream {
         }
     }
 
-    func readBinaryMessage() async throws(NetworkAdapterError) -> Data {
+    func readBinaryMessage(maxBytes: Int? = nil) async throws(NetworkAdapterError) -> Data {
+        let effectiveMaxBytes = min(maxBytes ?? maxFrameBytes, maxFrameBytes)
         var assembled = Data()
         var isFragmented = false
         while true {
-            let frame = try await readNextFrame()
+            let frame = try await readNextFrame(maxPayloadBytes: effectiveMaxBytes)
             if try await handleControlFrameIfNeeded(frame) {
                 continue
             }
-            if let complete = try appendDataFrame(frame, to: &assembled, isFragmented: &isFragmented) {
+            if let complete = try appendDataFrame(
+                frame,
+                to: &assembled,
+                isFragmented: &isFragmented,
+                maxBytes: effectiveMaxBytes
+            ) {
                 return complete
             }
         }
@@ -199,7 +205,8 @@ actor LoopbackWebSocketStream {
     private func appendDataFrame(
         _ frame: WebSocketFrame,
         to assembled: inout Data,
-        isFragmented: inout Bool
+        isFragmented: inout Bool,
+        maxBytes: Int
     ) throws(NetworkAdapterError) -> Data? {
         switch frame.opcode {
         case .binary:
@@ -217,8 +224,8 @@ actor LoopbackWebSocketStream {
                 throw .invalidHandshakeHeader
             }
             let nextSize = assembled.count + frame.payload.count
-            guard nextSize <= maxFrameBytes else {
-                throw .messageTooLarge(maxBytes: maxFrameBytes, actual: nextSize)
+            guard nextSize <= maxBytes else {
+                throw .messageTooLarge(maxBytes: maxBytes, actual: nextSize)
             }
             assembled.append(frame.payload)
             return frame.fin ? assembled : nil
@@ -262,12 +269,12 @@ actor LoopbackWebSocketStream {
         await connection.sendFinalBytesAndDrainClose(data, budget: Self.httpRejectionCloseBudget)
     }
 
-    private func readNextFrame() async throws(NetworkAdapterError) -> WebSocketFrame {
+    private func readNextFrame(maxPayloadBytes: Int) async throws(NetworkAdapterError) -> WebSocketFrame {
         while true {
             if let decoded = try WebSocketFrameCodec.decodeNextFrame(
                 from: &readBuffer,
                 requireMasked: true,
-                maxPayloadBytes: maxFrameBytes
+                maxPayloadBytes: maxPayloadBytes
             ) {
                 return decoded
             }
