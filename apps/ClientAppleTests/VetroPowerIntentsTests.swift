@@ -240,4 +240,35 @@ struct VetroPowerIntentsTests {
         #expect(refused == .failed(.hostViewOnly))
         #expect(try snapshotStore.load().host(withID: hostID)?.powerState == .awake)
     }
+
+    @Test("Uncertain short Sleep reply keeps active Session failover suppression intact")
+    func uncertainSleepReplyKeepsFailoverSuppressionIntact() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let fixture = try await makeStoreFixture(
+            hostName: "Studio Host",
+            hostPublicKey: hostKey.publicKey,
+            clientStaticKey: clientKey,
+            endpoints: ["lan://192.168.1.40:51000"]
+        )
+        defer { fixture.tearDown() }
+
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 720, scaleFactor: 2)
+        fixture.store.activeConnectedHostPublicKeyHex = hostKey.publicKey.hexString
+        fixture.store.connectionState = .connected(
+            hostName: "Studio Host",
+            displays: [display],
+            hostInputEnabled: true
+        )
+        let sessionToken = fixture.store.activeSessionToken
+        fixture.store.shortPowerQUICSenderOverride = { _, _, _ throws(NetworkAdapterError) in
+            throw .powerActionReplyUncertain("reply lost")
+        }
+
+        let result = await fixture.store.handleOSSurfacePowerRequest(
+            OSSurfacePowerRequest(hostID: fixture.hostID, action: .sleep, source: .appIntent)
+        )
+        #expect(result == .failed(.replyUncertain))
+        #expect(fixture.store.productivity.suppressAutoFailoverForSleepToken == sessionToken)
+    }
 }

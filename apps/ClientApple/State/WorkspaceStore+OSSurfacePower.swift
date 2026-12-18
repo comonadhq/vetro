@@ -274,8 +274,15 @@ extension WorkspaceStore {
                 await self?.endBackgroundTailnetPowerLease()
             }
         }.value
-        if suppressedToken != nil, case let .completed(result, _) = outcome, result.status == .done {
-            return outcome
+        if suppressedToken != nil {
+            switch outcome {
+            case let .completed(result, _) where result.status == .done:
+                return outcome
+            case .replyUncertain:
+                return outcome
+            default:
+                break
+            }
         }
         if let suppressedToken, productivity.suppressAutoFailoverForSleepToken == suppressedToken {
             productivity.suppressAutoFailoverForSleepToken = nil
