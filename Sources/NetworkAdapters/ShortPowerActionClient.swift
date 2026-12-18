@@ -5,6 +5,7 @@ import TransportCore
 
 public enum ShortPowerActionOutcome: Equatable, Sendable {
     case completed(result: PowerActionResult, route: TransportRoute)
+    case replyUncertain
     case tierRestricted(RouteDenial)
     case authFailed(RouteAuthFailureReason)
     case hostUnsupported
@@ -16,6 +17,8 @@ public enum ShortPowerActionOutcome: Equatable, Sendable {
         switch self {
         case .completed:
             100
+        case .replyUncertain:
+            95
         case .hostUnsupported, .protocolVersionMismatch:
             90
         case .authFailed:
@@ -31,7 +34,7 @@ public enum ShortPowerActionOutcome: Equatable, Sendable {
 
     var stopsRouteSearch: Bool {
         switch self {
-        case .completed, .hostUnsupported, .protocolVersionMismatch:
+        case .completed, .replyUncertain, .hostUnsupported, .protocolVersionMismatch:
             true
         case .authFailed(.hostRejectedClientKey):
             true
@@ -309,6 +312,8 @@ private extension ShortPowerActionClient {
             return cloudflareOutcome
         }
         switch error {
+        case .powerActionReplyUncertain:
+            return .replyUncertain
         case .hostDoesNotSupportQuickPower:
             return .hostUnsupported
         case let .protocolViolation(.unsupportedProtocolVersion(version)):

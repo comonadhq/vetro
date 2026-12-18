@@ -45,6 +45,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
     case dualWebSocketMediaBindFailed(String)
     case cloudflaredUnavailable(String)
     case hostDoesNotSupportQuickPower
+    case powerActionReplyUncertain(String)
     case noise(NoiseError)
     case protocolViolation(ProtocolError)
 
@@ -85,6 +86,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
              .messageTooLarge,
              .cloudflaredUnavailable,
              .hostDoesNotSupportQuickPower,
+             .powerActionReplyUncertain,
              .noise,
              .protocolViolation:
             .authenticationFailed
@@ -120,6 +122,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
              .dualWebSocketMediaBindFailed,
              .cloudflaredUnavailable,
              .hostDoesNotSupportQuickPower,
+             .powerActionReplyUncertain,
              .noise,
              .protocolViolation:
             false

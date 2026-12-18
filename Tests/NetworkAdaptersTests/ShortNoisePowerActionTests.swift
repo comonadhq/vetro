@@ -375,6 +375,83 @@ extension ShortNoisePowerActionTests {
         try await client.sendFrame(pingFrame)
     }
 
+    @Test("Lost reply after submission stops fallback on QUIC and Dual-WSS")
+    func lostReplyAfterSubmissionStopsFallback() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let store = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "iphone", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1000)
+        ])
+        let arbiter = HostSessionArbiter(
+            hostStaticKey: hostKey,
+            peerStore: store,
+            controlHeartbeatPolicy: .disabled
+        )
+        let hostHandlerCalls = Mutex(0)
+        await arbiter.setPowerActionHandler { request in
+            hostHandlerCalls.withLock { $0 += 1 }
+            try? await Task.sleep(for: .milliseconds(400))
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+        let quicServer = HostQuicServer(arbiter: arbiter)
+        let quicPort = try await quicServer.listen(port: 0)
+        defer { Task { await quicServer.stop() } }
+
+        let wssServer = HostDualWebSocketServer(arbiter: arbiter)
+        let wssPort = try await wssServer.listen(port: 0)
+        defer { Task { await wssServer.stop() } }
+        let wssEndpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
+
+        let attempted = Mutex<[String]>([])
+        let lanRoute = TransportRoute.localNetwork(host: "mac.local", port: quicPort)
+        let tunnelRoute = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
+        let client = ShortPowerActionClient(
+            hostAddressResolver: { _ in ["127.0.0.1", "127.0.0.1"] },
+            sendQUIC: { action, id, host, port, hostPublicKey, timeout throws(NetworkAdapterError) in
+                attempted.withLock { $0.append("quic:\(host)") }
+                let transport = ClientQuicTransport(clientStaticKey: clientKey)
+                return try await transport.sendPowerAction(
+                    action,
+                    requestID: id,
+                    host: host,
+                    port: port,
+                    hostPublicKey: hostPublicKey,
+                    timeoutSeconds: timeout
+                )
+            },
+            sendDualWSS: { _, _, route, _, _, _ throws(NetworkAdapterError) in
+                attempted.withLock { $0.append("wss:\(route.canonicalString)") }
+                throw .connectionClosed
+            }
+        )
+        let outcome = await client.sendPowerAction(
+            .sleep,
+            routes: [lanRoute, tunnelRoute],
+            hostPublicKey: hostKey.publicKey,
+            hostAllowance: .personal,
+            timeoutSeconds: 0.12
+        )
+        #expect(outcome == .replyUncertain)
+        #expect(attempted.withLock { $0 } == ["quic:127.0.0.1"])
+        #expect(hostHandlerCalls.withLock { $0 } == 1)
+
+        let wssClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        do {
+            _ = try await wssClient.sendPowerAction(
+                .sleep,
+                endpoint: wssEndpoint,
+                hostPublicKey: hostKey.publicKey,
+                timeoutSeconds: 0.12
+            )
+            Issue.record("Expected powerActionReplyUncertain on lost Dual-WSS reply")
+        } catch {
+            guard case .powerActionReplyUncertain = error else {
+                Issue.record("Expected powerActionReplyUncertain, got \(error)")
+                return
+            }
+        }
+    }
+
     private func makeForbiddenPowerActionFrames() throws -> [WireFrame] {
         try [
             WireFrame(

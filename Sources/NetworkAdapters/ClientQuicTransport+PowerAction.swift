@@ -2,6 +2,19 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import Network
+import Synchronization
+
+final class PowerActionSubmissionFlag: Sendable {
+    private let submitted = Mutex(false)
+
+    func markSubmitted() {
+        submitted.withLock { $0 = true }
+    }
+
+    var isSubmitted: Bool {
+        submitted.withLock { $0 }
+    }
+}
 
 extension ClientQuicTransport {
     public func sendPowerAction(
@@ -33,6 +46,7 @@ extension ClientQuicTransport {
     ) async throws(NetworkAdapterError) -> PowerActionResult {
         let deadline = deadlineFromNow(seconds: max(0.05, timeoutSeconds))
         let lifetime = CompositeSocketLifetime()
+        let submission = PowerActionSubmissionFlag()
         do throws(NetworkAdapterError) {
             return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
                 try await self.executePowerAction(
@@ -40,16 +54,23 @@ extension ClientQuicTransport {
                     requestID: requestID,
                     endpoint: endpoint,
                     hostPublicKey: hostPublicKey,
-                    lifetime: lifetime
+                    lifetime: lifetime,
+                    submission: submission
                 )
             }
-        } catch .noise(.authenticationFailed) {
-            try await checkOlderHostQuickPowerSupport(
-                endpoint: endpoint,
-                hostPublicKey: hostPublicKey,
-                deadline: deadline
-            )
-            throw .noise(.authenticationFailed)
+        } catch {
+            if submission.isSubmitted {
+                throw .powerActionReplyUncertain("\(error)")
+            }
+            if error == .noise(.authenticationFailed) {
+                try await checkOlderHostQuickPowerSupport(
+                    endpoint: endpoint,
+                    hostPublicKey: hostPublicKey,
+                    deadline: deadline
+                )
+                throw .noise(.authenticationFailed)
+            }
+            throw error
         }
     }
 
@@ -58,7 +79,8 @@ extension ClientQuicTransport {
         requestID: UUID,
         endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey,
-        lifetime: CompositeSocketLifetime
+        lifetime: CompositeSocketLifetime,
+        submission: PowerActionSubmissionFlag
     ) async throws(NetworkAdapterError) -> PowerActionResult {
         let streamChannel = try await openIsolatedPowerStreamChannel(to: endpoint, lifetime: lifetime)
 
@@ -72,6 +94,7 @@ extension ClientQuicTransport {
                 requestID: requestID,
                 session: &session
             )
+            submission.markSubmitted()
             try await streamChannel.sendLengthPrefixedCiphertext(requestCiphertext)
 
             let replyCiphertext = try await streamChannel.readLengthPrefixedCiphertext(

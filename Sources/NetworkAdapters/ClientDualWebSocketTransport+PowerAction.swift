@@ -13,6 +13,7 @@ extension ClientDualWebSocketTransport {
         let deadline: ContinuousClock.Instant
         let timeoutSeconds: TimeInterval
         let lifetime: CompositeSocketLifetime
+        let submission: PowerActionSubmissionFlag
     }
 
     private struct OlderHostProbeContext {
@@ -41,6 +42,7 @@ extension ClientDualWebSocketTransport {
         )
         let deadline = deadlineFromNow(seconds: clampedTimeout)
         let lifetime = CompositeSocketLifetime()
+        let submission = PowerActionSubmissionFlag()
         lifetime.register(abort: { session.invalidateAndCancel() })
         defer { session.invalidateAndCancel() }
 
@@ -53,23 +55,28 @@ extension ClientDualWebSocketTransport {
             delegate: sessionDelegate,
             deadline: deadline,
             timeoutSeconds: clampedTimeout,
-            lifetime: lifetime
+            lifetime: lifetime,
+            submission: submission
         )
 
         do throws(NetworkAdapterError) {
             return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
                 try await self.executePowerAction(context)
             }
-        } catch .noise(.authenticationFailed) {
-            try await verifyOlderHostQuickPowerSupport(
-                endpoint: endpoint,
-                hostPublicKey: hostPublicKey,
-                timeoutSeconds: clampedTimeout,
-                deadline: deadline
-            )
-            throw sessionDelegate.recordedFailure(fallback: .noise(.authenticationFailed))
         } catch {
-            throw sessionDelegate.recordedFailure(fallback: error)
+            let resolved = sessionDelegate.recordedFailure(fallback: error)
+            if submission.isSubmitted {
+                throw .powerActionReplyUncertain("\(resolved)")
+            }
+            if error == .noise(.authenticationFailed) {
+                try await verifyOlderHostQuickPowerSupport(
+                    endpoint: endpoint,
+                    hostPublicKey: hostPublicKey,
+                    timeoutSeconds: clampedTimeout,
+                    deadline: deadline
+                )
+            }
+            throw resolved
         }
     }
 
@@ -91,6 +98,7 @@ extension ClientDualWebSocketTransport {
             requestID: context.requestID,
             transport: &transport
         )
+        context.submission.markSubmitted()
         try await sendBinary(requestCiphertext, on: controlWS, delegate: context.delegate, deadline: context.deadline)
 
         let replyCiphertext = try await receiveBinary(

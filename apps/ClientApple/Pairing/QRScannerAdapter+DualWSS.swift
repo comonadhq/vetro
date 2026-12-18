@@ -137,6 +137,7 @@ extension QRScannerAdapter {
              .dualWebSocketMediaBindFailed,
              .cloudflaredUnavailable,
              .hostDoesNotSupportQuickPower,
+             .powerActionReplyUncertain,
              .noise,
              .identityGenerationFailed,
              .listenerFailed,

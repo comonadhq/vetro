@@ -90,6 +90,8 @@ struct OSSurfacePowerCoordinator: Sendable {
         switch outcome {
         case let .completed(result, _):
             finalizeHostResult(result, hostID: hostID, hostName: hostName, action: action)
+        case .replyUncertain:
+            .failed(.replyUncertain)
         case .tierRestricted:
             .failed(.tierRestricted)
         case .authFailed:
@@ -229,6 +231,10 @@ enum OSSurfacePowerDialogCopy {
             "Remote power actions require Vetro Personal."
         case .authFailed, .peerDeniedByHost:
             "Pair \(hostName) again to run power actions."
+        case .replyUncertain:
+            action == .lock
+                ? "Sent lock request to \(hostName), but did not receive confirmation."
+                : "Sent sleep request to \(hostName), but did not receive confirmation."
         case .unreachable:
             "Could not reach \(hostName)."
         }

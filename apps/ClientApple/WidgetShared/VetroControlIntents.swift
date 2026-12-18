@@ -133,6 +133,7 @@ enum OSSurfacePowerError: Error, Equatable, Sendable {
     case tierRestricted
     case authFailed
     case peerDeniedByHost
+    case replyUncertain
     case unreachable
 }
 
