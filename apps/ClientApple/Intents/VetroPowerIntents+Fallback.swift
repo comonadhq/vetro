@@ -7,6 +7,7 @@ import TransportCore
 import UIKit
 
 struct FallbackPowerDependencies {
+    let authorizationState: @Sendable () async -> PowerAuthorizationState
     let hostStore: PairedHostStore
     let identityStore: ClientIdentityStore
     let authStore: CloudflareAuthStore
@@ -17,7 +18,17 @@ struct FallbackPowerDependencies {
 
     @MainActor
     static func live() -> Self {
-        Self(
+        let lockPreferenceKey = FaceIDLockController.preferenceKey
+        return Self(
+            authorizationState: {
+                let locked = UserDefaultsClientPreferenceBackend().bool(forKey: lockPreferenceKey)
+                let protectedAvailable = await MainActor.run { UIApplication.shared.isProtectedDataAvailable }
+                return PowerAuthorizationState(
+                    isAppLocked: locked,
+                    lockGeneration: 0,
+                    isProtectedDataAvailable: protectedAvailable
+                )
+            },
             hostStore: PairedHostStore(),
             identityStore: ClientIdentityStore(),
             authStore: CloudflareAuthStore(),
@@ -38,17 +49,8 @@ extension OSSurfacePowerCoordinator {
         let entitlementAdapter = dependencies.entitlementAdapter
         let snapshotStore = dependencies.snapshotStore
         let reloadTimelines = dependencies.reloadTimelines
-        let lockPreferenceKey = FaceIDLockController.preferenceKey
         return Self(
-            authorizationState: {
-                let locked = UserDefaultsClientPreferenceBackend().bool(forKey: lockPreferenceKey)
-                let protectedAvailable = await MainActor.run { UIApplication.shared.isProtectedDataAvailable }
-                return PowerAuthorizationState(
-                    isAppLocked: locked,
-                    lockGeneration: 0,
-                    isProtectedDataAvailable: protectedAvailable
-                )
-            },
+            authorizationState: dependencies.authorizationState,
             isPairing: { false },
             loadHosts: { try await hostStore.loadHosts() },
             loadIdentityKey: { try identityStore.loadExistingStaticKey() },

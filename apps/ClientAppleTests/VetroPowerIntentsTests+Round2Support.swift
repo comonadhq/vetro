@@ -328,6 +328,9 @@ extension VetroPowerIntentsTests {
 
         let fallbackCoordinator = OSSurfacePowerCoordinator.makeLiveFallback(
             dependencies: FallbackPowerDependencies(
+                authorizationState: {
+                    PowerAuthorizationState(isAppLocked: false, lockGeneration: 0, isProtectedDataAvailable: true)
+                },
                 hostStore: hostStore,
                 identityStore: ClientIdentityStore(backend: keychain),
                 authStore: CloudflareAuthStore(backend: keychain),

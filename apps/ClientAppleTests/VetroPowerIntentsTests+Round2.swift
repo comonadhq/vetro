@@ -261,23 +261,32 @@ extension VetroPowerIntentsTests {
             }
         )
         let fallbackTask = Task {
-            await setup.fallbackCoordinator.runPowerIntent(
+            defer { enteredFallbackWriteCont.finish() }
+            return await setup.fallbackCoordinator.runPowerIntent(
                 hostID: setup.hostAID,
                 action: .lock,
                 source: .appIntent
             )
         }
+        var enteredWrite = false
         for await _ in enteredFallbackWrite {
+            enteredWrite = true
             break
         }
+        #expect(enteredWrite)
         let removeTask = Task { @MainActor in
             await setup.store.removeHost(setup.hostA)
         }
         try? await Task.sleep(for: .milliseconds(50))
         resumeFallbackWriteCont.yield()
-        _ = await fallbackTask.value
+        let fallbackResult = await fallbackTask.value
         await removeTask.value
 
+        #expect(
+            fallbackResult == .succeeded(
+                HostPowerUpdate(hostID: setup.hostAID, hostName: "Host A", powerState: .locked)
+            )
+        )
         let finalPayload = try setup.snapshotStore.load()
         #expect(finalPayload.host(withID: setup.hostAID) == nil)
         #expect(finalPayload.host(withID: setup.hostBID) != nil)
