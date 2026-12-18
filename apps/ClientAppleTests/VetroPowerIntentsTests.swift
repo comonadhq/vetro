@@ -316,6 +316,50 @@ struct VetroPowerIntentsTests {
         #expect(!powerSection.contains("resolveConfiguredHost"))
         #expect(powerSection.contains(".disabled(value.host == nil)"))
     }
+
+    @Test("Small and medium Home Screen widgets expose authenticated Lock and Sleep buttons")
+    func smallAndMediumWidgetsExposeAuthenticatedPowerButtons() async throws {
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let widgetSource = try String(
+            contentsOf: repoRoot.appendingPathComponent("apps/ClientApple/Widgets/VetroHostWidget.swift"),
+            encoding: .utf8
+        )
+        let smallRange = try #require(widgetSource.range(of: "private var systemSmallView: some View"))
+        let mediumRange = try #require(widgetSource.range(of: "private var systemMediumView: some View"))
+        let smallSection = String(widgetSource[smallRange.lowerBound ..< mediumRange.lowerBound])
+        let mediumSection = String(widgetSource[mediumRange.lowerBound...])
+
+        #expect(smallSection.contains("powerActionButtons(for: host)"))
+        #expect(smallSection.contains(".widgetURL(primaryLaunchURL)"))
+        #expect(mediumSection.contains("powerActionButtons(for: selected)"))
+        #expect(mediumSection.contains("Link(destination: WidgetLaunchRoute.url(for: .host(host.id)))"))
+        #expect(widgetSource.contains("RunHostPowerControlIntent(host: entity, action: .lock)"))
+        #expect(widgetSource.contains("RunHostPowerControlIntent(host: entity, action: .sleep)"))
+        #expect(RunHostPowerControlIntent.authenticationPolicy == .requiresAuthentication)
+
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let received = Mutex<[PowerActionKind]>([])
+        let fixture = try await makeStoreFixture(
+            hostName: "Desk Mac",
+            hostPublicKey: hostKey.publicKey,
+            clientStaticKey: clientKey,
+            endpoints: ["lan://192.168.1.25:51000"]
+        )
+        defer { fixture.tearDown() }
+        fixture.store.shortPowerQUICSenderOverride = { action, id, _, _, _, _ throws(NetworkAdapterError) in
+            received.withLock { $0.append(action) }
+            return PowerActionResult(requestID: id, action: action, status: .done)
+        }
+        let entity = WidgetHostEntity(id: fixture.hostID, displayName: "Desk Mac")
+        _ = try await RunHostPowerControlIntent(host: entity, action: .lock).perform()
+        _ = try await RunHostPowerControlIntent(host: entity, action: .sleep).perform()
+        #expect(received.withLock { $0 } == [.lock, .sleep])
+        #expect(fixture.store.connectionState == .disconnected)
+    }
 }
 
 private struct PowerIntentFixture {

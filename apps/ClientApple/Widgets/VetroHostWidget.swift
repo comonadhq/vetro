@@ -169,7 +169,7 @@ private struct VetroHostWidgetEntryView: View {
     }
 
     private var systemSmallView: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Image(systemName: "desktopcomputer")
                     .font(.title3.weight(.semibold))
@@ -183,7 +183,7 @@ private struct VetroHostWidgetEntryView: View {
             if let host = entry.primaryHost {
                 Text(host.displayName)
                     .font(.headline)
-                    .lineLimit(2)
+                    .lineLimit(1)
                     .privacySensitive()
                 if let powerBadge = WidgetPowerStatusCopy.homeScreenBadge(for: host, at: entry.date) {
                     Text(powerBadge)
@@ -196,6 +196,7 @@ private struct VetroHostWidgetEntryView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                powerActionButtons(for: host)
             } else if entry.isConfiguredHostMissing {
                 Text("Mac unavailable")
                     .font(.headline)
@@ -226,6 +227,9 @@ private struct VetroHostWidgetEntryView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
                 Spacer()
+                if let selected = entry.primaryHost {
+                    powerActionButtons(for: selected)
+                }
             }
             if entry.isConfiguredHostMissing {
                 Spacer(minLength: 0)
@@ -276,5 +280,32 @@ private struct VetroHostWidgetEntryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .containerBackground(.background, for: .widget)
+    }
+
+    private func powerActionButtons(for host: WidgetHostSnapshot) -> some View {
+        let entity = WidgetHostEntity(snapshot: host)
+        return HStack(spacing: 6) {
+            Button(intent: RunHostPowerControlIntent(host: entity, action: .lock)) {
+                Label("Lock", systemImage: "lock.fill")
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.quaternary, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(WidgetPrivacyCopy.controlCenterPowerAccessibilityLabel(for: .lock)))
+
+            Button(intent: RunHostPowerControlIntent(host: entity, action: .sleep)) {
+                Label("Sleep", systemImage: "moon.fill")
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.quaternary, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(WidgetPrivacyCopy.controlCenterPowerAccessibilityLabel(for: .sleep)))
+        }
     }
 }
