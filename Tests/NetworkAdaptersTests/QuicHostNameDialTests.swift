@@ -1,4 +1,5 @@
 import CryptoNoise
+import Darwin
 import Foundation
 import Network
 import Synchronization
@@ -68,7 +69,11 @@ private func expectTwoDialsConnectOnFormerClientPort(
     ])
     let earlierHost = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
     let earlierPort = try await earlierHost.listen(port: 0)
-    let formerClientPort = try await dialAndReleaseLocalPort(toward: earlierClientHost, port: earlierPort)
+    let formerClientPort = try await dialAndReleaseLocalPort(
+        toward: earlierClientHost,
+        port: earlierPort,
+        bindScope: loopback
+    )
     await earlierHost.stop()
 
     let dialSources = DialSources()
@@ -96,7 +101,17 @@ private func expectTwoDialsConnectOnFormerClientPort(
     await server.arbiter.stopAll()
 }
 
-func dialAndReleaseLocalPort(toward host: NWEndpoint.Host, port: UInt16) async throws -> UInt16 {
+func dialAndReleaseLocalPort(
+    toward host: NWEndpoint.Host,
+    port: UInt16,
+    bindScope: LoopbackAddress? = nil
+) async throws -> UInt16 {
+    let localPort = try await dialAndCancelQUICLocalPort(toward: host, port: port)
+    try await waitUntilUDPPortReleased(localPort, bindScope: bindScope)
+    return localPort
+}
+
+private func dialAndCancelQUICLocalPort(toward host: NWEndpoint.Host, port: UInt16) async throws -> UInt16 {
     let queue = DispatchQueue(label: "test.quic.former-client-port")
     let endpoint = try NWEndpoint.hostPort(host: host, port: #require(NWEndpoint.Port(rawValue: port)))
     let connection = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
@@ -107,10 +122,56 @@ func dialAndReleaseLocalPort(toward host: NWEndpoint.Host, port: UInt16) async t
     await withCheckedContinuation { (cancelled: CheckedContinuation<Void, Never>) in
         connection.stateUpdateHandler = { state in
             if case .cancelled = state {
+                connection.stateUpdateHandler = nil
                 cancelled.resume()
             }
         }
         connection.forceCancel()
     }
     return localPort.rawValue
+}
+
+private func waitUntilUDPPortReleased(_ port: UInt16, bindScope: LoopbackAddress?) async throws {
+    let deadline = ContinuousClock.now + .seconds(5)
+    while !isLocalUDPPortBindable(port, bindScope: bindScope) {
+        guard ContinuousClock.now < deadline else {
+            throw NetworkAdapterError.listenerFailed("former Client UDP port \(port) stayed bound after cancel")
+        }
+        try await Task.sleep(for: .milliseconds(1))
+    }
+}
+
+private func isLocalUDPPortBindable(_ port: UInt16, bindScope: LoopbackAddress?) -> Bool {
+    switch bindScope {
+    case .ipv4:
+        let fd = socket(AF_INET, SOCK_DGRAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        return withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+            }
+        }
+    case .ipv6, nil:
+        let fd = socket(AF_INET6, SOCK_DGRAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var v6Only: Int32 = bindScope == .ipv6 ? 1 : 0
+        _ = setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &v6Only, socklen_t(MemoryLayout<Int32>.size))
+        var addr = sockaddr_in6()
+        addr.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+        addr.sin6_family = sa_family_t(AF_INET6)
+        addr.sin6_port = port.bigEndian
+        addr.sin6_addr = bindScope == .ipv6 ? in6addr_loopback : in6addr_any
+        return withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size)) == 0
+            }
+        }
+    }
 }
