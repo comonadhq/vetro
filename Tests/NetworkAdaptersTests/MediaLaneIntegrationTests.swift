@@ -71,11 +71,24 @@ private actor LaneWritePauseGate {
     }
 }
 
+private final class SentChannelRecorder: Sendable {
+    private let channels = Mutex<[ChannelKind]>([])
+
+    func append(_ channel: ChannelKind) {
+        channels.withLock { $0.append(channel) }
+    }
+
+    func snapshot() -> [ChannelKind] {
+        channels.withLock { $0 }
+    }
+}
+
 private struct DualWSSHarness {
     let server: HostDualWebSocketServer
     let client: ClientDualWebSocketTransport
     let arbiter: HostSessionArbiter
     let mediaGate: LaneWritePauseGate
+    let hostSentChannels: SentChannelRecorder
     let bulkCounter: AtomicIntCounter
 }
 
@@ -90,6 +103,11 @@ private struct QuicHarness {
 struct MediaLaneIntegrationTests {
     @Test("Dual-WSS preserves keyframes, 1:2:1 lanes, and control [control:prod-dualwss-control-no-stall]")
     func dualWSSWeightedLanesAndUnblockedControl() async throws {
+        try await runDualWSSWeightedMediaScenario(preQueueTailFrames: false)
+        try await runDualWSSWeightedMediaScenario(preQueueTailFrames: true)
+    }
+
+    private func runDualWSSWeightedMediaScenario(preQueueTailFrames: Bool) async throws {
         let harness = try await makeDualWSSPair()
         defer {
             Task {
@@ -119,17 +137,22 @@ struct MediaLaneIntegrationTests {
         #expect(firstMedia.channel == .video)
         #expect(try VideoFramePacket.decode(firstMedia.payload).sequence == 1)
 
-        var tailChannels: [ChannelKind] = []
+        if preQueueTailFrames {
+            #expect(await waitUntilMediaCondition { await harness.client.queuedMediaFrameCount == 5 })
+        }
         var tailVideoSeqs: [UInt64] = []
+        var tailAudioSeqs: [UInt64] = []
         for _ in 0 ..< 5 {
             let frame = try await harness.client.receiveFrame()
-            tailChannels.append(frame.channel)
             if frame.channel == .video {
                 try tailVideoSeqs.append(VideoFramePacket.decode(frame.payload).sequence)
+            } else if frame.channel == .audio {
+                try tailAudioSeqs.append(AudioFramePacket.decode(frame.payload).sequence)
             }
         }
         #expect(tailVideoSeqs == [2])
-        #expect(tailChannels == [.audio, .audio, .video, .audio, .audio])
+        #expect(tailAudioSeqs == [1, 2, 3, 4])
+        #expect(harness.hostSentChannels.snapshot() == [.video, .audio, .audio, .video, .audio, .audio])
 
         for seq in UInt64(100) ... 103 {
             try await harness.arbiter.sendFrame(makeAudioFrame(sequence: seq), forSession: sessionID)
@@ -325,8 +348,10 @@ private extension MediaLaneIntegrationTests {
         ])
         let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
         let mediaGate = LaneWritePauseGate()
-        await server.setMediaWriteInterceptor { payload, stream throws(NetworkAdapterError) in
+        let hostSentChannels = SentChannelRecorder()
+        await server.setMediaWriteInterceptor { channel, payload, stream throws(NetworkAdapterError) in
             await mediaGate.pauseFirstWriteIfArmed()
+            hostSentChannels.append(channel)
             try await stream.sendBinaryMessage(payload)
         }
         let arbiter = await server.arbiter
@@ -343,6 +368,7 @@ private extension MediaLaneIntegrationTests {
             client: client,
             arbiter: arbiter,
             mediaGate: mediaGate,
+            hostSentChannels: hostSentChannels,
             bulkCounter: bulkCounter
         )
     }

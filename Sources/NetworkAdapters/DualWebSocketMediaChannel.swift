@@ -5,6 +5,7 @@ import TransportCore
 
 actor DualWebSocketMediaChannel: HostSessionMediaSender {
     typealias FrameWriteInterceptor = @Sendable (
+        ChannelKind,
         Data,
         LoopbackWebSocketStream
     ) async throws(NetworkAdapterError) -> Void
@@ -40,7 +41,7 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
         sessionID: UUID,
         mediaTransport: TransportSession,
         writeTimeoutSeconds: TimeInterval = 15.0,
-        writeInterceptor: @escaping FrameWriteInterceptor = { payload, stream throws(NetworkAdapterError) in
+        writeInterceptor: @escaping FrameWriteInterceptor = { _, payload, stream throws(NetworkAdapterError) in
             try await stream.sendBinaryMessage(payload)
         }
     ) {
@@ -184,7 +185,7 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
                     deadlineFromNow(seconds: writeTimeoutSeconds),
                     lifetime: lifetime
                 ) {
-                    try await interceptor(ciphertext, stream)
+                    try await interceptor(frame.channel, ciphertext, stream)
                 }
                 sentFrameCount &+= 1
                 if frame.channel == .video {

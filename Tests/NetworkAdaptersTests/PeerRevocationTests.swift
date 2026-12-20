@@ -75,7 +75,7 @@ struct PeerRevocationTests {
         await arbiter.setSessionEventHandler { event in
             if case .connected = event { await connected.signal() }
         }
-        await server.setMediaWriteInterceptor { bytes, stream throws(NetworkAdapterError) in
+        await server.setMediaWriteInterceptor { _, bytes, stream throws(NetworkAdapterError) in
             await stream.setDisconnectHandler { mediaClosed.withLock { $0 = true } }
             await mediaBlocked.signal()
             await release.wait()

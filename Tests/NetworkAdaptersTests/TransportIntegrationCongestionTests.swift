@@ -258,7 +258,7 @@ private extension TransportIntegrationCongestionTests {
 
     func installMediaBackpressure(on server: HostDualWebSocketServer) async {
         let mediaBackpressureCount = Mutex<UInt64>(0)
-        await server.setMediaWriteInterceptor { ciphertext, stream throws(NetworkAdapterError) in
+        await server.setMediaWriteInterceptor { _, ciphertext, stream throws(NetworkAdapterError) in
             let writeIndex = mediaBackpressureCount.withLock { count -> UInt64 in
                 count &+= 1
                 return count

@@ -104,7 +104,7 @@ struct TransportIntegrationCloudflareTests {
         let peerStore = try await makeSinglePeerStore(id: "c1", name: "iPhone", publicKey: clientKey.publicKey)
         let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
         let mediaGate = MediaWriteGate()
-        await server.setMediaWriteInterceptor { payload, stream throws(NetworkAdapterError) in
+        await server.setMediaWriteInterceptor { _, payload, stream throws(NetworkAdapterError) in
             await mediaGate.pauseFirstWriteIfArmed()
             try await stream.sendBinaryMessage(payload)
         }
