@@ -414,6 +414,7 @@
       "criterion": "CF-QUICK-1",
       "controls": [
         "cf-quick-tunnel",
+        "cf-quick-monad-laws",
         "host-cf-quick-tunnel"
       ]
     },

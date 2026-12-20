@@ -16,6 +16,10 @@
       "obligation": "CF-QUICK-1"
     },
     {
+      "path": "Sources/NetworkAdapters/CloudflaredSupervisor+LocalNamedTunnel.swift",
+      "obligation": "CF-QUICK-1"
+    },
+    {
       "path": "Sources/NetworkAdapters/DualWebSocketMediaChannel.swift",
       "obligation": "PROD-BULK-1"
     },
@@ -122,6 +126,7 @@
           "symbol": "resolveBinaryURL"
         },
         "effects": [
+          "network",
           "fs-read",
           "fs-write",
           "spawn"
@@ -185,17 +190,17 @@
       {
         "law": "monad-left",
         "status": "witnessed",
-        "witness": "control:cf-quick-tunnel"
+        "witness": "control:cf-quick-monad-laws"
       },
       {
         "law": "monad-right",
         "status": "witnessed",
-        "witness": "control:prod-dualwss-control-no-stall"
+        "witness": "control:cf-quick-monad-laws"
       },
       {
         "law": "monad-assoc",
         "status": "witnessed",
-        "witness": "control:fo-ordered-probe"
+        "witness": "control:cf-quick-monad-laws"
       }
     ],
     "typedWitness": "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift"

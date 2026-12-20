@@ -326,5 +326,120 @@ import TransportCore
                 #expect(archive.requests.withLock { $0 } == [provider.artifact.archiveURL])
             }
         }
+
+        enum MonadLawCase: CaseIterable {
+            case success, badBinaryDigest, quickDisabled
+        }
+
+        private enum MonadGrouping: CaseIterable {
+            case leftAssoc, rightAssoc, leftIdentity, rightIdentity
+        }
+
+        private struct MonadOutcome: Equatable {
+            let result: Result<CloudflaredTunnelState, NetworkAdapterError>
+            let effects: [String]
+        }
+
+        private func kleisli<A, B, C>(
+            _ first: @escaping (A) async throws(NetworkAdapterError) -> B,
+            _ second: @escaping (B) async throws(NetworkAdapterError) -> C
+        ) -> (A) async throws(NetworkAdapterError) -> C {
+            { value async throws(NetworkAdapterError) in
+                try await second(first(value))
+            }
+        }
+
+        @Test(
+            "Quick Tunnel lifecycle satisfies monad identity and associativity laws [control:cf-quick-monad-laws]",
+            arguments: MonadLawCase.allCases
+        )
+        func quickTunnelLifecycleMonadLaws(_ scenario: MonadLawCase) async throws {
+            let root = try makeTempStagingRoot(prefix: "vetro-monad")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let templateArchive = try await CloudflaredTestArchive.create(in: root)
+            var outcomes: [MonadOutcome] = []
+            for grouping in MonadGrouping.allCases {
+                let outcome = try await runQuickTunnelMonadCase(
+                    scenario,
+                    grouping: grouping,
+                    root: root,
+                    templateArchive: templateArchive
+                )
+                outcomes.append(outcome)
+            }
+            let expected = switch scenario {
+            case .success:
+                MonadOutcome(result: .success(.stopped), effects: ["download", "launch", "terminate"])
+            case .badBinaryDigest:
+                MonadOutcome(
+                    result: .failure(.cloudflaredUnavailable("cloudflared binary checksum mismatch")),
+                    effects: ["download"]
+                )
+            case .quickDisabled:
+                MonadOutcome(result: .failure(.quickTunnelDisabled), effects: ["download"])
+            }
+            #expect(outcomes == Array(repeating: expected, count: MonadGrouping.allCases.count))
+        }
+
+        private func runQuickTunnelMonadCase(
+            _ scenario: MonadLawCase,
+            grouping: MonadGrouping,
+            root: URL,
+            templateArchive: CloudflaredTestArchive
+        ) async throws -> MonadOutcome {
+            let log = EffectLog()
+            let cache = root.appending(path: UUID().uuidString)
+            let baseArchive = templateArchive.freshCopy()
+            let binaryPin = scenario == .badBinaryDigest ? baseArchive.digest : baseArchive.binaryDigest
+            let provider = try DefaultCloudflaredBinaryProvider(
+                artifact: CloudflaredBinaryArtifact(
+                    version: "test-1",
+                    archiveURL: #require(URL(string: "https://example.com/cloudflared.tgz")),
+                    archiveSHA256Hex: baseArchive.digest,
+                    binarySHA256Hex: binaryPin
+                ),
+                bundledURL: nil,
+                cacheDirectory: cache,
+                downloader: EffectRecordingDownloader(base: baseArchive, log: log)
+            )
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: provider,
+                processRunner: EffectRecordingQuickRunner(log: log),
+                clock: { 1_800_000_000 },
+                quickTunnelStartupTimeoutSeconds: 5.0
+            )
+            let policy = QuickTunnelGuard(
+                isEnabled: scenario != .quickDisabled,
+                requiresHostApproval: true,
+                maxIdleSeconds: 60
+            )
+            let resolve: (URL) async throws(NetworkAdapterError) -> URL = { _ in try await provider.resolveBinaryURL() }
+            let startQuick: (URL) async throws(NetworkAdapterError) -> TransportRoute = { _ in
+                try await supervisor.startQuickTunnel(
+                    localPort: 8443, policyGuard: policy, startedAtUnixSeconds: 1_800_000_000, startEpoch: 1
+                )
+            }
+            let stopTunnel: (TransportRoute) async throws(NetworkAdapterError) -> CloudflaredTunnelState = { _ in
+                await supervisor.stop()
+                return await supervisor.state
+            }
+            let pureURL: (URL) async throws(NetworkAdapterError) -> URL = { $0 }
+            let pureState: (CloudflaredTunnelState) async throws(NetworkAdapterError) -> CloudflaredTunnelState = { $0 }
+            let pipeline: (URL) async throws(NetworkAdapterError) -> CloudflaredTunnelState = switch grouping {
+            case .leftAssoc: kleisli(kleisli(resolve, startQuick), stopTunnel)
+            case .rightAssoc: kleisli(resolve, kleisli(startQuick, stopTunnel))
+            case .leftIdentity: kleisli(pureURL, kleisli(resolve, kleisli(startQuick, stopTunnel)))
+            case .rightIdentity: kleisli(kleisli(kleisli(resolve, startQuick), stopTunnel), pureState)
+            }
+            let result: Result<CloudflaredTunnelState, NetworkAdapterError>
+            do throws(NetworkAdapterError) {
+                let state = try await pipeline(cache)
+                #expect(await supervisor.activeRoute == nil)
+                result = .success(state)
+            } catch {
+                result = .failure(error)
+            }
+            return MonadOutcome(result: result, effects: log.snapshot)
+        }
     }
 #endif
