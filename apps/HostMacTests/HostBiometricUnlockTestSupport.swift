@@ -126,6 +126,10 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         windowStarts
     }
 
+    func setWindows(_ next: [AdvertisedWindowEntry]) {
+        windows = next
+    }
+
     func simulateDisplayInactive() {
         let callback = activeDisplayInactive
         activeDisplayInactive = nil

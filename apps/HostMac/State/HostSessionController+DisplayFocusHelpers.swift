@@ -21,7 +21,6 @@ extension HostSessionController {
         if clearsWindowStream {
             surfaceState.activeWindowStreamID = nil
         }
-        surfaceState.activeDisplayStreamID = nil
         return surfaceState.surfaceOperationEpoch
     }
 
@@ -63,6 +62,7 @@ extension HostSessionController {
         let entry = activation.entry
         let sessionID = activation.sessionID
         let streamID = UUID()
+        surfaceState.activeDisplayStreamID = nil
         surfaceState.activeWindowStreamID = streamID
         let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
         let callbacks = WindowSurfaceCallbacks(
@@ -421,6 +421,7 @@ extension HostSessionController {
         let vanishedToken = try? SurfaceToken(sessionID: sessionID, revision: activeOutcome.surfaceRevision)
         await inputEngine.invalidateSurface(sessionID: sessionID, token: vanishedToken, reason: .captureFailed)
         if isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) {
+            surfaceState.activeDisplayStreamID = nil
             await captureCoordinator.stop(ownerID: sessionID)
         }
         if isHosting, activeSessionID == sessionID {

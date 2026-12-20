@@ -147,7 +147,11 @@ struct HostBiometricUnlockSecurityTests {
         try store.savePassword("LocalMacSecret!")
         #expect(capturedAccessibility.withLock { $0 } == (kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String))
     }
+}
 
+@Suite("Host Biometric Unlock Surface Restoration")
+@MainActor
+struct HostBiometricUnlockSurfaceTests {
     @Test("Remote and observed unlock preserve Display 2 and restart after inactive display stream")
     func unlockPreservesSecondDisplayAndRestartsAfterInactiveStream() async throws {
         let secret = "Display2-Secret!"
@@ -327,6 +331,69 @@ struct HostBiometricUnlockSecurityTests {
             #expect(activeAfterLate.displayID == 2)
         } else {
             Issue.record("Expected Display 2 after late inactive callback on unlocked screen")
+        }
+    }
+
+    @Test("Failed focusWindow preserves activeDisplayStreamID so lock inactivity still restarts Display 2")
+    func failedFocusWindowPreservesDisplayStreamIDForUnlockRestart() async throws {
+        let display1 = DisplayDescriptor(id: 1, name: "Display 1", width: 640, height: 360, scaleFactor: 2)
+        let display2 = DisplayDescriptor(id: 2, name: "Display 2", width: 800, height: 450, scaleFactor: 2)
+        let windowIdentity = try WindowIdentity(windowID: 5150, ownerPID: 99, catalogRevision: 1)
+        let windowEntry = try AdvertisedWindowEntry(
+            descriptor: WindowDescriptor(
+                identity: windowIdentity,
+                title: "Vanishing",
+                applicationName: "Notes",
+                bundleID: "com.apple.Notes",
+                availability: .visible
+            ),
+            windowFrameGlobalPoints: SurfaceRect(x: 40, y: 40, width: 800, height: 600),
+            scaleFactor: 2
+        )
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            displays: [display1, display2],
+            windows: [windowEntry]
+        )
+        defer { Task { await harness.stop() } }
+
+        let selectBytes = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 2).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: selectBytes))
+        try await waitUntilMain {
+            if case let .display(info) = harness.controller.surfaceState.activeOutcome?.surface {
+                return info.displayID == 2
+            }
+            return false
+        }
+
+        let listReq = try ControlMessage.listWindows(requestID: UUID()).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: listReq))
+        try await waitUntilMain { !harness.controller.surfaceState.advertisedWindows.isEmpty }
+        let advertisedID = try #require(harness.controller.surfaceState.advertisedWindows.keys.first)
+
+        await harness.captureSource.setWindows([])
+        let focusReq = try ControlMessage.focusWindow(requestID: UUID(), identity: advertisedID).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: focusReq))
+        try await waitUntilMain { harness.controller.surfaceState.advertisedWindows.isEmpty }
+
+        harness.powerPort.setScreenLocked(true)
+        await harness.controller.handleObservedScreenLockChange(true)
+        _ = try await harness.awaitLockState()
+        let startsBeforeInactive = await harness.captureSource.startCallCount()
+
+        await harness.captureSource.simulateDisplayInactive()
+        try await waitUntilMain { harness.controller.isCaptureActive == false }
+
+        harness.powerPort.setScreenLocked(false)
+        await harness.controller.handleObservedScreenLockChange(false)
+        _ = try await harness.awaitLockState()
+        #expect(harness.controller.isCaptureActive == true)
+        #expect(await harness.captureSource.startCallCount() == startsBeforeInactive + 1)
+        if case let .display(activeAfterUnlock) = harness.controller.surfaceState.activeOutcome?.surface {
+            #expect(activeAfterUnlock.displayID == 2)
+        } else {
+            Issue.record("Expected Display 2 after failed focusWindow and unlock")
         }
     }
 }
