@@ -100,7 +100,7 @@
             let fallbackFrame = window.frame
             let delegate = ScreenStreamDelegate(
                 onFrame: onFrame,
-                onInactive: onInactive,
+                onInactive: { _ in onInactive() },
                 extractGeometry: { sampleBuffer, pixelBuffer in
                     Self.extractWindowGeometry(
                         sampleBuffer: sampleBuffer,

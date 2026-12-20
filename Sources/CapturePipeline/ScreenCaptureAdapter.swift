@@ -6,6 +6,21 @@
     import Foundation
     import ScreenCaptureKit
 
+    public enum DisplayStreamInactiveReason: Equatable, Sendable {
+        case systemInactive
+        case userStopped
+
+        public static func from(streamError error: any Error) -> DisplayStreamInactiveReason {
+            let nsError = error as NSError
+            if nsError.domain == SCStreamErrorDomain,
+               nsError.code == SCStreamError.userStopped.rawValue
+               || nsError.code == SCStreamError.userDeclined.rawValue {
+                return .userStopped
+            }
+            return .systemInactive
+        }
+    }
+
     public protocol DisplayCaptureSource: Sendable {
         func listDisplays() async throws(CaptureError) -> [DisplayDescriptor]
         func startCapture(
@@ -19,7 +34,7 @@
             displayID: UInt32,
             configuration: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
-            onInactive: @escaping @Sendable () -> Void
+            onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
         ) async throws(CaptureError)
         func stopCapture(streamID: UUID?) async
     }
@@ -30,7 +45,7 @@
             displayID: UInt32,
             configuration: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
-            onInactive _: @escaping @Sendable () -> Void
+            onInactive _: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
         ) async throws(CaptureError) {
             try await startCapture(
                 streamID: streamID,
@@ -43,12 +58,12 @@
 
     final class ScreenStreamDelegate: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
         private let onFrame: @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void
-        private let onInactive: (@Sendable () -> Void)?
+        private let onInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
         private let extractGeometry: (@Sendable (CMSampleBuffer, CVPixelBuffer) -> CapturedWindowFrameGeometry?)?
 
         init(
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
-            onInactive: (@Sendable () -> Void)? = nil,
+            onInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)? = nil,
             extractGeometry: (@Sendable (CMSampleBuffer, CVPixelBuffer) -> CapturedWindowFrameGeometry?)? = nil
         ) {
             self.onFrame = onFrame
@@ -78,12 +93,12 @@
             onFrame(CapturedPixelBuffer(imageBuffer), timestampUs, geometry)
         }
 
-        func stream(_: SCStream, didStopWithError _: any Error) {
-            onInactive?()
+        func stream(_: SCStream, didStopWithError error: any Error) {
+            onInactive?(.from(streamError: error))
         }
 
         func streamDidBecomeInactive(_: SCStream) {
-            onInactive?()
+            onInactive?(.systemInactive)
         }
     }
 
@@ -121,7 +136,7 @@
                 displayID: displayID,
                 configuration: configuration,
                 onFrame: onFrame,
-                onInactive: {}
+                onInactive: { _ in }
             )
         }
 
@@ -130,7 +145,7 @@
             displayID: UInt32,
             configuration: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
-            onInactive: @escaping @Sendable () -> Void
+            onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
         ) async throws(CaptureError) {
             try await detachPreviousStream(for: streamID)
             let content = try await loadShareableContent(excludingDesktopWindows: false)

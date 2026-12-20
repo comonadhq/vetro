@@ -146,13 +146,22 @@ extension HostSessionController {
         await publishSurfaceOutcome(unavailable, sessionID: activation.sessionID, on: host)
     }
 
-    func handleDisplayInactiveEvent(ownerID: UUID, streamID: UUID) async {
+    func handleDisplayInactiveEvent(
+        ownerID: UUID,
+        streamID: UUID,
+        reason: DisplayStreamInactiveReason
+    ) async {
         guard isHosting, activeSessionID == ownerID, surfaceState.activeDisplayStreamID == streamID else {
             return
         }
         surfaceState.activeDisplayStreamID = nil
         isCaptureActive = false
+        if reason == .userStopped {
+            surfaceState.isCaptureSuppressedByUserStop = true
+            return
+        }
         if !power.powerControlPort.isScreenLocked(),
+           !surfaceState.isCaptureSuppressedByUserStop,
            let arbiter = sessionArbiter,
            activeSessionWelcomeSent {
             await restartCaptureAfterUnlock(sessionID: ownerID, on: arbiter)
@@ -321,8 +330,12 @@ extension HostSessionController {
             codec: options.codec,
             profile: activeCaptureProfile,
             boundsResolver: displayBoundsResolver,
-            onDisplayInactive: { [weak self] ownerID, callbackStreamID in
-                await self?.handleDisplayInactiveEvent(ownerID: ownerID, streamID: callbackStreamID)
+            onDisplayInactive: { [weak self] ownerID, callbackStreamID, reason in
+                await self?.handleDisplayInactiveEvent(
+                    ownerID: ownerID,
+                    streamID: callbackStreamID,
+                    reason: reason
+                )
             }
         )
         do {

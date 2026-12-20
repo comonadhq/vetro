@@ -164,23 +164,35 @@ extension HostSessionController {
         guard let sessionID = activeSessionID, let arbiter = sessionArbiter, activeSessionWelcomeSent else {
             return
         }
-        if !isLocked {
+        if !isLocked, !surfaceState.isCaptureSuppressedByUserStop {
             if !isCaptureActive {
                 await restartCaptureAfterUnlock(sessionID: sessionID, on: arbiter)
             } else {
                 let displayStreamBefore = surfaceState.activeDisplayStreamID
                 let windowStreamBefore = surfaceState.activeWindowStreamID
-                let keyframeAccepted = await captureCoordinator.requestKeyframe(ownerID: sessionID)
-                if !keyframeAccepted,
-                   isHosting,
-                   activeSessionID == sessionID,
-                   activeSessionWelcomeSent,
-                   surfaceState.activeDisplayStreamID == displayStreamBefore,
-                   surfaceState.activeWindowStreamID == windowStreamBefore {
-                    surfaceState.activeDisplayStreamID = nil
-                    surfaceState.activeWindowStreamID = nil
-                    isCaptureActive = false
-                    await restartCaptureAfterUnlock(sessionID: sessionID, on: arbiter)
+                let keyframeOutcome = await captureCoordinator.requestKeyframe(ownerID: sessionID)
+                let sameStreams = isHosting
+                    && activeSessionID == sessionID
+                    && activeSessionWelcomeSent
+                    && surfaceState.activeDisplayStreamID == displayStreamBefore
+                    && surfaceState.activeWindowStreamID == windowStreamBefore
+                switch keyframeOutcome {
+                case .requested:
+                    break
+                case .inactiveUserStopped:
+                    if sameStreams {
+                        surfaceState.activeDisplayStreamID = nil
+                        surfaceState.activeWindowStreamID = nil
+                        isCaptureActive = false
+                        surfaceState.isCaptureSuppressedByUserStop = true
+                    }
+                case .inactiveSystem:
+                    if sameStreams {
+                        surfaceState.activeDisplayStreamID = nil
+                        surfaceState.activeWindowStreamID = nil
+                        isCaptureActive = false
+                        await restartCaptureAfterUnlock(sessionID: sessionID, on: arbiter)
+                    }
                 }
             }
         }
@@ -192,6 +204,7 @@ extension HostSessionController {
               activeSessionID == sessionID,
               activeSessionWelcomeSent,
               !isCaptureActive,
+              !surfaceState.isCaptureSuppressedByUserStop,
               !surfaceState.isUnlockCaptureRestartInFlight
         else {
             return

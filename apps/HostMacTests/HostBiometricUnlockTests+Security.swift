@@ -4,6 +4,7 @@ import CryptoNoise
 import Foundation
 import InputEngine
 import NetworkAdapters
+import ScreenCaptureKit
 import Security
 import Synchronization
 import Testing
@@ -395,5 +396,41 @@ struct HostBiometricUnlockSurfaceTests {
         } else {
             Issue.record("Expected Display 2 after failed focusWindow and unlock")
         }
+    }
+
+    @Test("User-stopped sharing skips immediate and later unlock capture recovery")
+    func userStoppedSharingSkipsImmediateAndLaterUnlockRecovery() async throws {
+        let userStoppedError = NSError(domain: SCStreamErrorDomain, code: SCStreamError.userStopped.rawValue)
+        let userDeclinedError = NSError(domain: SCStreamErrorDomain, code: SCStreamError.userDeclined.rawValue)
+        let systemStoppedError = NSError(domain: SCStreamErrorDomain, code: SCStreamError.systemStoppedStream.rawValue)
+        #expect(DisplayStreamInactiveReason.from(streamError: userStoppedError) == .userStopped)
+        #expect(DisplayStreamInactiveReason.from(streamError: userDeclinedError) == .userStopped)
+        #expect(DisplayStreamInactiveReason.from(streamError: systemStoppedError) == .systemInactive)
+
+        let display1 = DisplayDescriptor(id: 1, name: "Display 1", width: 640, height: 360, scaleFactor: 2)
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            displays: [display1]
+        )
+        defer { Task { await harness.stop() } }
+        try await waitUntilMain { harness.controller.isCaptureActive }
+
+        let startsBeforeStop = await harness.captureSource.startCallCount()
+        await harness.captureSource.simulateDisplayInactive(reason: .userStopped)
+        try await waitUntilMain { harness.controller.isCaptureActive == false }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(harness.controller.isCaptureActive == false)
+        #expect(await harness.captureSource.startCallCount() == startsBeforeStop)
+
+        harness.powerPort.setScreenLocked(true)
+        await harness.controller.handleObservedScreenLockChange(true)
+        _ = try await harness.awaitLockState()
+        harness.powerPort.setScreenLocked(false)
+        await harness.controller.handleObservedScreenLockChange(false)
+        _ = try await harness.awaitLockState()
+
+        #expect(harness.controller.isCaptureActive == false)
+        #expect(await harness.captureSource.startCallCount() == startsBeforeStop)
     }
 }

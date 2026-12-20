@@ -22,22 +22,16 @@ struct HostDisplaySurfaceState {
     var activeDisplayStreamID: UUID?
     var activeWindowEntry: AdvertisedWindowEntry?
     var isUnlockCaptureRestartInFlight = false
+    var isCaptureSuppressedByUserStop = false
     var lastAdvertisedInputEnabled: Bool?
 
     mutating func resetForNewSession() {
-        activeOutcome = nil
-        activeWelcomeGate = nil
-        windowCatalogRevision = RevisionCounter()
-        advertisedWindows.removeAll()
-        activeVirtualAspect = nil
-        activeVirtualRequest = nil
-        surfaceStatusSummary = nil
-        surfaceOperationEpoch &+= 1
-        activeWindowStreamID = nil
-        activeDisplayStreamID = nil
-        activeWindowEntry = nil
-        isUnlockCaptureRestartInFlight = false
-        lastAdvertisedInputEnabled = nil
+        self = HostDisplaySurfaceState(
+            activeCodec: activeCodec,
+            lastReleaseReceipt: lastReleaseReceipt,
+            displayObserver: displayObserver,
+            surfaceOperationEpoch: surfaceOperationEpoch &+ 1
+        )
     }
 }
 

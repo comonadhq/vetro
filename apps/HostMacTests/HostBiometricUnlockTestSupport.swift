@@ -86,7 +86,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     private var windows: [AdvertisedWindowEntry]
     private var starts = 0
     private var windowStarts = 0
-    private var activeDisplayInactive: (@Sendable () -> Void)?
+    private var activeDisplayInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var activeWindowInactive: (@Sendable () -> Void)?
     private var shouldBlockNextStop = false
     private var stopEnteredContinuation: CheckedContinuation<Void, Never>?
@@ -130,10 +130,10 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         windows = next
     }
 
-    func simulateDisplayInactive() {
+    func simulateDisplayInactive(reason: DisplayStreamInactiveReason = .systemInactive) {
         let callback = activeDisplayInactive
         activeDisplayInactive = nil
-        callback?()
+        callback?(reason)
     }
 
     func simulateWindowInactive() {
@@ -157,7 +157,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
             displayID: displayID,
             configuration: configuration,
             onFrame: onFrame,
-            onInactive: {}
+            onInactive: { _ in }
         )
     }
 
@@ -166,7 +166,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         displayID: UInt32,
         configuration _: VideoEncoderConfiguration,
         onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
-        onInactive: @escaping @Sendable () -> Void
+        onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
     ) async throws(CaptureError) {
         guard displays.contains(where: { $0.id == displayID }) else {
             throw .displayNotFound(displayID)

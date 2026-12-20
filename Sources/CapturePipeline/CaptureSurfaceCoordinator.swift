@@ -25,7 +25,7 @@
         public let codec: VideoCodec
         public let profile: TransportProfile
         public let boundsResolver: @Sendable (UInt32) -> DisplayBounds?
-        public let onDisplayInactive: (@Sendable (UUID, UUID) async -> Void)?
+        public let onDisplayInactive: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)?
 
         public init(
             ownerID: UUID,
@@ -36,7 +36,7 @@
             codec: VideoCodec = .hevc,
             profile: TransportProfile = .localNetwork,
             boundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds?,
-            onDisplayInactive: (@Sendable (UUID, UUID) async -> Void)? = nil
+            onDisplayInactive: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)? = nil
         ) {
             self.ownerID = ownerID
             self.streamID = streamID
@@ -222,6 +222,7 @@
             captureEpoch &+= 1
             let startedEpoch = captureEpoch
             let streamID = request.streamID
+            lastInactiveReason = nil
             let previous = detachActiveResources()
             activeOwnerID = request.ownerID
             if let previousStreamID = previous.streamID {
