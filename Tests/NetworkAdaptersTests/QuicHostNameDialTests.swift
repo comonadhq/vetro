@@ -27,6 +27,27 @@ struct QuicHostNameDialTests {
     func twoIPLiteralNameDialsConnectOnFormerClientPort(host: NWEndpoint.Host) async throws {
         try await expectTwoDialsConnectOnFormerClientPort(toward: host, earlierClientDial: host)
     }
+
+    @Test("Failed or cancelled former-port release stops the earlier Host listener")
+    func failedOrCancelledFormerPortReleaseStopsEarlierHost() async {
+        for failure in [
+            NetworkAdapterError.listenerFailed("simulated probe failure") as any Error,
+            CancellationError() as any Error
+        ] {
+            let hostKey = NoisePrivateKey()
+            let peerStore = InMemoryPeerStore()
+            let earlierHost = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+            await #expect(throws: (any Error).self) {
+                _ = try await acquireFormerClientPort(
+                    using: earlierHost,
+                    toward: .ipv4(.loopback),
+                    bindScope: .ipv4,
+                    releasePort: { _, _, _ in throw failure }
+                )
+            }
+            #expect(await earlierHost.boundPort == nil)
+        }
+    }
 }
 
 enum LoopbackAddress: String, CaseIterable, Sendable {
@@ -68,13 +89,11 @@ private func expectTwoDialsConnectOnFormerClientPort(
         PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
     ])
     let earlierHost = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
-    let earlierPort = try await earlierHost.listen(port: 0)
-    let formerClientPort = try await dialAndReleaseLocalPort(
+    let formerClientPort = try await acquireFormerClientPort(
+        using: earlierHost,
         toward: earlierClientHost,
-        port: earlierPort,
         bindScope: loopback
     )
-    await earlierHost.stop()
 
     let dialSources = DialSources()
     let server = HostQuicServer(
@@ -101,6 +120,23 @@ private func expectTwoDialsConnectOnFormerClientPort(
     await server.arbiter.stopAll()
 }
 
+func acquireFormerClientPort(
+    using earlierHost: HostQuicServer,
+    toward host: NWEndpoint.Host,
+    bindScope: LoopbackAddress? = nil,
+    releasePort: (NWEndpoint.Host, UInt16, LoopbackAddress?) async throws -> UInt16 = dialAndReleaseLocalPort
+) async throws -> UInt16 {
+    let earlierPort = try await earlierHost.listen(port: 0)
+    let outcome: Result<UInt16, any Error>
+    do {
+        outcome = try await .success(releasePort(host, earlierPort, bindScope))
+    } catch {
+        outcome = .failure(error)
+    }
+    await earlierHost.stop()
+    return try outcome.get()
+}
+
 func dialAndReleaseLocalPort(
     toward host: NWEndpoint.Host,
     port: UInt16,
@@ -115,9 +151,16 @@ private func dialAndCancelQUICLocalPort(toward host: NWEndpoint.Host, port: UInt
     let queue = DispatchQueue(label: "test.quic.former-client-port")
     let endpoint = try NWEndpoint.hostPort(host: host, port: #require(NWEndpoint.Port(rawValue: port)))
     let connection = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
-    try await waitUntilConnectionReady(connection, queue: queue)
-    guard case let .hostPort(_, localPort) = try #require(connection.currentPath?.localEndpoint) else {
-        throw NetworkAdapterError.connectionFailed("the Client flow has no local port")
+    let localPort: NWEndpoint.Port
+    do {
+        try await waitUntilConnectionReady(connection, queue: queue)
+        guard case let .hostPort(_, boundPort) = try #require(connection.currentPath?.localEndpoint) else {
+            throw NetworkAdapterError.connectionFailed("the Client flow has no local port")
+        }
+        localPort = boundPort
+    } catch {
+        connection.forceCancel()
+        throw error
     }
     await withCheckedContinuation { (cancelled: CheckedContinuation<Void, Never>) in
         connection.stateUpdateHandler = { state in
