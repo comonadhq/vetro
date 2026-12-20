@@ -73,9 +73,9 @@ import TransportCore
                 activityCont.yield(active)
                 return active
             }
-            await supervisor.setQuickTunnelExpiryHandler { epoch in
-                let routeAtExpiry = await supervisor.activeRoute
-                let stateAtExpiry = await supervisor.state
+            await supervisor.setQuickTunnelExpiryHandler { [weak supervisor] epoch in
+                let routeAtExpiry = await supervisor?.activeRoute
+                let stateAtExpiry = await supervisor?.state
                 state.values.withLock {
                     $0.expiredEpochs.append(epoch)
                     $0.observedExpiryCallback = true
