@@ -1,11 +1,17 @@
 import Foundation
 #if os(macOS)
     import ApplicationServices
+    import Carbon.HIToolbox
     import CoreGraphics
 #endif
 
 public protocol AccessibilityPermissionChecking: Sendable {
     func isAccessibilityTrusted() -> Bool
+}
+
+public protocol InputSessionSecurityChecking: Sendable {
+    func isScreenLocked() -> Bool
+    func isSecureEventInputEnabled() -> Bool
 }
 
 public protocol ScreenRecordingPermissionChecking: Sendable {
@@ -18,6 +24,29 @@ public struct SystemAccessibilityPermissionChecker: AccessibilityPermissionCheck
     public func isAccessibilityTrusted() -> Bool {
         #if os(macOS)
             AXIsProcessTrusted()
+        #else
+            false
+        #endif
+    }
+}
+
+public struct SystemInputSessionSecurityChecker: InputSessionSecurityChecking {
+    public init() {}
+
+    public func isScreenLocked() -> Bool {
+        #if os(macOS)
+            guard let dictionary = CGSessionCopyCurrentDictionary() as? [String: Any] else {
+                return true
+            }
+            return (dictionary["CGSSessionScreenIsLocked"] as? Bool) ?? false
+        #else
+            true
+        #endif
+    }
+
+    public func isSecureEventInputEnabled() -> Bool {
+        #if os(macOS)
+            IsSecureEventInputEnabled()
         #else
             false
         #endif

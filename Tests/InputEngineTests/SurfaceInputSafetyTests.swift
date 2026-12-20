@@ -100,7 +100,11 @@ struct SurfaceInputSafetyTests {
     @Test("beginSurfaceChange closes gate and releases held inputs [control:vd-surface-release]")
     func beginSurfaceChangeReleasesHeldInputsAndBlocksStaleCommit() async throws {
         let injector = SurfaceRecordingInjector()
-        let engine = InputEngine(injector: injector, permissionChecker: MutableAccessibilityChecker(trusted: true))
+        let engine = InputEngine(
+            injector: injector,
+            permissionChecker: MutableAccessibilityChecker(trusted: true),
+            sessionSecurityChecker: UnlockedInputSecurityChecker()
+        )
         let sessionID = UUID()
         let phase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
 
@@ -153,6 +157,7 @@ struct SurfaceInputSafetyTests {
         let engine = InputEngine(
             injector: injector,
             permissionChecker: MutableAccessibilityChecker(trusted: true),
+            sessionSecurityChecker: UnlockedInputSecurityChecker(),
             liveWindowChecker: checker
         )
         let sessionID = UUID()
@@ -229,7 +234,11 @@ struct SurfaceInputSafetyTests {
     func pendingReleasesAndRevisionExhaustion() async throws {
         let injector = SurfaceRecordingInjector()
         let access = MutableAccessibilityChecker(trusted: true)
-        let engine = InputEngine(injector: injector, permissionChecker: access)
+        let engine = InputEngine(
+            injector: injector,
+            permissionChecker: access,
+            sessionSecurityChecker: UnlockedInputSecurityChecker()
+        )
         let sessionID = UUID()
         let phase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
         await engine.activateSession(sessionID, inputEnabled: true)
@@ -268,6 +277,7 @@ struct SurfaceInputSafetyTests {
         let engine = InputEngine(
             injector: injector,
             permissionChecker: MutableAccessibilityChecker(trusted: true),
+            sessionSecurityChecker: UnlockedInputSecurityChecker(),
             liveWindowChecker: checker
         )
         let sessionID = UUID()
@@ -326,6 +336,7 @@ struct SurfaceInputSafetyTests {
         let engine = InputEngine(
             injector: injector,
             permissionChecker: MutableAccessibilityChecker(trusted: true),
+            sessionSecurityChecker: UnlockedInputSecurityChecker(),
             liveWindowChecker: checker
         )
         let sessionID = UUID()

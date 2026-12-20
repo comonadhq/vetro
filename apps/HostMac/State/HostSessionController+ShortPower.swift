@@ -45,6 +45,10 @@ extension HostSessionController {
     }
 
     private func executeShortLock(_ request: ShortPowerActionRequest) async -> PowerActionResult {
+        await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
+        if let refused = await checkShortPowerPreconditions(request) {
+            return refused
+        }
         guard power.powerControlPort.lockScreen() else {
             return PowerActionResult(requestID: request.requestID, action: .lock, status: .failed)
         }
@@ -53,6 +57,10 @@ extension HostSessionController {
             return PowerActionResult(requestID: request.requestID, action: .lock, status: .refusedNotReady)
         }
         if locked {
+            await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
+            guard isHosting else {
+                return PowerActionResult(requestID: request.requestID, action: .lock, status: .refusedNotReady)
+            }
             if let activeSessionID {
                 releaseSessionDisplayHold(for: activeSessionID)
                 await broadcastCurrentHostLockState()

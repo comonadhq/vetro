@@ -10,6 +10,8 @@ VARIABLES
     accessibilityTrusted,
     forcedViewOnly,
     inputEnabled,
+    screenLocked,
+    secureEventInput,
     heldKeys,
     heldButtons,
     osHeldInputs,
@@ -24,6 +26,8 @@ vars == <<
     accessibilityTrusted,
     forcedViewOnly,
     inputEnabled,
+    screenLocked,
+    secureEventInput,
     heldKeys,
     heldButtons,
     osHeldInputs,
@@ -34,7 +38,7 @@ vars == <<
 >>
 
 CanInjectInput ==
-    sessionActive /\ inputEnabled /\ ~forcedViewOnly /\ accessibilityTrusted
+    sessionActive /\ inputEnabled /\ ~forcedViewOnly /\ accessibilityTrusted /\ ~screenLocked /\ ~secureEventInput
 
 Init ==
     /\ hosting = FALSE
@@ -42,6 +46,8 @@ Init ==
     /\ accessibilityTrusted \in BOOLEAN
     /\ forcedViewOnly = FALSE
     /\ inputEnabled = TRUE
+    /\ screenLocked \in BOOLEAN
+    /\ secureEventInput \in BOOLEAN
     /\ heldKeys = {}
     /\ heldButtons = {}
     /\ osHeldInputs = FALSE
@@ -57,39 +63,45 @@ StartHosting ==
     /\ inputEnabled' = IF accessibilityTrusted THEN TRUE ELSE FALSE
     /\ osHeldInputs' = IF accessibilityTrusted THEN FALSE ELSE osHeldInputs
     /\ pendingReleases' = IF accessibilityTrusted THEN FALSE ELSE pendingReleases
-    /\ UNCHANGED <<sessionActive, accessibilityTrusted, heldKeys, heldButtons, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+    /\ UNCHANGED <<sessionActive, accessibilityTrusted, screenLocked, secureEventInput, heldKeys, heldButtons, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
 
 ConnectSession ==
     /\ hosting
     /\ ~sessionActive
     /\ sessionActive' = TRUE
     /\ sharingBadgeVisible' = TRUE
-    /\ UNCHANGED <<hosting, accessibilityTrusted, forcedViewOnly, inputEnabled, heldKeys, heldButtons, osHeldInputs, pendingReleases, pendingInput, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, heldKeys, heldButtons, osHeldInputs, pendingReleases, pendingInput, injectedWhileBlocked>>
 
 EnqueueClientInput ==
     /\ sessionActive
     /\ ~pendingInput
     /\ pendingInput' = TRUE
-    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, heldKeys, heldButtons, osHeldInputs, pendingReleases, sharingBadgeVisible, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, heldKeys, heldButtons, osHeldInputs, pendingReleases, sharingBadgeVisible, injectedWhileBlocked>>
 
 ProcessKeyPress(k) ==
     /\ k \in Keys
     /\ pendingInput
     /\ pendingInput' = FALSE
-    /\ IF sessionActive /\ inputEnabled /\ ~forcedViewOnly /\ accessibilityTrusted
+    /\ IF sessionActive /\ inputEnabled /\ ~forcedViewOnly /\ accessibilityTrusted /\ ~screenLocked /\ ~secureEventInput
        THEN /\ heldKeys' = heldKeys \cup {k}
             /\ osHeldInputs' = TRUE
             /\ pendingReleases' = FALSE
             /\ injectedWhileBlocked' = (injectedWhileBlocked \/ ~CanInjectInput)
-            /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, heldButtons, sharingBadgeVisible>>
+            /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, heldButtons, sharingBadgeVisible>>
        ELSE IF sessionActive /\ inputEnabled /\ ~forcedViewOnly /\ ~accessibilityTrusted
        THEN /\ forcedViewOnly' = TRUE
             /\ inputEnabled' = FALSE
             /\ pendingReleases' = (pendingReleases \/ heldKeys # {} \/ heldButtons # {})
             /\ heldKeys' = {}
             /\ heldButtons' = {}
-            /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, osHeldInputs, sharingBadgeVisible, injectedWhileBlocked>>
-       ELSE UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, heldKeys, heldButtons, osHeldInputs, pendingReleases, sharingBadgeVisible, injectedWhileBlocked>>
+            /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, screenLocked, secureEventInput, osHeldInputs, sharingBadgeVisible, injectedWhileBlocked>>
+       ELSE IF sessionActive /\ inputEnabled /\ ~forcedViewOnly /\ accessibilityTrusted /\ (screenLocked \/ secureEventInput)
+       THEN /\ heldKeys' = {}
+            /\ heldButtons' = {}
+            /\ osHeldInputs' = FALSE
+            /\ pendingReleases' = FALSE
+            /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, sharingBadgeVisible, injectedWhileBlocked>>
+       ELSE UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, heldKeys, heldButtons, osHeldInputs, pendingReleases, sharingBadgeVisible, injectedWhileBlocked>>
 
 ReleaseKey(k) ==
     /\ k \in heldKeys
@@ -97,7 +109,7 @@ ReleaseKey(k) ==
     /\ heldKeys' = heldKeys \ {k}
     /\ osHeldInputs' = (heldKeys' # {} \/ heldButtons # {})
     /\ pendingReleases' = FALSE
-    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, heldButtons, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, heldButtons, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
 
 PressButton(b) ==
     /\ b \in Buttons
@@ -105,7 +117,7 @@ PressButton(b) ==
     /\ heldButtons' = heldButtons \cup {b}
     /\ osHeldInputs' = TRUE
     /\ pendingReleases' = FALSE
-    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, heldKeys, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, heldKeys, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
 
 ReleaseButton(b) ==
     /\ b \in heldButtons
@@ -113,7 +125,7 @@ ReleaseButton(b) ==
     /\ heldButtons' = heldButtons \ {b}
     /\ osHeldInputs' = (heldKeys # {} \/ heldButtons' # {})
     /\ pendingReleases' = FALSE
-    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, heldKeys, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, heldKeys, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
 
 ToggleViewOnlyOn ==
     /\ hosting
@@ -123,7 +135,7 @@ ToggleViewOnlyOn ==
     /\ pendingReleases' = IF accessibilityTrusted THEN FALSE ELSE (pendingReleases \/ heldKeys # {} \/ heldButtons # {})
     /\ heldKeys' = {}
     /\ heldButtons' = {}
-    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, screenLocked, secureEventInput, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
 
 ToggleViewOnlyOff ==
     /\ hosting
@@ -131,17 +143,41 @@ ToggleViewOnlyOff ==
     /\ ~forcedViewOnly
     /\ accessibilityTrusted
     /\ inputEnabled' = TRUE
-    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, heldKeys, heldButtons, osHeldInputs, pendingReleases, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, screenLocked, secureEventInput, heldKeys, heldButtons, osHeldInputs, pendingReleases, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+
+LockScreen ==
+    /\ ~screenLocked
+    /\ screenLocked' = TRUE
+    /\ osHeldInputs' = IF accessibilityTrusted THEN FALSE ELSE osHeldInputs
+    /\ pendingReleases' = IF accessibilityTrusted THEN FALSE ELSE (pendingReleases \/ heldKeys # {} \/ heldButtons # {})
+    /\ heldKeys' = {}
+    /\ heldButtons' = {}
+    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, secureEventInput, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+
+UnlockScreen ==
+    /\ screenLocked
+    /\ screenLocked' = FALSE
+    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, secureEventInput, heldKeys, heldButtons, osHeldInputs, pendingReleases, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+
+EnableSecureEventInput ==
+    /\ ~secureEventInput
+    /\ secureEventInput' = TRUE
+    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, heldKeys, heldButtons, osHeldInputs, pendingReleases, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+
+DisableSecureEventInput ==
+    /\ secureEventInput
+    /\ secureEventInput' = FALSE
+    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, heldKeys, heldButtons, osHeldInputs, pendingReleases, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
 
 RevokeAccessibilityOS ==
     /\ accessibilityTrusted
     /\ accessibilityTrusted' = FALSE
-    /\ UNCHANGED <<hosting, sessionActive, forcedViewOnly, inputEnabled, heldKeys, heldButtons, osHeldInputs, pendingReleases, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, sessionActive, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, heldKeys, heldButtons, osHeldInputs, pendingReleases, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
 
 GrantAccessibilityOS ==
     /\ ~accessibilityTrusted
     /\ accessibilityTrusted' = TRUE
-    /\ UNCHANGED <<hosting, sessionActive, forcedViewOnly, inputEnabled, heldKeys, heldButtons, osHeldInputs, pendingReleases, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, sessionActive, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, heldKeys, heldButtons, osHeldInputs, pendingReleases, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
 
 RecheckPermissions ==
     /\ hosting
@@ -156,7 +192,7 @@ RecheckPermissions ==
             /\ heldKeys' = {}
             /\ heldButtons' = {}
             /\ UNCHANGED <<osHeldInputs>>
-    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, screenLocked, secureEventInput, pendingInput, sharingBadgeVisible, injectedWhileBlocked>>
 
 DisconnectSession ==
     /\ sessionActive
@@ -167,7 +203,7 @@ DisconnectSession ==
     /\ pendingReleases' = IF accessibilityTrusted THEN FALSE ELSE (pendingReleases \/ heldKeys # {} \/ heldButtons # {})
     /\ heldKeys' = {}
     /\ heldButtons' = {}
-    /\ UNCHANGED <<hosting, accessibilityTrusted, forcedViewOnly, inputEnabled, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, injectedWhileBlocked>>
 
 RevokeActivePeer ==
     /\ sessionActive
@@ -178,7 +214,7 @@ RevokeActivePeer ==
     /\ pendingReleases' = IF accessibilityTrusted THEN FALSE ELSE (pendingReleases \/ heldKeys # {} \/ heldButtons # {})
     /\ heldKeys' = {}
     /\ heldButtons' = {}
-    /\ UNCHANGED <<hosting, accessibilityTrusted, forcedViewOnly, inputEnabled, injectedWhileBlocked>>
+    /\ UNCHANGED <<hosting, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, injectedWhileBlocked>>
 
 StopHosting ==
     /\ hosting
@@ -190,7 +226,7 @@ StopHosting ==
     /\ pendingReleases' = IF accessibilityTrusted THEN FALSE ELSE (pendingReleases \/ heldKeys # {} \/ heldButtons # {})
     /\ heldKeys' = {}
     /\ heldButtons' = {}
-    /\ UNCHANGED <<accessibilityTrusted, forcedViewOnly, inputEnabled, injectedWhileBlocked>>
+    /\ UNCHANGED <<accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, injectedWhileBlocked>>
 
 Next ==
     \/ StartHosting
@@ -202,6 +238,10 @@ Next ==
     \/ \E b \in Buttons : ReleaseButton(b)
     \/ ToggleViewOnlyOn
     \/ ToggleViewOnlyOff
+    \/ LockScreen
+    \/ UnlockScreen
+    \/ EnableSecureEventInput
+    \/ DisableSecureEventInput
     \/ RevokeAccessibilityOS
     \/ GrantAccessibilityOS
     \/ RecheckPermissions
@@ -217,6 +257,8 @@ TypeOK ==
     /\ accessibilityTrusted \in BOOLEAN
     /\ forcedViewOnly \in BOOLEAN
     /\ inputEnabled \in BOOLEAN
+    /\ screenLocked \in BOOLEAN
+    /\ secureEventInput \in BOOLEAN
     /\ heldKeys \subseteq Keys
     /\ heldButtons \subseteq Buttons
     /\ osHeldInputs \in BOOLEAN
@@ -230,6 +272,9 @@ NoInjectionWhenBlocked ==
 
 NoStuckInputsWhenInactiveOrViewOnly ==
     (~sessionActive \/ ~inputEnabled \/ forcedViewOnly) => (heldKeys = {} /\ heldButtons = {})
+
+NoStuckInputsWhenLocked ==
+    screenLocked => (heldKeys = {} /\ heldButtons = {})
 
 PendingReleasePreservesOSHeldInputs ==
     (osHeldInputs /\ heldKeys = {} /\ heldButtons = {}) => pendingReleases

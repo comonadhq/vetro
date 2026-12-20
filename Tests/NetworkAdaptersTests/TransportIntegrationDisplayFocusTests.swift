@@ -28,6 +28,16 @@
         }
     }
 
+    private struct IntegrationUnlockedSecurityChecker: InputSessionSecurityChecking {
+        func isScreenLocked() -> Bool {
+            false
+        }
+
+        func isSecureEventInputEnabled() -> Bool {
+            false
+        }
+    }
+
     private actor IntegrationCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         private let displays: [DisplayDescriptor]
         private let windowEntry: AdvertisedWindowEntry
@@ -300,6 +310,7 @@
         let inputEngine = InputEngine(
             injector: injector,
             permissionChecker: IntegrationAlwaysTrustedChecker(),
+            sessionSecurityChecker: IntegrationUnlockedSecurityChecker(),
             displayBounds: .defaultBounds
         )
         let context = IntegrationDispatchContext(

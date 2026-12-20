@@ -10,7 +10,7 @@ struct InputEngineTests {
     func viewOnlyAndInactiveSessionsInjectZeroEvents() async {
         let injector = RecordingHIDInjector()
         let checker = MutablePermissionChecker(trusted: true)
-        let engine = InputEngine(injector: injector, permissionChecker: checker)
+        let engine = makeUnlockedEngine(injector: injector, permissionChecker: checker)
 
         let events: [InputEvent] = [
             .pointerMove(normalizedX: 0.5, normalizedY: 0.5),
@@ -47,7 +47,7 @@ struct InputEngineTests {
         let injector = RecordingHIDInjector()
         let checker = MutablePermissionChecker(trusted: true)
         let bounds = DisplayBounds(originX: 100, originY: 50, width: 2000, height: 1000)
-        let engine = InputEngine(injector: injector, permissionChecker: checker, displayBounds: bounds)
+        let engine = makeUnlockedEngine(injector: injector, permissionChecker: checker, displayBounds: bounds)
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
 
         try await engine.handleInput(
@@ -92,7 +92,7 @@ struct InputEngineTests {
     func accessibilityLossMidSessionReleasesHeldInputsAndBlocksInjection() async throws {
         let checker = MutablePermissionChecker(trusted: true)
         let injector = RecordingHIDInjector(permissionGate: checker)
-        let engine = InputEngine(
+        let engine = makeUnlockedEngine(
             injector: injector,
             permissionChecker: checker,
             displayBounds: DisplayBounds(originX: 0, originY: 0, width: 1000, height: 1000)
@@ -149,7 +149,7 @@ struct InputEngineTests {
     func trackerEmitsDragAndStripsReturnFromDictation() async throws {
         let injector = RecordingHIDInjector()
         let checker = MutablePermissionChecker(trusted: true)
-        let engine = InputEngine(
+        let engine = makeUnlockedEngine(
             injector: injector,
             permissionChecker: checker,
             displayBounds: DisplayBounds(originX: 0, originY: 0, width: 1000, height: 500)
@@ -180,7 +180,7 @@ struct InputEngineTests {
     func inputEngineRunsZeroBackgroundTCCPollsWhenIdle() async throws {
         let injector = RecordingHIDInjector()
         let checker = MutablePermissionChecker(trusted: false)
-        let engine = InputEngine(injector: injector, permissionChecker: checker)
+        let engine = makeUnlockedEngine(injector: injector, permissionChecker: checker)
 
         try await Task.sleep(for: .milliseconds(30))
         #expect(checker.checkCount() == 0)
@@ -202,7 +202,7 @@ struct InputEngineTests {
     func queuedKeyDownWithStalePhaseRejectedAfterDisableAndRelease() async throws {
         let injector = RecordingHIDInjector()
         let checker = MutablePermissionChecker(trusted: true)
-        let engine = InputEngine(injector: injector, permissionChecker: checker)
+        let engine = makeUnlockedEngine(injector: injector, permissionChecker: checker)
         let staleActivePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
         let firstSession = UUID()
 
@@ -308,7 +308,7 @@ struct InputEngineTests {
         let injector = RecordingHIDInjector()
         let checker = MutablePermissionChecker(trusted: true)
         let bounds = DisplayBounds(originX: 0, originY: 0, width: 1000, height: 1000)
-        let engine = InputEngine(injector: injector, permissionChecker: checker, displayBounds: bounds)
+        let engine = makeUnlockedEngine(injector: injector, permissionChecker: checker, displayBounds: bounds)
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
 
         try await engine.handleInput(
@@ -338,6 +338,19 @@ struct InputEngineTests {
         ])
         #expect(await engine.hasHeldInputs == false)
     }
+}
+
+private func makeUnlockedEngine(
+    injector: any HIDEventInjector,
+    permissionChecker: any AccessibilityPermissionChecking,
+    displayBounds: DisplayBounds = .defaultBounds
+) -> InputEngine {
+    InputEngine(
+        injector: injector,
+        permissionChecker: permissionChecker,
+        sessionSecurityChecker: UnlockedInputSecurityChecker(),
+        displayBounds: displayBounds
+    )
 }
 
 private final class RecordingHIDInjector: HIDEventInjector, @unchecked Sendable {

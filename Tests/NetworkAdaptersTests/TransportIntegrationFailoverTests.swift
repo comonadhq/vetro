@@ -25,6 +25,16 @@ private struct AlwaysTrustedPermissionChecker: AccessibilityPermissionChecking {
     }
 }
 
+private struct FailoverUnlockedSecurityChecker: InputSessionSecurityChecking {
+    func isScreenLocked() -> Bool {
+        false
+    }
+
+    func isSecureEventInputEnabled() -> Bool {
+        false
+    }
+}
+
 @Suite(
     "TransportIntegration Ordered Failover, Probe Safety, and Dual-WSS Control Drop",
     .loopbackNetwork,
@@ -175,7 +185,11 @@ private extension TransportIntegrationFailoverTests {
             : .disabled
         let arbiter = try await makeAuthenticatedArbiter(hostKey: hostKey, clientKey: clientKey, policy: policy)
         let injector = FailoverRecordingInjector()
-        let inputEngine = InputEngine(injector: injector, permissionChecker: AlwaysTrustedPermissionChecker())
+        let inputEngine = InputEngine(
+            injector: injector,
+            permissionChecker: AlwaysTrustedPermissionChecker(),
+            sessionSecurityChecker: FailoverUnlockedSecurityChecker()
+        )
         await wireInputEngineHandlers(arbiter: arbiter, inputEngine: inputEngine)
 
         let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))

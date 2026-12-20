@@ -67,6 +67,7 @@
     "Tests/CapturePipelineTests/CaptureCongestionFencingTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceCoordinatorTests.swift",
     "Tests/InputEngineTests/InputEngineTests.swift",
+    "Tests/InputEngineTests/InputEngineLockSecurityTests.swift",
     "Tests/InputEngineTests/SystemShortcutTests.swift",
     "Tests/InputEngineTests/SurfaceInputSafetyTests.swift",
     "Tests/VirtualDisplayRuntimeTests/VetroDisplayManagerTests.swift",
@@ -277,6 +278,15 @@
       "criterion": "HOST-TCC-1",
       "controls": [
         "host-tcc-forced-viewonly"
+      ]
+    },
+    {
+      "criterion": "HOST-LOCK-INP-1",
+      "controls": [
+        "input-engine-lock-secure-input",
+        "input-engine-gate-laws",
+        "host-lock-input-guard",
+        "host-secure-input-guard"
       ]
     },
     {

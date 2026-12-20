@@ -17,17 +17,20 @@ final class MutableTestClockBox: @unchecked Sendable {
 final class UnlockTestPowerPort: HostPowerControlPort {
     private struct State {
         var locked: Bool
+        var secureEventInput = false
         var wakeCalls = 0
     }
 
     private let state: Mutex<State>
     init(initialLocked: Bool) { state = Mutex(State(locked: initialLocked)) }
     func setScreenLocked(_ locked: Bool) { state.withLock { $0.locked = locked } }
+    func setSecureEventInputEnabled(_ enabled: Bool) { state.withLock { $0.secureEventInput = enabled } }
     func wakeCallCount() -> Int { state.withLock(\.wakeCalls) }
     func lockScreen() -> Bool { state.withLock { $0.locked = true
         return true
     } }
     func isScreenLocked() -> Bool { state.withLock(\.locked) }
+    func isSecureEventInputEnabled() -> Bool { state.withLock(\.secureEventInput) }
     func wakeDisplayForUnlock() -> Bool { state.withLock { $0.wakeCalls += 1
         return true
     } }
@@ -465,8 +468,7 @@ final class BiometricUnlockTestHarness {
         wirePayloads.append(encoded)
         try await client.sendFrame(WireFrame(channel: .control, payload: encoded))
         for _ in 0 ..< 12 {
-            let message = try await nextControlMessage()
-            if case let .unlockResult(result) = message { return result }
+            if case let .unlockResult(result) = try await nextControlMessage() { return result }
         }
         Issue.record("Timed out waiting for unlockResult")
         return UnlockResultPayload(requestID: UUID(), status: .failedUnlockDidNotClear)
@@ -474,23 +476,25 @@ final class BiometricUnlockTestHarness {
 
     func awaitNextSurfaceOutcome() async throws -> SurfaceOutcome {
         for _ in 0 ..< 16 {
-            let message = try await nextControlMessage()
-            if case let .surfaceChanged(outcome) = message { return outcome }
+            if case let .surfaceChanged(outcome) = try await nextControlMessage() { return outcome }
         }
         Issue.record("Timed out waiting for surfaceChanged")
         return SurfaceOutcome.unavailable(.captureFailed)
     }
 
-    private func nextControlMessage() async throws -> ControlMessage {
-        if !pendingMessages.isEmpty {
-            return pendingMessages.removeFirst()
+    func awaitPong(timestampMs: UInt64) async throws {
+        for _ in 0 ..< 16 {
+            if case let .pong(received) = try await nextControlMessage(), received == timestampMs { return }
         }
+        Issue.record("Timed out waiting for pong \(timestampMs)")
+    }
+
+    private func nextControlMessage() async throws -> ControlMessage {
+        if !pendingMessages.isEmpty { return pendingMessages.removeFirst() }
         while true {
             let frame = try await client.receiveFrame()
             wirePayloads.append(frame.payload)
-            if frame.channel == .control {
-                return try ControlMessage.decode(frame.payload)
-            }
+            if frame.channel == .control { return try ControlMessage.decode(frame.payload) }
         }
     }
 }

@@ -186,12 +186,7 @@ extension HostSessionController {
         }
         switch action {
         case let .acceptInput(surfaceInput):
-            guard hasReadySurface, !isViewOnly, !isForcedViewOnly,
-                  let phase = await host.sessionPhase(for: sessionID),
-                  isHosting, activeSessionID == sessionID, hasReadySurface, !isViewOnly, !isForcedViewOnly else {
-                return
-            }
-            await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
+            await handleAcceptedSurfaceInput(surfaceInput, sessionID: sessionID, on: host)
         case let .acceptControl(message):
             await handleControlMessage(message, sessionID: sessionID, on: host)
         case let .acceptMedia(mediaAction):
@@ -208,7 +203,7 @@ extension HostSessionController {
         }
     }
 
-    private func dispatchSurfaceInput(
+    func dispatchSurfaceInput(
         _ surfaceInput: SurfaceInput,
         sessionID: UUID,
         phase: SessionPhase,
@@ -226,7 +221,9 @@ extension HostSessionController {
             InputEngineError.staleSurfaceToken,
             InputEngineError.pointerOutsideSurface,
             InputEngineError.surfaceOccluded,
-            InputEngineError.focusedApplicationNotFrontmost {
+            InputEngineError.focusedApplicationNotFrontmost,
+            InputEngineError.screenLocked,
+            InputEngineError.secureEventInputActive {
             return
         } catch {
             lastError = HostErrorNotice(area: .session, message: "\(error)")

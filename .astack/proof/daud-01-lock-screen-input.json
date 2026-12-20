@@ -1,0 +1,278 @@
+{
+  "version": 1,
+  "change": "daud-01-lock-screen-input",
+  "base": "6a4acda07b473715874fc3561086400f8362c213",
+  "scope": [
+    {
+      "path": "Sources/InputEngine/**",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "apps/HostMac/Power/HostPowerControl.swift",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Power.swift",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+ShortPower.swift",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "Tests/InputEngineTests/**",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "Tests/CapturePipelineTests/**",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostBiometricUnlockTestSupport.swift",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostBiometricUnlockTests+Security.swift",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "docs/reference/b01-s2-host-contract.md",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "formal/HostInputSafety.tla",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": "formal/HostInputSafety.cfg",
+      "obligation": "HOST-LOCK-INP-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "HOST-LOCK-INP-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/InputEngine/InputEngine.swift",
+      "symbol": "InputEngine"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Regular Session input injects 0 HID events when the macOS screen is locked or Secure Event Input is active.",
+        "modelRef": "NoInjectionWhenBlocked"
+      },
+      {
+        "name": "Locking the macOS screen clears all tracked held keys and mouse buttons immediately.",
+        "modelRef": "NoStuckInputsWhenLocked"
+      },
+      {
+        "name": "Inactive or view-only Sessions leave 0 tracked held keys or mouse buttons.",
+        "modelRef": "NoStuckInputsWhenInactiveOrViewOnly"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0013-opt-in-biometric-lock-screen-unlock.md",
+        "decision": "D4"
+      },
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "HOST-LOCK-INP-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "result",
+      "error": "InputEngineError"
+    },
+    "objects": [
+      {
+        "name": "SurfaceInput",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "SurfaceInput"
+        }
+      },
+      {
+        "name": "InjectedHIDAction",
+        "link": {
+          "path": "Sources/InputEngine/EventInjector.swift",
+          "symbol": "InjectedHIDAction"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "handleSurfaceInput",
+        "from": "SurfaceInput",
+        "to": "InjectedHIDAction",
+        "link": {
+          "path": "Sources/InputEngine/InputEngine+SurfaceSafety.swift",
+          "symbol": "handleSurfaceInput"
+        },
+        "effects": [
+          "env"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "handleSurfaceInput enforces Accessibility, screen lock, Secure Event Input, and surface token checks before injecting any HID action, returning typed InputEngineError (.screenLocked or .secureEventInputActive) and releasing held inputs first when blocked.",
+    "laws": [
+      {
+        "law": "monad-left",
+        "status": "witnessed",
+        "witness": "control:input-engine-gate-laws"
+      },
+      {
+        "law": "monad-right",
+        "status": "witnessed",
+        "witness": "control:input-engine-gate-laws"
+      },
+      {
+        "law": "monad-assoc",
+        "status": "witnessed",
+        "witness": "control:input-engine-gate-laws"
+      }
+    ],
+    "typedWitness": "Tests/InputEngineTests/InputEngineLockSecurityTests.swift"
+  },
+  "abstraction": {
+    "hides": "CoreGraphics session lock inspection (fail-closed when CGSessionCopyCurrentDictionary returns nil) and HIToolbox IsSecureEventInputEnabled queries behind InputSessionSecurityChecking and HostPowerControlPort so both HostSessionController and InputEngine fail closed on regular input.",
+    "callersKnow": [
+      "Regular Session input frames drop with 0 injected HID events whenever CGSSessionScreenIsLocked is true or IsSecureEventInputEnabled returns true.",
+      "Held keys and pointer buttons release immediately on screen lock observation, Lock Mac, short Lock, or the first blocked input frame under Secure Event Input.",
+      "Opt-in ADR 0013 biometric Lock Screen unlock continues to type only through HostUnlockPasswordTyper on unlockPasswordInjector after coordinator approval."
+    ],
+    "deletionTest": "Removing InputSessionSecurityChecking from InputEngine or the lock and Secure Event Input guards from HostSessionController lets a paired Client type into the macOS Lock Screen or password prompts over the regular Session input channel even when Remote Unlock is off (#204).",
+    "alternatives": [
+      {
+        "name": "Gate regular input only in HostSessionController+Session.swift",
+        "rejectedBecause": "Leaving InputEngine unguarded allows direct callers or races across await boundaries to inject regular HID events into a locked screen or Secure Event Input."
+      },
+      {
+        "name": "Force the Session into view-only mode whenever the screen locks",
+        "rejectedBecause": "Locking and unlocking a Mac is a normal transient state; mutating view-only state would break Remote Unlock and require manual re-enabling after unlock."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "validateInputGate"
+        },
+        "modelAction": "ProcessKeyPress"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift",
+          "symbol": "handleObservedScreenLockChange"
+        },
+        "modelAction": "LockScreen"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift",
+          "symbol": "regularInputBlockReason"
+        },
+        "modelAction": "ProcessKeyPress"
+      }
+    ],
+    "omitted": [
+      "The finite TLA+ model abstracts all regular input event kinds into key presses and mouse buttons; keyboard, pointer, scroll, dictation, system action, and content zoom coverage is verified directly by InputEngineTests and HostBiometricUnlockSecurityTests.",
+      "Opt-in ADR 0013 biometric Lock Screen unlock typing stays modeled separately in formal/BiometricUnlockSafety.tla and is verified alongside blocked regular input in HostBiometricUnlockSecurityTests."
+    ]
+  },
+  "model": {
+    "module": "formal/HostInputSafety.tla",
+    "config": "formal/HostInputSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Single Host Session with 2 keys (k1, k2), 2 pointer buttons (left, right), Accessibility trust, view-only, forced view-only, screen lock, Secure Event Input, pending release tracking, and one queued regular client input."
+    ],
+    "fairness": [
+      "WF_vars(\\E k \\in Keys : ProcessKeyPress(k))"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoInjectionWhenBlocked",
+      "NoStuckInputsWhenInactiveOrViewOnly",
+      "NoStuckInputsWhenLocked",
+      "PendingReleasePreservesOSHeldInputs",
+      "BadgeMatchesActiveSession",
+      "ForcedViewOnlyDisablesInput"
+    ],
+    "properties": [
+      "PendingInputDetectsAccessibilityLoss"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/HostInputSafety.tla",
+      "action": "ProcessKeyPress",
+      "original": "    /\\ IF sessionActive /\\ inputEnabled /\\ ~forcedViewOnly /\\ accessibilityTrusted /\\ ~screenLocked /\\ ~secureEventInput",
+      "replacement": "    /\\ IF sessionActive /\\ inputEnabled /\\ ~forcedViewOnly /\\ accessibilityTrusted /\\ TRUE /\\ ~secureEventInput",
+      "defect": "Allow regular client key injection while the macOS screen is locked.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoInjectionWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/HostInputSafety.tla",
+      "action": "ProcessKeyPress",
+      "original": "    /\\ IF sessionActive /\\ inputEnabled /\\ ~forcedViewOnly /\\ accessibilityTrusted /\\ ~screenLocked /\\ ~secureEventInput",
+      "replacement": "    /\\ IF sessionActive /\\ inputEnabled /\\ ~forcedViewOnly /\\ accessibilityTrusted /\\ ~screenLocked /\\ TRUE",
+      "defect": "Allow regular client key injection while macOS Secure Event Input is active.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoInjectionWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/HostInputSafety.tla",
+      "action": "LockScreen",
+      "original": "    /\\ heldKeys' = {}\n    /\\ heldButtons' = {}",
+      "replacement": "    /\\ heldKeys' = heldKeys\n    /\\ heldButtons' = heldButtons",
+      "defect": "Leave held keys and buttons stuck when the macOS screen locks.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoStuckInputsWhenLocked"
+      }
+    }
+  ],
+  "limits": [
+    "HostInputSafety.tla models regular input blocking and stuck-input release over finite keys and buttons; actual macOS CoreGraphics CGSessionCopyCurrentDictionary and HIToolbox IsSecureEventInputEnabled integration is verified by SystemInputSessionSecurityChecker, SystemHostPowerControlPort, and HostMac tests.",
+    "Opt-in ADR 0013 biometric Lock Screen unlock bypasses InputEngine.handleSurfaceInput by design and is verified separately in formal/BiometricUnlockSafety.tla and HostBiometricUnlockTests."
+  ]
+}

@@ -1,6 +1,8 @@
+import Carbon.HIToolbox
 import CoreGraphics
 import Darwin
 import Foundation
+import InputEngine
 import IOKit
 import IOKit.pwr_mgt
 import Synchronization
@@ -38,14 +40,36 @@ final class HostSleepGate: Sendable {
 protocol HostPowerControlPort: Sendable {
     func lockScreen() -> Bool
     func isScreenLocked() -> Bool
+    func isScreenLockedForInput() -> Bool
+    func isSecureEventInputEnabled() -> Bool
     func wakeDisplayForUnlock() -> Bool
     func canSleepSystem() -> Bool
     func sleepSystem() -> Bool
 }
 
 extension HostPowerControlPort {
+    func isScreenLockedForInput() -> Bool {
+        isScreenLocked()
+    }
+
+    func isSecureEventInputEnabled() -> Bool {
+        false
+    }
+
     func wakeDisplayForUnlock() -> Bool {
         true
+    }
+}
+
+struct HostPowerInputSecurityChecker: InputSessionSecurityChecking {
+    let powerControlPort: any HostPowerControlPort
+
+    func isScreenLocked() -> Bool {
+        powerControlPort.isScreenLockedForInput()
+    }
+
+    func isSecureEventInputEnabled() -> Bool {
+        powerControlPort.isSecureEventInputEnabled()
     }
 }
 
@@ -96,6 +120,17 @@ struct SystemHostPowerControlPort: HostPowerControlPort {
             return false
         }
         return locked
+    }
+
+    func isScreenLockedForInput() -> Bool {
+        guard let dictionary = CGSessionCopyCurrentDictionary() as? [String: Any] else {
+            return true
+        }
+        return (dictionary["CGSSessionScreenIsLocked"] as? Bool) ?? false
+    }
+
+    func isSecureEventInputEnabled() -> Bool {
+        IsSecureEventInputEnabled()
     }
 
     func wakeDisplayForUnlock() -> Bool {

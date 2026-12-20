@@ -4,6 +4,8 @@ import Foundation
 public enum InputEngineError: Error, Equatable, Sendable {
     case sessionInactive
     case accessibilityPermissionMissing
+    case screenLocked
+    case secureEventInputActive
     case protocolViolation(ProtocolError)
     case eventCreationFailed(String)
     case surfaceUnavailable
@@ -23,4 +25,6 @@ public enum InputReleaseReason: Equatable, Sendable {
     case stopHosting
     case surfaceChanged
     case biometricUnlock
+    case screenLocked
+    case secureEventInputActive
 }

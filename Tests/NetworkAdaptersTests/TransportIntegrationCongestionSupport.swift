@@ -111,6 +111,16 @@ struct CongestionTrustedPermissionChecker: AccessibilityPermissionChecking {
     }
 }
 
+struct CongestionUnlockedSecurityChecker: InputSessionSecurityChecking {
+    func isScreenLocked() -> Bool {
+        false
+    }
+
+    func isSecureEventInputEnabled() -> Bool {
+        false
+    }
+}
+
 actor CongestionStubCaptureSource: DisplayCaptureSource {
     private let display = DisplayDescriptor(id: 1, name: "Main", width: 640, height: 360, scaleFactor: 1)
     private var handlers: [UUID: @Sendable (CapturedPixelBuffer, UInt64) -> Void] = [:]
