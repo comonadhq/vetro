@@ -181,6 +181,11 @@
             guard captureEpoch == launch.startedEpoch else {
                 await captureSource.stopCapture(streamID: launch.streamID)
                 await launch.encoder.invalidate()
+                if let last = lastInactiveReason,
+                   last.ownerID == launch.ownerID,
+                   last.reason == .userStopped {
+                    throw .userStopped
+                }
                 throw .encoderInvalidated
             }
         }

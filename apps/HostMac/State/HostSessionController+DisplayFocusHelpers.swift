@@ -111,6 +111,11 @@ extension HostSessionController {
             surfaceState.activeWindowStreamID = nil
         }
         guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: activation.sessionID) else { return }
+        if error == .userStopped || surfaceState.isCaptureSuppressedByUserStop {
+            isCaptureActive = false
+            surfaceState.isCaptureSuppressedByUserStop = true
+            return
+        }
         if activation.rejection == .viewOnlyBlocked || activation.requestID == nil {
             let fallback = DisplayFallbackRequest(
                 requestID: activation.requestID,
@@ -353,6 +358,11 @@ extension HostSessionController {
         options: DisplayActivationOptions,
         sessionID: UUID
     ) async -> Result<CaptureSurfaceReceipt, CaptureError> {
+        if error == .userStopped {
+            isCaptureActive = false
+            surfaceState.isCaptureSuppressedByUserStop = true
+            return .failure(.userStopped)
+        }
         if error == .screenRecordingPermissionDenied {
             if activeSessionID == sessionID {
                 screenRecordingPermission = .notAllowed

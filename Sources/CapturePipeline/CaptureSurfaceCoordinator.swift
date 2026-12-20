@@ -211,6 +211,11 @@
                 inputEngine: inputEngine
             )
             guard captureEpoch == startedEpoch else {
+                if let last = lastInactiveReason,
+                   last.ownerID == request.ownerID,
+                   last.reason == .userStopped {
+                    throw .userStopped
+                }
                 throw .encoderInvalidated
             }
             let info = try makeWindowSurfaceInfo(request.entry, dimensions: dimensions)
@@ -233,6 +238,11 @@
             }
             await previous.encoder?.invalidate()
             guard captureEpoch == startedEpoch else {
+                if let last = lastInactiveReason,
+                   last.ownerID == request.ownerID,
+                   last.reason == .userStopped {
+                    throw .userStopped
+                }
                 throw .encoderInvalidated
             }
             let controller = AdaptiveRateController(profile: request.profile)

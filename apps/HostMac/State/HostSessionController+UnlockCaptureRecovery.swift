@@ -195,7 +195,9 @@ extension HostSessionController {
         ) {
             return
         }
-        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID),
+              !surfaceState.isCaptureSuppressedByUserStop
+        else {
             return
         }
         let fallback = DisplayFallbackRequest(

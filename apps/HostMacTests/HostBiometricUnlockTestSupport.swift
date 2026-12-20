@@ -88,6 +88,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     private var windowStarts = 0
     private var activeDisplayInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var activeWindowInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
+    private var shouldUserStopNextWindowStart = false
     private var shouldBlockNextStop = false
     private var stopEnteredContinuation: CheckedContinuation<Void, Never>?
     private var stopEntered = false
@@ -128,6 +129,10 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
 
     func setWindows(_ next: [AdvertisedWindowEntry]) {
         windows = next
+    }
+
+    func fireUserStopDuringNextWindowStart() {
+        shouldUserStopNextWindowStart = true
     }
 
     func simulateDisplayInactive(reason: DisplayStreamInactiveReason = .systemInactive) {
@@ -231,6 +236,11 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         }
         activeWindowInactive = onInactiveWithReason
         windowStarts += 1
+        if shouldUserStopNextWindowStart {
+            shouldUserStopNextWindowStart = false
+            onInactiveWithReason(.userStopped)
+            try? await Task.sleep(for: .milliseconds(15))
+        }
     }
 
     func stopCapture(streamID _: UUID?) async {
