@@ -75,7 +75,7 @@ Findings on Surface B: `#208` (High), `#209` (Medium), `#210` (Medium), `#211` (
 Verified controls:
 
 - **Strict MAC and magic packet validation:** `Sources/CoreProtocol/WakeOnLAN.swift:1-142` accepts only 6-byte non-zero unicast MACs. It caps `HostWakeInfo` at 1 to 4 entries and builds 102-byte magic packets.
-- **Pairing v2 and Session gating:** `Sources/CryptoNoise/PairingPayload.swift:56-68, 128-194` enforces the 4,096-byte URI cap and strict unicast MAC parsing. `Sources/CoreProtocol/SessionStateMachine.swift:200-250` allows tag `45` only from Host to Client after `.welcome` when bit 11 negotiates.
+- **Pairing v2 and Session gating:** `Sources/CryptoNoise/PairingPayload.swift:56-68, 128-194` enforces the 4,096-character URI cap and strict unicast MAC parsing. `Sources/CoreProtocol/SessionStateMachine.swift:200-250` allows tag `45` only from Host to Client after `.welcome` when bit 11 negotiates.
 - **Keychain-only storage and multicast entitlement gate:** `apps/ClientApple/Security/ClientKeychainStore.swift:42-99` enforces `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` on paired Host records with 0 MAC bytes in App Group snapshots. `apps/ClientApple/Security/WakeOnLANEntitlementChecker.swift:26-57` requires `VetroMulticastEntitlementConfigured` and a boolean `true` `com.apple.developer.networking.multicast` entitlement when `embedded.mobileprovision` exists.
 - **Authenticated readiness probe and intent authentication:** `Sources/NetworkAdapters/WakeOnLANClient.swift:100-110` confirms wake via authenticated Noise `ClientQuicTransport.probe`, and `apps/ClientApple/Intents/VetroPowerIntents.swift:340-360` sets `.requiresAuthentication` on `WakeHostIntent`.
 
