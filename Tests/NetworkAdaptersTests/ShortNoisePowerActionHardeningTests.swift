@@ -80,7 +80,7 @@ struct ShortNoisePowerActionHardeningTests {
         )
         quicReplyHold.release()
         #expect(outcome == .replyUncertain)
-        #expect(recorder.quicErrorDetail?.contains("requestTimedOut") == true)
+        #expect(recorder.errorDetail?.contains("requestTimedOut") == true)
         #expect(recorder.attempted == ["quic:127.0.0.1"])
         #expect(hostHandlerCalls.withLock { $0 } == 1)
         try await assertDualWSSLostReplyIsUncertain(
@@ -165,7 +165,7 @@ struct ShortNoisePowerActionHardeningTests {
                     )
                 } catch {
                     if case let .powerActionReplyUncertain(detail) = error {
-                        recorder.recordQUICErrorDetail(detail)
+                        recorder.recordErrorDetail(detail)
                     }
                     throw error
                 }
@@ -208,23 +208,47 @@ struct ShortNoisePowerActionHardeningTests {
         let wssPort = try await wssServer.listen(port: 0)
         defer { Task { await wssServer.stop() } }
         let wssEndpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
-        let wssClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
-        do {
-            _ = try await wssClient.sendPowerAction(
-                .sleep,
-                endpoint: wssEndpoint,
-                hostPublicKey: hostPublicKey,
-                timeoutSeconds: 0.12
-            )
-            Issue.record("Expected powerActionReplyUncertain on lost Dual-WSS reply")
-        } catch {
-            guard case let .powerActionReplyUncertain(detail) = error else {
-                Issue.record("Expected powerActionReplyUncertain, got \(error)")
-                return
+        let recorder = FallbackAttemptRecorder()
+        let client = ShortPowerActionClient(
+            hostAddressResolver: { _ in ["127.0.0.1"] },
+            sendQUIC: { _, host, _ throws(NetworkAdapterError) in
+                recorder.recordAttempt("quic:\(host)")
+                throw .connectionClosed
+            },
+            sendDualWSS: { request, route, _ throws(NetworkAdapterError) in
+                recorder.recordAttempt("wss:\(route.canonicalString)")
+                let transport = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+                do throws(NetworkAdapterError) {
+                    return try await transport.sendPowerAction(
+                        request.action,
+                        requestID: request.requestID,
+                        endpoint: wssEndpoint,
+                        hostPublicKey: request.hostPublicKey,
+                        timeoutSeconds: request.timeoutSeconds,
+                        canSendPowerFrame: request.canSendPowerFrame
+                    )
+                } catch {
+                    if case let .powerActionReplyUncertain(detail) = error {
+                        recorder.recordErrorDetail(detail)
+                    }
+                    throw error
+                }
             }
-            #expect(detail.contains("requestTimedOut"))
-        }
+        )
+        let outcome = await client.sendPowerAction(
+            .sleep,
+            routes: [
+                .cloudflareNamedTunnel(hostname: "mac.example.com"),
+                .localNetwork(host: "mac.local", port: 8443)
+            ],
+            hostPublicKey: hostPublicKey,
+            hostAllowance: .personal,
+            timeoutSeconds: 0.12
+        )
         wssReplyHold.release()
+        #expect(outcome == .replyUncertain)
+        #expect(recorder.errorDetail?.contains("requestTimedOut") == true)
+        #expect(recorder.attempted == ["wss:cf://mac.example.com"])
         #expect(wssHandlerCalls.withLock { $0 } == 1)
     }
 
@@ -301,15 +325,15 @@ struct ShortNoisePowerActionHardeningTests {
 private final class FallbackAttemptRecorder: Sendable {
     private struct State {
         var attempted: [String] = []
-        var quicErrorDetail: String?
+        var errorDetail: String?
     }
 
     private let state = Mutex(State())
 
     var attempted: [String] { state.withLock { $0.attempted } }
-    var quicErrorDetail: String? { state.withLock { $0.quicErrorDetail } }
+    var errorDetail: String? { state.withLock { $0.errorDetail } }
     func recordAttempt(_ value: String) { state.withLock { $0.attempted.append(value) } }
-    func recordQUICErrorDetail(_ value: String) { state.withLock { $0.quicErrorDetail = value } }
+    func recordErrorDetail(_ value: String) { state.withLock { $0.errorDetail = value } }
 }
 
 private final class PowerReplyHoldLatch: Sendable {
