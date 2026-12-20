@@ -27,7 +27,15 @@ extension HostSessionController {
         on host: HostSessionArbiter? = nil
     ) async {
         surfaceState.pendingSurfaceActivationTokens.remove(token)
+        await drainDeferredUnlockRecoveryIfNeeded(sessionID: sessionID, on: host)
+    }
+
+    private func drainDeferredUnlockRecoveryIfNeeded(
+        sessionID: UUID,
+        on host: HostSessionArbiter? = nil
+    ) async {
         guard surfaceState.pendingSurfaceActivationTokens.isEmpty,
+              !surfaceState.isUnlockCaptureRestartInFlight,
               surfaceState.hasDeferredUnlockRecovery
         else {
             return
@@ -100,7 +108,8 @@ extension HostSessionController {
            !surfaceState.isCaptureSuppressedByUserStop,
            let arbiter = sessionArbiter,
            activeSessionWelcomeSent {
-            if surfaceState.pendingSurfaceActivationTokens.isEmpty {
+            if surfaceState.pendingSurfaceActivationTokens.isEmpty,
+               !surfaceState.isUnlockCaptureRestartInFlight {
                 await restartCaptureAfterUnlock(sessionID: ownerID, on: arbiter)
             } else {
                 surfaceState.hasDeferredUnlockRecovery = true
@@ -123,7 +132,7 @@ extension HostSessionController {
             surfaceState.hasDeferredUnlockRecovery = false
         } else if surfaceState.isCaptureSuppressedByUserStop {
             surfaceState.hasDeferredUnlockRecovery = false
-        } else if !surfaceState.pendingSurfaceActivationTokens.isEmpty {
+        } else if !surfaceState.pendingSurfaceActivationTokens.isEmpty || surfaceState.isUnlockCaptureRestartInFlight {
             surfaceState.hasDeferredUnlockRecovery = true
         } else {
             surfaceState.hasDeferredUnlockRecovery = false
@@ -181,7 +190,12 @@ extension HostSessionController {
             return
         }
         surfaceState.isUnlockCaptureRestartInFlight = true
-        defer { surfaceState.isUnlockCaptureRestartInFlight = false }
+        await runSingleUnlockCaptureRestart(sessionID: sessionID, on: host)
+        surfaceState.isUnlockCaptureRestartInFlight = false
+        await drainDeferredUnlockRecoveryIfNeeded(sessionID: sessionID, on: host)
+    }
+
+    private func runSingleUnlockCaptureRestart(sessionID: UUID, on host: HostSessionArbiter) async {
         acquireSessionHold(for: sessionID, includeSystem: true, includeDisplay: true)
         let previousOutcome = surfaceState.activeOutcome
         let previousWindow = surfaceState.activeWindowEntry

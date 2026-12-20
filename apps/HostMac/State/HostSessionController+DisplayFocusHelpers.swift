@@ -107,6 +107,7 @@ extension HostSessionController {
         streamID: UUID,
         on host: HostSessionArbiter
     ) async {
+        let streamAlreadyCleared = surfaceState.activeWindowStreamID != streamID
         if surfaceState.activeWindowStreamID == streamID {
             surfaceState.activeWindowStreamID = nil
         }
@@ -114,6 +115,12 @@ extension HostSessionController {
         if error == .userStopped || surfaceState.isCaptureSuppressedByUserStop {
             isCaptureActive = false
             surfaceState.isCaptureSuppressedByUserStop = true
+            return
+        }
+        if activation.requestID == nil,
+           error == .encoderInvalidated,
+           streamAlreadyCleared || power.powerControlPort.isScreenLocked() || surfaceState.hasDeferredUnlockRecovery {
+            isCaptureActive = false
             return
         }
         if activation.rejection == .viewOnlyBlocked || activation.requestID == nil {

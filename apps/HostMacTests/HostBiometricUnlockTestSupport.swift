@@ -89,51 +89,24 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     private var activeDisplayInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var activeWindowInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var shouldUserStopNextWindowStart = false
-    private var shouldBlockNextStop = false
-    private var stopEnteredContinuation: CheckedContinuation<Void, Never>?
-    private var stopEntered = false
-    private var stopReleaseContinuation: CheckedContinuation<Void, Never>?
+    private var windowStartGate = UnlockAsyncTestGate()
+    private var stopGate = UnlockAsyncTestGate()
 
     init(displays: [DisplayDescriptor], windows: [AdvertisedWindowEntry] = []) {
         self.displays = displays
         self.windows = windows
     }
 
-    func blockNextStopCapture() {
-        shouldBlockNextStop = true
-        stopEntered = false
-    }
-
-    func awaitStopCaptureEntered() async {
-        if stopEntered {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            stopEnteredContinuation = continuation
-        }
-    }
-
-    func releaseBlockedStopCapture() {
-        let release = stopReleaseContinuation
-        stopReleaseContinuation = nil
-        release?.resume()
-    }
-
-    func startCallCount() -> Int {
-        starts
-    }
-
-    func windowStartCallCount() -> Int {
-        windowStarts
-    }
-
-    func setWindows(_ next: [AdvertisedWindowEntry]) {
-        windows = next
-    }
-
-    func fireUserStopDuringNextWindowStart() {
-        shouldUserStopNextWindowStart = true
-    }
+    func blockNextStopCapture() async { await stopGate.arm() }
+    func awaitStopCaptureEntered() async { await stopGate.awaitEntered() }
+    func releaseBlockedStopCapture() async { await stopGate.release() }
+    func startCallCount() -> Int { starts }
+    func windowStartCallCount() -> Int { windowStarts }
+    func setWindows(_ next: [AdvertisedWindowEntry]) { windows = next }
+    func fireUserStopDuringNextWindowStart() { shouldUserStopNextWindowStart = true }
+    func blockNextWindowStart() async { await windowStartGate.arm() }
+    func awaitWindowStartEntered() async { await windowStartGate.awaitEntered() }
+    func releaseBlockedWindowStart() async { await windowStartGate.release() }
 
     func simulateDisplayInactive(reason: DisplayStreamInactiveReason = .systemInactive) {
         let callback = activeDisplayInactive
@@ -241,20 +214,44 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
             onInactiveWithReason(.userStopped)
             try? await Task.sleep(for: .milliseconds(15))
         }
+        await windowStartGate.pauseIfArmed()
     }
 
     func stopCapture(streamID _: UUID?) async {
-        guard shouldBlockNextStop else {
-            return
-        }
-        shouldBlockNextStop = false
-        stopEntered = true
-        let entered = stopEnteredContinuation
-        stopEnteredContinuation = nil
-        entered?.resume()
-        await withCheckedContinuation { continuation in
-            stopReleaseContinuation = continuation
-        }
+        await stopGate.pauseIfArmed()
+    }
+}
+
+private actor UnlockAsyncTestGate {
+    private var armed = false
+    private var entered = false
+    private var enteredContinuation: CheckedContinuation<Void, Never>?
+    private var releaseContinuation: CheckedContinuation<Void, Never>?
+
+    func arm() {
+        armed = true
+        entered = false
+    }
+
+    func awaitEntered() async {
+        if entered { return }
+        await withCheckedContinuation { enteredContinuation = $0 }
+    }
+
+    func pauseIfArmed() async {
+        guard armed else { return }
+        armed = false
+        entered = true
+        let wait = enteredContinuation
+        enteredContinuation = nil
+        wait?.resume()
+        await withCheckedContinuation { releaseContinuation = $0 }
+    }
+
+    func release() {
+        let wait = releaseContinuation
+        releaseContinuation = nil
+        wait?.resume()
     }
 }
 
