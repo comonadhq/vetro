@@ -21,6 +21,7 @@ struct HostDisplaySurfaceState {
     var activeWindowStreamID: UUID?
     var activeDisplayStreamID: UUID?
     var activeWindowEntry: AdvertisedWindowEntry?
+    var pendingSurfaceActivationTokens: Set<UUID> = []
     var isUnlockCaptureRestartInFlight = false
     var isCaptureSuppressedByUserStop = false
     var lastAdvertisedInputEnabled: Bool?

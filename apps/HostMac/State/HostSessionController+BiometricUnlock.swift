@@ -25,6 +25,16 @@ struct HostBiometricUnlockState: Equatable, Sendable {
 }
 
 extension HostSessionController {
+    func beginPendingSurfaceActivation() -> UUID {
+        let token = UUID()
+        surfaceState.pendingSurfaceActivationTokens.insert(token)
+        return token
+    }
+
+    func endPendingSurfaceActivation(_ token: UUID) {
+        surfaceState.pendingSurfaceActivationTokens.remove(token)
+    }
+
     func syncBiometricUnlockState() {
         biometricUnlock.isEnabled = unlockCoordinator.isOptedIn
         biometricUnlock.isConfigured = unlockCoordinator.hasStoredPassword
@@ -164,7 +174,9 @@ extension HostSessionController {
         guard let sessionID = activeSessionID, let arbiter = sessionArbiter, activeSessionWelcomeSent else {
             return
         }
-        if !isLocked, !surfaceState.isCaptureSuppressedByUserStop {
+        if !isLocked,
+           !surfaceState.isCaptureSuppressedByUserStop,
+           surfaceState.pendingSurfaceActivationTokens.isEmpty {
             if !isCaptureActive {
                 await restartCaptureAfterUnlock(sessionID: sessionID, on: arbiter)
             } else {
@@ -174,6 +186,7 @@ extension HostSessionController {
                 let sameStreams = isHosting
                     && activeSessionID == sessionID
                     && activeSessionWelcomeSent
+                    && surfaceState.pendingSurfaceActivationTokens.isEmpty
                     && surfaceState.activeDisplayStreamID == displayStreamBefore
                     && surfaceState.activeWindowStreamID == windowStreamBefore
                 switch keyframeOutcome {
@@ -205,6 +218,7 @@ extension HostSessionController {
               activeSessionWelcomeSent,
               !isCaptureActive,
               !surfaceState.isCaptureSuppressedByUserStop,
+              surfaceState.pendingSurfaceActivationTokens.isEmpty,
               !surfaceState.isUnlockCaptureRestartInFlight
         else {
             return

@@ -62,30 +62,31 @@ extension HostSessionController {
         let entry = activation.entry
         let sessionID = activation.sessionID
         let streamID = UUID()
+        let token = beginPendingSurfaceActivation()
+        defer { endPendingSurfaceActivation(token) }
         surfaceState.activeDisplayStreamID = nil
         surfaceState.activeWindowStreamID = streamID
         let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
-        let callbacks = WindowSurfaceCallbacks(
-            onWindowInactive: { [weak self] ownerID, callbackStreamID in
-                await self?.handleWindowInactiveEvent(ownerID: ownerID, streamID: callbackStreamID, on: host)
-            },
-            onWindowGeometryChanged: { [weak self] ownerID, callbackStreamID, geometry in
-                await self?.handleWindowGeometryEvent(
-                    ownerID: ownerID,
-                    streamID: callbackStreamID,
-                    geometry: geometry,
-                    entry: entry,
-                    on: host
-                )
-            }
-        )
         let request = WindowSurfaceStartRequest(
             ownerID: sessionID,
             streamID: streamID,
             entry: entry,
             codec: surfaceState.activeCodec,
             profile: activeCaptureProfile,
-            callbacks: callbacks
+            callbacks: WindowSurfaceCallbacks(
+                onWindowInactive: { [weak self] ownerID, callbackStreamID in
+                    await self?.handleWindowInactiveEvent(ownerID: ownerID, streamID: callbackStreamID, on: host)
+                },
+                onWindowGeometryChanged: { [weak self] ownerID, callbackStreamID, geometry in
+                    await self?.handleWindowGeometryEvent(
+                        ownerID: ownerID,
+                        streamID: callbackStreamID,
+                        geometry: geometry,
+                        entry: entry,
+                        on: host
+                    )
+                }
+            )
         )
         do {
             let receipt = try await captureCoordinator.startWindowSurface(request, inputEngine: inputEngine) { packet in
@@ -96,11 +97,7 @@ extension HostSessionController {
                 try? await arbiter.sendFrame(frame, forSession: sessionID)
             }
             guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: sessionID) else {
-                await cleanupSupersededSurface(
-                    sessionID: sessionID,
-                    streamID: receipt.streamID,
-                    token: receipt.token
-                )
+                await cleanupSupersededSurface(sessionID: sessionID, streamID: receipt.streamID, token: receipt.token)
                 return
             }
             surfaceState.activeWindowEntry = entry
@@ -320,6 +317,8 @@ extension HostSessionController {
             return .failure(.encoderInvalidated)
         }
         let streamID = UUID()
+        let token = beginPendingSurfaceActivation()
+        defer { endPendingSurfaceActivation(token) }
         surfaceState.activeDisplayStreamID = streamID
         let request = DisplaySurfaceStartRequest(
             ownerID: sessionID,
@@ -352,11 +351,7 @@ extension HostSessionController {
                   isSharingBadgeVisible,
                   surfaceState.activeDisplayStreamID == receipt.streamID
             else {
-                await cleanupSupersededSurface(
-                    sessionID: sessionID,
-                    streamID: receipt.streamID,
-                    token: receipt.token
-                )
+                await cleanupSupersededSurface(sessionID: sessionID, streamID: receipt.streamID, token: receipt.token)
                 return .failure(.encoderInvalidated)
             }
             return .success(receipt)

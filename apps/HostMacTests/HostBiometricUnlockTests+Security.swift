@@ -433,4 +433,39 @@ struct HostBiometricUnlockSurfaceTests {
         #expect(harness.controller.isCaptureActive == false)
         #expect(await harness.captureSource.startCallCount() == startsBeforeStop)
     }
+
+    @Test("Unlock while previous display stops preserves pending Display 2 selection")
+    func unlockWhilePreviousDisplayStopsPreservesDisplaySelection() async throws {
+        let display1 = DisplayDescriptor(id: 1, name: "Display 1", width: 640, height: 360, scaleFactor: 2)
+        let display2 = DisplayDescriptor(id: 2, name: "Display 2", width: 800, height: 450, scaleFactor: 2)
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            displays: [display1, display2]
+        )
+        defer { Task { await harness.stop() } }
+        try await waitUntilMain {
+            if case let .display(info) = harness.controller.surfaceState.activeOutcome?.surface {
+                return info.displayID == 1 && harness.controller.isCaptureActive
+            }
+            return false
+        }
+
+        await harness.captureSource.blockNextStopCapture()
+        let selectBytes = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 2).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: selectBytes))
+        await harness.captureSource.awaitStopCaptureEntered()
+
+        harness.powerPort.setScreenLocked(false)
+        await harness.controller.handleObservedScreenLockChange(false)
+        _ = try await harness.awaitLockState()
+
+        await harness.captureSource.releaseBlockedStopCapture()
+        try await waitUntilMain {
+            if case let .display(info) = harness.controller.surfaceState.activeOutcome?.surface {
+                return info.displayID == 2 && harness.controller.isCaptureActive
+            }
+            return false
+        }
+    }
 }
