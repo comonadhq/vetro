@@ -65,7 +65,7 @@ Verified controls:
 
 - **Dedicated `0x04` Noise handshake and domain separation:** `Sources/NetworkAdapters/HandshakeWireCodec.swift:168-193` and `HostSessionArbiter+PowerAction.swift:45-171` use fresh ephemeral Noise `IK` exchanges with domain-separated tags `"vetro-power-confirm-v1"` and `"vetro-power-ready-v11"`.
 - **Single-frame power allowlist:** `Sources/NetworkAdapters/HostSessionArbiter+PowerAction.swift:267-279` accepts only `.lockMac` and `.sleepMac` control frames and closes the channel after one encrypted reply.
-- **No-retry sleep safety:** `Sources/NetworkAdapters/ClientQuicTransport+PowerAction.swift:66-71`, `ClientDualWebSocketTransport+PowerAction.swift:71-75`, and `ShortPowerActionClient.swift:54-62, 194-200, 349-350` stop route search on `.powerActionReplyUncertain` after power-frame submission.
+- **No-retry sleep safety:** `Sources/NetworkAdapters/ClientQuicTransport+PowerAction.swift:66-71`, `ClientDualWebSocketTransport+PowerAction.swift:71-75`, and `ShortPowerActionClient.swift:54-63, 194-200, 349-350` stop route search on `.powerActionReplyUncertain` after power-frame submission.
 - **Tier and authentication enforcement:** `Sources/NetworkAdapters/ShortPowerActionClient.swift:212-304` blocks Free-tier extra Hosts and Cloudflare routes. `apps/ClientApple/WidgetShared/VetroControlIntents.swift:269-299` and `apps/ClientApple/Intents/VetroPowerIntents.swift:283-348` declare `.requiresAuthentication` on power intents and check Face ID lock plus Keychain availability before sending.
 
 Findings on Surface B: `#208` (High), `#209` (Medium), `#210` (Medium), `#211` (Medium), `#218` (Low), `#219` (Low), `#220` (Low), `#221` (Low).
