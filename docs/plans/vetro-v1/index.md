@@ -112,7 +112,7 @@ Blocks.
 - B19 Rename apps to Vetro and Vetro for Mac, and add Client 1.0 version, privacy manifest and notices (#81, #82). Lane. d. Brief. B19.md.
 - B08 Add Widgets, Control Center controls, and Siri Shortcuts for Session launch and no-Session Mac power actions (#19, #169). Lane. c. Depends on. B14. Brief. B08.md.
 - B18 Wake a Mac on LAN, add opt-in biometric Lock Screen unlock, and adopt virtual HID plus Data Protection Keychain when Apple grants it (#63, #103, #106). Lane. b. Depends on. B08, B14. Brief. B18.md.
-- B06 Audit the v1.0 protocol, B08, and B18, fix CI flakes and Medium findings, and ship v1.0 (#10, #16, #17, #76, #122, #130 to #137, #151, #175, #181, #196). Lane. d. Depends on. B05, B08, B10, B11, B12, B13, B14, B15, B16, B18, B19. Brief. B06.md.
+- B06 Audit v1.0, fix security findings, and ship v1.0 (#10, #16, #17, #76, #122, #130 to #137, #196, #204 to #208). Lane. d. Depends on. B05, B08, B10, B11, B12, B13, B14, B15, B16, B18, B19. Brief. B06.md.
 
 ### M4 Comonad Relay, WebCodecs Browser Client, and Post-v1.0 Features
 
@@ -122,7 +122,7 @@ Depends on. M3.
 Blocks.
 - B07 Build the open-source Go Comonad E2EE relay and sell the $9.99 Tunnels plan of ADR 0010 D3 (#18). Lane. e. Depends on. B06, B11, B18. Brief. B07.md.
 - B17 Add a Safari 26 WebCodecs browser Client over the own Cloudflare Tunnel of the user (#20). Lane. e. Depends on. B10. Brief. stub.
-Fog. Android Chrome WebCodecs HEVC fallback matrix, multi-region geo-routed relay scaling, Low audit follow-ups (`#139` to `#147`, `#149`), and post-v1.0 issues (`#159` to `#168`, `#170` to `#173`, `#199`, `#200`).
+Fog. Android Chrome WebCodecs HEVC fallback matrix and multi-region geo-routed relay scaling. Also Low audit follow-ups (`#139` to `#147`, `#149`, `#217` to `#225`) and post-v1.0 issues (`#159` to `#168`, `#170` to `#173`, `#199`, `#200`).
 
 ## Not yet specified
 
