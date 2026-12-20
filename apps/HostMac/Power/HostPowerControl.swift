@@ -38,8 +38,15 @@ final class HostSleepGate: Sendable {
 protocol HostPowerControlPort: Sendable {
     func lockScreen() -> Bool
     func isScreenLocked() -> Bool
+    func wakeDisplayForUnlock() -> Bool
     func canSleepSystem() -> Bool
     func sleepSystem() -> Bool
+}
+
+extension HostPowerControlPort {
+    func wakeDisplayForUnlock() -> Bool {
+        true
+    }
 }
 
 struct NoOpHostPowerControlPort: HostPowerControlPort {
@@ -48,6 +55,10 @@ struct NoOpHostPowerControlPort: HostPowerControlPort {
     }
 
     func isScreenLocked() -> Bool {
+        false
+    }
+
+    func wakeDisplayForUnlock() -> Bool {
         false
     }
 
@@ -85,6 +96,20 @@ struct SystemHostPowerControlPort: HostPowerControlPort {
             return false
         }
         return locked
+    }
+
+    func wakeDisplayForUnlock() -> Bool {
+        var assertionID: IOPMAssertionID = 0
+        let status = IOPMAssertionDeclareUserActivity(
+            "Vetro Remote Unlock" as CFString,
+            kIOPMUserActiveLocal,
+            &assertionID
+        )
+        guard status == kIOReturnSuccess else {
+            return false
+        }
+        _ = IOPMAssertionRelease(assertionID)
+        return true
     }
 
     func canSleepSystem() -> Bool {

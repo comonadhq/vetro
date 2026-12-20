@@ -302,7 +302,8 @@ extension ClientRouteDialer {
                  .listCareApps, .careAppList, .requestCarePreview, .carePreview,
                  .confirmCarePreview, .cancelCarePreview, .careActionResult,
                  .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-                 .hostWakeInfo:
+                 .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
+                 .submitUnlockApproval, .unlockResult:
                 break
             }
         }

@@ -1,0 +1,296 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import InputEngine
+
+struct HostUnlockServices {
+    let passwordStore: (any HostUnlockPasswordStoring)?
+    let settings: HostRemoteUnlockSettings?
+    let screenLockObserver: (any HostScreenLockObserving)?
+    let nonceGenerator: (@Sendable () -> Data)?
+    let wakeSettleDelay: Duration
+    let unlockPollInterval: Duration
+    let unlockPollAttempts: Int
+    let unlockClock: any Clock<Duration>
+
+    init(
+        passwordStore: (any HostUnlockPasswordStoring)? = nil,
+        settings: HostRemoteUnlockSettings? = nil,
+        screenLockObserver: (any HostScreenLockObserving)? = nil,
+        nonceGenerator: (@Sendable () -> Data)? = nil,
+        wakeSettleDelay: Duration = .milliseconds(150),
+        unlockPollInterval: Duration = .milliseconds(150),
+        unlockPollAttempts: Int = 20,
+        unlockClock: any Clock<Duration> = ContinuousClock()
+    ) {
+        self.passwordStore = passwordStore
+        self.settings = settings
+        self.screenLockObserver = screenLockObserver
+        self.nonceGenerator = nonceGenerator
+        self.wakeSettleDelay = wakeSettleDelay
+        self.unlockPollInterval = unlockPollInterval
+        self.unlockPollAttempts = unlockPollAttempts
+        self.unlockClock = unlockClock
+    }
+}
+
+struct UnlockPeerContext: Sendable {
+    let sessionID: UUID
+    let peerPublicKey: NoisePublicKey
+    let deviceName: String
+
+    var peerKeyFingerprint: String {
+        CareAuditFormatter.peerKeyFingerprint(for: peerPublicKey)
+    }
+}
+
+struct UnlockRuntimeGates: Sendable {
+    let isViewOnly: Bool
+    let isAccessibilityTrusted: Bool
+    let isScreenLocked: Bool
+    let isPeerPaired: Bool
+}
+
+enum UnlockChallengeIssueOutcome: Equatable, Sendable {
+    case issued(UnlockChallengePayload)
+    case refused(UnlockActionStatus)
+}
+
+@MainActor
+struct UnlockExecutionHooks {
+    let isViewOnly: () -> Bool
+    let isAccessibilityTrusted: () -> Bool
+    let isScreenLocked: () -> Bool
+    let isPeerPaired: () async -> Bool
+    let wakeDisplay: () -> Bool
+    let releaseAllInputs: () async -> Void
+    let typePassword: (String, () -> Bool) -> Bool
+    let onUnlockedCaptureRestart: () async -> Void
+}
+
+struct UnlockAuditSubject {
+    let deviceName: String
+    let peerKeyFingerprint: String
+    let sessionID: UUID?
+    let requestID: UUID
+}
+
+enum LoadedUnlockPassword {
+    case loaded(String)
+    case failed(UnlockActionStatus)
+}
+
+struct ActiveUnlockChallenge: Equatable {
+    let sessionID: UUID
+    let peerPublicKeyHex: String
+    let requestID: UUID
+    let challengeID: UUID
+    let nonce: Data
+    let expiresAtUnixSeconds: UInt64
+}
+
+@MainActor
+final class HostBiometricUnlockCoordinator {
+    static let maxAttemptsPerWindow = 3
+    static let rateLimitWindowSeconds: Int64 = 60
+
+    let passwordStore: any HostUnlockPasswordStoring
+    let settings: HostRemoteUnlockSettings
+    let screenLockObserver: any HostScreenLockObserving
+    let wakeSettleDelay: Duration
+    let unlockPollInterval: Duration
+    let unlockPollAttempts: Int
+    let unlockClock: any Clock<Duration>
+
+    let clock: @Sendable () -> Int64
+    let nonceGenerator: @Sendable () -> Data
+    var activeChallenge: ActiveUnlockChallenge?
+    var attemptTimestamps: [Int64] = []
+    var policyEpoch: UInt64 = 0
+    var isEvaluationInFlight = false
+
+    var isOptedIn: Bool
+    var hasStoredPassword: Bool
+
+    init(
+        services: HostUnlockServices,
+        enableBonjour: Bool,
+        clock: @escaping @Sendable () -> Int64
+    ) {
+        let resolvedStore = services.passwordStore
+            ?? (enableBonjour ? HostUnlockPasswordStore() : InMemoryHostUnlockPasswordStore())
+        let resolvedSettings = services.settings ?? .inMemory()
+        passwordStore = resolvedStore
+        settings = resolvedSettings
+        screenLockObserver = services.screenLockObserver
+            ?? (enableBonjour ? SystemScreenLockObserver() : InertScreenLockObserver())
+        wakeSettleDelay = services.wakeSettleDelay
+        unlockPollInterval = services.unlockPollInterval
+        unlockPollAttempts = max(1, services.unlockPollAttempts)
+        unlockClock = services.unlockClock
+        self.clock = clock
+        nonceGenerator = services.nonceGenerator ?? HostUnlockPasswordTyper.generateNonce
+        let persistedOptIn = resolvedSettings.isOptedIn
+        isOptedIn = persistedOptIn
+        hasStoredPassword = persistedOptIn ? ((try? resolvedStore.hasStoredPassword()) ?? false) : false
+    }
+
+    var isRemoteUnlockReady: Bool {
+        isOptedIn && hasStoredPassword
+    }
+
+    func currentLockState(isScreenLocked: Bool) -> HostLockStatePayload {
+        HostLockStatePayload(
+            isScreenLocked: isScreenLocked,
+            isRemoteUnlockEnabled: isOptedIn,
+            isRemoteUnlockConfigured: hasStoredPassword
+        )
+    }
+
+    func refreshConfiguredState() {
+        guard isOptedIn else {
+            hasStoredPassword = false
+            return
+        }
+        hasStoredPassword = (try? passwordStore.hasStoredPassword()) ?? false
+    }
+
+    func enableRemoteUnlock(
+        password: String,
+        auditWriter: CareAuditWriter
+    ) async throws(HostUnlockPasswordStoreError) {
+        try passwordStore.savePassword(password)
+        policyEpoch &+= 1
+        activeChallenge = nil
+        settings.setOptedIn(true)
+        isOptedIn = true
+        hasStoredPassword = true
+        let subject = UnlockAuditSubject(
+            deviceName: "This Mac",
+            peerKeyFingerprint: "local_owner",
+            sessionID: nil,
+            requestID: UUID()
+        )
+        _ = await recordAudit(
+            action: .biometricUnlockOptIn,
+            result: .enabled,
+            subject: subject,
+            auditWriter: auditWriter
+        )
+    }
+
+    @discardableResult
+    func eraseOnDisableOrRevoke(
+        reason: BiometricUnlockAuditResult,
+        deviceName: String,
+        peerKeyFingerprint: String,
+        auditWriter: CareAuditWriter
+    ) async -> Bool {
+        let shouldWriteAudit = isOptedIn || hasStoredPassword || activeChallenge != nil || reason == .disabled
+        policyEpoch &+= 1
+        activeChallenge = nil
+        settings.setOptedIn(false)
+        isOptedIn = false
+        hasStoredPassword = false
+        var erasedCleanly = true
+        do {
+            try passwordStore.erasePassword()
+        } catch {
+            erasedCleanly = false
+        }
+        if shouldWriteAudit {
+            let subject = UnlockAuditSubject(
+                deviceName: deviceName,
+                peerKeyFingerprint: peerKeyFingerprint,
+                sessionID: nil,
+                requestID: UUID()
+            )
+            _ = await recordAudit(
+                action: .biometricUnlockErase,
+                result: reason,
+                subject: subject,
+                auditWriter: auditWriter
+            )
+        }
+        return erasedCleanly
+    }
+
+    func clearChallenge(forSession sessionID: UUID? = nil) {
+        if let sessionID, activeChallenge?.sessionID != sessionID {
+            policyEpoch &+= 1
+            return
+        }
+        policyEpoch &+= 1
+        activeChallenge = nil
+    }
+
+    func issueChallenge(
+        requestID: UUID,
+        peer: UnlockPeerContext,
+        gates: UnlockRuntimeGates,
+        auditWriter: CareAuditWriter
+    ) async -> UnlockChallengeIssueOutcome {
+        if let refusal = checkChallengePreconditions(gates: gates) {
+            await recordAttemptStatus(refusal, requestID: requestID, peer: peer, auditWriter: auditWriter)
+            return .refused(refusal)
+        }
+        let now = clock()
+        pruneRateLimitWindow(now: now)
+        guard attemptTimestamps.count < Self.maxAttemptsPerWindow else {
+            await recordAttemptStatus(.refusedRateLimited, requestID: requestID, peer: peer, auditWriter: auditWriter)
+            return .refused(.refusedRateLimited)
+        }
+        if let keychainRefusal = verifyStoredPasswordPresence() {
+            await recordAttemptStatus(keychainRefusal, requestID: requestID, peer: peer, auditWriter: auditWriter)
+            return .refused(keychainRefusal)
+        }
+        return await mintChallenge(requestID: requestID, peer: peer, now: now, auditWriter: auditWriter)
+    }
+
+    func evaluateApproval(
+        _ approval: UnlockApprovalPayload,
+        peer: UnlockPeerContext,
+        hooks: UnlockExecutionHooks,
+        auditWriter: CareAuditWriter
+    ) async -> UnlockResultPayload {
+        guard !isEvaluationInFlight else {
+            return await finishAttempt(
+                .refusedExpiredOrReplay,
+                requestID: approval.requestID,
+                peer: peer,
+                auditWriter: auditWriter
+            )
+        }
+        isEvaluationInFlight = true
+        defer { isEvaluationInFlight = false }
+        let now = clock()
+        guard consumeMatchingChallenge(approval: approval, peer: peer, now: now) else {
+            return await finishAttempt(
+                .refusedExpiredOrReplay,
+                requestID: approval.requestID,
+                peer: peer,
+                auditWriter: auditWriter
+            )
+        }
+        pruneRateLimitWindow(now: now)
+        guard attemptTimestamps.count < Self.maxAttemptsPerWindow else {
+            return await finishAttempt(
+                .refusedRateLimited,
+                requestID: approval.requestID,
+                peer: peer,
+                auditWriter: auditWriter
+            )
+        }
+        attemptTimestamps.append(now)
+        guard approval.biometricOutcome == .authenticated else {
+            return await finishAttempt(
+                .refusedBiometryFailed,
+                requestID: approval.requestID,
+                peer: peer,
+                auditWriter: auditWriter
+            )
+        }
+        let outcome = await verifyGatesAndRunUnlock(hooks: hooks)
+        return await finishAttempt(outcome, requestID: approval.requestID, peer: peer, auditWriter: auditWriter)
+    }
+}

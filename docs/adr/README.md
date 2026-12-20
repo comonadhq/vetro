@@ -14,3 +14,4 @@
 | [0010](0010-pricing-v2.md) | Pricing v2 gives Free one Mac over Tailscale and replaces Cloud Pro with a Tunnels plan | Accepted |
 | [0011](0011-protocol-versions-for-v1-features.md) | CoreProtocol upgrades to version 4 and reserves wire numbers for v1.0 features | Accepted |
 | [0012](0012-short-noise-power-action.md) | Short authenticated Noise connections run Lock and Sleep without opening a Session | Accepted |
+| [0013](0013-opt-in-biometric-lock-screen-unlock.md) | Opt-in iPhone biometric approval unlocks a locked Mac login window | Accepted |

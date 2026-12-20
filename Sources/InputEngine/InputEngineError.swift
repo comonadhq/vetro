@@ -22,4 +22,5 @@ public enum InputReleaseReason: Equatable, Sendable {
     case viewOnlyEnabled
     case stopHosting
     case surfaceChanged
+    case biometricUnlock
 }

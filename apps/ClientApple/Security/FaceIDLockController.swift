@@ -130,6 +130,8 @@ final class FaceIDLockController {
     private(set) var lockGeneration: UInt64 = 0
     private var pendingAuthenticatedAction: PendingAuthenticatedAction?
     private var consumedPromptDeactivation = false
+    private var activeExternalPromptToken: UUID?
+    private var consumedExternalPromptDeactivation = false
 
     init(
         authPort: any BiometricAuthPort = LocalAuthenticationBiometricPort(),
@@ -221,12 +223,40 @@ final class FaceIDLockController {
         return false
     }
 
+    func beginExternalBiometricPrompt() -> UUID? {
+        guard isLockEnabled, !isLocked, sceneState == .active, !isAuthenticating,
+              activeExternalPromptToken == nil else {
+            return nil
+        }
+        let token = UUID()
+        activeExternalPromptToken = token
+        consumedExternalPromptDeactivation = false
+        return token
+    }
+
+    func endExternalBiometricPrompt(_ token: UUID?) {
+        guard let token, activeExternalPromptToken == token else {
+            return
+        }
+        activeExternalPromptToken = nil
+        consumedExternalPromptDeactivation = false
+    }
+
     func handleSceneWillDeactivateOrBackground(isBackground: Bool = false) {
         let previousState = sceneState
         sceneState = isBackground ? .background : .inactive
         guard isLockEnabled else {
             return
         }
+        if !isBackground,
+           previousState == .active,
+           activeExternalPromptToken != nil,
+           !consumedExternalPromptDeactivation {
+            consumedExternalPromptDeactivation = true
+            return
+        }
+        activeExternalPromptToken = nil
+        consumedExternalPromptDeactivation = false
         isPrivacyBlanked = true
         isLocked = true
         if isBackground {

@@ -1,0 +1,60 @@
+# B18/S4 Opt-In Biometric Lock Screen Unlock Contract
+
+This document records the facts of `B18/S4` (`#63`), each with its file.
+It maps the acceptance criteria of `B18/S4` to automated controls and the TLA+ safety model.
+The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-lock-screen-unlock.md` record the decisions of this change.
+
+## Protocol, Host unlock coordinator, and audit log
+
+- `docs/adr/0011-protocol-versions-for-v1-features.md` and `docs/adr/0013-opt-in-biometric-lock-screen-unlock.md` keep protocol version `11` and allocate `ProtocolFeatureSet.biometricLockScreenUnlock` (`1 << 12`) plus `ControlMessage` tags `46` to `50`.
+- `Sources/CoreProtocol/BiometricUnlock.swift` defines `HostLockStatePayload`, `UnlockChallengePayload` (32-byte nonce, 30-second TTL), `BiometricUnlockClientOutcome`, `UnlockApprovalPayload`, `UnlockActionStatus`, and `UnlockResultPayload` with 0 password fields.
+- `Sources/CoreProtocol/ControlMessage+UnlockCodec.swift` encodes and decodes tags `46` to `50` with fixed lengths.
+- `Sources/CoreProtocol/SessionStateMachine.swift` allows tags `46` to `50` only after `hello` or `welcome`, in the required peer direction, and when `.biometricLockScreenUnlock` negotiates.
+- `Sources/VetroFuzz/BiometricUnlockFuzz.swift` fuzzes all five unlock control messages and rejects malformed frames.
+- `apps/HostMac/Security/HostUnlockPasswordStore.swift` stores the opt-in login password only in the local Mac Keychain through `KeychainRecordBackend` with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` on profiled builds and `login.keychain-db` on unprofiled builds.
+- `apps/HostMac/Security/HostBiometricUnlockCoordinator.swift` enforces single-use Session-bound nonces, 30-second expiry, 3-attempt 60-second rate limits, and all runtime gates. It wakes the display, releases inputs, types locally, restarts capture, and erases secrets on disable or revocation.
+- `apps/HostMac/Power/HostPowerControl.swift` wakes an off display with `IOPMAssertionDeclareUserActivity` before typing.
+- `apps/HostMac/State/HostSessionController+BiometricUnlock.swift` and `HostSessionController+Session.swift` broadcast `.hostLockState`, handle tags `47` and `49`, and restart `SCStream` capture after `-3815`. Revoking any paired iPhone immediately erases the Keychain secret (`B18 D12`).
+- `apps/HostMac/Care/HostAuditTypes.swift` records typed `biometric_unlock_attempt`, `biometric_unlock_opt_in`, and `biometric_unlock_erase` entries in `HostAuditLog` with 0 password bytes.
+- `apps/HostMac/UI/Settings/RemoteUnlockSection.swift` and `PermissionsPane.swift` provide an opt-in setup sheet (off by default) and a destructive `"Turn Off & Erase Password"` button.
+
+## Client iPhone-only biometrics, UI, and 9-language copy
+
+- `apps/ClientApple/Security/MacUnlockBiometricAuthenticator.swift` stays strictly separate from `FaceIDLockController`, requires iPhone idiom (`UIDevice.current.userInterfaceIdiom == .phone`), and evaluates a fresh `LAContext` with `.deviceOwnerAuthenticationWithBiometrics` and `touchIDAuthenticationAllowableReuseDuration = 0`.
+- `apps/ClientApple/State/WorkspaceStore+MacUnlock.swift` handles tags `46`, `48`, and `50`, reports cancelled or failed biometrics back to the Host, and cancels pending unlock on disconnect, view-only, background, or privacy lock.
+- `apps/ClientApple/UI/WorkspaceMacUnlockBannerView.swift` and `WorkspaceRootView+Workspace.swift` show the locked-Mac banner and Unlock button on iPhone only and hide it on iPad or during privacy lock.
+- `apps/ClientApple/Localizable.xcstrings` provides all new unlock strings across all 9 locales without forbidden App Store terms.
+
+## Acceptance criteria
+
+- Given the owner did not opt in, then unlock requests refuse with 0 typed keys and record an audit entry [criterion:UNLOCK-1].
+- Given opt-in and fresh iPhone biometrics, then the Host wakes the display, types locally, restarts capture, and sends 0 password bytes [criterion:UNLOCK-2].
+- Given iPhone biometry fails or cancels, then the Host consumes the challenge, types 0 keys, and logs the refusal [criterion:UNLOCK-3].
+- Given view-only, untrusted Accessibility, unlocked screen, pre-handshake, replay, expired nonce, or rate limit, then the Host refuses and types 0 keys [criterion:UNLOCK-4].
+- Given the owner disables remote unlock or revokes any paired iPhone, then the Host deletes the Keychain password and clears active challenges [criterion:UNLOCK-5].
+- Given `B18/S4` lands, then `ADR 0013`, `SECURITY.md`, `AGENTS.md`, `HostAuditLog`, and iPhone-only Client biometry stay consistent [criterion:UNLOCK-6].
+
+## Controls
+
+| Criterion | Control | Test file | Test |
+|---|---|---|---|
+| UNLOCK-1 | `biometric-unlock-protocol` | `Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift` | "ProtocolFeatureSet allocates bit 12 for biometricLockScreenUnlock" |
+| UNLOCK-1 | `host-biometric-unlock` | `apps/HostMacTests/HostBiometricUnlockTests.swift` | "Default-off Host refuses unlock with 0 typed keys and logs refusal" |
+| UNLOCK-2 | `host-biometric-unlock` | `apps/HostMacTests/HostBiometricUnlockTests.swift` | "Opted-in unlock wakes display, types locally, releases inputs, restarts capture, and logs 0 password bytes" |
+| UNLOCK-2 | `client-biometric-unlock` | `apps/ClientAppleTests/ClientBiometricUnlockTests.swift` | "iPhone runs fresh biometrics separate from FaceIDLockController and submits approval" |
+| UNLOCK-3 | `host-biometric-unlock` | `apps/HostMacTests/HostBiometricUnlockTests.swift` | "Biometry cancelled, failed, or unavailable consumes challenge, types 0 keys, and blocks replay" |
+| UNLOCK-3 | `client-biometric-unlock` | `apps/ClientAppleTests/ClientBiometricUnlockTests.swift` | "Cancelled, failed, or unavailable biometry sends exact outcome to Host so challenge is consumed" |
+| UNLOCK-4 | `biometric-unlock-protocol` | `Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift` | "SessionStateMachine enforces direction, post-handshake phase, and bit 12 for tags 46 to 50" |
+| UNLOCK-4 | `host-biometric-unlock` | `apps/HostMacTests/HostBiometricUnlockTests.swift` | "Replay, expired nonce, wrong nonce, and 3-per-60s rate limit refuse with 0 keys" |
+| UNLOCK-5 | `host-biometric-unlock` | `apps/HostMacTests/HostBiometricUnlockTests.swift` | "Disable and ANY paired iPhone revocation immediately erase Keychain password and active challenges" |
+| UNLOCK-5 | `host-tests-no-system-keychain` | `apps/HostMacTests/HostDefaultsCleanupTests.swift` | "Zero HostMacTests source files touch system Keychain by default" |
+| UNLOCK-6 | `biometric-unlock-protocol` | `Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift` | "Tags 46 to 50 round-trip cleanly with exact fixed wire lengths and 0 password fields" |
+| UNLOCK-6 | `client-biometric-unlock` | `apps/ClientAppleTests/ClientBiometricUnlockTests.swift` | "iPad idiom hides and refuses Mac unlock with 0 biometric prompts and 0 wire requests" |
+| UNLOCK-6 | `client-localization-export` | `scripts/check-client-localizations.sh` | "VetroClient and VetroWidgets Release localizations verified" |
+| UNLOCK-6 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient and VetroWidgets Release archive verified" |
+
+## Formal model
+
+- `formal/BiometricUnlockSafety.tla` and `formal/BiometricUnlockSafety.cfg` model opt-in, Keychain secret storage, screen lock, view-only, Accessibility, and peer revocation (`MaxAttempts = 3`). They also model iPhone idiom, Client App Lock, single-use challenges, expiry, and 3-attempt rate limiting.
+- TLC verifies `TypeOK` and `UnlockSafety`.
+- Seven negative controls in `.astack/proof/b18-s4-biometric-unlock.json` verify that each injected defect breaks `UnlockSafety`.

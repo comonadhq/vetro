@@ -80,8 +80,26 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
     }
 
     func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
+        try writeData(data, service: service, account: account, accessibleAfterFirstUnlock: false)
+    }
+
+    func writeData(
+        _ data: Data,
+        service: String,
+        account: String,
+        accessibleAfterFirstUnlock: Bool
+    ) throws(NetworkAdapterError) {
         try requireSystemKeychainAccessAllowed()
-        try writeData(data, service: service, account: account, useDataProtection: useDataProtectionKeychain)
+        let accessibility: CFString = accessibleAfterFirstUnlock
+            ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        try writeData(
+            data,
+            service: service,
+            account: account,
+            useDataProtection: useDataProtectionKeychain,
+            accessibility: accessibility
+        )
     }
 
     func deleteData(service: String, account: String) throws(NetworkAdapterError) {
@@ -133,16 +151,23 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         _ data: Data,
         service: String,
         account: String,
-        useDataProtection: Bool
+        useDataProtection: Bool,
+        accessibility: CFString
     ) throws(NetworkAdapterError) {
         let query = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
         let attributesToUpdate: [String: Any] = [
             kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            kSecAttrAccessible as String: accessibility
         ]
         let updateStatus = operations.update(query as CFDictionary, attributesToUpdate as CFDictionary)
         if updateStatus == errSecMissingEntitlement, useDataProtection {
-            try writeData(data, service: service, account: account, useDataProtection: false)
+            try writeData(
+                data,
+                service: service,
+                account: account,
+                useDataProtection: false,
+                accessibility: accessibility
+            )
             return
         }
         if updateStatus == errSecSuccess {
@@ -153,10 +178,16 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         }
         var addQuery = query
         addQuery[kSecValueData as String] = data
-        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        addQuery[kSecAttrAccessible as String] = accessibility
         let addStatus = operations.add(addQuery as CFDictionary, nil)
         if addStatus == errSecMissingEntitlement, useDataProtection {
-            try writeData(data, service: service, account: account, useDataProtection: false)
+            try writeData(
+                data,
+                service: service,
+                account: account,
+                useDataProtection: false,
+                accessibility: accessibility
+            )
             return
         }
         guard addStatus == errSecSuccess else {

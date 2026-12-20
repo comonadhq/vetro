@@ -42,9 +42,7 @@ extension HostSessionController {
 
     @discardableResult
     func markForcedViewOnlySynchronously() -> (sessionID: UUID?, revokedGrant: DetachedFileWriteGrant) {
-        power.sleepGate.disarm()
-        disarmAndClearCareState(reason: .refusedViewOnly)
-        disarmAndCancelRemoteUpdate(notifyReason: .viewOnlyDenied)
+        disarmSessionSubsystems(careReason: .refusedViewOnly, remoteUpdateReason: .viewOnlyDenied)
         isForcedViewOnly = true
         isViewOnly = true
         accessibilityPermission = .notAllowed
@@ -61,18 +59,14 @@ extension HostSessionController {
                 notifyClient: true
             )
             if !trusted || isForcedViewOnly {
-                power.sleepGate.disarm()
-                disarmAndClearCareState(reason: .refusedViewOnly)
-                disarmAndCancelRemoteUpdate(notifyReason: .viewOnlyDenied)
+                disarmSessionSubsystems(careReason: .refusedViewOnly, remoteUpdateReason: .viewOnlyDenied)
                 isViewOnly = true
                 notifyBadgeObserver()
                 return
             }
         }
         if enabled {
-            power.sleepGate.disarm()
-            disarmAndClearCareState(reason: .refusedViewOnly)
-            disarmAndCancelRemoteUpdate(notifyReason: .viewOnlyDenied)
+            disarmSessionSubsystems(careReason: .refusedViewOnly, remoteUpdateReason: .viewOnlyDenied)
         }
         isViewOnly = enabled
         notifyBadgeObserver()
@@ -174,9 +168,7 @@ extension HostSessionController {
                 effectiveEnabled = false
             }
         } else {
-            power.sleepGate.disarm()
-            disarmAndClearCareState(reason: .refusedViewOnly)
-            disarmAndCancelRemoteUpdate(notifyReason: .viewOnlyDenied)
+            disarmSessionSubsystems(careReason: .refusedViewOnly, remoteUpdateReason: .viewOnlyDenied)
             await disableInteractivePolicy(for: targetSessionID, epoch: epoch, releaseReason: releaseReason)
         }
         guard inputPolicyEpoch == epoch else {

@@ -1,0 +1,333 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import Synchronization
+import Testing
+import TransportCore
+@testable import VetroClient
+
+@Suite("Client iPhone Biometric Lock Screen Unlock", .serialized)
+@MainActor
+struct ClientBiometricUnlockTests {
+    @Test(
+        "iPhone runs fresh biometrics separate from FaceIDLockController [control:client-biometric-unlock]"
+    )
+    func iPhoneBiometricUnlockEndToEndFlow() async throws {
+        let privacyAuth = CountingPrivacyAuthPort()
+        let lockController = FaceIDLockController(authPort: privacyAuth, preferences: InMemoryClientPreferenceBackend())
+        let biometricCalls = Mutex<[String]>([])
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { true },
+            evaluateBiometrics: { reason in
+                biometricCalls.withLock { $0.append(reason) }
+                return .authenticated
+            }
+        )
+        let (store, transport) = try await makeConnectedStore(
+            lockController: lockController,
+            authenticator: authenticator
+        )
+        defer { Task { await store.disconnect(reason: "test cleanup") } }
+
+        #expect(!store.canOfferBiometricMacUnlock)
+        let lockedState = HostLockStatePayload(
+            isScreenLocked: true,
+            isRemoteUnlockEnabled: true,
+            isRemoteUnlockConfigured: true
+        )
+        try await transport.enqueueControl(.hostLockState(lockedState))
+        try await waitForCondition { store.canOfferBiometricMacUnlock }
+
+        let requestID = try #require(await store.requestBiometricMacUnlock())
+        try await waitForCondition {
+            await transport.sentControlMessages.contains(.requestUnlockChallenge(requestID: requestID))
+        }
+        #expect(store.macUnlockState.isAwaitingChallenge)
+
+        let challengeID = UUID()
+        let nonce = Data((0 ..< 32).map { UInt8($0) })
+        let challenge = try UnlockChallengePayload(
+            requestID: requestID,
+            challengeID: challengeID,
+            nonce: nonce,
+            expiresAtUnixSeconds: 1_900_000_030
+        )
+        try await transport.enqueueControl(.unlockChallenge(challenge))
+
+        let expectedApproval = try UnlockApprovalPayload(
+            requestID: requestID,
+            challengeID: challengeID,
+            nonce: nonce,
+            biometricOutcome: .authenticated
+        )
+        try await waitForCondition {
+            await transport.sentControlMessages.contains(.submitUnlockApproval(expectedApproval))
+        }
+        #expect(privacyAuth.callCount() == 0)
+        #expect(biometricCalls.withLock(\.count) == 1)
+        #expect(store.macUnlockState.isAwaitingHostResult)
+
+        try await transport.enqueueControl(.unlockResult(UnlockResultPayload(requestID: requestID, status: .unlocked)))
+        try await waitForCondition { store.macUnlockState.hostLockState?.isScreenLocked == false }
+        #expect(!store.canOfferBiometricMacUnlock)
+        #expect(!store.macUnlockState.isInProgress)
+        #expect(store.macUnlockState.noticeMessage != nil)
+        #expect(await transport.sentControlMessages.contains(.requestKeyframe))
+    }
+
+    @Test("Cancelled, failed, or unavailable biometry sends exact outcome to Host so challenge is consumed")
+    func biometryFailureOutcomesReportToHost() async throws {
+        for expectedOutcome in [BiometricUnlockClientOutcome.cancelled, .failed, .unavailable] {
+            let authenticator = MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                evaluateBiometrics: { _ in expectedOutcome }
+            )
+            let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
+            defer { Task { await store.disconnect(reason: "test cleanup") } }
+
+            try await transport.enqueueControl(.hostLockState(
+                HostLockStatePayload(
+                    isScreenLocked: true,
+                    isRemoteUnlockEnabled: true,
+                    isRemoteUnlockConfigured: true
+                )
+            ))
+            try await waitForCondition { store.canOfferBiometricMacUnlock }
+
+            let requestID = try #require(await store.requestBiometricMacUnlock())
+            let challengeID = UUID()
+            let nonce = Data(repeating: 0x3C, count: 32)
+            let challenge = try UnlockChallengePayload(
+                requestID: requestID,
+                challengeID: challengeID,
+                nonce: nonce,
+                expiresAtUnixSeconds: 1_900_000_030
+            )
+            try await transport.enqueueControl(.unlockChallenge(challenge))
+
+            let expectedApproval = try UnlockApprovalPayload(
+                requestID: requestID,
+                challengeID: challengeID,
+                nonce: nonce,
+                biometricOutcome: expectedOutcome
+            )
+            try await waitForCondition {
+                await transport.sentControlMessages.contains(.submitUnlockApproval(expectedApproval))
+            }
+
+            try await transport.enqueueControl(
+                .unlockResult(UnlockResultPayload(requestID: requestID, status: .refusedBiometryFailed))
+            )
+            try await waitForCondition { !store.macUnlockState.isInProgress }
+            #expect(store.macUnlockState.noticeMessage != nil)
+        }
+    }
+
+    @Test("iPad idiom hides and refuses Mac unlock with 0 biometric prompts and 0 wire requests")
+    func iPadIdiomRefusesAndHidesUnlock() async throws {
+        let promptCount = Mutex<Int>(0)
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { false },
+            evaluateBiometrics: { _ in
+                promptCount.withLock { $0 += 1 }
+                return .authenticated
+            }
+        )
+        let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
+        defer { Task { await store.disconnect(reason: "test cleanup") } }
+
+        try await transport.enqueueControl(.hostLockState(
+            HostLockStatePayload(
+                isScreenLocked: true,
+                isRemoteUnlockEnabled: true,
+                isRemoteUnlockConfigured: true
+            )
+        ))
+        try await waitForCondition { store.macUnlockState.hostLockState?.isScreenLocked == true }
+
+        #expect(!store.canOfferBiometricMacUnlock)
+        #expect(await store.requestBiometricMacUnlock() == nil)
+        let sentCount = await transport.sentControlMessages.count
+        let directApproval = try await authenticator.buildApproval(
+            for: UnlockChallengePayload(
+                requestID: UUID(),
+                challengeID: UUID(),
+                nonce: Data(repeating: 0x11, count: 32),
+                expiresAtUnixSeconds: 1_900_000_030
+            ),
+            hostName: "Studio Mac"
+        )
+        #expect(directApproval == nil)
+        #expect(promptCount.withLock { $0 } == 0)
+        #expect(await transport.sentControlMessages.count == sentCount)
+    }
+
+    @Test("App Lock stays isolated from Mac unlock and backgrounding cancels pending unlock safely")
+    func appLockIsolationAndBackgroundCancellation() async throws {
+        let privacyAuth = CountingPrivacyAuthPort()
+        let prefs = InMemoryClientPreferenceBackend()
+        let lockController = FaceIDLockController(authPort: privacyAuth, preferences: prefs)
+        #expect(lockController.enableLock())
+
+        let gate = BiometricContinuationGate()
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { true },
+            evaluateBiometrics: { _ in await gate.wait() }
+        )
+        let (store, transport) = try await makeConnectedStore(
+            lockController: lockController,
+            authenticator: authenticator
+        )
+        defer { Task { await store.disconnect(reason: "test cleanup") } }
+
+        try await transport.enqueueControl(.hostLockState(
+            HostLockStatePayload(
+                isScreenLocked: true,
+                isRemoteUnlockEnabled: true,
+                isRemoteUnlockConfigured: true
+            )
+        ))
+        try await waitForCondition { store.canOfferBiometricMacUnlock }
+
+        let requestID = try #require(await store.requestBiometricMacUnlock())
+        let challengeID = UUID()
+        let nonce = Data(repeating: 0x44, count: 32)
+        try await transport.enqueueControl(.unlockChallenge(
+            UnlockChallengePayload(
+                requestID: requestID,
+                challengeID: challengeID,
+                nonce: nonce,
+                expiresAtUnixSeconds: 1_900_000_030
+            )
+        ))
+        try await waitForCondition { store.macUnlockState.isAuthenticating }
+
+        await store.handleScenePhaseChange(.inactive)
+        #expect(!lockController.isLocked)
+        #expect(!lockController.shouldBlockVideoFrames)
+
+        await store.handleScenePhaseChange(.background)
+        #expect(lockController.isLocked)
+        #expect(lockController.shouldBlockVideoFrames)
+        #expect(!store.canOfferBiometricMacUnlock)
+
+        await gate.resume(with: .authenticated)
+        await store.awaitPendingMacUnlockTaskForTesting()
+
+        let sent = await transport.sentControlMessages
+        let sentAuthenticated = sent.contains { message in
+            if case let .submitUnlockApproval(approval) = message {
+                return approval.biometricOutcome == .authenticated
+            }
+            return false
+        }
+        #expect(!sentAuthenticated)
+        #expect(privacyAuth.callCount() == 0)
+    }
+
+    @Test("All UnlockActionStatus cases map to non-empty localized user notices")
+    func allUnlockStatusesHaveLocalizedNotices() {
+        for status in UnlockActionStatus.allCases {
+            let text = String(localized: WorkspaceStore.macUnlockNotice(for: status))
+            #expect(!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+}
+
+private extension ClientBiometricUnlockTests {
+    func makeConnectedStore(
+        lockController: FaceIDLockController? = nil,
+        authenticator: MacUnlockBiometricAuthenticator
+    ) async throws -> (WorkspaceStore, ScriptedHostUpdateTransport) {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let identityStore = ClientIdentityStore(backend: keychain)
+        _ = try identityStore.loadOrCreateStaticKey()
+        let hostKey = NoisePrivateKey().publicKey
+        let record = try await hostStore.saveHost(
+            PairedHostRecord(
+                hostName: "Studio Mac",
+                publicKeyHex: hostKey.hexString,
+                endpoints: ["lan://192.168.1.20:51234"],
+                pairedAtUnixSeconds: 1000,
+                lastConnectedAtUnixSeconds: 1000
+            )
+        )
+        let transport = ScriptedHostUpdateTransport()
+        let resolvedLock = lockController ?? FaceIDLockController(
+            authPort: CountingPrivacyAuthPort(),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: identityStore,
+            groupStore: DeviceGroupStore(backend: keychain),
+            cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
+            faceIDLockController: resolvedLock,
+            macUnlockAuthenticator: authenticator,
+            enableBonjour: false,
+            transportFactory: { _ in transport },
+            networkPathMonitor: nil,
+            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
+        )
+        await store.loadPairedHosts()
+        try await store.connect(to: record)
+        try await waitForCondition { store.connectionState.isConnected }
+        return (store, transport)
+    }
+
+    func waitForCondition(
+        attempts: Int = 100,
+        condition: @MainActor () async -> Bool
+    ) async throws {
+        for _ in 0 ..< attempts {
+            if await condition() {
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        Issue.record("Timed out waiting for ClientBiometricUnlockTests condition")
+    }
+}
+
+private final class CountingPrivacyAuthPort: BiometricAuthPort {
+    private let calls = Mutex<Int>(0)
+
+    func callCount() -> Int {
+        calls.withLock { $0 }
+    }
+
+    func canEvaluateBiometrics() -> Bool {
+        true
+    }
+
+    func authenticate(reason _: String) async -> BiometricAuthOutcome {
+        calls.withLock { $0 += 1 }
+        return .authenticated
+    }
+}
+
+private actor BiometricContinuationGate {
+    private var continuation: CheckedContinuation<BiometricUnlockClientOutcome, Never>?
+    private var pendingOutcome: BiometricUnlockClientOutcome?
+
+    func wait() async -> BiometricUnlockClientOutcome {
+        if let pendingOutcome {
+            self.pendingOutcome = nil
+            return pendingOutcome
+        }
+        return await withCheckedContinuation { cont in
+            continuation = cont
+        }
+    }
+
+    func resume(with outcome: BiometricUnlockClientOutcome) {
+        if let continuation {
+            self.continuation = nil
+            continuation.resume(returning: outcome)
+        } else {
+            pendingOutcome = outcome
+        }
+    }
+}

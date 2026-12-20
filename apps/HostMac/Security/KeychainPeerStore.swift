@@ -6,7 +6,24 @@ import TransportCore
 protocol KeychainRecordBackend: Sendable {
     func readData(service: String, account: String) throws(NetworkAdapterError) -> Data?
     func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError)
+    func writeData(
+        _ data: Data,
+        service: String,
+        account: String,
+        accessibleAfterFirstUnlock: Bool
+    ) throws(NetworkAdapterError)
     func deleteData(service: String, account: String) throws(NetworkAdapterError)
+}
+
+extension KeychainRecordBackend {
+    func writeData(
+        _ data: Data,
+        service: String,
+        account: String,
+        accessibleAfterFirstUnlock _: Bool
+    ) throws(NetworkAdapterError) {
+        try writeData(data, service: service, account: account)
+    }
 }
 
 actor KeychainPeerStore: PeerStore {

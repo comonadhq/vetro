@@ -21,7 +21,8 @@ extension ControlMessage {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .hostWakeInfo:
+             .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
+             .submitUnlockApproval, .unlockResult:
             return false
         }
         return true
@@ -46,7 +47,8 @@ extension ControlMessage {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .hostWakeInfo:
+             .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
+             .submitUnlockApproval, .unlockResult:
             return nil
         }
     }

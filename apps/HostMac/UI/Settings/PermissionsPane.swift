@@ -82,6 +82,7 @@ struct PermissionsPane: View {
                     + "Without Accessibility, each Session is View-Only. "
                     + "Without App Management, Remove App cannot move other app bundles to the Trash."
             )
+            RemoteUnlockSection(controller: controller)
             gestureShortcutsSection
             HStack {
                 Spacer()

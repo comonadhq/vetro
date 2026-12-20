@@ -316,26 +316,25 @@ struct WorkspaceStatusBannersOverlay: View {
                 FailoverStatusBannerView(store: store)
             }
         } else if let notice = store.displayFocusState.surfaceNoticeBanner,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
+                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot { surfaceNoticeBanner(notice) }
+        } else if store.canOfferBiometricMacUnlock {
+            bannerSlot { WorkspaceMacUnlockBannerView(store: store) }
+        } else if let unlockNotice = store.macUnlockState.noticeMessage,
+                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {
-                surfaceNoticeBanner(notice)
+                dismissibleStatusBanner(unlockNotice, systemImage: "lock.open.fill") {
+                    store.dismissMacUnlockNotice()
+                }
             }
         } else if let transferText = store.fileTransferProgress.summaryText,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot {
-                fileTransferBanner(transferText)
-            }
+                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot { fileTransferBanner(transferText) }
         } else if let dictationBanner = store.dictationState.banner,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot {
-                dictationBannerView(dictationBanner)
-            }
+                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot { dictationBannerView(dictationBanner) }
         } else if let clipText = store.clipboardPushStatus.noticeText,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
+                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {
                 dismissibleStatusBanner(clipText, systemImage: "doc.on.clipboard") {
                     store.dismissClipboardPushStatus()

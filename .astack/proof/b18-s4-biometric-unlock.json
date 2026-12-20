@@ -1,0 +1,428 @@
+{
+  "version": 1,
+  "change": "b18-s4-biometric-unlock",
+  "base": "f51028e9efc86582fbd6c91563d6687296ecfb71",
+  "scope": [
+    {
+      "path": "AGENTS.md",
+      "obligation": "UNLOCK-6"
+    },
+    {
+      "path": "SECURITY.md",
+      "obligation": "UNLOCK-6"
+    },
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "UNLOCK-1"
+    },
+    {
+      "path": "Sources/InputEngine/InputEngineError.swift",
+      "obligation": "UNLOCK-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "Sources/VetroFuzz/**",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "apps/HostMac/Care/HostAuditTypes.swift",
+      "obligation": "UNLOCK-6"
+    },
+    {
+      "path": "apps/HostMac/Pairing/HostPairingOfferTypes.swift",
+      "obligation": "UNLOCK-2"
+    },
+    {
+      "path": "apps/HostMac/Power/HostPowerControl.swift",
+      "obligation": "UNLOCK-2"
+    },
+    {
+      "path": "apps/HostMac/Security/**",
+      "obligation": "UNLOCK-5"
+    },
+    {
+      "path": "apps/HostMac/State/**",
+      "obligation": "UNLOCK-2"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/**",
+      "obligation": "UNLOCK-1"
+    },
+    {
+      "path": "apps/HostMac/VetroHostApp.swift",
+      "obligation": "UNLOCK-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "UNLOCK-5"
+    },
+    {
+      "path": "apps/ClientApple/Localizable.xcstrings",
+      "obligation": "UNLOCK-6"
+    },
+    {
+      "path": "apps/ClientApple/Security/**",
+      "obligation": "UNLOCK-6"
+    },
+    {
+      "path": "apps/ClientApple/State/**",
+      "obligation": "UNLOCK-2"
+    },
+    {
+      "path": "apps/ClientApple/UI/**",
+      "obligation": "UNLOCK-2"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "UNLOCK-3"
+    },
+    {
+      "path": "docs/adr/**",
+      "obligation": "UNLOCK-6"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "UNLOCK-6"
+    },
+    {
+      "path": "docs/reference/b18-s4-biometric-unlock-contract.md",
+      "obligation": "UNLOCK-6"
+    },
+    {
+      "path": "formal/BiometricUnlockSafety.tla",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "formal/BiometricUnlockSafety.cfg",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "UNLOCK-6"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+      "symbol": "HostBiometricUnlockCoordinator"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Missing opt-in, view-only, untrusted Accessibility, unlocked screen, revoked peer, unapproved biometry, replay, expired nonce, or rate limit types 0 keys and logs to HostAuditLog with 0 password bytes.",
+        "modelRef": "UnlockSafety"
+      },
+      {
+        "name": "Disabling remote unlock or revoking any paired iPhone immediately deletes the Host Keychain password, turns opt-in off, clears active challenges, and logs an erasure record.",
+        "modelRef": "UnlockSafety"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0013-opt-in-biometric-lock-screen-unlock.md",
+        "decision": "D3"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "UNLOCK-1",
+        "UNLOCK-2",
+        "UNLOCK-3",
+        "UNLOCK-4",
+        "UNLOCK-5",
+        "UNLOCK-6"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "promise-result",
+      "error": "HostUnlockPasswordStoreError",
+      "observation": "Typed UnlockResultPayload, HostAuditLog JSONL entries with 0 password bytes, local HID keystroke count, Keychain presence, and SCStream capture restart",
+      "rejection": "Any missing opt-in, blocked gate, replay, expiry, rate limit, or non-authenticated biometry consumes the challenge if matched, types 0 keys, and records a typed refusal in HostAuditLog"
+    },
+    "objects": [
+      {
+        "name": "HostLockState",
+        "link": {
+          "path": "Sources/CoreProtocol/BiometricUnlock.swift",
+          "symbol": "HostLockStatePayload"
+        }
+      },
+      {
+        "name": "UnlockChallenge",
+        "link": {
+          "path": "Sources/CoreProtocol/BiometricUnlock.swift",
+          "symbol": "UnlockChallengePayload"
+        }
+      },
+      {
+        "name": "UnlockResult",
+        "link": {
+          "path": "Sources/CoreProtocol/BiometricUnlock.swift",
+          "symbol": "UnlockResultPayload"
+        }
+      },
+      {
+        "name": "ErasedState",
+        "link": {
+          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+          "symbol": "HostBiometricUnlockCoordinator"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "issueChallenge",
+        "from": "HostLockState",
+        "to": "UnlockChallenge",
+        "link": {
+          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+          "symbol": "issueChallenge"
+        },
+        "effects": [
+          "fs-read",
+          "fs-write",
+          "clock"
+        ]
+      },
+      {
+        "name": "evaluateApproval",
+        "from": "UnlockChallenge",
+        "to": "UnlockResult",
+        "link": {
+          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+          "symbol": "evaluateApproval"
+        },
+        "effects": [
+          "fs-read",
+          "fs-write",
+          "clock"
+        ]
+      },
+      {
+        "name": "eraseOnDisableOrRevoke",
+        "from": "UnlockResult",
+        "to": "ErasedState",
+        "link": {
+          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+          "symbol": "eraseOnDisableOrRevoke"
+        },
+        "effects": [
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [
+      {
+        "arrows": [
+          "issueChallenge",
+          "evaluateApproval",
+          "eraseOnDisableOrRevoke"
+        ],
+        "op": ">=>"
+      }
+    ],
+    "equality": "A challenge is bound to one Session, peer key, and 30-second window, consumed before typing, never carries password bytes on the wire or in HostAuditLog, and immediately erases Keychain secrets on disable or any peer revocation.",
+    "laws": [
+      {
+        "law": "id-left",
+        "status": "witnessed",
+        "witness": "control:biometric-unlock-protocol"
+      },
+      {
+        "law": "id-right",
+        "status": "witnessed",
+        "witness": "control:host-biometric-unlock"
+      },
+      {
+        "law": "assoc",
+        "status": "witnessed",
+        "witness": "control:client-biometric-unlock"
+      },
+      {
+        "law": "monad-left",
+        "status": "witnessed",
+        "witness": "control:host-biometric-unlock"
+      },
+      {
+        "law": "monad-right",
+        "status": "witnessed",
+        "witness": "control:client-biometric-unlock"
+      },
+      {
+        "law": "monad-assoc",
+        "status": "witnessed",
+        "witness": "control:host-biometric-unlock"
+      }
+    ],
+    "typedWitness": "apps/HostMacTests/HostBiometricUnlockTests.swift"
+  },
+  "abstraction": {
+    "hides": "Local Mac Keychain storage, single-use 32-byte CSPRNG challenges, 60-second rate limiting, display wake via IOPMAssertionDeclareUserActivity, Unicode CGEventPost password typing with input release, SCStream restart after -3815, and iPhone-only fresh LAContext prompts behind typed protocol tags 46 to 50.",
+    "callersKnow": [
+      "Remote unlock starts disabled and stores the Mac password only in the local Mac Keychain.",
+      "Client unlock runs on iPhone only through MacUnlockBiometricAuthenticator, strictly separate from FaceIDLockController.",
+      "Turning off remote unlock or revoking any paired iPhone erases the Keychain password immediately and logs 0 password bytes in HostAuditLog."
+    ],
+    "deletionTest": "Removing any gate, single-use challenge check, rate limit, iPhone idiom check, or revocation erasure either allows typing while blocked or leaves a stored password behind after a device is revoked.",
+    "alternatives": [
+      {
+        "name": "Transmit the Mac password from iPhone over Noise_IKpsk2",
+        "rejectedBecause": "Issue #63 and ADR 0013 forbid storing or transmitting the Mac password on the iPhone or in iCloud Keychain."
+      },
+      {
+        "name": "Reuse FaceIDLockController for Mac unlock approval",
+        "rejectedBecause": "FaceIDLockController is the Client privacy screen blanker and must stay independent from Mac unlock biometric approval."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+          "symbol": "issueChallenge"
+        },
+        "modelAction": "IssueChallenge"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+          "symbol": "evaluateApproval"
+        },
+        "modelAction": "EvaluateApprovedUnlock"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+          "symbol": "eraseOnDisableOrRevoke"
+        },
+        "modelAction": "RevokeAnyPeer"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+          "symbol": "enableRemoteUnlock"
+        },
+        "modelAction": "EnableOptIn"
+      }
+    ],
+    "omitted": [
+      "Real macOS CGEventPost delivery, IOPMAssertionDeclareUserActivity, SCStream restart timing, LocalAuthentication hardware prompts, and 9-language Release archive checks are verified by BiometricUnlockProtocolTests, HostBiometricUnlockTests, ClientBiometricUnlockTests, check-client-localizations.sh, verify-client-release-archive.sh, and the pre-merge signed VetroHost.app physical check."
+    ]
+  },
+  "model": {
+    "module": "formal/BiometricUnlockSafety.tla",
+    "config": "formal/BiometricUnlockSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Single Mac Host and paired Client with opt-in, Keychain password presence, screen lock, view-only, Accessibility, peer pairing, iPhone idiom, Client App Lock, single-use challenge state (none/issued/consumed), expiry, and 3-attempt sliding rate-limit window (MaxAttempts = 3)."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "UnlockSafety"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "EvaluateApprovedUnlock",
+      "original": "    /\\ ~viewOnly\n    /\\ accessibilityTrusted\n    /\\ screenLocked",
+      "replacement": "    /\\ ~viewOnly\n    /\\ accessibilityTrusted\n    /\\ TRUE",
+      "defect": "Allow password typing when the Mac screen is not locked (risking typing into unlocked apps or Secure Input).",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    },
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "EvaluateApprovedUnlock",
+      "original": "    /\\ challengeState = \"issued\"\n    /\\ ~challengeExpired\n    /\\ attemptsInWindow < MaxAttempts",
+      "replacement": "    /\\ challengeState = \"issued\"\n    /\\ TRUE\n    /\\ attemptsInWindow < MaxAttempts",
+      "defect": "Allow an expired single-use unlock challenge to type the Mac password.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    },
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "EvaluateApprovedUnlock",
+      "original": "    /\\ challengeState = \"issued\"\n    /\\ ~challengeExpired\n    /\\ attemptsInWindow < MaxAttempts",
+      "replacement": "    /\\ TRUE\n    /\\ ~challengeExpired\n    /\\ attemptsInWindow < MaxAttempts",
+      "defect": "Allow replay of a consumed or unissued unlock challenge to type the Mac password.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    },
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "DisableOptIn",
+      "original": "DisableOptIn ==\n    /\\ optedIn\n    /\\ optedIn' = FALSE\n    /\\ hasStoredPassword' = FALSE",
+      "replacement": "DisableOptIn ==\n    /\\ optedIn\n    /\\ optedIn' = FALSE\n    /\\ hasStoredPassword' = hasStoredPassword",
+      "defect": "Leave the Mac Keychain password stored after the owner disables remote unlock.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    },
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "RevokeAnyPeer",
+      "original": "    /\\ optedIn' = FALSE\n    /\\ hasStoredPassword' = FALSE\n    /\\ challengeState' = \"none\"",
+      "replacement": "    /\\ optedIn' = FALSE\n    /\\ hasStoredPassword' = hasStoredPassword\n    /\\ challengeState' = \"none\"",
+      "defect": "Leave the Host Keychain password stored after revoking a paired iPhone.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    },
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "ToggleViewOnly",
+      "original": "ToggleViewOnly ==\n    /\\ viewOnly' = ~viewOnly\n    /\\ challengeState' = IF ~viewOnly THEN \"none\" ELSE challengeState",
+      "replacement": "ToggleViewOnly ==\n    /\\ viewOnly' = ~viewOnly\n    /\\ challengeState' = challengeState",
+      "defect": "Keep an active unlock challenge live after Host view-only mode turns on.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    },
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "IssueChallenge",
+      "original": "IssueChallenge ==\n    /\\ clientIsPhone\n    /\\ ~clientAppLocked",
+      "replacement": "IssueChallenge ==\n    /\\ TRUE\n    /\\ ~clientAppLocked",
+      "defect": "Allow a non-iPhone Client (such as iPad) to request a biometric unlock challenge.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    }
+  ],
+  "limits": [
+    "The finite TLA+ model abstracts CGEventPost delivery, IOPMAssertionDeclareUserActivity display wake, SCStream capture restart, LocalAuthentication prompts, and 9-language archive audits; those concrete checks are verified by BiometricUnlockProtocolTests, HostBiometricUnlockTests, ClientBiometricUnlockTests, check-client-localizations.sh, verify-client-release-archive.sh, and the pre-merge signed VetroHost.app check."
+  ]
+}

@@ -55,6 +55,7 @@ extension HostSessionController {
         if locked {
             if let activeSessionID {
                 releaseSessionDisplayHold(for: activeSessionID)
+                await broadcastCurrentHostLockState()
             }
             return PowerActionResult(requestID: request.requestID, action: .lock, status: .done)
         }

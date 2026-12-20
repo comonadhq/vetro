@@ -62,10 +62,14 @@ extension WorkspaceStore {
         targetWindows: [UIWindow]?
     ) -> Task<Void, Never>? {
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
-        if didEnterBackground, pendingHostUpdateReconnect != nil {
-            cancelFailover()
+        if didEnterBackground {
+            cancelPendingMacUnlockFlow(clearNotice: false)
+            if pendingHostUpdateReconnect != nil {
+                cancelFailover()
+            }
         }
         if faceIDLockController.shouldBlockVideoFrames {
+            cancelPendingMacUnlockFlow(clearNotice: false)
             cancelActivePowerActionTasks()
             cancelPendingWake()
             invalidateFailoverForLock()

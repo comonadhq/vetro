@@ -104,6 +104,9 @@ enum HostAppBootstrap {
             productivityServices: HostProductivityServices(
                 gestureShortcutReader: SystemSymbolicHotKeyReader()
             ),
+            unlockServices: HostUnlockServices(
+                settings: HostRemoteUnlockSettings(defaults: liveDefaults)
+            ),
             remoteUpdateDriver: remoteUpdateDriver,
             remoteUpdateRelaunchDefaults: liveDefaults,
             openURL: { url in _ = NSWorkspace.shared.open(url) }
