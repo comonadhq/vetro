@@ -48,6 +48,47 @@ struct QuicHostNameDialTests {
             #expect(await earlierHost.boundPort == nil)
         }
     }
+
+    @Test("UDP port release probe polls only on EADDRINUSE and reports other socket errors immediately")
+    func udpPortReleaseProbeReportsNonInUseErrorsImmediately() async throws {
+        let socketAttempts = Mutex(0)
+        var socketError: NetworkAdapterError?
+        do {
+            try await waitUntilUDPPortReleased(41234, bindScope: .ipv4) { _, _ in
+                socketAttempts.withLock { $0 += 1 }
+                return .failed(operation: "socket", code: EMFILE)
+            }
+        } catch let error as NetworkAdapterError {
+            socketError = error
+        }
+        #expect(socketAttempts.withLock { $0 } == 1)
+        #expect(socketError == .listenerFailed("former Client UDP port 41234 probe socket failed with errno \(EMFILE)"))
+
+        let optAttempts = Mutex(0)
+        var optError: NetworkAdapterError?
+        do {
+            try await waitUntilUDPPortReleased(41234, bindScope: .ipv6) { _, _ in
+                optAttempts.withLock { $0 += 1 }
+                return .failed(operation: "setsockopt", code: EINVAL)
+            }
+        } catch let error as NetworkAdapterError {
+            optError = error
+        }
+        #expect(optAttempts.withLock { $0 } == 1)
+        #expect(
+            optError == .listenerFailed("former Client UDP port 41234 probe setsockopt failed with errno \(EINVAL)")
+        )
+
+        let pollAttempts = Mutex(0)
+        try await waitUntilUDPPortReleased(41234, bindScope: nil) { _, _ in
+            let attempt = pollAttempts.withLock { current -> Int in
+                current += 1
+                return current
+            }
+            return attempt == 1 ? .inUse : .available
+        }
+        #expect(pollAttempts.withLock { $0 } == 2)
+    }
 }
 
 enum LoopbackAddress: String, CaseIterable, Sendable {
@@ -174,47 +215,76 @@ private func dialAndCancelQUICLocalPort(toward host: NWEndpoint.Host, port: UInt
     return localPort.rawValue
 }
 
-private func waitUntilUDPPortReleased(_ port: UInt16, bindScope: LoopbackAddress?) async throws {
+private enum UDPPortProbeOutcome: Equatable, Sendable {
+    case available
+    case inUse
+    case failed(operation: String, code: Int32)
+}
+
+private func waitUntilUDPPortReleased(
+    _ port: UInt16,
+    bindScope: LoopbackAddress?,
+    probe: (UInt16, LoopbackAddress?) -> UDPPortProbeOutcome = probeLocalUDPPort
+) async throws {
     let deadline = ContinuousClock.now + .seconds(5)
-    while !isLocalUDPPortBindable(port, bindScope: bindScope) {
-        guard ContinuousClock.now < deadline else {
-            throw NetworkAdapterError.listenerFailed("former Client UDP port \(port) stayed bound after cancel")
+    while true {
+        switch probe(port, bindScope) {
+        case .available:
+            return
+        case .inUse:
+            guard ContinuousClock.now < deadline else {
+                throw NetworkAdapterError.listenerFailed("former Client UDP port \(port) stayed bound after cancel")
+            }
+            try await Task.sleep(for: .milliseconds(1))
+        case let .failed(operation, code):
+            throw NetworkAdapterError.listenerFailed(
+                "former Client UDP port \(port) probe \(operation) failed with errno \(code)"
+            )
         }
-        try await Task.sleep(for: .milliseconds(1))
     }
 }
 
-private func isLocalUDPPortBindable(_ port: UInt16, bindScope: LoopbackAddress?) -> Bool {
+private func probeLocalUDPPort(_ port: UInt16, bindScope: LoopbackAddress?) -> UDPPortProbeOutcome {
     switch bindScope {
     case .ipv4:
         let fd = socket(AF_INET, SOCK_DGRAM, 0)
-        guard fd >= 0 else { return false }
+        guard fd >= 0 else {
+            return .failed(operation: "socket", code: errno)
+        }
         defer { close(fd) }
         var addr = sockaddr_in()
         addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         addr.sin_family = sa_family_t(AF_INET)
         addr.sin_port = port.bigEndian
         addr.sin_addr.s_addr = inet_addr("127.0.0.1")
-        return withUnsafePointer(to: &addr) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
-            }
-        }
+        return bindProbeSocket(fd, address: &addr)
     case .ipv6, nil:
         let fd = socket(AF_INET6, SOCK_DGRAM, 0)
-        guard fd >= 0 else { return false }
+        guard fd >= 0 else {
+            return .failed(operation: "socket", code: errno)
+        }
         defer { close(fd) }
         var v6Only: Int32 = bindScope == .ipv6 ? 1 : 0
-        _ = setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &v6Only, socklen_t(MemoryLayout<Int32>.size))
+        guard setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &v6Only, socklen_t(MemoryLayout<Int32>.size)) == 0 else {
+            return .failed(operation: "setsockopt", code: errno)
+        }
         var addr = sockaddr_in6()
         addr.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
         addr.sin6_family = sa_family_t(AF_INET6)
         addr.sin6_port = port.bigEndian
         addr.sin6_addr = bindScope == .ipv6 ? in6addr_loopback : in6addr_any
-        return withUnsafePointer(to: &addr) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size)) == 0
-            }
+        return bindProbeSocket(fd, address: &addr)
+    }
+}
+
+private func bindProbeSocket<Address>(_ fd: Int32, address: inout Address) -> UDPPortProbeOutcome {
+    let bindError: Int32? = withUnsafePointer(to: &address) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockAddr in
+            bind(fd, sockAddr, socklen_t(MemoryLayout<Address>.size)) == 0 ? nil : errno
         }
     }
+    guard let bindError else {
+        return .available
+    }
+    return bindError == EADDRINUSE ? .inUse : .failed(operation: "bind", code: bindError)
 }
