@@ -14,7 +14,31 @@
             configuration: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
         ) async throws(CaptureError)
+        func startCapture(
+            streamID: UUID,
+            displayID: UInt32,
+            configuration: VideoEncoderConfiguration,
+            onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
+            onInactive: @escaping @Sendable () -> Void
+        ) async throws(CaptureError)
         func stopCapture(streamID: UUID?) async
+    }
+
+    public extension DisplayCaptureSource {
+        func startCapture(
+            streamID: UUID,
+            displayID: UInt32,
+            configuration: VideoEncoderConfiguration,
+            onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
+            onInactive _: @escaping @Sendable () -> Void
+        ) async throws(CaptureError) {
+            try await startCapture(
+                streamID: streamID,
+                displayID: displayID,
+                configuration: configuration,
+                onFrame: onFrame
+            )
+        }
     }
 
     final class ScreenStreamDelegate: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
@@ -92,6 +116,22 @@
             configuration: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
         ) async throws(CaptureError) {
+            try await startCapture(
+                streamID: streamID,
+                displayID: displayID,
+                configuration: configuration,
+                onFrame: onFrame,
+                onInactive: {}
+            )
+        }
+
+        public func startCapture(
+            streamID: UUID,
+            displayID: UInt32,
+            configuration: VideoEncoderConfiguration,
+            onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
+            onInactive: @escaping @Sendable () -> Void
+        ) async throws(CaptureError) {
             try await detachPreviousStream(for: streamID)
             let content = try await loadShareableContent(excludingDesktopWindows: false)
             guard latestStreamID == streamID else {
@@ -102,7 +142,10 @@
             }
             let filter = SCContentFilter(display: display, excludingWindows: [])
             let streamConfig = Self.makeStreamConfiguration(configuration)
-            let delegate = ScreenStreamDelegate(onFrame: { buffer, ts, _ in onFrame(buffer, ts) })
+            let delegate = ScreenStreamDelegate(
+                onFrame: { buffer, ts, _ in onFrame(buffer, ts) },
+                onInactive: onInactive
+            )
             try await installStream(
                 streamID: streamID,
                 filter: filter,

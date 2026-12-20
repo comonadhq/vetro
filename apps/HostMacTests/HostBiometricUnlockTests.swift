@@ -61,6 +61,9 @@ struct HostBiometricUnlockTests {
 
         let releaseCountBefore = await harness.controller.inputEngine.releaseInvocationCount
         let startCountBefore = await harness.captureSource.startCallCount()
+        await harness.captureSource.simulateDisplayInactive()
+        try await waitUntilMain { harness.controller.isCaptureActive == false }
+
         let requestID = UUID()
         let challenge = try await harness.requestChallenge(requestID: requestID)
         #expect(challenge.requestID == requestID)
@@ -82,6 +85,7 @@ struct HostBiometricUnlockTests {
         #expect(harness.powerPort.isScreenLocked() == false)
         #expect(await harness.controller.inputEngine.releaseInvocationCount >= releaseCountBefore + 2)
         #expect(await harness.captureSource.startCallCount() > startCountBefore)
+        #expect(harness.controller.isCaptureActive == true)
 
         let typedChars = harness.injector.recordedActions().compactMap { action -> String? in
             if case let .unicodeText(text) = action { return text }
@@ -275,7 +279,7 @@ struct HostBiometricUnlockTests {
         )
         let result = await coordinator.evaluateApproval(approval, peer: peer, hooks: hooks, auditWriter: auditWriter)
         #expect(result == UnlockResultPayload(requestID: requestID, status: .unlocked))
-        #expect(trace.effects == ["wake", "release", "type:true", "release", "restartCapture"])
+        #expect(trace.effects == ["wake", "release", "type:true", "release"])
 
         let erased = await coordinator.eraseOnDisableOrRevoke(
             reason: .erasedOnRevoke,
@@ -323,8 +327,7 @@ struct HostBiometricUnlockTests {
                 trace.effects.append("type:\(typed == expectedSecret)")
                 trace.isLocked = false
                 return true
-            },
-            onUnlockedCaptureRestart: { trace.effects.append("restartCapture") }
+            }
         )
     }
 }

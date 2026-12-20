@@ -19,7 +19,9 @@ struct HostDisplaySurfaceState {
     var displayObserver: DisplayReconfigurationObserver?
     var surfaceOperationEpoch: UInt64 = 0
     var activeWindowStreamID: UUID?
+    var activeDisplayStreamID: UUID?
     var activeWindowEntry: AdvertisedWindowEntry?
+    var isUnlockCaptureRestartInFlight = false
     var lastAdvertisedInputEnabled: Bool?
 
     mutating func resetForNewSession() {
@@ -32,7 +34,9 @@ struct HostDisplaySurfaceState {
         surfaceStatusSummary = nil
         surfaceOperationEpoch &+= 1
         activeWindowStreamID = nil
+        activeDisplayStreamID = nil
         activeWindowEntry = nil
+        isUnlockCaptureRestartInFlight = false
         lastAdvertisedInputEnabled = nil
     }
 }

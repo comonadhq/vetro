@@ -93,7 +93,6 @@ extension HostBiometricUnlockCoordinator {
         guard unlocked else {
             return .failedUnlockDidNotClear
         }
-        await hooks.onUnlockedCaptureRestart()
         return .unlocked
     }
 

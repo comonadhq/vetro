@@ -12,6 +12,10 @@
       "obligation": "UNLOCK-6"
     },
     {
+      "path": "Sources/CapturePipeline/**",
+      "obligation": "UNLOCK-2"
+    },
+    {
       "path": "Sources/CoreProtocol/**",
       "obligation": "UNLOCK-1"
     },

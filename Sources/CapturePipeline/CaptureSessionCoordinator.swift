@@ -17,6 +17,16 @@
         let handler: CaptureSessionCoordinator.PacketHandler
     }
 
+    struct DisplayStreamLaunch {
+        let startedEpoch: UInt64
+        let ownerID: UUID?
+        let streamID: UUID
+        let displayID: UInt32
+        let config: VideoEncoderConfiguration
+        let encoder: any VideoFrameEncoder
+        let onInactive: (@Sendable (UUID, UUID) async -> Void)?
+    }
+
     public actor CaptureSessionCoordinator {
         public typealias EncoderFactory = @Sendable (VideoEncoderConfiguration) throws(CaptureError)
             -> any VideoFrameEncoder
@@ -75,6 +85,7 @@
             codec: VideoCodec = .hevc,
             profile: TransportProfile = .localNetwork,
             surfaceRevision: UInt64 = 1,
+            onInactive: (@Sendable (UUID, UUID) async -> Void)? = nil,
             onEncodedPacket: @escaping PacketHandler
         ) async throws(CaptureError) -> DisplayDescriptor {
             captureEpoch &+= 1
@@ -111,27 +122,80 @@
                 windowIdentity: nil,
                 handler: onEncodedPacket
             ))
+            isCapturing = true
+            try await launchDisplayStream(DisplayStreamLaunch(
+                startedEpoch: startedEpoch,
+                ownerID: ownerID,
+                streamID: streamID,
+                displayID: selected.id,
+                config: config,
+                encoder: newEncoder,
+                onInactive: onInactive
+            ))
+            return selected
+        }
 
+        private func launchDisplayStream(_ launch: DisplayStreamLaunch) async throws(CaptureError) {
             do throws(CaptureError) {
                 try await captureSource.startCapture(
-                    streamID: streamID,
-                    displayID: selected.id,
-                    configuration: config,
+                    streamID: launch.streamID,
+                    displayID: launch.displayID,
+                    configuration: launch.config,
                     onFrame: { [weak self] buffer, timestampUs in
-                        Task { await self?.handleCapturedFrame(buffer, timestampUs: timestampUs, epoch: startedEpoch) }
+                        Task {
+                            await self?.handleCapturedFrame(
+                                buffer,
+                                timestampUs: timestampUs,
+                                epoch: launch.startedEpoch
+                            )
+                        }
+                    },
+                    onInactive: { [weak self] in
+                        Task {
+                            await self?.handleDisplayInactive(
+                                epoch: launch.startedEpoch,
+                                ownerID: launch.ownerID,
+                                streamID: launch.streamID,
+                                onInactive: launch.onInactive
+                            )
+                        }
                     }
                 )
             } catch {
-                await cleanupAfterStartFailure(epoch: startedEpoch, streamID: streamID, encoder: newEncoder)
+                await cleanupAfterStartFailure(
+                    epoch: launch.startedEpoch,
+                    streamID: launch.streamID,
+                    encoder: launch.encoder
+                )
                 throw error
             }
-            guard captureEpoch == startedEpoch else {
-                await captureSource.stopCapture(streamID: streamID)
-                await newEncoder.invalidate()
+            guard captureEpoch == launch.startedEpoch else {
+                await captureSource.stopCapture(streamID: launch.streamID)
+                await launch.encoder.invalidate()
                 throw .encoderInvalidated
             }
-            isCapturing = true
-            return selected
+        }
+
+        private func handleDisplayInactive(
+            epoch: UInt64,
+            ownerID: UUID?,
+            streamID: UUID,
+            onInactive: (@Sendable (UUID, UUID) async -> Void)?
+        ) async {
+            guard isCapturing,
+                  captureEpoch == epoch,
+                  activeOwnerID == ownerID,
+                  activeStreamID == streamID
+            else {
+                return
+            }
+            captureEpoch &+= 1
+            let previous = detachActiveResources()
+            await captureSource.stopCapture(streamID: streamID)
+            await previous.encoder?.invalidate()
+            if let ownerID, let onInactive {
+                await onInactive(ownerID, streamID)
+            }
         }
 
         public func selectDisplay(

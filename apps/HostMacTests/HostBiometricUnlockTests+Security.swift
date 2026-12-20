@@ -147,333 +147,129 @@ struct HostBiometricUnlockSecurityTests {
         try store.savePassword("LocalMacSecret!")
         #expect(capturedAccessibility.withLock { $0 } == (kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String))
     }
-}
 
-final class MutableTestClockBox: @unchecked Sendable {
-    private let current = Mutex<Int64>(1_800_000_000)
-    func now() -> Int64 { current.withLock { $0 } }
-    func advance(by seconds: Int64) { current.withLock { $0 += seconds } }
-}
+    @Test("Remote and observed unlock preserve Display 2 and restart after inactive display stream")
+    func unlockPreservesSecondDisplayAndRestartsAfterInactiveStream() async throws {
+        let secret = "Display2-Secret!"
+        let display1 = DisplayDescriptor(id: 1, name: "Display 1", width: 640, height: 360, scaleFactor: 2)
+        let display2 = DisplayDescriptor(id: 2, name: "Display 2", width: 800, height: 450, scaleFactor: 2)
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: secret,
+            displays: [display1, display2]
+        )
+        defer { Task { await harness.stop() } }
 
-final class UnlockTestPowerPort: HostPowerControlPort {
-    private struct State {
-        var locked: Bool
-        var wakeCalls = 0
-    }
+        try await harness.controller.enableRemoteUnlock(password: secret)
+        _ = try await harness.awaitLockState()
 
-    private let state: Mutex<State>
-    init(initialLocked: Bool) { state = Mutex(State(locked: initialLocked)) }
-    func setScreenLocked(_ locked: Bool) { state.withLock { $0.locked = locked } }
-    func wakeCallCount() -> Int { state.withLock(\.wakeCalls) }
-    func lockScreen() -> Bool { state.withLock { $0.locked = true }
-        return true
-    }
-
-    func isScreenLocked() -> Bool { state.withLock(\.locked) }
-    func wakeDisplayForUnlock() -> Bool { state.withLock { $0.wakeCalls += 1 }
-        return true
-    }
-
-    func canSleepSystem() -> Bool { true }
-    func sleepSystem() -> Bool { true }
-}
-
-final class UnlockVerifyingHIDInjector: HIDEventInjector, @unchecked Sendable {
-    private struct State {
-        var actions: [InjectedHIDAction] = []
-        var typedBuffer = ""
-    }
-
-    private let state = Mutex<State>(State())
-    private let expectedPassword: String?
-    private let onMatchedReturn: @Sendable () -> Void
-
-    init(expectedPassword: String?, onMatchedReturn: @escaping @Sendable () -> Void) {
-        self.expectedPassword = expectedPassword
-        self.onMatchedReturn = onMatchedReturn
-    }
-
-    func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
-        let shouldUnlock = state.withLock { current -> Bool in
-            current.actions.append(action)
-            switch action {
-            case let .unicodeText(text):
-                current.typedBuffer.append(text)
-                return false
-            case let .key(scancode, isDown, _) where scancode == HostUnlockPasswordTyper.returnKeyScancode && !isDown:
-                let matched = expectedPassword != nil && current.typedBuffer == expectedPassword
-                current.typedBuffer = ""
-                return matched
-            default:
-                return false
+        let selectBytes = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 2).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: selectBytes))
+        try await waitUntilMain {
+            if case let .display(info) = harness.controller.surfaceState.activeOutcome?.surface {
+                return info.displayID == 2
             }
+            return false
         }
-        if shouldUnlock {
-            onMatchedReturn()
-        }
-    }
 
-    func count() -> Int {
-        state.withLock { $0.actions.count }
-    }
+        harness.powerPort.setScreenLocked(true)
+        await harness.controller.handleObservedScreenLockChange(true)
+        _ = try await harness.awaitLockState()
+        let startsBeforeActiveUnlock = await harness.captureSource.startCallCount()
 
-    func recordedActions() -> [InjectedHIDAction] {
-        state.withLock { $0.actions }
-    }
-}
-
-actor CountingDisplayCaptureSource: DisplayCaptureSource {
-    private let displays: [DisplayDescriptor]
-    private var starts = 0
-
-    init(displays: [DisplayDescriptor]) {
-        self.displays = displays
-    }
-
-    func startCallCount() -> Int {
-        starts
-    }
-
-    func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
-        displays
-    }
-
-    func startCapture(
-        streamID _: UUID,
-        displayID: UInt32,
-        configuration _: VideoEncoderConfiguration,
-        onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
-    ) async throws(CaptureError) {
-        guard displays.contains(where: { $0.id == displayID }) else {
-            throw .displayNotFound(displayID)
-        }
-        starts += 1
-    }
-
-    func stopCapture(streamID _: UUID?) async {}
-}
-
-final class MutableAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
-    private let trusted: Mutex<Bool>
-
-    init(trusted: Bool) {
-        self.trusted = Mutex(trusted)
-    }
-
-    func setTrusted(_ value: Bool) {
-        trusted.withLock { $0 = value }
-    }
-
-    func isAccessibilityTrusted() -> Bool {
-        trusted.withLock { $0 }
-    }
-}
-
-private struct HarnessControllerDeps {
-    let captureSource: CountingDisplayCaptureSource
-    let injector: UnlockVerifyingHIDInjector
-    let accessibilityChecker: MutableAccessibilityChecker
-    let powerPort: UnlockTestPowerPort
-    let auditLog: HostAuditLog
-    let passwordStore: InMemoryHostUnlockPasswordStore
-    let clockBox: MutableTestClockBox
-}
-
-private struct BiometricUnlockHarnessParts {
-    let controller: HostSessionController
-    let client: ClientQuicTransport
-    let powerPort: UnlockTestPowerPort
-    let injector: UnlockVerifyingHIDInjector
-    let captureSource: CountingDisplayCaptureSource
-    let accessibilityChecker: MutableAccessibilityChecker
-    let passwordStore: InMemoryHostUnlockPasswordStore
-    let auditLog: HostAuditLog
-    let auditDir: URL
-    let clockBox: MutableTestClockBox
-}
-
-@MainActor
-final class BiometricUnlockTestHarness {
-    let controller: HostSessionController
-    let client: ClientQuicTransport
-    let powerPort: UnlockTestPowerPort
-    let injector: UnlockVerifyingHIDInjector
-    let captureSource: CountingDisplayCaptureSource
-    let accessibilityChecker: MutableAccessibilityChecker
-    let passwordStore: InMemoryHostUnlockPasswordStore
-    let auditLog: HostAuditLog
-    let auditDir: URL
-    let clockBox: MutableTestClockBox
-
-    private var wirePayloads: [Data] = []
-    private var pendingMessages: [ControlMessage] = []
-
-    private init(_ parts: BiometricUnlockHarnessParts) {
-        controller = parts.controller
-        client = parts.client
-        powerPort = parts.powerPort
-        injector = parts.injector
-        captureSource = parts.captureSource
-        accessibilityChecker = parts.accessibilityChecker
-        passwordStore = parts.passwordStore
-        auditLog = parts.auditLog
-        auditDir = parts.auditDir
-        clockBox = parts.clockBox
-    }
-
-    static func start(
-        initialScreenLocked: Bool,
-        expectedPasswordToUnlock: String?,
-        extraPeers: [PairedPeer] = []
-    ) async throws -> BiometricUnlockTestHarness {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let clockBox = MutableTestClockBox()
-        let powerPort = UnlockTestPowerPort(initialLocked: initialScreenLocked)
-        let injector = UnlockVerifyingHIDInjector(expectedPassword: expectedPasswordToUnlock) {
-            powerPort.setScreenLocked(false)
-        }
-        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-        let captureSource = CountingDisplayCaptureSource(displays: [display])
-        let accessibilityChecker = MutableAccessibilityChecker(trusted: true)
-        let passwordStore = InMemoryHostUnlockPasswordStore()
-        let auditDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vetro-unlock-audit-\(UUID().uuidString)", isDirectory: true)
-        let auditLog = HostAuditLog(directoryURL: auditDir)
-        let primaryPeer = PairedPeer(
-            id: "peer-primary",
-            name: "Owner iPhone",
-            publicKey: clientKey.publicKey,
-            pairedAtUnixSeconds: 1000
+        let requestID = UUID()
+        let challenge = try await harness.requestChallenge(requestID: requestID)
+        let approval = try UnlockApprovalPayload(
+            requestID: requestID,
+            challengeID: challenge.challengeID,
+            nonce: challenge.nonce,
+            biometricOutcome: .authenticated
         )
-        let controller = try makeHarnessController(
-            hostKey: hostKey,
-            peers: [primaryPeer] + extraPeers,
-            parts: HarnessControllerDeps(
-                captureSource: captureSource,
-                injector: injector,
-                accessibilityChecker: accessibilityChecker,
-                powerPort: powerPort,
-                auditLog: auditLog,
-                passwordStore: passwordStore,
-                clockBox: clockBox
-            )
-        )
-        try await controller.startHosting(port: 0)
-        let port = try #require(controller.listeningPort)
-        let client = ClientQuicTransport(clientStaticKey: clientKey)
-        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
-        let helloBytes = try ControlMessage.hello(
-            HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
-        ).encode()
-        try await client.sendFrame(WireFrame(channel: .control, payload: helloBytes))
-        return BiometricUnlockTestHarness(BiometricUnlockHarnessParts(
-            controller: controller,
-            client: client,
-            powerPort: powerPort,
-            injector: injector,
-            captureSource: captureSource,
-            accessibilityChecker: accessibilityChecker,
-            passwordStore: passwordStore,
-            auditLog: auditLog,
-            auditDir: auditDir,
-            clockBox: clockBox
-        ))
+        let outcome = try await harness.sendAndAwaitUnlockResult(.submitUnlockApproval(approval))
+        #expect(outcome == UnlockResultPayload(requestID: requestID, status: .unlocked))
+        _ = try await harness.awaitLockState()
+        #expect(await harness.captureSource.startCallCount() == startsBeforeActiveUnlock)
+        if case let .display(activeAfterRemote) = harness.controller.surfaceState.activeOutcome?.surface {
+            #expect(activeAfterRemote.displayID == 2)
+        } else {
+            Issue.record("Expected Display 2 after remote unlock")
+        }
+
+        harness.powerPort.setScreenLocked(true)
+        await harness.controller.handleObservedScreenLockChange(true)
+        _ = try await harness.awaitLockState()
+        await harness.captureSource.simulateDisplayInactive()
+        try await waitUntilMain { harness.controller.isCaptureActive == false }
+
+        harness.powerPort.setScreenLocked(false)
+        await harness.controller.handleObservedScreenLockChange(false)
+        _ = try await harness.awaitLockState()
+        #expect(harness.controller.isCaptureActive == true)
+        #expect(await harness.captureSource.startCallCount() == startsBeforeActiveUnlock + 1)
+        if case let .display(activeAfterObserved) = harness.controller.surfaceState.activeOutcome?.surface {
+            #expect(activeAfterObserved.displayID == 2)
+        } else {
+            Issue.record("Expected Display 2 after observed unlock restart")
+        }
     }
 
-    private static func makeHarnessController(
-        hostKey: NoisePrivateKey,
-        peers: [PairedPeer],
-        parts: HarnessControllerDeps
-    ) throws -> HostSessionController {
-        try HostSessionController(
-            hostStaticKey: hostKey,
-            hostName: "Studio Mac",
-            enableBonjour: false,
-            peerStore: InMemoryPeerStore(initialPeers: peers),
-            captureSource: parts.captureSource,
-            inputInjector: parts.injector,
-            accessibilityChecker: parts.accessibilityChecker,
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds },
-            tailnetSettings: makeIsolatedHostTailnetSettings(),
-            clock: { parts.clockBox.now() },
-            powerServices: HostPowerServices(powerControlPort: parts.powerPort),
-            careServices: HostCareServices(auditLog: parts.auditLog),
-            unlockServices: HostUnlockServices(
-                passwordStore: parts.passwordStore,
-                settings: .inMemory(),
-                screenLockObserver: InertScreenLockObserver(),
-                wakeSettleDelay: .zero,
-                unlockPollInterval: .zero,
-                unlockPollAttempts: 3
+    @Test("Observed unlock restores focused Window surface after inactive lock stream")
+    func observedUnlockRestoresFocusedWindowSurface() async throws {
+        let display1 = DisplayDescriptor(id: 1, name: "Display 1", width: 640, height: 360, scaleFactor: 2)
+        let windowIdentity = try WindowIdentity(windowID: 4242, ownerPID: 99, catalogRevision: 1)
+        let windowEntry = try AdvertisedWindowEntry(
+            descriptor: WindowDescriptor(
+                identity: windowIdentity,
+                title: "Notes",
+                applicationName: "Notes",
+                bundleID: "com.apple.Notes",
+                availability: .visible
             ),
-            localProtocolFeatures: .v1Baseline
+            windowFrameGlobalPoints: SurfaceRect(x: 40, y: 40, width: 800, height: 600),
+            scaleFactor: 2
         )
-    }
-
-    func stop() async {
-        await client.close()
-        await controller.stopHosting()
-        try? FileManager.default.removeItem(at: auditDir)
-    }
-
-    func capturedWirePayloads() -> [Data] {
-        wirePayloads
-    }
-
-    func awaitLockState() async throws -> HostLockStatePayload {
-        for _ in 0 ..< 12 {
-            let message = try await nextControlMessage()
-            if case let .hostLockState(state) = message {
-                return state
-            }
-        }
-        Issue.record("Timed out waiting for hostLockState")
-        return HostLockStatePayload(
-            isScreenLocked: false,
-            isRemoteUnlockEnabled: false,
-            isRemoteUnlockConfigured: false
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            displays: [display1],
+            windows: [windowEntry]
         )
-    }
+        defer { Task { await harness.stop() } }
 
-    func requestChallenge(requestID: UUID) async throws -> UnlockChallengePayload {
-        let encoded = try ControlMessage.requestUnlockChallenge(requestID: requestID).encode()
-        wirePayloads.append(encoded)
-        try await client.sendFrame(WireFrame(channel: .control, payload: encoded))
-        for _ in 0 ..< 12 {
-            let message = try await nextControlMessage()
-            if case let .unlockChallenge(challenge) = message, challenge.requestID == requestID {
-                return challenge
-            }
-        }
-        throw ProtocolError.truncatedFrame
-    }
+        let listReq = try ControlMessage.listWindows(requestID: UUID()).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: listReq))
+        try await waitUntilMain { !harness.controller.surfaceState.advertisedWindows.isEmpty }
+        let advertisedID = try #require(harness.controller.surfaceState.advertisedWindows.keys.first)
 
-    func sendAndAwaitUnlockResult(_ outgoing: ControlMessage) async throws -> UnlockResultPayload {
-        let encoded = try outgoing.encode()
-        wirePayloads.append(encoded)
-        try await client.sendFrame(WireFrame(channel: .control, payload: encoded))
-        for _ in 0 ..< 12 {
-            let message = try await nextControlMessage()
-            if case let .unlockResult(result) = message {
-                return result
+        let selectWin = try ControlMessage.focusWindow(requestID: UUID(), identity: advertisedID).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: selectWin))
+        try await waitUntilMain {
+            guard let activeSurface = harness.controller.surfaceState.activeOutcome?.surface else {
+                return false
             }
+            if case let .window(info) = activeSurface {
+                return info.identity.windowID == 4242
+            }
+            return false
         }
-        Issue.record("Timed out waiting for unlockResult")
-        return UnlockResultPayload(requestID: UUID(), status: .failedUnlockDidNotClear)
-    }
+        let windowStartsBeforeLock = await harness.captureSource.windowStartCallCount()
 
-    private func nextControlMessage() async throws -> ControlMessage {
-        if !pendingMessages.isEmpty {
-            return pendingMessages.removeFirst()
-        }
-        while true {
-            let frame = try await client.receiveFrame()
-            wirePayloads.append(frame.payload)
-            if frame.channel == .control {
-                return try ControlMessage.decode(frame.payload)
-            }
+        harness.powerPort.setScreenLocked(true)
+        await harness.controller.handleObservedScreenLockChange(true)
+        _ = try await harness.awaitLockState()
+        await harness.captureSource.simulateWindowInactive()
+        try await waitUntilMain { harness.controller.isCaptureActive == false }
+
+        harness.powerPort.setScreenLocked(false)
+        await harness.controller.handleObservedScreenLockChange(false)
+        _ = try await harness.awaitLockState()
+        #expect(harness.controller.isCaptureActive == true)
+        #expect(await harness.captureSource.windowStartCallCount() == windowStartsBeforeLock + 1)
+        let activeAfterUnlock = harness.controller.surfaceState.activeOutcome?.surface
+        if case let .window(restoredWindow) = activeAfterUnlock {
+            #expect(restoredWindow.identity.windowID == 4242)
+        } else {
+            Issue.record("Expected focused window surface restored after unlock")
         }
     }
 }

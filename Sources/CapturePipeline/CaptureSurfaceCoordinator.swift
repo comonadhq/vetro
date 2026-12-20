@@ -18,29 +18,35 @@
 
     public struct DisplaySurfaceStartRequest: Sendable {
         public let ownerID: UUID
+        public let streamID: UUID
         public let displayID: UInt32?
         public let isVirtual: Bool
         public let aspect: DisplayAspect?
         public let codec: VideoCodec
         public let profile: TransportProfile
         public let boundsResolver: @Sendable (UInt32) -> DisplayBounds?
+        public let onDisplayInactive: (@Sendable (UUID, UUID) async -> Void)?
 
         public init(
             ownerID: UUID,
+            streamID: UUID = UUID(),
             displayID: UInt32?,
             isVirtual: Bool = false,
             aspect: DisplayAspect? = nil,
             codec: VideoCodec = .hevc,
             profile: TransportProfile = .localNetwork,
-            boundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds?
+            boundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds?,
+            onDisplayInactive: (@Sendable (UUID, UUID) async -> Void)? = nil
         ) {
             self.ownerID = ownerID
+            self.streamID = streamID
             self.displayID = displayID
             self.isVirtual = isVirtual
             self.aspect = aspect
             self.codec = codec
             self.profile = profile
             self.boundsResolver = boundsResolver
+            self.onDisplayInactive = onDisplayInactive
         }
     }
 
@@ -132,7 +138,7 @@
             onEncodedPacket: @escaping PacketHandler
         ) async throws(CaptureError) -> CaptureSurfaceReceipt {
             let token = try await beginSurfaceOrThrow(ownerID: request.ownerID, inputEngine: inputEngine)
-            let streamID = UUID()
+            let streamID = request.streamID
             do throws(CaptureError) {
                 let selected = try await start(
                     ownerID: request.ownerID,
@@ -141,6 +147,7 @@
                     codec: request.codec,
                     profile: request.profile,
                     surfaceRevision: token.revision,
+                    onInactive: request.onDisplayInactive,
                     onEncodedPacket: onEncodedPacket
                 )
                 guard let bounds = request.boundsResolver(selected.id) else {

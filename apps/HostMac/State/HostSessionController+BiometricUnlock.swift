@@ -164,26 +164,102 @@ extension HostSessionController {
         guard let sessionID = activeSessionID, let arbiter = sessionArbiter, activeSessionWelcomeSent else {
             return
         }
-        if !isLocked, !isCaptureActive {
-            await restartCaptureAfterUnlock(sessionID: sessionID, on: arbiter)
+        if !isLocked {
+            if !isCaptureActive {
+                await restartCaptureAfterUnlock(sessionID: sessionID, on: arbiter)
+            } else {
+                await captureCoordinator.requestKeyframe(ownerID: sessionID)
+            }
         }
         await sendHostLockStateIfNegotiated(sessionID: sessionID, on: arbiter)
     }
 
     func restartCaptureAfterUnlock(sessionID: UUID, on host: HostSessionArbiter) async {
-        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
+        guard isHosting,
+              activeSessionID == sessionID,
+              activeSessionWelcomeSent,
+              !isCaptureActive,
+              !surfaceState.isUnlockCaptureRestartInFlight
+        else {
             return
         }
+        surfaceState.isUnlockCaptureRestartInFlight = true
+        defer { surfaceState.isUnlockCaptureRestartInFlight = false }
         acquireSessionHold(for: sessionID, includeSystem: true, includeDisplay: true)
+        let previousOutcome = surfaceState.activeOutcome
+        let previousWindow = surfaceState.activeWindowEntry
         let opEpoch = beginSurfaceOperation()
-        let request = DisplayFallbackRequest(
+        if await restorePreviousSurfaceAfterUnlock(
+            previousOutcome: previousOutcome,
+            previousWindow: previousWindow,
+            opEpoch: opEpoch,
+            sessionID: sessionID,
+            on: host
+        ) {
+            return
+        }
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+            return
+        }
+        let fallback = DisplayFallbackRequest(
             requestID: nil,
             opEpoch: opEpoch,
             reason: .noDisplays,
             rejection: nil,
             sessionID: sessionID
         )
-        await fallbackToAvailableDisplay(request, on: host)
+        await fallbackToAvailableDisplay(fallback, on: host)
+    }
+
+    private func restorePreviousSurfaceAfterUnlock(
+        previousOutcome: SurfaceOutcome?,
+        previousWindow: AdvertisedWindowEntry?,
+        opEpoch: UInt64,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        switch previousOutcome?.surface {
+        case let .display(info):
+            let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
+            let options = DisplayActivationOptions(
+                displayID: info.displayID,
+                isVirtual: info.isVirtual,
+                aspect: info.aspect,
+                codec: surfaceState.activeCodec,
+                welcomeGate: gate
+            )
+            let result = await activateDisplaySurface(options, sessionID: sessionID)
+            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+                return true
+            }
+            guard case let .success(receipt) = result,
+                  let outcome = try? SurfaceOutcome(
+                      requestID: nil,
+                      surfaceRevision: receipt.token.revision,
+                      surface: receipt.surface,
+                      rejection: nil
+                  )
+            else {
+                return false
+            }
+            await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
+            return true
+        case .window:
+            guard let previousWindow else {
+                return false
+            }
+            let activation = WindowSurfaceActivation(
+                entry: previousWindow,
+                requestID: nil,
+                opEpoch: opEpoch,
+                sessionID: sessionID,
+                rejection: nil
+            )
+            await startVerifiedWindowSurface(activation, on: host)
+            return true
+        case .unavailable, nil:
+            return false
+        }
     }
 
     private func handleRequestUnlockChallenge(
@@ -264,9 +340,6 @@ extension HostSessionController {
                     using: self.unlockPasswordInjector,
                     isStillAuthorized: isStillAuthorized
                 )
-            },
-            onUnlockedCaptureRestart: { [weak self] in
-                await self?.restartCaptureAfterUnlock(sessionID: sessionID, on: host)
             }
         )
         let result = await unlockCoordinator.evaluateApproval(
@@ -284,7 +357,7 @@ extension HostSessionController {
         }
         await sendControl(.unlockResult(result), sessionID: sessionID, on: host)
         if result.status == .unlocked {
-            await sendHostLockStateIfNegotiated(sessionID: sessionID, on: host)
+            await handleObservedScreenLockChange(false)
         }
     }
 

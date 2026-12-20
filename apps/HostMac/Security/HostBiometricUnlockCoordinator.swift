@@ -65,7 +65,6 @@ struct UnlockExecutionHooks {
     let wakeDisplay: () -> Bool
     let releaseAllInputs: () async -> Void
     let typePassword: (String, () -> Bool) -> Bool
-    let onUnlockedCaptureRestart: () async -> Void
 }
 
 struct UnlockAuditSubject {
