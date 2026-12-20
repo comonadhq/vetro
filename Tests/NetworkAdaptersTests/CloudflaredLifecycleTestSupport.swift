@@ -91,9 +91,9 @@ import TransportCore
                 )
             }
             let handle = try await runner.waitForHandle(at: 0)
-            handle.setTerminateGate(terminateGate)
             handle.emitStderr("INF https://\(hostname)")
             let route = try await startTask.value
+            handle.setTerminateGate(terminateGate)
             return QuickTunnelTestFixture(
                 state: state,
                 clockStream: clockStream,

@@ -352,9 +352,9 @@ import TransportCore
                 )
             }
             let handleA = try await runner.waitForHandle(at: 0)
-            handleA.setTerminateGate(gateA)
             handleA.emitStderr("INF https://alpha-fox.trycloudflare.com")
             let routeA = try await startATask.value
+            handleA.setTerminateGate(gateA)
 
             let stopATask = Task { await supervisor.stop() }
             await gateA.waitUntilPaused()
