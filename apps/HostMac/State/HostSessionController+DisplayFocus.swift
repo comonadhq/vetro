@@ -24,6 +24,8 @@ struct HostDisplaySurfaceState {
     var pendingSurfaceActivationTokens: Set<UUID> = []
     var hasDeferredUnlockRecovery = false
     var isUnlockCaptureRestartInFlight = false
+    var unlockRecoveryGeneration: UInt64 = 0
+    var inactiveFollowUpGenerationUsed: UInt64?
     var isCaptureSuppressedByUserStop = false
     var lastAdvertisedInputEnabled: Bool?
 

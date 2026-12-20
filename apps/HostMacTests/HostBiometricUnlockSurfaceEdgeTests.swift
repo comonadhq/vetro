@@ -132,39 +132,8 @@ struct HostBiometricUnlockSurfaceEdgeTests {
 
     @Test("User stop during window unlock restoration suppresses full-display fallback")
     func userStopDuringWindowRestorationSuppressesDisplayFallback() async throws {
-        let display1 = DisplayDescriptor(id: 1, name: "Display 1", width: 640, height: 360, scaleFactor: 2)
-        let windowIdentity = try WindowIdentity(windowID: 9101, ownerPID: 99, catalogRevision: 1)
-        let windowEntry = try AdvertisedWindowEntry(
-            descriptor: WindowDescriptor(
-                identity: windowIdentity,
-                title: "SecretDoc",
-                applicationName: "Notes",
-                bundleID: "com.apple.Notes",
-                availability: .visible
-            ),
-            windowFrameGlobalPoints: SurfaceRect(x: 40, y: 40, width: 800, height: 600),
-            scaleFactor: 2
-        )
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false,
-            expectedPasswordToUnlock: nil,
-            displays: [display1],
-            windows: [windowEntry]
-        )
+        let harness = try await startFocusedWindowHarness(windowID: 9101, title: "SecretDoc")
         defer { Task { await harness.stop() } }
-
-        let listReq = try ControlMessage.listWindows(requestID: UUID()).encode()
-        try await harness.client.sendFrame(WireFrame(channel: .control, payload: listReq))
-        try await waitUntilMain { !harness.controller.surfaceState.advertisedWindows.isEmpty }
-        let advertisedID = try #require(harness.controller.surfaceState.advertisedWindows.keys.first)
-
-        let selectWin = try ControlMessage.focusWindow(requestID: UUID(), identity: advertisedID).encode()
-        try await harness.client.sendFrame(WireFrame(channel: .control, payload: selectWin))
-        try await waitUntilMain {
-            guard let surface = harness.controller.surfaceState.activeOutcome?.surface else { return false }
-            if case let .window(info) = surface { return info.identity.windowID == 9101 }
-            return false
-        }
 
         harness.powerPort.setScreenLocked(true)
         await harness.controller.handleObservedScreenLockChange(true)
@@ -439,6 +408,54 @@ extension HostBiometricUnlockSurfaceEdgeTests {
         try await waitUntilMain {
             await harness.captureSource.startCallCount() == startsBeforeUnlock + 1
                 && harness.controller.isCaptureActive
+        }
+    }
+
+    @Test("Two consecutive unlocked window interruptions without a new unlock stop after one follow-up")
+    func consecutiveUnlockedWindowInterruptionsStopAfterOneFollowUp() async throws {
+        let harness = try await startFocusedWindowHarness(windowID: 9401, title: "Notes3")
+        defer { Task { await harness.stop() } }
+
+        harness.powerPort.setScreenLocked(true)
+        await harness.controller.handleObservedScreenLockChange(true)
+        _ = try await harness.awaitLockState()
+        await harness.captureSource.simulateWindowInactive(reason: .systemInactive)
+        try await waitUntilMain { harness.controller.isCaptureActive == false }
+
+        let displayStartsBefore = await harness.captureSource.startCallCount()
+        let windowStartsBefore = await harness.captureSource.windowStartCallCount()
+        await harness.captureSource.blockNextWindowStart()
+
+        let firstUnlock = Task { @MainActor in
+            harness.powerPort.setScreenLocked(false)
+            await harness.controller.handleObservedScreenLockChange(false)
+        }
+        await harness.captureSource.awaitWindowStartEntered()
+
+        await harness.captureSource.simulateWindowInactive(reason: .systemInactive)
+        try await waitUntilMain { harness.controller.surfaceState.activeWindowStreamID == nil }
+        await harness.captureSource.blockNextWindowStart()
+        await harness.captureSource.releaseBlockedWindowStart()
+
+        await harness.captureSource.awaitWindowStartEntered()
+        await harness.captureSource.simulateWindowInactive(reason: .systemInactive)
+        try await waitUntilMain { harness.controller.surfaceState.activeWindowStreamID == nil }
+        await harness.captureSource.releaseBlockedWindowStart()
+        await firstUnlock.value
+
+        #expect(await harness.captureSource.windowStartCallCount() == windowStartsBefore + 2)
+        #expect(await harness.captureSource.startCallCount() == displayStartsBefore)
+        #expect(harness.controller.isCaptureActive == false)
+
+        await harness.controller.handleObservedScreenLockChange(false)
+        try await waitUntilMain {
+            await harness.captureSource.windowStartCallCount() == windowStartsBefore + 3
+                && harness.controller.isCaptureActive
+        }
+        if case let .window(restored) = harness.controller.surfaceState.activeOutcome?.surface {
+            #expect(restored.identity.windowID == 9401)
+        } else {
+            Issue.record("Expected focused window restored after a new unlock")
         }
     }
 }

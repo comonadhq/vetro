@@ -125,7 +125,10 @@ extension HostSessionController {
             || surfaceState.hasDeferredUnlockRecovery {
             surfaceState.activeWindowStreamID = nil
             isCaptureActive = false
-            if !power.powerControlPort.isScreenLocked(), !surfaceState.isCaptureSuppressedByUserStop {
+            if !power.powerControlPort.isScreenLocked(),
+               !surfaceState.isCaptureSuppressedByUserStop,
+               !surfaceState.hasDeferredUnlockRecovery,
+               consumeInactiveFollowUpBudget() {
                 surfaceState.hasDeferredUnlockRecovery = true
             }
             await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
@@ -162,11 +165,21 @@ extension HostSessionController {
            activeSessionWelcomeSent {
             if surfaceState.pendingSurfaceActivationTokens.isEmpty,
                !surfaceState.isUnlockCaptureRestartInFlight {
-                await restartCaptureAfterUnlock(sessionID: ownerID, on: arbiter)
-            } else {
+                if consumeInactiveFollowUpBudget() {
+                    await restartCaptureAfterUnlock(sessionID: ownerID, on: arbiter)
+                }
+            } else if !surfaceState.hasDeferredUnlockRecovery, consumeInactiveFollowUpBudget() {
                 surfaceState.hasDeferredUnlockRecovery = true
             }
         }
+    }
+
+    private func consumeInactiveFollowUpBudget() -> Bool {
+        guard surfaceState.inactiveFollowUpGenerationUsed != surfaceState.unlockRecoveryGeneration else {
+            return false
+        }
+        surfaceState.inactiveFollowUpGenerationUsed = surfaceState.unlockRecoveryGeneration
+        return true
     }
 
     func handleObservedScreenLockChange(_ isLocked: Bool, expectedEpoch: UInt64? = nil) async {
@@ -182,13 +195,18 @@ extension HostSessionController {
         }
         if isLocked {
             surfaceState.hasDeferredUnlockRecovery = false
-        } else if surfaceState.isCaptureSuppressedByUserStop {
-            surfaceState.hasDeferredUnlockRecovery = false
-        } else if !surfaceState.pendingSurfaceActivationTokens.isEmpty || surfaceState.isUnlockCaptureRestartInFlight {
-            surfaceState.hasDeferredUnlockRecovery = true
         } else {
-            surfaceState.hasDeferredUnlockRecovery = false
-            await reconcileCaptureAfterUnlock(sessionID: sessionID, on: arbiter)
+            surfaceState.unlockRecoveryGeneration &+= 1
+            surfaceState.inactiveFollowUpGenerationUsed = nil
+            if surfaceState.isCaptureSuppressedByUserStop {
+                surfaceState.hasDeferredUnlockRecovery = false
+            } else if !surfaceState.pendingSurfaceActivationTokens.isEmpty || surfaceState
+                .isUnlockCaptureRestartInFlight {
+                surfaceState.hasDeferredUnlockRecovery = true
+            } else {
+                surfaceState.hasDeferredUnlockRecovery = false
+                await reconcileCaptureAfterUnlock(sessionID: sessionID, on: arbiter)
+            }
         }
         await sendHostLockStateIfNegotiated(sessionID: sessionID, on: arbiter)
     }
