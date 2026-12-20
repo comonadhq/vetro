@@ -108,6 +108,7 @@ import TransportCore
             startEpoch: UInt64?
         ) {
             activeHandle = handle
+            activeHandleGeneration = startGeneration
             activeConfigDirectory = configDirectory
             setRunningNamedState(route: route, generation: startGeneration)
             monitorTask = Task {

@@ -169,40 +169,6 @@ import TransportCore
             #expect(await supervisor.state == .runningNamed(route: replacement))
         }
 
-        @Test("Failed replacement binary lookup during pending stop still clears dead route")
-        func failedReplacementDuringPendingStopClearsDeadRoute() async throws {
-            let failProvider = ToggleableBinaryProvider()
-            let failRunner = ControlledCloudflaredRunner()
-            let failSupervisor = CloudflaredSupervisor(
-                binaryProvider: failProvider,
-                processRunner: failRunner,
-                clock: { 1_800_000_000 }
-            )
-            let failGate = LifecycleGate()
-            _ = try await failSupervisor.startNamedTunnel(
-                hostname: "stale.example.com",
-                tunnelToken: "tok-stale",
-                startEpoch: 10
-            )
-            let staleHandle = try await failRunner.waitForHandle(at: 0)
-            staleHandle.setTerminateGate(failGate)
-            let stopStaleTask = Task { await failSupervisor.stop() }
-            await failGate.waitUntilPaused()
-            failProvider.shouldFail.withLock { $0 = true }
-            await #expect(throws: NetworkAdapterError.self) {
-                _ = try await failSupervisor.startNamedTunnel(
-                    hostname: "broken.example.com",
-                    tunnelToken: "tok-broken",
-                    startEpoch: 11
-                )
-            }
-            await failGate.release()
-            await stopStaleTask.value
-            #expect(staleHandle.wasTerminated)
-            #expect(await failSupervisor.activeRoute == nil)
-            #expect(await failSupervisor.state == .stopped)
-        }
-
         @Test("Unexpected process exit notifies handler only for active generation")
         func unexpectedExitNotifiesOnlyActiveGeneration() async throws {
             let exits = Mutex<[(UInt64?, Int32)]>([])
@@ -313,6 +279,97 @@ import TransportCore
             }
             #expect(collected.count <= SystemCloudflaredProcessHandle.maxBufferedStderrLines)
             #expect(collected.last == "line-399")
+        }
+    }
+
+    extension CloudflaredLifecycleTests {
+        @Test("Failed replacement binary lookup during pending stop still clears dead route")
+        func failedReplacementDuringPendingStopClearsDeadRoute() async throws {
+            let failProvider = ToggleableBinaryProvider()
+            let failRunner = ControlledCloudflaredRunner()
+            let failSupervisor = CloudflaredSupervisor(
+                binaryProvider: failProvider,
+                processRunner: failRunner,
+                clock: { 1_800_000_000 }
+            )
+            let failGate = LifecycleGate()
+            _ = try await failSupervisor.startNamedTunnel(
+                hostname: "stale.example.com",
+                tunnelToken: "tok-stale",
+                startEpoch: 10
+            )
+            let staleHandle = try await failRunner.waitForHandle(at: 0)
+            staleHandle.setTerminateGate(failGate)
+            let stopStaleTask = Task { await failSupervisor.stop() }
+            await failGate.waitUntilPaused()
+            failProvider.shouldFail.withLock { $0 = true }
+            await #expect(throws: NetworkAdapterError.self) {
+                _ = try await failSupervisor.startNamedTunnel(
+                    hostname: "broken.example.com",
+                    tunnelToken: "tok-broken",
+                    startEpoch: 11
+                )
+            }
+            await failGate.release()
+            await stopStaleTask.value
+            #expect(staleHandle.wasTerminated)
+            #expect(await failSupervisor.activeRoute == nil)
+            #expect(await failSupervisor.state == .stopped)
+        }
+
+        @Test("Stopping an unpublished replacement before earlier handle terminates keeps earlier route")
+        func stoppingUnpublishedReplacementKeepsEarlierRouteUntilEarlierHandleTerminates() async throws {
+            let gateA = LifecycleGate()
+            defer { Task { await gateA.release() } }
+            let runner = ControlledCloudflaredRunner()
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: ImmediateBinaryProvider(),
+                processRunner: runner,
+                clock: { 1_800_000_000 },
+                quickTunnelStartupTimeoutSeconds: 5.0
+            )
+            let policy = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 60)
+            let startATask = Task {
+                try await supervisor.startQuickTunnel(
+                    localPort: 8443,
+                    policyGuard: policy,
+                    startedAtUnixSeconds: 1_800_000_000,
+                    startEpoch: 1
+                )
+            }
+            let handleA = try await runner.waitForHandle(at: 0)
+            handleA.setTerminateGate(gateA)
+            handleA.emitStderr("INF https://alpha-fox.trycloudflare.com")
+            let routeA = try await startATask.value
+
+            let stopATask = Task { await supervisor.stop() }
+            await gateA.waitUntilPaused()
+            #expect(await supervisor.activeRoute == routeA)
+
+            let startBTask = Task {
+                try await supervisor.startQuickTunnel(
+                    localPort: 8443,
+                    policyGuard: policy,
+                    startedAtUnixSeconds: 1_800_000_000,
+                    startEpoch: 2
+                )
+            }
+            let handleB = try await runner.waitForHandle(at: 1)
+
+            let stopBTask = Task { await supervisor.stop() }
+            await handleB.waitUntilTerminated()
+            await #expect(throws: NetworkAdapterError.self) {
+                _ = try await startBTask.value
+            }
+            #expect(!handleA.wasTerminated)
+            #expect(await supervisor.activeRoute == routeA)
+
+            await gateA.release()
+            await stopATask.value
+            await stopBTask.value
+            #expect(handleA.wasTerminated)
+            #expect(await supervisor.activeRoute == nil)
+            #expect(await supervisor.state == .stopped)
         }
     }
 #endif

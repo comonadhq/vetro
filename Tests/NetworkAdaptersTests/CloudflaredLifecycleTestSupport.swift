@@ -177,7 +177,7 @@ import TransportCore
             var terminated = false
             var exited = false
             var status: Int32 = 0
-            var waiter: CheckedContinuation<Int32, Never>?
+            var waiters: [CheckedContinuation<Int32, Never>] = []
             var terminateGate: LifecycleGate?
         }
 
@@ -190,6 +190,7 @@ import TransportCore
         }
 
         var wasTerminated: Bool { state.withLock { $0.terminated } }
+        func waitUntilTerminated() async { _ = await waitUntilExit() }
         func setTerminateGate(_ gate: LifecycleGate?) { state.withLock { $0.terminateGate = gate } }
         func emitStderr(_ line: String) { stderrContinuation.yield(line) }
         func finishStderr() { stderrContinuation.finish() }
@@ -202,21 +203,22 @@ import TransportCore
 
         private func finishProcess(status: Int32, terminated: Bool) {
             stderrContinuation.finish()
-            let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
+            let waiters = state.withLock { current -> [CheckedContinuation<Int32, Never>] in
                 if terminated { current.terminated = true }
                 current.exited = true
                 current.status = status
-                defer { current.waiter = nil }
-                return current.waiter
+                let pending = current.waiters
+                current.waiters.removeAll()
+                return pending
             }
-            waiter?.resume(returning: status)
+            for waiter in waiters { waiter.resume(returning: status) }
         }
 
         func waitUntilExit() async -> Int32 {
             await withCheckedContinuation { continuation in
                 let immediateStatus: Int32? = state.withLock { current in
                     if current.exited { return current.status }
-                    current.waiter = continuation
+                    current.waiters.append(continuation)
                     return nil
                 }
                 if let immediateStatus { continuation.resume(returning: immediateStatus) }

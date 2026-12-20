@@ -147,6 +147,7 @@ import TransportCore
         private let quickTunnelPollIntervalSeconds: TimeInterval
 
         var activeHandle: (any CloudflaredProcessHandle)?
+        var activeHandleGeneration: UInt64?
         var activeConfigDirectory: URL?
         var monitorTask: Task<Void, Never>?
         private var pendingTerminations: [UUID: Task<Void, Never>] = [:]
@@ -245,6 +246,7 @@ import TransportCore
             )
             let handle = try processRunner.launch(launch)
             activeHandle = handle
+            activeHandleGeneration = startGeneration
             let route = try await awaitQuickTunnelRouteOrFail(handle: handle, startGeneration: startGeneration)
             guard !Task.isCancelled,
                   isEpochAllowed(startEpoch),
@@ -254,9 +256,10 @@ import TransportCore
                 let ownsHandle = activeHandle === handle
                 if ownsHandle {
                     activeHandle = nil
+                    activeHandleGeneration = nil
                 }
                 await handle.terminate()
-                if ownsHandle, generation == startGeneration {
+                if ownsHandle, generation == startGeneration, pendingTerminations.isEmpty {
                     publishedRouteGeneration = nil
                     state = .stopped
                 }
@@ -294,9 +297,10 @@ import TransportCore
                 let ownsHandle = activeHandle === handle
                 if ownsHandle {
                     activeHandle = nil
+                    activeHandleGeneration = nil
                 }
                 await handle.terminate()
-                if ownsHandle, generation == startGeneration {
+                if ownsHandle, generation == startGeneration, pendingTerminations.isEmpty {
                     publishedRouteGeneration = nil
                     state = .failed("Quick Tunnel failed to publish a trycloudflare.com URL")
                 }
@@ -347,10 +351,14 @@ import TransportCore
             monitorTask?.cancel()
             monitorTask = nil
             let handle = activeHandle
+            let handleGeneration = activeHandleGeneration
             activeHandle = nil
+            activeHandleGeneration = nil
             let configDir = activeConfigDirectory
             activeConfigDirectory = nil
-            let stoppedRouteGeneration = publishedRouteGeneration
+            let ownedRouteGeneration = (handleGeneration != nil && handleGeneration == publishedRouteGeneration)
+                ? handleGeneration
+                : nil
             var tasksToAwait = awaitExistingTerminations ? Array(pendingTerminations.values) : []
             if handle != nil || configDir != nil {
                 let termID = UUID()
@@ -358,7 +366,7 @@ import TransportCore
                     await handle?.terminate()
                     if let configDir { try? FileManager.default.removeItem(at: configDir) }
                     self.pendingTerminations.removeValue(forKey: termID)
-                    if let stoppedRouteGeneration, self.publishedRouteGeneration == stoppedRouteGeneration {
+                    if let ownedRouteGeneration, self.publishedRouteGeneration == ownedRouteGeneration {
                         self.publishedRouteGeneration = nil
                         self.state = .stopped
                     }
@@ -468,6 +476,7 @@ import TransportCore
                 return
             }
             activeHandle = nil
+            activeHandleGeneration = nil
             removeActiveConfigDirectory()
             expiryTask?.cancel()
             expiryTask = nil
