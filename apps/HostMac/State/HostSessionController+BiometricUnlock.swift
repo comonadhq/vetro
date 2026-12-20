@@ -168,7 +168,20 @@ extension HostSessionController {
             if !isCaptureActive {
                 await restartCaptureAfterUnlock(sessionID: sessionID, on: arbiter)
             } else {
-                await captureCoordinator.requestKeyframe(ownerID: sessionID)
+                let displayStreamBefore = surfaceState.activeDisplayStreamID
+                let windowStreamBefore = surfaceState.activeWindowStreamID
+                let keyframeAccepted = await captureCoordinator.requestKeyframe(ownerID: sessionID)
+                if !keyframeAccepted,
+                   isHosting,
+                   activeSessionID == sessionID,
+                   activeSessionWelcomeSent,
+                   surfaceState.activeDisplayStreamID == displayStreamBefore,
+                   surfaceState.activeWindowStreamID == windowStreamBefore {
+                    surfaceState.activeDisplayStreamID = nil
+                    surfaceState.activeWindowStreamID = nil
+                    isCaptureActive = false
+                    await restartCaptureAfterUnlock(sessionID: sessionID, on: arbiter)
+                }
             }
         }
         await sendHostLockStateIfNegotiated(sessionID: sessionID, on: arbiter)

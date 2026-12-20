@@ -88,10 +88,34 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     private var windowStarts = 0
     private var activeDisplayInactive: (@Sendable () -> Void)?
     private var activeWindowInactive: (@Sendable () -> Void)?
+    private var shouldBlockNextStop = false
+    private var stopEnteredContinuation: CheckedContinuation<Void, Never>?
+    private var stopEntered = false
+    private var stopReleaseContinuation: CheckedContinuation<Void, Never>?
 
     init(displays: [DisplayDescriptor], windows: [AdvertisedWindowEntry] = []) {
         self.displays = displays
         self.windows = windows
+    }
+
+    func blockNextStopCapture() {
+        shouldBlockNextStop = true
+        stopEntered = false
+    }
+
+    func awaitStopCaptureEntered() async {
+        if stopEntered {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            stopEnteredContinuation = continuation
+        }
+    }
+
+    func releaseBlockedStopCapture() {
+        let release = stopReleaseContinuation
+        stopReleaseContinuation = nil
+        release?.resume()
     }
 
     func startCallCount() -> Int {
@@ -189,7 +213,19 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         windowStarts += 1
     }
 
-    func stopCapture(streamID _: UUID?) async {}
+    func stopCapture(streamID _: UUID?) async {
+        guard shouldBlockNextStop else {
+            return
+        }
+        shouldBlockNextStop = false
+        stopEntered = true
+        let entered = stopEnteredContinuation
+        stopEnteredContinuation = nil
+        entered?.resume()
+        await withCheckedContinuation { continuation in
+            stopReleaseContinuation = continuation
+        }
+    }
 }
 
 final class MutableAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {

@@ -216,15 +216,19 @@
             )
         }
 
-        public func requestKeyframe(ownerID: UUID? = nil) async {
+        @discardableResult
+        public func requestKeyframe(ownerID: UUID? = nil) async -> Bool {
+            guard isCapturing else {
+                return false
+            }
             if let ownerID, activeOwnerID != ownerID {
-                return
+                return false
             }
             let expectedEpoch = captureEpoch
-            guard let activeEncoder = encoder else { return }
+            guard let activeEncoder = encoder else { return false }
             pendingForceKeyframe = true
             await activeEncoder.requestNextKeyframe()
-            guard captureEpoch == expectedEpoch else { return }
+            return captureEpoch == expectedEpoch && isCapturing
         }
 
         @discardableResult

@@ -272,4 +272,61 @@ struct HostBiometricUnlockSecurityTests {
             Issue.record("Expected focused window surface restored after unlock")
         }
     }
+
+    @Test("Unlock while stopCapture waits and late inactive callback after unlock both restart Display 2")
+    func unlockDuringStopCaptureAndLateInactiveBothRestartDisplay() async throws {
+        let display1 = DisplayDescriptor(id: 1, name: "Display 1", width: 640, height: 360, scaleFactor: 2)
+        let display2 = DisplayDescriptor(id: 2, name: "Display 2", width: 800, height: 450, scaleFactor: 2)
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            displays: [display1, display2]
+        )
+        defer { Task { await harness.stop() } }
+
+        let selectBytes = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 2).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: selectBytes))
+        try await waitUntilMain {
+            if case let .display(info) = harness.controller.surfaceState.activeOutcome?.surface {
+                return info.displayID == 2
+            }
+            return false
+        }
+
+        harness.powerPort.setScreenLocked(true)
+        await harness.controller.handleObservedScreenLockChange(true)
+        _ = try await harness.awaitLockState()
+        let startsBeforeInactive = await harness.captureSource.startCallCount()
+
+        await harness.captureSource.blockNextStopCapture()
+        await harness.captureSource.simulateDisplayInactive()
+        await harness.captureSource.awaitStopCaptureEntered()
+
+        harness.powerPort.setScreenLocked(false)
+        await harness.controller.handleObservedScreenLockChange(false)
+        _ = try await harness.awaitLockState()
+
+        await harness.captureSource.releaseBlockedStopCapture()
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(harness.controller.isCaptureActive == true)
+        #expect(await harness.captureSource.startCallCount() == startsBeforeInactive + 1)
+        if case let .display(activeAfterRace) = harness.controller.surfaceState.activeOutcome?.surface {
+            #expect(activeAfterRace.displayID == 2)
+        } else {
+            Issue.record("Expected Display 2 after unlock during blocked stopCapture")
+        }
+
+        let startsBeforeLateInactive = await harness.captureSource.startCallCount()
+        await harness.captureSource.simulateDisplayInactive()
+        try await waitUntilMain {
+            await harness.captureSource.startCallCount() == startsBeforeLateInactive + 1
+                && harness.controller.isCaptureActive
+        }
+        if case let .display(activeAfterLate) = harness.controller.surfaceState.activeOutcome?.surface {
+            #expect(activeAfterLate.displayID == 2)
+        } else {
+            Issue.record("Expected Display 2 after late inactive callback on unlocked screen")
+        }
+    }
 }

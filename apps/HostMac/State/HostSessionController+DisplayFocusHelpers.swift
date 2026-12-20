@@ -146,12 +146,17 @@ extension HostSessionController {
         await publishSurfaceOutcome(unavailable, sessionID: activation.sessionID, on: host)
     }
 
-    func handleDisplayInactiveEvent(ownerID: UUID, streamID: UUID) {
+    func handleDisplayInactiveEvent(ownerID: UUID, streamID: UUID) async {
         guard isHosting, activeSessionID == ownerID, surfaceState.activeDisplayStreamID == streamID else {
             return
         }
         surfaceState.activeDisplayStreamID = nil
         isCaptureActive = false
+        if !power.powerControlPort.isScreenLocked(),
+           let arbiter = sessionArbiter,
+           activeSessionWelcomeSent {
+            await restartCaptureAfterUnlock(sessionID: ownerID, on: arbiter)
+        }
     }
 
     func handleWindowInactiveEvent(ownerID: UUID, streamID: UUID, on host: HostSessionArbiter) async {
