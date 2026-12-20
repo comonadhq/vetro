@@ -329,35 +329,42 @@ extension HostSessionController {
                 }
                 return .success(receipt)
             } catch {
-                clearActiveDisplayStreamID(streamID)
-                return await handleDisplayActivationError(error, options: options, sessionID: sessionID)
+                let isCurrentStream = isHosting
+                    && activeSessionID == sessionID
+                    && surfaceState.activeDisplayStreamID == streamID
+                if isCurrentStream {
+                    surfaceState.activeDisplayStreamID = nil
+                }
+                return await handleDisplayActivationError(
+                    error,
+                    options: options,
+                    sessionID: sessionID,
+                    isCurrentStream: isCurrentStream
+                )
             }
-        }
-    }
-
-    private func clearActiveDisplayStreamID(_ streamID: UUID) {
-        if surfaceState.activeDisplayStreamID == streamID {
-            surfaceState.activeDisplayStreamID = nil
         }
     }
 
     private func handleDisplayActivationError(
         _ error: CaptureError,
         options: DisplayActivationOptions,
-        sessionID: UUID
+        sessionID: UUID,
+        isCurrentStream: Bool
     ) async -> Result<CaptureSurfaceReceipt, CaptureError> {
         if error == .userStopped {
-            isCaptureActive = false
-            surfaceState.isCaptureSuppressedByUserStop = true
+            if isCurrentStream {
+                isCaptureActive = false
+                surfaceState.isCaptureSuppressedByUserStop = true
+            }
             return .failure(.userStopped)
         }
         if error == .screenRecordingPermissionDenied {
-            if activeSessionID == sessionID {
+            if isCurrentStream {
                 screenRecordingPermission = .notAllowed
             }
             return .failure(.screenRecordingPermissionDenied)
         }
-        if options.codec == .hevc, isEncoderSetupFailure(error) {
+        if isCurrentStream, options.codec == .hevc, isEncoderSetupFailure(error) {
             surfaceState.activeCodec = .h264
             let fallbackOptions = DisplayActivationOptions(
                 displayID: options.displayID,
@@ -368,7 +375,7 @@ extension HostSessionController {
             )
             return await activateDisplaySurface(fallbackOptions, sessionID: sessionID)
         }
-        if activeSessionID == sessionID {
+        if isCurrentStream {
             lastError = HostErrorNotice(area: .session, message: "\(error)")
         }
         return .failure(error)

@@ -24,15 +24,13 @@ final class UnlockTestPowerPort: HostPowerControlPort {
     init(initialLocked: Bool) { state = Mutex(State(locked: initialLocked)) }
     func setScreenLocked(_ locked: Bool) { state.withLock { $0.locked = locked } }
     func wakeCallCount() -> Int { state.withLock(\.wakeCalls) }
-    func lockScreen() -> Bool { state.withLock { $0.locked = true }
+    func lockScreen() -> Bool { state.withLock { $0.locked = true
         return true
-    }
-
+    } }
     func isScreenLocked() -> Bool { state.withLock(\.locked) }
-    func wakeDisplayForUnlock() -> Bool { state.withLock { $0.wakeCalls += 1 }
+    func wakeDisplayForUnlock() -> Bool { state.withLock { $0.wakeCalls += 1
         return true
-    }
-
+    } }
     func canSleepSystem() -> Bool { true }
     func sleepSystem() -> Bool { true }
 }
@@ -72,13 +70,8 @@ final class UnlockVerifyingHIDInjector: HIDEventInjector, @unchecked Sendable {
         }
     }
 
-    func count() -> Int {
-        state.withLock { $0.actions.count }
-    }
-
-    func recordedActions() -> [InjectedHIDAction] {
-        state.withLock { $0.actions }
-    }
+    func count() -> Int { state.withLock { $0.actions.count } }
+    func recordedActions() -> [InjectedHIDAction] { state.withLock { $0.actions } }
 }
 
 actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
@@ -89,6 +82,8 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     private var activeDisplayInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var activeWindowInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var shouldUserStopNextWindowStart = false
+    private var blockedUserStopDisplayID: UInt32?
+    private var displayStartGate = UnlockAsyncTestGate()
     private var windowStartGate = UnlockAsyncTestGate()
     private var stopGate = UnlockAsyncTestGate()
 
@@ -100,6 +95,13 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     func blockNextStopCapture() async { await stopGate.arm() }
     func awaitStopCaptureEntered() async { await stopGate.awaitEntered() }
     func releaseBlockedStopCapture() async { await stopGate.release() }
+    func blockDisplayStartWithUserStop(displayID: UInt32) async {
+        blockedUserStopDisplayID = displayID
+        await displayStartGate.arm()
+    }
+
+    func awaitDisplayStartEntered() async { await displayStartGate.awaitEntered() }
+    func releaseBlockedDisplayStart() async { await displayStartGate.release() }
     func startCallCount() -> Int { starts }
     func windowStartCallCount() -> Int { windowStarts }
     func setWindows(_ next: [AdvertisedWindowEntry]) { windows = next }
@@ -148,6 +150,11 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     ) async throws(CaptureError) {
         guard displays.contains(where: { $0.id == displayID }) else {
             throw .displayNotFound(displayID)
+        }
+        if blockedUserStopDisplayID == displayID {
+            blockedUserStopDisplayID = nil
+            await displayStartGate.pauseIfArmed()
+            throw .userStopped
         }
         activeDisplayInactive = onInactive
         starts += 1
@@ -228,15 +235,11 @@ private actor UnlockAsyncTestGate {
     private var enteredContinuation: CheckedContinuation<Void, Never>?
     private var releaseContinuation: CheckedContinuation<Void, Never>?
 
-    func arm() {
-        armed = true
+    func arm() { armed = true
         entered = false
     }
 
-    func awaitEntered() async {
-        if entered { return }
-        await withCheckedContinuation { enteredContinuation = $0 }
-    }
+    func awaitEntered() async { if !entered { await withCheckedContinuation { enteredContinuation = $0 } } }
 
     func pauseIfArmed() async {
         guard armed else { return }
@@ -257,18 +260,9 @@ private actor UnlockAsyncTestGate {
 
 final class MutableAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
     private let trusted: Mutex<Bool>
-
-    init(trusted: Bool) {
-        self.trusted = Mutex(trusted)
-    }
-
-    func setTrusted(_ value: Bool) {
-        trusted.withLock { $0 = value }
-    }
-
-    func isAccessibilityTrusted() -> Bool {
-        trusted.withLock { $0 }
-    }
+    init(trusted: Bool) { self.trusted = Mutex(trusted) }
+    func setTrusted(_ value: Bool) { trusted.withLock { $0 = value } }
+    func isAccessibilityTrusted() -> Bool { trusted.withLock { $0 } }
 }
 
 private struct HarnessControllerDeps {
@@ -284,6 +278,8 @@ private struct HarnessControllerDeps {
 private struct BiometricUnlockHarnessParts {
     let controller: HostSessionController
     let client: ClientQuicTransport
+    let hostPublicKey: NoisePublicKey
+    let clientKey: NoisePrivateKey
     let powerPort: UnlockTestPowerPort
     let injector: UnlockVerifyingHIDInjector
     let captureSource: CountingDisplayCaptureSource
@@ -298,6 +294,8 @@ private struct BiometricUnlockHarnessParts {
 final class BiometricUnlockTestHarness {
     let controller: HostSessionController
     let client: ClientQuicTransport
+    let hostPublicKey: NoisePublicKey
+    let clientKey: NoisePrivateKey
     let powerPort: UnlockTestPowerPort
     let injector: UnlockVerifyingHIDInjector
     let captureSource: CountingDisplayCaptureSource
@@ -313,6 +311,8 @@ final class BiometricUnlockTestHarness {
     private init(_ parts: BiometricUnlockHarnessParts) {
         controller = parts.controller
         client = parts.client
+        hostPublicKey = parts.hostPublicKey
+        clientKey = parts.clientKey
         powerPort = parts.powerPort
         injector = parts.injector
         captureSource = parts.captureSource
@@ -375,6 +375,8 @@ final class BiometricUnlockTestHarness {
         return BiometricUnlockTestHarness(BiometricUnlockHarnessParts(
             controller: controller,
             client: client,
+            hostPublicKey: hostKey.publicKey,
+            clientKey: clientKey,
             powerPort: powerPort,
             injector: injector,
             captureSource: captureSource,
