@@ -78,7 +78,9 @@ extension HostSessionController {
                     else { return }
                     try? await arbiter.sendFrame(frame, forSession: sessionID)
                 }
-                guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: sessionID) else {
+                guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: sessionID),
+                      surfaceState.activeWindowStreamID == receipt.streamID
+                else {
                     await cleanupSupersededSurface(
                         sessionID: sessionID,
                         streamID: receipt.streamID,
@@ -156,9 +158,14 @@ extension HostSessionController {
             await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
             return
         }
-        if power.powerControlPort.isScreenLocked() {
+        if power.powerControlPort.isScreenLocked()
+            || surfaceState.isUnlockCaptureRestartInFlight
+            || surfaceState.hasDeferredUnlockRecovery {
             surfaceState.activeWindowStreamID = nil
             isCaptureActive = false
+            if !power.powerControlPort.isScreenLocked(), !surfaceState.isCaptureSuppressedByUserStop {
+                surfaceState.hasDeferredUnlockRecovery = true
+            }
             await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
             return
         }
