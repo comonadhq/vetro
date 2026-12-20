@@ -126,8 +126,8 @@ Findings on Surface D: High `#204` to `#206`, Medium `#212` to `#216`, and Low `
 
 | Criterion | Control | Test File | Test |
 |---|---|---|---|
-| B06-DELTA-AUDIT-1 | `os-surface-power-intents` | `apps/ClientAppleTests/VetroPowerIntentsTests.swift` | "Power intents enforce requiresAuthentication, Face ID lock, locked Keychain, and view-only refusal with 0 desktop frames" |
-| B06-DELTA-AUDIT-1 | `wake-on-lan-client` | `Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift` | "WakeOnLANBroadcastTargets computes subnet directed broadcasts and excludes loopback and Tailscale" |
+| B06-DELTA-AUDIT-1 | `os-surface-power-intents` | `apps/ClientAppleTests/VetroPowerIntentsTests.swift` | "Power intents run over short Noise with 0 frames" |
+| B06-DELTA-AUDIT-1 | `wake-on-lan-client` | `Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift` | "WakeOnLANBroadcastTargets selects LAN subnets and excludes virtual adapters" |
 | B06-DELTA-AUDIT-1 | `host-biometric-unlock` | `apps/HostMacTests/HostBiometricUnlockTests.swift` | "Default-off Host refuses unlock with 0 typed keys and logs refusal" |
 
 ## Formal Models
