@@ -233,6 +233,95 @@ struct ClientBiometricUnlockTests {
             #expect(!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
+
+    @Test("Failed unlock notice displays before locked-Mac banner and dismiss restores retry")
+    func failedUnlockNoticeTakesPriorityOverLockedBanner() async throws {
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { true },
+            evaluateBiometrics: { _ in .authenticated }
+        )
+        let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
+        defer { Task { await store.disconnect(reason: "test cleanup") } }
+
+        let locked = HostLockStatePayload(
+            isScreenLocked: true,
+            isRemoteUnlockEnabled: true,
+            isRemoteUnlockConfigured: true
+        )
+        try await transport.enqueueControl(.hostLockState(locked))
+        try await waitForCondition { store.canOfferBiometricMacUnlock }
+        #expect(store.macUnlockBannerPresentation == .prompt)
+
+        for status in [
+            UnlockActionStatus.failedUnlockDidNotClear,
+            .refusedRateLimited,
+            .refusedBiometryFailed,
+            .refusedExpiredOrReplay
+        ] {
+            let requestID = try #require(await store.requestBiometricMacUnlock())
+            try await transport.enqueueControl(.unlockResult(UnlockResultPayload(requestID: requestID, status: status)))
+            try await waitForCondition { store.macUnlockState.noticeMessage != nil }
+            #expect(store.canOfferBiometricMacUnlock)
+            if case let .notice(message, isFailure) = store.macUnlockBannerPresentation {
+                #expect(String(localized: message) == String(localized: WorkspaceStore.macUnlockNotice(for: status)))
+                #expect(isFailure)
+            } else {
+                Issue.record("Expected failure notice banner before locked-Mac prompt for \(status)")
+            }
+            store.dismissMacUnlockNotice()
+            #expect(store.macUnlockBannerPresentation == .prompt)
+        }
+    }
+
+    @Test("Lock state transitions clear stale unlock notices without hiding success")
+    func lockTransitionsClearStaleUnlockNotices() async throws {
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { true },
+            evaluateBiometrics: { _ in .authenticated }
+        )
+        let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
+        defer { Task { await store.disconnect(reason: "test cleanup") } }
+
+        let locked = HostLockStatePayload(
+            isScreenLocked: true,
+            isRemoteUnlockEnabled: true,
+            isRemoteUnlockConfigured: true
+        )
+        let unlocked = HostLockStatePayload(
+            isScreenLocked: false,
+            isRemoteUnlockEnabled: true,
+            isRemoteUnlockConfigured: true
+        )
+        try await transport.enqueueControl(.hostLockState(locked))
+        try await waitForCondition { store.canOfferBiometricMacUnlock }
+
+        let failReq = try #require(await store.requestBiometricMacUnlock())
+        try await transport.enqueueControl(.unlockResult(UnlockResultPayload(
+            requestID: failReq,
+            status: .failedUnlockDidNotClear
+        )))
+        try await waitForCondition { store.macUnlockState.isFailureNotice }
+        try await transport.enqueueControl(.hostLockState(unlocked))
+        try await waitForCondition { store.macUnlockState.hostLockState?.isScreenLocked == false }
+        #expect(store.macUnlockBannerPresentation == .none)
+
+        try await transport.enqueueControl(.hostLockState(locked))
+        try await waitForCondition { store.canOfferBiometricMacUnlock }
+        let okReq = try #require(await store.requestBiometricMacUnlock())
+        try await transport.enqueueControl(.unlockResult(UnlockResultPayload(requestID: okReq, status: .unlocked)))
+        try await waitForCondition { store.macUnlockState.hostLockState?.isScreenLocked == false }
+        try await transport.enqueueControl(.hostLockState(unlocked))
+        if case let .notice(message, isFailure) = store.macUnlockBannerPresentation {
+            #expect(String(localized: message) == String(localized: WorkspaceStore.macUnlockNotice(for: .unlocked)))
+            #expect(!isFailure)
+        } else {
+            Issue.record("Expected unlocked success notice to remain visible after hostLockState(false)")
+        }
+
+        try await transport.enqueueControl(.hostLockState(locked))
+        try await waitForCondition { store.macUnlockState.hostLockState?.isScreenLocked == true }
+        #expect(store.macUnlockBannerPresentation == .prompt)
+    }
 }
 
 private extension ClientBiometricUnlockTests {

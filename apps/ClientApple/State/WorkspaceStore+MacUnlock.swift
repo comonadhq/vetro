@@ -7,6 +7,12 @@ struct ClientMacUnlockRuntime {
     var externalPromptToken: UUID?
 }
 
+enum MacUnlockBannerPresentation: Equatable, Sendable {
+    case none
+    case notice(message: LocalizedStringResource, isFailure: Bool)
+    case prompt
+}
+
 struct ClientMacUnlockState: Equatable, Sendable {
     var hostLockState: HostLockStatePayload?
     var activeRequestID: UUID?
@@ -15,6 +21,7 @@ struct ClientMacUnlockState: Equatable, Sendable {
     var isAuthenticating = false
     var isAwaitingHostResult = false
     var noticeMessage: LocalizedStringResource?
+    var isFailureNotice = false
 
     var isInProgress: Bool {
         isAwaitingChallenge || isAuthenticating || isAwaitingHostResult
@@ -33,8 +40,22 @@ extension WorkspaceStore {
             && macUnlockState.hostLockState?.isRemoteUnlockConfigured == true
     }
 
+    var macUnlockBannerPresentation: MacUnlockBannerPresentation {
+        guard connectionState.isConnected, !faceIDLockController.shouldBlockVideoFrames else {
+            return .none
+        }
+        if let notice = macUnlockState.noticeMessage {
+            return .notice(message: notice, isFailure: macUnlockState.isFailureNotice)
+        }
+        if canOfferBiometricMacUnlock {
+            return .prompt
+        }
+        return .none
+    }
+
     func dismissMacUnlockNotice() {
         macUnlockState.noticeMessage = nil
+        macUnlockState.isFailureNotice = false
     }
 
     @discardableResult
@@ -52,6 +73,7 @@ extension WorkspaceStore {
         macUnlockState.isAuthenticating = false
         macUnlockState.isAwaitingHostResult = false
         macUnlockState.noticeMessage = nil
+        macUnlockState.isFailureNotice = false
         scheduleMacUnlockTimeout(for: requestID, sessionToken: activeSessionToken)
         await sendControlMessage(.requestUnlockChallenge(requestID: requestID))
         return requestID
@@ -61,12 +83,18 @@ extension WorkspaceStore {
         guard activeSessionToken == token else {
             return
         }
+        let wasLocked = macUnlockState.hostLockState?.isScreenLocked == true
         macUnlockState.hostLockState = state
         if let activeHex = activeConnectedHostPublicKeyHex {
             recordWidgetHostPowerState(
                 forHostPublicKeyHex: activeHex,
                 powerState: state.isScreenLocked ? .locked : .awake
             )
+        }
+        if (wasLocked && !state.isScreenLocked && macUnlockState.isFailureNotice)
+            || (!wasLocked && state.isScreenLocked && macUnlockState.noticeMessage != nil) {
+            macUnlockState.noticeMessage = nil
+            macUnlockState.isFailureNotice = false
         }
         if !state.isScreenLocked || !state.isRemoteUnlockEnabled || !state.isRemoteUnlockConfigured {
             cancelPendingMacUnlockFlow(clearNotice: false)
@@ -189,6 +217,7 @@ extension WorkspaceStore {
             await sendControlMessage(.requestKeyframe)
         }
         macUnlockState.noticeMessage = Self.macUnlockNotice(for: result.status)
+        macUnlockState.isFailureNotice = result.status != .unlocked
     }
 
     func cancelPendingMacUnlockFlow(clearNotice: Bool) {
@@ -207,6 +236,7 @@ extension WorkspaceStore {
         macUnlockState.isAwaitingHostResult = false
         if clearNotice {
             macUnlockState.noticeMessage = nil
+            macUnlockState.isFailureNotice = false
         }
     }
 
@@ -225,6 +255,7 @@ extension WorkspaceStore {
             }
             self.cancelPendingMacUnlockFlow(clearNotice: false)
             self.macUnlockState.noticeMessage = Self.macUnlockNotice(for: .refusedExpiredOrReplay)
+            self.macUnlockState.isFailureNotice = true
         }
     }
 

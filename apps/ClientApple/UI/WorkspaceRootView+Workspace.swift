@@ -318,15 +318,16 @@ struct WorkspaceStatusBannersOverlay: View {
         } else if let notice = store.displayFocusState.surfaceNoticeBanner,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot { surfaceNoticeBanner(notice) }
-        } else if store.canOfferBiometricMacUnlock {
-            bannerSlot { WorkspaceMacUnlockBannerView(store: store) }
-        } else if let unlockNotice = store.macUnlockState.noticeMessage,
-                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
+        } else if case let .notice(unlockNotice, isFailure) = store.macUnlockBannerPresentation {
             bannerSlot {
-                dismissibleStatusBanner(unlockNotice, systemImage: "lock.open.fill") {
-                    store.dismissMacUnlockNotice()
-                }
+                dismissibleStatusBanner(
+                    unlockNotice,
+                    systemImage: isFailure ? "exclamationmark.triangle.fill" : "lock.open.fill",
+                    symbolColor: isFailure ? KitTint.orange.color : KitTint.blue.color
+                ) { store.dismissMacUnlockNotice() }
             }
+        } else if store.macUnlockBannerPresentation == .prompt {
+            bannerSlot { WorkspaceMacUnlockBannerView(store: store) }
         } else if let transferText = store.fileTransferProgress.summaryText,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot { fileTransferBanner(transferText) }
@@ -473,11 +474,12 @@ struct WorkspaceStatusBannersOverlay: View {
     private func dismissibleStatusBanner(
         _ message: LocalizedStringResource,
         systemImage: String,
+        symbolColor: Color = KitTint.blue.color,
         onDismiss: @escaping () -> Void
     ) -> some View {
         HStack(spacing: 10) {
             Image(systemName: systemImage)
-                .foregroundStyle(KitTint.blue.color)
+                .foregroundStyle(symbolColor)
                 .accessibilityHidden(true)
             Text(message)
                 .font(.footnote.weight(.medium))
