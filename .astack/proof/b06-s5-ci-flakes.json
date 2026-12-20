@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "change": "b06-s5-ci-flakes",
+  "base": "0c66113065e11f511dbf5b34d5a086d0d6389770",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/CloudflaredBinaryProvider.swift",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/CloudflaredSupervisor.swift",
+      "obligation": "CF-QUICK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/DualWebSocketMediaChannel.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "FO-PROBE-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "B06-AUDIT-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "B06-AUDIT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/CloudflaredBinaryProvider.swift",
+      "symbol": "DefaultCloudflaredBinaryProvider"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Transport Route",
+      "Dual-WSS"
+    ],
+    "invariants": [
+      {
+        "name": "Only a verified cloudflared binary extracted from a pinned archive and validated for digest, code signature, and private mode can be published into cache and resolved for launch.",
+        "modelRef": "OnlyVerifiedInstalls"
+      },
+      {
+        "name": "Quick Tunnel shutdown terminates its process handle and cleans its staging directory before clearing activeRoute, without overwriting a newer tunnel generation.",
+        "modelRef": "OnlyVerifiedLaunches"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "B06-AUDIT-1",
+        "CF-QUICK-1",
+        "FO-PROBE-1",
+        "PROD-BULK-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "promise-result",
+      "error": "NetworkAdapterError",
+      "observation": "Verified executable URL on disk, ordered Quick Tunnel termination before activeRoute clearance, Host Dual-WSS wire send channel order, and 10 of 10 strict background NetworkAdaptersTests passes",
+      "rejection": "Invalid archive digest, tar exit error, bad signature, unsafe symlink path, or stale generation aborts with typed NetworkAdapterError without publishing or overwriting active state"
+    },
+    "objects": [
+      {
+        "name": "ArchiveSource",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredBinaryProvider.swift",
+          "symbol": "DefaultCloudflaredBinaryProvider"
+        }
+      },
+      {
+        "name": "VerifiedBinary",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredBinaryProvider.swift",
+          "symbol": "CloudflaredBinaryProviding"
+        }
+      },
+      {
+        "name": "ActiveQuickTunnel",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredSupervisor.swift",
+          "symbol": "CloudflaredSupervisor"
+        }
+      },
+      {
+        "name": "StoppedTunnel",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredSupervisor.swift",
+          "symbol": "CloudflaredSupervisor"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "resolveBinaryURL",
+        "from": "ArchiveSource",
+        "to": "VerifiedBinary",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredBinaryProvider.swift",
+          "symbol": "resolveBinaryURL"
+        },
+        "effects": [
+          "fs-read",
+          "fs-write",
+          "spawn"
+        ]
+      },
+      {
+        "name": "startQuickTunnel",
+        "from": "VerifiedBinary",
+        "to": "ActiveQuickTunnel",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredSupervisor.swift",
+          "symbol": "startQuickTunnel"
+        },
+        "effects": [
+          "spawn",
+          "network",
+          "clock"
+        ]
+      },
+      {
+        "name": "stop",
+        "from": "ActiveQuickTunnel",
+        "to": "StoppedTunnel",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredSupervisor.swift",
+          "symbol": "stop"
+        },
+        "effects": [
+          "spawn",
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [
+      {
+        "arrows": [
+          "resolveBinaryURL",
+          "startQuickTunnel",
+          "stop"
+        ],
+        "op": ">=>"
+      }
+    ],
+    "equality": "Binary extraction awaits tar exit asynchronously without blocking the cooperative thread pool, Quick Tunnel shutdown awaits handle termination before clearing activeRoute only when generation matches, and Dual-WSS wire send order observes exact Host channel ordering independently of Client read scheduling.",
+    "laws": [
+      {
+        "law": "id-left",
+        "status": "witnessed",
+        "witness": "control:cf-binary-install"
+      },
+      {
+        "law": "id-right",
+        "status": "witnessed",
+        "witness": "control:cf-binary-install"
+      },
+      {
+        "law": "assoc",
+        "status": "witnessed",
+        "witness": "control:cf-binary-install"
+      },
+      {
+        "law": "monad-left",
+        "status": "witnessed",
+        "witness": "control:cf-quick-tunnel"
+      },
+      {
+        "law": "monad-right",
+        "status": "witnessed",
+        "witness": "control:prod-dualwss-control-no-stall"
+      },
+      {
+        "law": "monad-assoc",
+        "status": "witnessed",
+        "witness": "control:fo-ordered-probe"
+      }
+    ],
+    "typedWitness": "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift"
+  },
+  "abstraction": {
+    "hides": "Non-blocking Process terminationHandler bridging, generation-guarded cloudflared lifecycle cleanup, Dual-WSS frame channel observation, and bounded loopback test socket concurrency behind typed Swift 6 interfaces.",
+    "callersKnow": [
+      "DefaultCloudflaredBinaryProvider.resolveBinaryURL verifies archive digest, extracts via tar asynchronously, verifies binary digest, signature, and 0700 mode, and publishes atomically.",
+      "CloudflaredSupervisor clears activeRoute only after terminating the old process handle and only when no newer tunnel generation took ownership.",
+      "LoopbackNetworkTrait bounds live loopback socket tests in NetworkAdaptersTests without weakening production timeouts or assertions."
+    ],
+    "deletionTest": "Removing async tar exit handling, generation-guarded termination ordering, Host-side Dual-WSS channel recording, or loopback socket test gating restores cooperative-pool starvation, premature activeRoute clearance, Client-schedule-dependent media test failures, or parallel loopback QUIC timeouts.",
+    "alternatives": [
+      {
+        "name": "Raise probe timeouts, add sleeps, or retry failed tests",
+        "rejectedBecause": "B06 D5 and coding rules forbid sleeps, retries, and longer timeouts as flake workarounds."
+      },
+      {
+        "name": "Run the entire Swift package test suite with --no-parallel",
+        "rejectedBecause": "Pure unit suites run concurrently without contention and only live loopback socket tests contend on Network.framework."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredBinaryProvider.swift",
+          "symbol": "extractVerifiedArchive"
+        },
+        "modelAction": "Publish"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredBinaryProvider.swift",
+          "symbol": "resolveBinaryURL"
+        },
+        "modelAction": "Resolve"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredSupervisor.swift",
+          "symbol": "startQuickTunnel"
+        },
+        "modelAction": "Launch"
+      }
+    ],
+    "omitted": [
+      "OS cooperative thread pool scheduling, Swift StatusRecordLock contention, Network.framework serial queue timing, and Dual-WSS client read scheduling are verified directly by CloudflaredLifecycleTests, MediaLaneIntegrationTests, LoopbackNetworkConcurrencyGateTests, and 10 consecutive LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 taskpolicy -c background runs of NetworkAdaptersTests."
+    ]
+  },
+  "model": {
+    "module": "formal/CloudflaredBinary.tla",
+    "config": "formal/CloudflaredBinary.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Single binary source (bundle, cache, archive), 6 file integrity classes plus badArchive, 5 lifecycle phases (pending, staged, published, checked, launched), and 5 cloudflared commands."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "OnlyVerifiedInstalls",
+      "OnlyVerifiedLaunches"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/CloudflaredBinary.tla",
+      "action": "Publish",
+      "original": "    /\\ file \\in {\"valid\", \"public\"}\n    /\\ file' = IF file = \"public\" THEN \"valid\" ELSE file",
+      "replacement": "    /\\ file \\in Files\n    /\\ file' = IF file = \"public\" THEN \"valid\" ELSE file",
+      "defect": "Publish an extracted cloudflared binary without verifying digest and code signature.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyVerifiedInstalls"
+      }
+    },
+    {
+      "file": "formal/CloudflaredBinary.tla",
+      "action": "Resolve",
+      "original": "    /\\ file # \"wrongDigest\"\n    /\\ file # \"unsigned\"",
+      "replacement": "    /\\ file # \"wrongDigest\"\n    /\\ TRUE",
+      "defect": "Resolve an unsigned cloudflared binary for launch.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyVerifiedLaunches"
+      }
+    }
+  ],
+  "limits": [
+    "The finite TLA+ model covers binary extraction, verification, and launch safety; Quick Tunnel termination ordering, Dual-WSS send order under pre-queued Client reads, and cooperative-pool concurrency are proved by deterministic regression tests and 10 consecutive strict background runs."
+  ]
+}
