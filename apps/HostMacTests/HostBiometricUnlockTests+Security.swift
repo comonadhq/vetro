@@ -148,6 +148,17 @@ struct HostBiometricUnlockSecurityTests {
         #expect(capturedAccessibility.withLock { $0 } == (kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String))
     }
 
+    private static let blockedLockInputs: [InputEvent] = [
+        .key(scancode: 0, isDown: true, modifiers: []),
+        .key(scancode: 0, isDown: false, modifiers: []),
+        .pointerMove(normalizedX: 0.25, normalizedY: 0.25),
+        .pointerButton(button: .left, isDown: true, normalizedX: 0.25, normalizedY: 0.25),
+        .scroll(deltaX: 0, deltaY: -6, isPrecise: true),
+        .systemAction(.spotlight),
+        .contentZoom(phase: .changed, magnificationDelta: 0.2),
+        .dictatedText("blocked-password")
+    ]
+
     @Test(
         "Locked Host blocks regular input and releases holds [control:host-lock-input-guard]"
     )
@@ -174,23 +185,20 @@ struct HostBiometricUnlockSecurityTests {
         try await flushInputBarrier(timestampMs: 101, on: harness)
         #expect(harness.injector.count() >= 2)
         #expect(await harness.controller.inputEngine.hasHeldInputs)
+        let countBeforeLock = harness.injector.count()
 
         harness.powerPort.setScreenLocked(true)
         await harness.controller.handleObservedScreenLockChange(true)
         #expect(await harness.controller.inputEngine.hasHeldInputs == false)
+        let lockReleaseActions = Array(harness.injector.recordedActions().dropFirst(countBeforeLock))
+        #expect(lockReleaseActions == [
+            .mouseButton(button: .left, isDown: false, x: 960, y: 540),
+            .key(scancode: 0, isDown: false, modifiers: []),
+            .modifierFlags([])
+        ])
         let countAfterLock = harness.injector.count()
 
-        let blockedInputs: [InputEvent] = [
-            .key(scancode: 0, isDown: true, modifiers: []),
-            .key(scancode: 0, isDown: false, modifiers: []),
-            .pointerMove(normalizedX: 0.25, normalizedY: 0.25),
-            .pointerButton(button: .left, isDown: true, normalizedX: 0.25, normalizedY: 0.25),
-            .scroll(deltaX: 0, deltaY: -6, isPrecise: true),
-            .systemAction(.spotlight),
-            .contentZoom(phase: .changed, magnificationDelta: 0.2),
-            .dictatedText("blocked-password")
-        ]
-        for event in blockedInputs {
+        for event in Self.blockedLockInputs {
             try await sendSurfaceInput(event, revision: surface.surfaceRevision, on: harness)
         }
         try await flushInputBarrier(timestampMs: 102, on: harness)
@@ -206,12 +214,18 @@ struct HostBiometricUnlockSecurityTests {
         )
         try await flushInputBarrier(timestampMs: 103, on: harness)
         #expect(await harness.controller.inputEngine.hasHeldInputs)
+        let countBeforeLockMac = harness.injector.count()
 
         try await harness.client.sendFrame(
             WireFrame(channel: .control, payload: ControlMessage.lockMac(requestID: UUID()).encode())
         )
         #expect(try await harness.awaitLockState().isScreenLocked)
         #expect(await harness.controller.inputEngine.hasHeldInputs == false)
+        let lockMacReleaseActions = Array(harness.injector.recordedActions().dropFirst(countBeforeLockMac))
+        #expect(lockMacReleaseActions == [
+            .key(scancode: 4, isDown: false, modifiers: []),
+            .modifierFlags([])
+        ])
     }
 
     @Test(
@@ -234,16 +248,18 @@ struct HostBiometricUnlockSecurityTests {
         )
         try await flushInputBarrier(timestampMs: 201, on: harness)
         #expect(await harness.controller.inputEngine.hasHeldInputs)
+        let countBeforeSecureInput = harness.injector.count()
 
         harness.powerPort.setSecureEventInputEnabled(true)
         try await sendSurfaceInput(.dictatedText("must-not-inject"), revision: surface.surfaceRevision, on: harness)
         try await flushInputBarrier(timestampMs: 202, on: harness)
 
         #expect(await harness.controller.inputEngine.hasHeldInputs == false)
-        #expect(harness.injector.recordedActions().contains { action in
-            if case .unicodeText = action { return true }
-            return false
-        } == false)
+        let secureInputReleaseActions = Array(harness.injector.recordedActions().dropFirst(countBeforeSecureInput))
+        #expect(secureInputReleaseActions == [
+            .key(scancode: 1, isDown: false, modifiers: []),
+            .modifierFlags([])
+        ])
         let countAfterRelease = harness.injector.count()
 
         let blockedInputs: [InputEvent] = [
