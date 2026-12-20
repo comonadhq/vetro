@@ -8,6 +8,10 @@
       "obligation": "PROD-BULK-1"
     },
     {
+      "path": "Sources/NetworkAdapters/ClientTailnet.swift",
+      "obligation": "OSSURF-12"
+    },
+    {
       "path": "Sources/NetworkAdapters/CloudflaredBinaryProvider.swift",
       "obligation": "B06-AUDIT-1"
     },
@@ -75,6 +79,7 @@
         "B06-AUDIT-1",
         "CF-QUICK-1",
         "FO-PROBE-1",
+        "OSSURF-12",
         "PROD-BULK-1"
       ]
     }

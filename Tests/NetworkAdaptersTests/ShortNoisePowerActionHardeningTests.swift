@@ -7,7 +7,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Short Authenticated Noise Power Action Hardening", .loopbackNetwork)
+@Suite("Short Authenticated Noise Power Action Hardening", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct ShortNoisePowerActionHardeningTests {
     @Test("QUIC sendPowerAction on connected transport keeps active Session open")
     func quicSendPowerActionKeepsConnectedSessionOpen() async throws {
@@ -252,7 +252,7 @@ struct ShortNoisePowerActionHardeningTests {
         #expect(wssHandlerCalls.withLock { $0 } == 1)
     }
 
-    @Test("ClientTailnet waitUntilRunning bounds slow status refresh to remaining timeout and cancellation")
+    @Test("ClientTailnet waitUntilRunning bounds slow refresh [control:client-tailnet-wait-deadline]")
     func waitUntilRunningRespectsTimeoutAndCancellationOnSlowStatus() async throws {
         let starting = TailnetNodeStatus(
             backendState: .starting,
@@ -262,165 +262,56 @@ struct ShortNoisePowerActionHardeningTests {
             peers: []
         )
         let running = try makeRunningTailnetStatus()
-        let driver = SlowRefreshTailnetDriver(
-            initialStatus: starting,
-            delayedStatus: running,
-            slowDelay: .milliseconds(350)
-        )
-        let tailnet = ClientTailnet(
-            driver: driver,
-            configuration: TailnetNodeConfiguration(
-                nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
-                stateDirectory: FileManager.default.temporaryDirectory
-                    .appendingPathComponent("tailnet-slow-\(UUID().uuidString)"),
-                stateKey: SymmetricKey(size: .bits256)
-            )
-        )
-        try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
 
-        let startedAt = ContinuousClock.now
-        let ready = await tailnet.waitUntilRunning(timeoutSeconds: 0.08)
-        let elapsed = ContinuousClock.now - startedAt
-        #expect(ready == false)
-        #expect(elapsed < .milliseconds(250))
-
-        try await tailnet.apply(presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
-        await driver.resetToInitial()
-        try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
-
-        let cancelStart = ContinuousClock.now
-        let waitTask = Task {
-            await tailnet.waitUntilRunning(timeoutSeconds: 2.0)
-        }
-        try? await Task.sleep(for: .milliseconds(40))
-        waitTask.cancel()
-        let cancelledReady = await waitTask.value
-        let cancelElapsed = ContinuousClock.now - cancelStart
-        #expect(cancelledReady == false)
-        #expect(cancelElapsed < .milliseconds(250))
-        try await tailnet.apply(presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
-    }
-
-    private func makeRunningTailnetStatus() throws -> TailnetNodeStatus {
-        try TailnetNodeStatus(
-            backendState: .running,
-            signInURL: nil,
-            selfNode: TailnetSelf(
-                stableNodeID: TailnetStableNodeID(validating: "nPhone1CNTRL"),
-                nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
-                account: TailnetAccount(
-                    loginName: "alex@example.com",
-                    tailnetName: "example.com",
-                    magicDNSSuffix: "tail1a2b3.ts.net"
-                ),
-                addresses: ["100.80.12.20"],
-                keyExpiry: nil
-            ),
-            homeRelayRegion: "lhr",
-            peers: []
-        )
-    }
-}
-
-private final class FallbackAttemptRecorder: Sendable {
-    private struct State {
-        var attempted: [String] = []
-        var errorDetail: String?
-    }
-
-    private let state = Mutex(State())
-
-    var attempted: [String] { state.withLock { $0.attempted } }
-    var errorDetail: String? { state.withLock { $0.errorDetail } }
-    func recordAttempt(_ value: String) { state.withLock { $0.attempted.append(value) } }
-    func recordErrorDetail(_ value: String) { state.withLock { $0.errorDetail = value } }
-}
-
-private final class PowerReplyHoldLatch: Sendable {
-    private struct State {
-        var released = false
-        var waiters: [CheckedContinuation<Void, Never>] = []
-    }
-
-    private let state = Mutex(State())
-
-    func waitUntilReleased() async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let shouldResume = state.withLock { current -> Bool in
-                if current.released { return true }
-                current.waiters.append(continuation)
-                return false
+        try await withSlowRefreshCase(
+            initial: starting,
+            delayed: running,
+            wait: { tailnet, _ in await tailnet.waitUntilRunning(timeoutSeconds: 0.125) },
+            body: { clock, driver, waitTask in
+                clock.advance(by: .milliseconds(124))
+                #expect(clock.pendingSleepCount == 1)
+                #expect(!driver.completed.isReleased)
+                clock.advance(by: .milliseconds(1))
+                try #require(clock.pendingSleepCount == 0)
+                let ready = await waitTask.value
+                try Task.checkCancellation()
+                #expect(ready == false)
+                #expect(!driver.completed.isReleased)
             }
-            if shouldResume {
-                continuation.resume()
+        )
+
+        try await withSlowRefreshCase(
+            initial: starting,
+            delayed: running,
+            wait: { tailnet, origin in await tailnet.waitUntilRunning(until: origin + .milliseconds(125)) },
+            body: { clock, driver, waitTask in
+                clock.advance(by: .milliseconds(124))
+                #expect(clock.pendingSleepCount == 1)
+                #expect(!driver.completed.isReleased)
+                clock.advance(by: .milliseconds(1))
+                try #require(clock.pendingSleepCount == 0)
+                let ready = await waitTask.value
+                try Task.checkCancellation()
+                #expect(ready == false)
+                #expect(!driver.completed.isReleased)
             }
-        }
+        )
+
+        try await expectExpiredDeadlineSkipsRefresh(initial: starting, delayed: running)
+
+        try await withSlowRefreshCase(
+            initial: starting,
+            delayed: running,
+            wait: { tailnet, _ in await tailnet.waitUntilRunning(timeoutSeconds: 30.0) },
+            body: { clock, driver, waitTask in
+                waitTask.cancel()
+                let cancelledReady = await waitTask.value
+                try Task.checkCancellation()
+                #expect(cancelledReady == false)
+                #expect(!driver.completed.isReleased)
+                #expect(clock.now == ManualTestClock.Instant(offset: .zero))
+                #expect(clock.pendingSleepCount == 0)
+            }
+        )
     }
-
-    func release() {
-        let waiters = state.withLock { current -> [CheckedContinuation<Void, Never>] in
-            current.released = true
-            let pending = current.waiters
-            current.waiters.removeAll()
-            return pending
-        }
-        for waiter in waiters {
-            waiter.resume()
-        }
-    }
-}
-
-private actor SlowRefreshTailnetDriver: TailnetNodeDriver {
-    private let initialStatus: TailnetNodeStatus
-    private let delayedStatus: TailnetNodeStatus
-    private let slowDelay: Duration
-    private var statusReadCount = 0
-    private var running = false
-
-    init(initialStatus: TailnetNodeStatus, delayedStatus: TailnetNodeStatus, slowDelay: Duration) {
-        self.initialStatus = initialStatus
-        self.delayedStatus = delayedStatus
-        self.slowDelay = slowDelay
-    }
-
-    func resetToInitial() {
-        statusReadCount = 0
-    }
-
-    func start(_: TailnetNodeConfiguration) async throws(TailnetDriverError) {
-        running = true
-    }
-
-    func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
-        guard running else {
-            throw .notStarted
-        }
-        statusReadCount += 1
-        if statusReadCount == 1 {
-            return initialStatus
-        }
-        try? await Task.sleep(for: slowDelay)
-        return delayedStatus
-    }
-
-    func beginInteractiveLogin() async throws(TailnetDriverError) {}
-    func whois(remoteAddress _: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
-        throw .tailscalePeerDenied("Client serves no whois")
-    }
-
-    func ping(_: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {
-        .reply(latency: .milliseconds(5))
-    }
-
-    func logout() async throws(TailnetDriverError) {}
-    func stop() async { running = false }
-    func startRelay(tailnetPort _: UInt16, loopbackPort _: UInt16) async throws(TailnetDriverError) {
-        throw .relayFailed("Client runs no relay")
-    }
-
-    nonisolated func tailnetSource(ofLoopbackPort _: UInt16) -> TailnetEndpoint? { nil }
-    func closeFlow(loopbackPort _: UInt16, peer _: TailnetEndpoint) async {}
-    func openPacketPath(to _: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 { 50001 }
-    func closePacketPath(port _: UInt16) async {}
-    func closeRelays() async {}
 }

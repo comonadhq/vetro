@@ -39,6 +39,7 @@ public actor ClientTailnet {
     private let driver: any TailnetNodeDriver
     private let runtime: TailnetNodeRuntime
     private let now: @Sendable () -> Date
+    private let waitClock: TailnetWaitClock
     private var nodeName: TailnetNodeName
     private var command: TailnetNodeCommand = .stop
     private var isSignInRequested = false
@@ -51,10 +52,12 @@ public actor ClientTailnet {
         driver: any TailnetNodeDriver,
         configuration: TailnetNodeConfiguration,
         polling: TailnetStatusPolling,
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() },
+        waitClock: TailnetWaitClock = .live
     ) {
         self.driver = driver
         self.now = now
+        self.waitClock = waitClock
         nodeName = configuration.nodeName
         runtime = TailnetNodeRuntime(driver: driver, configuration: configuration, polling: polling, now: now)
     }
@@ -208,55 +211,56 @@ public actor ClientTailnet {
     /// Waits until the runtime publishes `.running` for a commanded `.run` node, or returns `false` on stop,
     /// failure, sign-out, cancellation, or timeout.
     public func waitUntilRunning(timeoutSeconds: TimeInterval = 3.0) async -> Bool {
-        let deadline = ContinuousClock.now + .seconds(max(0.05, timeoutSeconds))
+        let deadline = waitClock.now() + .seconds(max(0.05, timeoutSeconds))
         return await waitUntilRunning(until: deadline)
     }
 
     /// Waits until the runtime publishes `.running` before `deadline`, or returns `false` on stop,
     /// failure, sign-out, cancellation, or timeout.
     public func waitUntilRunning(until deadline: ContinuousClock.Instant) async -> Bool {
-        while !Task.isCancelled, ContinuousClock.now < deadline {
+        while !Task.isCancelled, waitClock.now() < deadline {
             guard command == .run else {
                 return false
             }
             switch await present(runtime.state) {
             case .running:
-                return !Task.isCancelled && ContinuousClock.now < deadline
+                return !Task.isCancelled && waitClock.now() < deadline
             case .failed, .signedOut, .awaitingLogin, .awaitingApproval:
                 return false
             case .stopped, .starting:
                 break
             }
             let refreshed = await refreshStatusWithinDeadline(until: deadline)
-            guard refreshed, !Task.isCancelled, ContinuousClock.now < deadline, command == .run else {
+            guard refreshed, !Task.isCancelled, waitClock.now() < deadline, command == .run else {
                 return false
             }
             switch await present(runtime.state) {
             case .running:
-                return !Task.isCancelled && ContinuousClock.now < deadline
+                return !Task.isCancelled && waitClock.now() < deadline
             case .failed, .signedOut, .awaitingLogin, .awaitingApproval:
                 return false
             case .stopped, .starting:
                 break
             }
-            let remaining = deadline - ContinuousClock.now
-            guard remaining > .zero else {
+            let current = waitClock.now()
+            guard current < deadline else {
                 return false
             }
-            try? await Task.sleep(for: min(.milliseconds(25), remaining))
+            try? await waitClock.sleepUntil(min(current + .milliseconds(25), deadline))
         }
         return false
     }
 
     private func refreshStatusWithinDeadline(until deadline: ContinuousClock.Instant) async -> Bool {
         let runtime = runtime
+        let sleepUntil = waitClock.sleepUntil
         let gate = SingleResumeWaiter()
         let refreshTask = Task {
             await runtime.refreshStatusNow()
             gate.resume(with: true)
         }
         let timerTask = Task {
-            try? await Task.sleep(until: deadline)
+            try? await sleepUntil(deadline)
             gate.resume(with: false)
         }
         let finished = await withTaskCancellationHandler {
@@ -424,6 +428,18 @@ public actor TailnetTransportPath {
         taken = nil
         await dials.closeTaken(endpoint)
     }
+}
+
+struct TailnetWaitClock: Sendable {
+    let now: @Sendable () -> ContinuousClock.Instant
+    let sleepUntil: @Sendable (ContinuousClock.Instant) async throws -> Void
+
+    static let live = Self(
+        now: { ContinuousClock.now },
+        sleepUntil: { deadline in
+            try await Task.sleep(until: deadline)
+        }
+    )
 }
 
 private final class SingleResumeWaiter: Sendable {
