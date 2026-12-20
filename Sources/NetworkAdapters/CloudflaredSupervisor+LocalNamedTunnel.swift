@@ -109,7 +109,7 @@ import TransportCore
         ) {
             activeHandle = handle
             activeConfigDirectory = configDirectory
-            setRunningNamedState(route: route)
+            setRunningNamedState(route: route, generation: startGeneration)
             monitorTask = Task {
                 let code = await handle.waitUntilExit()
                 await self.handleProcessExit(
@@ -118,6 +118,66 @@ import TransportCore
                     startEpoch: startEpoch,
                     status: code
                 )
+            }
+        }
+
+        public static func parseQuickTunnelRoute(fromLogLine line: String) -> TransportRoute? {
+            guard let httpsRange = line.range(of: "https://") else {
+                return nil
+            }
+            let afterScheme = line[httpsRange.upperBound...]
+            let hostSlice = afterScheme.prefix { char in
+                char.isASCII && (char.isLetter || char.isNumber || char == "-" || char == ".")
+            }
+            let candidate = String(hostSlice).lowercased()
+            guard candidate.hasSuffix(".trycloudflare.com") else {
+                return nil
+            }
+            return try? TransportRoute.parse("cfq://\(candidate)")
+        }
+
+        func awaitQuickTunnelRoute(
+            from handle: any CloudflaredProcessHandle
+        ) async throws(NetworkAdapterError) -> TransportRoute {
+            let timeout = quickTunnelStartupTimeoutSeconds
+            return try await runWithTimeout(seconds: timeout) {
+                for await line in handle.stderrLines {
+                    if let route = Self.parseQuickTunnelRoute(fromLogLine: line) {
+                        return route
+                    }
+                }
+                throw NetworkAdapterError.cloudflaredUnavailable(
+                    "cloudflared exited before publishing a Quick Tunnel URL"
+                )
+            }
+        }
+
+        func recordTerminationWaiterJoined() {
+            activeTerminationWaiters += 1
+            let count = activeTerminationWaiters
+            var ready: [CheckedContinuation<Void, Never>] = []
+            terminationWaiterObservers.removeAll { threshold, continuation in
+                if threshold <= count {
+                    ready.append(continuation)
+                    return true
+                }
+                return false
+            }
+            for continuation in ready {
+                continuation.resume()
+            }
+        }
+
+        func waitForTerminationWaiterCountForTesting(_ count: Int) async {
+            if activeTerminationWaiters >= count {
+                return
+            }
+            await withCheckedContinuation { continuation in
+                if activeTerminationWaiters >= count {
+                    continuation.resume()
+                } else {
+                    terminationWaiterObservers.append((count, continuation))
+                }
             }
         }
     }

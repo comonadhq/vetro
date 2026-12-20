@@ -143,18 +143,21 @@ import TransportCore
         private let binaryProvider: any CloudflaredBinaryProviding
         let processRunner: any CloudflaredProcessRunning
         private let clock: Clock
-        private let quickTunnelStartupTimeoutSeconds: TimeInterval
+        let quickTunnelStartupTimeoutSeconds: TimeInterval
         private let quickTunnelPollIntervalSeconds: TimeInterval
 
         var activeHandle: (any CloudflaredProcessHandle)?
         var activeConfigDirectory: URL?
         var monitorTask: Task<Void, Never>?
         private var pendingTerminations: [UUID: Task<Void, Never>] = [:]
+        var activeTerminationWaiters = 0
+        var terminationWaiterObservers: [(Int, CheckedContinuation<Void, Never>)] = []
         private var expiryTask: Task<Void, Never>?
         private var quickTunnelActivityChecker: ActivityChecker?
         private var onQuickTunnelExpired: ExpiryHandler?
         private var onUnexpectedExit: UnexpectedExitHandler?
         private var generation: UInt64 = 0
+        var publishedRouteGeneration: UInt64?
         private var minimumAllowedEpoch: UInt64 = 0
         private var lastQuickTunnelActivityUnixSeconds: Int64 = 0
         public private(set) var state: CloudflaredTunnelState = .stopped
@@ -254,6 +257,7 @@ import TransportCore
                 }
                 await handle.terminate()
                 if ownsHandle, generation == startGeneration {
+                    publishedRouteGeneration = nil
                     state = .stopped
                 }
                 throw .connectionClosed
@@ -261,6 +265,7 @@ import TransportCore
             let readyAt = max(startedAt, clock())
             lastQuickTunnelActivityUnixSeconds = readyAt
             let expiresAt = readyAt + policyGuard.maxIdleSeconds
+            publishedRouteGeneration = startGeneration
             state = .runningQuick(route: route, startedAtUnixSeconds: readyAt, expiresAtUnixSeconds: expiresAt)
             monitorTask = Task {
                 let code = await handle.waitUntilExit()
@@ -292,6 +297,7 @@ import TransportCore
                 }
                 await handle.terminate()
                 if ownsHandle, generation == startGeneration {
+                    publishedRouteGeneration = nil
                     state = .failed("Quick Tunnel failed to publish a trycloudflare.com URL")
                 }
                 throw error
@@ -344,6 +350,7 @@ import TransportCore
             activeHandle = nil
             let configDir = activeConfigDirectory
             activeConfigDirectory = nil
+            let stoppedRouteGeneration = publishedRouteGeneration
             var tasksToAwait = awaitExistingTerminations ? Array(pendingTerminations.values) : []
             if handle != nil || configDir != nil {
                 let termID = UUID()
@@ -351,60 +358,38 @@ import TransportCore
                     await handle?.terminate()
                     if let configDir { try? FileManager.default.removeItem(at: configDir) }
                     self.pendingTerminations.removeValue(forKey: termID)
+                    if let stoppedRouteGeneration, self.publishedRouteGeneration == stoppedRouteGeneration {
+                        self.publishedRouteGeneration = nil
+                        self.state = .stopped
+                    }
                 }
                 pendingTerminations[termID] = termTask
                 tasksToAwait.append(termTask)
             }
-            for task in tasksToAwait { await task.value }
-            if generation == currentGeneration, pendingTerminations.isEmpty { state = .stopped }
+            if !tasksToAwait.isEmpty {
+                recordTerminationWaiterJoined()
+                defer { activeTerminationWaiters -= 1 }
+                for task in tasksToAwait { await task.value }
+            }
+            if generation == currentGeneration, pendingTerminations.isEmpty, publishedRouteGeneration == nil {
+                state = .stopped
+            }
             return currentGeneration
         }
 
         private func removeActiveConfigDirectory() {
-            guard let configDir = activeConfigDirectory else {
-                return
-            }
+            guard let configDir = activeConfigDirectory else { return }
             activeConfigDirectory = nil
             try? FileManager.default.removeItem(at: configDir)
         }
 
-        func setRunningNamedState(route: TransportRoute) {
+        func setRunningNamedState(route: TransportRoute, generation startGeneration: UInt64) {
+            publishedRouteGeneration = startGeneration
             state = .runningNamed(route: route)
-        }
-
-        public static func parseQuickTunnelRoute(fromLogLine line: String) -> TransportRoute? {
-            guard let httpsRange = line.range(of: "https://") else {
-                return nil
-            }
-            let afterScheme = line[httpsRange.upperBound...]
-            let hostSlice = afterScheme.prefix { char in
-                char.isASCII && (char.isLetter || char.isNumber || char == "-" || char == ".")
-            }
-            let candidate = String(hostSlice).lowercased()
-            guard candidate.hasSuffix(".trycloudflare.com") else {
-                return nil
-            }
-            return try? TransportRoute.parse("cfq://\(candidate)")
         }
     }
 
     extension CloudflaredSupervisor {
-        private func awaitQuickTunnelRoute(
-            from handle: any CloudflaredProcessHandle
-        ) async throws(NetworkAdapterError) -> TransportRoute {
-            let timeout = quickTunnelStartupTimeoutSeconds
-            return try await runWithTimeout(seconds: timeout) {
-                for await line in handle.stderrLines {
-                    if let route = Self.parseQuickTunnelRoute(fromLogLine: line) {
-                        return route
-                    }
-                }
-                throw NetworkAdapterError.cloudflaredUnavailable(
-                    "cloudflared exited before publishing a Quick Tunnel URL"
-                )
-            }
-        }
-
         private func scheduleQuickTunnelIdleWatch(
             generation expectedGeneration: UInt64,
             startEpoch: UInt64?,
@@ -486,6 +471,7 @@ import TransportCore
             removeActiveConfigDirectory()
             expiryTask?.cancel()
             expiryTask = nil
+            publishedRouteGeneration = nil
             state = .failed("cloudflared exited with status \(status)")
             if let onUnexpectedExit {
                 await onUnexpectedExit(startEpoch, status)

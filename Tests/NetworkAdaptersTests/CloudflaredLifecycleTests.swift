@@ -120,9 +120,7 @@ import TransportCore
                 await fixture.supervisor.stop()
                 secondStopFinished.withLock { $0 = true }
             }
-            for _ in 0 ..< 10 {
-                await Task.yield()
-            }
+            await fixture.supervisor.waitForTerminationWaiterCountForTesting(2)
             #expect(!secondStopFinished.withLock { $0 })
             #expect(await fixture.supervisor.activeRoute == fixture.route)
             #expect(!fixture.handle.wasTerminated)
@@ -132,14 +130,17 @@ import TransportCore
             #expect(secondStopFinished.withLock { $0 })
             var expiryIterator = fixture.expiryStream.makeAsyncIterator()
             #expect(await expiryIterator.next() == .some(7))
+            #expect(fixture.state.values.withLock { $0.observedExpiryCallback })
+            #expect(fixture.state.values.withLock { $0.routeAtExpiry } == nil)
+            #expect(fixture.state.values.withLock { $0.stateAtExpiry } == .stopped)
             #expect(fixture.handle.wasTerminated)
             #expect(await fixture.supervisor.state == .stopped)
             #expect(await fixture.supervisor.activeRoute == nil)
             #expect(fixture.state.values.withLock { $0.expiredEpochs } == [7])
         }
 
-        @Test("Late termination from an earlier stop does not clobber a replacement tunnel")
-        func lateStopTerminationDoesNotClobberReplacementTunnel() async throws {
+        @Test("Late termination preserves successful replacement and clears dead route on failed replacement")
+        func lateStopTerminationHandlesReplacementSuccessAndFailure() async throws {
             let runner = ControlledCloudflaredRunner()
             let supervisor = CloudflaredSupervisor(
                 binaryProvider: ImmediateBinaryProvider(),
@@ -166,6 +167,40 @@ import TransportCore
             #expect(oldHandle.wasTerminated)
             #expect(await supervisor.activeRoute == replacement)
             #expect(await supervisor.state == .runningNamed(route: replacement))
+        }
+
+        @Test("Failed replacement binary lookup during pending stop still clears dead route")
+        func failedReplacementDuringPendingStopClearsDeadRoute() async throws {
+            let failProvider = ToggleableBinaryProvider()
+            let failRunner = ControlledCloudflaredRunner()
+            let failSupervisor = CloudflaredSupervisor(
+                binaryProvider: failProvider,
+                processRunner: failRunner,
+                clock: { 1_800_000_000 }
+            )
+            let failGate = LifecycleGate()
+            _ = try await failSupervisor.startNamedTunnel(
+                hostname: "stale.example.com",
+                tunnelToken: "tok-stale",
+                startEpoch: 10
+            )
+            let staleHandle = try await failRunner.waitForHandle(at: 0)
+            staleHandle.setTerminateGate(failGate)
+            let stopStaleTask = Task { await failSupervisor.stop() }
+            await failGate.waitUntilPaused()
+            failProvider.shouldFail.withLock { $0 = true }
+            await #expect(throws: NetworkAdapterError.self) {
+                _ = try await failSupervisor.startNamedTunnel(
+                    hostname: "broken.example.com",
+                    tunnelToken: "tok-broken",
+                    startEpoch: 11
+                )
+            }
+            await failGate.release()
+            await stopStaleTask.value
+            #expect(staleHandle.wasTerminated)
+            #expect(await failSupervisor.activeRoute == nil)
+            #expect(await failSupervisor.state == .stopped)
         }
 
         @Test("Unexpected process exit notifies handler only for active generation")
@@ -278,221 +313,6 @@ import TransportCore
             }
             #expect(collected.count <= SystemCloudflaredProcessHandle.maxBufferedStderrLines)
             #expect(collected.last == "line-399")
-        }
-    }
-
-    private func makeConnectedDualWSSLoopback() async throws
-        -> (HostDualWebSocketServer, ClientDualWebSocketTransport) {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore(initialPeers: [
-            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
-        ])
-        let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
-        let port = try await server.listen(port: 0)
-        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
-        _ = try await client.connect(
-            endpoint: DualWebSocketEndpoint(loopbackPort: port),
-            hostPublicKey: hostKey.publicKey
-        )
-        return (server, client)
-    }
-
-    private final class QuickTunnelTestState: Sendable {
-        struct Values {
-            var now: Int64 = 1_800_000_000
-            var active: Bool
-            var expiredEpochs: [UInt64?] = []
-        }
-
-        let values: Mutex<Values>
-        init(active: Bool) { values = Mutex(Values(active: active)) }
-    }
-
-    private struct QuickTunnelTestFixture: Sendable {
-        let state: QuickTunnelTestState
-        let clockStream: AsyncStream<Int64>
-        let activityStream: AsyncStream<Bool>
-        let expiryStream: AsyncStream<UInt64?>
-        let finishStreams: @Sendable () -> Void
-        let supervisor: CloudflaredSupervisor
-        let handle: ControlledCloudflaredHandle
-        let route: TransportRoute
-
-        static func start(
-            hostname: String,
-            initialActive: Bool,
-            terminateGate: LifecycleGate? = nil
-        ) async throws -> QuickTunnelTestFixture {
-            let state = QuickTunnelTestState(active: initialActive)
-            let (clockStream, clockCont) = AsyncStream<Int64>.makeStream()
-            let (activityStream, activityCont) = AsyncStream<Bool>.makeStream()
-            let (expiryStream, expiryCont) = AsyncStream<UInt64?>.makeStream()
-            let runner = ControlledCloudflaredRunner()
-            let supervisor = CloudflaredSupervisor(
-                binaryProvider: ImmediateBinaryProvider(),
-                processRunner: runner,
-                clock: {
-                    let now = state.values.withLock { $0.now }
-                    clockCont.yield(now)
-                    return now
-                },
-                quickTunnelStartupTimeoutSeconds: 5.0,
-                quickTunnelPollIntervalSeconds: 0.02
-            )
-            await supervisor.setQuickTunnelActivityChecker {
-                let active = state.values.withLock { $0.active }
-                activityCont.yield(active)
-                return active
-            }
-            await supervisor.setQuickTunnelExpiryHandler { epoch in
-                state.values.withLock { $0.expiredEpochs.append(epoch) }
-                expiryCont.yield(epoch)
-            }
-            let policy = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 60)
-            let startTask = Task {
-                try await supervisor.startQuickTunnel(
-                    localPort: 8443, policyGuard: policy, startedAtUnixSeconds: 1_800_000_000, startEpoch: 7
-                )
-            }
-            let handle = try await runner.waitForHandle(at: 0)
-            handle.setTerminateGate(terminateGate)
-            handle.emitStderr("INF https://\(hostname)")
-            let route = try await startTask.value
-            return QuickTunnelTestFixture(
-                state: state,
-                clockStream: clockStream,
-                activityStream: activityStream,
-                expiryStream: expiryStream,
-                finishStreams: { clockCont.finish()
-                    activityCont.finish()
-                    expiryCont.finish()
-                },
-                supervisor: supervisor,
-                handle: handle,
-                route: route
-            )
-        }
-    }
-
-    private func waitFor<T: Equatable>(_ expected: T, in iterator: inout AsyncStream<T>.Iterator) async -> Bool {
-        while let value = await iterator.next() {
-            if value == expected { return true }
-        }
-        return false
-    }
-
-    private actor LifecycleGate {
-        private var paused = false
-        private var released = false
-        private var pausedWaiter: CheckedContinuation<Void, Never>?
-        private var releaseWaiter: CheckedContinuation<Void, Never>?
-
-        func pause() async {
-            guard !released else { return }
-            paused = true
-            pausedWaiter?.resume()
-            pausedWaiter = nil
-            await withCheckedContinuation { continuation in
-                if released { continuation.resume() } else { releaseWaiter = continuation }
-            }
-        }
-
-        func waitUntilPaused() async {
-            if paused { return }
-            await withCheckedContinuation { pausedWaiter = $0 }
-        }
-
-        func release() {
-            released = true
-            pausedWaiter?.resume()
-            pausedWaiter = nil
-            releaseWaiter?.resume()
-            releaseWaiter = nil
-        }
-    }
-
-    private struct GatedBinaryProvider: CloudflaredBinaryProviding {
-        let gate: LifecycleGate
-        func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
-            await gate.pause()
-            return URL(fileURLWithPath: "/usr/bin/true")
-        }
-    }
-
-    private struct ImmediateBinaryProvider: CloudflaredBinaryProviding {
-        func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
-            URL(fileURLWithPath: "/usr/bin/true")
-        }
-    }
-
-    private final class ControlledCloudflaredHandle: CloudflaredProcessHandle {
-        private struct HandleState {
-            var terminated = false
-            var exited = false
-            var status: Int32 = 0
-            var waiter: CheckedContinuation<Int32, Never>?
-            var terminateGate: LifecycleGate?
-        }
-
-        let stderrLines: AsyncStream<String>
-        private let stderrContinuation: AsyncStream<String>.Continuation
-        private let state = Mutex<HandleState>(HandleState())
-
-        init() {
-            (stderrLines, stderrContinuation) = AsyncStream<String>.makeStream()
-        }
-
-        var wasTerminated: Bool { state.withLock { $0.terminated } }
-        func setTerminateGate(_ gate: LifecycleGate?) { state.withLock { $0.terminateGate = gate } }
-        func emitStderr(_ line: String) { stderrContinuation.yield(line) }
-        func finishStderr() { stderrContinuation.finish() }
-        func simulateUnexpectedExit(status: Int32) { finishProcess(status: status, terminated: false) }
-
-        func terminate() async {
-            if let gate = state.withLock({ $0.terminateGate }) { await gate.pause() }
-            finishProcess(status: 0, terminated: true)
-        }
-
-        private func finishProcess(status: Int32, terminated: Bool) {
-            stderrContinuation.finish()
-            let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
-                if terminated { current.terminated = true }
-                current.exited = true
-                current.status = status
-                defer { current.waiter = nil }
-                return current.waiter
-            }
-            waiter?.resume(returning: status)
-        }
-
-        func waitUntilExit() async -> Int32 {
-            await withCheckedContinuation { continuation in
-                let immediateStatus: Int32? = state.withLock { current in
-                    if current.exited { return current.status }
-                    current.waiter = continuation
-                    return nil
-                }
-                if let immediateStatus { continuation.resume(returning: immediateStatus) }
-            }
-        }
-    }
-
-    private final class ControlledCloudflaredRunner: CloudflaredProcessRunning {
-        private let handles = Mutex<[ControlledCloudflaredHandle]>([])
-        var launchedHandles: [ControlledCloudflaredHandle] { handles.withLock { $0 } }
-
-        func launch(_: CloudflaredProcessLaunch) throws(NetworkAdapterError) -> any CloudflaredProcessHandle {
-            let handle = ControlledCloudflaredHandle()
-            handles.withLock { $0.append(handle) }
-            return handle
-        }
-
-        func waitForHandle(at index: Int) async throws -> ControlledCloudflaredHandle {
-            while true {
-                if let found = handles.withLock({ $0.count > index ? $0[index] : nil }) { return found }
-                try await Task.sleep(for: .milliseconds(10))
-            }
         }
     }
 #endif
