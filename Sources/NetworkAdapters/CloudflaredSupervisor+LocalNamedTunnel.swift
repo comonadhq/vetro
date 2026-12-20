@@ -156,30 +156,54 @@ import TransportCore
         func recordTerminationWaiterJoined() {
             activeTerminationWaiters += 1
             let count = activeTerminationWaiters
-            var ready: [CheckedContinuation<Void, Never>] = []
-            terminationWaiterObservers.removeAll { threshold, continuation in
-                if threshold <= count {
-                    ready.append(continuation)
+            var ready: [CheckedContinuation<Bool, Never>] = []
+            terminationWaiterObservers.removeAll { observer in
+                if observer.minCount <= count {
+                    ready.append(observer.continuation)
                     return true
                 }
                 return false
             }
             for continuation in ready {
-                continuation.resume()
+                continuation.resume(returning: true)
             }
         }
 
-        func waitForTerminationWaiterCountForTesting(_ count: Int) async {
+        func waitForTerminationWaiterCountForTesting(_ count: Int) async -> Bool {
             if activeTerminationWaiters >= count {
+                return true
+            }
+            if Task.isCancelled {
+                return false
+            }
+            let observerID = UUID()
+            return await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    if activeTerminationWaiters >= count {
+                        continuation.resume(returning: true)
+                    } else if Task.isCancelled {
+                        continuation.resume(returning: false)
+                    } else {
+                        terminationWaiterObservers.append(
+                            TerminationWaiterObserver(id: observerID, minCount: count, continuation: continuation)
+                        )
+                    }
+                }
+            } onCancel: {
+                Task { await self.cancelTerminationWaiterObserver(id: observerID) }
+            }
+        }
+
+        var terminationObserverCountForTesting: Int {
+            terminationWaiterObservers.count
+        }
+
+        private func cancelTerminationWaiterObserver(id: UUID) {
+            guard let index = terminationWaiterObservers.firstIndex(where: { $0.id == id }) else {
                 return
             }
-            await withCheckedContinuation { continuation in
-                if activeTerminationWaiters >= count {
-                    continuation.resume()
-                } else {
-                    terminationWaiterObservers.append((count, continuation))
-                }
-            }
+            let observer = terminationWaiterObservers.remove(at: index)
+            observer.continuation.resume(returning: false)
         }
     }
 #endif

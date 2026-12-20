@@ -17,6 +17,7 @@ import TransportCore
         @Test("Stopping supervisor during download or Quick startup invalidates pending start")
         func stopDuringDownloadOrQuickStartupInvalidatesPendingStart() async throws {
             let downloadGate = LifecycleGate()
+            defer { Task { await downloadGate.release() } }
             let runner = ControlledCloudflaredRunner()
             let supervisor = CloudflaredSupervisor(
                 binaryProvider: GatedBinaryProvider(gate: downloadGate),
@@ -102,6 +103,7 @@ import TransportCore
         @Test("Quick Tunnel expiration waits for handle termination before clearing activeRoute")
         func quickTunnelIdleExpiryWaitsForTerminationBeforeClearingActiveRoute() async throws {
             let terminateGate = LifecycleGate()
+            defer { Task { await terminateGate.release() } }
             let fixture = try await QuickTunnelTestFixture.start(
                 hostname: "barrier-fox.trycloudflare.com",
                 initialActive: false,
@@ -115,12 +117,22 @@ import TransportCore
             #expect(!fixture.handle.wasTerminated)
             #expect(fixture.state.values.withLock { $0.expiredEpochs.isEmpty })
 
+            let cancelledObserver = Task {
+                await fixture.supervisor.waitForTerminationWaiterCountForTesting(99)
+            }
+            while await fixture.supervisor.terminationObserverCountForTesting == 0 {
+                await Task.yield()
+            }
+            cancelledObserver.cancel()
+            #expect(await cancelledObserver.value == false)
+            #expect(await fixture.supervisor.terminationObserverCountForTesting == 0)
+
             let secondStopFinished = Mutex(false)
             let secondStop = Task {
                 await fixture.supervisor.stop()
                 secondStopFinished.withLock { $0 = true }
             }
-            await fixture.supervisor.waitForTerminationWaiterCountForTesting(2)
+            #expect(await fixture.supervisor.waitForTerminationWaiterCountForTesting(2))
             #expect(!secondStopFinished.withLock { $0 })
             #expect(await fixture.supervisor.activeRoute == fixture.route)
             #expect(!fixture.handle.wasTerminated)
@@ -148,6 +160,7 @@ import TransportCore
                 clock: { 1_800_000_000 }
             )
             let restartGate = LifecycleGate()
+            defer { Task { await restartGate.release() } }
             _ = try await supervisor.startNamedTunnel(
                 hostname: "old.example.com",
                 tunnelToken: "tok-old",
@@ -293,6 +306,7 @@ import TransportCore
                 clock: { 1_800_000_000 }
             )
             let failGate = LifecycleGate()
+            defer { Task { await failGate.release() } }
             _ = try await failSupervisor.startNamedTunnel(
                 hostname: "stale.example.com",
                 tunnelToken: "tok-stale",

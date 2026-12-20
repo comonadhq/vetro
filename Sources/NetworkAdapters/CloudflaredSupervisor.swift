@@ -150,9 +150,15 @@ import TransportCore
         var activeHandleGeneration: UInt64?
         var activeConfigDirectory: URL?
         var monitorTask: Task<Void, Never>?
+        struct TerminationWaiterObserver {
+            let id: UUID
+            let minCount: Int
+            let continuation: CheckedContinuation<Bool, Never>
+        }
+
         private var pendingTerminations: [UUID: Task<Void, Never>] = [:]
         var activeTerminationWaiters = 0
-        var terminationWaiterObservers: [(Int, CheckedContinuation<Void, Never>)] = []
+        var terminationWaiterObservers: [TerminationWaiterObserver] = []
         private var expiryTask: Task<Void, Never>?
         private var quickTunnelActivityChecker: ActivityChecker?
         private var onQuickTunnelExpired: ExpiryHandler?
