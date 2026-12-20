@@ -279,7 +279,7 @@ private struct LockTestAccessibilityChecker: AccessibilityPermissionChecking {
     func isAccessibilityTrusted() -> Bool { true }
 }
 
-private final class LockTestHIDInjector: HIDEventInjector, @unchecked Sendable {
+private final class LockTestHIDInjector: HIDEventInjector, Sendable {
     private let actions = Mutex<[InjectedHIDAction]>([])
 
     func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
@@ -295,7 +295,7 @@ private final class LockTestHIDInjector: HIDEventInjector, @unchecked Sendable {
     }
 }
 
-private final class MutableInputSecurityChecker: InputSessionSecurityChecking, @unchecked Sendable {
+private final class MutableInputSecurityChecker: InputSessionSecurityChecking, Sendable {
     private let state: Mutex<(locked: Bool, secureInput: Bool)>
 
     init(locked: Bool, secureInput: Bool) {
