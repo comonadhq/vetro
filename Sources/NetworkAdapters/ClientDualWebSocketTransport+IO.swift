@@ -292,7 +292,8 @@ extension ClientDualWebSocketTransport {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .hostWakeInfo:
             return false
         }
     }

@@ -442,6 +442,7 @@ targets:
               - vetro
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         VetroAppGroupIdentifier: "$(VETRO_APP_GROUP_IDENTIFIER)"
+        VetroMulticastEntitlementConfigured: "$(VETRO_MULTICAST_ENTITLEMENT_ENABLED)"
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}

@@ -149,7 +149,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .hostWakeInfo:
             return .acceptControl(message)
         }
     }
@@ -198,7 +199,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
-             .hostUpdateStatus:
+             .hostUpdateStatus, .hostWakeInfo:
             false
         }
     }
@@ -210,7 +211,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
-             .hostUpdateStatus:
+             .hostUpdateStatus, .hostWakeInfo:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
@@ -233,7 +234,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .hostWakeInfo:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -254,6 +256,10 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .revokeSession(reason: .hostUpdating):
             guard negotiatedFeatures?.contains(.hostRemoteUpdate) == true else {
                 throw .invalidState(expected: "hostRemoteUpdate", actual: "featureNotNegotiated")
+            }
+        case .hostWakeInfo:
+            guard negotiatedFeatures?.contains(.wakeOnLAN) == true else {
+                throw .invalidState(expected: "wakeOnLAN", actual: "featureNotNegotiated")
             }
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,

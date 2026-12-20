@@ -38,7 +38,8 @@ extension ControlMessage {
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .hostWakeInfo:
             return false
         }
         return true
@@ -97,7 +98,8 @@ extension ControlMessage {
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .hostWakeInfo:
             return nil
         }
     }

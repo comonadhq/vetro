@@ -158,6 +158,15 @@ struct MacDetailsSheetView: View {
                     MacDeviceKind.save(nextKind, for: host)
                 }
             }
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "sun.max.fill", tint: .orange),
+                title: "Wake-on-LAN"
+            ) {
+                Text(host.parsedWakeMACAddresses.isEmpty ? "Not Saved" : "Ready")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.textSecondary.color)
+                    .lineLimit(1)
+            }
             if !store.deviceGroups.isEmpty {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "square.stack.3d.up.fill", tint: .indigo),
@@ -195,6 +204,10 @@ struct MacDetailsSheetView: View {
                 } else {
                     Task { try? await store.connect(to: host) }
                 }
+            }
+            KitActionRow(title: "Wake Mac") {
+                dismiss()
+                Task { _ = await store.wakeHost(host) }
             }
             KitActionRow(title: "Connection Check") {
                 dismiss()

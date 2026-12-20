@@ -110,9 +110,6 @@ final class WorkspaceStore {
 
     var activeShortAuthenticationString: String?
     var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
-    var negotiatedProtocolFeatures: ProtocolFeatureSet? {
-        sessionStateMachine.negotiatedFeatures
-    }
 
     var cursorState = PredictedCursorState()
     var trackpadEngine = TrackpadGestureEngine()
@@ -150,8 +147,10 @@ final class WorkspaceStore {
     @ObservationIgnored var pendingFailoverVirtualDisplayRequest: VirtualDisplayRequest?
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
     var pendingConnectAttempt: PendingConnectAttempt?
+    var wakeUIState = WakeOnLANUIState()
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?
+    @ObservationIgnored var wakeRuntime = WakeOnLANRuntimeState()
     @ObservationIgnored var pendingTransportTeardownsByHost: [String: PendingTransportTeardown] = [:]
     @ObservationIgnored var pendingTransportTeardownGeneration: UInt64 = 0
     @ObservationIgnored var connectionCheckGeneration: UInt64 = 0

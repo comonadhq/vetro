@@ -168,7 +168,7 @@ struct ClientIdentityStore: Sendable {
     }
 }
 
-struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
+struct PairedHostRecord: Equatable, Identifiable, Sendable {
     var id: String {
         publicKeyHex
     }
@@ -181,6 +181,7 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
     private(set) var groupID: String?
     let stableNodeID: String?
     let signerLoginName: String?
+    var wakeMACAddresses: [String]
 
     init(
         hostName: String,
@@ -190,7 +191,8 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
         lastConnectedAtUnixSeconds: Int64?,
         groupID: String? = nil,
         stableNodeID: String? = nil,
-        signerLoginName: String? = nil
+        signerLoginName: String? = nil,
+        wakeMACAddresses: [String] = []
     ) {
         self.hostName = hostName
         self.publicKeyHex = publicKeyHex
@@ -200,6 +202,7 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
         self.groupID = groupID
         self.stableNodeID = stableNodeID
         self.signerLoginName = signerLoginName
+        self.wakeMACAddresses = Self.normalizeWakeMACStrings(wakeMACAddresses)
     }
 
     func noisePublicKey() throws(NoiseError) -> NoisePublicKey {
@@ -308,7 +311,8 @@ actor PairedHostStore {
     func saveHost(_ record: PairedHostRecord) throws(ClientKeychainError) -> PairedHostRecord {
         var hosts = try loadHosts()
         let saved = hosts.first { $0.publicKeyHex == record.publicKeyHex }.map { firstPairing in
-            PairedHostRecord(
+            let mergedMACs = record.wakeMACAddresses.isEmpty ? firstPairing.wakeMACAddresses : record.wakeMACAddresses
+            return PairedHostRecord(
                 hostName: record.hostName,
                 publicKeyHex: record.publicKeyHex,
                 endpoints: record.endpoints,
@@ -316,7 +320,8 @@ actor PairedHostStore {
                 lastConnectedAtUnixSeconds: record.lastConnectedAtUnixSeconds,
                 groupID: record.groupID ?? firstPairing.groupID,
                 stableNodeID: record.stableNodeID,
-                signerLoginName: record.signerLoginName
+                signerLoginName: record.signerLoginName,
+                wakeMACAddresses: mergedMACs
             )
         } ?? record
         hosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
@@ -372,7 +377,7 @@ actor PairedHostStore {
         }
     }
 
-    private func persist(_ hosts: [PairedHostRecord]) throws(ClientKeychainError) {
+    func persist(_ hosts: [PairedHostRecord]) throws(ClientKeychainError) {
         let encoded: Data
         do {
             encoded = try JSONEncoder().encode(hosts)

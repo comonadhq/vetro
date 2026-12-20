@@ -20,6 +20,9 @@ extension ControlMessage {
         if try encodeHostUpdateMessage(&writer) {
             return
         }
+        if try encodeWakeMessage(&writer) {
+            return
+        }
         try encodeSurfaceMessage(&writer)
     }
 
@@ -53,7 +56,8 @@ extension ControlMessage {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .hostWakeInfo:
             return false
         }
         return true
@@ -102,7 +106,8 @@ extension ControlMessage {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .hostWakeInfo:
             break
         }
     }
@@ -125,6 +130,9 @@ extension ControlMessage {
         }
         if let hostUpdate = try decodeHostUpdateBody(tag: tag, reader: &reader) {
             return hostUpdate
+        }
+        if let wake = try decodeWakeBody(tag: tag, reader: &reader) {
+            return wake
         }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
@@ -158,7 +166,8 @@ extension ControlMessage {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .hostWakeInfo:
             return nil
         }
     }
@@ -190,7 +199,8 @@ extension ControlMessage {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .hostWakeInfo:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

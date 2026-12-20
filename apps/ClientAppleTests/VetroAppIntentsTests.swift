@@ -275,7 +275,7 @@ struct VetroAppIntentsTests {
         let shortcutsURL = repoRoot.appendingPathComponent("apps/ClientApple/AppShortcuts.xcstrings")
         let doc = try JSONSerialization.jsonObject(with: Data(contentsOf: shortcutsURL)) as? [String: Any]
         let strings = try #require(doc?["strings"] as? [String: Any])
-        #expect(strings.count == 6)
+        #expect(strings.count == 7)
         for (phraseKey, rawEntry) in strings {
             #expect(!containsForbiddenSiriTerm(phraseKey, regex: regex))
             let entry = try #require(rawEntry as? [String: Any])

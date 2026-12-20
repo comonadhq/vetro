@@ -98,6 +98,8 @@ extension WorkspaceStore {
             applySurfaceChanged(outcome)
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
+        case let .hostWakeInfo(info):
+            await handleIncomingHostWakeInfo(info, token: token)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,

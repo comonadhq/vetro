@@ -7,6 +7,7 @@ public struct PairingPayload: Equatable, Sendable {
     public static let maxHostNameLength = 64
     public static let maxStableNodeIDLength = 64
     public static let maxSignerLoginNameByteCount = 254
+    public static let maxWakeMACAddresses = 4
 
     public let hostPublicKey: NoisePublicKey
     public let preSharedKey: NoisePreSharedKey
@@ -15,6 +16,7 @@ public struct PairingPayload: Equatable, Sendable {
     public let hostName: String
     public let stableNodeID: String?
     public let signerLoginName: String?
+    public let wakeMACAddresses: [String]
 
     public init(
         hostPublicKey: NoisePublicKey,
@@ -23,7 +25,8 @@ public struct PairingPayload: Equatable, Sendable {
         endpoints: [String],
         hostName: String,
         stableNodeID: String? = nil,
-        signerLoginName: String? = nil
+        signerLoginName: String? = nil,
+        wakeMACAddresses: [String] = []
     ) throws(NoiseError) {
         guard !endpoints.isEmpty, endpoints.count <= Self.maxEndpoints else {
             throw .invalidPairingPayload("endpoints count must be between 1 and \(Self.maxEndpoints)")
@@ -48,6 +51,20 @@ public struct PairingPayload: Equatable, Sendable {
                     + "with no whitespace, control character or comma"
             )
         }
+        guard wakeMACAddresses.count <= Self.maxWakeMACAddresses else {
+            throw .invalidPairingPayload("wake MAC count must be at most \(Self.maxWakeMACAddresses)")
+        }
+        var canonicalMACs: [String] = []
+        var seenMACs: Set<String> = []
+        for rawMAC in wakeMACAddresses {
+            guard let normalized = Self.canonicalUnicastMACAddress(rawMAC) else {
+                throw .invalidPairingPayload("invalid wake MAC address")
+            }
+            guard seenMACs.insert(normalized).inserted else {
+                throw .invalidPairingPayload("duplicate wake MAC address")
+            }
+            canonicalMACs.append(normalized)
+        }
         let fieldValues = [trimmedName] + endpoints + [stableNodeID, signerLoginName].compactMap(\.self)
         guard !fieldValues.contains(where: Self.isTailnetAuthKey) else {
             throw .invalidPairingPayload("field value must not be a tailnet auth key")
@@ -59,6 +76,7 @@ public struct PairingPayload: Equatable, Sendable {
         self.hostName = trimmedName
         self.stableNodeID = stableNodeID
         self.signerLoginName = signerLoginName
+        self.wakeMACAddresses = canonicalMACs
     }
 
     public func encodeURI() -> String {
@@ -75,13 +93,38 @@ public struct PairingPayload: Equatable, Sendable {
         ]
         let optionalItems = [
             stableNodeID.map { URLQueryItem(name: "nid", value: $0) },
-            signerLoginName.map { URLQueryItem(name: "acct", value: $0) }
+            signerLoginName.map { URLQueryItem(name: "acct", value: $0) },
+            wakeMACAddresses.isEmpty ? nil : URLQueryItem(name: "mac", value: wakeMACAddresses.joined(separator: ","))
         ].compactMap(\.self)
         components.queryItems = requiredItems + optionalItems
         return components.string ?? ""
     }
 
     public static func decodeURI(_ uri: String, nowUnixSeconds: Int64) throws(NoiseError) -> Self {
+        let fields = try parseQueryFields(from: uri)
+        let required = try parseRequiredFields(fields, nowUnixSeconds: nowUnixSeconds)
+        let wakeMACAddresses = try parseWakeMACQueryParameter(fields["mac"])
+        return try Self(
+            hostPublicKey: required.hostKey,
+            preSharedKey: required.psk,
+            expiresAtUnixSeconds: required.expiresAt,
+            endpoints: required.endpoints,
+            hostName: required.hostName,
+            stableNodeID: fields["nid"],
+            signerLoginName: fields["acct"],
+            wakeMACAddresses: wakeMACAddresses
+        )
+    }
+
+    private struct RequiredURIFields {
+        let hostKey: NoisePublicKey
+        let psk: NoisePreSharedKey
+        let expiresAt: Int64
+        let endpoints: [String]
+        let hostName: String
+    }
+
+    private static func parseQueryFields(from uri: String) throws(NoiseError) -> [String: String] {
         guard uri.count <= 4096 else {
             throw .invalidPairingPayload("URI exceeds maximum length")
         }
@@ -92,14 +135,19 @@ public struct PairingPayload: Equatable, Sendable {
         else {
             throw .invalidPairingPayload("invalid URI structure")
         }
-
         var fields: [String: String] = [:]
         for item in items {
             if let value = item.value {
                 fields[item.name] = value
             }
         }
+        return fields
+    }
 
+    private static func parseRequiredFields(
+        _ fields: [String: String],
+        nowUnixSeconds: Int64
+    ) throws(NoiseError) -> RequiredURIFields {
         guard let versionString = fields["v"], let version = Int(versionString) else {
             throw .invalidPairingPayload("missing version")
         }
@@ -124,20 +172,26 @@ public struct PairingPayload: Equatable, Sendable {
         guard let hostName = fields["n"] else {
             throw .invalidPairingPayload("missing host name")
         }
-
         let hostKey = try NoisePublicKey(rawBytes: NoiseEncoding.decodeBase64URL(keyString))
         let psk = try NoisePreSharedKey(rawBytes: NoiseEncoding.decodeBase64URL(pskString))
         let endpoints = endpointList.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
-
-        return try Self(
-            hostPublicKey: hostKey,
-            preSharedKey: psk,
-            expiresAtUnixSeconds: expiresAt,
+        return RequiredURIFields(
+            hostKey: hostKey,
+            psk: psk,
+            expiresAt: expiresAt,
             endpoints: endpoints,
-            hostName: hostName,
-            stableNodeID: fields["nid"],
-            signerLoginName: fields["acct"]
+            hostName: hostName
         )
+    }
+
+    private static func parseWakeMACQueryParameter(_ macList: String?) throws(NoiseError) -> [String] {
+        guard let macList else {
+            return []
+        }
+        guard !macList.isEmpty else {
+            throw .invalidPairingPayload("empty wake MAC list")
+        }
+        return macList.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
     }
 
     private static func isValidStableNodeID(_ value: String) -> Bool {
@@ -154,5 +208,55 @@ public struct PairingPayload: Equatable, Sendable {
 
     private static func isTailnetAuthKey(_ value: String) -> Bool {
         value.lowercased().hasPrefix("tskey-")
+    }
+
+    private static func canonicalUnicastMACAddress(_ value: String) -> String? {
+        let utf8 = Array(value.utf8)
+        guard utf8.count == 17 else {
+            return nil
+        }
+        let separator = utf8[2]
+        guard separator == UInt8(ascii: ":") || separator == UInt8(ascii: "-") else {
+            return nil
+        }
+        var octets: [UInt8] = []
+        octets.reserveCapacity(6)
+        for index in 0 ..< 6 {
+            let offset = index * 3
+            if index > 0, utf8[offset - 1] != separator {
+                return nil
+            }
+            guard let high = hexNibble(utf8[offset]), let low = hexNibble(utf8[offset + 1]) else {
+                return nil
+            }
+            octets.append((high << 4) | low)
+        }
+        guard octets.contains(where: { $0 != 0 }), (octets[0] & 0x01) == 0 else {
+            return nil
+        }
+        let hexDigits: [UInt8] = Array("0123456789abcdef".utf8)
+        var canonical: [UInt8] = []
+        canonical.reserveCapacity(17)
+        for (index, byte) in octets.enumerated() {
+            if index > 0 {
+                canonical.append(UInt8(ascii: ":"))
+            }
+            canonical.append(hexDigits[Int(byte >> 4)])
+            canonical.append(hexDigits[Int(byte & 0x0F)])
+        }
+        return String(canonical.map { Character(UnicodeScalar($0)) })
+    }
+
+    private static func hexNibble(_ byte: UInt8) -> UInt8? {
+        switch byte {
+        case UInt8(ascii: "0") ... UInt8(ascii: "9"):
+            byte - UInt8(ascii: "0")
+        case UInt8(ascii: "a") ... UInt8(ascii: "f"):
+            byte - UInt8(ascii: "a") + 10
+        case UInt8(ascii: "A") ... UInt8(ascii: "F"):
+            byte - UInt8(ascii: "A") + 10
+        default:
+            nil
+        }
     }
 }

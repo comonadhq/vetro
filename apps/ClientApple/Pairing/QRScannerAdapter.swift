@@ -121,7 +121,8 @@ struct QRScannerAdapter: Sendable {
             pairedAtUnixSeconds: context.nowUnixSeconds,
             lastConnectedAtUnixSeconds: context.nowUnixSeconds,
             stableNodeID: plan.stableNodeID,
-            signerLoginName: plan.signerLoginName
+            signerLoginName: plan.signerLoginName,
+            wakeMACAddresses: plan.wakeMACAddresses
         )
 
         let saved: PairedHostRecord
@@ -150,6 +151,7 @@ extension QRScannerAdapter {
         let hostName: String
         let stableNodeID: String?
         let signerLoginName: String?
+        let wakeMACAddresses: [String]
     }
 
     enum PairingDialResolution {
@@ -250,7 +252,8 @@ extension QRScannerAdapter {
                 preSharedKey: payload.preSharedKey,
                 hostName: payload.hostName,
                 stableNodeID: payload.stableNodeID,
-                signerLoginName: payload.signerLoginName
+                signerLoginName: payload.signerLoginName,
+                wakeMACAddresses: payload.wakeMACAddresses
             )
         case let .manual(parsed):
             if case let .needsPersonal(denial) = routeAccess(parsed.route, for: allowance) {
@@ -264,7 +267,8 @@ extension QRScannerAdapter {
                 preSharedKey: parsed.preSharedKey,
                 hostName: parsed.hostName,
                 stableNodeID: nil,
-                signerLoginName: nil
+                signerLoginName: nil,
+                wakeMACAddresses: []
             )
         }
     }

@@ -350,6 +350,7 @@ required_shortcut_phrases = {
     "Open ${group} with ${applicationName}",
     "Lock ${host} in ${applicationName}",
     "Sleep ${host} in ${applicationName}",
+    "Wake ${host} in ${applicationName}",
 }
 missing_declared_phrases = sorted(required_shortcut_phrases - expected_shortcut_keys)
 if missing_declared_phrases:
@@ -833,7 +834,7 @@ checkLocalizations() {
   local archived_app="$archive_path/Products/Applications/VetroClient.app"
   verify_negative_controls "$archived_app"
   audit_app_bundle "$archived_app"
-  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 6 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 15 negative controls passed."
+  echo "VetroClient and VetroWidgets Release localizations verified: 9 .lproj directories each, 7 spoken App Shortcuts phrases per language, 4 usage descriptions per language, 0 ITMS-90626 Siri Support terms, 0 self-build words or web URLs, and 15 negative controls passed."
 }
 
 if [[ "${1:-}" == "--audit-app" ]]; then

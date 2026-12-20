@@ -99,6 +99,7 @@ final class HostSessionController {
     let displayVendorNumber: @Sendable (UInt32) -> UInt32
     let virtualDisplayManager: any VirtualDisplayProviding
     let lanAddressResolver: @Sendable () -> String?
+    let wakeMACResolver: @Sendable () -> [MACAddress]
     let tailnetPeerVerifier: (any TailnetPeerVerifier)?
     let hostTailnet: HostTailnet?
     let tailnetSettings: HostTailnetSettings
@@ -225,6 +226,7 @@ final class HostSessionController {
         windowGeometryChecker: (any LiveWindowGeometryChecking)? = SystemWindowGeometryChecker(),
         lanAddressResolver: @escaping @Sendable ()
             -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
+        wakeMACResolver: (@Sendable () -> [MACAddress])? = nil,
         tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
         hostTailnet: HostTailnet? = nil,
         tailnetSettings: HostTailnetSettings,
@@ -256,6 +258,13 @@ final class HostSessionController {
         self.displayVendorNumber = displayVendorNumber
         self.virtualDisplayManager = virtualDisplayManager
         self.lanAddressResolver = lanAddressResolver
+        if let wakeMACResolver {
+            self.wakeMACResolver = wakeMACResolver
+        } else if enableBonjour {
+            self.wakeMACResolver = { HostNetworkAddressResolver.preferredWakeMACAddresses() }
+        } else {
+            self.wakeMACResolver = { [] }
+        }
         self.tailnetPeerVerifier = tailnetPeerVerifier
         self.hostTailnet = hostTailnet
         self.tailnetSettings = tailnetSettings
@@ -410,6 +419,9 @@ extension HostSessionController {
         guard isHosting, hostingEpoch == startEpoch else {
             throw NetworkAdapterError.connectionClosed
         }
+        let wakeMACStrings = localProtocolFeatures.contains(.wakeOnLAN)
+            ? resolvedWakeMACAddresses().map(\.canonicalString)
+            : []
         let payload = try PairingPayload(
             hostPublicKey: publicKey,
             preSharedKey: ticket.preSharedKey,
@@ -417,7 +429,8 @@ extension HostSessionController {
             endpoints: routes.map(\.canonicalString),
             hostName: hostDisplayName,
             stableNodeID: advert?.stableNodeID.rawValue,
-            signerLoginName: advert?.signerLoginName
+            signerLoginName: advert?.signerLoginName,
+            wakeMACAddresses: wakeMACStrings
         )
         let offer = ActivePairingOffer(
             ticket: ticket,
