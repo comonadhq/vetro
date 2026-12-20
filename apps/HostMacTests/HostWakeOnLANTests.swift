@@ -17,8 +17,7 @@ struct HostWakeOnLANTests {
         let wifiMAC = try MACAddress(parsing: "02:aa:bb:cc:dd:01")
         let ethMAC = try MACAddress(parsing: "02:aa:bb:cc:dd:02")
         let linkLocalMAC = try MACAddress(parsing: "02:aa:bb:cc:dd:03")
-        let ipv6OnlyMAC = try MACAddress(parsing: "02:aa:bb:cc:dd:04")
-        let extraMAC = try MACAddress(parsing: "02:aa:bb:cc:dd:05")
+        let thunderboltMAC = try MACAddress(parsing: "02:aa:bb:cc:dd:04")
         let awdlMAC = try MACAddress(parsing: "02:aa:bb:cc:dd:99")
         let bridgeMAC = try MACAddress(parsing: "02:aa:bb:cc:dd:98")
         let downMAC = try MACAddress(parsing: "02:aa:bb:cc:dd:97")
@@ -34,8 +33,7 @@ struct HostWakeOnLANTests {
             makeLink("awdl0", mac: awdlMAC),
             makeLink("bridge0", mac: bridgeMAC),
             makeLink("en9", mac: downMAC, up: false),
-            makeLink("en8", mac: extraMAC),
-            makeLink("en7", mac: ipv6OnlyMAC),
+            makeLink("en1", mac: thunderboltMAC),
             makeLink("en6", mac: linkLocalMAC),
             makeLink("en5", mac: ethMAC),
             makeLink("en4", mac: ethMAC),
@@ -46,7 +44,7 @@ struct HostWakeOnLANTests {
             ipv4Candidates: ipv4Candidates,
             linkCandidates: linkCandidates
         )
-        #expect(selected == [wifiMAC, ethMAC, linkLocalMAC, ipv6OnlyMAC])
+        #expect(selected == [wifiMAC, ethMAC, linkLocalMAC])
     }
 
     @Test("Host pairing offer embeds deduplicated unicast wake MACs only when wakeOnLAN feature is enabled")

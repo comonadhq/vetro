@@ -75,11 +75,12 @@ enum HostNetworkAddressResolver {
             candidate.isEthernet
                 && !candidate.isLoopback
                 && candidate.isUpAndRunning
-                && isPhysicalLANInterfaceName(candidate.interfaceName)
+                && WakeOnLANBroadcastTargets.isPhysicalLANInterfaceName(candidate.interfaceName)
+                && bestIPv4RankByInterface[candidate.interfaceName] != nil
         }
         let rankedLinks = eligibleLinks.sorted { lhs, rhs in
-            let leftRank = bestIPv4RankByInterface[lhs.interfaceName] ?? 5
-            let rightRank = bestIPv4RankByInterface[rhs.interfaceName] ?? 5
+            let leftRank = bestIPv4RankByInterface[lhs.interfaceName] ?? Int.max
+            let rightRank = bestIPv4RankByInterface[rhs.interfaceName] ?? Int.max
             if leftRank != rightRank {
                 return leftRank < rightRank
             }
@@ -100,15 +101,8 @@ enum HostNetworkAddressResolver {
         return unique
     }
 
-    private static func isPhysicalLANInterfaceName(_ name: String) -> Bool {
-        guard name.hasPrefix("en"), name.count > 2 else {
-            return false
-        }
-        return name.dropFirst(2).allSatisfy(\.isASCII) && name.dropFirst(2).allSatisfy(\.isNumber)
-    }
-
     private static func priorityRank(for candidate: InterfaceAddress) -> Int {
-        let isEthernetOrWiFi = isPhysicalLANInterfaceName(candidate.interfaceName)
+        let isEthernetOrWiFi = WakeOnLANBroadcastTargets.isPhysicalLANInterfaceName(candidate.interfaceName)
         let isPrivate = isPrivateLANAddress(candidate.ipv4Address)
         let isLinkLocal = candidate.ipv4Address.hasPrefix("169.254.")
         if isEthernetOrWiFi, isPrivate {
