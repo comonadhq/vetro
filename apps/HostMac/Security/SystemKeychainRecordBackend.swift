@@ -79,10 +79,6 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         return try readData(service: service, account: account, useDataProtection: useDataProtectionKeychain)
     }
 
-    func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
-        try writeData(data, service: service, account: account, accessibleAfterFirstUnlock: false)
-    }
-
     func writeData(
         _ data: Data,
         service: String,

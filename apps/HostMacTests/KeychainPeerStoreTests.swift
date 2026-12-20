@@ -22,7 +22,12 @@ private final class FakeKeychainBackend: KeychainRecordBackend, Sendable {
         state.withLock { $0.entries["\(service)::\(account)"] }
     }
 
-    func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
+    func writeData(
+        _ data: Data,
+        service: String,
+        account: String,
+        accessibleAfterFirstUnlock _: Bool
+    ) throws(NetworkAdapterError) {
         let didFail = state.withLock { current -> Bool in
             if current.shouldFailWrites {
                 return true

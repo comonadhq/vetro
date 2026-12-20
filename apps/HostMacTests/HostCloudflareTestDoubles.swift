@@ -126,7 +126,12 @@ final class InMemoryHostCFKeychain: KeychainRecordBackend, Sendable {
         entries.withLock { $0["\(service)::\(account)"] }
     }
 
-    func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
+    func writeData(
+        _ data: Data,
+        service: String,
+        account: String,
+        accessibleAfterFirstUnlock _: Bool
+    ) throws(NetworkAdapterError) {
         entries.withLock { $0["\(service)::\(account)"] = data }
     }
 
