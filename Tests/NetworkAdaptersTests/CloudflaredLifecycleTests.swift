@@ -372,6 +372,7 @@ import TransportCore
 
             let stopBTask = Task { await supervisor.stop() }
             await handleB.waitUntilTerminated()
+            #expect(await supervisor.waitForCompletedTerminationCountForTesting(1))
             await #expect(throws: NetworkAdapterError.self) {
                 _ = try await startBTask.value
             }

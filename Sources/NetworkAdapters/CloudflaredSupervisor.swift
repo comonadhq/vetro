@@ -156,9 +156,11 @@ import TransportCore
             let continuation: CheckedContinuation<Bool, Never>
         }
 
-        private var pendingTerminations: [UUID: Task<Void, Never>] = [:]
+        var pendingTerminations: [UUID: Task<Void, Never>] = [:]
+        var completedTerminationCount = 0
         var activeTerminationWaiters = 0
         var terminationWaiterObservers: [TerminationWaiterObserver] = []
+        var completedTerminationObservers: [TerminationWaiterObserver] = []
         private var expiryTask: Task<Void, Never>?
         private var quickTunnelActivityChecker: ActivityChecker?
         private var onQuickTunnelExpired: ExpiryHandler?
@@ -376,6 +378,7 @@ import TransportCore
                         self.publishedRouteGeneration = nil
                         self.state = .stopped
                     }
+                    self.recordTerminationCompleted()
                 }
                 pendingTerminations[termID] = termTask
                 tasksToAwait.append(termTask)
