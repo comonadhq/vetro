@@ -469,6 +469,17 @@ final class BiometricUnlockTestHarness {
         return UnlockResultPayload(requestID: UUID(), status: .failedUnlockDidNotClear)
     }
 
+    func awaitNextSurfaceOutcome() async throws -> SurfaceOutcome {
+        for _ in 0 ..< 16 {
+            let message = try await nextControlMessage()
+            if case let .surfaceChanged(outcome) = message {
+                return outcome
+            }
+        }
+        Issue.record("Timed out waiting for surfaceChanged")
+        return SurfaceOutcome.unavailable(.captureFailed)
+    }
+
     private func nextControlMessage() async throws -> ControlMessage {
         if !pendingMessages.isEmpty {
             return pendingMessages.removeFirst()

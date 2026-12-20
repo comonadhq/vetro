@@ -256,4 +256,45 @@ struct HostBiometricUnlockSurfaceEdgeTests {
             Issue.record("Expected focused window restored after second lock and unlock")
         }
     }
+
+    @Test("Failed selectDisplay during unlock still sends rejection with requestID before deferred recovery")
+    func failedSelectDisplayDuringUnlockSendsRejectionBeforeDeferredRecovery() async throws {
+        let display1 = DisplayDescriptor(id: 1, name: "Display 1", width: 640, height: 360, scaleFactor: 2)
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            displays: [display1]
+        )
+        defer { Task { await harness.stop() } }
+        try await waitUntilMain { harness.controller.isCaptureActive }
+
+        harness.powerPort.setScreenLocked(true)
+        await harness.controller.handleObservedScreenLockChange(true)
+        _ = try await harness.awaitLockState()
+
+        let missingRequestID = UUID()
+        await harness.captureSource.blockNextStopCapture()
+        let selectBytes = try ControlMessage.selectDisplay(requestID: missingRequestID, displayID: 99).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: selectBytes))
+        await harness.captureSource.awaitStopCaptureEntered()
+
+        harness.powerPort.setScreenLocked(false)
+        await harness.controller.handleObservedScreenLockChange(false)
+        _ = try await harness.awaitLockState()
+
+        await harness.captureSource.releaseBlockedStopCapture()
+
+        let firstOutcome = try await harness.awaitNextSurfaceOutcome()
+        try #require(firstOutcome.requestID == missingRequestID)
+        #expect(firstOutcome.rejection == .displayNotFound)
+
+        let recoveredOutcome = try await harness.awaitNextSurfaceOutcome()
+        #expect(recoveredOutcome.requestID == nil)
+        if case let .display(info) = recoveredOutcome.surface {
+            #expect(info.displayID == 1)
+        } else {
+            Issue.record("Expected deferred unlock recovery to restore display 1 after rejection")
+        }
+        #expect(harness.controller.isCaptureActive)
+    }
 }
