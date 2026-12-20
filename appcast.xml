@@ -6,6 +6,16 @@
     <description>Signed releases for Vetro for Mac on macOS 26.</description>
     <language>en</language>
     <item>
+      <title>Version 1.0.0-rc.5</title>
+      <pubDate>Sun, 20 Dec 2026 15:48:01 GMT</pubDate>
+      <sparkle:version>10000505</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-rc.5</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v1.0.0-rc.5</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.5/VetroHost-1.0.0-rc.5.zip" length="22346349" type="application/octet-stream" sparkle:edSignature="GR87lb/LWmVyOlp3ZIXE7e4TFzjY/NUco5lzEriG92g+FK5bcG8ER0XV73phZPzFP9t0TKyJbIkneYipG0QFCA==" />
+    </item>
+    <item>
       <title>Version 1.0.0-rc.4</title>
       <pubDate>Fri, 18 Dec 2026 22:40:30 GMT</pubDate>
       <sparkle:version>10000504</sparkle:version>
@@ -94,16 +104,6 @@
       <sparkle:channel>beta</sparkle:channel>
       <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.4</sparkle:releaseNotesLink>
       <enclosure url="https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.4/VetroHost-0.2.0-beta.4.zip" length="20670763" type="application/octet-stream" sparkle:edSignature="0he88HxXVT3HxLMXhpaJi2ao8ZYO2i1BKhYo+a9RwZW7NeMXbbq0IGb6e6wDitzTI/I7P601ycvOOxpns2NlAw==" />
-    </item>
-    <item>
-      <title>Version 0.2.0-beta.3</title>
-      <pubDate>Sat, 05 Dec 2026 22:57:51 GMT</pubDate>
-      <sparkle:version>200203</sparkle:version>
-      <sparkle:shortVersionString>0.2.0-beta.3</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <sparkle:releaseNotesLink>https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.3</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.3/VetroHost-0.2.0-beta.3.zip" length="20503258" type="application/octet-stream" sparkle:edSignature="pzzuKMxIEfxaiuZhc33AVbgdUlvfw9PoGp/J+RbwGjZ7QPfGWey47i26vXtkKJpEEKap+vKroHQz9AHqhVADAA==" />
     </item>
   </channel>
 </rss>
