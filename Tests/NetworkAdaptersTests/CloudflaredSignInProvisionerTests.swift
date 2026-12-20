@@ -9,6 +9,7 @@ import TransportCore
 #if os(macOS)
     @Suite(
         "Cloudflared Sign-In Provisioner, Local Named Tunnel, and Live Policy Eviction",
+        .loopbackNetwork,
         .serialized,
         .timeLimit(.minutes(1))
     )

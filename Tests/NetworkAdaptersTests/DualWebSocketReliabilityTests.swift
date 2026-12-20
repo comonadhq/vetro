@@ -8,6 +8,7 @@ import TransportCore
 
 @Suite(
     "Dual-WSS Control FIFO Ordering, Production Heartbeat Budget, and Revocation Preservation",
+    .loopbackNetwork,
     .serialized,
     .timeLimit(.minutes(1))
 )
@@ -140,44 +141,65 @@ struct DualWebSocketReliabilityTests {
     func slowHostFrameHandlerDoesNotStarveDualWSSHeartbeat() async throws {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
-        let fastHeartbeat = ControlHeartbeatPolicy(interval: .milliseconds(80), timeout: .milliseconds(180))
-        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: fastHeartbeat)
-        await arbiter.setFrameHandler { sessionID, action, host in
-            guard case .acceptControl(.hello) = action else {
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(380))
-            let welcome = ControlMessage.welcome(WelcomePayload(
-                hostName: "Studio Mac",
-                displays: [DisplayDescriptor(id: 1, name: "Main", width: 640, height: 360, scaleFactor: 1)],
-                inputEnabled: true
-            ))
-            if let payload = try? welcome.encode(),
-               let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame, forSession: sessionID)
-            }
-        }
+        let heartbeat = ControlHeartbeatPolicy(interval: .milliseconds(50), timeout: .seconds(2))
+        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: heartbeat)
+        let helloGate = FrameStallGate()
+        let hostWrites = BlockedControlWriteWaiter()
+        let clientWrites = BlockedControlWriteWaiter()
         let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
         let port = try await server.listen(port: 0)
-        defer { Task { await server.stop() } }
-
-        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: fastHeartbeat)
-        _ = try await client.connect(
-            endpoint: DualWebSocketEndpoint(loopbackPort: port),
-            hostPublicKey: hostKey.publicKey
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: heartbeat)
+        await installBlockedHelloHeartbeatHooks(
+            arbiter: arbiter,
+            client: client,
+            helloGate: helloGate,
+            hostWrites: hostWrites,
+            clientWrites: clientWrites
         )
-        defer { Task { await client.close() } }
 
-        let helloPayload = try ControlMessage.hello(HelloPayload(deviceName: "iPhone", supportsHEVC: true)).encode()
-        try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
-        let reply = try await client.receiveFrame()
-        let decoded = try ControlMessage.decode(reply.payload)
-        guard case let .welcome(welcomePayload) = decoded else {
-            Issue.record("Expected .welcome after slow handler, got \(decoded)")
-            return
+        let outcome: Result<Void, any Error>
+        do {
+            try await withTaskCancellationHandler {
+                _ = try await client.connect(
+                    endpoint: DualWebSocketEndpoint(loopbackPort: port),
+                    hostPublicKey: hostKey.publicKey
+                )
+                let sessionID = try #require(await arbiter.waitForActiveSessionID())
+                let helloPayload = try ControlMessage.hello(HelloPayload(deviceName: "iPhone", supportsHEVC: true))
+                    .encode()
+                try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
+                try await helloGate.waitUntilEntered()
+                try await hostWrites.waitUntil(atLeast: 3)
+                try await clientWrites.waitUntil(atLeast: 3)
+                let bothMeasuredRTT = await waitForCondition(timeout: .seconds(4)) {
+                    await bothMeasuredHeartbeatRTT(client: client, arbiter: arbiter, sessionID: sessionID)
+                }
+                try Task.checkCancellation()
+                #expect(bothMeasuredRTT)
+                #expect(await helloGate.isBlocked)
+                await helloGate.release()
+                let decoded = try await ControlMessage.decode(client.receiveFrame().payload)
+                guard case let .welcome(welcomePayload) = decoded else {
+                    Issue.record("Expected .welcome after slow handler, got \(decoded)")
+                    return
+                }
+                #expect(welcomePayload.hostName == "Studio Mac")
+                #expect(await arbiter.activeSessionID == sessionID)
+            } onCancel: {
+                Task {
+                    await helloGate.release()
+                    await client.close()
+                }
+            }
+            outcome = .success(())
+        } catch {
+            outcome = .failure(error)
         }
-        #expect(welcomePayload.hostName == "Studio Mac")
-        #expect(await arbiter.activeSessionID != nil)
+        await helloGate.release()
+        await client.close()
+        await server.stop()
+        await arbiter.stopAll()
+        try outcome.get()
     }
 
     @Test("Stalled Host frame handler does not delay disconnect or run queued actions after close")
@@ -359,37 +381,6 @@ extension DualWebSocketReliabilityTests {
     }
 }
 
-private actor FrameStallGate {
-    private var entered = false
-    private var released = false
-    private var waiters: [CheckedContinuation<Void, Never>] = []
-
-    var didEnter: Bool {
-        entered
-    }
-
-    func enterAndBlock() async {
-        entered = true
-        if released {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            if released {
-                continuation.resume()
-            } else {
-                waiters.append(continuation)
-            }
-        }
-    }
-
-    func release() {
-        released = true
-        let pending = waiters
-        waiters.removeAll()
-        pending.forEach { $0.resume() }
-    }
-}
-
 private extension DualWebSocketReliabilityTests {
     func makeArbiter(
         hostKey: NoisePrivateKey,
@@ -485,7 +476,7 @@ private extension DualWebSocketReliabilityTests {
         condition: () async -> Bool
     ) async -> Bool {
         let deadline = ContinuousClock.now + timeout
-        while ContinuousClock.now < deadline {
+        while !Task.isCancelled, ContinuousClock.now < deadline {
             if await condition() {
                 return true
             }

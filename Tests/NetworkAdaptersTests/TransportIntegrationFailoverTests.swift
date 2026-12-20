@@ -25,7 +25,11 @@ private struct AlwaysTrustedPermissionChecker: AccessibilityPermissionChecking {
     }
 }
 
-@Suite("TransportIntegration Ordered Failover, Probe Safety, and Dual-WSS Control Drop", .timeLimit(.minutes(1)))
+@Suite(
+    "TransportIntegration Ordered Failover, Probe Safety, and Dual-WSS Control Drop",
+    .loopbackNetwork,
+    .timeLimit(.minutes(1))
+)
 struct TransportIntegrationFailoverTests {
     @Test("Ordered probe selects LAN over Tailscale and Cloudflare and cancels losers [control:fo-ordered-probe]")
     func orderedProbeSelectsLANAndFailsOverToTailscaleThenCloudflare() async throws {

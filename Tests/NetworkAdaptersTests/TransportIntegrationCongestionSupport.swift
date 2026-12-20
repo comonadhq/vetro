@@ -288,3 +288,51 @@ func startLiveCongestionSampler(
         }
     }
 }
+
+struct CongestionHarness {
+    let arbiter: HostSessionArbiter
+    let server: HostDualWebSocketServer
+    let proxy: SeededPacketLossProxy
+    let client: ClientDualWebSocketTransport
+    let injector: CongestionRecordingInjector
+    let captureSource: CongestionStubCaptureSource
+    let encoderProbe: CongestionEncoderProbe
+    let coordinator: CaptureSessionCoordinator
+    let sessionID: UUID
+
+    func stop() async {
+        proxy.stop()
+        await coordinator.stop(ownerID: sessionID)
+        await client.close()
+        await server.stop()
+    }
+}
+
+struct ClickBenchmarkMeasurement {
+    let measuredLatenciesMs: [Double]
+    let correlatedMeasuredInjections: Int
+}
+
+struct LiveAdaptationSnapshot {
+    let didReduceBitrate: Bool
+    let emittedKeyframes: Int
+    let observedControlRTT: Bool
+    let videoSnapshot: CongestionVideoTracker.Snapshot
+}
+
+struct CongestionBenchmarkRun {
+    let measurement: ClickBenchmarkMeasurement
+    let samplerSnapshot: LiveAdaptationSnapshot
+    let stats: ProxyImpairmentStats
+}
+
+func didBitrateDecrease(initial: Int, updates: [Int]) -> Bool {
+    var previous = initial
+    for bitrate in updates {
+        if bitrate < previous {
+            return true
+        }
+        previous = bitrate
+    }
+    return false
+}

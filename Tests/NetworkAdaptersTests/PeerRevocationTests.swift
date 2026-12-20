@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 @testable import NetworkAdapters
 
-@Suite("Host peer revocation", .timeLimit(.minutes(1)))
+@Suite("Host peer revocation", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct PeerRevocationTests {
     @Test(
         "An idle control lane delivers the authenticated revoke reason [control:revoke-idle-reason]",
@@ -75,7 +75,7 @@ struct PeerRevocationTests {
         await arbiter.setSessionEventHandler { event in
             if case .connected = event { await connected.signal() }
         }
-        await server.setMediaWriteInterceptor { bytes, stream throws(NetworkAdapterError) in
+        await server.setMediaWriteInterceptor { _, bytes, stream throws(NetworkAdapterError) in
             await stream.setDisconnectHandler { mediaClosed.withLock { $0 = true } }
             await mediaBlocked.signal()
             await release.wait()

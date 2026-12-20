@@ -7,11 +7,17 @@ import TransportCore
 @testable import NetworkAdapters
 
 #if os(macOS)
-    @Suite("CloudflaredSupervisor Lifecycle, Cancellation, and Process Exit", .serialized, .timeLimit(.minutes(1)))
+    @Suite(
+        "CloudflaredSupervisor Lifecycle, Cancellation, and Process Exit",
+        .loopbackNetwork,
+        .serialized,
+        .timeLimit(.minutes(1))
+    )
     struct CloudflaredLifecycleTests {
         @Test("Stopping supervisor during download or Quick startup invalidates pending start")
         func stopDuringDownloadOrQuickStartupInvalidatesPendingStart() async throws {
             let downloadGate = LifecycleGate()
+            defer { Task { await downloadGate.release() } }
             let runner = ControlledCloudflaredRunner()
             let supervisor = CloudflaredSupervisor(
                 binaryProvider: GatedBinaryProvider(gate: downloadGate),
@@ -59,56 +65,121 @@ import TransportCore
 
         @Test("Quick Tunnel stays alive during active Quick session and expires after idle")
         func quickTunnelExpiryRespectsActivityAndExpiresWhenIdle() async throws {
-            let nowBox = Mutex<Int64>(1_800_000_000)
-            let activeBox = Mutex<Bool>(true)
-            let expiredEpochs = Mutex<[UInt64?]>([])
+            let fixture = try await QuickTunnelTestFixture.start(
+                hostname: "active-fox.trycloudflare.com",
+                initialActive: true
+            )
+            defer { fixture.finishStreams() }
+            #expect(fixture.route == .cloudflareQuickTunnel(hostname: "active-fox.trycloudflare.com"))
+
+            var clockIterator = fixture.clockStream.makeAsyncIterator()
+            var activityIterator = fixture.activityStream.makeAsyncIterator()
+            var expiryIterator = fixture.expiryStream.makeAsyncIterator()
+
+            fixture.state.values.withLock { $0.now += 120 }
+            #expect(await waitFor(1_800_000_120, in: &clockIterator))
+            #expect(await fixture.supervisor.quickTunnelExpiresAtUnixSeconds == 1_800_000_180)
+            #expect(!fixture.handle.wasTerminated)
+            #expect(await fixture.supervisor.activeRoute == fixture.route)
+            #expect(fixture.state.values.withLock { $0.expiredEpochs.isEmpty })
+
+            fixture.state.values.withLock { $0.active = false }
+            #expect(await waitFor(false, in: &activityIterator))
+
+            fixture.state.values.withLock { $0.now += 30 }
+            #expect(await waitFor(1_800_000_150, in: &clockIterator))
+            #expect(!fixture.handle.wasTerminated)
+            #expect(await fixture.supervisor.activeRoute == fixture.route)
+            #expect(await fixture.supervisor.quickTunnelExpiresAtUnixSeconds == 1_800_000_180)
+
+            fixture.state.values.withLock { $0.now += 35 }
+            #expect(await expiryIterator.next() == .some(7))
+            #expect(fixture.handle.wasTerminated)
+            #expect(await fixture.supervisor.state == .stopped)
+            #expect(await fixture.supervisor.activeRoute == nil)
+            #expect(fixture.state.values.withLock { $0.expiredEpochs } == [7])
+        }
+
+        @Test("Quick Tunnel expiration waits for handle termination before clearing activeRoute")
+        func quickTunnelIdleExpiryWaitsForTerminationBeforeClearingActiveRoute() async throws {
+            let terminateGate = LifecycleGate()
+            defer { Task { await terminateGate.release() } }
+            let fixture = try await QuickTunnelTestFixture.start(
+                hostname: "barrier-fox.trycloudflare.com",
+                initialActive: false,
+                terminateGate: terminateGate
+            )
+            defer { fixture.finishStreams() }
+
+            fixture.state.values.withLock { $0.now += 65 }
+            await terminateGate.waitUntilPaused()
+            #expect(await fixture.supervisor.activeRoute == fixture.route)
+            #expect(!fixture.handle.wasTerminated)
+            #expect(fixture.state.values.withLock { $0.expiredEpochs.isEmpty })
+
+            let cancelledObserver = Task {
+                await fixture.supervisor.waitForTerminationWaiterCountForTesting(99)
+            }
+            while await fixture.supervisor.terminationObserverCountForTesting == 0 {
+                await Task.yield()
+            }
+            cancelledObserver.cancel()
+            #expect(await cancelledObserver.value == false)
+            #expect(await fixture.supervisor.terminationObserverCountForTesting == 0)
+
+            let secondStopFinished = Mutex(false)
+            let secondStop = Task {
+                await fixture.supervisor.stop()
+                secondStopFinished.withLock { $0 = true }
+            }
+            #expect(await fixture.supervisor.waitForTerminationWaiterCountForTesting(2))
+            #expect(!secondStopFinished.withLock { $0 })
+            #expect(await fixture.supervisor.activeRoute == fixture.route)
+            #expect(!fixture.handle.wasTerminated)
+
+            await terminateGate.release()
+            await secondStop.value
+            #expect(secondStopFinished.withLock { $0 })
+            var expiryIterator = fixture.expiryStream.makeAsyncIterator()
+            #expect(await expiryIterator.next() == .some(7))
+            #expect(fixture.state.values.withLock { $0.observedExpiryCallback })
+            #expect(fixture.state.values.withLock { $0.routeAtExpiry } == nil)
+            #expect(fixture.state.values.withLock { $0.stateAtExpiry } == .stopped)
+            #expect(fixture.handle.wasTerminated)
+            #expect(await fixture.supervisor.state == .stopped)
+            #expect(await fixture.supervisor.activeRoute == nil)
+            #expect(fixture.state.values.withLock { $0.expiredEpochs } == [7])
+        }
+
+        @Test("Late termination preserves successful replacement and clears dead route on failed replacement")
+        func lateStopTerminationHandlesReplacementSuccessAndFailure() async throws {
             let runner = ControlledCloudflaredRunner()
             let supervisor = CloudflaredSupervisor(
                 binaryProvider: ImmediateBinaryProvider(),
                 processRunner: runner,
-                clock: { nowBox.withLock { $0 } },
-                quickTunnelStartupTimeoutSeconds: 5.0,
-                quickTunnelPollIntervalSeconds: 0.02
+                clock: { 1_800_000_000 }
             )
-            await supervisor.setQuickTunnelActivityChecker { activeBox.withLock { $0 } }
-            await supervisor.setQuickTunnelExpiryHandler { epoch in
-                expiredEpochs.withLock { $0.append(epoch) }
-            }
-
-            let guardPolicy = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 60)
-            let startTask = Task {
-                try await supervisor.startQuickTunnel(
-                    localPort: 8443,
-                    policyGuard: guardPolicy,
-                    startedAtUnixSeconds: 1_800_000_000,
-                    startEpoch: 7
-                )
-            }
-            let handle = try await runner.waitForHandle(at: 0)
-            handle.emitStderr("INF https://active-fox.trycloudflare.com")
-            let route = try await startTask.value
-            #expect(route == .cloudflareQuickTunnel(hostname: "active-fox.trycloudflare.com"))
-
-            nowBox.withLock { $0 += 120 }
-            try await Task.sleep(for: .milliseconds(100))
-            #expect(!handle.wasTerminated)
-            #expect(await supervisor.activeRoute == route)
-            #expect(expiredEpochs.withLock { $0.isEmpty })
-
-            activeBox.withLock { $0 = false }
-            nowBox.withLock { $0 += 30 }
-            try await Task.sleep(for: .milliseconds(80))
-            #expect(!handle.wasTerminated)
-            #expect(await supervisor.activeRoute == route)
-
-            nowBox.withLock { $0 += 35 }
-            while await supervisor.activeRoute != nil {
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            #expect(handle.wasTerminated)
-            #expect(await supervisor.state == .stopped)
-            #expect(await supervisor.activeRoute == nil)
-            #expect(expiredEpochs.withLock { $0 } == [7])
+            let restartGate = LifecycleGate()
+            defer { Task { await restartGate.release() } }
+            _ = try await supervisor.startNamedTunnel(
+                hostname: "old.example.com",
+                tunnelToken: "tok-old",
+                startEpoch: 8
+            )
+            let oldHandle = try await runner.waitForHandle(at: 0)
+            oldHandle.setTerminateGate(restartGate)
+            let stopOldTask = Task { await supervisor.stop() }
+            await restartGate.waitUntilPaused()
+            let replacement = try await supervisor.startNamedTunnel(
+                hostname: "new.example.com",
+                tunnelToken: "tok-new",
+                startEpoch: 9
+            )
+            await restartGate.release()
+            await stopOldTask.value
+            #expect(oldHandle.wasTerminated)
+            #expect(await supervisor.activeRoute == replacement)
+            #expect(await supervisor.state == .runningNamed(route: replacement))
         }
 
         @Test("Unexpected process exit notifies handler only for active generation")
@@ -168,19 +239,10 @@ import TransportCore
 
         @Test("Client Dual-WSS accepts max-size video WireFrame including 6-byte wire header")
         func clientDualWSSAcceptsMaxSizeVideoWireFrame() async throws {
-            let hostKey = NoisePrivateKey()
-            let clientKey = NoisePrivateKey()
-            let peerStore = InMemoryPeerStore()
-            try await peerStore.savePeer(
-                PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
-            )
-            let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
-            let port = try await server.listen(port: 0)
-            defer { Task { await server.stop() } }
-            let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
-            defer { Task { await client.close() } }
-            let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
-            _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+            let (server, client) = try await makeConnectedDualWSSLoopback()
+            defer { Task { await client.close()
+                await server.stop()
+            } }
             let sessionID = try #require(await server.arbiter.waitForActiveSessionID())
 
             let maxVideoPayload = Data(repeating: 0xAB, count: ChannelKind.video.maxPayloadBytes)
@@ -193,19 +255,10 @@ import TransportCore
 
         @Test("Client Dual-WSS propagates media-lane disconnect to receiveFrame")
         func clientDualWSSPropagatesMediaLaneDisconnect() async throws {
-            let hostKey = NoisePrivateKey()
-            let clientKey = NoisePrivateKey()
-            let peerStore = InMemoryPeerStore()
-            try await peerStore.savePeer(
-                PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
-            )
-            let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
-            let port = try await server.listen(port: 0)
-            defer { Task { await server.stop() } }
-            let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
-            defer { Task { await client.close() } }
-            let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
-            _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+            let (server, client) = try await makeConnectedDualWSSLoopback()
+            defer { Task { await client.close()
+                await server.stop()
+            } }
 
             let sessionID = try #require(await server.arbiter.waitForActiveSessionID())
             let mediaChannel = try #require(await server.activeMediaChannels[sessionID])
@@ -242,147 +295,99 @@ import TransportCore
         }
     }
 
-    private actor LifecycleGate {
-        private var paused = false
-        private var released = false
-        private var pausedWaiter: CheckedContinuation<Void, Never>?
-        private var releaseWaiter: CheckedContinuation<Void, Never>?
-
-        func pause() async {
-            guard !released else { return }
-            paused = true
-            pausedWaiter?.resume()
-            pausedWaiter = nil
-            await withCheckedContinuation { continuation in
-                if released {
-                    continuation.resume()
-                } else {
-                    releaseWaiter = continuation
-                }
+    extension CloudflaredLifecycleTests {
+        @Test("Failed replacement binary lookup during pending stop still clears dead route")
+        func failedReplacementDuringPendingStopClearsDeadRoute() async throws {
+            let failProvider = ToggleableBinaryProvider()
+            let failRunner = ControlledCloudflaredRunner()
+            let failSupervisor = CloudflaredSupervisor(
+                binaryProvider: failProvider,
+                processRunner: failRunner,
+                clock: { 1_800_000_000 }
+            )
+            let failGate = LifecycleGate()
+            defer { Task { await failGate.release() } }
+            _ = try await failSupervisor.startNamedTunnel(
+                hostname: "stale.example.com",
+                tunnelToken: "tok-stale",
+                startEpoch: 10
+            )
+            let staleHandle = try await failRunner.waitForHandle(at: 0)
+            staleHandle.setTerminateGate(failGate)
+            let stopStaleTask = Task { await failSupervisor.stop() }
+            await failGate.waitUntilPaused()
+            failProvider.shouldFail.withLock { $0 = true }
+            await #expect(throws: NetworkAdapterError.self) {
+                _ = try await failSupervisor.startNamedTunnel(
+                    hostname: "broken.example.com",
+                    tunnelToken: "tok-broken",
+                    startEpoch: 11
+                )
             }
+            await failGate.release()
+            await stopStaleTask.value
+            #expect(staleHandle.wasTerminated)
+            #expect(await failSupervisor.activeRoute == nil)
+            #expect(await failSupervisor.state == .stopped)
         }
 
-        func waitUntilPaused() async {
-            if paused {
-                return
+        @Test("Stopping an unpublished replacement before earlier handle terminates keeps earlier route")
+        func stoppingUnpublishedReplacementKeepsEarlierRouteUntilEarlierHandleTerminates() async throws {
+            let gateA = LifecycleGate()
+            defer { Task { await gateA.release() } }
+            let runner = ControlledCloudflaredRunner()
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: ImmediateBinaryProvider(),
+                processRunner: runner,
+                clock: { 1_800_000_000 },
+                quickTunnelStartupTimeoutSeconds: 5.0
+            )
+            let policy = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 60)
+            let startATask = Task {
+                try await supervisor.startQuickTunnel(
+                    localPort: 8443,
+                    policyGuard: policy,
+                    startedAtUnixSeconds: 1_800_000_000,
+                    startEpoch: 1
+                )
             }
-            await withCheckedContinuation { pausedWaiter = $0 }
-        }
+            let handleA = try await runner.waitForHandle(at: 0)
+            handleA.emitStderr("INF https://alpha-fox.trycloudflare.com")
+            let routeA = try await startATask.value
+            handleA.setTerminateGate(gateA)
 
-        func release() {
-            released = true
-            pausedWaiter?.resume()
-            pausedWaiter = nil
-            releaseWaiter?.resume()
-            releaseWaiter = nil
-        }
-    }
+            let stopATask = Task { await supervisor.stop() }
+            await gateA.waitUntilPaused()
+            #expect(await supervisor.activeRoute == routeA)
 
-    private struct GatedBinaryProvider: CloudflaredBinaryProviding {
-        let gate: LifecycleGate
-        func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
-            await gate.pause()
-            return URL(fileURLWithPath: "/usr/bin/true")
-        }
-    }
-
-    private struct ImmediateBinaryProvider: CloudflaredBinaryProviding {
-        func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
-            URL(fileURLWithPath: "/usr/bin/true")
-        }
-    }
-
-    private final class ControlledCloudflaredHandle: CloudflaredProcessHandle {
-        private struct HandleState {
-            var terminated = false
-            var exited = false
-            var status: Int32 = 0
-            var waiter: CheckedContinuation<Int32, Never>?
-        }
-
-        let stderrLines: AsyncStream<String>
-        private let stderrContinuation: AsyncStream<String>.Continuation
-        private let state = Mutex<HandleState>(HandleState())
-
-        init() {
-            let (stream, continuation) = AsyncStream<String>.makeStream()
-            stderrLines = stream
-            stderrContinuation = continuation
-        }
-
-        var wasTerminated: Bool {
-            state.withLock { $0.terminated }
-        }
-
-        func emitStderr(_ line: String) {
-            stderrContinuation.yield(line)
-        }
-
-        func finishStderr() {
-            stderrContinuation.finish()
-        }
-
-        func simulateUnexpectedExit(status: Int32) {
-            stderrContinuation.finish()
-            let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
-                current.exited = true
-                current.status = status
-                let w = current.waiter
-                current.waiter = nil
-                return w
+            let startBTask = Task {
+                try await supervisor.startQuickTunnel(
+                    localPort: 8443,
+                    policyGuard: policy,
+                    startedAtUnixSeconds: 1_800_000_000,
+                    startEpoch: 2
+                )
             }
-            waiter?.resume(returning: status)
-        }
+            let handleB = try await runner.waitForHandle(at: 1)
 
-        func terminate() async {
-            stderrContinuation.finish()
-            let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
-                current.terminated = true
-                current.exited = true
-                current.status = 0
-                let w = current.waiter
-                current.waiter = nil
-                return w
+            let stopBTask = Task { await supervisor.stop() }
+            await handleB.waitUntilTerminated()
+            let expectedStopError = NetworkAdapterError.cloudflaredUnavailable(
+                "cloudflared exited before publishing a Quick Tunnel URL"
+            )
+            try await #require(throws: expectedStopError) {
+                _ = try await startBTask.value
             }
-            waiter?.resume(returning: 0)
-        }
+            #expect(await supervisor.waitForCompletedTerminationCountForTesting(1))
+            #expect(!handleA.wasTerminated)
+            #expect(await supervisor.activeRoute == routeA)
 
-        func waitUntilExit() async -> Int32 {
-            await withCheckedContinuation { continuation in
-                let immediateStatus: Int32? = state.withLock { current in
-                    if current.exited {
-                        return current.status
-                    }
-                    current.waiter = continuation
-                    return nil
-                }
-                if let immediateStatus {
-                    continuation.resume(returning: immediateStatus)
-                }
-            }
-        }
-    }
-
-    private final class ControlledCloudflaredRunner: CloudflaredProcessRunning {
-        private let handles = Mutex<[ControlledCloudflaredHandle]>([])
-
-        var launchedHandles: [ControlledCloudflaredHandle] {
-            handles.withLock { $0 }
-        }
-
-        func launch(_: CloudflaredProcessLaunch) throws(NetworkAdapterError) -> any CloudflaredProcessHandle {
-            let handle = ControlledCloudflaredHandle()
-            handles.withLock { $0.append(handle) }
-            return handle
-        }
-
-        func waitForHandle(at index: Int) async throws -> ControlledCloudflaredHandle {
-            while true {
-                if let found = handles.withLock({ $0.count > index ? $0[index] : nil }) {
-                    return found
-                }
-                try await Task.sleep(for: .milliseconds(10))
-            }
+            await gateA.release()
+            await stopATask.value
+            await stopBTask.value
+            #expect(handleA.wasTerminated)
+            #expect(await supervisor.activeRoute == nil)
+            #expect(await supervisor.state == .stopped)
         }
     }
 #endif

@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 @testable import NetworkAdapters
 
-@Suite("Host Care Transport Revocation Tests", .serialized, .timeLimit(.minutes(1)))
+@Suite("Host Care Transport Revocation Tests", .loopbackNetwork, .serialized, .timeLimit(.minutes(1)))
 struct HostCareTransportRevocationTests {
     private final class PairedArbiterFixture: Sendable {
         let hostKey: NoisePrivateKey

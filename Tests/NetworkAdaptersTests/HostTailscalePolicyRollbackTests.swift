@@ -6,7 +6,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Host Tailscale Displaced Session Policy Rollback", .timeLimit(.minutes(1)))
+@Suite("Host Tailscale Displaced Session Policy Rollback", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct HostTailscalePolicyRollbackTests {
     private static let whoisTimeoutPastSuiteTimeLimitSeconds: TimeInterval = 120
 

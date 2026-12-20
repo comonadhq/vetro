@@ -42,7 +42,11 @@ private actor ActionRecorder {
     }
 }
 
-@Suite("Loopback QUIC Transport, Noise Authentication, Contention, and Revocation", .timeLimit(.minutes(1)))
+@Suite(
+    "Loopback QUIC Transport, Noise Authentication, Contention, and Revocation",
+    .loopbackNetwork,
+    .timeLimit(.minutes(1))
+)
 struct QuicTransportTests {
     @Test(
         "Pairing and reconnect round-trip encrypted WireFrames with matching SAS [control:quic-loopback-roundtrip]"
@@ -376,9 +380,7 @@ extension QuicTransportTests {
             PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
         ])
         let earlierHost = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
-        let earlierPort = try await earlierHost.listen(port: 0)
-        let formerClientPort = try await dialAndReleaseLocalPort(toward: "127.0.0.1", port: earlierPort)
-        await earlierHost.stop()
+        let formerClientPort = try await acquireFormerClientPort(using: earlierHost, toward: "127.0.0.1")
 
         let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
         let port = try await server.listen(port: formerClientPort)

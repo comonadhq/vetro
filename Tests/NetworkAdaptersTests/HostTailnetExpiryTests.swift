@@ -5,7 +5,12 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Host Tailnet Session on Node Loss and Failed Status Reads", .serialized, .timeLimit(.minutes(1)))
+@Suite(
+    "Host Tailnet Session on Node Loss and Failed Status Reads",
+    .loopbackNetwork,
+    .serialized,
+    .timeLimit(.minutes(1))
+)
 struct HostTailnetExpiryTests {
     typealias StatusRead = Result<TailnetNodeStatus, TailnetDriverError>
 

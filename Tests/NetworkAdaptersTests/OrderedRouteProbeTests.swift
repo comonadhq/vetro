@@ -230,7 +230,7 @@ struct OrderedRouteProbeTests {
         #expect(error == .unauthorizedPeer)
     }
 
-    @Test("ClientQuicTransport bounds stalled handshake with overall connect timeout")
+    @Test("ClientQuicTransport bounds stalled handshake with overall connect timeout", .loopbackNetwork)
     func clientQuicConnectBoundsStalledHandshake() async throws {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()

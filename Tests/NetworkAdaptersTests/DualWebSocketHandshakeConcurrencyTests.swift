@@ -6,7 +6,12 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Dual-WSS Concurrent Handshake and Provisional SAS Teardown", .serialized, .timeLimit(.minutes(1)))
+@Suite(
+    "Dual-WSS Concurrent Handshake and Provisional SAS Teardown",
+    .loopbackNetwork,
+    .serialized,
+    .timeLimit(.minutes(1))
+)
 struct DualWebSocketHandshakeConcurrencyTests {
     @Test("Concurrent connects waiting on pending teardown only let the latest dial open a control socket")
     func concurrentConnectsWaitingOnTeardownOnlyOpenLatestControlSocket() async throws {

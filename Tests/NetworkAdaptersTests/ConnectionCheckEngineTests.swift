@@ -64,14 +64,18 @@ struct ConnectionCheckEngineTests {
     @Test("ConnectionCheckEngine resumes caller at deadline before slow synchronous cancellation handler finishes")
     func deadlineReturnsBeforeSlowSynchronousCancellationHandler() async {
         let hostKey = NoisePrivateKey().publicKey
+        let operationRelease = UncancellableReleaseLatch()
         let cancelRelease = DispatchSemaphore(value: 0)
-        defer { cancelRelease.signal() }
+        defer {
+            cancelRelease.signal()
+            operationRelease.release()
+        }
         let cancelEnteredGate = ProbeCheckGate()
         let cancelFinished = Mutex(false)
         let engine = ConnectionCheckEngine(
             hostAddressResolver: { _ in
                 await withTaskCancellationHandler {
-                    try? await Task.sleep(for: .seconds(5))
+                    await operationRelease.waitUntilReleased()
                     return ["192.168.1.20"]
                 } onCancel: {
                     cancelEnteredGate.markEntered()
@@ -303,8 +307,14 @@ struct ConnectionCheckConcurrencyTests {
     func slowCancellationOnFirstProbeDoesNotDelaySecondProbeCancellation() async throws {
         let hostKey = NoisePrivateKey().publicKey
         let secondStarted = Mutex(false)
+        let firstProbeRelease = UncancellableReleaseLatch()
+        let secondProbeRelease = UncancellableReleaseLatch()
         let firstCancelRelease = DispatchSemaphore(value: 0)
-        defer { firstCancelRelease.signal() }
+        defer {
+            firstCancelRelease.signal()
+            firstProbeRelease.release()
+            secondProbeRelease.release()
+        }
         let firstCancelFinished = Mutex(false)
         let secondCancelledGate = ProbeCheckGate()
         let engine = ConnectionCheckEngine(
@@ -312,7 +322,7 @@ struct ConnectionCheckConcurrencyTests {
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 if host == "100.80.12.5" {
                     await withTaskCancellationHandler {
-                        try? await Task.sleep(for: .seconds(5))
+                        await firstProbeRelease.waitUntilReleased()
                     } onCancel: {
                         _ = firstCancelRelease.wait(timeout: .now() + 2.0)
                         firstCancelFinished.withLock { $0 = true }
@@ -322,7 +332,7 @@ struct ConnectionCheckConcurrencyTests {
                 if host == "100.80.12.6" {
                     secondStarted.withLock { $0 = true }
                     await withTaskCancellationHandler {
-                        try? await Task.sleep(for: .seconds(5))
+                        await secondProbeRelease.waitUntilReleased()
                     } onCancel: {
                         secondCancelledGate.markEntered()
                     }
@@ -472,23 +482,17 @@ private final class UncancellableReleaseLatch: Sendable {
     func waitUntilReleased(maxWaitSeconds: TimeInterval = 3.0) async {
         let deadline = ContinuousClock.now + .seconds(max(0.05, maxWaitSeconds))
         let safetyTimer = Task {
-            do {
-                try await Task.sleep(until: deadline, clock: .continuous)
-                self.release()
-            } catch {}
+            try? await Task.sleep(until: deadline, clock: .continuous)
+            if !Task.isCancelled { self.release() }
         }
         defer { safetyTimer.cancel() }
         await withCheckedContinuation { continuation in
             let shouldResume = state.withLock { box -> Bool in
-                if box.released {
-                    return true
-                }
+                if box.released { return true }
                 box.waiters.append(continuation)
                 return false
             }
-            if shouldResume {
-                continuation.resume()
-            }
+            if shouldResume { continuation.resume() }
         }
     }
 }

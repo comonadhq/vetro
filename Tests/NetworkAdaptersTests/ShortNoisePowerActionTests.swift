@@ -7,7 +7,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Short Authenticated Noise Power Actions")
+@Suite("Short Authenticated Noise Power Actions", .loopbackNetwork)
 struct ShortNoisePowerActionTests {
     @Test("Wire codec isolates mode 0x04 and enforces protocol 11")
     func wireCodecAndConfirmationTags() throws {

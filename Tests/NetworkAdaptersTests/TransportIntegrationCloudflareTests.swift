@@ -7,7 +7,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("TransportIntegration Cloudflare Dual-WSS and JWKS", .serialized, .timeLimit(.minutes(1)))
+@Suite("TransportIntegration Cloudflare Dual-WSS and JWKS", .loopbackNetwork, .serialized, .timeLimit(.minutes(1)))
 struct TransportIntegrationCloudflareTests {
     @Test("Named Tunnel Dual-WSS pairs, reconnects, and streams media [control:cf-wss-named-tunnel]")
     func namedTunnelDualWSSRoundTrip() async throws {
@@ -104,7 +104,7 @@ struct TransportIntegrationCloudflareTests {
         let peerStore = try await makeSinglePeerStore(id: "c1", name: "iPhone", publicKey: clientKey.publicKey)
         let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
         let mediaGate = MediaWriteGate()
-        await server.setMediaWriteInterceptor { payload, stream throws(NetworkAdapterError) in
+        await server.setMediaWriteInterceptor { _, payload, stream throws(NetworkAdapterError) in
             await mediaGate.pauseFirstWriteIfArmed()
             try await stream.sendBinaryMessage(payload)
         }

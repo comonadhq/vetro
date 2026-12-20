@@ -108,8 +108,9 @@ import TransportCore
             startEpoch: UInt64?
         ) {
             activeHandle = handle
+            activeHandleGeneration = startGeneration
             activeConfigDirectory = configDirectory
-            setRunningNamedState(route: route)
+            setRunningNamedState(route: route, generation: startGeneration)
             monitorTask = Task {
                 let code = await handle.waitUntilExit()
                 await self.handleProcessExit(
@@ -118,6 +119,121 @@ import TransportCore
                     startEpoch: startEpoch,
                     status: code
                 )
+            }
+        }
+
+        public static func parseQuickTunnelRoute(fromLogLine line: String) -> TransportRoute? {
+            guard let httpsRange = line.range(of: "https://") else {
+                return nil
+            }
+            let afterScheme = line[httpsRange.upperBound...]
+            let hostSlice = afterScheme.prefix { char in
+                char.isASCII && (char.isLetter || char.isNumber || char == "-" || char == ".")
+            }
+            let candidate = String(hostSlice).lowercased()
+            guard candidate.hasSuffix(".trycloudflare.com") else {
+                return nil
+            }
+            return try? TransportRoute.parse("cfq://\(candidate)")
+        }
+
+        func awaitQuickTunnelRoute(
+            from handle: any CloudflaredProcessHandle
+        ) async throws(NetworkAdapterError) -> TransportRoute {
+            let timeout = quickTunnelStartupTimeoutSeconds
+            return try await runWithTimeout(seconds: timeout) {
+                for await line in handle.stderrLines {
+                    if let route = Self.parseQuickTunnelRoute(fromLogLine: line) {
+                        return route
+                    }
+                }
+                throw NetworkAdapterError.cloudflaredUnavailable(
+                    "cloudflared exited before publishing a Quick Tunnel URL"
+                )
+            }
+        }
+
+        private enum ObserverBucket: CaseIterable {
+            case waiters, completed
+        }
+
+        func recordTerminationWaiterJoined() {
+            activeTerminationWaiters += 1
+            resumeObservers(&terminationWaiterObservers, reaching: activeTerminationWaiters)
+        }
+
+        func recordTerminationCompleted() {
+            completedTerminationCount += 1
+            resumeObservers(&completedTerminationObservers, reaching: completedTerminationCount)
+        }
+
+        func waitForTerminationWaiterCountForTesting(_ count: Int) async -> Bool {
+            await waitForObserverCount(count, in: .waiters)
+        }
+
+        func waitForCompletedTerminationCountForTesting(_ count: Int) async -> Bool {
+            await waitForObserverCount(count, in: .completed)
+        }
+
+        var terminationObserverCountForTesting: Int {
+            terminationWaiterObservers.count
+        }
+
+        private func currentCount(for bucket: ObserverBucket) -> Int {
+            switch bucket {
+            case .waiters: activeTerminationWaiters
+            case .completed: completedTerminationCount
+            }
+        }
+
+        private func appendObserver(_ observer: TerminationWaiterObserver, to bucket: ObserverBucket) {
+            switch bucket {
+            case .waiters: terminationWaiterObservers.append(observer)
+            case .completed: completedTerminationObservers.append(observer)
+            }
+        }
+
+        private func resumeObservers(_ observers: inout [TerminationWaiterObserver], reaching count: Int) {
+            var ready: [CheckedContinuation<Bool, Never>] = []
+            observers.removeAll { observer in
+                if observer.minCount <= count {
+                    ready.append(observer.continuation)
+                    return true
+                }
+                return false
+            }
+            for continuation in ready {
+                continuation.resume(returning: true)
+            }
+        }
+
+        private func waitForObserverCount(_ count: Int, in bucket: ObserverBucket) async -> Bool {
+            if currentCount(for: bucket) >= count { return true }
+            if Task.isCancelled { return false }
+            let observerID = UUID()
+            return await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    if currentCount(for: bucket) >= count {
+                        continuation.resume(returning: true)
+                    } else if Task.isCancelled {
+                        continuation.resume(returning: false)
+                    } else {
+                        appendObserver(
+                            TerminationWaiterObserver(id: observerID, minCount: count, continuation: continuation),
+                            to: bucket
+                        )
+                    }
+                }
+            } onCancel: {
+                Task { await self.cancelObserver(id: observerID) }
+            }
+        }
+
+        private func cancelObserver(id: UUID) {
+            if let index = terminationWaiterObservers.firstIndex(where: { $0.id == id }) {
+                terminationWaiterObservers.remove(at: index).continuation.resume(returning: false)
+            } else if let index = completedTerminationObservers.firstIndex(where: { $0.id == id }) {
+                completedTerminationObservers.remove(at: index).continuation.resume(returning: false)
             }
         }
     }

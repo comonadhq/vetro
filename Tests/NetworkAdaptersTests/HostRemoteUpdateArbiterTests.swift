@@ -4,7 +4,7 @@ import Foundation
 import NetworkAdapters
 import Testing
 
-@Suite("HostSessionArbiter Remote Update Gate and Backwards-Compatible Revocation", .serialized)
+@Suite("HostSessionArbiter Remote Update Gate and Backwards-Compatible Revocation", .loopbackNetwork, .serialized)
 struct HostRemoteUpdateArbiterTests {
     @Test(
         "Arbiter authorizes update with bit 9 and input enabled [control:arbiter-host-update-gate]",

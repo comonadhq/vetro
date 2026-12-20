@@ -309,16 +309,25 @@ extension HostCloudflareTests {
                 loopbackPort: 0
             )
         }
-        await gate.waitUntilPaused()
-        await controller.stopCloudflareTunnel()
-        await gate.release()
+        do {
+            try await stopCloudflareDuringPausedTeardown(controller: controller, gate: gate)
+        } catch {
+            _ = try? await startTask.value
+            throw error
+        }
 
-        await #expect(throws: NetworkAdapterError.self) {
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
             _ = try await startTask.value
         }
         #expect(controller.cloudflareState.activeRoute == nil)
         #expect(controller.dualWebSocketServer == nil)
         #expect(runner.launches.count == 1)
+    }
+
+    @Test("Cancelled paused-teardown stop helper exits immediately without stopping controller")
+    func cancelledPausedTeardownStopHelperExitsCleanly() async throws {
+        let controller = try makeHostCFController(runner: StubHostCloudflaredRunner(stderrLines: []))
+        try await expectCancelledPausedTeardownStopExitsCleanly(controller: controller)
     }
 
     @Test("Slow Quick Tunnel launch shares one authoritative idle deadline between supervisor and listener")

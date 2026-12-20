@@ -103,8 +103,12 @@ final class SeededPacketLossProxy: @unchecked Sendable {
             hostSideUDP = try LoopbackUDPSocket(queue: queue) { [weak self] data in
                 self?.handleIncomingUDP(data, onClientSide: false)
             }
-            let timer = DispatchSource.makeTimerSource(queue: queue)
-            timer.schedule(deadline: .now() + .milliseconds(4), repeating: .milliseconds(4))
+            let timer = DispatchSource.makeTimerSource(flags: .strict, queue: queue)
+            timer.schedule(
+                deadline: .now() + .milliseconds(4),
+                repeating: .milliseconds(4),
+                leeway: .milliseconds(1)
+            )
             timer.setEventHandler { [weak self] in
                 self?.tickRetransmits()
             }
@@ -113,7 +117,9 @@ final class SeededPacketLossProxy: @unchecked Sendable {
         }
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
-        let listener = try NWListener(using: NWParameters(tls: nil, tcp: tcp), on: .any)
+        let parameters = NWParameters(tls: nil, tcp: tcp)
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        let listener = try NWListener(using: parameters)
         queue.sync { self.listener = listener }
         listener.newConnectionHandler = { [weak self] inbound in
             self?.acceptClientTCP(inbound)
@@ -128,9 +134,11 @@ final class SeededPacketLossProxy: @unchecked Sendable {
             listener?.cancel()
             listener = nil
             for stream in clientStreams.values {
+                stream.tcpConnection.stateUpdateHandler = nil
                 stream.tcpConnection.cancel()
             }
             for stream in hostStreams.values {
+                stream.tcpConnection.stateUpdateHandler = nil
                 stream.tcpConnection.cancel()
             }
             clientStreams.removeAll()
@@ -158,10 +166,26 @@ private extension SeededPacketLossProxy {
         clientStreams[connID] = StreamARQState(tcpConnection: inbound)
         hostStreams[connID] = StreamARQState(tcpConnection: upstream)
 
+        installFailureHandler(on: inbound, connID: connID, fromClientSide: true)
+        installFailureHandler(on: upstream, connID: connID, fromClientSide: false)
         inbound.start(queue: queue)
         upstream.start(queue: queue)
         pumpTCP(connID: connID, fromClientSide: true)
         pumpTCP(connID: connID, fromClientSide: false)
+    }
+
+    func installFailureHandler(on connection: NWConnection, connID: UInt32, fromClientSide: Bool) {
+        connection.stateUpdateHandler = { [weak self] state in
+            switch state {
+            case .failed, .waiting:
+                self?.sendClosePacket(connID: connID, fromClientSide: fromClientSide)
+                self?.closeStream(connID: connID, onClientSide: fromClientSide)
+            case .setup, .preparing, .ready, .cancelled:
+                break
+            @unknown default:
+                break
+            }
+        }
     }
 
     func pumpTCP(connID: UInt32, fromClientSide: Bool) {
@@ -292,6 +316,7 @@ private extension SeededPacketLossProxy {
         connection.send(content: chunk, completion: .contentProcessed { [weak self] error in
             guard let self else { return }
             if error != nil {
+                self.sendClosePacket(connID: connID, fromClientSide: onClientSide)
                 self.closeStream(connID: connID, onClientSide: onClientSide)
                 return
             }
@@ -367,10 +392,12 @@ private extension SeededPacketLossProxy {
         if onClientSide {
             if var state = clientStreams.removeValue(forKey: connID) {
                 state.isClosed = true
+                state.tcpConnection.stateUpdateHandler = nil
                 state.tcpConnection.cancel()
             }
         } else if var state = hostStreams.removeValue(forKey: connID) {
             state.isClosed = true
+            state.tcpConnection.stateUpdateHandler = nil
             state.tcpConnection.cancel()
         }
     }

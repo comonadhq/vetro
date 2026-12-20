@@ -24,6 +24,12 @@ final class ManualTestClock: Clock {
         let continuation: CheckedContinuation<Void, any Error>
     }
 
+    private struct SleepCountWaiter {
+        let id: UUID
+        let target: Int
+        let continuation: CheckedContinuation<Void, any Error>
+    }
+
     private enum Registration {
         case cancelled
         case due
@@ -33,6 +39,7 @@ final class ManualTestClock: Clock {
     private struct State {
         var now = Instant(offset: .zero)
         var sleepers: [Sleeper] = []
+        var sleepCountWaiters: [SleepCountWaiter] = []
     }
 
     private let state = Mutex(State())
@@ -53,17 +60,21 @@ final class ManualTestClock: Clock {
         let id = UUID()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-                let registration = state.withLock { state -> Registration in
+                let result = state.withLock { state -> (Registration, [SleepCountWaiter]) in
                     guard !Task.isCancelled else {
-                        return .cancelled
+                        return (.cancelled, [])
                     }
                     guard deadline > state.now else {
-                        return .due
+                        return (.due, [])
                     }
                     state.sleepers.append(Sleeper(id: id, deadline: deadline, continuation: continuation))
-                    return .waiting
+                    let count = state.sleepers.count
+                    let ready = state.sleepCountWaiters.filter { count >= $0.target }
+                    state.sleepCountWaiters.removeAll { count >= $0.target }
+                    return (.waiting, ready)
                 }
-                switch registration {
+                result.1.forEach { $0.continuation.resume() }
+                switch result.0 {
                 case .cancelled:
                     continuation.resume(throwing: CancellationError())
                 case .due:
@@ -78,6 +89,42 @@ final class ManualTestClock: Clock {
                     return nil
                 }
                 return state.sleepers.remove(at: index)
+            }
+            cancelled?.continuation.resume(throwing: CancellationError())
+        }
+    }
+
+    func waitUntilPendingSleepCount(atLeast target: Int) async throws {
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                let registration = state.withLock { state -> Registration in
+                    guard !Task.isCancelled else {
+                        return .cancelled
+                    }
+                    guard state.sleepers.count < target else {
+                        return .due
+                    }
+                    state.sleepCountWaiters.append(
+                        SleepCountWaiter(id: id, target: target, continuation: continuation)
+                    )
+                    return .waiting
+                }
+                switch registration {
+                case .cancelled:
+                    continuation.resume(throwing: CancellationError())
+                case .due:
+                    continuation.resume()
+                case .waiting:
+                    break
+                }
+            }
+        } onCancel: {
+            let cancelled = state.withLock { state -> SleepCountWaiter? in
+                guard let index = state.sleepCountWaiters.firstIndex(where: { $0.id == id }) else {
+                    return nil
+                }
+                return state.sleepCountWaiters.remove(at: index)
             }
             cancelled?.continuation.resume(throwing: CancellationError())
         }

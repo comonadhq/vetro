@@ -204,6 +204,7 @@
     "apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift",
     "apps/ClientAppleTests/VetroAppIntentsTests.swift",
     "Tests/NetworkAdaptersTests/ShortNoisePowerActionTests.swift",
+    "Tests/NetworkAdaptersTests/ShortNoisePowerActionHardeningTests.swift",
     "apps/HostMacTests/HostShortPowerActionTests.swift",
     "apps/ClientAppleTests/VetroPowerIntentsTests.swift",
     "Tests/CoreProtocolTests/WakeOnLANProtocolTests.swift",
@@ -414,6 +415,7 @@
       "criterion": "CF-QUICK-1",
       "controls": [
         "cf-quick-tunnel",
+        "cf-quick-monad-laws",
         "host-cf-quick-tunnel"
       ]
     },
@@ -1393,6 +1395,7 @@
       "criterion": "OSSURF-12",
       "controls": [
         "short-noise-power-action",
+        "client-tailnet-wait-deadline",
         "host-short-noise-power-action",
         "os-surface-power-intents",
         "widget-power-staleness"
