@@ -327,3 +327,65 @@ struct HostBiometricUnlockSurfaceTests {
         }
     }
 }
+
+extension HostBiometricUnlockSurfaceTests {
+    @Test("Superseded blocked initial hello user-stop does not overwrite replacement session")
+    func supersededInitialHelloUserStopDoesNotOverwriteReplacementSession() async throws {
+        let display1 = DisplayDescriptor(id: 1, name: "Display 1", width: 640, height: 360, scaleFactor: 2)
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            displays: [display1],
+            sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        try await waitUntilMain { harness.controller.activeSessionID != nil }
+        let session1ID = try #require(harness.controller.activeSessionID)
+
+        await harness.captureSource.blockDisplayStartWithUserStop(displayID: 1)
+        let helloBytes = try ControlMessage.hello(
+            HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
+        ).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: helloBytes))
+        await harness.captureSource.awaitDisplayStartEntered()
+
+        await harness.client.close()
+        try await waitUntilMain { harness.controller.activeSessionID != session1ID }
+
+        let port = try #require(harness.controller.listeningPort)
+        let client2 = ClientQuicTransport(clientStaticKey: harness.clientKey)
+        defer { Task { await client2.close() } }
+        _ = try await client2.connect(host: "127.0.0.1", port: port, hostPublicKey: harness.hostPublicKey)
+        try await client2.sendFrame(WireFrame(channel: .control, payload: helloBytes))
+        try await waitUntilMain {
+            harness.controller.activeSessionID != nil
+                && harness.controller.activeSessionID != session1ID
+                && harness.controller.isCaptureActive
+        }
+
+        let stopsBeforeRelease = await harness.captureSource.stopCallCount()
+        await harness.captureSource.releaseBlockedDisplayStart()
+        try await waitUntilMain { await harness.captureSource.stopCallCount() > stopsBeforeRelease }
+
+        let syncID = UUID()
+        let syncBytes = try ControlMessage.requestSurfaceSync(requestID: syncID).encode()
+        try await client2.sendFrame(WireFrame(channel: .control, payload: syncBytes))
+        var synced: SurfaceOutcome?
+        for _ in 0 ..< 16 {
+            let frame = try await client2.receiveFrame()
+            if frame.channel == .control,
+               case let .surfaceChanged(outcome) = try ControlMessage.decode(frame.payload),
+               outcome.requestID == syncID {
+                synced = outcome
+                break
+            }
+        }
+        #expect(harness.controller.isCaptureActive)
+        #expect(harness.controller.surfaceState.isCaptureSuppressedByUserStop == false)
+        if case let .display(info) = synced?.surface {
+            #expect(info.displayID == 1)
+        } else {
+            Issue.record("Expected replacement session surface to remain Display 1")
+        }
+    }
+}

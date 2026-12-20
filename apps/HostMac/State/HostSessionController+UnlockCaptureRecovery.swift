@@ -3,6 +3,22 @@ import CoreProtocol
 import Foundation
 import NetworkAdapters
 
+struct DisplayFallbackRequest {
+    let requestID: UUID?
+    let opEpoch: UInt64
+    let reason: SurfaceUnavailableReason
+    let rejection: SurfaceRejectionReason?
+    let sessionID: UUID
+}
+
+struct DisplayActivationOptions {
+    let displayID: UInt32?
+    let isVirtual: Bool
+    let aspect: DisplayAspect?
+    let codec: VideoCodec
+    let welcomeGate: WelcomeFrameGate
+}
+
 extension HostSessionController {
     func withPendingSurfaceActivation<T>(
         sessionID: UUID,

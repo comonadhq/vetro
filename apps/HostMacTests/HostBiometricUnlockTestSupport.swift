@@ -79,6 +79,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     private var windows: [AdvertisedWindowEntry]
     private var starts = 0
     private var windowStarts = 0
+    private var stopCalls = 0
     private var activeDisplayInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var activeWindowInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var shouldUserStopNextWindowStart = false
@@ -105,6 +106,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     func releaseBlockedDisplayStart() async { await displayStartGate.release() }
     func startCallCount() -> Int { starts }
     func windowStartCallCount() -> Int { windowStarts }
+    func stopCallCount() -> Int { stopCalls }
     func setWindows(_ next: [AdvertisedWindowEntry]) { windows = next }
     func fireUserStopDuringNextWindowStart() { shouldUserStopNextWindowStart = true }
     func blockNextWindowStart(throwing error: CaptureError? = nil) async {
@@ -127,9 +129,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         callback?(reason)
     }
 
-    func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
-        displays
-    }
+    func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] { displays }
 
     func startCapture(
         streamID: UUID,
@@ -153,9 +153,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
         onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
     ) async throws(CaptureError) {
-        guard displays.contains(where: { $0.id == displayID }) else {
-            throw .displayNotFound(displayID)
-        }
+        guard displays.contains(where: { $0.id == displayID }) else { throw .displayNotFound(displayID) }
         if blockedUserStopDisplayID == displayID {
             blockedUserStopDisplayID = nil
             await displayStartGate.pauseIfArmed()
@@ -179,9 +177,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
                       bundleID: entry.descriptor.bundleID,
                       availability: entry.descriptor.availability
                   )
-            else {
-                return nil
-            }
+            else { return nil }
             return AdvertisedWindowEntry(
                 descriptor: desc,
                 windowFrameGlobalPoints: entry.windowFrameGlobalPoints,
@@ -233,7 +229,10 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         }
     }
 
-    func stopCapture(streamID _: UUID?) async { await stopGate.pauseIfArmed() }
+    func stopCapture(streamID _: UUID?) async {
+        stopCalls += 1
+        await stopGate.pauseIfArmed()
+    }
 }
 
 private actor UnlockAsyncTestGate {
@@ -337,7 +336,8 @@ final class BiometricUnlockTestHarness {
         displays: [DisplayDescriptor] = [
             DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
         ],
-        windows: [AdvertisedWindowEntry] = []
+        windows: [AdvertisedWindowEntry] = [],
+        sendHello: Bool = true
     ) async throws -> BiometricUnlockTestHarness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
@@ -375,10 +375,12 @@ final class BiometricUnlockTestHarness {
         let port = try #require(controller.listeningPort)
         let client = ClientQuicTransport(clientStaticKey: clientKey)
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
-        let helloBytes = try ControlMessage.hello(
-            HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
-        ).encode()
-        try await client.sendFrame(WireFrame(channel: .control, payload: helloBytes))
+        if sendHello {
+            let helloBytes = try ControlMessage.hello(
+                HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
+            ).encode()
+            try await client.sendFrame(WireFrame(channel: .control, payload: helloBytes))
+        }
         return BiometricUnlockTestHarness(BiometricUnlockHarnessParts(
             controller: controller,
             client: client,

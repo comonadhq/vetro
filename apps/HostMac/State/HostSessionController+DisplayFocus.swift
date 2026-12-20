@@ -45,22 +45,6 @@ struct VirtualDisplayApplyContext {
     let sessionID: UUID
 }
 
-struct DisplayFallbackRequest {
-    let requestID: UUID?
-    let opEpoch: UInt64
-    let reason: SurfaceUnavailableReason
-    let rejection: SurfaceRejectionReason?
-    let sessionID: UUID
-}
-
-struct DisplayActivationOptions {
-    let displayID: UInt32?
-    let isVirtual: Bool
-    let aspect: DisplayAspect?
-    let codec: VideoCodec
-    let welcomeGate: WelcomeFrameGate
-}
-
 extension HostSessionController {
     var hasReadySurface: Bool {
         (surfaceState.activeOutcome?.surfaceRevision ?? 0) > 0
@@ -214,9 +198,16 @@ extension HostSessionController {
         codec: VideoCodec,
         welcomeGate: WelcomeFrameGate
     ) async -> SurfaceOutcome {
+        guard isHosting, activeSessionID == sessionID else {
+            return SurfaceOutcome.unavailable(.captureFailed)
+        }
+        let opEpoch = beginSurfaceOperation()
         surfaceState.activeCodec = codec
         surfaceState.activeWelcomeGate = welcomeGate
         let initialDisplayID = await listAdvertisedDisplays(for: sessionID)?.first?.id
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+            return SurfaceOutcome.unavailable(.captureFailed)
+        }
         let options = DisplayActivationOptions(
             displayID: initialDisplayID,
             isVirtual: false,
@@ -225,6 +216,16 @@ extension HostSessionController {
             welcomeGate: welcomeGate
         )
         let result = await activateDisplaySurface(options, sessionID: sessionID)
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+            if case let .success(receipt) = result {
+                await cleanupSupersededSurface(
+                    sessionID: sessionID,
+                    streamID: receipt.streamID,
+                    token: receipt.token
+                )
+            }
+            return SurfaceOutcome.unavailable(.captureFailed)
+        }
         switch result {
         case let .success(receipt):
             if let outcome = try? SurfaceOutcome(
