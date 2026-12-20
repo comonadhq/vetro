@@ -198,12 +198,15 @@ extension HostSessionController {
         if let expectedEpoch, hostingEpoch != expectedEpoch {
             return
         }
-        biometricUnlock.isScreenLocked = isLocked
+        let effectiveLocked = isLocked || power.powerControlPort.isScreenLocked()
+        biometricUnlock.isScreenLocked = effectiveLocked
         guard let sessionID = activeSessionID, let arbiter = sessionArbiter, activeSessionWelcomeSent else {
             return
         }
-        if isLocked {
-            surfaceState.observedLockCycle &+= 1
+        if effectiveLocked {
+            if isLocked {
+                surfaceState.observedLockCycle &+= 1
+            }
             surfaceState.hasDeferredUnlockRecovery = false
         } else if surfaceState.recoveredLockCycle != surfaceState.observedLockCycle {
             surfaceState.recoveredLockCycle = surfaceState.observedLockCycle
@@ -225,6 +228,7 @@ extension HostSessionController {
         guard isHosting,
               activeSessionID == sessionID,
               activeSessionWelcomeSent,
+              !power.powerControlPort.isScreenLocked(),
               !surfaceState.isCaptureSuppressedByUserStop,
               surfaceState.pendingSurfaceActivationTokens.isEmpty
         else {
@@ -236,6 +240,7 @@ extension HostSessionController {
         guard isHosting,
               activeSessionID == sessionID,
               activeSessionWelcomeSent,
+              !power.powerControlPort.isScreenLocked(),
               surfaceState.pendingSurfaceActivationTokens.isEmpty,
               surfaceState.activeDisplayStreamID == displayStreamBefore,
               surfaceState.activeWindowStreamID == windowStreamBefore
@@ -263,6 +268,7 @@ extension HostSessionController {
               activeSessionID == sessionID,
               activeSessionWelcomeSent,
               !isCaptureActive,
+              !power.powerControlPort.isScreenLocked(),
               !surfaceState.isCaptureSuppressedByUserStop,
               surfaceState.pendingSurfaceActivationTokens.isEmpty,
               !surfaceState.isUnlockCaptureRestartInFlight

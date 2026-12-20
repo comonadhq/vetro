@@ -389,4 +389,37 @@ extension HostBiometricUnlockSurfaceTests {
             Issue.record("Expected replacement session surface to remain Display 1")
         }
     }
+
+    @Test("Delayed unlock report while relocked does not skip recovery on the next unlock")
+    func delayedUnlockReportWhileRelockedDoesNotPreventNextUnlockRecovery() async throws {
+        let display1 = DisplayDescriptor(id: 1, name: "Display 1", width: 640, height: 360, scaleFactor: 2)
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            displays: [display1]
+        )
+        defer { Task { await harness.stop() } }
+        try await waitUntilMain { harness.controller.isCaptureActive }
+
+        harness.powerPort.setScreenLocked(true)
+        await harness.controller.handleObservedScreenLockChange(true)
+        _ = try await harness.awaitLockState()
+
+        await harness.controller.handleObservedScreenLockChange(false)
+        #expect(harness.controller.biometricUnlock.isScreenLocked)
+
+        await harness.captureSource.simulateDisplayInactive(reason: .systemInactive)
+        try await waitUntilMain { harness.controller.isCaptureActive == false }
+
+        let startsBeforeUnlock = await harness.captureSource.startCallCount()
+        harness.powerPort.setScreenLocked(false)
+        await harness.controller.handleObservedScreenLockChange(false)
+
+        try await waitUntilMain {
+            await harness.captureSource.startCallCount() == startsBeforeUnlock + 1
+                && harness.controller.isCaptureActive
+        }
+        await harness.controller.handleObservedScreenLockChange(false)
+        #expect(await harness.captureSource.startCallCount() == startsBeforeUnlock + 1)
+    }
 }
