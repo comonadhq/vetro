@@ -266,7 +266,8 @@ extension HostSessionController {
              .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .hostWakeInfo:
             break
         }
     }
@@ -369,6 +370,7 @@ extension HostSessionController {
         activeSessionWelcomeSent = true
         acquireSessionHold(for: sessionID)
         await finalizeHelloAuthorityAndInputPolicy(sessionID: sessionID, welcomeGate: welcomeGate, on: host)
+        await sendHostWakeInfoIfNegotiated(sessionID: sessionID, on: host)
     }
 
     private func activateIncomingSessionState(

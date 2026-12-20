@@ -73,6 +73,8 @@ extension WorkspaceStore {
     func cancelAllPendingPowerActionsForLock() {
         clearPendingControlCenterPowerRequest()
         cancelActivePowerActionTasks()
+        cancelPendingWake()
+        cancelActiveWakeIntentTasks()
     }
 
     func handleProtectedDataWillBecomeUnavailable() {

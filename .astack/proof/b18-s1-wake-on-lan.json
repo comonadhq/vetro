@@ -1,0 +1,435 @@
+{
+  "version": 1,
+  "change": "b18-s1-wake-on-lan",
+  "base": "48e8509fba6db27d548d55f5925a011dfe7955e8",
+  "scope": [
+    {
+      "path": "Config/*.xcconfig",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "Sources/CryptoNoise/PairingPayload.swift",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "WOL-2"
+    },
+    {
+      "path": "Sources/VetroFuzz/**",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/WakeOnLANProtocolTests.swift",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "Tests/CryptoNoiseTests/PairingPayloadWakeMACTests.swift",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift",
+      "obligation": "WOL-2"
+    },
+    {
+      "path": "apps/HostMac/Pairing/HostNetworkAddressResolver.swift",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "apps/HostMac/State/**",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostWakeOnLANTests.swift",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "apps/ClientApple/AppShortcuts.xcstrings",
+      "obligation": "WOL-2"
+    },
+    {
+      "path": "apps/ClientApple/Info.plist",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "apps/ClientApple/Intents/**",
+      "obligation": "WOL-2"
+    },
+    {
+      "path": "apps/ClientApple/Localizable.xcstrings",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "apps/ClientApple/Pairing/QRScannerAdapter.swift",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "apps/ClientApple/Security/**",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "apps/ClientApple/State/**",
+      "obligation": "WOL-2"
+    },
+    {
+      "path": "apps/ClientApple/UI/**",
+      "obligation": "WOL-2"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "docs/reference/b18-s1-wake-on-lan-contract.md",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "formal/WakeOnLANSafety.tla",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "formal/WakeOnLANSafety.cfg",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "scripts/check-client-localizations.sh",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "scripts/verify-client-release-archive.sh",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "WOL-3"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Intents/VetroWakeCoordinator.swift",
+      "symbol": "OSSurfaceWakeCoordinator"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session",
+      "Transport Route"
+    ],
+    "invariants": [
+      {
+        "name": "Missing multicast entitlement, missing unicast MAC address, off-LAN path, active pairing, device lock, Face ID lock, or locked Keychain sends 0 UDP magic-packet broadcasts.",
+        "modelRef": "NoBroadcastWhenBlocked"
+      },
+      {
+        "name": "Every broadcast carries a valid 102-byte IEEE 802.3 magic packet for a paired unicast MAC, stores 0 MAC or password bytes in App Group snapshots, and confirms Host readiness through Noise probe before reporting ready.",
+        "modelRef": "NoBroadcastWhenBlocked"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "WOL-1",
+        "WOL-2",
+        "WOL-3",
+        "WOL-4"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "promise-result",
+      "error": "OSSurfaceWakeError",
+      "observation": "Final OSSurfaceWakeExecutionResult, ordered broadcast and Noise probe counts, and persisted WidgetHostSnapshot power state",
+      "rejection": "Any pre-flight refusal, broadcast error, timeout, lock, or cancellation short-circuits before widget snapshot updates and sends 0 subsequent broadcasts"
+    },
+    "objects": [
+      {
+        "name": "WakeRequestInput",
+        "link": {
+          "path": "Sources/NetworkAdapters/WakeOnLANClient.swift",
+          "symbol": "WakeOnLANRequest"
+        }
+      },
+      {
+        "name": "WakeReadyResult",
+        "link": {
+          "path": "Sources/NetworkAdapters/WakeOnLANClient.swift",
+          "symbol": "WakeOnLANReady"
+        }
+      },
+      {
+        "name": "HostPowerUpdate",
+        "link": {
+          "path": "apps/ClientApple/WidgetShared/VetroControlIntents.swift",
+          "symbol": "HostPowerUpdate"
+        }
+      },
+      {
+        "name": "WidgetPowerSnapshot",
+        "link": {
+          "path": "apps/ClientApple/WidgetShared/WidgetHostSnapshot.swift",
+          "symbol": "WidgetHostSnapshot"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "wakeHost",
+        "from": "WakeRequestInput",
+        "to": "WakeReadyResult",
+        "link": {
+          "path": "Sources/NetworkAdapters/WakeOnLANClient.swift",
+          "symbol": "wakeHost"
+        },
+        "effects": [
+          "network",
+          "clock"
+        ]
+      },
+      {
+        "name": "runWakeIntent",
+        "from": "WakeRequestInput",
+        "to": "HostPowerUpdate",
+        "link": {
+          "path": "apps/ClientApple/Intents/VetroWakeCoordinator.swift",
+          "symbol": "runWakeIntent"
+        },
+        "effects": [
+          "fs-read",
+          "network",
+          "fs-write",
+          "clock"
+        ]
+      },
+      {
+        "name": "updatePowerStateSnapshot",
+        "from": "HostPowerUpdate",
+        "to": "WidgetPowerSnapshot",
+        "link": {
+          "path": "apps/ClientApple/WidgetShared/WidgetSnapshotStore.swift",
+          "symbol": "updatePowerStateSnapshot"
+        },
+        "effects": [
+          "fs-read",
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [
+      {
+        "arrows": [
+          "runWakeIntent",
+          "updatePowerStateSnapshot"
+        ],
+        "op": ">=>"
+      }
+    ],
+    "equality": "Wake requests stop on the first authenticated Noise readiness probe, leave prior widget snapshots intact on timeout or error, and write 0 MAC or password bytes to App Group storage.",
+    "laws": [
+      {
+        "law": "id-left",
+        "status": "witnessed",
+        "witness": "control:wake-on-lan-intents"
+      },
+      {
+        "law": "id-right",
+        "status": "witnessed",
+        "witness": "control:wake-on-lan-client"
+      },
+      {
+        "law": "assoc",
+        "status": "witnessed",
+        "witness": "control:wake-on-lan-intents"
+      },
+      {
+        "law": "monad-left",
+        "status": "witnessed",
+        "witness": "control:wake-on-lan-intents"
+      },
+      {
+        "law": "monad-right",
+        "status": "witnessed",
+        "witness": "control:wake-on-lan-client"
+      },
+      {
+        "law": "monad-assoc",
+        "status": "witnessed",
+        "witness": "control:wake-on-lan-intents"
+      }
+    ],
+    "typedWitness": "apps/ClientAppleTests/ClientWakeOnLANTests+Flow.swift"
+  },
+  "abstraction": {
+    "hides": "Physical en* interface filtering, 102-byte UDP port 9 magic packet bursts, Noise_IKpsk2 readiness probing, Keychain-only MAC storage, and multicast entitlement gating behind typed WakeOnLANClient and OSSurfaceWakeCoordinator contracts.",
+    "callersKnow": [
+      "Host shares active physical en* unicast MACs during QR pairing and post-welcome tag 45 hostWakeInfo when ProtocolFeatureSet.wakeOnLAN negotiates.",
+      "Client builds without com.apple.developer.networking.multicast in VetroClient.entitlements (B18 D11) refuse Wake Mac with 0 broadcasts and a clear status message.",
+      "WakeHostIntent enforces requiresAuthentication, emits 0 Apple hardware or OS trademark terms across 9 languages, and never stores Mac passwords."
+    ],
+    "deletionTest": "Removing the entitlement, MAC, LAN, pairing, or lock gates either breaks Xcode Cloud Release signing before Apple grants multicast entitlement or sends unguarded UDP broadcasts and marks sleeping Macs awake.",
+    "alternatives": [
+      {
+        "name": "Add com.apple.developer.networking.multicast to VetroClient.entitlements before Apple approves the request",
+        "rejectedBecause": "Xcode Cloud TestFlight archives fail provisioning profile validation until Apple enables the capability on uk.co.comonad.vetro.client."
+      },
+      {
+        "name": "Store paired MAC addresses in App Group widget snapshots for direct extension reads",
+        "rejectedBecause": "App Group storage stays strictly non-secret and device-hardware-address-free while all paired Host metadata lives in Client Keychain."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Intents/VetroWakeCoordinator.swift",
+          "symbol": "runWakeIntent"
+        },
+        "modelAction": "RunWakeIntent"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/WakeOnLANClient.swift",
+          "symbol": "wakeHost"
+        },
+        "modelAction": "SendMagicPacket"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/WakeOnLANClient.swift",
+          "symbol": "probeLANHost"
+        },
+        "modelAction": "ProbeHostReadiness"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+WakeOnLAN.swift",
+          "symbol": "cancelPendingWake"
+        },
+        "modelAction": "CancelWake"
+      }
+    ],
+    "omitted": [
+      "Real BSD UDP socket syscalls, macOS getifaddrs AF_LINK parsing, Noise_IKpsk2 handshake bytes, and AppIntents compiled metadata audits are verified by WakeOnLANProtocolTests, HostWakeOnLANTests, WakeOnLANClientTests, ClientWakeOnLANTests, and verify-client-release-archive.sh."
+    ]
+  },
+  "model": {
+    "module": "formal/WakeOnLANSafety.tla",
+    "config": "formal/WakeOnLANSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Single paired Host with boolean device lock, Face ID lock, Keychain lock, active pairing, multicast entitlement, stored unicast MAC, local network availability, and Host awake flags; single wake state machine in idle/broadcasting/probing/ready/timedOut/cancelled; MaxBroadcasts = 2."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoBroadcastWhenBlocked"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/WakeOnLANSafety.tla",
+      "action": "RunWakeIntent",
+      "original": "    /\\ multicastEntitled\n    /\\ hasStoredMAC\n    /\\ onLocalNetwork\n    /\\ broadcastsSent' = broadcastsSent + 1\n    /\\ wakeState' = \"probing\"",
+      "replacement": "    /\\ TRUE\n    /\\ hasStoredMAC\n    /\\ onLocalNetwork\n    /\\ broadcastsSent' = broadcastsSent + 1\n    /\\ wakeState' = \"probing\"",
+      "defect": "Allow Wake Mac to broadcast magic packets without the multicast networking entitlement.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoBroadcastWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/WakeOnLANSafety.tla",
+      "action": "RunWakeIntent",
+      "original": "    /\\ multicastEntitled\n    /\\ hasStoredMAC\n    /\\ onLocalNetwork\n    /\\ broadcastsSent' = broadcastsSent + 1\n    /\\ wakeState' = \"probing\"",
+      "replacement": "    /\\ multicastEntitled\n    /\\ TRUE\n    /\\ onLocalNetwork\n    /\\ broadcastsSent' = broadcastsSent + 1\n    /\\ wakeState' = \"probing\"",
+      "defect": "Allow Wake Mac to broadcast when no paired unicast MAC address is stored.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoBroadcastWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/WakeOnLANSafety.tla",
+      "action": "SendMagicPacket",
+      "original": "SendMagicPacket ==\n    /\\ wakeState = \"broadcasting\"\n    /\\ broadcastsSent < MaxBroadcasts\n    /\\ ~deviceLocked\n    /\\ ~appLocked\n    /\\ ~keychainLocked\n    /\\ ~isPairing\n    /\\ multicastEntitled\n    /\\ hasStoredMAC\n    /\\ onLocalNetwork",
+      "replacement": "SendMagicPacket ==\n    /\\ wakeState = \"broadcasting\"\n    /\\ broadcastsSent < MaxBroadcasts\n    /\\ ~deviceLocked\n    /\\ ~appLocked\n    /\\ ~keychainLocked\n    /\\ ~isPairing\n    /\\ multicastEntitled\n    /\\ hasStoredMAC\n    /\\ TRUE",
+      "defect": "Allow a subsequent magic-packet burst after the Client leaves the local network.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoBroadcastWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/WakeOnLANSafety.tla",
+      "action": "SendMagicPacket",
+      "original": "SendMagicPacket ==\n    /\\ wakeState = \"broadcasting\"\n    /\\ broadcastsSent < MaxBroadcasts\n    /\\ ~deviceLocked\n    /\\ ~appLocked\n    /\\ ~keychainLocked\n    /\\ ~isPairing",
+      "replacement": "SendMagicPacket ==\n    /\\ wakeState = \"broadcasting\"\n    /\\ broadcastsSent < MaxBroadcasts\n    /\\ ~deviceLocked\n    /\\ ~appLocked\n    /\\ ~keychainLocked\n    /\\ TRUE",
+      "defect": "Allow a magic-packet burst while pairing becomes active.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoBroadcastWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/WakeOnLANSafety.tla",
+      "action": "LockApp",
+      "original": "    /\\ appLocked' = TRUE\n    /\\ wakeState' =\n        IF wakeState \\in {\"broadcasting\", \"probing\"}\n        THEN \"cancelled\"\n        ELSE wakeState",
+      "replacement": "    /\\ appLocked' = TRUE\n    /\\ wakeState' = wakeState",
+      "defect": "Keep an active wake attempt running after Face ID app lock engages.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoBroadcastWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/WakeOnLANSafety.tla",
+      "action": "ToggleDeviceLock",
+      "original": "    /\\ deviceLocked' = ~deviceLocked\n    /\\ wakeState' =\n        IF (~deviceLocked) /\\ wakeState \\in {\"broadcasting\", \"probing\"}\n        THEN \"cancelled\"\n        ELSE wakeState",
+      "replacement": "    /\\ deviceLocked' = ~deviceLocked\n    /\\ wakeState' = wakeState",
+      "defect": "Keep an active wake attempt running after device lock engages.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoBroadcastWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/WakeOnLANSafety.tla",
+      "action": "ProbeHostReadiness",
+      "original": "    /\\ IF hostAwake\n       THEN\n           /\\ wakeState' = \"ready\"",
+      "replacement": "    /\\ IF TRUE\n       THEN\n           /\\ wakeState' = \"ready\"",
+      "defect": "Report a sleeping Mac as awake without a positive Noise readiness probe.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoBroadcastWhenBlocked"
+      }
+    }
+  ],
+  "limits": [
+    "The finite TLA+ model abstracts BSD UDP socket syscalls, macOS getifaddrs AF_LINK filtering, Noise_IKpsk2 handshake bytes, and wall-clock timeouts; those concrete guarantees are verified by WakeOnLANProtocolTests, HostWakeOnLANTests, WakeOnLANClientTests, ClientWakeOnLANTests, and verify-client-release-archive.sh."
+  ]
+}

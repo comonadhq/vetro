@@ -371,7 +371,11 @@ struct WakeHostIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        .result(dialog: IntentDialog("Wake on local network is coming soon for \(host.displayName)."))
+        let result = await executeBackgroundWakeIntent(hostID: host.id)
+        return .result(dialog: IntentDialog(OSSurfaceWakeDialogCopy.message(
+            for: result,
+            hostName: host.displayName
+        )))
     }
 }
 
@@ -390,4 +394,12 @@ private func executeBackgroundPowerIntent(
         action: action.powerActionKind,
         source: .appIntent
     )
+}
+
+@MainActor
+private func executeBackgroundWakeIntent(hostID: UUID) async -> OSSurfaceWakeExecutionResult {
+    if OSSurfaceWakeDispatch.hasRegisteredHandler() {
+        return await OSSurfaceWakeDispatch.submit(hostID: hostID)
+    }
+    return await OSSurfaceWakeCoordinator.makeLiveFallback().runWakeIntent(hostID: hostID)
 }

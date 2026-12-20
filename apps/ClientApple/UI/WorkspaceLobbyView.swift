@@ -50,6 +50,9 @@ struct WorkspaceLobbyView: View {
         VStack(spacing: 0) {
             headerBar
             KitScrollPage {
+                if let wakeAttempt = store.pendingWakeAttempt {
+                    wakingCard(attempt: wakeAttempt)
+                }
                 if let attempt = store.pendingConnectAttempt {
                     connectingCard(attempt: attempt)
                 }
@@ -287,6 +290,11 @@ struct WorkspaceLobbyView: View {
         } label: {
             Label("Connection Check", systemImage: "waveform.path.ecg")
         }
+        Button {
+            Task { _ = await store.wakeHost(host) }
+        } label: {
+            Label("Wake Mac", systemImage: "sun.max.fill")
+        }
         if let lanRoute = host.localNetworkRoute {
             Button("Connect via LAN") {
                 Task { try? await store.connect(to: host, preferredRoute: lanRoute, replacePendingConnect: true) }
@@ -340,6 +348,19 @@ struct WorkspaceLobbyView: View {
             }
             KitActionRow(title: "Cancel", role: .destructive) {
                 Task { await store.cancelPendingConnect(token: attempt.token) }
+            }
+        }
+    }
+}
+
+private extension WorkspaceLobbyView {
+    func wakingCard(attempt: PendingWakeAttempt) -> some View {
+        KitCard {
+            KitRow(title: "Waking \(attempt.hostName)...") {
+                ProgressView()
+            }
+            KitActionRow(title: "Cancel", role: .destructive) {
+                store.cancelPendingWake()
             }
         }
     }

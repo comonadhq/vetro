@@ -58,6 +58,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-18: `B08/S2` (`#169`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 10 (`shortNoisePowerAction`) inside `v1Baseline`. ADR 0012 defines `HandshakeWireMode.powerAction` (`0x04`) for single-shot authenticated `Noise_IK` Lock and Sleep connections using domain-separated confirmation tags `vetro-power-confirm-v1` and `vetro-power-ready-v11` with 0 new `ControlMessage` tags. Older protocol 11 peers remain interoperable on full Sessions without bit 10 and reject mode `0x04` cleanly.
 
+> Amended 2026-12-20: `B18/S1` (`#103`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 11 (`wakeOnLAN`) inside `v1Baseline`. `ControlMessage` allocates tag 45 (`hostWakeInfo(HostWakeInfo)`) inside `ControlMessage+WakeCodec.swift`. Tag 45 holds 1 to 4 unique unicast 6-byte LAN MAC addresses and rejects all-zero, broadcast, multicast, or duplicate entries. `SessionStateMachine` enforces Host-to-Client direction, post-`welcome` negotiation, and negotiated `.wakeOnLAN` on tag 45, so older protocol 11 peers remain interoperable without bit 11. `PairingPayload` v2 adds an optional `mac` query parameter with up to 4 comma-separated unicast MAC addresses in lowercase hex. Older Clients ignore that query parameter safely.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

@@ -44,11 +44,18 @@ extension WorkspaceStore {
             )
             drainPendingControlCenterPowerRequestIfReady()
         }
+        OSSurfaceWakeDispatch.registerHandler { [weak self] hostID in
+            guard let self else {
+                return .failed(.cancelled)
+            }
+            return await self.handleOSSurfaceWakeRequest(hostID: hostID)
+        }
     }
 
     func unregisterForOSSurfaceLaunches() {
         _ = OSSurfaceLaunchDispatch.registerHandler(nil)
         _ = OSSurfacePowerDispatch.registerHandler(nil)
+        OSSurfaceWakeDispatch.registerHandler(nil)
         cancelAllPendingPowerActionsForLock()
         WidgetSnapshotStoreRegistry.setOverride(nil)
     }
@@ -207,12 +214,15 @@ extension WorkspaceStore {
         }
         if faceIDLockController.isLocked {
             cancelActivePowerActionTasks()
+            cancelPendingWake()
+            cancelActiveWakeIntentTasks()
             if didEnterBackground
                 || pendingControlCenterPowerRequest?.lockGeneration != faceIDLockController.lockGeneration {
                 clearPendingControlCenterPowerRequest()
             }
         } else if didEnterBackground {
             clearPendingControlCenterPowerRequest()
+            cancelPendingWake()
         } else {
             drainPendingControlCenterPowerRequestIfReady()
         }

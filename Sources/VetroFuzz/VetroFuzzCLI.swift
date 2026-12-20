@@ -108,6 +108,7 @@ struct VetroFuzzCLI {
         var careControlRNG = SplitMix64(seed: config.seed ^ CareControlFuzz.streamSalt)
         var featureNegotiationRNG = SplitMix64(seed: config.seed ^ FeatureNegotiationFuzz.streamSalt)
         var hostRemoteUpdateRNG = SplitMix64(seed: config.seed ^ HostRemoteUpdateFuzz.streamSalt)
+        var wakeOnLANRNG = SplitMix64(seed: config.seed ^ WakeOnLANFuzz.streamSalt)
         var cloudflareSignInRNG = SplitMix64(seed: config.seed ^ CloudflareSignInFuzz.streamSalt)
 
         let hostStatic = NoisePrivateKey()
@@ -120,6 +121,7 @@ struct VetroFuzzCLI {
         let careControlFuzz = try CareControlFuzz()
         let featureNegotiationFuzz = try FeatureNegotiationFuzz()
         let hostRemoteUpdateFuzz = try HostRemoteUpdateFuzz()
+        let wakeOnLANFuzz = try WakeOnLANFuzz()
         let cloudflareSignInFuzz = CloudflareSignInFuzz()
         var counts = FuzzSummaryCounts()
 
@@ -151,6 +153,8 @@ struct VetroFuzzCLI {
             counts.seededHostRemoteUpdateDecodes += hostRemoteUpdateFuzz.decodeMutatedSeeds(
                 rng: &hostRemoteUpdateRNG
             )
+            wakeOnLANFuzz.roundTripGenerated(rng: &wakeOnLANRNG)
+            counts.seededWakeOnLANDecodes += wakeOnLANFuzz.decodeMutatedSeeds(rng: &wakeOnLANRNG)
             counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedSignInURL(rng: &cloudflareSignInRNG)
             counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedOriginCert(rng: &cloudflareSignInRNG)
             counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedCredentials(rng: &cloudflareSignInRNG)
@@ -170,6 +174,7 @@ private struct FuzzSummaryCounts {
     var seededCareControlDecodes = 0
     var seededFeatureNegotiationDecodes = 0
     var seededHostRemoteUpdateDecodes = 0
+    var seededWakeOnLANDecodes = 0
     var approvalURLPasses = 0
     var cloudflareSignInPasses = 0
 
@@ -184,6 +189,7 @@ private struct FuzzSummaryCounts {
             + "seededCareControlDecodes=\(seededCareControlDecodes), "
             + "seededFeatureNegotiationDecodes=\(seededFeatureNegotiationDecodes), "
             + "seededHostRemoteUpdateDecodes=\(seededHostRemoteUpdateDecodes), "
+            + "seededWakeOnLANDecodes=\(seededWakeOnLANDecodes), "
             + "approvalURLPasses=\(approvalURLPasses), cloudflareSignInPasses=\(cloudflareSignInPasses)"
     }
 }

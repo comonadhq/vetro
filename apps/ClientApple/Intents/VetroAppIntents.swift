@@ -129,5 +129,13 @@ struct VetroAppShortcuts: AppShortcutsProvider {
             shortTitle: "Sleep Host",
             systemImageName: "moon.fill"
         )
+        AppShortcut(
+            intent: WakeHostIntent(),
+            phrases: [
+                "Wake \(\.$host) in \(.applicationName)"
+            ],
+            shortTitle: "Wake Host",
+            systemImageName: "sun.max.fill"
+        )
     }
 }

@@ -142,6 +142,7 @@ extension WorkspaceStore {
         }
         bumpCloudflareOrphanClearEpoch(for: orphaned)
         pairedHosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
+        cancelPendingWake(forHostPublicKeyHex: record.publicKeyHex)
         if failoverTargetHost?.publicKeyHex == record.publicKeyHex { cancelFailover() }
         return true
     }

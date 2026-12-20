@@ -43,6 +43,7 @@ extension WorkspaceStore {
             routeSelection: routeSelection
         )
         cancelFailover()
+        cancelPendingWake()
         let token = connectToken
         operationState = .connecting
         activeConnectToken = token

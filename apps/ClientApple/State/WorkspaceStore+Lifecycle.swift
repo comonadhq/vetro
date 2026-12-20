@@ -67,6 +67,7 @@ extension WorkspaceStore {
         }
         if faceIDLockController.shouldBlockVideoFrames {
             cancelActivePowerActionTasks()
+            cancelPendingWake()
             invalidateFailoverForLock()
             clearCareStateForLockOrPolicy()
             clearHostUpdateStateForLockOrPolicy()

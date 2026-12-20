@@ -853,6 +853,9 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
             "SleepHostIntent": {
                 "Sleep ${host} in ${applicationName}",
             },
+            "WakeHostIntent": {
+                "Wake ${host} in ${applicationName}",
+            },
         }
         for expected_action, expected_phrases in sorted(expected_auto_shortcuts.items()):
             if expected_action not in observed_shortcuts:
@@ -1024,6 +1027,7 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 ("ConnectToGroupIntent", 2),
                 ("LockHostIntent", 1),
                 ("SleepHostIntent", 1),
+                ("WakeHostIntent", 1),
             ):
                 matched_locales: dict[str, list[str]] = {}
                 for intent_name, locale_map in ssu_intents.items():
@@ -1065,6 +1069,7 @@ def audit_siri_compliance(label: str, bundle_dir: str, doc: dict, expect_shortcu
                 "ConnectToGroupIntent",
                 "LockHostIntent",
                 "SleepHostIntent",
+                "WakeHostIntent",
             ):
                 if not any(s == required_intent or s.startswith(f"{required_intent}_") for s in fb_strings):
                     errors.append(
@@ -1697,6 +1702,13 @@ app_doc = {
                 {"key": "Sleep ${host} in ${applicationName}", "alternatives": []},
             ],
         },
+        {
+            "actionIdentifier": "WakeHostIntent",
+            "shortTitle": {"key": "Wake Host", "alternatives": []},
+            "phraseTemplates": [
+                {"key": "Wake ${host} in ${applicationName}", "alternatives": []},
+            ],
+        },
     ],
     "entities": {
         "WidgetHostEntity": {
@@ -1845,6 +1857,7 @@ base_shortcuts = {
     "Open ${group} with ${applicationName}": "Open ${group} with ${applicationName}",
     "Lock ${host} in ${applicationName}": "Lock ${host} in ${applicationName}",
     "Sleep ${host} in ${applicationName}": "Sleep ${host} in ${applicationName}",
+    "Wake ${host} in ${applicationName}": "Wake ${host} in ${applicationName}",
 }
 for lang in langs:
     app_lproj = os.path.join(meta_app, f"{lang}.lproj")
@@ -1870,6 +1883,7 @@ for intent_name, title, entity in (
     ("ConnectToGroupIntent_1", "Connect to Device Group", "WidgetGroupEntity"),
     ("LockHostIntent_2", "Lock Host", "WidgetHostEntity"),
     ("SleepHostIntent_3", "Sleep Host", "WidgetHostEntity"),
+    ("WakeHostIntent_4", "Wake Host", "WidgetHostEntity"),
 ):
     ssu_lines.extend([
         "    - metadata:",
@@ -2255,6 +2269,7 @@ for lang in langs:
         "WidgetGroupEntity",
         "LockHostIntent_2",
         "SleepHostIntent_3",
+        "WakeHostIntent_4",
         lang,
         "Open Host with Vetro",
     ]
@@ -2298,7 +2313,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_mac"
   python3 - "$itms_nlu_mac/ja.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "ja", "ペアリング済みのMacに接続"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "WakeHostIntent_4", "ja", "ペアリング済みのMacに接続"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
@@ -2320,7 +2335,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_siri"
   python3 - "$itms_nlu_siri/en-GB.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "en-GB", "Open Siri with Vetro"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "WakeHostIntent_4", "en-GB", "Open Siri with Vetro"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
@@ -2342,7 +2357,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_facetime"
   python3 - "$itms_nlu_facetime/ja.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "ja", "Open FaceTime with Vetro"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "WakeHostIntent_4", "ja", "Open FaceTime with Vetro"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
@@ -2364,7 +2379,7 @@ PY
   cp -R "$itms_nlu_app" "$itms_nlu_nbsp"
   python3 - "$itms_nlu_nbsp/en-GB.lproj/nlu.appintents/nlu.lzfse" <<'PY'
 import struct, subprocess, sys
-items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "en-GB", "Open Mac\u00a0via Vetro"]
+items = ["ConnectToHostIntent_0", "WidgetHostEntity", "ConnectToGroupIntent_1", "WidgetGroupEntity", "LockHostIntent_2", "SleepHostIntent_3", "WakeHostIntent_4", "en-GB", "Open Mac\u00a0via Vetro"]
 payload = b"".join(struct.pack("<I", len(s.encode("utf-8"))) + s.encode("utf-8") + b"\x00" for s in items)
 subprocess.run(
     ["/usr/bin/compression_tool", "-encode", "-a", "lzfse", "-o", sys.argv[1]],
