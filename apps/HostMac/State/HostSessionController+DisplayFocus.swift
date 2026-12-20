@@ -24,8 +24,9 @@ struct HostDisplaySurfaceState {
     var pendingSurfaceActivationTokens: Set<UUID> = []
     var hasDeferredUnlockRecovery = false
     var isUnlockCaptureRestartInFlight = false
-    var unlockRecoveryGeneration: UInt64 = 0
-    var inactiveFollowUpGenerationUsed: UInt64?
+    var observedLockCycle: UInt64 = 0
+    var recoveredLockCycle: UInt64?
+    var inactiveFollowUpLockCycleUsed: UInt64?
     var isCaptureSuppressedByUserStop = false
     var lastAdvertisedInputEnabled: Bool?
 
@@ -37,14 +38,6 @@ struct HostDisplaySurfaceState {
             surfaceOperationEpoch: surfaceOperationEpoch &+ 1
         )
     }
-}
-
-struct VirtualDisplayApplyContext {
-    let requestID: UUID
-    let request: VirtualDisplayRequest
-    let hadVirtualBefore: Bool
-    let opEpoch: UInt64
-    let sessionID: UUID
 }
 
 extension HostSessionController {

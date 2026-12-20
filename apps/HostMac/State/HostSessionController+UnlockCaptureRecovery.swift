@@ -2,6 +2,15 @@ import CapturePipeline
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import VirtualDisplayRuntime
+
+struct VirtualDisplayApplyContext {
+    let requestID: UUID
+    let request: VirtualDisplayRequest
+    let hadVirtualBefore: Bool
+    let opEpoch: UInt64
+    let sessionID: UUID
+}
 
 struct DisplayFallbackRequest {
     let requestID: UUID?
@@ -175,10 +184,10 @@ extension HostSessionController {
     }
 
     private func consumeInactiveFollowUpBudget() -> Bool {
-        guard surfaceState.inactiveFollowUpGenerationUsed != surfaceState.unlockRecoveryGeneration else {
+        guard surfaceState.inactiveFollowUpLockCycleUsed != surfaceState.observedLockCycle else {
             return false
         }
-        surfaceState.inactiveFollowUpGenerationUsed = surfaceState.unlockRecoveryGeneration
+        surfaceState.inactiveFollowUpLockCycleUsed = surfaceState.observedLockCycle
         return true
     }
 
@@ -194,10 +203,11 @@ extension HostSessionController {
             return
         }
         if isLocked {
+            surfaceState.observedLockCycle &+= 1
             surfaceState.hasDeferredUnlockRecovery = false
-        } else {
-            surfaceState.unlockRecoveryGeneration &+= 1
-            surfaceState.inactiveFollowUpGenerationUsed = nil
+        } else if surfaceState.recoveredLockCycle != surfaceState.observedLockCycle {
+            surfaceState.recoveredLockCycle = surfaceState.observedLockCycle
+            surfaceState.inactiveFollowUpLockCycleUsed = nil
             if surfaceState.isCaptureSuppressedByUserStop {
                 surfaceState.hasDeferredUnlockRecovery = false
             } else if !surfaceState.pendingSurfaceActivationTokens.isEmpty || surfaceState
