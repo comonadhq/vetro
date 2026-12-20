@@ -12,78 +12,13 @@ import Synchronization
 import TransportCore
 import VirtualDisplayRuntime
 
-struct ManualOfferEndpoint: Equatable, Identifiable, Sendable {
-    var id: String {
-        value
-    }
-
-    let title: String
-    let value: String
-}
-
-struct PendingManualCodePrompt: Equatable, Sendable {
-    let attemptID: UUID
-    let code: String
-}
-
-enum ManualCodeCheck: Equatable, Sendable {
-    case notAsked
-    case awaiting(PendingManualCodePrompt)
-    case approved(attemptID: UUID)
-    case denied
-}
-
-struct ActivePairingOffer: Equatable, Sendable {
-    let ticket: PairingTicket
-    let mode: PairingChannelMode
-    let qrURI: String
-    let advertisedRoutes: [TransportRoute]
-    let tailnetAdvert: TailnetAdvert?
-    let manualHostAddress: String
-    let manualPort: UInt16
-    let manualPublicKey: String
-    let manualPreSharedKey: String
-    var manualCodeCheck: ManualCodeCheck
-
-    var pendingManualCode: PendingManualCodePrompt? {
-        if case let .awaiting(prompt) = manualCodeCheck {
-            prompt
-        } else {
-            nil
-        }
-    }
-
-    var manualCopyableEndpoints: [ManualOfferEndpoint] {
-        guard !advertisedRoutes.isEmpty else {
-            return [ManualOfferEndpoint(title: "Address", value: "\(manualHostAddress):\(manualPort)")]
-        }
-        return advertisedRoutes.map { route in
-            let title = switch route {
-            case .localNetwork:
-                "LAN Address"
-            case .tailnet:
-                "Tailscale Address"
-            case .cloudflareNamedTunnel:
-                "Cloudflare Tunnel"
-            case .cloudflareQuickTunnel:
-                "Quick Tunnel"
-            }
-            return ManualOfferEndpoint(title: title, value: route.canonicalString)
-        }
-    }
-}
-
-struct PendingManualSASWaiter {
-    let ticketID: Data
-    let attemptID: UUID
-    let continuation: CheckedContinuation<Bool, Never>
-}
-
 @MainActor
 @Observable
 final class HostSessionController {
     let captureCoordinator: CaptureSessionCoordinator
     let inputEngine: InputEngine
+    let unlockPasswordInjector: any HIDEventInjector
+    let unlockCoordinator: HostBiometricUnlockCoordinator
 
     private(set) var sessionArbiter: HostSessionArbiter?
     private(set) var server: HostQuicServer?
@@ -133,6 +68,7 @@ final class HostSessionController {
     var power: HostPowerState
     var care: HostCareState
     var remoteUpdate: HostRemoteUpdateState
+    var biometricUnlock: HostBiometricUnlockState
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -243,14 +179,14 @@ final class HostSessionController {
         productivityServices: HostProductivityServices = HostProductivityServices(),
         powerServices: HostPowerServices = HostPowerServices(),
         careServices: HostCareServices = HostCareServices(),
+        unlockServices: HostUnlockServices = HostUnlockServices(),
         remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil,
         remoteUpdateRelaunchDefaults: UserDefaults? = nil,
         localProtocolFeatures: ProtocolFeatureSet = .v1Baseline,
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
-        self.revokeMarkStore = revokeMarkStore
-            ?? ((peerStore as? KeychainPeerStore)?.makeDefaultRevokeMarkStore() ?? InMemoryRevokeMarkStore())
+        self.revokeMarkStore = Self.resolveRevokeMarkStore(revokeMarkStore, peerStore: peerStore)
         self.accessibilityChecker = accessibilityChecker
         self.accessibilityObserver = accessibilityObserver ?? SystemAccessibilityPermissionObserver()
         self.screenRecordingChecker = screenRecordingChecker
@@ -258,13 +194,7 @@ final class HostSessionController {
         self.displayVendorNumber = displayVendorNumber
         self.virtualDisplayManager = virtualDisplayManager
         self.lanAddressResolver = lanAddressResolver
-        if let wakeMACResolver {
-            self.wakeMACResolver = wakeMACResolver
-        } else if enableBonjour {
-            self.wakeMACResolver = { HostNetworkAddressResolver.preferredWakeMACAddresses() }
-        } else {
-            self.wakeMACResolver = { [] }
-        }
+        self.wakeMACResolver = Self.resolveWakeMACResolver(wakeMACResolver, enableBonjour: enableBonjour)
         self.tailnetPeerVerifier = tailnetPeerVerifier
         self.hostTailnet = hostTailnet
         self.tailnetSettings = tailnetSettings
@@ -290,24 +220,84 @@ final class HostSessionController {
         clipboardPollInterval = productivityServices.clipboardPollInterval
         clipboardClock = productivityServices.clipboardClock
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
-        gestureShortcutReader = productivityServices.gestureShortcutReader
-            ?? (enableBonjour ? SystemSymbolicHotKeyReader() : MatchingSymbolicHotKeyReader())
-        power = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
+        gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
+        let resolvedPower = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
+        power = resolvedPower
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
-        remoteUpdate = HostRemoteUpdateState(
-            driver: remoteUpdateDriver,
-            relaunchResumeDefaults: remoteUpdateRelaunchDefaults
-        )
+        unlockPasswordInjector = inputInjector
+        let coordinator = Self.makeUnlockCoordinator(unlockServices, enableBonjour, clock)
+        unlockCoordinator = coordinator
+        biometricUnlock = HostBiometricUnlockState(coordinator: coordinator, isScreenLocked: resolvedPower.isLocked)
+        remoteUpdate = Self.makeRemoteUpdateState(remoteUpdateDriver, remoteUpdateRelaunchDefaults)
         self.identityStore = identityStore
         self.localProtocolFeatures = localProtocolFeatures
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
-        inputEngine = InputEngine(
-            injector: inputInjector,
-            permissionChecker: accessibilityChecker,
-            liveWindowChecker: windowGeometryChecker,
-            enableNativeMagnifyEvents: enableNativeMagnifyEvents
+        inputEngine = Self.makeInputEngine(
+            inputInjector,
+            accessibilityChecker,
+            windowGeometryChecker,
+            enableNativeMagnifyEvents
         )
         finishInitialization(hostStaticKey: hostStaticKey, identityStore: identityStore)
+    }
+}
+
+extension HostSessionController {
+    private static func makeUnlockCoordinator(
+        _ services: HostUnlockServices,
+        _ enableBonjour: Bool,
+        _ clock: @escaping HostQuicServer.Clock
+    ) -> HostBiometricUnlockCoordinator {
+        HostBiometricUnlockCoordinator(services: services, enableBonjour: enableBonjour, clock: clock)
+    }
+
+    private static func makeRemoteUpdateState(
+        _ driver: (any HostRemoteUpdateDriving)?,
+        _ defaults: UserDefaults?
+    ) -> HostRemoteUpdateState {
+        HostRemoteUpdateState(driver: driver, relaunchResumeDefaults: defaults)
+    }
+
+    private static func makeInputEngine(
+        _ injector: any HIDEventInjector,
+        _ checker: any AccessibilityPermissionChecking,
+        _ windowChecker: (any LiveWindowGeometryChecking)?,
+        _ enableNativeMagnify: Bool
+    ) -> InputEngine {
+        InputEngine(
+            injector: injector,
+            permissionChecker: checker,
+            liveWindowChecker: windowChecker,
+            enableNativeMagnifyEvents: enableNativeMagnify
+        )
+    }
+
+    private static func resolveRevokeMarkStore(
+        _ explicit: (any RevokeMarkStore)?,
+        peerStore: any PeerStore
+    ) -> any RevokeMarkStore {
+        explicit ?? ((peerStore as? KeychainPeerStore)?.makeDefaultRevokeMarkStore() ?? InMemoryRevokeMarkStore())
+    }
+
+    private static func resolveWakeMACResolver(
+        _ explicit: (@Sendable () -> [MACAddress])?,
+        enableBonjour: Bool
+    ) -> @Sendable () -> [MACAddress] {
+        if let explicit {
+            return explicit
+        }
+        if enableBonjour {
+            return { HostNetworkAddressResolver.preferredWakeMACAddresses() }
+        }
+        return { [] }
+    }
+
+    private static func resolveShortcutReader(
+        _ services: HostProductivityServices,
+        enableBonjour: Bool
+    ) -> any SymbolicHotKeyReading {
+        services.gestureShortcutReader
+            ?? (enableBonjour ? SystemSymbolicHotKeyReader() : MatchingSymbolicHotKeyReader())
     }
 
     private func finishInitialization(hostStaticKey: NoisePrivateKey?, identityStore: HostIdentityStore?) {
@@ -390,9 +380,7 @@ final class HostSessionController {
         hostingStopTask = stopTask
         await awaitPriorHostingStop(stopTask, deadline: isBounded ? deadline : nil)
     }
-}
 
-extension HostSessionController {
     @discardableResult
     func beginPairing(
         mode: PairingChannelMode,

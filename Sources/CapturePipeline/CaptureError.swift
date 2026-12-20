@@ -14,6 +14,7 @@ public enum CaptureError: Error, Equatable, Sendable {
     case encoderSetupFailed(Int32)
     case encodingFailed(Int32)
     case encoderInvalidated
+    case userStopped
     case streamFailed(String)
     case protocolViolation(ProtocolError)
 }

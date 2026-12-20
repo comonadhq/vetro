@@ -81,8 +81,14 @@ extension HostSessionController {
                 await self?.handleAccessibilityPermissionChanged(expectedEpoch: expectedEpoch)
             }
         }
+        unlockCoordinator.screenLockObserver.startObserving { [weak self] isLocked in
+            Task { @MainActor [weak self] in
+                await self?.handleObservedScreenLockChange(isLocked, expectedEpoch: expectedEpoch)
+            }
+        }
         guard hostingEpoch == expectedEpoch, isHosting else {
             accessibilityObserver.stopObserving()
+            unlockCoordinator.screenLockObserver.stopObserving()
             return false
         }
         _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: false, notifyClient: false)
@@ -91,6 +97,7 @@ extension HostSessionController {
 
     func stopAccessibilityObservation() {
         accessibilityObserver.stopObserving()
+        unlockCoordinator.screenLockObserver.stopObserving()
     }
 
     func handleAccessibilityPermissionChanged(expectedEpoch: UInt64? = nil) async {

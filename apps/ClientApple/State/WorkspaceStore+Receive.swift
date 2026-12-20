@@ -100,6 +100,12 @@ extension WorkspaceStore {
             await sendControlMessage(.pong(timestampMs: timestampMs))
         case let .hostWakeInfo(info):
             await handleIncomingHostWakeInfo(info, token: token)
+        case let .hostLockState(state):
+            handleIncomingHostLockState(state, token: token)
+        case let .unlockChallenge(challenge):
+            await handleIncomingUnlockChallenge(challenge, token: token)
+        case let .unlockResult(result):
+            await handleIncomingUnlockResult(result, token: token)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
@@ -107,7 +113,8 @@ extension WorkspaceStore {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .requestUnlockChallenge, .submitUnlockApproval:
             break
         }
     }
@@ -231,6 +238,7 @@ extension WorkspaceStore {
         }
         if !enabled {
             cancelDictationSynchronously(reason: .viewOnly)
+            cancelPendingMacUnlockFlow(clearNotice: false)
             clearCareStateForLockOrPolicy()
             clearHostUpdateAwaitingFlagsForViewOnly()
             await releaseHeldInputsForHostViewOnly()

@@ -16,6 +16,10 @@ struct HostPowerState {
         sleepInFlightSessionID != nil || shortPowerSleepOwnerID != nil
     }
 
+    var isLocked: Bool {
+        powerControlPort.isScreenLocked()
+    }
+
     var resourceWatchEpoch: UInt64 = 0
     var resourceWatchTask: Task<Void, Never>?
 
@@ -104,6 +108,7 @@ extension HostSessionController {
         if locked {
             releaseSessionDisplayHold(for: sessionID)
             await sendPowerResult(requestID: requestID, action: .lock, status: .done, sessionID: sessionID, on: host)
+            await sendHostLockStateIfNegotiated(sessionID: sessionID, on: host)
         } else {
             await sendPowerResult(requestID: requestID, action: .lock, status: .failed, sessionID: sessionID, on: host)
         }

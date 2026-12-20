@@ -23,6 +23,9 @@ extension ControlMessage {
         if encodeWakeMessage(&writer) {
             return
         }
+        if encodeUnlockMessage(&writer) {
+            return
+        }
         try encodeSurfaceMessage(&writer)
     }
 
@@ -57,7 +60,8 @@ extension ControlMessage {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .hostWakeInfo:
+             .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
+             .submitUnlockApproval, .unlockResult:
             return false
         }
         return true
@@ -107,7 +111,8 @@ extension ControlMessage {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .hostWakeInfo:
+             .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
+             .submitUnlockApproval, .unlockResult:
             break
         }
     }
@@ -133,6 +138,9 @@ extension ControlMessage {
         }
         if let wake = try decodeWakeBody(tag: tag, reader: &reader) {
             return wake
+        }
+        if let unlock = try decodeUnlockBody(tag: tag, reader: &reader) {
+            return unlock
         }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
@@ -167,7 +175,8 @@ extension ControlMessage {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .hostWakeInfo:
+             .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
+             .submitUnlockApproval, .unlockResult:
             return nil
         }
     }
@@ -200,7 +209,8 @@ extension ControlMessage {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .hostWakeInfo:
+             .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
+             .submitUnlockApproval, .unlockResult:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

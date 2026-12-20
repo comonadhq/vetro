@@ -3,84 +3,7 @@
     import Foundation
     import InputEngine
     import RateControl
-
-    public struct CaptureSurfaceReceipt: Equatable, Sendable {
-        public let surface: SurfaceDescriptor
-        public let token: SurfaceToken
-        public let streamID: UUID
-
-        public init(surface: SurfaceDescriptor, token: SurfaceToken, streamID: UUID = UUID()) {
-            self.surface = surface
-            self.token = token
-            self.streamID = streamID
-        }
-    }
-
-    public struct DisplaySurfaceStartRequest: Sendable {
-        public let ownerID: UUID
-        public let displayID: UInt32?
-        public let isVirtual: Bool
-        public let aspect: DisplayAspect?
-        public let codec: VideoCodec
-        public let profile: TransportProfile
-        public let boundsResolver: @Sendable (UInt32) -> DisplayBounds?
-
-        public init(
-            ownerID: UUID,
-            displayID: UInt32?,
-            isVirtual: Bool = false,
-            aspect: DisplayAspect? = nil,
-            codec: VideoCodec = .hevc,
-            profile: TransportProfile = .localNetwork,
-            boundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds?
-        ) {
-            self.ownerID = ownerID
-            self.displayID = displayID
-            self.isVirtual = isVirtual
-            self.aspect = aspect
-            self.codec = codec
-            self.profile = profile
-            self.boundsResolver = boundsResolver
-        }
-    }
-
-    public struct WindowSurfaceCallbacks: Sendable {
-        public let onWindowInactive: @Sendable (UUID, UUID) async -> Void
-        public let onWindowGeometryChanged: @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
-
-        public init(
-            onWindowInactive: @escaping @Sendable (UUID, UUID) async -> Void,
-            onWindowGeometryChanged: @escaping @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
-        ) {
-            self.onWindowInactive = onWindowInactive
-            self.onWindowGeometryChanged = onWindowGeometryChanged
-        }
-    }
-
-    public struct WindowSurfaceStartRequest: Sendable {
-        public let ownerID: UUID
-        public let streamID: UUID
-        public let entry: AdvertisedWindowEntry
-        public let codec: VideoCodec
-        public let profile: TransportProfile
-        public let callbacks: WindowSurfaceCallbacks
-
-        public init(
-            ownerID: UUID,
-            streamID: UUID = UUID(),
-            entry: AdvertisedWindowEntry,
-            codec: VideoCodec = .hevc,
-            profile: TransportProfile = .localNetwork,
-            callbacks: WindowSurfaceCallbacks
-        ) {
-            self.ownerID = ownerID
-            self.streamID = streamID
-            self.entry = entry
-            self.codec = codec
-            self.profile = profile
-            self.callbacks = callbacks
-        }
-    }
+    import Synchronization
 
     private struct WindowStreamContext: Sendable {
         let epoch: UInt64
@@ -132,7 +55,7 @@
             onEncodedPacket: @escaping PacketHandler
         ) async throws(CaptureError) -> CaptureSurfaceReceipt {
             let token = try await beginSurfaceOrThrow(ownerID: request.ownerID, inputEngine: inputEngine)
-            let streamID = UUID()
+            let streamID = request.streamID
             do throws(CaptureError) {
                 let selected = try await start(
                     ownerID: request.ownerID,
@@ -141,6 +64,7 @@
                     codec: request.codec,
                     profile: request.profile,
                     surfaceRevision: token.revision,
+                    onInactive: request.onDisplayInactive,
                     onEncodedPacket: onEncodedPacket
                 )
                 guard let bounds = request.boundsResolver(selected.id) else {
@@ -201,6 +125,9 @@
                 inputEngine: inputEngine
             )
             guard captureEpoch == startedEpoch else {
+                if isStreamUserStopped(ownerID: request.ownerID, streamID: request.streamID) {
+                    throw .userStopped
+                }
                 throw .encoderInvalidated
             }
             let info = try makeWindowSurfaceInfo(request.entry, dimensions: dimensions)
@@ -215,6 +142,7 @@
             captureEpoch &+= 1
             let startedEpoch = captureEpoch
             let streamID = request.streamID
+            lastInactiveReason = nil
             let previous = detachActiveResources()
             activeOwnerID = request.ownerID
             if let previousStreamID = previous.streamID {
@@ -222,6 +150,9 @@
             }
             await previous.encoder?.invalidate()
             guard captureEpoch == startedEpoch else {
+                if isOwnerUserStopped(ownerID: request.ownerID) {
+                    throw .userStopped
+                }
                 throw .encoderInvalidated
             }
             let controller = AdaptiveRateController(profile: request.profile)
@@ -268,6 +199,7 @@
             )
             let callbacks = launch.request.callbacks
             let context = launch.context
+            let reportedReason = Mutex<DisplayStreamInactiveReason?>(nil)
             do throws(CaptureError) {
                 try await launch.source.startWindowCapture(
                     streamID: streamID,
@@ -283,24 +215,54 @@
                             )
                         }
                     },
-                    onInactive: { [weak self] in
-                        Task {
-                            await self?.handleWindowInactive(
-                                context: context,
-                                onInactive: callbacks.onWindowInactive
-                            )
+                    onInactiveWithReason: { [weak self] reason in
+                        reportedReason.withLock { $0 = reason }
+                        Task { await self?.handleWindowInactive(context: context, reason: reason, callbacks: callbacks)
                         }
                     }
                 )
             } catch {
-                await cleanupAfterStartFailure(epoch: context.epoch, streamID: streamID, encoder: activeEncoder)
-                await inputEngine.invalidateSurface(
-                    sessionID: context.ownerID,
-                    token: context.initialToken,
-                    reason: .captureFailed
+                try await abortWindowStart(
+                    context: context,
+                    encoder: activeEncoder,
+                    inputEngine: inputEngine,
+                    reportedReason: reportedReason.withLock { $0 },
+                    fallbackError: error
                 )
-                throw error
             }
+            if reportedReason.withLock({ $0 == .userStopped })
+                || isStreamUserStopped(ownerID: context.ownerID, streamID: streamID) {
+                try await abortWindowStart(
+                    context: context,
+                    encoder: activeEncoder,
+                    inputEngine: inputEngine,
+                    reportedReason: .userStopped,
+                    fallbackError: .userStopped
+                )
+            }
+        }
+
+        private func abortWindowStart(
+            context: WindowStreamContext,
+            encoder failedEncoder: any VideoFrameEncoder,
+            inputEngine: InputEngine,
+            reportedReason: DisplayStreamInactiveReason?,
+            fallbackError: CaptureError
+        ) async throws(CaptureError) -> Never {
+            let resolved = resolveStartFailureError(
+                epoch: context.epoch,
+                ownerID: context.ownerID,
+                streamID: context.streamID,
+                reportedReason: reportedReason,
+                fallbackError: fallbackError
+            )
+            await cleanupAfterStartFailure(epoch: context.epoch, streamID: context.streamID, encoder: failedEncoder)
+            await inputEngine.invalidateSurface(
+                sessionID: context.ownerID,
+                token: context.initialToken,
+                reason: .captureFailed
+            )
+            throw resolved
         }
 
         private func beginSurfaceOrThrow(
@@ -391,7 +353,8 @@
 
         private func handleWindowInactive(
             context: WindowStreamContext,
-            onInactive: @escaping @Sendable (UUID, UUID) async -> Void
+            reason: DisplayStreamInactiveReason,
+            callbacks: WindowSurfaceCallbacks
         ) async {
             guard isCapturing,
                   captureEpoch == context.epoch,
@@ -400,7 +363,22 @@
             else {
                 return
             }
-            await onInactive(context.ownerID, context.streamID)
+            if reason == .userStopped {
+                captureEpoch &+= 1
+                let previous = detachActiveResources()
+                lastInactiveReason = InactiveStreamRecord(
+                    ownerID: context.ownerID,
+                    streamID: context.streamID,
+                    reason: .userStopped
+                )
+                await captureSource.stopCapture(streamID: context.streamID)
+                await previous.encoder?.invalidate()
+            }
+            if let onInactiveWithReason = callbacks.onWindowInactiveWithReason {
+                await onInactiveWithReason(context.ownerID, context.streamID, reason)
+            } else if reason != .userStopped {
+                await callbacks.onWindowInactive(context.ownerID, context.streamID)
+            }
         }
 
         private func makeDisplaySurfaceInfo(

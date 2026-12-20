@@ -150,7 +150,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .hostWakeInfo:
+             .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
+             .submitUnlockApproval, .unlockResult:
             return .acceptControl(message)
         }
     }
@@ -193,13 +194,14 @@ public struct SessionStateMachine: Equatable, Sendable {
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
              .lockMac, .sleepMac, .setResourceWatch,
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
-             .checkHostUpdate, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
+             .requestUnlockChallenge, .submitUnlockApproval:
             true
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
-             .hostUpdateStatus, .hostWakeInfo:
+             .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult:
             false
         }
     }
@@ -211,14 +213,15 @@ public struct SessionStateMachine: Equatable, Sendable {
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
-             .hostUpdateStatus, .hostWakeInfo:
+             .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
              .lockMac, .sleepMac, .setResourceWatch,
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
-             .checkHostUpdate, .installHostUpdate, .cancelHostUpdate:
+             .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
+             .requestUnlockChallenge, .submitUnlockApproval:
             false
         }
     }
@@ -235,7 +238,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .hostWakeInfo:
+             .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
+             .submitUnlockApproval, .unlockResult:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -260,6 +264,10 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .hostWakeInfo:
             guard negotiatedFeatures?.contains(.wakeOnLAN) == true else {
                 throw .invalidState(expected: "wakeOnLAN", actual: "featureNotNegotiated")
+            }
+        case .hostLockState, .requestUnlockChallenge, .unlockChallenge, .submitUnlockApproval, .unlockResult:
+            guard negotiatedFeatures?.contains(.biometricLockScreenUnlock) == true else {
+                throw .invalidState(expected: "biometricLockScreenUnlock", actual: "featureNotNegotiated")
             }
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,

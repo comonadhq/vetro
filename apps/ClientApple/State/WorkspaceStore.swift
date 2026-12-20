@@ -118,6 +118,7 @@ final class WorkspaceStore {
     var keyboardForwarder = PhysicalKeyboardForwarder()
     let videoRenderer: HardwareVideoRenderer
     let faceIDLockController: FaceIDLockController
+    let macUnlockAuthenticator: MacUnlockBiometricAuthenticator
     let privacyCoverCoordinator = WindowPrivacyCoverCoordinator()
     let audioController: ClientAudioController
     let fileDropSender: ClientFileDropSender
@@ -148,6 +149,8 @@ final class WorkspaceStore {
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
     var pendingConnectAttempt: PendingConnectAttempt?
     var pendingWakeAttempt: PendingWakeAttempt?
+    var macUnlockState = ClientMacUnlockState()
+    @ObservationIgnored var macUnlockRuntime = ClientMacUnlockRuntime()
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?
     @ObservationIgnored var wakeRuntime = WakeOnLANRuntimeState()
@@ -227,6 +230,7 @@ final class WorkspaceStore {
         entitlementAdapter: StoreKitEntitlementAdapter = StoreKitEntitlementAdapter(),
         videoRenderer: HardwareVideoRenderer = HardwareVideoRenderer(),
         faceIDLockController: FaceIDLockController? = nil,
+        macUnlockAuthenticator: MacUnlockBiometricAuthenticator = MacUnlockBiometricAuthenticator(),
         enableBonjour: Bool = true,
         clock: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) },
         transportFactory: @escaping QRScannerAdapter.TransportFactory = {
@@ -277,6 +281,7 @@ final class WorkspaceStore {
         self.entitlementAdapter = entitlementAdapter
         self.videoRenderer = videoRenderer
         self.faceIDLockController = resolvedLockController
+        self.macUnlockAuthenticator = macUnlockAuthenticator
         self.enableBonjour = enableBonjour
         self.clock = clock
         self.transportFactory = transportFactory
@@ -309,7 +314,9 @@ final class WorkspaceStore {
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
         installInitialObservers()
     }
+}
 
+extension WorkspaceStore {
     private func installInitialObservers() {
         videoRenderer.onRequestKeyframe = { [weak self] in
             guard let self else {
@@ -369,9 +376,7 @@ final class WorkspaceStore {
     func setDiscoveredHostsForTesting(_ hosts: [DiscoveredLocalHost]) {
         discoveredHosts = hosts
     }
-}
 
-extension WorkspaceStore {
     func loadPairedHosts() async {
         do {
             pairedHosts = try await hostStore.loadHosts()

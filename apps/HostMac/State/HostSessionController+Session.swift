@@ -103,9 +103,7 @@ extension HostSessionController {
         case let .connected(session):
             await handleConnectedSession(session)
         case let .disconnected(sessionID, _, _):
-            power.sleepGate.disarm(ifMatching: sessionID)
-            disarmAndClearCareState(forSession: sessionID, reason: .refusedNotReady)
-            disarmAndCancelRemoteUpdate(forSession: sessionID)
+            disarmSessionSubsystems(forSession: sessionID)
             let wasActive = activeSessionID == sessionID
             let wasQuickTunnel = wasActive && activeTransportKind == .cloudflareQuickTunnel
             let revokedGrant: DetachedFileWriteGrant?
@@ -267,7 +265,8 @@ extension HostSessionController {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .hostWakeInfo:
+             .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
+             .submitUnlockApproval, .unlockResult:
             break
         }
     }
@@ -284,6 +283,9 @@ extension HostSessionController {
             return true
         }
         if await handleCareControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
+        if await handleBiometricUnlockControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
         return await handleHostUpdateControlMessage(message, sessionID: sessionID, on: host)
@@ -327,7 +329,7 @@ extension HostSessionController {
         return await sessionArbiter.negotiatedFeatures(for: sessionID)
     }
 
-    private func handleHello(
+    func handleHello(
         _ hello: HelloPayload,
         sessionID: UUID,
         on host: HostSessionArbiter
@@ -371,6 +373,7 @@ extension HostSessionController {
         acquireSessionHold(for: sessionID)
         await finalizeHelloAuthorityAndInputPolicy(sessionID: sessionID, welcomeGate: welcomeGate, on: host)
         await sendHostWakeInfoIfNegotiated(sessionID: sessionID, on: host)
+        await sendInitialHostLockStateIfNegotiated(sessionID: sessionID, on: host)
     }
 
     private func activateIncomingSessionState(
@@ -378,9 +381,7 @@ extension HostSessionController {
     ) -> (previousSessionID: UUID?, previousGrant: DetachedFileWriteGrant) {
         let previousSessionID = activeSessionID
         if let previousSessionID, previousSessionID != session.sessionID {
-            power.sleepGate.disarm(ifMatching: previousSessionID)
-            disarmAndClearCareState(forSession: previousSessionID, reason: .refusedNotReady)
-            disarmAndCancelRemoteUpdate(forSession: previousSessionID)
+            disarmSessionSubsystems(forSession: previousSessionID)
         }
         recheckGestureShortcuts()
         stopTunnelCongestionSampler()
@@ -429,8 +430,7 @@ extension HostSessionController {
     @discardableResult
     func clearActiveSessionState() -> DetachedFileWriteGrant {
         releaseAllSessionHolds()
-        disarmAndClearCareState(reason: .refusedNotReady)
-        disarmAndCancelRemoteUpdate()
+        disarmSessionSubsystems()
         let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         isSharingBadgeVisible = false
         isCaptureActive = false
@@ -476,10 +476,9 @@ extension HostSessionController {
         } catch {
             throw NetworkAdapterError.noise(error)
         }
+        await eraseRemoteUnlockOnPeerRevocation(revokedPeerName: peer.name, revokedPeerPublicKey: publicKey)
         if activePeerPublicKey == publicKey {
-            power.sleepGate.disarm()
-            disarmAndClearCareState(reason: .refusedNotReady)
-            disarmAndCancelRemoteUpdate()
+            disarmSessionSubsystems()
             let revokedSessionID = activeSessionID
             stopTunnelCongestionSampler()
             let revokedGrant = clearActiveSessionState()

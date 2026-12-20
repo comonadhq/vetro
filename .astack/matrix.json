@@ -39,7 +39,8 @@
     "docs/reference/b06-s3-legal-links-contract.md",
     "docs/reference/b06-s3-host-remote-update-contract.md",
     "docs/reference/b08-s1-os-surfaces-contract.md",
-    "docs/reference/b18-s1-wake-on-lan-contract.md"
+    "docs/reference/b18-s1-wake-on-lan-contract.md",
+    "docs/reference/b18-s4-biometric-unlock-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -209,7 +210,11 @@
     "Tests/CryptoNoiseTests/PairingPayloadWakeMACTests.swift",
     "apps/HostMacTests/HostWakeOnLANTests.swift",
     "Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift",
-    "apps/ClientAppleTests/ClientWakeOnLANTests.swift"
+    "apps/ClientAppleTests/ClientWakeOnLANTests.swift",
+    "Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift",
+    "apps/HostMacTests/HostBiometricUnlockTests.swift",
+    "apps/HostMacTests/HostBiometricUnlockTests+Security.swift",
+    "apps/ClientAppleTests/ClientBiometricUnlockTests.swift"
   ],
   "links": [
     {
@@ -1435,6 +1440,50 @@
       "controls": [
         "wake-on-lan-client",
         "wake-on-lan-intents"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-1",
+      "controls": [
+        "biometric-unlock-protocol",
+        "host-biometric-unlock"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-2",
+      "controls": [
+        "host-biometric-unlock",
+        "client-biometric-unlock"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-3",
+      "controls": [
+        "host-biometric-unlock",
+        "client-biometric-unlock"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-4",
+      "controls": [
+        "biometric-unlock-protocol",
+        "host-biometric-unlock"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-5",
+      "controls": [
+        "host-biometric-unlock",
+        "host-tests-no-system-keychain"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-6",
+      "controls": [
+        "biometric-unlock-protocol",
+        "client-biometric-unlock",
+        "client-localization-export",
+        "client-release-archive"
       ]
     }
   ],

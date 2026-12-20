@@ -3,19 +3,7 @@
     import Foundation
     import InputEngine
     import RateControl
-
-    struct ActivePipelineSetup {
-        let ownerID: UUID?
-        let streamID: UUID
-        let encoder: any VideoFrameEncoder
-        let controller: AdaptiveRateController
-        let codec: VideoCodec
-        let profile: TransportProfile
-        let surfaceRevision: UInt64
-        let display: DisplayDescriptor?
-        let windowIdentity: WindowIdentity?
-        let handler: CaptureSessionCoordinator.PacketHandler
-    }
+    import Synchronization
 
     public actor CaptureSessionCoordinator {
         public typealias EncoderFactory = @Sendable (VideoEncoderConfiguration) throws(CaptureError)
@@ -40,6 +28,7 @@
         var activeWindowIdentity: WindowIdentity?
         var lastWindowGeometry: CapturedWindowFrameGeometry?
         var isUpdatingWindowGeometry = false
+        var lastInactiveReason: InactiveStreamRecord?
 
         public internal(set) var activeDisplay: DisplayDescriptor?
         public internal(set) var isCapturing = false
@@ -75,20 +64,32 @@
             codec: VideoCodec = .hevc,
             profile: TransportProfile = .localNetwork,
             surfaceRevision: UInt64 = 1,
+            onInactive: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)? = nil,
             onEncodedPacket: @escaping PacketHandler
         ) async throws(CaptureError) -> DisplayDescriptor {
             captureEpoch &+= 1
             let startedEpoch = captureEpoch
+            lastInactiveReason = nil
             let previous = detachActiveResources()
             activeOwnerID = ownerID
             if let previousStreamID = previous.streamID {
                 await captureSource.stopCapture(streamID: previousStreamID)
             }
             await previous.encoder?.invalidate()
-            guard captureEpoch == startedEpoch else { throw .encoderInvalidated }
+            guard captureEpoch == startedEpoch else {
+                if isOwnerUserStopped(ownerID: ownerID) {
+                    throw .userStopped
+                }
+                throw .encoderInvalidated
+            }
 
             let displays = try await captureSource.listDisplays()
-            guard captureEpoch == startedEpoch else { throw .encoderInvalidated }
+            guard captureEpoch == startedEpoch else {
+                if isOwnerUserStopped(ownerID: ownerID) {
+                    throw .userStopped
+                }
+                throw .encoderInvalidated
+            }
             let selected = try Self.selectDisplay(displayID, from: displays)
             let controller = AdaptiveRateController(profile: profile)
             let config = try VideoEncoderConfiguration(
@@ -111,26 +112,16 @@
                 windowIdentity: nil,
                 handler: onEncodedPacket
             ))
-
-            do throws(CaptureError) {
-                try await captureSource.startCapture(
-                    streamID: streamID,
-                    displayID: selected.id,
-                    configuration: config,
-                    onFrame: { [weak self] buffer, timestampUs in
-                        Task { await self?.handleCapturedFrame(buffer, timestampUs: timestampUs, epoch: startedEpoch) }
-                    }
-                )
-            } catch {
-                await cleanupAfterStartFailure(epoch: startedEpoch, streamID: streamID, encoder: newEncoder)
-                throw error
-            }
-            guard captureEpoch == startedEpoch else {
-                await captureSource.stopCapture(streamID: streamID)
-                await newEncoder.invalidate()
-                throw .encoderInvalidated
-            }
             isCapturing = true
+            try await launchDisplayStream(DisplayStreamLaunch(
+                startedEpoch: startedEpoch,
+                ownerID: ownerID,
+                streamID: streamID,
+                displayID: selected.id,
+                config: config,
+                encoder: newEncoder,
+                onInactive: onInactive
+            ))
             return selected
         }
 
@@ -152,15 +143,24 @@
             )
         }
 
-        public func requestKeyframe(ownerID: UUID? = nil) async {
-            if let ownerID, activeOwnerID != ownerID {
-                return
+        @discardableResult
+        public func requestKeyframe(ownerID: UUID? = nil) async -> KeyframeRequestOutcome {
+            if isCapturing,
+               ownerID == nil || activeOwnerID == ownerID,
+               let activeEncoder = encoder {
+                let expectedEpoch = captureEpoch
+                pendingForceKeyframe = true
+                await activeEncoder.requestNextKeyframe()
+                if captureEpoch == expectedEpoch, isCapturing {
+                    return .requested
+                }
             }
-            let expectedEpoch = captureEpoch
-            guard let activeEncoder = encoder else { return }
-            pendingForceKeyframe = true
-            await activeEncoder.requestNextKeyframe()
-            guard captureEpoch == expectedEpoch else { return }
+            if let last = lastInactiveReason,
+               ownerID == nil || last.ownerID == ownerID,
+               last.reason == .userStopped {
+                return .inactiveUserStopped
+            }
+            return .inactiveSystem
         }
 
         @discardableResult
@@ -194,6 +194,7 @@
                 return
             }
             captureEpoch &+= 1
+            lastInactiveReason = nil
             let previous = detachActiveResources()
             if ownerID == nil {
                 await captureSource.stopCapture(streamID: nil)
@@ -267,6 +268,116 @@
     }
 
     extension CaptureSessionCoordinator {
+        func launchDisplayStream(_ launch: DisplayStreamLaunch) async throws(CaptureError) {
+            let reportedReason = Mutex<DisplayStreamInactiveReason?>(nil)
+            do throws(CaptureError) {
+                try await captureSource.startCapture(
+                    streamID: launch.streamID,
+                    displayID: launch.displayID,
+                    configuration: launch.config,
+                    onFrame: { [weak self] buffer, timestampUs in
+                        Task {
+                            await self?.handleCapturedFrame(
+                                buffer,
+                                timestampUs: timestampUs,
+                                epoch: launch.startedEpoch
+                            )
+                        }
+                    },
+                    onInactive: { [weak self] reason in
+                        reportedReason.withLock { $0 = reason }
+                        Task {
+                            await self?.handleDisplayInactive(
+                                epoch: launch.startedEpoch,
+                                ownerID: launch.ownerID,
+                                streamID: launch.streamID,
+                                reason: reason,
+                                onInactive: launch.onInactive
+                            )
+                        }
+                    }
+                )
+            } catch {
+                try await abortDisplayStart(launch, reportedReason: reportedReason.withLock { $0 }, fallback: error)
+            }
+            let reported = reportedReason.withLock { $0 }
+            let userStopped = reported == .userStopped
+                || isStreamUserStopped(ownerID: launch.ownerID, streamID: launch.streamID)
+            guard captureEpoch == launch.startedEpoch, !userStopped else {
+                try await abortDisplayStart(launch, reportedReason: reported, fallback: .encoderInvalidated)
+            }
+        }
+
+        private func abortDisplayStart(
+            _ launch: DisplayStreamLaunch,
+            reportedReason: DisplayStreamInactiveReason?,
+            fallback: CaptureError
+        ) async throws(CaptureError) -> Never {
+            let resolved = resolveStartFailureError(
+                epoch: launch.startedEpoch,
+                ownerID: launch.ownerID,
+                streamID: launch.streamID,
+                reportedReason: reportedReason,
+                fallbackError: fallback
+            )
+            await cleanupAfterStartFailure(
+                epoch: launch.startedEpoch,
+                streamID: launch.streamID,
+                encoder: launch.encoder
+            )
+            throw resolved
+        }
+
+        func isStreamUserStopped(ownerID: UUID?, streamID: UUID) -> Bool {
+            lastInactiveReason
+                .map { $0.ownerID == ownerID && $0.streamID == streamID && $0.reason == .userStopped } ?? false
+        }
+
+        func isOwnerUserStopped(ownerID: UUID?) -> Bool {
+            lastInactiveReason.map { $0.ownerID == ownerID && $0.reason == .userStopped } ?? false
+        }
+
+        func resolveStartFailureError(
+            epoch: UInt64,
+            ownerID: UUID?,
+            streamID: UUID,
+            reportedReason: DisplayStreamInactiveReason?,
+            fallbackError: CaptureError
+        ) -> CaptureError {
+            if fallbackError == .userStopped
+                || reportedReason == .userStopped
+                || isStreamUserStopped(ownerID: ownerID, streamID: streamID) {
+                if captureEpoch == epoch {
+                    lastInactiveReason = InactiveStreamRecord(
+                        ownerID: ownerID,
+                        streamID: streamID,
+                        reason: .userStopped
+                    )
+                }
+                return .userStopped
+            }
+            return fallbackError
+        }
+
+        private func handleDisplayInactive(
+            epoch: UInt64,
+            ownerID: UUID?,
+            streamID: UUID,
+            reason: DisplayStreamInactiveReason,
+            onInactive: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)?
+        ) async {
+            guard isCapturing, captureEpoch == epoch, activeOwnerID == ownerID,
+                  activeStreamID == streamID else { return }
+            captureEpoch &+= 1
+            let previous = detachActiveResources()
+            lastInactiveReason = InactiveStreamRecord(ownerID: ownerID, streamID: streamID, reason: reason)
+            await captureSource.stopCapture(streamID: streamID)
+            await previous.encoder?.invalidate()
+            if let ownerID, let onInactive {
+                await onInactive(ownerID, streamID, reason)
+            }
+        }
+
         func applyCongestionUpdate(
             _ snapshot: CongestionSnapshot,
             requiredOwnerID: UUID?

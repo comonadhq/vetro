@@ -228,6 +228,11 @@ struct HostDefaultsCleanupTests {
         #expect(throws: expectedError) {
             _ = try HostCloudflareConfigStore(backend: backend).loadConfig()
         }
+        #expect(throws: HostUnlockPasswordStoreError.keychainUnavailable(
+            "Unlock secret is unavailable in the Mac Keychain"
+        )) {
+            _ = try HostUnlockPasswordStore(backend: backend).loadPassword()
+        }
     }
 
     private func filesContaining(

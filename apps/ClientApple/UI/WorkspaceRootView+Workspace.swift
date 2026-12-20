@@ -316,26 +316,26 @@ struct WorkspaceStatusBannersOverlay: View {
                 FailoverStatusBannerView(store: store)
             }
         } else if let notice = store.displayFocusState.surfaceNoticeBanner,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
+                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot { surfaceNoticeBanner(notice) }
+        } else if case let .notice(unlockNotice, isFailure) = store.macUnlockBannerPresentation {
             bannerSlot {
-                surfaceNoticeBanner(notice)
+                dismissibleStatusBanner(
+                    unlockNotice,
+                    systemImage: isFailure ? "exclamationmark.triangle.fill" : "lock.open.fill",
+                    symbolColor: isFailure ? KitTint.orange.color : KitTint.blue.color
+                ) { store.dismissMacUnlockNotice() }
             }
+        } else if store.macUnlockBannerPresentation == .prompt {
+            bannerSlot { WorkspaceMacUnlockBannerView(store: store) }
         } else if let transferText = store.fileTransferProgress.summaryText,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot {
-                fileTransferBanner(transferText)
-            }
+                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot { fileTransferBanner(transferText) }
         } else if let dictationBanner = store.dictationState.banner,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot {
-                dictationBannerView(dictationBanner)
-            }
+                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot { dictationBannerView(dictationBanner) }
         } else if let clipText = store.clipboardPushStatus.noticeText,
-                  store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
+                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {
                 dismissibleStatusBanner(clipText, systemImage: "doc.on.clipboard") {
                     store.dismissClipboardPushStatus()
@@ -474,11 +474,12 @@ struct WorkspaceStatusBannersOverlay: View {
     private func dismissibleStatusBanner(
         _ message: LocalizedStringResource,
         systemImage: String,
+        symbolColor: Color = KitTint.blue.color,
         onDismiss: @escaping () -> Void
     ) -> some View {
         HStack(spacing: 10) {
             Image(systemName: systemImage)
-                .foregroundStyle(KitTint.blue.color)
+                .foregroundStyle(symbolColor)
                 .accessibilityHidden(true)
             Text(message)
                 .font(.footnote.weight(.medium))

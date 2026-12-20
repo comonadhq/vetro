@@ -101,28 +101,10 @@ struct VetroFuzzCLI {
 
     private static func runFuzzLoop(config: FuzzConfig) throws -> String {
         var rng = SplitMix64(seed: config.seed)
-        var pairingRNG = SplitMix64(seed: config.seed ^ PairingFuzz.streamSalt)
-        var signInRNG = SplitMix64(seed: config.seed ^ SignInRequestFuzz.streamSalt)
-        var productivityRNG = SplitMix64(seed: config.seed ^ MediaProductivityFuzz.streamSalt)
-        var powerResourcesRNG = SplitMix64(seed: config.seed ^ PowerResourcesFuzz.streamSalt)
-        var careControlRNG = SplitMix64(seed: config.seed ^ CareControlFuzz.streamSalt)
-        var featureNegotiationRNG = SplitMix64(seed: config.seed ^ FeatureNegotiationFuzz.streamSalt)
-        var hostRemoteUpdateRNG = SplitMix64(seed: config.seed ^ HostRemoteUpdateFuzz.streamSalt)
-        var wakeOnLANRNG = SplitMix64(seed: config.seed ^ WakeOnLANFuzz.streamSalt)
-        var cloudflareSignInRNG = SplitMix64(seed: config.seed ^ CloudflareSignInFuzz.streamSalt)
-
         let hostStatic = NoisePrivateKey()
         let psk = NoisePreSharedKey.generate()
         var session = try makeSession(hostStatic: hostStatic, psk: psk)
-        let pairingFuzz = try PairingFuzz(rng: &pairingRNG)
-        let signInFuzz = try SignInRequestFuzz()
-        let productivityFuzz = try MediaProductivityFuzz()
-        let powerResourcesFuzz = try PowerResourcesFuzz()
-        let careControlFuzz = try CareControlFuzz()
-        let featureNegotiationFuzz = try FeatureNegotiationFuzz()
-        let hostRemoteUpdateFuzz = try HostRemoteUpdateFuzz()
-        let wakeOnLANFuzz = try WakeOnLANFuzz()
-        let cloudflareSignInFuzz = CloudflareSignInFuzz()
+        var suite = try SeededFeatureFuzzSuite(seed: config.seed)
         var counts = FuzzSummaryCounts()
 
         for iteration in 0 ..< config.iterations {
@@ -131,35 +113,85 @@ struct VetroFuzzCLI {
             fuzzNoise(randomData, hostStatic: hostStatic, psk: psk, session: &session, iteration: iteration)
             fuzzRateControl(rng: &rng)
             fuzzFailoverPlanner(rng: &rng)
-            pairingFuzz.roundTripGeneratedPayload(rng: &pairingRNG)
-            counts.seededPairingDecodes += pairingFuzz.decodeMutatedSeed(rng: &pairingRNG)
-            signInFuzz.roundTripGeneratedRequest(rng: &signInRNG)
-            counts.seededSignInDecodes += signInFuzz.decodeMutatedSeed(rng: &signInRNG)
-            counts.approvalURLPasses += signInFuzz.checkMutatedApprovalURL(rng: &signInRNG)
-            productivityFuzz.roundTripGenerated(rng: &productivityRNG)
-            counts.seededProductivityDecodes += productivityFuzz.decodeMutatedSeeds(rng: &productivityRNG)
-            powerResourcesFuzz.roundTripGenerated(rng: &powerResourcesRNG)
-            counts.seededPowerResourcesDecodes += powerResourcesFuzz.decodeMutatedSeeds(rng: &powerResourcesRNG)
-            careControlFuzz.roundTripGeneratedPreview(rng: &careControlRNG)
-            careControlFuzz.roundTripGeneratedAppList(rng: &careControlRNG)
-            counts.seededCarePreviewDecodes += careControlFuzz.decodeMutatedPreview(rng: &careControlRNG)
-            counts.seededCareAppListDecodes += careControlFuzz.decodeMutatedAppList(rng: &careControlRNG)
-            counts.seededCareControlDecodes += careControlFuzz.decodeMutatedControl(rng: &careControlRNG)
-            featureNegotiationFuzz.roundTripGenerated(rng: &featureNegotiationRNG)
-            counts.seededFeatureNegotiationDecodes += featureNegotiationFuzz.decodeMutatedSeeds(
-                rng: &featureNegotiationRNG
-            )
-            hostRemoteUpdateFuzz.roundTripGenerated(rng: &hostRemoteUpdateRNG)
-            counts.seededHostRemoteUpdateDecodes += hostRemoteUpdateFuzz.decodeMutatedSeeds(
-                rng: &hostRemoteUpdateRNG
-            )
-            wakeOnLANFuzz.roundTripGenerated(rng: &wakeOnLANRNG)
-            counts.seededWakeOnLANDecodes += wakeOnLANFuzz.decodeMutatedSeeds(rng: &wakeOnLANRNG)
-            counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedSignInURL(rng: &cloudflareSignInRNG)
-            counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedOriginCert(rng: &cloudflareSignInRNG)
-            counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedCredentials(rng: &cloudflareSignInRNG)
+            suite.step(counts: &counts)
         }
         return counts.formatLine(config: config, nonceStable: session.receiveNonce == 0)
+    }
+}
+
+private struct SeededFeatureFuzzSuite {
+    var pairingRNG: SplitMix64
+    var signInRNG: SplitMix64
+    var productivityRNG: SplitMix64
+    var powerResourcesRNG: SplitMix64
+    var careControlRNG: SplitMix64
+    var featureNegotiationRNG: SplitMix64
+    var hostRemoteUpdateRNG: SplitMix64
+    var wakeOnLANRNG: SplitMix64
+    var biometricUnlockRNG: SplitMix64
+    var cloudflareSignInRNG: SplitMix64
+
+    let pairingFuzz: PairingFuzz
+    let signInFuzz: SignInRequestFuzz
+    let productivityFuzz: MediaProductivityFuzz
+    let powerResourcesFuzz: PowerResourcesFuzz
+    let careControlFuzz: CareControlFuzz
+    let featureNegotiationFuzz: FeatureNegotiationFuzz
+    let hostRemoteUpdateFuzz: HostRemoteUpdateFuzz
+    let wakeOnLANFuzz: WakeOnLANFuzz
+    let biometricUnlockFuzz: BiometricUnlockFuzz
+    let cloudflareSignInFuzz = CloudflareSignInFuzz()
+
+    init(seed: UInt64) throws {
+        pairingRNG = SplitMix64(seed: seed ^ PairingFuzz.streamSalt)
+        signInRNG = SplitMix64(seed: seed ^ SignInRequestFuzz.streamSalt)
+        productivityRNG = SplitMix64(seed: seed ^ MediaProductivityFuzz.streamSalt)
+        powerResourcesRNG = SplitMix64(seed: seed ^ PowerResourcesFuzz.streamSalt)
+        careControlRNG = SplitMix64(seed: seed ^ CareControlFuzz.streamSalt)
+        featureNegotiationRNG = SplitMix64(seed: seed ^ FeatureNegotiationFuzz.streamSalt)
+        hostRemoteUpdateRNG = SplitMix64(seed: seed ^ HostRemoteUpdateFuzz.streamSalt)
+        wakeOnLANRNG = SplitMix64(seed: seed ^ WakeOnLANFuzz.streamSalt)
+        biometricUnlockRNG = SplitMix64(seed: seed ^ BiometricUnlockFuzz.streamSalt)
+        cloudflareSignInRNG = SplitMix64(seed: seed ^ CloudflareSignInFuzz.streamSalt)
+        pairingFuzz = try PairingFuzz(rng: &pairingRNG)
+        signInFuzz = try SignInRequestFuzz()
+        productivityFuzz = try MediaProductivityFuzz()
+        powerResourcesFuzz = try PowerResourcesFuzz()
+        careControlFuzz = try CareControlFuzz()
+        featureNegotiationFuzz = try FeatureNegotiationFuzz()
+        hostRemoteUpdateFuzz = try HostRemoteUpdateFuzz()
+        wakeOnLANFuzz = try WakeOnLANFuzz()
+        biometricUnlockFuzz = try BiometricUnlockFuzz()
+    }
+
+    mutating func step(counts: inout FuzzSummaryCounts) {
+        pairingFuzz.roundTripGeneratedPayload(rng: &pairingRNG)
+        counts.seededPairingDecodes += pairingFuzz.decodeMutatedSeed(rng: &pairingRNG)
+        signInFuzz.roundTripGeneratedRequest(rng: &signInRNG)
+        counts.seededSignInDecodes += signInFuzz.decodeMutatedSeed(rng: &signInRNG)
+        counts.approvalURLPasses += signInFuzz.checkMutatedApprovalURL(rng: &signInRNG)
+        productivityFuzz.roundTripGenerated(rng: &productivityRNG)
+        counts.seededProductivityDecodes += productivityFuzz.decodeMutatedSeeds(rng: &productivityRNG)
+        powerResourcesFuzz.roundTripGenerated(rng: &powerResourcesRNG)
+        counts.seededPowerResourcesDecodes += powerResourcesFuzz.decodeMutatedSeeds(rng: &powerResourcesRNG)
+        careControlFuzz.roundTripGeneratedPreview(rng: &careControlRNG)
+        careControlFuzz.roundTripGeneratedAppList(rng: &careControlRNG)
+        counts.seededCarePreviewDecodes += careControlFuzz.decodeMutatedPreview(rng: &careControlRNG)
+        counts.seededCareAppListDecodes += careControlFuzz.decodeMutatedAppList(rng: &careControlRNG)
+        counts.seededCareControlDecodes += careControlFuzz.decodeMutatedControl(rng: &careControlRNG)
+        featureNegotiationFuzz.roundTripGenerated(rng: &featureNegotiationRNG)
+        counts.seededFeatureNegotiationDecodes += featureNegotiationFuzz.decodeMutatedSeeds(
+            rng: &featureNegotiationRNG
+        )
+        hostRemoteUpdateFuzz.roundTripGenerated(rng: &hostRemoteUpdateRNG)
+        counts.seededHostRemoteUpdateDecodes += hostRemoteUpdateFuzz.decodeMutatedSeeds(rng: &hostRemoteUpdateRNG)
+        wakeOnLANFuzz.roundTripGenerated(rng: &wakeOnLANRNG)
+        counts.seededWakeOnLANDecodes += wakeOnLANFuzz.decodeMutatedSeeds(rng: &wakeOnLANRNG)
+        biometricUnlockFuzz.roundTripGenerated(rng: &biometricUnlockRNG)
+        counts.seededBiometricUnlockDecodes += biometricUnlockFuzz.decodeMutatedSeeds(rng: &biometricUnlockRNG)
+        counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedSignInURL(rng: &cloudflareSignInRNG)
+        counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedOriginCert(rng: &cloudflareSignInRNG)
+        counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedCredentials(rng: &cloudflareSignInRNG)
     }
 }
 
@@ -175,6 +207,7 @@ private struct FuzzSummaryCounts {
     var seededFeatureNegotiationDecodes = 0
     var seededHostRemoteUpdateDecodes = 0
     var seededWakeOnLANDecodes = 0
+    var seededBiometricUnlockDecodes = 0
     var approvalURLPasses = 0
     var cloudflareSignInPasses = 0
 
@@ -190,6 +223,7 @@ private struct FuzzSummaryCounts {
             + "seededFeatureNegotiationDecodes=\(seededFeatureNegotiationDecodes), "
             + "seededHostRemoteUpdateDecodes=\(seededHostRemoteUpdateDecodes), "
             + "seededWakeOnLANDecodes=\(seededWakeOnLANDecodes), "
+            + "seededBiometricUnlockDecodes=\(seededBiometricUnlockDecodes), "
             + "approvalURLPasses=\(approvalURLPasses), cloudflareSignInPasses=\(cloudflareSignInPasses)"
     }
 }

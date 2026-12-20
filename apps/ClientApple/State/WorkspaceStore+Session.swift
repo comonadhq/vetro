@@ -286,6 +286,7 @@ extension WorkspaceStore {
         let closedHostKey = activeConnectedHostPublicKeyHex
         activeTransport = nil
         sessionStateMachine.close(reason: reason)
+        resetMacUnlockStateForSessionEnd()
         resetClientProductivitySynchronouslyForSessionEnd()
         resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
         videoRenderer.resetForNewSession()
@@ -427,6 +428,7 @@ extension WorkspaceStore {
         resetDispatchedInputTracking()
         receiveLoopTask = nil
         sessionStateMachine.close(reason: String(localized: reason))
+        resetMacUnlockStateForSessionEnd()
         resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: preserveVirtualDisplay)
         videoRenderer.resetForNewSession()
         connectionState = .disconnected

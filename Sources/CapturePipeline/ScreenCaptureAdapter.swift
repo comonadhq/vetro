@@ -4,7 +4,58 @@
     import CoreProtocol
     import CoreVideo
     import Foundation
+    import RateControl
     import ScreenCaptureKit
+
+    public enum DisplayStreamInactiveReason: Equatable, Sendable {
+        case systemInactive
+        case userStopped
+
+        public static func from(streamError error: any Error) -> DisplayStreamInactiveReason {
+            let nsError = error as NSError
+            if nsError.domain == SCStreamErrorDomain,
+               nsError.code == SCStreamError.userStopped.rawValue
+               || nsError.code == SCStreamError.userDeclined.rawValue {
+                return .userStopped
+            }
+            return .systemInactive
+        }
+    }
+
+    public enum KeyframeRequestOutcome: Equatable, Sendable {
+        case requested
+        case inactiveSystem
+        case inactiveUserStopped
+    }
+
+    struct ActivePipelineSetup {
+        let ownerID: UUID?
+        let streamID: UUID
+        let encoder: any VideoFrameEncoder
+        let controller: AdaptiveRateController
+        let codec: VideoCodec
+        let profile: TransportProfile
+        let surfaceRevision: UInt64
+        let display: DisplayDescriptor?
+        let windowIdentity: WindowIdentity?
+        let handler: CaptureSessionCoordinator.PacketHandler
+    }
+
+    struct InactiveStreamRecord {
+        let ownerID: UUID?
+        let streamID: UUID
+        let reason: DisplayStreamInactiveReason
+    }
+
+    struct DisplayStreamLaunch {
+        let startedEpoch: UInt64
+        let ownerID: UUID?
+        let streamID: UUID
+        let displayID: UInt32
+        let config: VideoEncoderConfiguration
+        let encoder: any VideoFrameEncoder
+        let onInactive: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)?
+    }
 
     public protocol DisplayCaptureSource: Sendable {
         func listDisplays() async throws(CaptureError) -> [DisplayDescriptor]
@@ -14,17 +65,41 @@
             configuration: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
         ) async throws(CaptureError)
+        func startCapture(
+            streamID: UUID,
+            displayID: UInt32,
+            configuration: VideoEncoderConfiguration,
+            onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
+            onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
+        ) async throws(CaptureError)
         func stopCapture(streamID: UUID?) async
+    }
+
+    public extension DisplayCaptureSource {
+        func startCapture(
+            streamID: UUID,
+            displayID: UInt32,
+            configuration: VideoEncoderConfiguration,
+            onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
+            onInactive _: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
+        ) async throws(CaptureError) {
+            try await startCapture(
+                streamID: streamID,
+                displayID: displayID,
+                configuration: configuration,
+                onFrame: onFrame
+            )
+        }
     }
 
     final class ScreenStreamDelegate: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
         private let onFrame: @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void
-        private let onInactive: (@Sendable () -> Void)?
+        private let onInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
         private let extractGeometry: (@Sendable (CMSampleBuffer, CVPixelBuffer) -> CapturedWindowFrameGeometry?)?
 
         init(
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
-            onInactive: (@Sendable () -> Void)? = nil,
+            onInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)? = nil,
             extractGeometry: (@Sendable (CMSampleBuffer, CVPixelBuffer) -> CapturedWindowFrameGeometry?)? = nil
         ) {
             self.onFrame = onFrame
@@ -54,12 +129,12 @@
             onFrame(CapturedPixelBuffer(imageBuffer), timestampUs, geometry)
         }
 
-        func stream(_: SCStream, didStopWithError _: any Error) {
-            onInactive?()
+        func stream(_: SCStream, didStopWithError error: any Error) {
+            onInactive?(.from(streamError: error))
         }
 
         func streamDidBecomeInactive(_: SCStream) {
-            onInactive?()
+            onInactive?(.systemInactive)
         }
     }
 
@@ -92,6 +167,22 @@
             configuration: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
         ) async throws(CaptureError) {
+            try await startCapture(
+                streamID: streamID,
+                displayID: displayID,
+                configuration: configuration,
+                onFrame: onFrame,
+                onInactive: { _ in }
+            )
+        }
+
+        public func startCapture(
+            streamID: UUID,
+            displayID: UInt32,
+            configuration: VideoEncoderConfiguration,
+            onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
+            onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
+        ) async throws(CaptureError) {
             try await detachPreviousStream(for: streamID)
             let content = try await loadShareableContent(excludingDesktopWindows: false)
             guard latestStreamID == streamID else {
@@ -102,7 +193,10 @@
             }
             let filter = SCContentFilter(display: display, excludingWindows: [])
             let streamConfig = Self.makeStreamConfiguration(configuration)
-            let delegate = ScreenStreamDelegate(onFrame: { buffer, ts, _ in onFrame(buffer, ts) })
+            let delegate = ScreenStreamDelegate(
+                onFrame: { buffer, ts, _ in onFrame(buffer, ts) },
+                onInactive: onInactive
+            )
             try await installStream(
                 streamID: streamID,
                 filter: filter,
@@ -199,9 +293,13 @@
 
         static func mapError(_ error: any Error) -> CaptureError {
             let nsError = error as NSError
-            if nsError.domain == SCStreamErrorDomain,
-               nsError.code == SCStreamError.userDeclined.rawValue {
-                return .screenRecordingPermissionDenied
+            if nsError.domain == SCStreamErrorDomain {
+                if nsError.code == SCStreamError.userDeclined.rawValue {
+                    return .screenRecordingPermissionDenied
+                }
+                if nsError.code == SCStreamError.userStopped.rawValue {
+                    return .userStopped
+                }
             }
             return .streamFailed(error.localizedDescription)
         }

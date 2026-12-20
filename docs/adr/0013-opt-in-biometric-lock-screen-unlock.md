@@ -1,0 +1,110 @@
+# 0013. Opt-in iPhone biometric approval unlocks a locked Mac login window
+
+Status: Accepted
+Date: 2026-12-20
+Ticket: #63
+Supersedes: none
+Amends: 0011
+
+## Context
+
+A Mac owner who locks a paired Mac from an iPhone cannot unlock it remotely without physical keyboard access (`#63`).
+In `B18/S2`, physical macOS 27.2.1 testing confirmed three facts in `docs/reference/b18-s2-lock-screen-probe.md`:
+
+- User-space `CGEventPost` to `.cghidEventTap` delivers keystrokes into `loginwindow` with Accessibility TCC and 0 root helpers.
+- Turning the display off while locked stops `ScreenCaptureKit` with `-3815` (`SCStreamErrorNoCaptureSource`) until capture restarts.
+- Under macOS Data Protection Keychain, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` fails with `errSecInteractionNotAllowed` (`-25308`) while the screen is locked. Unprofiled Developer-ID `VetroHost` builds use `login.keychain-db`, and future profiled builds (`#106`) must use `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`.
+
+## Decisions
+
+### D1. Keep protocol version 11 and allocate feature bit 12 and ControlMessage tags 46 to 50
+
+`ControlMessage.currentProtocolVersion` stays at 11 (`index D33`).
+`ProtocolFeatureSet` allocates bit 12 (`biometricLockScreenUnlock = 1 << 12`) inside `v1Baseline`.
+Older protocol 11 peers stay interoperable without bit 12 and reject tags 46 to 50 cleanly.
+
+`ControlMessage` adds five typed messages with 0 password bytes and 0 free-text fields:
+
+- Tag `46` (`hostLockState`, Host to Client): `isScreenLocked`, `isRemoteUnlockEnabled`, and `isRemoteUnlockConfigured`.
+- Tag `47` (`requestUnlockChallenge`, Client to Host): `requestID`.
+- Tag `48` (`unlockChallenge`, Host to Client): `requestID`, `challengeID`, 32-byte CSPRNG `nonce`, and `expiresAtUnixSeconds` (30-second TTL).
+- Tag `49` (`submitUnlockApproval`, Client to Host): `requestID`, `challengeID`, 32-byte `nonce`, and typed `BiometricUnlockClientOutcome` (`authenticated`, `cancelled`, `failed`, `unavailable`).
+- Tag `50` (`unlockResult`, Host to Client): `requestID` and typed `UnlockActionStatus`.
+
+`SessionStateMachine` rejects tags 46 to 50 before the Noise handshake and `hello` or `welcome` negotiation, on wrong peer direction, or when `.biometricLockScreenUnlock` is not negotiated.
+
+### D2. Store the Mac password only on the Mac Keychain and erase it on disable or any peer revocation
+
+Remote unlock starts disabled (`false`).
+The Host stores the Mac login password only in the local Mac Keychain through `HostUnlockPasswordStore` (`apps/HostMac/Security/HostUnlockPasswordStore.swift`).
+The Client never receives, stores, transmits, or displays password bytes.
+
+Unprofiled `VetroHost` builds store the secret in `login.keychain-db` and return `failedKeychainUnavailable` if `login.keychain-db` locks under MDM or sleep hardening.
+When `B18/S3` (`#106`) adds a Developer ID provisioning profile, `HostUnlockPasswordStore` uses Data Protection Keychain with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`.
+
+Turning off remote unlock or revoking any paired iPhone (`B18 D12`) immediately deletes the Keychain item and sets opt-in to `false`.
+The Host also clears any active challenge and writes an audit entry.
+
+### D3. Enforce single-use Session challenges, rate limits, fresh iPhone biometrics, display wake, and capture restart
+
+On the Client, `MacUnlockBiometricAuthenticator` stays completely separate from `FaceIDLockController` (the Client privacy screen lock).
+Unlock works on iPhone only (`UIDevice.current.userInterfaceIdiom == .phone`), never on iPad or a browser Client.
+Each unlock evaluates a fresh `LAContext` with `.deviceOwnerAuthenticationWithBiometrics` and `touchIDAuthenticationAllowableReuseDuration = 0`, with 0 passcode fallback.
+
+On the Host, each challenge binds `(sessionID, peerPublicKey, challengeID, nonce)` for at most 30 seconds and is consumed before typing.
+A second submission of a challenge fails with `refusedExpiredOrReplay` and types 0 keys.
+A 60-second sliding window caps unlock attempts at 3 and returns `refusedRateLimited` above that limit.
+
+Before typing, the Host verifies opt-in, a stored password, active control, Accessibility trust, and peer pairing.
+It also requires `CGSSessionScreenIsLocked == true`, a valid single-use challenge, and `biometricOutcome == .authenticated`.
+The Host wakes the display (`IOPMAssertionDeclareUserActivity`), releases held inputs, types the password plus Return locally, and releases all held inputs.
+It then restarts `SCStream` capture to recover from `-3815` and broadcasts updated `hostLockState`.
+
+Every unlock attempt, opt-in change, and revocation erasure writes a typed record to `HostAuditLog` with 0 password bytes.
+Each record includes device name, SHA-256 peer fingerprint, timestamp, session ID, request ID, and typed result.
+
+### D4. Threat model and forbidden boundaries
+
+`SECURITY.md` and `AGENTS.md` allow this single opt-in Lock Screen unlock path and keep all other bypasses forbidden.
+
+1. **Stolen phone, locked.** Fresh iPhone biometrics with no passcode fallback prevent an unlock approval, so the Host types 0 keys.
+2. **Stolen phone, already unlocked at theft.** Unlock requires a fresh Face ID or Touch ID prompt separate from `FaceIDLockController`. If a thief passes biometrics, risk lasts until the owner disables unlock or revokes any paired iPhone. That action erases the Host Keychain password immediately and logs to `HostAuditLog`.
+3. **Compromised pairing (copied Client static X25519 key).** Local iPhone biometric evaluation cannot be cryptographically proven to the Host. A holder of a copied Client static key can forge `biometricOutcome == .authenticated`. Mitigations are explicit Host opt-in, instant disable and revocation erasure, view-only refusal, rate limiting, `CGSSessionScreenIsLocked == true` gating, and `HostAuditLog`.
+4. **Replay.** `Noise_IKpsk2` counters block transport replay, and single-use Session-bound 32-byte nonces with 30-second TTL block application replay across retries or reconnects.
+5. **Keychain readability while locked.** `login.keychain-db` (today) and `AfterFirstUnlockThisDeviceOnly` (in `B18/S3`) stay readable across screen lock after first login, trading rest-while-locked isolation for unattended unlock capability.
+6. **Non-Lock-Screen Secure Input.** Gating strictly on `CGSSessionScreenIsLocked == true` prevents typing into unlocked apps, password managers, `sudo`, or `SecurityAgent` prompts.
+7. **Cold-boot FileVault and logged-out LoginWindow.** Both remain strictly out of scope and unsupported because `VetroHost` runs inside an unlocked user `Aqua` session only.
+8. **Audit log hygiene.** Every attempt and erasure writes typed labels to fsync-backed `HostAuditLog` with 0 password bytes.
+
+## Domain and effects
+
+Terms. Host, Client, Pairing, Session
+
+```domain
+context Protocol
+agg  MacUnlockPolicy @ apps/HostMac/Security/HostBiometricUnlockCoordinator.swift: HostBiometricUnlockCoordinator
+inv  UL1 MacUnlockPolicy: blocked gates, replays, or rate limits type 0 keys and disable or peer revocation erases Keychain immediately
+inv  UL2 MacUnlockPolicy: 0 password bytes appear on the wire or in HostAuditLog
+cap  UnlockKeychain [fs-read, fs-write] @ apps/HostMac/Security/HostUnlockPasswordStore.swift: loadPassword(read), erasePassword(write)
+cap  UnlockAudit [fs-write] @ apps/HostMac/Care/HostAuditLog.swift: record(write)
+step issueChallenge : UUID -> Eff<UnlockAudit.record, UnlockError, UnlockChallengePayload>
+step submitApproval : UnlockApprovalPayload -> Eff<UnlockKeychain.loadPassword, UnlockError, UnlockResultPayload>
+law  L1 UL1 blocked states and replays type 0 keys and record an audit entry  check: tla BiometricUnlockSafety.UnlockSafety
+law  L2 UnlockKeychain disable and peer revocation erase stored password immediately  check: prop host-biometric-unlock
+law  L3 UnlockAudit every unlock attempt and erasure logs 0 password bytes  check: prop host-biometric-unlock
+law  L4 UL2 protocol tags 46 to 50 carry 0 password bytes and enforce direction plus bit 12  check: prop biometric-unlock-protocol
+rung R4
+```
+
+## Consequences
+
+- Opted-in Mac owners unlock a locked Mac from a paired iPhone over any encrypted transport route with fresh biometrics.
+- Turning off the switch or revoking any paired iPhone erases the stored Mac password immediately.
+- `SCStream` recovers automatically after `-3815` when the Mac display was turned off while locked.
+- FileVault at cold boot, iPad or browser unlock, non-Lock-Screen Secure Input, and un-opted-in Lock Screen bypasses remain strictly forbidden.
+
+## Alternatives considered
+
+- **Send the password from the iPhone.** Rejected because `#63` forbids storing or transmitting the Mac password on the Client or in iCloud Keychain.
+- **Reuse `FaceIDLockController`.** Rejected because `FaceIDLockController` is the Client privacy screen blanker and must stay independent from Mac unlock approval.
+- **Wait for `SMAppService.daemon` or `AuthorizationPlugin`.** Rejected because `B18/S2` proved user-space `CGEventPost` works with 0 root code, and `B18/S3` adds optional virtual HID once Apple grants `#106`.

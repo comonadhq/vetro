@@ -144,8 +144,8 @@ struct ProtocolFeatureNegotiationTests {
 
     @Test("SessionStateMachine negotiates features once per Session and clears them on close or revocation")
     func sessionStateMachineNegotiatesOnceAndClearsOnClose() throws {
-        let futureHostBit = ProtocolFeatureSet(rawValue: UInt64(1) << 12)
-        let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 13)
+        let futureHostBit = ProtocolFeatureSet(rawValue: UInt64(1) << 13)
+        let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 14)
         let hostFeatures = ProtocolFeatureSet.v1Baseline.union(futureHostBit).union(sharedFutureBit)
         let clientFeatures = ProtocolFeatureSet.v1Baseline.union(sharedFutureBit)
         let expected = ProtocolFeatureSet.v1Baseline.union(sharedFutureBit)

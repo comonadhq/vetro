@@ -66,6 +66,11 @@ public enum ControlMessage: Equatable, Sendable {
     case installHostUpdate(expectedVersion: String, expectedBuild: String)
     case cancelHostUpdate
     case hostWakeInfo(HostWakeInfo)
+    case hostLockState(HostLockStatePayload)
+    case requestUnlockChallenge(requestID: UUID)
+    case unlockChallenge(UnlockChallengePayload)
+    case submitUnlockApproval(UnlockApprovalPayload)
+    case unlockResult(UnlockResultPayload)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -110,6 +115,11 @@ public enum ControlMessage: Equatable, Sendable {
         case installHostUpdate = 43
         case cancelHostUpdate = 44
         case hostWakeInfo = 45
+        case hostLockState = 46
+        case requestUnlockChallenge = 47
+        case unlockChallenge = 48
+        case submitUnlockApproval = 49
+        case unlockResult = 50
     }
 
     public func encode() throws(ProtocolError) -> Data {

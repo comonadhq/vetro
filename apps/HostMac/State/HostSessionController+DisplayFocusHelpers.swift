@@ -9,7 +9,7 @@ import VirtualDisplayRuntime
 
 struct WindowSurfaceActivation {
     let entry: AdvertisedWindowEntry
-    let requestID: UUID
+    let requestID: UUID?
     let opEpoch: UInt64
     let sessionID: UUID
     var rejection: SurfaceRejectionReason?
@@ -36,7 +36,18 @@ extension HostSessionController {
 
     func applyLocalSurfaceOutcome(_ outcome: SurfaceOutcome) {
         surfaceState.activeOutcome = outcome
-        isCaptureActive = outcome.surfaceRevision > 0
+        let hasLiveStream = switch outcome.surface {
+        case .display:
+            surfaceState.activeDisplayStreamID != nil
+        case .window:
+            surfaceState.activeWindowStreamID != nil
+        case .unavailable:
+            false
+        }
+        isCaptureActive = outcome.surfaceRevision > 0 && hasLiveStream
+        if outcome.requestID != nil, outcome.surfaceRevision > 0, hasLiveStream {
+            surfaceState.isCaptureSuppressedByUserStop = false
+        }
         switch outcome.surface {
         case let .display(info):
             surfaceState.activeWindowEntry = nil
@@ -62,57 +73,44 @@ extension HostSessionController {
         let entry = activation.entry
         let sessionID = activation.sessionID
         let streamID = UUID()
+        surfaceState.activeDisplayStreamID = nil
         surfaceState.activeWindowStreamID = streamID
         let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
-        let callbacks = WindowSurfaceCallbacks(
-            onWindowInactive: { [weak self] ownerID, callbackStreamID in
-                await self?.handleWindowInactiveEvent(ownerID: ownerID, streamID: callbackStreamID, on: host)
-            },
-            onWindowGeometryChanged: { [weak self] ownerID, callbackStreamID, geometry in
-                await self?.handleWindowGeometryEvent(
-                    ownerID: ownerID,
-                    streamID: callbackStreamID,
-                    geometry: geometry,
-                    entry: entry,
-                    on: host
-                )
+        let request = makeWindowSurfaceStartRequest(entry: entry, sessionID: sessionID, streamID: streamID, on: host)
+        await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
+            do throws(CaptureError) {
+                let receipt = try await captureCoordinator.startWindowSurface(
+                    request,
+                    inputEngine: inputEngine
+                ) { packet in
+                    guard gate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
+                          let encoded = try? packet.encode(),
+                          let frame = try? WireFrame(channel: .video, payload: encoded)
+                    else { return }
+                    try? await arbiter.sendFrame(frame, forSession: sessionID)
+                }
+                guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: sessionID),
+                      surfaceState.activeWindowStreamID == receipt.streamID
+                else {
+                    await cleanupSupersededSurface(
+                        sessionID: sessionID,
+                        streamID: receipt.streamID,
+                        token: receipt.token
+                    )
+                    return
+                }
+                surfaceState.activeWindowEntry = entry
+                if let outcome = try? SurfaceOutcome(
+                    requestID: activation.requestID,
+                    surfaceRevision: receipt.token.revision,
+                    surface: receipt.surface,
+                    rejection: activation.rejection
+                ) {
+                    await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
+                }
+            } catch {
+                await handleWindowSurfaceStartFailure(error, activation: activation, streamID: streamID, on: host)
             }
-        )
-        let request = WindowSurfaceStartRequest(
-            ownerID: sessionID,
-            streamID: streamID,
-            entry: entry,
-            codec: surfaceState.activeCodec,
-            profile: activeCaptureProfile,
-            callbacks: callbacks
-        )
-        do {
-            let receipt = try await captureCoordinator.startWindowSurface(request, inputEngine: inputEngine) { packet in
-                guard gate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
-                      let encoded = try? packet.encode(),
-                      let frame = try? WireFrame(channel: .video, payload: encoded)
-                else { return }
-                try? await arbiter.sendFrame(frame, forSession: sessionID)
-            }
-            guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: sessionID) else {
-                await cleanupSupersededSurface(
-                    sessionID: sessionID,
-                    streamID: receipt.streamID,
-                    token: receipt.token
-                )
-                return
-            }
-            surfaceState.activeWindowEntry = entry
-            if let outcome = try? SurfaceOutcome(
-                requestID: activation.requestID,
-                surfaceRevision: receipt.token.revision,
-                surface: receipt.surface,
-                rejection: activation.rejection
-            ) {
-                await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
-            }
-        } catch {
-            await handleWindowSurfaceStartFailure(error, activation: activation, streamID: streamID, on: host)
         }
     }
 
@@ -122,16 +120,36 @@ extension HostSessionController {
         streamID: UUID,
         on host: HostSessionArbiter
     ) async {
+        let streamAlreadyCleared = surfaceState.activeWindowStreamID != streamID
         if surfaceState.activeWindowStreamID == streamID {
             surfaceState.activeWindowStreamID = nil
         }
         guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: activation.sessionID) else { return }
-        if activation.rejection == .viewOnlyBlocked {
+        if error == .userStopped || surfaceState.isCaptureSuppressedByUserStop {
+            isCaptureActive = false
+            surfaceState.isCaptureSuppressedByUserStop = true
+            if let requestID = activation.requestID {
+                let unavailable = unavailableOutcome(
+                    for: error,
+                    requestID: requestID,
+                    rejection: activation.rejection ?? .captureFailed
+                )
+                await publishSurfaceOutcome(unavailable, sessionID: activation.sessionID, on: host)
+            }
+            return
+        }
+        if activation.requestID == nil,
+           error != .screenRecordingPermissionDenied,
+           streamAlreadyCleared || power.powerControlPort.isScreenLocked() || surfaceState.hasDeferredUnlockRecovery {
+            isCaptureActive = false
+            return
+        }
+        if activation.rejection == .viewOnlyBlocked || activation.requestID == nil {
             let fallback = DisplayFallbackRequest(
                 requestID: activation.requestID,
                 opEpoch: activation.opEpoch,
                 reason: .windowClosed,
-                rejection: .viewOnlyBlocked,
+                rejection: activation.rejection,
                 sessionID: activation.sessionID
             )
             await fallbackToAvailableDisplay(fallback, on: host)
@@ -143,19 +161,6 @@ extension HostSessionController {
             rejection: activation.rejection ?? .windowUnavailable
         )
         await publishSurfaceOutcome(unavailable, sessionID: activation.sessionID, on: host)
-    }
-
-    func handleWindowInactiveEvent(ownerID: UUID, streamID: UUID, on host: HostSessionArbiter) async {
-        guard isHosting, activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
-        let opEpoch = beginSurfaceOperation()
-        let fallback = DisplayFallbackRequest(
-            requestID: nil,
-            opEpoch: opEpoch,
-            reason: .windowClosed,
-            rejection: nil,
-            sessionID: ownerID
-        )
-        await fallbackToAvailableDisplay(fallback, on: host)
     }
 
     func handleWindowGeometryEvent(
@@ -219,46 +224,48 @@ extension HostSessionController {
     }
 
     func fallbackToAvailableDisplay(_ request: DisplayFallbackRequest, on host: HostSessionArbiter) async {
-        let virtualID = await virtualDisplayManager.activeVirtualDisplayID(for: request.sessionID)
-        let preferredID: UInt32? = if let virtualID {
-            virtualID
-        } else {
-            await listAdvertisedDisplays(for: request.sessionID)?.first?.id
-        }
-        let aspect = virtualID != nil
-            ? await virtualDisplayManager.activeVirtualDisplayAspect(for: request.sessionID)
-            : nil
-        guard isSurfaceOperationCurrent(request.opEpoch, sessionID: request.sessionID) else { return }
-        let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
-        let options = DisplayActivationOptions(
-            displayID: preferredID,
-            isVirtual: virtualID != nil,
-            aspect: aspect,
-            codec: surfaceState.activeCodec,
-            welcomeGate: gate
-        )
-        let result = await activateDisplaySurface(options, sessionID: request.sessionID)
-        guard isSurfaceOperationCurrent(request.opEpoch, sessionID: request.sessionID) else { return }
-        switch result {
-        case let .success(receipt):
-            if let outcome = try? SurfaceOutcome(
-                requestID: request.requestID,
-                surfaceRevision: receipt.token.revision,
-                surface: receipt.surface,
-                rejection: request.rejection
-            ) {
-                await publishSurfaceOutcome(outcome, sessionID: request.sessionID, on: host)
+        await withPendingSurfaceActivation(sessionID: request.sessionID, on: host) {
+            let virtualID = await virtualDisplayManager.activeVirtualDisplayID(for: request.sessionID)
+            let preferredID: UInt32? = if let virtualID {
+                virtualID
+            } else {
+                await listAdvertisedDisplays(for: request.sessionID)?.first?.id
             }
-        case let .failure(error):
-            let finalReason: SurfaceUnavailableReason = error == .screenRecordingPermissionDenied
-                ? .screenRecordingDenied
-                : request.reason
-            let unavailable = SurfaceOutcome.unavailable(
-                finalReason,
-                requestID: request.requestID,
-                rejection: request.rejection
+            let aspect = virtualID != nil
+                ? await virtualDisplayManager.activeVirtualDisplayAspect(for: request.sessionID)
+                : nil
+            guard isSurfaceOperationCurrent(request.opEpoch, sessionID: request.sessionID) else { return }
+            let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
+            let options = DisplayActivationOptions(
+                displayID: preferredID,
+                isVirtual: virtualID != nil,
+                aspect: aspect,
+                codec: surfaceState.activeCodec,
+                welcomeGate: gate
             )
-            await publishSurfaceOutcome(unavailable, sessionID: request.sessionID, on: host)
+            let result = await activateDisplaySurface(options, sessionID: request.sessionID)
+            guard isSurfaceOperationCurrent(request.opEpoch, sessionID: request.sessionID) else { return }
+            switch result {
+            case let .success(receipt):
+                if let outcome = try? SurfaceOutcome(
+                    requestID: request.requestID,
+                    surfaceRevision: receipt.token.revision,
+                    surface: receipt.surface,
+                    rejection: request.rejection
+                ) {
+                    await publishSurfaceOutcome(outcome, sessionID: request.sessionID, on: host)
+                }
+            case let .failure(error):
+                let finalReason: SurfaceUnavailableReason = error == .screenRecordingPermissionDenied
+                    ? .screenRecordingDenied
+                    : request.reason
+                let unavailable = SurfaceOutcome.unavailable(
+                    finalReason,
+                    requestID: request.requestID,
+                    rejection: request.rejection
+                )
+                await publishSurfaceOutcome(unavailable, sessionID: request.sessionID, on: host)
+            }
         }
     }
 
@@ -290,39 +297,85 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID, let arbiter = sessionArbiter else {
             return .failure(.encoderInvalidated)
         }
+        let streamID = UUID()
+        surfaceState.activeDisplayStreamID = streamID
         let request = DisplaySurfaceStartRequest(
             ownerID: sessionID,
+            streamID: streamID,
             displayID: options.displayID,
             isVirtual: options.isVirtual,
             aspect: options.aspect,
             codec: options.codec,
             profile: activeCaptureProfile,
-            boundsResolver: displayBoundsResolver
-        )
-        do {
-            let receipt = try await captureCoordinator
-                .startDisplaySurface(request, inputEngine: inputEngine) { packet in
-                    guard options.welcomeGate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
-                          let encoded = try? packet.encode(),
-                          let frame = try? WireFrame(channel: .video, payload: encoded)
-                    else { return }
-                    try? await arbiter.sendFrame(frame, forSession: sessionID)
-                }
-            guard isHosting, activeSessionID == sessionID, isSharingBadgeVisible else {
-                await cleanupSupersededSurface(
-                    sessionID: sessionID,
-                    streamID: receipt.streamID,
-                    token: receipt.token
+            boundsResolver: displayBoundsResolver,
+            onDisplayInactive: { [weak self] ownerID, callbackStreamID, reason in
+                await self?.handleDisplayInactiveEvent(
+                    ownerID: ownerID,
+                    streamID: callbackStreamID,
+                    reason: reason
                 )
-                return .failure(.encoderInvalidated)
             }
-            return .success(receipt)
-        } catch CaptureError.screenRecordingPermissionDenied {
-            if activeSessionID == sessionID {
+        )
+        return await withPendingSurfaceActivation(sessionID: sessionID) {
+            do throws(CaptureError) {
+                let receipt = try await captureCoordinator
+                    .startDisplaySurface(request, inputEngine: inputEngine) { packet in
+                        guard options.welcomeGate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
+                              let encoded = try? packet.encode(),
+                              let frame = try? WireFrame(channel: .video, payload: encoded)
+                        else { return }
+                        try? await arbiter.sendFrame(frame, forSession: sessionID)
+                    }
+                guard isHosting,
+                      activeSessionID == sessionID,
+                      isSharingBadgeVisible,
+                      surfaceState.activeDisplayStreamID == receipt.streamID
+                else {
+                    await cleanupSupersededSurface(
+                        sessionID: sessionID,
+                        streamID: receipt.streamID,
+                        token: receipt.token
+                    )
+                    return .failure(.encoderInvalidated)
+                }
+                return .success(receipt)
+            } catch {
+                let isCurrentStream = isHosting
+                    && activeSessionID == sessionID
+                    && surfaceState.activeDisplayStreamID == streamID
+                if isCurrentStream {
+                    surfaceState.activeDisplayStreamID = nil
+                }
+                return await handleDisplayActivationError(
+                    error,
+                    options: options,
+                    sessionID: sessionID,
+                    isCurrentStream: isCurrentStream
+                )
+            }
+        }
+    }
+
+    private func handleDisplayActivationError(
+        _ error: CaptureError,
+        options: DisplayActivationOptions,
+        sessionID: UUID,
+        isCurrentStream: Bool
+    ) async -> Result<CaptureSurfaceReceipt, CaptureError> {
+        if error == .userStopped {
+            if isCurrentStream {
+                isCaptureActive = false
+                surfaceState.isCaptureSuppressedByUserStop = true
+            }
+            return .failure(.userStopped)
+        }
+        if error == .screenRecordingPermissionDenied {
+            if isCurrentStream {
                 screenRecordingPermission = .notAllowed
             }
             return .failure(.screenRecordingPermissionDenied)
-        } catch let error where options.codec == .hevc && isEncoderSetupFailure(error) {
+        }
+        if isCurrentStream, options.codec == .hevc, isEncoderSetupFailure(error) {
             surfaceState.activeCodec = .h264
             let fallbackOptions = DisplayActivationOptions(
                 displayID: options.displayID,
@@ -332,17 +385,19 @@ extension HostSessionController {
                 welcomeGate: options.welcomeGate
             )
             return await activateDisplaySurface(fallbackOptions, sessionID: sessionID)
-        } catch {
-            if activeSessionID == sessionID {
-                lastError = HostErrorNotice(area: .session, message: "\(error)")
-            }
-            return .failure(error)
         }
+        if isCurrentStream {
+            lastError = HostErrorNotice(area: .session, message: "\(error)")
+        }
+        return .failure(error)
     }
 
     func cleanupSupersededSurface(sessionID: UUID, streamID: UUID, token: SurfaceToken) async {
         if surfaceState.activeWindowStreamID == streamID {
             surfaceState.activeWindowStreamID = nil
+        }
+        if surfaceState.activeDisplayStreamID == streamID {
+            surfaceState.activeDisplayStreamID = nil
         }
         await captureCoordinator.stop(ownerID: sessionID, streamID: streamID)
         await inputEngine.invalidateSurface(sessionID: sessionID, token: token, reason: .captureFailed)
@@ -367,24 +422,27 @@ extension HostSessionController {
             await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
             return
         }
-        let opEpoch = beginSurfaceOperation()
-        let vanishedToken = try? SurfaceToken(sessionID: sessionID, revision: activeOutcome.surfaceRevision)
-        await inputEngine.invalidateSurface(sessionID: sessionID, token: vanishedToken, reason: .captureFailed)
-        if isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) {
-            await captureCoordinator.stop(ownerID: sessionID)
+        await withPendingSurfaceActivation(sessionID: sessionID, on: arbiter) {
+            let opEpoch = beginSurfaceOperation()
+            let vanishedToken = try? SurfaceToken(sessionID: sessionID, revision: activeOutcome.surfaceRevision)
+            await inputEngine.invalidateSurface(sessionID: sessionID, token: vanishedToken, reason: .captureFailed)
+            if isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) {
+                surfaceState.activeDisplayStreamID = nil
+                await captureCoordinator.stop(ownerID: sessionID)
+            }
+            if isHosting, activeSessionID == sessionID {
+                await pushLatestDisplays(sessionID: sessionID, on: arbiter)
+            }
+            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
+            let fallback = DisplayFallbackRequest(
+                requestID: nil,
+                opEpoch: opEpoch,
+                reason: .noDisplays,
+                rejection: nil,
+                sessionID: sessionID
+            )
+            await fallbackToAvailableDisplay(fallback, on: arbiter)
         }
-        if isHosting, activeSessionID == sessionID {
-            await pushLatestDisplays(sessionID: sessionID, on: arbiter)
-        }
-        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
-        let fallback = DisplayFallbackRequest(
-            requestID: nil,
-            opEpoch: opEpoch,
-            reason: .noDisplays,
-            rejection: nil,
-            sessionID: sessionID
-        )
-        await fallbackToAvailableDisplay(fallback, on: arbiter)
     }
 
     func pushLatestDisplays(sessionID: UUID, on host: HostSessionArbiter) async {
