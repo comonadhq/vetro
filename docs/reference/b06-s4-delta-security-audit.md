@@ -133,4 +133,6 @@ Findings on Surface D: High `#204` to `#206`, Medium `#212` to `#216`, and Low `
 ## Formal Models
 
 - `formal/OSSurfaceLaunchSafety.tla`, `formal/ShortNoisePowerAction.tla`, `formal/WakeOnLANSafety.tla`, and `formal/BiometricUnlockSafety.tla` model the safety invariants for `B08` and `B18`.
-- High findings `#204` to `#208` (`DAUD-01` to `DAUD-05`) record concrete code divergences from those models. Each blocks `v1.0.0` until closed in its own remediation PR.
+- `#205` (`DAUD-02`), `#206` (`DAUD-03`), and `#207` (`DAUD-04`) document concrete gaps against `BiometricUnlockSafety.tla` and `WakeOnLANSafety.tla`.
+- `#204` (`DAUD-01`) covers regular `.input` separation outside `BiometricUnlockSafety.tla`. `#208` (`DAUD-05`) covers unauthenticated `0x04` concurrency and frame-size bounds outside `ShortNoisePowerAction.tla`.
+- All five High findings (`#204` to `#208`) block `v1.0.0` until each closes in its own remediation PR.
