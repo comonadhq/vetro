@@ -344,7 +344,9 @@
             reportedReason: DisplayStreamInactiveReason?,
             fallbackError: CaptureError
         ) -> CaptureError {
-            if reportedReason == .userStopped || isStreamUserStopped(ownerID: ownerID, streamID: streamID) {
+            if fallbackError == .userStopped
+                || reportedReason == .userStopped
+                || isStreamUserStopped(ownerID: ownerID, streamID: streamID) {
                 if captureEpoch == epoch {
                     lastInactiveReason = InactiveStreamRecord(
                         ownerID: ownerID,
