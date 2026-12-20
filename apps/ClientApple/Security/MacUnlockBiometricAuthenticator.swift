@@ -41,30 +41,45 @@ final class MacUnlockBiometricAuthenticator {
     }
 
     nonisolated static func evaluateFreshLAContext(reason: String) async -> BiometricUnlockClientOutcome {
-        let context = LAContext()
-        context.touchIDAuthenticationAllowableReuseDuration = 0
-        context.localizedFallbackTitle = ""
+        let contextBox = SendableLAContextBox(LAContext())
+        contextBox.context.touchIDAuthenticationAllowableReuseDuration = 0
+        contextBox.context.localizedFallbackTitle = ""
         var availabilityError: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &availabilityError) else {
+        guard contextBox.context.canEvaluatePolicy(
+            .deviceOwnerAuthenticationWithBiometrics,
+            error: &availabilityError
+        ) else {
             return .unavailable
         }
-        do {
-            let authenticated = try await context.evaluatePolicy(
-                .deviceOwnerAuthenticationWithBiometrics,
-                localizedReason: reason
-            )
-            return authenticated ? .authenticated : .failed
-        } catch let error as LAError {
-            switch error.code {
-            case .userCancel, .appCancel, .systemCancel:
-                return .cancelled
-            case .biometryNotAvailable, .biometryNotEnrolled, .passcodeNotSet:
-                return .unavailable
-            default:
+        return await withTaskCancellationHandler {
+            do {
+                let authenticated = try await contextBox.context.evaluatePolicy(
+                    .deviceOwnerAuthenticationWithBiometrics,
+                    localizedReason: reason
+                )
+                return authenticated ? .authenticated : .failed
+            } catch let error as LAError {
+                switch error.code {
+                case .userCancel, .appCancel, .systemCancel:
+                    return .cancelled
+                case .biometryNotAvailable, .biometryNotEnrolled, .passcodeNotSet:
+                    return .unavailable
+                default:
+                    return .failed
+                }
+            } catch {
                 return .failed
             }
-        } catch {
-            return .failed
+        } onCancel: {
+            contextBox.context.invalidate()
         }
+    }
+}
+
+private final class SendableLAContextBox: @unchecked Sendable {
+    let context: LAContext
+
+    init(_ context: LAContext) {
+        self.context = context
     }
 }
