@@ -128,7 +128,7 @@ extension HostSessionController {
             return
         }
         if activation.requestID == nil,
-           error == .encoderInvalidated,
+           error != .screenRecordingPermissionDenied,
            streamAlreadyCleared || power.powerControlPort.isScreenLocked() || surfaceState.hasDeferredUnlockRecovery {
             isCaptureActive = false
             return

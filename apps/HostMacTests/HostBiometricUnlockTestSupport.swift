@@ -83,6 +83,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     private var activeWindowInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var shouldUserStopNextWindowStart = false
     private var blockedUserStopDisplayID: UInt32?
+    private var windowStartThrowAfterRelease: CaptureError?
     private var displayStartGate = UnlockAsyncTestGate()
     private var windowStartGate = UnlockAsyncTestGate()
     private var stopGate = UnlockAsyncTestGate()
@@ -106,7 +107,11 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     func windowStartCallCount() -> Int { windowStarts }
     func setWindows(_ next: [AdvertisedWindowEntry]) { windows = next }
     func fireUserStopDuringNextWindowStart() { shouldUserStopNextWindowStart = true }
-    func blockNextWindowStart() async { await windowStartGate.arm() }
+    func blockNextWindowStart(throwing error: CaptureError? = nil) async {
+        windowStartThrowAfterRelease = error
+        await windowStartGate.arm()
+    }
+
     func awaitWindowStartEntered() async { await windowStartGate.awaitEntered() }
     func releaseBlockedWindowStart() async { await windowStartGate.release() }
 
@@ -222,11 +227,13 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
             try? await Task.sleep(for: .milliseconds(15))
         }
         await windowStartGate.pauseIfArmed()
+        if let thrown = windowStartThrowAfterRelease {
+            windowStartThrowAfterRelease = nil
+            throw thrown
+        }
     }
 
-    func stopCapture(streamID _: UUID?) async {
-        await stopGate.pauseIfArmed()
-    }
+    func stopCapture(streamID _: UUID?) async { await stopGate.pauseIfArmed() }
 }
 
 private actor UnlockAsyncTestGate {
@@ -425,16 +432,12 @@ final class BiometricUnlockTestHarness {
         try? FileManager.default.removeItem(at: auditDir)
     }
 
-    func capturedWirePayloads() -> [Data] {
-        wirePayloads
-    }
+    func capturedWirePayloads() -> [Data] { wirePayloads }
 
     func awaitLockState() async throws -> HostLockStatePayload {
         for _ in 0 ..< 12 {
             let message = try await nextControlMessage()
-            if case let .hostLockState(state) = message {
-                return state
-            }
+            if case let .hostLockState(state) = message { return state }
         }
         Issue.record("Timed out waiting for hostLockState")
         return HostLockStatePayload(
@@ -450,9 +453,7 @@ final class BiometricUnlockTestHarness {
         try await client.sendFrame(WireFrame(channel: .control, payload: encoded))
         for _ in 0 ..< 12 {
             let message = try await nextControlMessage()
-            if case let .unlockChallenge(challenge) = message, challenge.requestID == requestID {
-                return challenge
-            }
+            if case let .unlockChallenge(challenge) = message, challenge.requestID == requestID { return challenge }
         }
         throw ProtocolError.truncatedFrame
     }
@@ -463,9 +464,7 @@ final class BiometricUnlockTestHarness {
         try await client.sendFrame(WireFrame(channel: .control, payload: encoded))
         for _ in 0 ..< 12 {
             let message = try await nextControlMessage()
-            if case let .unlockResult(result) = message {
-                return result
-            }
+            if case let .unlockResult(result) = message { return result }
         }
         Issue.record("Timed out waiting for unlockResult")
         return UnlockResultPayload(requestID: UUID(), status: .failedUnlockDidNotClear)
@@ -474,9 +473,7 @@ final class BiometricUnlockTestHarness {
     func awaitNextSurfaceOutcome() async throws -> SurfaceOutcome {
         for _ in 0 ..< 16 {
             let message = try await nextControlMessage()
-            if case let .surfaceChanged(outcome) = message {
-                return outcome
-            }
+            if case let .surfaceChanged(outcome) = message { return outcome }
         }
         Issue.record("Timed out waiting for surfaceChanged")
         return SurfaceOutcome.unavailable(.captureFailed)

@@ -222,10 +222,18 @@ struct HostBiometricUnlockSurfaceEdgeTests {
     }
 
     @Test(
-        "Second lock and unlock during active window restoration preserves window in both callback orders",
-        arguments: [false, true]
+        "Second lock and unlock during active window restoration preserves window across callback orders and errors",
+        arguments: [
+            (false, false),
+            (true, false),
+            (false, true),
+            (true, true)
+        ]
     )
-    func secondLockUnlockDuringWindowRestorationRechecksAfterRestartEnds(unlockBeforeInactive: Bool) async throws {
+    func secondLockUnlockDuringWindowRestorationRechecksAfterRestartEnds(
+        unlockBeforeInactive: Bool,
+        throwStreamFailed: Bool
+    ) async throws {
         let harness = try await startFocusedWindowHarness(windowID: 9202, title: "Notes2")
         defer { Task { await harness.stop() } }
 
@@ -237,7 +245,9 @@ struct HostBiometricUnlockSurfaceEdgeTests {
 
         let displayStartsBefore = await harness.captureSource.startCallCount()
         let windowStartsBefore = await harness.captureSource.windowStartCallCount()
-        await harness.captureSource.blockNextWindowStart()
+        await harness.captureSource.blockNextWindowStart(
+            throwing: throwStreamFailed ? .streamFailed("interrupted") : nil
+        )
 
         let firstUnlock = Task { @MainActor in
             harness.powerPort.setScreenLocked(false)
