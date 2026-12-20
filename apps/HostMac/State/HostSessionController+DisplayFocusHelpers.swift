@@ -62,35 +62,42 @@ extension HostSessionController {
         let entry = activation.entry
         let sessionID = activation.sessionID
         let streamID = UUID()
-        let token = beginPendingSurfaceActivation()
-        defer { endPendingSurfaceActivation(token) }
         surfaceState.activeDisplayStreamID = nil
         surfaceState.activeWindowStreamID = streamID
         let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
         let request = makeWindowSurfaceStartRequest(entry: entry, sessionID: sessionID, streamID: streamID, on: host)
-        do {
-            let receipt = try await captureCoordinator.startWindowSurface(request, inputEngine: inputEngine) { packet in
-                guard gate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
-                      let encoded = try? packet.encode(),
-                      let frame = try? WireFrame(channel: .video, payload: encoded)
-                else { return }
-                try? await arbiter.sendFrame(frame, forSession: sessionID)
+        await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
+            do throws(CaptureError) {
+                let receipt = try await captureCoordinator.startWindowSurface(
+                    request,
+                    inputEngine: inputEngine
+                ) { packet in
+                    guard gate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
+                          let encoded = try? packet.encode(),
+                          let frame = try? WireFrame(channel: .video, payload: encoded)
+                    else { return }
+                    try? await arbiter.sendFrame(frame, forSession: sessionID)
+                }
+                guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: sessionID) else {
+                    await cleanupSupersededSurface(
+                        sessionID: sessionID,
+                        streamID: receipt.streamID,
+                        token: receipt.token
+                    )
+                    return
+                }
+                surfaceState.activeWindowEntry = entry
+                if let outcome = try? SurfaceOutcome(
+                    requestID: activation.requestID,
+                    surfaceRevision: receipt.token.revision,
+                    surface: receipt.surface,
+                    rejection: activation.rejection
+                ) {
+                    await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
+                }
+            } catch {
+                await handleWindowSurfaceStartFailure(error, activation: activation, streamID: streamID, on: host)
             }
-            guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: sessionID) else {
-                await cleanupSupersededSurface(sessionID: sessionID, streamID: receipt.streamID, token: receipt.token)
-                return
-            }
-            surfaceState.activeWindowEntry = entry
-            if let outcome = try? SurfaceOutcome(
-                requestID: activation.requestID,
-                surfaceRevision: receipt.token.revision,
-                surface: receipt.surface,
-                rejection: activation.rejection
-            ) {
-                await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
-            }
-        } catch {
-            await handleWindowSurfaceStartFailure(error, activation: activation, streamID: streamID, on: host)
         }
     }
 
@@ -287,8 +294,6 @@ extension HostSessionController {
             return .failure(.encoderInvalidated)
         }
         let streamID = UUID()
-        let token = beginPendingSurfaceActivation()
-        defer { endPendingSurfaceActivation(token) }
         surfaceState.activeDisplayStreamID = streamID
         let request = DisplaySurfaceStartRequest(
             ownerID: sessionID,
@@ -307,27 +312,33 @@ extension HostSessionController {
                 )
             }
         )
-        do {
-            let receipt = try await captureCoordinator
-                .startDisplaySurface(request, inputEngine: inputEngine) { packet in
-                    guard options.welcomeGate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
-                          let encoded = try? packet.encode(),
-                          let frame = try? WireFrame(channel: .video, payload: encoded)
-                    else { return }
-                    try? await arbiter.sendFrame(frame, forSession: sessionID)
+        return await withPendingSurfaceActivation(sessionID: sessionID) {
+            do throws(CaptureError) {
+                let receipt = try await captureCoordinator
+                    .startDisplaySurface(request, inputEngine: inputEngine) { packet in
+                        guard options.welcomeGate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
+                              let encoded = try? packet.encode(),
+                              let frame = try? WireFrame(channel: .video, payload: encoded)
+                        else { return }
+                        try? await arbiter.sendFrame(frame, forSession: sessionID)
+                    }
+                guard isHosting,
+                      activeSessionID == sessionID,
+                      isSharingBadgeVisible,
+                      surfaceState.activeDisplayStreamID == receipt.streamID
+                else {
+                    await cleanupSupersededSurface(
+                        sessionID: sessionID,
+                        streamID: receipt.streamID,
+                        token: receipt.token
+                    )
+                    return .failure(.encoderInvalidated)
                 }
-            guard isHosting,
-                  activeSessionID == sessionID,
-                  isSharingBadgeVisible,
-                  surfaceState.activeDisplayStreamID == receipt.streamID
-            else {
-                await cleanupSupersededSurface(sessionID: sessionID, streamID: receipt.streamID, token: receipt.token)
-                return .failure(.encoderInvalidated)
+                return .success(receipt)
+            } catch {
+                clearActiveDisplayStreamID(streamID)
+                return await handleDisplayActivationError(error, options: options, sessionID: sessionID)
             }
-            return .success(receipt)
-        } catch {
-            clearActiveDisplayStreamID(streamID)
-            return await handleDisplayActivationError(error, options: options, sessionID: sessionID)
         }
     }
 
