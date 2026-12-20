@@ -35,6 +35,65 @@ extension HostSessionController {
         surfaceState.pendingSurfaceActivationTokens.remove(token)
     }
 
+    func makeWindowSurfaceStartRequest(
+        entry: AdvertisedWindowEntry,
+        sessionID: UUID,
+        streamID: UUID,
+        on host: HostSessionArbiter
+    ) -> WindowSurfaceStartRequest {
+        WindowSurfaceStartRequest(
+            ownerID: sessionID,
+            streamID: streamID,
+            entry: entry,
+            codec: surfaceState.activeCodec,
+            profile: activeCaptureProfile,
+            callbacks: WindowSurfaceCallbacks(
+                onWindowInactive: { [weak self] ownerID, callbackStreamID in
+                    await self?.handleWindowInactiveEvent(ownerID: ownerID, streamID: callbackStreamID, on: host)
+                },
+                onWindowInactiveWithReason: { [weak self] ownerID, callbackStreamID, reason in
+                    await self?.handleWindowInactiveEvent(
+                        ownerID: ownerID,
+                        streamID: callbackStreamID,
+                        reason: reason,
+                        on: host
+                    )
+                },
+                onWindowGeometryChanged: { [weak self] ownerID, callbackStreamID, geometry in
+                    await self?.handleWindowGeometryEvent(
+                        ownerID: ownerID,
+                        streamID: callbackStreamID,
+                        geometry: geometry,
+                        entry: entry,
+                        on: host
+                    )
+                }
+            )
+        )
+    }
+
+    func handleDisplayInactiveEvent(
+        ownerID: UUID,
+        streamID: UUID,
+        reason: DisplayStreamInactiveReason
+    ) async {
+        guard isHosting, activeSessionID == ownerID, surfaceState.activeDisplayStreamID == streamID else {
+            return
+        }
+        surfaceState.activeDisplayStreamID = nil
+        isCaptureActive = false
+        if reason == .userStopped {
+            surfaceState.isCaptureSuppressedByUserStop = true
+            return
+        }
+        if !power.powerControlPort.isScreenLocked(),
+           !surfaceState.isCaptureSuppressedByUserStop,
+           let arbiter = sessionArbiter,
+           activeSessionWelcomeSent {
+            await restartCaptureAfterUnlock(sessionID: ownerID, on: arbiter)
+        }
+    }
+
     func syncBiometricUnlockState() {
         biometricUnlock.isEnabled = unlockCoordinator.isOptedIn
         biometricUnlock.isConfigured = unlockCoordinator.hasStoredPassword

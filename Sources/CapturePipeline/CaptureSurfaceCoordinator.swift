@@ -52,13 +52,16 @@
 
     public struct WindowSurfaceCallbacks: Sendable {
         public let onWindowInactive: @Sendable (UUID, UUID) async -> Void
+        public let onWindowInactiveWithReason: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)?
         public let onWindowGeometryChanged: @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
 
         public init(
             onWindowInactive: @escaping @Sendable (UUID, UUID) async -> Void,
+            onWindowInactiveWithReason: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)? = nil,
             onWindowGeometryChanged: @escaping @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
         ) {
             self.onWindowInactive = onWindowInactive
+            self.onWindowInactiveWithReason = onWindowInactiveWithReason
             self.onWindowGeometryChanged = onWindowGeometryChanged
         }
     }
@@ -291,11 +294,12 @@
                             )
                         }
                     },
-                    onInactive: { [weak self] in
+                    onInactiveWithReason: { [weak self] reason in
                         Task {
                             await self?.handleWindowInactive(
                                 context: context,
-                                onInactive: callbacks.onWindowInactive
+                                reason: reason,
+                                callbacks: callbacks
                             )
                         }
                     }
@@ -399,7 +403,8 @@
 
         private func handleWindowInactive(
             context: WindowStreamContext,
-            onInactive: @escaping @Sendable (UUID, UUID) async -> Void
+            reason: DisplayStreamInactiveReason,
+            callbacks: WindowSurfaceCallbacks
         ) async {
             guard isCapturing,
                   captureEpoch == context.epoch,
@@ -408,7 +413,18 @@
             else {
                 return
             }
-            await onInactive(context.ownerID, context.streamID)
+            if reason == .userStopped {
+                captureEpoch &+= 1
+                let previous = detachActiveResources()
+                lastInactiveReason = (ownerID: context.ownerID, reason: .userStopped)
+                await captureSource.stopCapture(streamID: context.streamID)
+                await previous.encoder?.invalidate()
+            }
+            if let onInactiveWithReason = callbacks.onWindowInactiveWithReason {
+                await onInactiveWithReason(context.ownerID, context.streamID, reason)
+            } else if reason != .userStopped {
+                await callbacks.onWindowInactive(context.ownerID, context.streamID)
+            }
         }
 
         private func makeDisplaySurfaceInfo(

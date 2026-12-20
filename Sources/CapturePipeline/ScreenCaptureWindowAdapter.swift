@@ -61,6 +61,31 @@
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
             onInactive: @escaping @Sendable () -> Void
         ) async throws(CaptureError)
+        func startWindowCapture(
+            streamID: UUID,
+            identity: WindowIdentity,
+            configuration: VideoEncoderConfiguration,
+            onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
+            onInactiveWithReason: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
+        ) async throws(CaptureError)
+    }
+
+    public extension WindowCaptureSource {
+        func startWindowCapture(
+            streamID: UUID,
+            identity: WindowIdentity,
+            configuration: VideoEncoderConfiguration,
+            onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
+            onInactiveWithReason: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
+        ) async throws(CaptureError) {
+            try await startWindowCapture(
+                streamID: streamID,
+                identity: identity,
+                configuration: configuration,
+                onFrame: onFrame,
+                onInactive: { onInactiveWithReason(.systemInactive) }
+            )
+        }
     }
 
     extension ScreenCaptureKitSource: WindowCaptureSource {
@@ -83,6 +108,22 @@
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
             onInactive: @escaping @Sendable () -> Void
         ) async throws(CaptureError) {
+            try await startWindowCapture(
+                streamID: streamID,
+                identity: identity,
+                configuration: configuration,
+                onFrame: onFrame,
+                onInactiveWithReason: { _ in onInactive() }
+            )
+        }
+
+        public func startWindowCapture(
+            streamID: UUID,
+            identity: WindowIdentity,
+            configuration: VideoEncoderConfiguration,
+            onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
+            onInactiveWithReason: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
+        ) async throws(CaptureError) {
             try await detachPreviousStream(for: streamID)
             let content = try await loadShareableContent(excludingDesktopWindows: true)
             guard latestStreamID == streamID else {
@@ -100,7 +141,7 @@
             let fallbackFrame = window.frame
             let delegate = ScreenStreamDelegate(
                 onFrame: onFrame,
-                onInactive: { _ in onInactive() },
+                onInactive: onInactiveWithReason,
                 extractGeometry: { sampleBuffer, pixelBuffer in
                     Self.extractWindowGeometry(
                         sampleBuffer: sampleBuffer,

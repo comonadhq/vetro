@@ -87,7 +87,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     private var starts = 0
     private var windowStarts = 0
     private var activeDisplayInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
-    private var activeWindowInactive: (@Sendable () -> Void)?
+    private var activeWindowInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var shouldBlockNextStop = false
     private var stopEnteredContinuation: CheckedContinuation<Void, Never>?
     private var stopEntered = false
@@ -136,10 +136,10 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         callback?(reason)
     }
 
-    func simulateWindowInactive() {
+    func simulateWindowInactive(reason: DisplayStreamInactiveReason = .systemInactive) {
         let callback = activeWindowInactive
         activeWindowInactive = nil
-        callback?()
+        callback?(reason)
     }
 
     func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
@@ -201,11 +201,27 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     }
 
     func startWindowCapture(
+        streamID: UUID,
+        identity: WindowIdentity,
+        configuration: VideoEncoderConfiguration,
+        onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
+        onInactive: @escaping @Sendable () -> Void
+    ) async throws(CaptureError) {
+        try await startWindowCapture(
+            streamID: streamID,
+            identity: identity,
+            configuration: configuration,
+            onFrame: onFrame,
+            onInactiveWithReason: { _ in onInactive() }
+        )
+    }
+
+    func startWindowCapture(
         streamID _: UUID,
         identity: WindowIdentity,
         configuration _: VideoEncoderConfiguration,
         onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
-        onInactive: @escaping @Sendable () -> Void
+        onInactiveWithReason: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
     ) async throws(CaptureError) {
         guard windows.contains(where: {
             $0.descriptor.identity.windowID == identity.windowID
@@ -213,7 +229,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         }) else {
             throw .windowNotFound(identity.windowID)
         }
-        activeWindowInactive = onInactive
+        activeWindowInactive = onInactiveWithReason
         windowStarts += 1
     }
 

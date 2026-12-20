@@ -67,27 +67,7 @@ extension HostSessionController {
         surfaceState.activeDisplayStreamID = nil
         surfaceState.activeWindowStreamID = streamID
         let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
-        let request = WindowSurfaceStartRequest(
-            ownerID: sessionID,
-            streamID: streamID,
-            entry: entry,
-            codec: surfaceState.activeCodec,
-            profile: activeCaptureProfile,
-            callbacks: WindowSurfaceCallbacks(
-                onWindowInactive: { [weak self] ownerID, callbackStreamID in
-                    await self?.handleWindowInactiveEvent(ownerID: ownerID, streamID: callbackStreamID, on: host)
-                },
-                onWindowGeometryChanged: { [weak self] ownerID, callbackStreamID, geometry in
-                    await self?.handleWindowGeometryEvent(
-                        ownerID: ownerID,
-                        streamID: callbackStreamID,
-                        geometry: geometry,
-                        entry: entry,
-                        on: host
-                    )
-                }
-            )
-        )
+        let request = makeWindowSurfaceStartRequest(entry: entry, sessionID: sessionID, streamID: streamID, on: host)
         do {
             let receipt = try await captureCoordinator.startWindowSurface(request, inputEngine: inputEngine) { packet in
                 guard gate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
@@ -143,30 +123,20 @@ extension HostSessionController {
         await publishSurfaceOutcome(unavailable, sessionID: activation.sessionID, on: host)
     }
 
-    func handleDisplayInactiveEvent(
+    func handleWindowInactiveEvent(
         ownerID: UUID,
         streamID: UUID,
-        reason: DisplayStreamInactiveReason
+        reason: DisplayStreamInactiveReason = .systemInactive,
+        on host: HostSessionArbiter
     ) async {
-        guard isHosting, activeSessionID == ownerID, surfaceState.activeDisplayStreamID == streamID else {
-            return
-        }
-        surfaceState.activeDisplayStreamID = nil
-        isCaptureActive = false
-        if reason == .userStopped {
-            surfaceState.isCaptureSuppressedByUserStop = true
-            return
-        }
-        if !power.powerControlPort.isScreenLocked(),
-           !surfaceState.isCaptureSuppressedByUserStop,
-           let arbiter = sessionArbiter,
-           activeSessionWelcomeSent {
-            await restartCaptureAfterUnlock(sessionID: ownerID, on: arbiter)
-        }
-    }
-
-    func handleWindowInactiveEvent(ownerID: UUID, streamID: UUID, on host: HostSessionArbiter) async {
         guard isHosting, activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
+        if reason == .userStopped {
+            surfaceState.activeWindowStreamID = nil
+            isCaptureActive = false
+            surfaceState.isCaptureSuppressedByUserStop = true
+            await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
+            return
+        }
         if power.powerControlPort.isScreenLocked() {
             surfaceState.activeWindowStreamID = nil
             isCaptureActive = false
