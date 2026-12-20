@@ -29,24 +29,45 @@ struct QuicHostNameDialTests {
     }
 
     @Test("Failed or cancelled former-port release stops the earlier Host listener")
-    func failedOrCancelledFormerPortReleaseStopsEarlierHost() async {
-        for failure in [
-            NetworkAdapterError.listenerFailed("simulated probe failure") as any Error,
-            CancellationError() as any Error
-        ] {
-            let hostKey = NoisePrivateKey()
-            let peerStore = InMemoryPeerStore()
-            let earlierHost = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
-            await #expect(throws: (any Error).self) {
-                _ = try await acquireFormerClientPort(
-                    using: earlierHost,
-                    toward: .ipv4(.loopback),
-                    bindScope: .ipv4,
-                    releasePort: { _, _, _ in throw failure }
-                )
-            }
-            #expect(await earlierHost.boundPort == nil)
+    func failedOrCancelledFormerPortReleaseStopsEarlierHost() async throws {
+        let simulatedFailure = NetworkAdapterError.listenerFailed("simulated probe failure")
+        let failureHost = HostQuicServer(hostStaticKey: NoisePrivateKey(), peerStore: InMemoryPeerStore())
+        let failureReleaseState = Mutex<(port: UInt16, boundPort: UInt16?)?>(nil)
+        await #expect(throws: simulatedFailure) {
+            _ = try await acquireFormerClientPort(
+                using: failureHost,
+                toward: .ipv4(.loopback),
+                bindScope: .ipv4,
+                releasePort: { _, port, _ in
+                    let boundPort = await failureHost.boundPort
+                    failureReleaseState.withLock { $0 = (port, boundPort) }
+                    throw simulatedFailure
+                }
+            )
         }
+        let observedFailure = try #require(failureReleaseState.withLock { $0 })
+        #expect(observedFailure.port > 0)
+        #expect(observedFailure.boundPort == observedFailure.port)
+        #expect(await failureHost.boundPort == nil)
+
+        let cancelHost = HostQuicServer(hostStaticKey: NoisePrivateKey(), peerStore: InMemoryPeerStore())
+        let cancelReleaseState = Mutex<(port: UInt16, boundPort: UInt16?)?>(nil)
+        await #expect(throws: CancellationError.self) {
+            _ = try await acquireFormerClientPort(
+                using: cancelHost,
+                toward: .ipv4(.loopback),
+                bindScope: .ipv4,
+                releasePort: { _, port, _ in
+                    let boundPort = await cancelHost.boundPort
+                    cancelReleaseState.withLock { $0 = (port, boundPort) }
+                    throw CancellationError()
+                }
+            )
+        }
+        let observedCancel = try #require(cancelReleaseState.withLock { $0 })
+        #expect(observedCancel.port > 0)
+        #expect(observedCancel.boundPort == observedCancel.port)
+        #expect(await cancelHost.boundPort == nil)
     }
 
     @Test("UDP port release probe polls only on EADDRINUSE and reports other socket errors immediately")
