@@ -36,7 +36,11 @@ struct HostUnlockPasswordStore: HostUnlockPasswordStoring {
     }
 
     func hasStoredPassword() throws(HostUnlockPasswordStoreError) -> Bool {
-        try loadPassword() != nil
+        do {
+            return try backend.hasData(service: service, account: account)
+        } catch {
+            throw .keychainUnavailable("Unlock secret is unavailable in the Mac Keychain")
+        }
     }
 
     func loadPassword() throws(HostUnlockPasswordStoreError) -> String? {
@@ -111,7 +115,12 @@ final class InMemoryHostUnlockPasswordStore: HostUnlockPasswordStoring {
     }
 
     func hasStoredPassword() throws(HostUnlockPasswordStoreError) -> Bool {
-        try loadPassword() != nil
+        try state.withLock { current throws(HostUnlockPasswordStoreError) in
+            if let error = current.loadError {
+                throw error
+            }
+            return current.password != nil
+        }
     }
 
     func loadPassword() throws(HostUnlockPasswordStoreError) -> String? {

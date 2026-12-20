@@ -74,6 +74,11 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         return hasAppID || hasAccessGroups
     }
 
+    func hasData(service: String, account: String) throws(NetworkAdapterError) -> Bool {
+        try requireSystemKeychainAccessAllowed()
+        return try hasData(service: service, account: account, useDataProtection: useDataProtectionKeychain)
+    }
+
     func readData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
         try requireSystemKeychainAccessAllowed()
         return try readData(service: service, account: account, useDataProtection: useDataProtectionKeychain)
@@ -119,6 +124,28 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
             query[kSecUseDataProtectionKeychain as String] = true
         }
         return query
+    }
+
+    private func hasData(
+        service: String,
+        account: String,
+        useDataProtection: Bool
+    ) throws(NetworkAdapterError) -> Bool {
+        var query = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = operations.copyMatching(query as CFDictionary, &result)
+        if status == errSecMissingEntitlement, useDataProtection {
+            return try hasData(service: service, account: account, useDataProtection: false)
+        }
+        if status == errSecItemNotFound {
+            return false
+        }
+        guard status == errSecSuccess else {
+            throw .peerPersistenceFailed("Keychain lookup failed with status \(status)")
+        }
+        return true
     }
 
     private func readData(
