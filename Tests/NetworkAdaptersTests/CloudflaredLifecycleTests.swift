@@ -102,13 +102,91 @@ import TransportCore
             #expect(await supervisor.activeRoute == route)
 
             nowBox.withLock { $0 += 35 }
-            while await supervisor.activeRoute != nil {
+            while expiredEpochs.withLock({ $0.isEmpty }) {
                 try await Task.sleep(for: .milliseconds(20))
             }
             #expect(handle.wasTerminated)
             #expect(await supervisor.state == .stopped)
             #expect(await supervisor.activeRoute == nil)
             #expect(expiredEpochs.withLock { $0 } == [7])
+        }
+
+        @Test("Quick Tunnel expiration waits for handle termination before clearing activeRoute")
+        func quickTunnelIdleExpiryWaitsForTerminationBeforeClearingActiveRoute() async throws {
+            let nowBox = Mutex<Int64>(1_800_000_000)
+            let expiredEpochs = Mutex<[UInt64?]>([])
+            let terminateGate = LifecycleGate()
+            let runner = ControlledCloudflaredRunner()
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: ImmediateBinaryProvider(),
+                processRunner: runner,
+                clock: { nowBox.withLock { $0 } },
+                quickTunnelStartupTimeoutSeconds: 5.0,
+                quickTunnelPollIntervalSeconds: 0.02
+            )
+            await supervisor.setQuickTunnelActivityChecker { false }
+            await supervisor.setQuickTunnelExpiryHandler { epoch in
+                expiredEpochs.withLock { $0.append(epoch) }
+            }
+
+            let guardPolicy = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 60)
+            let startTask = Task {
+                try await supervisor.startQuickTunnel(
+                    localPort: 8443,
+                    policyGuard: guardPolicy,
+                    startedAtUnixSeconds: 1_800_000_000,
+                    startEpoch: 7
+                )
+            }
+            let handle = try await runner.waitForHandle(at: 0)
+            handle.setTerminateGate(terminateGate)
+            handle.emitStderr("INF https://barrier-fox.trycloudflare.com")
+            let route = try await startTask.value
+
+            nowBox.withLock { $0 += 65 }
+            await terminateGate.waitUntilPaused()
+            #expect(await supervisor.activeRoute == route)
+            #expect(!handle.wasTerminated)
+            #expect(expiredEpochs.withLock { $0.isEmpty })
+
+            await terminateGate.release()
+            while expiredEpochs.withLock({ $0.isEmpty }) {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(handle.wasTerminated)
+            #expect(await supervisor.state == .stopped)
+            #expect(await supervisor.activeRoute == nil)
+            #expect(expiredEpochs.withLock { $0 } == [7])
+        }
+
+        @Test("Late termination from an earlier stop does not clobber a replacement tunnel")
+        func lateStopTerminationDoesNotClobberReplacementTunnel() async throws {
+            let runner = ControlledCloudflaredRunner()
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: ImmediateBinaryProvider(),
+                processRunner: runner,
+                clock: { 1_800_000_000 }
+            )
+            let restartGate = LifecycleGate()
+            _ = try await supervisor.startNamedTunnel(
+                hostname: "old.example.com",
+                tunnelToken: "tok-old",
+                startEpoch: 8
+            )
+            let oldHandle = try await runner.waitForHandle(at: 0)
+            oldHandle.setTerminateGate(restartGate)
+            let stopOldTask = Task { await supervisor.stop() }
+            await restartGate.waitUntilPaused()
+            let replacement = try await supervisor.startNamedTunnel(
+                hostname: "new.example.com",
+                tunnelToken: "tok-new",
+                startEpoch: 9
+            )
+            await restartGate.release()
+            await stopOldTask.value
+            #expect(oldHandle.wasTerminated)
+            #expect(await supervisor.activeRoute == replacement)
+            #expect(await supervisor.state == .runningNamed(route: replacement))
         }
 
         @Test("Unexpected process exit notifies handler only for active generation")
@@ -298,6 +376,7 @@ import TransportCore
             var exited = false
             var status: Int32 = 0
             var waiter: CheckedContinuation<Int32, Never>?
+            var terminateGate: LifecycleGate?
         }
 
         let stderrLines: AsyncStream<String>
@@ -312,6 +391,10 @@ import TransportCore
 
         var wasTerminated: Bool {
             state.withLock { $0.terminated }
+        }
+
+        func setTerminateGate(_ gate: LifecycleGate?) {
+            state.withLock { $0.terminateGate = gate }
         }
 
         func emitStderr(_ line: String) {
@@ -335,6 +418,10 @@ import TransportCore
         }
 
         func terminate() async {
+            let gate = state.withLock { $0.terminateGate }
+            if let gate {
+                await gate.pause()
+            }
             stderrContinuation.finish()
             let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
                 current.terminated = true

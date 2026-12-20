@@ -247,11 +247,14 @@ import TransportCore
                   generation == startGeneration,
                   activeHandle === handle
             else {
-                if activeHandle === handle {
+                let ownsHandle = activeHandle === handle
+                if ownsHandle {
                     activeHandle = nil
-                    state = .stopped
                 }
                 await handle.terminate()
+                if ownsHandle, generation == startGeneration {
+                    state = .stopped
+                }
                 throw .connectionClosed
             }
             let readyAt = max(startedAt, clock())
@@ -282,13 +285,14 @@ import TransportCore
             do throws(NetworkAdapterError) {
                 return try await awaitQuickTunnelRoute(from: handle)
             } catch {
-                if activeHandle === handle {
+                let ownsHandle = activeHandle === handle
+                if ownsHandle {
                     activeHandle = nil
-                    state = generation == startGeneration
-                        ? .failed("Quick Tunnel failed to publish a trycloudflare.com URL")
-                        : .stopped
                 }
                 await handle.terminate()
+                if ownsHandle, generation == startGeneration {
+                    state = .failed("Quick Tunnel failed to publish a trycloudflare.com URL")
+                }
                 throw error
             }
         }
@@ -341,10 +345,12 @@ import TransportCore
             activeHandle = nil
             let configDir = activeConfigDirectory
             activeConfigDirectory = nil
-            state = .stopped
             await handle?.terminate()
             if let configDir {
                 try? FileManager.default.removeItem(at: configDir)
+            }
+            if generation == currentGeneration {
+                state = .stopped
             }
             return currentGeneration
         }
