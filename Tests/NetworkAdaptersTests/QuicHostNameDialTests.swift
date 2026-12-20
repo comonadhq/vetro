@@ -89,6 +89,35 @@ struct QuicHostNameDialTests {
         }
         #expect(pollAttempts.withLock { $0 } == 2)
     }
+
+    @Test("UDP port release probe throws CancellationError when cancelled before or during an available probe")
+    func udpPortReleaseProbeChecksCancellationBeforeAvailableProbe() async {
+        let preCancelProbeCalls = Mutex(0)
+        let preCancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await waitUntilUDPPortReleased(41234, bindScope: .ipv4) { _, _ in
+                preCancelProbeCalls.withLock { $0 += 1 }
+                return .available
+            }
+        }
+        await #expect(throws: CancellationError.self) {
+            try await preCancelled.value
+        }
+        #expect(preCancelProbeCalls.withLock { $0 } == 0)
+
+        let duringProbeCalls = Mutex(0)
+        let cancelledDuringProbe = Task {
+            try await waitUntilUDPPortReleased(41234, bindScope: .ipv4) { _, _ in
+                duringProbeCalls.withLock { $0 += 1 }
+                withUnsafeCurrentTask { $0?.cancel() }
+                return .available
+            }
+        }
+        await #expect(throws: CancellationError.self) {
+            try await cancelledDuringProbe.value
+        }
+        #expect(duringProbeCalls.withLock { $0 } == 1)
+    }
 }
 
 enum LoopbackAddress: String, CaseIterable, Sendable {
@@ -228,8 +257,10 @@ private func waitUntilUDPPortReleased(
 ) async throws {
     let deadline = ContinuousClock.now + .seconds(5)
     while true {
+        try Task.checkCancellation()
         switch probe(port, bindScope) {
         case .available:
+            try Task.checkCancellation()
             return
         case .inUse:
             guard ContinuousClock.now < deadline else {
