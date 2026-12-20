@@ -90,6 +90,42 @@ extension HostSessionController {
         )
     }
 
+    func handleWindowInactiveEvent(
+        ownerID: UUID,
+        streamID: UUID,
+        reason: DisplayStreamInactiveReason = .systemInactive,
+        on host: HostSessionArbiter
+    ) async {
+        guard isHosting, activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
+        if reason == .userStopped {
+            surfaceState.activeWindowStreamID = nil
+            isCaptureActive = false
+            surfaceState.isCaptureSuppressedByUserStop = true
+            await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
+            return
+        }
+        if power.powerControlPort.isScreenLocked()
+            || surfaceState.isUnlockCaptureRestartInFlight
+            || surfaceState.hasDeferredUnlockRecovery {
+            surfaceState.activeWindowStreamID = nil
+            isCaptureActive = false
+            if !power.powerControlPort.isScreenLocked(), !surfaceState.isCaptureSuppressedByUserStop {
+                surfaceState.hasDeferredUnlockRecovery = true
+            }
+            await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
+            return
+        }
+        let opEpoch = beginSurfaceOperation()
+        let fallback = DisplayFallbackRequest(
+            requestID: nil,
+            opEpoch: opEpoch,
+            reason: .windowClosed,
+            rejection: nil,
+            sessionID: ownerID
+        )
+        await fallbackToAvailableDisplay(fallback, on: host)
+    }
+
     func handleDisplayInactiveEvent(
         ownerID: UUID,
         streamID: UUID,

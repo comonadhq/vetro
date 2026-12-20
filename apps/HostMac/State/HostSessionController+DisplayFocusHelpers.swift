@@ -117,6 +117,14 @@ extension HostSessionController {
         if error == .userStopped || surfaceState.isCaptureSuppressedByUserStop {
             isCaptureActive = false
             surfaceState.isCaptureSuppressedByUserStop = true
+            if let requestID = activation.requestID {
+                let unavailable = unavailableOutcome(
+                    for: error,
+                    requestID: requestID,
+                    rejection: activation.rejection ?? .captureFailed
+                )
+                await publishSurfaceOutcome(unavailable, sessionID: activation.sessionID, on: host)
+            }
             return
         }
         if activation.requestID == nil,
@@ -142,42 +150,6 @@ extension HostSessionController {
             rejection: activation.rejection ?? .windowUnavailable
         )
         await publishSurfaceOutcome(unavailable, sessionID: activation.sessionID, on: host)
-    }
-
-    func handleWindowInactiveEvent(
-        ownerID: UUID,
-        streamID: UUID,
-        reason: DisplayStreamInactiveReason = .systemInactive,
-        on host: HostSessionArbiter
-    ) async {
-        guard isHosting, activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
-        if reason == .userStopped {
-            surfaceState.activeWindowStreamID = nil
-            isCaptureActive = false
-            surfaceState.isCaptureSuppressedByUserStop = true
-            await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
-            return
-        }
-        if power.powerControlPort.isScreenLocked()
-            || surfaceState.isUnlockCaptureRestartInFlight
-            || surfaceState.hasDeferredUnlockRecovery {
-            surfaceState.activeWindowStreamID = nil
-            isCaptureActive = false
-            if !power.powerControlPort.isScreenLocked(), !surfaceState.isCaptureSuppressedByUserStop {
-                surfaceState.hasDeferredUnlockRecovery = true
-            }
-            await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
-            return
-        }
-        let opEpoch = beginSurfaceOperation()
-        let fallback = DisplayFallbackRequest(
-            requestID: nil,
-            opEpoch: opEpoch,
-            reason: .windowClosed,
-            rejection: nil,
-            sessionID: ownerID
-        )
-        await fallbackToAvailableDisplay(fallback, on: host)
     }
 
     func handleWindowGeometryEvent(

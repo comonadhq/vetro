@@ -315,3 +315,58 @@ struct HostBiometricUnlockSurfaceEdgeTests {
         #expect(harness.controller.isCaptureActive)
     }
 }
+
+extension HostBiometricUnlockSurfaceEdgeTests {
+    @Test("Explicit focusWindow user-stop publishes unavailable with requestID and skips display fallback")
+    func explicitFocusWindowUserStopPublishesUnavailableWithoutFallback() async throws {
+        let display1 = DisplayDescriptor(id: 1, name: "Display 1", width: 640, height: 360, scaleFactor: 2)
+        let windowIdentity = try WindowIdentity(windowID: 9301, ownerPID: 99, catalogRevision: 1)
+        let windowEntry = try AdvertisedWindowEntry(
+            descriptor: WindowDescriptor(
+                identity: windowIdentity,
+                title: "Editor",
+                applicationName: "Editor",
+                bundleID: "com.apple.TextEdit",
+                availability: .visible
+            ),
+            windowFrameGlobalPoints: SurfaceRect(x: 40, y: 40, width: 800, height: 600),
+            scaleFactor: 2
+        )
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            displays: [display1],
+            windows: [windowEntry]
+        )
+        defer { Task { await harness.stop() } }
+        try await waitUntilMain { harness.controller.isCaptureActive }
+        _ = try await harness.awaitNextSurfaceOutcome()
+
+        let listReq = try ControlMessage.listWindows(requestID: UUID()).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: listReq))
+        try await waitUntilMain { !harness.controller.surfaceState.advertisedWindows.isEmpty }
+        let advertisedID = try #require(harness.controller.surfaceState.advertisedWindows.keys.first)
+
+        let displayStartsBefore = await harness.captureSource.startCallCount()
+        let focusRequestID = UUID()
+        await harness.captureSource.fireUserStopDuringNextWindowStart()
+        let focusBytes = try ControlMessage.focusWindow(requestID: focusRequestID, identity: advertisedID).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: focusBytes))
+
+        try await waitUntilMain {
+            harness.controller.surfaceState.isCaptureSuppressedByUserStop
+                && harness.controller.surfaceState.pendingSurfaceActivationTokens.isEmpty
+        }
+
+        let syncRequestID = UUID()
+        let syncBytes = try ControlMessage.requestSurfaceSync(requestID: syncRequestID).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: syncBytes))
+
+        let firstOutcome = try await harness.awaitNextSurfaceOutcome()
+        #expect(firstOutcome.requestID == focusRequestID)
+        #expect(firstOutcome.surface == .unavailable(.captureFailed))
+        #expect(firstOutcome.rejection == .captureFailed)
+        #expect(harness.controller.isCaptureActive == false)
+        #expect(await harness.captureSource.startCallCount() == displayStartsBefore)
+    }
+}
