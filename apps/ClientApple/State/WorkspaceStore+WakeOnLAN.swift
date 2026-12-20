@@ -12,9 +12,14 @@ struct PendingWakeAttempt: Equatable, Identifiable, Sendable {
 }
 
 struct WakeOnLANRuntimeState {
+    struct ActiveIntentTask {
+        let hostID: UUID
+        let task: Task<OSSurfaceWakeExecutionResult, Never>
+    }
+
     var activeWakeToken: UUID?
     var activeWakeTask: Task<OSSurfaceWakeExecutionResult, Never>?
-    var activeWakeIntentTasks: [UUID: Task<OSSurfaceWakeExecutionResult, Never>] = [:]
+    var activeWakeIntentTasks: [UUID: ActiveIntentTask] = [:]
     var entitlementStatusProvider: (@Sendable () -> WakeOnLANEntitlementStatus)?
     var clientOverride: WakeOnLANClient?
     var hasLocalNetworkOverride: (@MainActor @Sendable () -> Bool)?
@@ -36,7 +41,7 @@ extension WorkspaceStore {
         set { wakeRuntime.activeWakeTask = newValue }
     }
 
-    var activeWakeIntentTasks: [UUID: Task<OSSurfaceWakeExecutionResult, Never>] {
+    var activeWakeIntentTasks: [UUID: WakeOnLANRuntimeState.ActiveIntentTask] {
         get { wakeRuntime.activeWakeIntentTasks }
         set { wakeRuntime.activeWakeIntentTasks = newValue }
     }
@@ -66,6 +71,18 @@ extension WorkspaceStore {
         activeWakeTask = nil
         activeWakeToken = nil
         pendingWakeAttempt = nil
+    }
+
+    func cancelPendingWake(forHostPublicKeyHex publicKeyHex: String) {
+        if pendingWakeAttempt?.hostPublicKeyHex == publicKeyHex {
+            cancelPendingWake()
+        }
+        let targetHostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: publicKeyHex)
+        let matching = activeWakeIntentTasks.filter { $0.value.hostID == targetHostID }
+        for (taskID, entry) in matching {
+            activeWakeIntentTasks.removeValue(forKey: taskID)
+            entry.task.cancel()
+        }
     }
 
     @discardableResult
@@ -107,21 +124,26 @@ extension WorkspaceStore {
 
         switch result {
         case let .ready(_, route):
-            if isStillCurrent,
-               connectWhenReady,
+            guard isStillCurrent else {
+                return .failed(.cancelled)
+            }
+            guard let targetHost = pairedHosts.first(where: { $0.publicKeyHex == host.publicKeyHex }) else {
+                return .failed(.hostNotFound)
+            }
+            if connectWhenReady,
                isSceneActive,
                !faceIDLockController.shouldBlockVideoFrames,
                !connectionState.isConnected,
                operationState == .idle {
-                let targetHost = pairedHosts.first(where: { $0.publicKeyHex == host.publicKeyHex }) ?? host
                 try? await connect(to: targetHost, preferredRoute: route, replacePendingConnect: true)
             }
+            return result
         case let .failed(error):
             if isStillCurrent, error != .cancelled {
                 lastErrorMessage = OSSurfaceWakeDialogCopy.message(for: result, hostName: host.hostName)
             }
+            return result
         }
-        return result
     }
 
     func handleOSSurfaceWakeRequest(hostID: UUID) async -> OSSurfaceWakeExecutionResult {
@@ -130,7 +152,7 @@ extension WorkspaceStore {
         let task = Task<OSSurfaceWakeExecutionResult, Never> {
             await coordinator.runWakeIntent(hostID: hostID)
         }
-        activeWakeIntentTasks[taskID] = task
+        activeWakeIntentTasks[taskID] = WakeOnLANRuntimeState.ActiveIntentTask(hostID: hostID, task: task)
         let result = await withTaskCancellationHandler {
             await task.value
         } onCancel: {
@@ -143,8 +165,8 @@ extension WorkspaceStore {
     func cancelActiveWakeIntentTasks() {
         let running = activeWakeIntentTasks
         activeWakeIntentTasks.removeAll()
-        for task in running.values {
-            task.cancel()
+        for entry in running.values {
+            entry.task.cancel()
         }
     }
 

@@ -223,7 +223,7 @@ extension ClientWakeOnLANTests {
             route: lanRoute
         )
         #expect(await okCoordinator.runWakeIntent(hostID: hostID) == expected)
-        #expect(okEffects.entries == ["loadHosts", "loadIdentity", "wakeHost", "snapshot:awake"])
+        #expect(okEffects.entries == ["loadHosts", "loadIdentity", "wakeHost", "loadHosts", "snapshot:awake"])
 
         let failEffects = WakeEffectLog()
         let failCoordinator = makeLawCoordinator(
@@ -234,6 +234,64 @@ extension ClientWakeOnLANTests {
         )
         #expect(await failCoordinator.runWakeIntent(hostID: hostID) == .failed(.timedOut))
         #expect(failEffects.entries == ["loadHosts", "loadIdentity", "wakeHost"])
+    }
+
+    @Test("Removing a Host during wake cancels the attempt and opens 0 sessions")
+    func removingHostDuringWakeCancelsAndNeverConnects() async throws {
+        let hostKey = NoisePrivateKey().publicKey
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        _ = try ClientIdentityStore(backend: keychain).loadOrCreateStaticKey()
+        let lanRoute = TransportRoute.localNetwork(host: "192.168.1.20", port: 51234)
+        let host = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: [lanRoute.canonicalString],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: 1000,
+            wakeMACAddresses: ["02:11:22:33:44:55"]
+        )
+        _ = try await hostStore.saveHost(host)
+
+        let probeEntered = WakeAsyncGate()
+        let allowProbeFinish = WakeAsyncGate()
+        let connectCalls = WakeCounterBox()
+        let store = makeStore(
+            keychain: keychain,
+            snapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
+            transportFactory: { _ in
+                connectCalls.increment()
+                return ScriptedHostUpdateTransport()
+            }
+        )
+        store.wakeEntitlementStatusProvider = { .granted }
+        store.wakeHasLocalNetworkOverride = { true }
+        store.isProtectedDataAvailable = { true }
+        store.wakeOnLANClientOverride = WakeOnLANClient(
+            broadcastTargets: { ["192.168.1.255"] },
+            sendBroadcast: { _, _, _ in },
+            hostAddressResolver: { _ in ["192.168.1.20"] },
+            probeHost: { _, _, _, _ in
+                await probeEntered.signal()
+                await allowProbeFinish.wait()
+            },
+            sleep: { _ in }
+        )
+        await store.loadPairedHosts()
+
+        let wakeTask = Task { @MainActor in
+            await store.wakeHost(host, connectWhenReady: true)
+        }
+        await probeEntered.wait()
+        await store.removeHost(host)
+        await allowProbeFinish.signal()
+
+        let result = await wakeTask.value
+        #expect(result == .failed(.cancelled) || result == .failed(.hostNotFound))
+        #expect(connectCalls.value == 0)
+        #expect(!store.connectionState.isConnected)
+        #expect(store.activeTransportRoute == nil)
+        #expect(store.pendingWakeAttempt == nil)
     }
 
     private func makeLawCoordinator(

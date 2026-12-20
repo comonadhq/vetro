@@ -110,6 +110,9 @@ struct OSSurfaceWakeCoordinator: Sendable {
             if let blocked = await checkAuthorizationError(expectedGeneration: expectedGeneration) {
                 return .failed(blocked)
             }
+            if let pairingError = await verifyHostStillPaired(hostID: hostID) {
+                return .failed(pairingError)
+            }
             await updatePowerStateSnapshot(hostID, .awake, clock())
             return .ready(
                 HostPowerUpdate(hostID: hostID, hostName: resolved.record.hostName, powerState: .awake),
@@ -193,6 +196,22 @@ struct OSSurfaceWakeCoordinator: Sendable {
                 identityKey: identityKey
             )
         )
+    }
+
+    private func verifyHostStillPaired(hostID: UUID) async -> OSSurfaceWakeError? {
+        let liveHosts: [PairedHostRecord]
+        do {
+            liveHosts = try await loadHosts()
+        } catch {
+            return .keychainLocked
+        }
+        guard liveHosts.contains(where: {
+            WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == hostID
+        }) else {
+            await onHostMissing()
+            return .hostNotFound
+        }
+        return nil
     }
 
     private func blockedError(
