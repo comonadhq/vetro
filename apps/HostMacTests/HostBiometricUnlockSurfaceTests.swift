@@ -341,12 +341,13 @@ extension HostBiometricUnlockSurfaceTests {
         defer { Task { await harness.stop() } }
         try await waitUntilMain { harness.controller.activeSessionID != nil }
         let session1ID = try #require(harness.controller.activeSessionID)
+        let arbiter = try #require(harness.controller.sessionArbiter)
 
         await harness.captureSource.blockDisplayStartWithUserStop(displayID: 1)
-        let helloBytes = try ControlMessage.hello(
-            HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
-        ).encode()
-        try await harness.client.sendFrame(WireFrame(channel: .control, payload: helloBytes))
+        let hello = HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
+        let staleHello = Task { @MainActor in
+            await harness.controller.handleHello(hello, sessionID: session1ID, on: arbiter)
+        }
         await harness.captureSource.awaitDisplayStartEntered()
 
         await harness.client.close()
@@ -356,6 +357,7 @@ extension HostBiometricUnlockSurfaceTests {
         let client2 = ClientQuicTransport(clientStaticKey: harness.clientKey)
         defer { Task { await client2.close() } }
         _ = try await client2.connect(host: "127.0.0.1", port: port, hostPublicKey: harness.hostPublicKey)
+        let helloBytes = try ControlMessage.hello(hello).encode()
         try await client2.sendFrame(WireFrame(channel: .control, payload: helloBytes))
         try await waitUntilMain {
             harness.controller.activeSessionID != nil
@@ -363,9 +365,8 @@ extension HostBiometricUnlockSurfaceTests {
                 && harness.controller.isCaptureActive
         }
 
-        let stopsBeforeRelease = await harness.captureSource.stopCallCount()
         await harness.captureSource.releaseBlockedDisplayStart()
-        try await waitUntilMain { await harness.captureSource.stopCallCount() > stopsBeforeRelease }
+        await staleHello.value
 
         let syncID = UUID()
         let syncBytes = try ControlMessage.requestSurfaceSync(requestID: syncID).encode()

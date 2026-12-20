@@ -329,7 +329,7 @@ extension HostSessionController {
         return await sessionArbiter.negotiatedFeatures(for: sessionID)
     }
 
-    private func handleHello(
+    func handleHello(
         _ hello: HelloPayload,
         sessionID: UUID,
         on host: HostSessionArbiter
