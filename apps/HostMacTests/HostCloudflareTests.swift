@@ -309,11 +309,14 @@ extension HostCloudflareTests {
                 loopbackPort: 0
             )
         }
-        await gate.waitUntilPaused()
-        await controller.stopCloudflareTunnel()
-        await gate.release()
+        do {
+            try await stopCloudflareDuringPausedTeardown(controller: controller, gate: gate)
+        } catch {
+            _ = try? await startTask.value
+            throw error
+        }
 
-        await #expect(throws: NetworkAdapterError.self) {
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
             _ = try await startTask.value
         }
         #expect(controller.cloudflareState.activeRoute == nil)

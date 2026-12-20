@@ -32,6 +32,14 @@
       "obligation": "FO-PROBE-1"
     },
     {
+      "path": "apps/HostMacTests/HostCloudflareTestDoubles.swift",
+      "obligation": "CF-QUICK-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCloudflareTests.swift",
+      "obligation": "CF-QUICK-1"
+    },
+    {
       "path": "docs/plans/vetro-v1/**",
       "obligation": "B06-AUDIT-1"
     },

@@ -395,3 +395,33 @@ final class HostSyncClockGate: @unchecked Sendable {
         condition.unlock()
     }
 }
+
+@MainActor
+func stopCloudflareDuringPausedTeardown(
+    controller: HostSessionController,
+    gate: HostTestPauseGate
+) async throws {
+    let stopCompleted = Mutex(false)
+    var stopTask: Task<Void, Never>?
+    let outcome: Result<Void, any Error>
+    do {
+        try await withTaskCancellationHandler {
+            await gate.waitUntilPaused()
+            let startEpoch = controller.cloudflareEpoch
+            stopTask = Task { @MainActor in
+                await controller.stopCloudflareTunnel()
+                stopCompleted.withLock { $0 = true }
+            }
+            try await waitUntilMain { controller.cloudflareEpoch > startEpoch }
+            #expect(stopCompleted.withLock { $0 } == false)
+        } onCancel: {
+            Task { await gate.release() }
+        }
+        outcome = .success(())
+    } catch {
+        outcome = .failure(error)
+    }
+    await gate.release()
+    await stopTask?.value
+    try outcome.get()
+}
