@@ -159,15 +159,21 @@ extension WorkspaceStore {
         token: UUID,
         startLockGeneration: UInt64
     ) async {
-        let stillValid = activeSessionToken == token
-            && macUnlockState.activeRequestSessionToken == token
+        let matchesActiveRequest = macUnlockState.activeRequestSessionToken == token
             && macUnlockState.activeRequestID == challenge.requestID
+        let stillValid = activeSessionToken == token
+            && matchesActiveRequest
             && !faceIDLockController.shouldBlockVideoFrames
             && faceIDLockController.lockGeneration == startLockGeneration
             && !Task.isCancelled
 
         guard stillValid else {
+            let replacedByAnotherRequest = macUnlockState.activeRequestID != nil && !matchesActiveRequest
+            if matchesActiveRequest {
+                cancelPendingMacUnlockFlow(clearNotice: false)
+            }
             if activeSessionToken == token,
+               !replacedByAnotherRequest,
                let cancelled = try? UnlockApprovalPayload(
                    requestID: challenge.requestID,
                    challengeID: challenge.challengeID,
@@ -176,7 +182,6 @@ extension WorkspaceStore {
                ) {
                 await sendControlMessage(.submitUnlockApproval(cancelled))
             }
-            cancelPendingMacUnlockFlow(clearNotice: false)
             return
         }
 
@@ -198,6 +203,11 @@ extension WorkspaceStore {
 
     func handleIncomingUnlockResult(_ result: UnlockResultPayload, token: UUID) async {
         guard activeSessionToken == token else {
+            return
+        }
+        if let activeID = macUnlockState.activeRequestID,
+           activeID != result.requestID,
+           result.status != .unlocked {
             return
         }
         if macUnlockState.activeRequestID == result.requestID || macUnlockState.activeRequestID == nil {

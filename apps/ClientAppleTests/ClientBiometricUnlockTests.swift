@@ -31,12 +31,7 @@ struct ClientBiometricUnlockTests {
         defer { Task { await store.disconnect(reason: "test cleanup") } }
 
         #expect(!store.canOfferBiometricMacUnlock)
-        let lockedState = HostLockStatePayload(
-            isScreenLocked: true,
-            isRemoteUnlockEnabled: true,
-            isRemoteUnlockConfigured: true
-        )
-        try await transport.enqueueControl(.hostLockState(lockedState))
+        try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { store.canOfferBiometricMacUnlock }
 
         let requestID = try #require(await store.requestBiometricMacUnlock())
@@ -86,13 +81,7 @@ struct ClientBiometricUnlockTests {
             let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
             defer { Task { await store.disconnect(reason: "test cleanup") } }
 
-            try await transport.enqueueControl(.hostLockState(
-                HostLockStatePayload(
-                    isScreenLocked: true,
-                    isRemoteUnlockEnabled: true,
-                    isRemoteUnlockConfigured: true
-                )
-            ))
+            try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
             try await waitForCondition { store.canOfferBiometricMacUnlock }
 
             let requestID = try #require(await store.requestBiometricMacUnlock())
@@ -137,13 +126,7 @@ struct ClientBiometricUnlockTests {
         let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
         defer { Task { await store.disconnect(reason: "test cleanup") } }
 
-        try await transport.enqueueControl(.hostLockState(
-            HostLockStatePayload(
-                isScreenLocked: true,
-                isRemoteUnlockEnabled: true,
-                isRemoteUnlockConfigured: true
-            )
-        ))
+        try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { store.macUnlockState.hostLockState?.isScreenLocked == true }
 
         #expect(!store.canOfferBiometricMacUnlock)
@@ -181,13 +164,7 @@ struct ClientBiometricUnlockTests {
         )
         defer { Task { await store.disconnect(reason: "test cleanup") } }
 
-        try await transport.enqueueControl(.hostLockState(
-            HostLockStatePayload(
-                isScreenLocked: true,
-                isRemoteUnlockEnabled: true,
-                isRemoteUnlockConfigured: true
-            )
-        ))
+        try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { store.canOfferBiometricMacUnlock }
 
         let requestID = try #require(await store.requestBiometricMacUnlock())
@@ -243,12 +220,7 @@ struct ClientBiometricUnlockTests {
         let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
         defer { Task { await store.disconnect(reason: "test cleanup") } }
 
-        let locked = HostLockStatePayload(
-            isScreenLocked: true,
-            isRemoteUnlockEnabled: true,
-            isRemoteUnlockConfigured: true
-        )
-        try await transport.enqueueControl(.hostLockState(locked))
+        try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { store.canOfferBiometricMacUnlock }
         #expect(store.macUnlockBannerPresentation == .prompt)
 
@@ -282,17 +254,7 @@ struct ClientBiometricUnlockTests {
         let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
         defer { Task { await store.disconnect(reason: "test cleanup") } }
 
-        let locked = HostLockStatePayload(
-            isScreenLocked: true,
-            isRemoteUnlockEnabled: true,
-            isRemoteUnlockConfigured: true
-        )
-        let unlocked = HostLockStatePayload(
-            isScreenLocked: false,
-            isRemoteUnlockEnabled: true,
-            isRemoteUnlockConfigured: true
-        )
-        try await transport.enqueueControl(.hostLockState(locked))
+        try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { store.canOfferBiometricMacUnlock }
 
         let failReq = try #require(await store.requestBiometricMacUnlock())
@@ -301,16 +263,16 @@ struct ClientBiometricUnlockTests {
             status: .failedUnlockDidNotClear
         )))
         try await waitForCondition { store.macUnlockState.isFailureNotice }
-        try await transport.enqueueControl(.hostLockState(unlocked))
+        try await transport.enqueueControl(.hostLockState(Self.unlockedHostState))
         try await waitForCondition { store.macUnlockState.hostLockState?.isScreenLocked == false }
         #expect(store.macUnlockBannerPresentation == .none)
 
-        try await transport.enqueueControl(.hostLockState(locked))
+        try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { store.canOfferBiometricMacUnlock }
         let okReq = try #require(await store.requestBiometricMacUnlock())
         try await transport.enqueueControl(.unlockResult(UnlockResultPayload(requestID: okReq, status: .unlocked)))
         try await waitForCondition { store.macUnlockState.hostLockState?.isScreenLocked == false }
-        try await transport.enqueueControl(.hostLockState(unlocked))
+        try await transport.enqueueControl(.hostLockState(Self.unlockedHostState))
         if case let .notice(message, isFailure) = store.macUnlockBannerPresentation {
             #expect(String(localized: message) == String(localized: WorkspaceStore.macUnlockNotice(for: .unlocked)))
             #expect(!isFailure)
@@ -318,13 +280,83 @@ struct ClientBiometricUnlockTests {
             Issue.record("Expected unlocked success notice to remain visible after hostLockState(false)")
         }
 
-        try await transport.enqueueControl(.hostLockState(locked))
+        try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { store.macUnlockState.hostLockState?.isScreenLocked == true }
         #expect(store.macUnlockBannerPresentation == .prompt)
+    }
+
+    @Test("Stale cancelled biometric prompt does not cancel a replacement unlock flow")
+    func staleCancelledPromptDoesNotCancelReplacementFlow() async throws {
+        let firstGate = BiometricContinuationGate()
+        let secondGate = BiometricContinuationGate()
+        let callIndex = Mutex<Int>(0)
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { true },
+            evaluateBiometrics: { _ in
+                let idx = callIndex.withLock { n -> Int in n += 1
+                    return n
+                }
+                return idx == 1 ? await firstGate.wait() : await secondGate.wait()
+            }
+        )
+        let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
+        defer { Task { await store.disconnect(reason: "test cleanup") } }
+
+        try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
+        try await waitForCondition { store.canOfferBiometricMacUnlock }
+
+        let req1 = try #require(await store.requestBiometricMacUnlock())
+        try await transport.enqueueControl(.unlockChallenge(makeChallenge(requestID: req1, nonceByte: 0x51)))
+        try await waitForCondition { store.macUnlockState.isAuthenticating }
+
+        await store.handleScenePhaseChange(.background)
+        await store.handleScenePhaseChange(.active)
+        let req2 = try #require(await store.requestBiometricMacUnlock())
+        try await transport.enqueueControl(.unlockChallenge(makeChallenge(requestID: req2, nonceByte: 0x52)))
+        try await waitForCondition {
+            store.macUnlockState.activeRequestID == req2 && store.macUnlockState.isAuthenticating
+        }
+
+        await firstGate.resume(with: .authenticated)
+        for _ in 0 ..< 5 { await Task.yield() }
+        #expect(store.macUnlockState.activeRequestID == req2)
+        #expect(store.macUnlockState.isAuthenticating)
+
+        await secondGate.resume(with: .authenticated)
+        try await waitForCondition { store.macUnlockState.isAwaitingHostResult }
+        let sent = await transport.sentControlMessages
+        let sentReq2Approved = sent.contains {
+            if case let .submitUnlockApproval(a) = $0 {
+                return a.requestID == req2 && a.biometricOutcome == .authenticated
+            }
+            return false
+        }
+        let sentReq1 = sent.contains {
+            if case let .submitUnlockApproval(a) = $0 { return a.requestID == req1 }
+            return false
+        }
+        #expect(sentReq2Approved)
+        #expect(!sentReq1)
     }
 }
 
 private extension ClientBiometricUnlockTests {
+    static let lockedHostState = HostLockStatePayload(
+        isScreenLocked: true, isRemoteUnlockEnabled: true, isRemoteUnlockConfigured: true
+    )
+    static let unlockedHostState = HostLockStatePayload(
+        isScreenLocked: false, isRemoteUnlockEnabled: true, isRemoteUnlockConfigured: true
+    )
+
+    func makeChallenge(requestID: UUID, nonceByte: UInt8) throws -> UnlockChallengePayload {
+        try UnlockChallengePayload(
+            requestID: requestID,
+            challengeID: UUID(),
+            nonce: Data(repeating: nonceByte, count: 32),
+            expiresAtUnixSeconds: 1_900_000_030
+        )
+    }
+
     func makeConnectedStore(
         lockController: FaceIDLockController? = nil,
         authenticator: MacUnlockBiometricAuthenticator
