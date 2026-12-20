@@ -322,7 +322,7 @@ actor HostTestPauseGate {
     }
 
     func waitUntilPaused() async {
-        if paused {
+        if paused || released {
             return
         }
         await withCheckedContinuation { pausedWaiter = $0 }
@@ -407,6 +407,7 @@ func stopCloudflareDuringPausedTeardown(
     do {
         try await withTaskCancellationHandler {
             await gate.waitUntilPaused()
+            try Task.checkCancellation()
             let startEpoch = controller.cloudflareEpoch
             stopTask = Task { @MainActor in
                 await controller.stopCloudflareTunnel()
@@ -424,4 +425,22 @@ func stopCloudflareDuringPausedTeardown(
     await gate.release()
     await stopTask?.value
     try outcome.get()
+}
+
+@MainActor
+func expectCancelledPausedTeardownStopExitsCleanly(controller: HostSessionController) async throws {
+    let gate = HostTestPauseGate()
+    await gate.release()
+    await gate.waitUntilPaused()
+
+    let epochBefore = controller.cloudflareEpoch
+    let cancelledGate = HostTestPauseGate()
+    let task = Task { @MainActor in
+        withUnsafeCurrentTask { $0?.cancel() }
+        try await stopCloudflareDuringPausedTeardown(controller: controller, gate: cancelledGate)
+    }
+    await #expect(throws: CancellationError.self) {
+        try await task.value
+    }
+    #expect(controller.cloudflareEpoch == epochBefore)
 }

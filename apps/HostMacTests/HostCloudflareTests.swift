@@ -324,6 +324,12 @@ extension HostCloudflareTests {
         #expect(runner.launches.count == 1)
     }
 
+    @Test("Cancelled paused-teardown stop helper exits immediately without stopping controller")
+    func cancelledPausedTeardownStopHelperExitsCleanly() async throws {
+        let controller = try makeHostCFController(runner: StubHostCloudflaredRunner(stderrLines: []))
+        try await expectCancelledPausedTeardownStopExitsCleanly(controller: controller)
+    }
+
     @Test("Slow Quick Tunnel launch shares one authoritative idle deadline between supervisor and listener")
     func slowQuickTunnelLaunchUsesSingleAuthoritativeIdleDeadline() async throws {
         let nowBox = Mutex<Int64>(1_800_000_000)
