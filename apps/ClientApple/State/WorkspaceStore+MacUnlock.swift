@@ -3,6 +3,7 @@ import Foundation
 
 struct ClientMacUnlockRuntime {
     var promptTask: Task<Void, Never>?
+    var timeoutTask: Task<Void, Never>?
     var externalPromptToken: UUID?
 }
 
@@ -51,6 +52,7 @@ extension WorkspaceStore {
         macUnlockState.isAuthenticating = false
         macUnlockState.isAwaitingHostResult = false
         macUnlockState.noticeMessage = nil
+        scheduleMacUnlockTimeout(for: requestID, sessionToken: activeSessionToken)
         await sendControlMessage(.requestUnlockChallenge(requestID: requestID))
         return requestID
     }
@@ -96,6 +98,8 @@ extension WorkspaceStore {
         }
         let startLockGeneration = faceIDLockController.lockGeneration
         let hostName = connectedMacDisplayName
+        macUnlockRuntime.timeoutTask?.cancel()
+        macUnlockRuntime.timeoutTask = nil
         macUnlockState.isAwaitingChallenge = false
         macUnlockState.isAuthenticating = true
         let promptToken = faceIDLockController.beginExternalBiometricPrompt()
@@ -160,6 +164,7 @@ extension WorkspaceStore {
         }
         macUnlockState.isAuthenticating = false
         macUnlockState.isAwaitingHostResult = true
+        scheduleMacUnlockTimeout(for: challenge.requestID, sessionToken: token)
         await sendControlMessage(.submitUnlockApproval(outboundApproval))
     }
 
@@ -189,6 +194,8 @@ extension WorkspaceStore {
     func cancelPendingMacUnlockFlow(clearNotice: Bool) {
         macUnlockRuntime.promptTask?.cancel()
         macUnlockRuntime.promptTask = nil
+        macUnlockRuntime.timeoutTask?.cancel()
+        macUnlockRuntime.timeoutTask = nil
         if let promptToken = macUnlockRuntime.externalPromptToken {
             macUnlockRuntime.externalPromptToken = nil
             faceIDLockController.endExternalBiometricPrompt(promptToken)
@@ -200,6 +207,24 @@ extension WorkspaceStore {
         macUnlockState.isAwaitingHostResult = false
         if clearNotice {
             macUnlockState.noticeMessage = nil
+        }
+    }
+
+    private func scheduleMacUnlockTimeout(for requestID: UUID, sessionToken: UUID?) {
+        macUnlockRuntime.timeoutTask?.cancel()
+        let timeout = Duration.seconds(Int64(UnlockChallengePayload.challengeTTLSeconds))
+        macUnlockRuntime.timeoutTask = Task<Void, Never> { @MainActor [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard let self,
+                  !Task.isCancelled,
+                  self.macUnlockState.activeRequestID == requestID,
+                  self.macUnlockState.activeRequestSessionToken == sessionToken,
+                  self.macUnlockState.isAwaitingChallenge || self.macUnlockState.isAwaitingHostResult
+            else {
+                return
+            }
+            self.cancelPendingMacUnlockFlow(clearNotice: false)
+            self.macUnlockState.noticeMessage = Self.macUnlockNotice(for: .refusedExpiredOrReplay)
         }
     }
 
