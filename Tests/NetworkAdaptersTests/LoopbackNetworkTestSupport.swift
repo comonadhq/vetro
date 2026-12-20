@@ -13,6 +13,7 @@ final class LoopbackNetworkConcurrencyGate: Sendable {
     private struct State {
         var active = 0
         var waiters: [Waiter] = []
+        var waiterObservers: [(minCount: Int, continuation: CheckedContinuation<Void, Never>)] = []
     }
 
     private let limit: Int
@@ -24,6 +25,25 @@ final class LoopbackNetworkConcurrencyGate: Sendable {
 
     var activeCount: Int {
         state.withLock { $0.active }
+    }
+
+    var queuedWaiterCount: Int {
+        state.withLock { $0.waiters.count }
+    }
+
+    func waitUntilWaiterCount(atLeast count: Int) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let ready = state.withLock { current -> Bool in
+                if current.waiters.count >= count {
+                    return true
+                }
+                current.waiterObservers.append((minCount: count, continuation: continuation))
+                return false
+            }
+            if ready {
+                continuation.resume()
+            }
+        }
     }
 
     func withPermit<R: Sendable>(_ operation: @Sendable () async throws -> R) async throws -> R {
@@ -62,16 +82,28 @@ final class LoopbackNetworkConcurrencyGate: Sendable {
                 case cancel
                 case queued
             }
-            let action = state.withLock { current -> Action in
+            let (action, satisfiedObservers): (Action, [CheckedContinuation<Void, Never>]) = state.withLock { current in
                 if Task.isCancelled {
-                    return .cancel
+                    return (.cancel, [])
                 }
                 if current.active < limit {
                     current.active += 1
-                    return .resume
+                    return (.resume, [])
                 }
                 current.waiters.append(Waiter(id: waiterID, continuation: continuation))
-                return .queued
+                let waiterCount = current.waiters.count
+                var ready: [CheckedContinuation<Void, Never>] = []
+                current.waiterObservers.removeAll { observer in
+                    if observer.minCount <= waiterCount {
+                        ready.append(observer.continuation)
+                        return true
+                    }
+                    return false
+                }
+                return (.queued, ready)
+            }
+            for observer in satisfiedObservers {
+                observer.resume()
             }
             switch action {
             case .resume:
@@ -186,41 +218,63 @@ private final class PermitSignalBox: Sendable {
 @Suite("Loopback Network Concurrency Gate")
 struct LoopbackNetworkConcurrencyGateTests {
     @Test("Concurrency gate bounds active permits and restores permit after thrown error")
-    func concurrencyGateBoundsActivePermitsAndRestoresOnError() async {
+    func concurrencyGateBoundsActivePermitsAndRestoresOnError() async throws {
+        struct ProbeError: Error {}
         let gate = LoopbackNetworkConcurrencyGate(limit: 2)
+        let firstSignal = PermitSignalBox()
+        let secondSignal = PermitSignalBox()
         let active = Mutex(0)
         let maxObserved = Mutex(0)
-        let caughtErrors = Mutex(0)
+        let completed = Mutex(0)
 
-        await withTaskGroup(of: Void.self) { group in
-            for index in 0 ..< 8 {
-                group.addTask {
-                    do {
-                        try await gate.withPermit {
-                            let current = active.withLock { value -> Int in
-                                value += 1
-                                return value
-                            }
-                            maxObserved.withLock { peak in
-                                if current > peak { peak = current }
-                            }
-                            defer { active.withLock { $0 -= 1 } }
-                            try await Task.sleep(for: .milliseconds(5))
-                            if index == 3 {
-                                struct ProbeError: Error {}
-                                throw ProbeError()
-                            }
-                        }
-                    } catch {
-                        caughtErrors.withLock { $0 += 1 }
-                    }
+        let runTracked: @Sendable (@escaping @Sendable () async throws -> Void) async throws -> Void = { body in
+            try await gate.withPermit {
+                let current = active.withLock { value -> Int in
+                    value += 1
+                    return value
                 }
+                maxObserved.withLock { if current > $0 { $0 = current } }
+                defer { active.withLock { $0 -= 1 } }
+                try await body()
             }
         }
-        #expect(caughtErrors.withLock { $0 } == 1)
+
+        let holder1 = Task {
+            try await runTracked {
+                await firstSignal.enterAndWaitUntilReleased()
+                completed.withLock { $0 += 1 }
+            }
+        }
+        let holder2 = Task {
+            try await runTracked {
+                await secondSignal.enterAndWaitUntilReleased()
+                completed.withLock { $0 += 1 }
+            }
+        }
+        await firstSignal.waitUntilEntered()
+        await secondSignal.waitUntilEntered()
+        #expect(active.withLock { $0 } == 2)
+        #expect(gate.activeCount == 2)
+
+        let failingWaiter = Task { try await runTracked { throw ProbeError() } }
+        let trailingWaiter = Task { try await runTracked { completed.withLock { $0 += 1 } } }
+        await gate.waitUntilWaiterCount(atLeast: 2)
+        #expect(active.withLock { $0 } == 2)
+        #expect(gate.queuedWaiterCount == 2)
+
+        firstSignal.release()
+        secondSignal.release()
+        try await holder1.value
+        try await holder2.value
+        await #expect(throws: ProbeError.self) { try await failingWaiter.value }
+        try await trailingWaiter.value
+
+        #expect(completed.withLock { $0 } == 3)
         #expect(active.withLock { $0 } == 0)
-        #expect(maxObserved.withLock { $0 } <= 2)
+        #expect(maxObserved.withLock { $0 } == 2)
         #expect(gate.activeCount == 0)
+        #expect(gate.queuedWaiterCount == 0)
+        #expect(try await gate.withPermit { true } == true)
     }
 
     @Test("Cancelled waiter leaves permit available for later callers")
@@ -236,11 +290,13 @@ struct LoopbackNetworkConcurrencyGateTests {
         let waiter = Task {
             try await gate.withPermit {}
         }
-        try await Task.sleep(for: .milliseconds(10))
+        await gate.waitUntilWaiterCount(atLeast: 1)
+        #expect(gate.queuedWaiterCount == 1)
         waiter.cancel()
         await #expect(throws: CancellationError.self) {
             try await waiter.value
         }
+        #expect(gate.queuedWaiterCount == 0)
         signal.release()
         try await holder.value
         #expect(try await gate.withPermit { true } == true)
