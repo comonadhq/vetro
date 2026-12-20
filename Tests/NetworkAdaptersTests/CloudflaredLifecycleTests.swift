@@ -154,7 +154,21 @@ import TransportCore
             #expect(!handle.wasTerminated)
             #expect(expiredEpochs.withLock { $0.isEmpty })
 
+            let secondStopFinished = Mutex(false)
+            let secondStop = Task {
+                await supervisor.stop()
+                secondStopFinished.withLock { $0 = true }
+            }
+            for _ in 0 ..< 10 {
+                await Task.yield()
+            }
+            #expect(!secondStopFinished.withLock { $0 })
+            #expect(await supervisor.activeRoute == route)
+            #expect(!handle.wasTerminated)
+
             await terminateGate.release()
+            await secondStop.value
+            #expect(secondStopFinished.withLock { $0 })
             while expiredEpochs.withLock({ $0.isEmpty }) {
                 try await Task.sleep(for: .milliseconds(10))
             }

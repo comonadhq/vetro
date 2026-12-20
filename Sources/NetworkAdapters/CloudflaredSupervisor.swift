@@ -149,6 +149,7 @@ import TransportCore
         var activeHandle: (any CloudflaredProcessHandle)?
         var activeConfigDirectory: URL?
         var monitorTask: Task<Void, Never>?
+        private var pendingTerminations: [UUID: Task<Void, Never>] = [:]
         private var expiryTask: Task<Void, Never>?
         private var quickTunnelActivityChecker: ActivityChecker?
         private var onQuickTunnelExpired: ExpiryHandler?
@@ -306,7 +307,7 @@ import TransportCore
             if let startEpoch {
                 minimumAllowedEpoch = max(minimumAllowedEpoch, startEpoch)
             }
-            let startGeneration = await stopAndAdvanceGeneration()
+            let startGeneration = await stopAndAdvanceGeneration(awaitExistingTerminations: false)
             guard !Task.isCancelled, isEpochAllowed(startEpoch), generation == startGeneration else {
                 throw .connectionClosed
             }
@@ -322,17 +323,15 @@ import TransportCore
         }
 
         private func isEpochAllowed(_ startEpoch: UInt64?) -> Bool {
-            guard let startEpoch else {
-                return true
-            }
-            return startEpoch >= minimumAllowedEpoch
+            startEpoch.map { $0 >= minimumAllowedEpoch } ?? true
         }
 
-        private func stopAndAdvanceGeneration(minimumEpoch: UInt64? = nil) async -> UInt64 {
+        private func stopAndAdvanceGeneration(
+            minimumEpoch: UInt64? = nil,
+            awaitExistingTerminations: Bool = true
+        ) async -> UInt64 {
             if let minimumEpoch {
-                guard minimumEpoch >= minimumAllowedEpoch else {
-                    return generation
-                }
+                guard minimumEpoch >= minimumAllowedEpoch else { return generation }
                 minimumAllowedEpoch = minimumEpoch
             }
             generation &+= 1
@@ -345,13 +344,19 @@ import TransportCore
             activeHandle = nil
             let configDir = activeConfigDirectory
             activeConfigDirectory = nil
-            await handle?.terminate()
-            if let configDir {
-                try? FileManager.default.removeItem(at: configDir)
+            var tasksToAwait = awaitExistingTerminations ? Array(pendingTerminations.values) : []
+            if handle != nil || configDir != nil {
+                let termID = UUID()
+                let termTask = Task {
+                    await handle?.terminate()
+                    if let configDir { try? FileManager.default.removeItem(at: configDir) }
+                    self.pendingTerminations.removeValue(forKey: termID)
+                }
+                pendingTerminations[termID] = termTask
+                tasksToAwait.append(termTask)
             }
-            if generation == currentGeneration {
-                state = .stopped
-            }
+            for task in tasksToAwait { await task.value }
+            if generation == currentGeneration, pendingTerminations.isEmpty { state = .stopped }
             return currentGeneration
         }
 
