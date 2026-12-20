@@ -40,7 +40,8 @@
     "docs/reference/b06-s3-host-remote-update-contract.md",
     "docs/reference/b08-s1-os-surfaces-contract.md",
     "docs/reference/b18-s1-wake-on-lan-contract.md",
-    "docs/reference/b18-s4-biometric-unlock-contract.md"
+    "docs/reference/b18-s4-biometric-unlock-contract.md",
+    "docs/reference/b06-s4-delta-security-audit.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -1487,6 +1488,14 @@
         "client-biometric-unlock",
         "client-localization-export",
         "client-release-archive"
+      ]
+    },
+    {
+      "criterion": "B06-DELTA-AUDIT-1",
+      "controls": [
+        "os-surface-power-intents",
+        "wake-on-lan-client",
+        "host-biometric-unlock"
       ]
     }
   ],

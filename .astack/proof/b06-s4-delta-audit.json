@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "change": "b06-s4-delta-audit",
+  "base": "4dc70c8be4afeb59c2512b8aab23e104d83759b6",
+  "scope": [
+    {
+      "path": "docs/reference/b06-s4-delta-security-audit.md",
+      "obligation": "B06-DELTA-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B06.md",
+      "obligation": "B06-DELTA-AUDIT-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/index.md",
+      "obligation": "B06-DELTA-AUDIT-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "B06-DELTA-AUDIT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+      "symbol": "HostBiometricUnlockCoordinator"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Missing opt-in, view-only, untrusted Accessibility, unlocked screen, revoked peer, unapproved biometry, replay, expired nonce, or rate limit types 0 keys and logs to HostAuditLog with 0 password bytes.",
+        "modelRef": "UnlockSafety"
+      },
+      {
+        "name": "Disabling remote unlock or revoking any paired iPhone immediately deletes the Host Keychain password, turns opt-in off, clears active challenges, and logs an erasure record.",
+        "modelRef": "UnlockSafety"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0013-opt-in-biometric-lock-screen-unlock.md",
+        "decision": "D4"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "B06-DELTA-AUDIT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Delta security audit report covering B08 and B18 with 0 clean-room matches, STE compliance, and 1 GitHub issue per concrete finding (#204 to #225)"
+    },
+    "objects": [
+      {
+        "name": "AuditedSurface",
+        "link": {
+          "path": "docs/reference/b06-s4-delta-security-audit.md",
+          "symbol": "B08"
+        }
+      },
+      {
+        "name": "AuditRegister",
+        "link": {
+          "path": "docs/reference/b06-s4-delta-security-audit.md",
+          "symbol": "Findings"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "Audit",
+        "from": "AuditedSurface",
+        "to": "AuditRegister",
+        "link": {
+          "path": "docs/reference/b06-s4-delta-security-audit.md",
+          "symbol": "Audit"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "The audit report cites verified file paths and line ranges at commit 4dc70c8b across all four B08 and B18 surfaces, maps each concrete finding to its GitHub issue (#204 to #225), and gates v1.0.0 on closing all 5 high findings (#204 to #208).",
+    "laws": [],
+    "typedWitness": "docs/reference/b06-s4-delta-security-audit.md"
+  },
+  "abstraction": {
+    "hides": "Line-level threat analysis, verified control citations, and finding triage across B08 OS surfaces, short 0x04 power actions, LAN Wake-on-LAN, and opt-in biometric Lock Screen unlock behind one severity-ranked release-gate register.",
+    "callersKnow": [
+      "Five high findings (#204 to #208) block v1.0.0 and each closes in its own focused remediation PR.",
+      "Eight medium delta findings (#209 to #216) and nine low findings (#217 to #225) are tracked individually on GitHub.",
+      "Clean-room verification across Sources, apps, Packages, and docs found 0 references to external commercial origins."
+    ],
+    "deletionTest": "Removing the audit report or finding tickets would drop the B06 D6 and B06 D7 release-gate record that blocks v1.0.0 until #204 to #208 close.",
+    "alternatives": [
+      {
+        "name": "Fix all five high findings in one combined audit PR",
+        "rejectedBecause": "B06 D1, B06 D6, and B06 D7 require one focused remediation PR per high finding with its own failing-before-fix regression test."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+          "symbol": "evaluateApproval"
+        },
+        "modelAction": "EvaluateApprovedUnlock"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+          "symbol": "eraseOnDisableOrRevoke"
+        },
+        "modelAction": "DisableOptIn"
+      }
+    ],
+    "omitted": [
+      "This docs-only PR records the B06/S4 delta audit findings (#204 to #225) and updates the B06 session plan; code remediations land in separate PRs for #204, #205, #206, #207, and #208."
+    ]
+  },
+  "model": {
+    "module": "formal/BiometricUnlockSafety.tla",
+    "config": "formal/BiometricUnlockSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Single Mac Host and paired Client with opt-in, Keychain password presence, screen lock, view-only, Accessibility, peer pairing, iPhone idiom, Client App Lock, single-use challenge state (none/issued/consumed), expiry, and 3-attempt sliding rate-limit window (MaxAttempts = 3)."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "UnlockSafety"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "EvaluateApprovedUnlock",
+      "original": "    /\\ ~viewOnly\n    /\\ accessibilityTrusted\n    /\\ screenLocked",
+      "replacement": "    /\\ ~viewOnly\n    /\\ accessibilityTrusted\n    /\\ TRUE",
+      "defect": "Allow password typing when the Mac screen is not locked (risking typing into unlocked apps or Secure Input).",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    },
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "DisableOptIn",
+      "original": "DisableOptIn ==\n    /\\ optedIn\n    /\\ optedIn' = FALSE\n    /\\ hasStoredPassword' = FALSE",
+      "replacement": "DisableOptIn ==\n    /\\ optedIn\n    /\\ optedIn' = FALSE\n    /\\ hasStoredPassword' = hasStoredPassword",
+      "defect": "Leave the Mac Keychain password stored after the owner disables remote unlock.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    }
+  ],
+  "limits": [
+    "This PR publishes the B06/S4 delta audit report and plan update without editing runtime Swift code; #205, #206, and #207 document gaps against BiometricUnlockSafety.tla and WakeOnLANSafety.tla, while #204 and #208 cover regular input separation and 0x04 concurrency or frame-size limits outside those finite models."
+  ]
+}
