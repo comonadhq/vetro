@@ -55,36 +55,19 @@ struct ShortNoisePowerActionHardeningTests {
         let clientKey = NoisePrivateKey()
         let arbiter = makeDelayedArbiter(hostKey: hostKey, clientKey: clientKey)
         let hostHandlerCalls = Mutex(0)
+        let quicReplyHold = PowerReplyHoldLatch()
+        defer { quicReplyHold.release() }
         let quicServer = HostQuicServer(arbiter: arbiter)
         await arbiter.setPowerActionHandler { request in
             hostHandlerCalls.withLock { $0 += 1 }
-            await quicServer.stop()
+            await quicReplyHold.waitUntilReleased()
             return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
         }
         let quicPort = try await quicServer.listen(port: 0)
         defer { Task { await quicServer.stop() } }
 
-        let attempted = Mutex<[String]>([])
-        let client = ShortPowerActionClient(
-            hostAddressResolver: { _ in ["127.0.0.1", "127.0.0.1"] },
-            sendQUIC: { request, host, port throws(NetworkAdapterError) in
-                attempted.withLock { $0.append("quic:\(host)") }
-                let transport = ClientQuicTransport(clientStaticKey: clientKey)
-                return try await transport.sendPowerAction(
-                    request.action,
-                    requestID: request.requestID,
-                    host: host,
-                    port: port,
-                    hostPublicKey: request.hostPublicKey,
-                    timeoutSeconds: request.timeoutSeconds,
-                    canSendPowerFrame: request.canSendPowerFrame
-                )
-            },
-            sendDualWSS: { _, route, _ throws(NetworkAdapterError) in
-                attempted.withLock { $0.append("wss:\(route.canonicalString)") }
-                throw .connectionClosed
-            }
-        )
+        let recorder = FallbackAttemptRecorder()
+        let client = makePowerActionFallbackClient(clientKey: clientKey, recorder: recorder)
         let outcome = await client.sendPowerAction(
             .sleep,
             routes: [
@@ -93,10 +76,12 @@ struct ShortNoisePowerActionHardeningTests {
             ],
             hostPublicKey: hostKey.publicKey,
             hostAllowance: .personal,
-            timeoutSeconds: 2.0
+            timeoutSeconds: 0.12
         )
+        quicReplyHold.release()
         #expect(outcome == .replyUncertain)
-        #expect(attempted.withLock { $0 } == ["quic:127.0.0.1"])
+        #expect(recorder.quicErrorDetail?.contains("requestTimedOut") == true)
+        #expect(recorder.attempted == ["quic:127.0.0.1"])
         #expect(hostHandlerCalls.withLock { $0 } == 1)
         try await assertDualWSSLostReplyIsUncertain(
             arbiter: arbiter,
@@ -159,6 +144,39 @@ struct ShortNoisePowerActionHardeningTests {
         #expect(hostCalls.withLock { $0 } == 0)
     }
 
+    private func makePowerActionFallbackClient(
+        clientKey: NoisePrivateKey,
+        recorder: FallbackAttemptRecorder
+    ) -> ShortPowerActionClient {
+        ShortPowerActionClient(
+            hostAddressResolver: { _ in ["127.0.0.1", "127.0.0.1"] },
+            sendQUIC: { request, host, port throws(NetworkAdapterError) in
+                recorder.recordAttempt("quic:\(host)")
+                let transport = ClientQuicTransport(clientStaticKey: clientKey)
+                do throws(NetworkAdapterError) {
+                    return try await transport.sendPowerAction(
+                        request.action,
+                        requestID: request.requestID,
+                        host: host,
+                        port: port,
+                        hostPublicKey: request.hostPublicKey,
+                        timeoutSeconds: request.timeoutSeconds,
+                        canSendPowerFrame: request.canSendPowerFrame
+                    )
+                } catch {
+                    if case let .powerActionReplyUncertain(detail) = error {
+                        recorder.recordQUICErrorDetail(detail)
+                    }
+                    throw error
+                }
+            },
+            sendDualWSS: { _, route, _ throws(NetworkAdapterError) in
+                recorder.recordAttempt("wss:\(route.canonicalString)")
+                throw .connectionClosed
+            }
+        )
+    }
+
     private func makeDelayedArbiter(
         hostKey: NoisePrivateKey,
         clientKey: NoisePrivateKey
@@ -178,9 +196,13 @@ struct ShortNoisePowerActionHardeningTests {
         clientKey: NoisePrivateKey,
         hostPublicKey: NoisePublicKey
     ) async throws {
+        let wssHandlerCalls = Mutex(0)
+        let wssReplyHold = PowerReplyHoldLatch()
+        defer { wssReplyHold.release() }
         let wssServer = HostDualWebSocketServer(arbiter: arbiter)
         await arbiter.setPowerActionHandler { request in
-            await wssServer.stop()
+            wssHandlerCalls.withLock { $0 += 1 }
+            await wssReplyHold.waitUntilReleased()
             return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
         }
         let wssPort = try await wssServer.listen(port: 0)
@@ -192,15 +214,18 @@ struct ShortNoisePowerActionHardeningTests {
                 .sleep,
                 endpoint: wssEndpoint,
                 hostPublicKey: hostPublicKey,
-                timeoutSeconds: 2.0
+                timeoutSeconds: 0.12
             )
             Issue.record("Expected powerActionReplyUncertain on lost Dual-WSS reply")
         } catch {
-            guard case .powerActionReplyUncertain = error else {
+            guard case let .powerActionReplyUncertain(detail) = error else {
                 Issue.record("Expected powerActionReplyUncertain, got \(error)")
                 return
             }
+            #expect(detail.contains("requestTimedOut"))
         }
+        wssReplyHold.release()
+        #expect(wssHandlerCalls.withLock { $0 } == 1)
     }
 
     @Test("ClientTailnet waitUntilRunning bounds slow status refresh to remaining timeout and cancellation")
@@ -270,6 +295,54 @@ struct ShortNoisePowerActionHardeningTests {
             homeRelayRegion: "lhr",
             peers: []
         )
+    }
+}
+
+private final class FallbackAttemptRecorder: Sendable {
+    private struct State {
+        var attempted: [String] = []
+        var quicErrorDetail: String?
+    }
+
+    private let state = Mutex(State())
+
+    var attempted: [String] { state.withLock { $0.attempted } }
+    var quicErrorDetail: String? { state.withLock { $0.quicErrorDetail } }
+    func recordAttempt(_ value: String) { state.withLock { $0.attempted.append(value) } }
+    func recordQUICErrorDetail(_ value: String) { state.withLock { $0.quicErrorDetail = value } }
+}
+
+private final class PowerReplyHoldLatch: Sendable {
+    private struct State {
+        var released = false
+        var waiters: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state = Mutex(State())
+
+    func waitUntilReleased() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let shouldResume = state.withLock { current -> Bool in
+                if current.released { return true }
+                current.waiters.append(continuation)
+                return false
+            }
+            if shouldResume {
+                continuation.resume()
+            }
+        }
+    }
+
+    func release() {
+        let waiters = state.withLock { current -> [CheckedContinuation<Void, Never>] in
+            current.released = true
+            let pending = current.waiters
+            current.waiters.removeAll()
+            return pending
+        }
+        for waiter in waiters {
+            waiter.resume()
+        }
     }
 }
 

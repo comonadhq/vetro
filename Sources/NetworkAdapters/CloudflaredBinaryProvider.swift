@@ -99,14 +99,14 @@ import Synchronization
         public func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
             if let bundledURL {
                 try checkDirectory(bundledURL.deletingLastPathComponent(), source: .bundle)
-                try verifyBinary(bundledURL, source: .bundle)
+                try await verifyBinary(bundledURL, source: .bundle)
                 return bundledURL
             }
             let directory = try prepareCache()
             let binary = directory.appendingPathComponent("cloudflared")
             var info = stat()
             if lstat(binary.path, &info) == 0 {
-                try verifyBinary(binary, source: .cache)
+                try await verifyBinary(binary, source: .cache)
                 return binary
             }
             guard errno == ENOENT else { throw Self.unsafePath }
@@ -118,7 +118,7 @@ import Synchronization
                 )
             }
             try await extractVerifiedArchive(archiveData, into: prepareCache(), binaryDestination: binary)
-            try verifyBinary(binary, source: .cache)
+            try await verifyBinary(binary, source: .cache)
             return binary
         }
 
@@ -171,7 +171,7 @@ import Synchronization
             guard source == .cache, fchmod(descriptor, 0o700) == 0 else { throw Self.unsafePath }
         }
 
-        private func verifyBinary(_ url: URL, source: Source) throws(NetworkAdapterError) {
+        private func verifyBinary(_ url: URL, source: Source) async throws(NetworkAdapterError) {
             let descriptor = openPath(url, flags: O_RDONLY)
             guard descriptor >= 0 else { throw Self.unsafePath }
             defer { close(descriptor) }
@@ -181,7 +181,7 @@ import Synchronization
             guard try executableDigest(descriptor) == artifact.binarySHA256Hex else {
                 throw .cloudflaredUnavailable("cloudflared binary checksum mismatch")
             }
-            try verifySignature(url)
+            try await verifySignature(url)
             try enforcePrivateMode(descriptor, info: info, source: source)
             var current = stat()
             guard lstat(url.path, &current) == 0, current.st_dev == info.st_dev, current.st_ino == info.st_ino,
@@ -201,13 +201,25 @@ import Synchronization
             return digest.finalize().map { String(format: "%02x", $0) }.joined()
         }
 
-        private func verifySignature(_ url: URL) throws(NetworkAdapterError) {
-            var code: SecStaticCode?
-            var requirement: SecRequirement?
-            let flags = SecCSFlags(rawValue: kSecCSStrictValidate | kSecCSCheckAllArchitectures)
-            guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code,
-                  SecRequirementCreateWithString("anchor apple generic" as CFString, [], &requirement) == errSecSuccess,
-                  let requirement, SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess else {
+        private func verifySignature(_ url: URL) async throws(NetworkAdapterError) {
+            let isValid = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                DispatchQueue.global(qos: .utility).async {
+                    var code: SecStaticCode?
+                    var requirement: SecRequirement?
+                    let flags = SecCSFlags(rawValue: kSecCSStrictValidate | kSecCSCheckAllArchitectures)
+                    guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code,
+                          SecRequirementCreateWithString("anchor apple generic" as CFString, [], &requirement)
+                          == errSecSuccess,
+                          let requirement,
+                          SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess
+                    else {
+                        continuation.resume(returning: false)
+                        return
+                    }
+                    continuation.resume(returning: true)
+                }
+            }
+            guard isValid else {
                 throw .cloudflaredUnavailable("invalid cloudflared signature")
             }
         }
@@ -235,7 +247,7 @@ import Synchronization
                 throw .cloudflaredUnavailable("failed to extract cloudflared archive")
             }
             let extracted = stagingDir.appendingPathComponent("cloudflared")
-            try verifyBinary(extracted, source: .cache)
+            try await verifyBinary(extracted, source: .cache)
             guard renamex_np(extracted.path, binaryDestination.path, UInt32(RENAME_EXCL)) == 0 || errno == EEXIST else {
                 throw .cloudflaredUnavailable("failed to publish cloudflared")
             }
