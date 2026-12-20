@@ -272,7 +272,7 @@
     }
   ],
   "limits": [
-    "HostInputSafety.tla models regular input blocking and stuck-input release over finite keys and buttons; actual macOS CoreGraphics CGSessionCopyCurrentDictionary and HIToolbox IsSecureEventInputEnabled integration is verified by SystemInputSessionSecurityChecker, SystemHostPowerControlPort, and HostMac tests.",
+    "HostInputSafety.tla models regular input blocking and stuck-input release over finite keys and buttons. InputEngineLockSecurityTests and HostBiometricUnlockSecurityTests verify the gate and release sequences against simulated InputSessionSecurityChecking and HostPowerControlPort states; live macOS CGSessionCopyCurrentDictionary and IsSecureEventInputEnabled integration remains outside automated unit-test execution.",
     "Opt-in ADR 0013 biometric Lock Screen unlock bypasses InputEngine.handleSurfaceInput by design and is verified separately in formal/BiometricUnlockSafety.tla and HostBiometricUnlockTests."
   ]
 }
