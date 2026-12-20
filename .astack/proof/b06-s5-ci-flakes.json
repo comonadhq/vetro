@@ -4,6 +4,10 @@
   "base": "0c66113065e11f511dbf5b34d5a086d0d6389770",
   "scope": [
     {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
       "path": "Sources/NetworkAdapters/CloudflaredBinaryProvider.swift",
       "obligation": "B06-AUDIT-1"
     },
@@ -47,7 +51,7 @@
         "modelRef": "OnlyVerifiedInstalls"
       },
       {
-        "name": "Quick Tunnel shutdown terminates its process handle and cleans its staging directory before clearing activeRoute, without overwriting a newer tunnel generation.",
+        "name": "Only a checked valid cloudflared binary from bundle or cache can enter the launched phase.",
         "modelRef": "OnlyVerifiedLaunches"
       }
     ],
@@ -238,7 +242,8 @@
       }
     ],
     "omitted": [
-      "OS cooperative thread pool scheduling, Swift StatusRecordLock contention, Network.framework serial queue timing, and Dual-WSS client read scheduling are verified directly by CloudflaredLifecycleTests, MediaLaneIntegrationTests, LoopbackNetworkConcurrencyGateTests, and 10 consecutive LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 taskpolicy -c background runs of NetworkAdaptersTests."
+      "CloudflaredBinary.tla does not model process shutdown, tunnel generation fencing, or activeRoute clearance; Quick Tunnel termination order and overlapping stop serialization are verified separately by Tests/NetworkAdaptersTests/CloudflaredLifecycleTests.swift.",
+      "OS cooperative thread pool scheduling, Swift StatusRecordLock contention, Network.framework serial queue timing, and Dual-WSS client read scheduling are verified directly by MediaLaneIntegrationTests, LoopbackNetworkConcurrencyGateTests, ShortNoisePowerActionHardeningTests, and 10 consecutive LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 taskpolicy -c background runs of NetworkAdaptersTests."
     ]
   },
   "model": {
@@ -281,6 +286,7 @@
     }
   ],
   "limits": [
-    "The finite TLA+ model covers binary extraction, verification, and launch safety; Quick Tunnel termination ordering, Dual-WSS send order under pre-queued Client reads, and cooperative-pool concurrency are proved by deterministic regression tests and 10 consecutive strict background runs."
+    "The finite TLA+ model covers binary extraction, verification, and launch safety only and omits shutdown, generation, and activeRoute state; Quick Tunnel termination ordering and overlapping stop behavior are verified separately by Tests/NetworkAdaptersTests/CloudflaredLifecycleTests.swift.",
+    "Dual-WSS send order across both Client read schedules, power-action reply deadline uncertainty, and cooperative-pool concurrency are verified by deterministic regression tests and 10 consecutive strict background runs."
   ]
 }
