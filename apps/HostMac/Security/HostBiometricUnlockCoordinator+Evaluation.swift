@@ -25,6 +25,14 @@ extension HostBiometricUnlockCoordinator {
             )
             return .refused(.failedUnlockDidNotClear)
         }
+        let isReplacingSameSession: Bool = if let existing = activeChallenge {
+            existing.sessionID == peer.sessionID
+                && existing.peerPublicKeyHex == peer.peerPublicKey.hexString
+                && now >= 0
+                && UInt64(now) <= existing.expiresAtUnixSeconds
+        } else {
+            false
+        }
         activeChallenge = ActiveUnlockChallenge(
             sessionID: peer.sessionID,
             peerPublicKeyHex: peer.peerPublicKey.hexString,
@@ -33,18 +41,20 @@ extension HostBiometricUnlockCoordinator {
             nonce: nonce,
             expiresAtUnixSeconds: expiresAt
         )
-        let subject = UnlockAuditSubject(
-            deviceName: peer.deviceName,
-            peerKeyFingerprint: peer.peerKeyFingerprint,
-            sessionID: peer.sessionID,
-            requestID: requestID
-        )
-        _ = await recordAudit(
-            action: .biometricUnlockAttempt,
-            result: .challengeIssued,
-            subject: subject,
-            auditWriter: auditWriter
-        )
+        if !isReplacingSameSession {
+            let subject = UnlockAuditSubject(
+                deviceName: peer.deviceName,
+                peerKeyFingerprint: peer.peerKeyFingerprint,
+                sessionID: peer.sessionID,
+                requestID: requestID
+            )
+            _ = await recordAudit(
+                action: .biometricUnlockAttempt,
+                result: .challengeIssued,
+                subject: subject,
+                auditWriter: auditWriter
+            )
+        }
         return .issued(payload)
     }
 
