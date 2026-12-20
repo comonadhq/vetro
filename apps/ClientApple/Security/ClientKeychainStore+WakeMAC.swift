@@ -105,7 +105,8 @@ extension PairedHostStore {
         guard let index = hosts.firstIndex(where: { $0.publicKeyHex == publicKeyHex }) else {
             return nil
         }
-        let updated = hosts[index].updatingWakeMACAddresses(macAddresses.map(\.canonicalString))
+        let merged = macAddresses.map(\.canonicalString) + hosts[index].wakeMACAddresses
+        let updated = hosts[index].updatingWakeMACAddresses(merged)
         guard updated.wakeMACAddresses != hosts[index].wakeMACAddresses else {
             return hosts[index]
         }

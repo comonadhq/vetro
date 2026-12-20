@@ -58,10 +58,10 @@ struct ClientWakeOnLANTests {
         try await store.connect(to: reSavedWithoutMAC)
         try await waitUntil { store.connectionState.isConnected }
         try await transport.enqueueControl(.hostWakeInfo(HostWakeInfo(macAddresses: [sessionMAC])))
-        try await waitUntil { store.pairedHosts.first?.wakeMACAddresses == [sessionMAC.canonicalString] }
+        try await waitUntil { store.pairedHosts.first?.wakeMACAddresses == [sessionMAC.canonicalString, qrMAC] }
 
         let persisted = try await hostStore.loadHosts()
-        #expect(persisted.first?.wakeMACAddresses == [sessionMAC.canonicalString])
+        #expect(persisted.first?.wakeMACAddresses == [sessionMAC.canonicalString, qrMAC])
         let snapshotText = String(
             data: snapshotBackend.rawData(forKey: WidgetSnapshotStore.storageKey) ?? Data(),
             encoding: .utf8

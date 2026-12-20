@@ -311,7 +311,7 @@ actor PairedHostStore {
     func saveHost(_ record: PairedHostRecord) throws(ClientKeychainError) -> PairedHostRecord {
         var hosts = try loadHosts()
         let saved = hosts.first { $0.publicKeyHex == record.publicKeyHex }.map { firstPairing in
-            let mergedMACs = record.wakeMACAddresses.isEmpty ? firstPairing.wakeMACAddresses : record.wakeMACAddresses
+            let mergedMACs = record.wakeMACAddresses + firstPairing.wakeMACAddresses
             return PairedHostRecord(
                 hostName: record.hostName,
                 publicKeyHex: record.publicKeyHex,
