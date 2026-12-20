@@ -64,118 +64,78 @@ import TransportCore
 
         @Test("Quick Tunnel stays alive during active Quick session and expires after idle")
         func quickTunnelExpiryRespectsActivityAndExpiresWhenIdle() async throws {
-            let nowBox = Mutex<Int64>(1_800_000_000)
-            let activeBox = Mutex<Bool>(true)
-            let expiredEpochs = Mutex<[UInt64?]>([])
-            let runner = ControlledCloudflaredRunner()
-            let supervisor = CloudflaredSupervisor(
-                binaryProvider: ImmediateBinaryProvider(),
-                processRunner: runner,
-                clock: { nowBox.withLock { $0 } },
-                quickTunnelStartupTimeoutSeconds: 5.0,
-                quickTunnelPollIntervalSeconds: 0.02
+            let fixture = try await QuickTunnelTestFixture.start(
+                hostname: "active-fox.trycloudflare.com",
+                initialActive: true
             )
-            await supervisor.setQuickTunnelActivityChecker { activeBox.withLock { $0 } }
-            await supervisor.setQuickTunnelExpiryHandler { epoch in
-                expiredEpochs.withLock { $0.append(epoch) }
-            }
+            defer { fixture.finishStreams() }
+            #expect(fixture.route == .cloudflareQuickTunnel(hostname: "active-fox.trycloudflare.com"))
 
-            let guardPolicy = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 60)
-            let startTask = Task {
-                try await supervisor.startQuickTunnel(
-                    localPort: 8443,
-                    policyGuard: guardPolicy,
-                    startedAtUnixSeconds: 1_800_000_000,
-                    startEpoch: 7
-                )
-            }
-            let handle = try await runner.waitForHandle(at: 0)
-            handle.emitStderr("INF https://active-fox.trycloudflare.com")
-            let route = try await startTask.value
-            #expect(route == .cloudflareQuickTunnel(hostname: "active-fox.trycloudflare.com"))
+            var clockIterator = fixture.clockStream.makeAsyncIterator()
+            var activityIterator = fixture.activityStream.makeAsyncIterator()
+            var expiryIterator = fixture.expiryStream.makeAsyncIterator()
 
-            nowBox.withLock { $0 += 120 }
-            try await Task.sleep(for: .milliseconds(100))
-            #expect(!handle.wasTerminated)
-            #expect(await supervisor.activeRoute == route)
-            #expect(expiredEpochs.withLock { $0.isEmpty })
+            fixture.state.values.withLock { $0.now += 120 }
+            #expect(await waitFor(1_800_000_120, in: &clockIterator))
+            #expect(await fixture.supervisor.quickTunnelExpiresAtUnixSeconds == 1_800_000_180)
+            #expect(!fixture.handle.wasTerminated)
+            #expect(await fixture.supervisor.activeRoute == fixture.route)
+            #expect(fixture.state.values.withLock { $0.expiredEpochs.isEmpty })
 
-            activeBox.withLock { $0 = false }
-            nowBox.withLock { $0 += 30 }
-            try await Task.sleep(for: .milliseconds(80))
-            #expect(!handle.wasTerminated)
-            #expect(await supervisor.activeRoute == route)
+            fixture.state.values.withLock { $0.active = false }
+            #expect(await waitFor(false, in: &activityIterator))
 
-            nowBox.withLock { $0 += 35 }
-            while expiredEpochs.withLock({ $0.isEmpty }) {
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            #expect(handle.wasTerminated)
-            #expect(await supervisor.state == .stopped)
-            #expect(await supervisor.activeRoute == nil)
-            #expect(expiredEpochs.withLock { $0 } == [7])
+            fixture.state.values.withLock { $0.now += 30 }
+            #expect(await waitFor(1_800_000_150, in: &clockIterator))
+            #expect(!fixture.handle.wasTerminated)
+            #expect(await fixture.supervisor.activeRoute == fixture.route)
+            #expect(await fixture.supervisor.quickTunnelExpiresAtUnixSeconds == 1_800_000_180)
+
+            fixture.state.values.withLock { $0.now += 35 }
+            #expect(await expiryIterator.next() == .some(7))
+            #expect(fixture.handle.wasTerminated)
+            #expect(await fixture.supervisor.state == .stopped)
+            #expect(await fixture.supervisor.activeRoute == nil)
+            #expect(fixture.state.values.withLock { $0.expiredEpochs } == [7])
         }
 
         @Test("Quick Tunnel expiration waits for handle termination before clearing activeRoute")
         func quickTunnelIdleExpiryWaitsForTerminationBeforeClearingActiveRoute() async throws {
-            let nowBox = Mutex<Int64>(1_800_000_000)
-            let expiredEpochs = Mutex<[UInt64?]>([])
             let terminateGate = LifecycleGate()
-            let runner = ControlledCloudflaredRunner()
-            let supervisor = CloudflaredSupervisor(
-                binaryProvider: ImmediateBinaryProvider(),
-                processRunner: runner,
-                clock: { nowBox.withLock { $0 } },
-                quickTunnelStartupTimeoutSeconds: 5.0,
-                quickTunnelPollIntervalSeconds: 0.02
+            let fixture = try await QuickTunnelTestFixture.start(
+                hostname: "barrier-fox.trycloudflare.com",
+                initialActive: false,
+                terminateGate: terminateGate
             )
-            await supervisor.setQuickTunnelActivityChecker { false }
-            await supervisor.setQuickTunnelExpiryHandler { epoch in
-                expiredEpochs.withLock { $0.append(epoch) }
-            }
+            defer { fixture.finishStreams() }
 
-            let guardPolicy = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 60)
-            let startTask = Task {
-                try await supervisor.startQuickTunnel(
-                    localPort: 8443,
-                    policyGuard: guardPolicy,
-                    startedAtUnixSeconds: 1_800_000_000,
-                    startEpoch: 7
-                )
-            }
-            let handle = try await runner.waitForHandle(at: 0)
-            handle.setTerminateGate(terminateGate)
-            handle.emitStderr("INF https://barrier-fox.trycloudflare.com")
-            let route = try await startTask.value
-
-            nowBox.withLock { $0 += 65 }
+            fixture.state.values.withLock { $0.now += 65 }
             await terminateGate.waitUntilPaused()
-            #expect(await supervisor.activeRoute == route)
-            #expect(!handle.wasTerminated)
-            #expect(expiredEpochs.withLock { $0.isEmpty })
+            #expect(await fixture.supervisor.activeRoute == fixture.route)
+            #expect(!fixture.handle.wasTerminated)
+            #expect(fixture.state.values.withLock { $0.expiredEpochs.isEmpty })
 
             let secondStopFinished = Mutex(false)
             let secondStop = Task {
-                await supervisor.stop()
+                await fixture.supervisor.stop()
                 secondStopFinished.withLock { $0 = true }
             }
             for _ in 0 ..< 10 {
                 await Task.yield()
             }
             #expect(!secondStopFinished.withLock { $0 })
-            #expect(await supervisor.activeRoute == route)
-            #expect(!handle.wasTerminated)
+            #expect(await fixture.supervisor.activeRoute == fixture.route)
+            #expect(!fixture.handle.wasTerminated)
 
             await terminateGate.release()
             await secondStop.value
             #expect(secondStopFinished.withLock { $0 })
-            while expiredEpochs.withLock({ $0.isEmpty }) {
-                try await Task.sleep(for: .milliseconds(10))
-            }
-            #expect(handle.wasTerminated)
-            #expect(await supervisor.state == .stopped)
-            #expect(await supervisor.activeRoute == nil)
-            #expect(expiredEpochs.withLock { $0 } == [7])
+            var expiryIterator = fixture.expiryStream.makeAsyncIterator()
+            #expect(await expiryIterator.next() == .some(7))
+            #expect(fixture.handle.wasTerminated)
+            #expect(await fixture.supervisor.state == .stopped)
+            #expect(await fixture.supervisor.activeRoute == nil)
+            #expect(fixture.state.values.withLock { $0.expiredEpochs } == [7])
         }
 
         @Test("Late termination from an earlier stop does not clobber a replacement tunnel")
@@ -265,19 +225,10 @@ import TransportCore
 
         @Test("Client Dual-WSS accepts max-size video WireFrame including 6-byte wire header")
         func clientDualWSSAcceptsMaxSizeVideoWireFrame() async throws {
-            let hostKey = NoisePrivateKey()
-            let clientKey = NoisePrivateKey()
-            let peerStore = InMemoryPeerStore()
-            try await peerStore.savePeer(
-                PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
-            )
-            let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
-            let port = try await server.listen(port: 0)
-            defer { Task { await server.stop() } }
-            let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
-            defer { Task { await client.close() } }
-            let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
-            _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+            let (server, client) = try await makeConnectedDualWSSLoopback()
+            defer { Task { await client.close()
+                await server.stop()
+            } }
             let sessionID = try #require(await server.arbiter.waitForActiveSessionID())
 
             let maxVideoPayload = Data(repeating: 0xAB, count: ChannelKind.video.maxPayloadBytes)
@@ -290,19 +241,10 @@ import TransportCore
 
         @Test("Client Dual-WSS propagates media-lane disconnect to receiveFrame")
         func clientDualWSSPropagatesMediaLaneDisconnect() async throws {
-            let hostKey = NoisePrivateKey()
-            let clientKey = NoisePrivateKey()
-            let peerStore = InMemoryPeerStore()
-            try await peerStore.savePeer(
-                PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
-            )
-            let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
-            let port = try await server.listen(port: 0)
-            defer { Task { await server.stop() } }
-            let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
-            defer { Task { await client.close() } }
-            let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
-            _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+            let (server, client) = try await makeConnectedDualWSSLoopback()
+            defer { Task { await client.close()
+                await server.stop()
+            } }
 
             let sessionID = try #require(await server.arbiter.waitForActiveSessionID())
             let mediaChannel = try #require(await server.activeMediaChannels[sessionID])
@@ -339,6 +281,107 @@ import TransportCore
         }
     }
 
+    private func makeConnectedDualWSSLoopback() async throws
+        -> (HostDualWebSocketServer, ClientDualWebSocketTransport) {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
+        ])
+        let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let port = try await server.listen(port: 0)
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        _ = try await client.connect(
+            endpoint: DualWebSocketEndpoint(loopbackPort: port),
+            hostPublicKey: hostKey.publicKey
+        )
+        return (server, client)
+    }
+
+    private final class QuickTunnelTestState: Sendable {
+        struct Values {
+            var now: Int64 = 1_800_000_000
+            var active: Bool
+            var expiredEpochs: [UInt64?] = []
+        }
+
+        let values: Mutex<Values>
+        init(active: Bool) { values = Mutex(Values(active: active)) }
+    }
+
+    private struct QuickTunnelTestFixture: Sendable {
+        let state: QuickTunnelTestState
+        let clockStream: AsyncStream<Int64>
+        let activityStream: AsyncStream<Bool>
+        let expiryStream: AsyncStream<UInt64?>
+        let finishStreams: @Sendable () -> Void
+        let supervisor: CloudflaredSupervisor
+        let handle: ControlledCloudflaredHandle
+        let route: TransportRoute
+
+        static func start(
+            hostname: String,
+            initialActive: Bool,
+            terminateGate: LifecycleGate? = nil
+        ) async throws -> QuickTunnelTestFixture {
+            let state = QuickTunnelTestState(active: initialActive)
+            let (clockStream, clockCont) = AsyncStream<Int64>.makeStream()
+            let (activityStream, activityCont) = AsyncStream<Bool>.makeStream()
+            let (expiryStream, expiryCont) = AsyncStream<UInt64?>.makeStream()
+            let runner = ControlledCloudflaredRunner()
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: ImmediateBinaryProvider(),
+                processRunner: runner,
+                clock: {
+                    let now = state.values.withLock { $0.now }
+                    clockCont.yield(now)
+                    return now
+                },
+                quickTunnelStartupTimeoutSeconds: 5.0,
+                quickTunnelPollIntervalSeconds: 0.02
+            )
+            await supervisor.setQuickTunnelActivityChecker {
+                let active = state.values.withLock { $0.active }
+                activityCont.yield(active)
+                return active
+            }
+            await supervisor.setQuickTunnelExpiryHandler { epoch in
+                state.values.withLock { $0.expiredEpochs.append(epoch) }
+                expiryCont.yield(epoch)
+            }
+            let policy = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 60)
+            let startTask = Task {
+                try await supervisor.startQuickTunnel(
+                    localPort: 8443, policyGuard: policy, startedAtUnixSeconds: 1_800_000_000, startEpoch: 7
+                )
+            }
+            let handle = try await runner.waitForHandle(at: 0)
+            handle.setTerminateGate(terminateGate)
+            handle.emitStderr("INF https://\(hostname)")
+            let route = try await startTask.value
+            return QuickTunnelTestFixture(
+                state: state,
+                clockStream: clockStream,
+                activityStream: activityStream,
+                expiryStream: expiryStream,
+                finishStreams: { clockCont.finish()
+                    activityCont.finish()
+                    expiryCont.finish()
+                },
+                supervisor: supervisor,
+                handle: handle,
+                route: route
+            )
+        }
+    }
+
+    private func waitFor<T: Equatable>(_ expected: T, in iterator: inout AsyncStream<T>.Iterator) async -> Bool {
+        while let value = await iterator.next() {
+            if value == expected { return true }
+        }
+        return false
+    }
+
     private actor LifecycleGate {
         private var paused = false
         private var released = false
@@ -351,18 +394,12 @@ import TransportCore
             pausedWaiter?.resume()
             pausedWaiter = nil
             await withCheckedContinuation { continuation in
-                if released {
-                    continuation.resume()
-                } else {
-                    releaseWaiter = continuation
-                }
+                if released { continuation.resume() } else { releaseWaiter = continuation }
             }
         }
 
         func waitUntilPaused() async {
-            if paused {
-                return
-            }
+            if paused { return }
             await withCheckedContinuation { pausedWaiter = $0 }
         }
 
@@ -403,78 +440,47 @@ import TransportCore
         private let state = Mutex<HandleState>(HandleState())
 
         init() {
-            let (stream, continuation) = AsyncStream<String>.makeStream()
-            stderrLines = stream
-            stderrContinuation = continuation
+            (stderrLines, stderrContinuation) = AsyncStream<String>.makeStream()
         }
 
-        var wasTerminated: Bool {
-            state.withLock { $0.terminated }
-        }
-
-        func setTerminateGate(_ gate: LifecycleGate?) {
-            state.withLock { $0.terminateGate = gate }
-        }
-
-        func emitStderr(_ line: String) {
-            stderrContinuation.yield(line)
-        }
-
-        func finishStderr() {
-            stderrContinuation.finish()
-        }
-
-        func simulateUnexpectedExit(status: Int32) {
-            stderrContinuation.finish()
-            let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
-                current.exited = true
-                current.status = status
-                let w = current.waiter
-                current.waiter = nil
-                return w
-            }
-            waiter?.resume(returning: status)
-        }
+        var wasTerminated: Bool { state.withLock { $0.terminated } }
+        func setTerminateGate(_ gate: LifecycleGate?) { state.withLock { $0.terminateGate = gate } }
+        func emitStderr(_ line: String) { stderrContinuation.yield(line) }
+        func finishStderr() { stderrContinuation.finish() }
+        func simulateUnexpectedExit(status: Int32) { finishProcess(status: status, terminated: false) }
 
         func terminate() async {
-            let gate = state.withLock { $0.terminateGate }
-            if let gate {
-                await gate.pause()
-            }
+            if let gate = state.withLock({ $0.terminateGate }) { await gate.pause() }
+            finishProcess(status: 0, terminated: true)
+        }
+
+        private func finishProcess(status: Int32, terminated: Bool) {
             stderrContinuation.finish()
             let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
-                current.terminated = true
+                if terminated { current.terminated = true }
                 current.exited = true
-                current.status = 0
-                let w = current.waiter
-                current.waiter = nil
-                return w
+                current.status = status
+                defer { current.waiter = nil }
+                return current.waiter
             }
-            waiter?.resume(returning: 0)
+            waiter?.resume(returning: status)
         }
 
         func waitUntilExit() async -> Int32 {
             await withCheckedContinuation { continuation in
                 let immediateStatus: Int32? = state.withLock { current in
-                    if current.exited {
-                        return current.status
-                    }
+                    if current.exited { return current.status }
                     current.waiter = continuation
                     return nil
                 }
-                if let immediateStatus {
-                    continuation.resume(returning: immediateStatus)
-                }
+                if let immediateStatus { continuation.resume(returning: immediateStatus) }
             }
         }
     }
 
     private final class ControlledCloudflaredRunner: CloudflaredProcessRunning {
         private let handles = Mutex<[ControlledCloudflaredHandle]>([])
-
-        var launchedHandles: [ControlledCloudflaredHandle] {
-            handles.withLock { $0 }
-        }
+        var launchedHandles: [ControlledCloudflaredHandle] { handles.withLock { $0 } }
 
         func launch(_: CloudflaredProcessLaunch) throws(NetworkAdapterError) -> any CloudflaredProcessHandle {
             let handle = ControlledCloudflaredHandle()
@@ -484,9 +490,7 @@ import TransportCore
 
         func waitForHandle(at index: Int) async throws -> ControlledCloudflaredHandle {
             while true {
-                if let found = handles.withLock({ $0.count > index ? $0[index] : nil }) {
-                    return found
-                }
+                if let found = handles.withLock({ $0.count > index ? $0[index] : nil }) { return found }
                 try await Task.sleep(for: .milliseconds(10))
             }
         }
