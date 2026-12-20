@@ -5,7 +5,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Tailnet Policy of the Host Node Signer", .serialized, .timeLimit(.minutes(1)))
+@Suite("Tailnet Policy of the Host Node Signer", .loopbackNetwork, .serialized, .timeLimit(.minutes(1)))
 struct TailnetPolicyTests {
     struct SignerRow: Sendable {
         let peer: TailscalePeerIdentity

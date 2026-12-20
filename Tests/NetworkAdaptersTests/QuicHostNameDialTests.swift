@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 @testable import NetworkAdapters
 
-@Suite("QUIC Dials by Host Name", .timeLimit(.minutes(1)))
+@Suite("QUIC Dials by Host Name", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct QuicHostNameDialTests {
     @Test(
         "Two QUIC dials by localhost connect on a former Client port to a Host on one loopback address",

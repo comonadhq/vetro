@@ -7,7 +7,12 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Dual-WSS Connection Tracking, Handshake Deadlines, and Inbound Queueing", .serialized, .timeLimit(.minutes(1)))
+@Suite(
+    "Dual-WSS Connection Tracking, Handshake Deadlines, and Inbound Queueing",
+    .loopbackNetwork,
+    .serialized,
+    .timeLimit(.minutes(1))
+)
 struct DualWebSocketHardeningTests {
     @Test("Tunnel shutdown closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets [control:dwss-stop]")
     func shutdownClosesStalledPreUpgradeAndMediaSockets() async throws {

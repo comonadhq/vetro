@@ -8,6 +8,7 @@ import TransportCore
 
 @Suite(
     "Dual-WSS Heartbeat, Symmetric Teardown, Probe Reclamation, and Keyframe Mailbox",
+    .loopbackNetwork,
     .serialized,
     .timeLimit(.minutes(1))
 )

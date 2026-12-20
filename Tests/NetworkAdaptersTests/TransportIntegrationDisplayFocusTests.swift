@@ -147,7 +147,7 @@
         let windowEntry: AdvertisedWindowEntry
     }
 
-    @Suite("TransportIntegration Protocol v3 Display Switch, Focus Window, and Version Rejection")
+    @Suite("TransportIntegration Protocol v3 Display Switch, Focus Window, and Version Rejection", .loopbackNetwork)
     struct TransportIntegrationDisplayFocusTests {
         @Test(
             "Noise v2 Dual-WSS switches to Focus Window and enforces token safety [control:vd-integration-quic-dualwss]"

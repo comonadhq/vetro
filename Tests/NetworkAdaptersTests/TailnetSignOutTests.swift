@@ -5,7 +5,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Tailnet Sign Out on the Host and the Client", .serialized, .timeLimit(.minutes(1)))
+@Suite("Tailnet Sign Out on the Host and the Client", .loopbackNetwork, .serialized, .timeLimit(.minutes(1)))
 struct TailnetSignOutTests {
     enum SessionRoute: Sendable {
         case tailnet

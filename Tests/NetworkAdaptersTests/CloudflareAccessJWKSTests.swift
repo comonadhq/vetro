@@ -11,7 +11,7 @@ import TransportCore
 struct CloudflareAccessJWKSTests {
     @Test("RS256 and ES256 Cloudflare Access JWTs validate against JWKS and policy")
     func rs256AndEs256ValidateAgainstJWKS() async throws {
-        let rsaFixture = try makeRS256Fixture(kid: "rsa-key-1")
+        let rsaFixture = try await makeRS256Fixture(kid: "rsa-key-1")
         let ecFixture = try makeES256Fixture(kid: "ec-key-1")
         let jwksPayload = try encodeJWKS([rsaFixture.jwk, ecFixture.jwk])
         let fetcher = StubJWKSFetcher(responses: [.success(jwksPayload)])
@@ -394,40 +394,53 @@ private func makeES256Fixture(kid: String) throws -> SignedJWKFixture {
     }
 }
 
-private func makeRS256Fixture(kid: String) throws -> SignedJWKFixture {
-    let attributes: [String: Any] = [
-        kSecAttrKeyType as String: kSecAttrKeyTypeRSA,
-        kSecAttrKeySizeInBits as String: 2048
-    ]
-    var keyError: Unmanaged<CFError>?
-    guard let privateKey = SecKeyCreateRandomKey(attributes as CFDictionary, &keyError),
-          let publicKey = SecKeyCopyPublicKey(privateKey),
-          let externalPub = SecKeyCopyExternalRepresentation(publicKey, &keyError) as Data?
-    else {
-        throw NetworkAdapterError.identityGenerationFailed("RSA key generation failed")
-    }
-    let (modulus, exponent) = try parsePKCS1RSAPublicKey(externalPub)
-    let jwk: [String: String] = [
-        "kid": kid,
-        "kty": "RSA",
-        "alg": "RS256",
-        "n": NoiseEncoding.encodeBase64URL(modulus),
-        "e": NoiseEncoding.encodeBase64URL(exponent)
-    ]
-    return SignedJWKFixture(jwk: jwk) { claims in
-        let headerData = try JSONSerialization.data(withJSONObject: ["alg": "RS256", "kid": kid, "typ": "JWT"])
-        let payloadData = try JSONSerialization.data(withJSONObject: claims)
-        let signingInput = "\(NoiseEncoding.encodeBase64URL(headerData)).\(NoiseEncoding.encodeBase64URL(payloadData))"
-        var signErr: Unmanaged<CFError>?
-        guard let sig = SecKeyCreateSignature(
-            privateKey,
-            .rsaSignatureMessagePKCS1v15SHA256,
-            Data(signingInput.utf8) as CFData,
-            &signErr
-        ) as Data? else {
-            throw NetworkAdapterError.identityGenerationFailed("RSA sign failed")
+private func makeRS256Fixture(kid: String) async throws -> SignedJWKFixture {
+    try await withCheckedThrowingContinuation { continuation in
+        DispatchQueue.global(qos: .utility).async {
+            do {
+                let attributes: [String: Any] = [
+                    kSecAttrKeyType as String: kSecAttrKeyTypeRSA,
+                    kSecAttrKeySizeInBits as String: 2048
+                ]
+                var keyError: Unmanaged<CFError>?
+                guard let privateKey = SecKeyCreateRandomKey(attributes as CFDictionary, &keyError),
+                      let publicKey = SecKeyCopyPublicKey(privateKey),
+                      let externalPub = SecKeyCopyExternalRepresentation(publicKey, &keyError) as Data?
+                else {
+                    throw NetworkAdapterError.identityGenerationFailed("RSA key generation failed")
+                }
+                let (modulus, exponent) = try parsePKCS1RSAPublicKey(externalPub)
+                let jwk: [String: String] = [
+                    "kid": kid,
+                    "kty": "RSA",
+                    "alg": "RS256",
+                    "n": NoiseEncoding.encodeBase64URL(modulus),
+                    "e": NoiseEncoding.encodeBase64URL(exponent)
+                ]
+                let fixture = SignedJWKFixture(jwk: jwk) { claims in
+                    let headerData = try JSONSerialization.data(
+                        withJSONObject: ["alg": "RS256", "kid": kid, "typ": "JWT"]
+                    )
+                    let payloadData = try JSONSerialization.data(withJSONObject: claims)
+                    let encodedHeader = NoiseEncoding.encodeBase64URL(headerData)
+                    let encodedPayload = NoiseEncoding.encodeBase64URL(payloadData)
+                    let signingInput = "\(encodedHeader).\(encodedPayload)"
+                    var signErr: Unmanaged<CFError>?
+                    guard let sig = SecKeyCreateSignature(
+                        privateKey,
+                        .rsaSignatureMessagePKCS1v15SHA256,
+                        Data(signingInput.utf8) as CFData,
+                        &signErr
+                    ) as Data? else {
+                        throw NetworkAdapterError.identityGenerationFailed("RSA sign failed")
+                    }
+                    return "\(signingInput).\(NoiseEncoding.encodeBase64URL(sig))"
+                }
+                continuation.resume(returning: fixture)
+            } catch {
+                continuation.resume(throwing: error)
+            }
         }
-        return "\(signingInput).\(NoiseEncoding.encodeBase64URL(sig))"
     }
 }
 

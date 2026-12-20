@@ -8,6 +8,7 @@ import TransportCore
 
 @Suite(
     "Dual-WSS Control FIFO Ordering, Production Heartbeat Budget, and Revocation Preservation",
+    .loopbackNetwork,
     .serialized,
     .timeLimit(.minutes(1))
 )

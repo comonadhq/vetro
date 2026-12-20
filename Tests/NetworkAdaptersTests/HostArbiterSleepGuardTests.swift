@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 @testable import NetworkAdapters
 
-@Suite("Host Arbiter Sleep Guard Tests")
+@Suite("Host Arbiter Sleep Guard Tests", .loopbackNetwork)
 struct HostArbiterSleepGuardTests {
     private final class LockedBox<Value: Sendable>: Sendable {
         private let storage: Mutex<Value>

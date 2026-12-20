@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Synchronization
 
 #if os(macOS)
     import Darwin
@@ -116,7 +117,7 @@ import Foundation
                     "cloudflared checksum mismatch: expected \(artifact.archiveSHA256Hex), got \(actualDigest)"
                 )
             }
-            try extractVerifiedArchive(archiveData, into: prepareCache(), binaryDestination: binary)
+            try await extractVerifiedArchive(archiveData, into: prepareCache(), binaryDestination: binary)
             try verifyBinary(binary, source: .cache)
             return binary
         }
@@ -215,29 +216,61 @@ import Foundation
             _ archiveData: Data,
             into destinationDir: URL,
             binaryDestination: URL
-        ) throws(NetworkAdapterError) {
+        ) async throws(NetworkAdapterError) {
             let fm = FileManager.default
             let stagingDir = destinationDir.appendingPathComponent("staging-\(UUID().uuidString)", isDirectory: true)
             guard mkdir(stagingDir.path, 0o700) == 0 else { throw Self.unsafePath }
             defer { try? fm.removeItem(at: stagingDir) }
             let archiveFile = stagingDir.appendingPathComponent("cloudflared.tgz")
-            let tar = Process()
-            tar.executableURL = URL(filePath: "/usr/bin/tar")
-            tar.arguments = ["-xzf", archiveFile.path, "-C", stagingDir.path, "cloudflared"]
             do {
                 try archiveData.write(to: archiveFile, options: .atomic)
-                try tar.run()
             } catch {
                 throw .cloudflaredUnavailable("failed to install cloudflared: \(error.localizedDescription)")
             }
-            tar.waitUntilExit()
-            guard tar.terminationStatus == 0 else {
+            let tar = Process()
+            tar.executableURL = URL(filePath: "/usr/bin/tar")
+            tar.arguments = ["-xzf", archiveFile.path, "-C", stagingDir.path, "cloudflared"]
+            let exitStatus = try await runProcess(tar)
+            guard exitStatus == 0 else {
                 throw .cloudflaredUnavailable("failed to extract cloudflared archive")
             }
             let extracted = stagingDir.appendingPathComponent("cloudflared")
             try verifyBinary(extracted, source: .cache)
             guard renamex_np(extracted.path, binaryDestination.path, UInt32(RENAME_EXCL)) == 0 || errno == EEXIST else {
                 throw .cloudflaredUnavailable("failed to publish cloudflared")
+            }
+        }
+
+        private func runProcess(_ process: Process) async throws(NetworkAdapterError) -> Int32 {
+            let finished = Mutex(false)
+            do {
+                return try await withCheckedThrowingContinuation { continuation in
+                    process.terminationHandler = { exited in
+                        let shouldResume = finished.withLock { done -> Bool in
+                            guard !done else { return false }
+                            done = true
+                            return true
+                        }
+                        if shouldResume {
+                            continuation.resume(returning: exited.terminationStatus)
+                        }
+                    }
+                    do {
+                        try process.run()
+                    } catch {
+                        process.terminationHandler = nil
+                        let shouldResume = finished.withLock { done -> Bool in
+                            guard !done else { return false }
+                            done = true
+                            return true
+                        }
+                        if shouldResume {
+                            continuation.resume(throwing: error)
+                        }
+                    }
+                }
+            } catch {
+                throw .cloudflaredUnavailable("failed to install cloudflared: \(error.localizedDescription)")
             }
         }
     }

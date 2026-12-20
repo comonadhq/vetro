@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 @testable import NetworkAdapters
 
-@Suite("Host peer revocation", .timeLimit(.minutes(1)))
+@Suite("Host peer revocation", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct PeerRevocationTests {
     @Test(
         "An idle control lane delivers the authenticated revoke reason [control:revoke-idle-reason]",

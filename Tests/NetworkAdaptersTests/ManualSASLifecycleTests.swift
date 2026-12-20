@@ -52,7 +52,7 @@ private actor ManualSASVerifierGate {
     }
 }
 
-@Suite("Manual SAS Lifecycle Tests", .timeLimit(.minutes(1)))
+@Suite("Manual SAS Lifecycle Tests", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct ManualSASLifecycleTests {
     @Test("Cancelling manual SAS expiry timer after approval never rejects a valid pairing")
     func manualSASApprovalSurvivesExpiryTimerCancellation() async throws {

@@ -4,7 +4,7 @@ import Foundation
 import NetworkAdapters
 import Testing
 
-@Suite("Protocol v11 Handshake Confirmation and Arbiter Feature Negotiation")
+@Suite("Protocol v11 Handshake Confirmation and Arbiter Feature Negotiation", .loopbackNetwork)
 struct ProtocolVersion11HandshakeTests {
     enum Request: CaseIterable {
         case display, windows, focus, virtualDisplay, bulk, input

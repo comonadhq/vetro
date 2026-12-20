@@ -7,7 +7,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Short Authenticated Noise Power Action Hardening")
+@Suite("Short Authenticated Noise Power Action Hardening", .loopbackNetwork)
 struct ShortNoisePowerActionHardeningTests {
     @Test("QUIC sendPowerAction on connected transport keeps active Session open")
     func quicSendPowerActionKeepsConnectedSessionOpen() async throws {
@@ -55,12 +55,12 @@ struct ShortNoisePowerActionHardeningTests {
         let clientKey = NoisePrivateKey()
         let arbiter = makeDelayedArbiter(hostKey: hostKey, clientKey: clientKey)
         let hostHandlerCalls = Mutex(0)
+        let quicServer = HostQuicServer(arbiter: arbiter)
         await arbiter.setPowerActionHandler { request in
             hostHandlerCalls.withLock { $0 += 1 }
-            try? await Task.sleep(for: .milliseconds(400))
+            await quicServer.stop()
             return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
         }
-        let quicServer = HostQuicServer(arbiter: arbiter)
         let quicPort = try await quicServer.listen(port: 0)
         defer { Task { await quicServer.stop() } }
 
@@ -93,7 +93,7 @@ struct ShortNoisePowerActionHardeningTests {
             ],
             hostPublicKey: hostKey.publicKey,
             hostAllowance: .personal,
-            timeoutSeconds: 0.12
+            timeoutSeconds: 2.0
         )
         #expect(outcome == .replyUncertain)
         #expect(attempted.withLock { $0 } == ["quic:127.0.0.1"])
@@ -179,6 +179,10 @@ struct ShortNoisePowerActionHardeningTests {
         hostPublicKey: NoisePublicKey
     ) async throws {
         let wssServer = HostDualWebSocketServer(arbiter: arbiter)
+        await arbiter.setPowerActionHandler { request in
+            await wssServer.stop()
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
         let wssPort = try await wssServer.listen(port: 0)
         defer { Task { await wssServer.stop() } }
         let wssEndpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
@@ -188,7 +192,7 @@ struct ShortNoisePowerActionHardeningTests {
                 .sleep,
                 endpoint: wssEndpoint,
                 hostPublicKey: hostPublicKey,
-                timeoutSeconds: 0.12
+                timeoutSeconds: 2.0
             )
             Issue.record("Expected powerActionReplyUncertain on lost Dual-WSS reply")
         } catch {

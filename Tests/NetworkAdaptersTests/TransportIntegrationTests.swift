@@ -7,7 +7,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("TransportIntegration Tailscale Whois Gate and Connection Check")
+@Suite("TransportIntegration Tailscale Whois Gate and Connection Check", .loopbackNetwork)
 struct TransportIntegrationTests {
     @Test(
         "HostQuicServer enforces Tailscale whois policy before Noise auth and skips LAN [control:ts-whois-policy-gate]"

@@ -11,7 +11,7 @@ import TransportCore
 /// The Client stream follows when its first bytes arrive, and the Host tracks both before Noise.
 private let hostChannelsPerQuicClient = 2
 
-@Suite("QUIC Revocation and Lifecycle Concurrency Regression Suite", .timeLimit(.minutes(1)))
+@Suite("QUIC Revocation and Lifecycle Concurrency Regression Suite", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct QuicLifecycleConcurrencyTests {
     @Test("Revocation during suspended reconnect loadPeers rejects the stale allowlist result")
     func revocationDuringSuspendedReconnectLoadPeersRejectsSession() async throws {

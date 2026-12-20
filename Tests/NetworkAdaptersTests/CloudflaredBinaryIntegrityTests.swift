@@ -223,21 +223,60 @@ import TransportCore
         private let bytes: Data
         let requests = Mutex<[URL]>([])
 
-        init(in root: URL) throws {
+        private init(bytes: Data, digest: String, binaryDigest: String) {
+            self.bytes = bytes
+            self.digest = digest
+            self.binaryDigest = binaryDigest
+        }
+
+        static func create(in root: URL) async throws -> CloudflaredTestArchive {
             let source = root.appending(path: "src", directoryHint: .isDirectory)
             let archive = root.appending(path: "cloudflared.tgz")
             try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
             let data = try Data(contentsOf: signedCloudflaredFixture)
-            binaryDigest = DefaultCloudflaredBinaryProvider.sha256Hex(data)
+            let binaryDigest = DefaultCloudflaredBinaryProvider.sha256Hex(data)
             try data.write(to: source.appending(path: "cloudflared"))
             let tar = Process()
             tar.executableURL = URL(filePath: "/usr/bin/tar")
             tar.arguments = ["-czf", archive.path, "-C", source.path, "cloudflared"]
-            try tar.run()
-            tar.waitUntilExit()
-            try #require(tar.terminationStatus == 0)
-            bytes = try Data(contentsOf: archive)
-            digest = DefaultCloudflaredBinaryProvider.sha256Hex(bytes)
+            let status = try await runTestProcess(tar)
+            try #require(status == 0)
+            let bytes = try Data(contentsOf: archive)
+            let digest = DefaultCloudflaredBinaryProvider.sha256Hex(bytes)
+            return CloudflaredTestArchive(bytes: bytes, digest: digest, binaryDigest: binaryDigest)
+        }
+
+        func freshCopy() -> CloudflaredTestArchive {
+            CloudflaredTestArchive(bytes: bytes, digest: digest, binaryDigest: binaryDigest)
+        }
+
+        private static func runTestProcess(_ process: Process) async throws -> Int32 {
+            let finished = Mutex(false)
+            return try await withCheckedThrowingContinuation { continuation in
+                process.terminationHandler = { exited in
+                    let shouldResume = finished.withLock { done -> Bool in
+                        guard !done else { return false }
+                        done = true
+                        return true
+                    }
+                    if shouldResume {
+                        continuation.resume(returning: exited.terminationStatus)
+                    }
+                }
+                do {
+                    try process.run()
+                } catch {
+                    process.terminationHandler = nil
+                    let shouldResume = finished.withLock { done -> Bool in
+                        guard !done else { return false }
+                        done = true
+                        return true
+                    }
+                    if shouldResume {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
         }
 
         func downloadArchive(from url: URL) async throws(NetworkAdapterError) -> Data {
@@ -283,8 +322,9 @@ import TransportCore
         func installAndRead(rejectBinary: Bool) async throws {
             let root = try makeTempStagingRoot(prefix: "vetro-install")
             defer { try? FileManager.default.removeItem(at: root) }
+            let templateArchive = try await CloudflaredTestArchive.create(in: root)
             for order in Order.allCases {
-                let archive = try CloudflaredTestArchive(in: root)
+                let archive = templateArchive.freshCopy()
                 let cache = root.appending(path: UUID().uuidString)
                 let provider = try archive.provider(cache: cache, binaryPin: rejectBinary ? archive.digest : nil)
                 let directory = cache.appending(path: provider.artifact.version)

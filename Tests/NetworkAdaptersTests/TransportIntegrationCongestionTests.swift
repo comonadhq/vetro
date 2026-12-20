@@ -10,7 +10,11 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("TransportIntegration Dual-WSS 2 Percent Loss Congestion and Click Latency", .timeLimit(.minutes(1)))
+@Suite(
+    "TransportIntegration Dual-WSS 2 Percent Loss Congestion and Click Latency",
+    .loopbackNetwork,
+    .timeLimit(.minutes(1))
+)
 struct TransportIntegrationCongestionTests {
     @Test("2 percent Dual-WSS loss adapts bitrate and holds click p95 under 80 ms [control:fo-tunnel-congestion]")
     func seededTwoPercentLossHoldsClickP95Under80msAndAdaptsBitrate() async throws {
@@ -468,18 +472,13 @@ private extension TransportIntegrationCongestionTests {
         return await withTaskGroup(of: Bool.self) { group in
             group.addTask {
                 while !Task.isCancelled {
-                    guard let frame = try? await client.receiveFrame() else {
-                        return false
-                    }
-                    if frame.channel == .video,
-                       let packet = try? VideoFramePacket.decode(frame.payload) {
+                    guard let frame = try? await client.receiveFrame() else { return false }
+                    if frame.channel == .video, let packet = try? VideoFramePacket.decode(frame.payload) {
                         videoTracker?.observe(packet)
                         continue
                     }
-                    if frame.channel == .control,
-                       let message = try? ControlMessage.decode(frame.payload),
-                       case let .pong(ackTag) = message,
-                       ackTag == expectedTag {
+                    if frame.channel == .control, let message = try? ControlMessage.decode(frame.payload),
+                       case let .pong(ackTag) = message, ackTag == expectedTag {
                         return true
                     }
                 }
@@ -487,9 +486,7 @@ private extension TransportIntegrationCongestionTests {
             }
             group.addTask {
                 let remaining = deadline - ContinuousClock.now
-                if remaining > .zero {
-                    try? await Task.sleep(for: remaining)
-                }
+                if remaining > .zero { try? await Task.sleep(for: remaining) }
                 return false
             }
             let first = await group.next() ?? false

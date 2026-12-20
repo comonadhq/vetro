@@ -24,7 +24,7 @@ private struct SimulatedStopFixture {
     let markURL: URL
 }
 
-@Suite("Pairing and Revoke Race Regression Suite", .timeLimit(.minutes(1)))
+@Suite("Pairing and Revoke Race Regression Suite", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct PairingRevokeRaceTests {
     @Test(
         "Revoke waits for a held pairing save and its rollback before returning [control:revoke-waits-for-pairing-save]"

@@ -6,7 +6,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Tailnet Host Serving into a Loopback Relay Listener", .serialized, .timeLimit(.minutes(1)))
+@Suite("Tailnet Host Serving into a Loopback Relay Listener", .loopbackNetwork, .serialized, .timeLimit(.minutes(1)))
 struct TailnetHostServingTests {
     @Test(
         "A relay flow with no tailnet peer fails before whois and Noise",

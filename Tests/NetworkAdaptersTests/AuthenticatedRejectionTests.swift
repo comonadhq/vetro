@@ -8,6 +8,7 @@ import TransportCore
 
 @Suite(
     "Noise-Authenticated Rejection vs Unverified Plaintext Spoofing",
+    .loopbackNetwork,
     .serialized,
     .timeLimit(.minutes(1))
 )

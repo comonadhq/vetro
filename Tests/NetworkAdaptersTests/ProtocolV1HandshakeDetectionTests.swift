@@ -97,7 +97,7 @@
         }
     }
 
-    @Suite("Protocol v1 Handshake Version Detection and Terminal Failover")
+    @Suite("Protocol v1 Handshake Version Detection and Terminal Failover", .loopbackNetwork)
     struct ProtocolV1HandshakeDetectionTests {
         @Test("v2 Client detects base v1 Host during handshake before hello and stops failover")
         func v2ClientDetectsBaseV1HostHandshakeAndFailsTerminal() async throws {

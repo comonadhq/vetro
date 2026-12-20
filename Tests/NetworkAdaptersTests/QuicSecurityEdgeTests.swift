@@ -45,7 +45,7 @@ private actor SASMatchCoordinator {
     }
 }
 
-@Suite("QUIC Security, Concurrency, and Frame-Boundary Regression Suite", .timeLimit(.minutes(1)))
+@Suite("QUIC Security, Concurrency, and Frame-Boundary Regression Suite", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct QuicSecurityEdgeTests {
     @Test("Concurrent receiveFrame and sendFrame preserve Noise sendNonce across suspension")
     func concurrentReceiveAndSendPreservesSendNonce() async throws {

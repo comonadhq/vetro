@@ -6,7 +6,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("TransportIntegration Shared Arbiter, Diagnostics, and Cloudflared", .timeLimit(.minutes(1)))
+@Suite("TransportIntegration Shared Arbiter, Diagnostics, and Cloudflared", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct TransportIntegrationCloudflaredTests {
     @Test("Shared HostSessionArbiter enforces busy, preemption, revocation [control:cf-shared-arbiter]")
     func sharedArbiterEnforcesContentionPreemptionAndRevocationAcrossTransports() async throws {
@@ -135,7 +135,7 @@ struct TransportIntegrationCloudflaredTests {
             let tempRoot = FileManager.default.temporaryDirectory
                 .appendingPathComponent("vetro-cfd-test-\(UUID().uuidString)", isDirectory: true)
             defer { try? FileManager.default.removeItem(at: tempRoot) }
-            let archive = try CloudflaredTestArchive(in: tempRoot)
+            let archive = try await CloudflaredTestArchive.create(in: tempRoot)
             let wrongHash = String(repeating: "0", count: 64)
             let badProvider = try archive.provider(cache: tempRoot.appending(path: "bad-cache"), archivePin: wrongHash)
             let mismatch = "cloudflared checksum mismatch: expected \(wrongHash), got \(archive.digest)"

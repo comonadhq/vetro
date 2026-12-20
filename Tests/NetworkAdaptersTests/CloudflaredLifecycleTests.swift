@@ -7,7 +7,12 @@ import TransportCore
 @testable import NetworkAdapters
 
 #if os(macOS)
-    @Suite("CloudflaredSupervisor Lifecycle, Cancellation, and Process Exit", .serialized, .timeLimit(.minutes(1)))
+    @Suite(
+        "CloudflaredSupervisor Lifecycle, Cancellation, and Process Exit",
+        .loopbackNetwork,
+        .serialized,
+        .timeLimit(.minutes(1))
+    )
     struct CloudflaredLifecycleTests {
         @Test("Stopping supervisor during download or Quick startup invalidates pending start")
         func stopDuringDownloadOrQuickStartupInvalidatesPendingStart() async throws {

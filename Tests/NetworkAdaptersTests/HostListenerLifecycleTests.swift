@@ -115,7 +115,7 @@ private struct GatedListenHarness {
     }
 }
 
-@Suite("HostQuicServer Listener Rebind and Epoch Isolation Suite", .timeLimit(.minutes(1)))
+@Suite("HostQuicServer Listener Rebind and Epoch Isolation Suite", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct HostListenerLifecycleTests {
     @Test("Calling listen with the currently bound port succeeds without Address already in use")
     func listenWithCurrentBoundPortSucceedsWithoutConflict() async throws {

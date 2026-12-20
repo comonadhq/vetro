@@ -14,7 +14,7 @@ func loopbackTestSession(delegate: (any URLSessionDelegate)? = nil) -> URLSessio
     URLSession(configuration: loopbackTestSessionConfig(), delegate: delegate, delegateQueue: nil)
 }
 
-@Suite("Dual-WSS Probe Loopback Hardening", .serialized, .timeLimit(.minutes(1)))
+@Suite("Dual-WSS Probe Loopback Hardening", .loopbackNetwork, .serialized, .timeLimit(.minutes(1)))
 struct DualWebSocketProbeHardeningTests {
     @Test(
         "Loopback Dual-WSS URLSession disables proxy lookup and unused storage [control:cf-loopback-probe-hardening]"

@@ -99,7 +99,7 @@ private struct QuicHarness {
     let bulkCounter: AtomicIntCounter
 }
 
-@Suite("Weighted Media Lanes Integration (Dual-WSS & QUIC)", .timeLimit(.minutes(1)))
+@Suite("Weighted Media Lanes Integration (Dual-WSS & QUIC)", .loopbackNetwork, .timeLimit(.minutes(1)))
 struct MediaLaneIntegrationTests {
     @Test("Dual-WSS preserves keyframes, 1:2:1 lanes, and control [control:prod-dualwss-control-no-stall]")
     func dualWSSWeightedLanesAndUnblockedControl() async throws {

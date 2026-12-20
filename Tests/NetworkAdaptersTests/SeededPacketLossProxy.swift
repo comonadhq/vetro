@@ -103,8 +103,12 @@ final class SeededPacketLossProxy: @unchecked Sendable {
             hostSideUDP = try LoopbackUDPSocket(queue: queue) { [weak self] data in
                 self?.handleIncomingUDP(data, onClientSide: false)
             }
-            let timer = DispatchSource.makeTimerSource(queue: queue)
-            timer.schedule(deadline: .now() + .milliseconds(4), repeating: .milliseconds(4))
+            let timer = DispatchSource.makeTimerSource(flags: .strict, queue: queue)
+            timer.schedule(
+                deadline: .now() + .milliseconds(4),
+                repeating: .milliseconds(4),
+                leeway: .milliseconds(1)
+            )
             timer.setEventHandler { [weak self] in
                 self?.tickRetransmits()
             }
@@ -113,7 +117,9 @@ final class SeededPacketLossProxy: @unchecked Sendable {
         }
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
-        let listener = try NWListener(using: NWParameters(tls: nil, tcp: tcp), on: .any)
+        let parameters = NWParameters(tls: nil, tcp: tcp)
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        let listener = try NWListener(using: parameters)
         queue.sync { self.listener = listener }
         listener.newConnectionHandler = { [weak self] inbound in
             self?.acceptClientTCP(inbound)
