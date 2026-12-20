@@ -20,7 +20,7 @@ extension ControlMessage {
         if try encodeHostUpdateMessage(&writer) {
             return
         }
-        if try encodeWakeMessage(&writer) {
+        if encodeWakeMessage(&writer) {
             return
         }
         try encodeSurfaceMessage(&writer)

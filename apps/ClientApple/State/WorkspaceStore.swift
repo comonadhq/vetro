@@ -147,7 +147,7 @@ final class WorkspaceStore {
     @ObservationIgnored var pendingFailoverVirtualDisplayRequest: VirtualDisplayRequest?
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
     var pendingConnectAttempt: PendingConnectAttempt?
-    var wakeUIState = WakeOnLANUIState()
+    var pendingWakeAttempt: PendingWakeAttempt?
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?
     @ObservationIgnored var wakeRuntime = WakeOnLANRuntimeState()

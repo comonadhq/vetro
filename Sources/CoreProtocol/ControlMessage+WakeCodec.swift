@@ -1,13 +1,12 @@
 import Foundation
 
 extension ControlMessage {
-    func encodeWakeMessage(_ writer: inout BinaryWriter) throws(ProtocolError) -> Bool {
+    func encodeWakeMessage(_ writer: inout BinaryWriter) -> Bool {
         switch self {
         case let .hostWakeInfo(info):
-            let validated = try HostWakeInfo(macAddresses: info.macAddresses)
             writer.writeUInt8(Tag.hostWakeInfo.rawValue)
-            writer.writeUInt8(UInt8(validated.macAddresses.count))
-            for address in validated.macAddresses {
+            writer.writeUInt8(UInt8(info.macAddresses.count))
+            for address in info.macAddresses {
                 writer.writeRawBytes(address.rawBytes)
             }
             return true

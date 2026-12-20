@@ -11,11 +11,6 @@ struct PendingWakeAttempt: Equatable, Identifiable, Sendable {
     let hostName: String
 }
 
-struct WakeOnLANUIState {
-    var pendingWakeAttempt: PendingWakeAttempt?
-    var lastWakeNotice: LocalizedStringResource?
-}
-
 struct WakeOnLANRuntimeState {
     var activeWakeToken: UUID?
     var activeWakeTask: Task<OSSurfaceWakeExecutionResult, Never>?
@@ -29,16 +24,6 @@ struct WakeOnLANRuntimeState {
 extension WorkspaceStore {
     var negotiatedProtocolFeatures: ProtocolFeatureSet? {
         sessionStateMachine.negotiatedFeatures
-    }
-
-    var pendingWakeAttempt: PendingWakeAttempt? {
-        get { wakeUIState.pendingWakeAttempt }
-        set { wakeUIState.pendingWakeAttempt = newValue }
-    }
-
-    var lastWakeNotice: LocalizedStringResource? {
-        get { wakeUIState.lastWakeNotice }
-        set { wakeUIState.lastWakeNotice = newValue }
     }
 
     var activeWakeToken: UUID? {
@@ -98,7 +83,6 @@ extension WorkspaceStore {
             hostName: host.hostName
         )
         lastErrorMessage = nil
-        lastWakeNotice = nil
 
         let task = Task<OSSurfaceWakeExecutionResult, Never> { @MainActor [weak self] in
             guard let self else {
@@ -121,10 +105,6 @@ extension WorkspaceStore {
             pendingWakeAttempt = nil
         }
 
-        let notice = OSSurfaceWakeDialogCopy.message(for: result, hostName: host.hostName)
-        if isStillCurrent {
-            lastWakeNotice = notice
-        }
         switch result {
         case let .ready(_, route):
             if isStillCurrent,
@@ -138,7 +118,7 @@ extension WorkspaceStore {
             }
         case let .failed(error):
             if isStillCurrent, error != .cancelled {
-                lastErrorMessage = notice
+                lastErrorMessage = OSSurfaceWakeDialogCopy.message(for: result, hostName: host.hostName)
             }
         }
         return result
