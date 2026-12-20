@@ -4,6 +4,7 @@
     import CoreProtocol
     import CoreVideo
     import Foundation
+    import RateControl
     import ScreenCaptureKit
 
     public enum DisplayStreamInactiveReason: Equatable, Sendable {
@@ -19,6 +20,41 @@
             }
             return .systemInactive
         }
+    }
+
+    public enum KeyframeRequestOutcome: Equatable, Sendable {
+        case requested
+        case inactiveSystem
+        case inactiveUserStopped
+    }
+
+    struct ActivePipelineSetup {
+        let ownerID: UUID?
+        let streamID: UUID
+        let encoder: any VideoFrameEncoder
+        let controller: AdaptiveRateController
+        let codec: VideoCodec
+        let profile: TransportProfile
+        let surfaceRevision: UInt64
+        let display: DisplayDescriptor?
+        let windowIdentity: WindowIdentity?
+        let handler: CaptureSessionCoordinator.PacketHandler
+    }
+
+    struct InactiveStreamRecord {
+        let ownerID: UUID?
+        let streamID: UUID
+        let reason: DisplayStreamInactiveReason
+    }
+
+    struct DisplayStreamLaunch {
+        let startedEpoch: UInt64
+        let ownerID: UUID?
+        let streamID: UUID
+        let displayID: UInt32
+        let config: VideoEncoderConfiguration
+        let encoder: any VideoFrameEncoder
+        let onInactive: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)?
     }
 
     public protocol DisplayCaptureSource: Sendable {
@@ -257,9 +293,13 @@
 
         static func mapError(_ error: any Error) -> CaptureError {
             let nsError = error as NSError
-            if nsError.domain == SCStreamErrorDomain,
-               nsError.code == SCStreamError.userDeclined.rawValue {
-                return .screenRecordingPermissionDenied
+            if nsError.domain == SCStreamErrorDomain {
+                if nsError.code == SCStreamError.userDeclined.rawValue {
+                    return .screenRecordingPermissionDenied
+                }
+                if nsError.code == SCStreamError.userStopped.rawValue {
+                    return .userStopped
+                }
             }
             return .streamFailed(error.localizedDescription)
         }

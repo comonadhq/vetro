@@ -4,8 +4,97 @@
     import CoreProtocol
     import CoreVideo
     import Foundation
+    import InputEngine
+    import RateControl
     import ScreenCaptureKit
     import Synchronization
+
+    public struct CaptureSurfaceReceipt: Equatable, Sendable {
+        public let surface: SurfaceDescriptor
+        public let token: SurfaceToken
+        public let streamID: UUID
+
+        public init(surface: SurfaceDescriptor, token: SurfaceToken, streamID: UUID = UUID()) {
+            self.surface = surface
+            self.token = token
+            self.streamID = streamID
+        }
+    }
+
+    public struct DisplaySurfaceStartRequest: Sendable {
+        public let ownerID: UUID
+        public let streamID: UUID
+        public let displayID: UInt32?
+        public let isVirtual: Bool
+        public let aspect: DisplayAspect?
+        public let codec: VideoCodec
+        public let profile: TransportProfile
+        public let boundsResolver: @Sendable (UInt32) -> DisplayBounds?
+        public let onDisplayInactive: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)?
+
+        public init(
+            ownerID: UUID,
+            streamID: UUID = UUID(),
+            displayID: UInt32?,
+            isVirtual: Bool = false,
+            aspect: DisplayAspect? = nil,
+            codec: VideoCodec = .hevc,
+            profile: TransportProfile = .localNetwork,
+            boundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds?,
+            onDisplayInactive: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)? = nil
+        ) {
+            self.ownerID = ownerID
+            self.streamID = streamID
+            self.displayID = displayID
+            self.isVirtual = isVirtual
+            self.aspect = aspect
+            self.codec = codec
+            self.profile = profile
+            self.boundsResolver = boundsResolver
+            self.onDisplayInactive = onDisplayInactive
+        }
+    }
+
+    public struct WindowSurfaceCallbacks: Sendable {
+        public let onWindowInactive: @Sendable (UUID, UUID) async -> Void
+        public let onWindowInactiveWithReason: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)?
+        public let onWindowGeometryChanged: @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
+
+        public init(
+            onWindowInactive: @escaping @Sendable (UUID, UUID) async -> Void,
+            onWindowInactiveWithReason: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)? = nil,
+            onWindowGeometryChanged: @escaping @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
+        ) {
+            self.onWindowInactive = onWindowInactive
+            self.onWindowInactiveWithReason = onWindowInactiveWithReason
+            self.onWindowGeometryChanged = onWindowGeometryChanged
+        }
+    }
+
+    public struct WindowSurfaceStartRequest: Sendable {
+        public let ownerID: UUID
+        public let streamID: UUID
+        public let entry: AdvertisedWindowEntry
+        public let codec: VideoCodec
+        public let profile: TransportProfile
+        public let callbacks: WindowSurfaceCallbacks
+
+        public init(
+            ownerID: UUID,
+            streamID: UUID = UUID(),
+            entry: AdvertisedWindowEntry,
+            codec: VideoCodec = .hevc,
+            profile: TransportProfile = .localNetwork,
+            callbacks: WindowSurfaceCallbacks
+        ) {
+            self.ownerID = ownerID
+            self.streamID = streamID
+            self.entry = entry
+            self.codec = codec
+            self.profile = profile
+            self.callbacks = callbacks
+        }
+    }
 
     public struct CapturedWindowFrameGeometry: Equatable, Sendable {
         public let windowFrameGlobalPoints: SurfaceRect

@@ -32,6 +32,10 @@
       "obligation": "UNLOCK-4"
     },
     {
+      "path": "Tests/CapturePipelineTests/**",
+      "obligation": "UNLOCK-2"
+    },
+    {
       "path": "Tests/CoreProtocolTests/**",
       "obligation": "UNLOCK-4"
     },
