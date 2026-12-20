@@ -254,35 +254,39 @@ import Synchronization
         }
 
         private func runProcess(_ process: Process) async throws(NetworkAdapterError) -> Int32 {
-            let finished = Mutex(false)
             do {
-                return try await withCheckedThrowingContinuation { continuation in
-                    process.terminationHandler = { exited in
-                        let shouldResume = finished.withLock { done -> Bool in
-                            guard !done else { return false }
-                            done = true
-                            return true
-                        }
-                        if shouldResume {
-                            continuation.resume(returning: exited.terminationStatus)
-                        }
-                    }
-                    do {
-                        try process.run()
-                    } catch {
-                        process.terminationHandler = nil
-                        let shouldResume = finished.withLock { done -> Bool in
-                            guard !done else { return false }
-                            done = true
-                            return true
-                        }
-                        if shouldResume {
-                            continuation.resume(throwing: error)
-                        }
-                    }
-                }
+                return try await runProcessAndWaitForExit(process)
             } catch {
                 throw .cloudflaredUnavailable("failed to install cloudflared: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    func runProcessAndWaitForExit(_ process: Process) async throws -> Int32 {
+        let finished = Mutex(false)
+        return try await withCheckedThrowingContinuation { continuation in
+            process.terminationHandler = { exited in
+                let shouldResume = finished.withLock { done -> Bool in
+                    guard !done else { return false }
+                    done = true
+                    return true
+                }
+                if shouldResume {
+                    continuation.resume(returning: exited.terminationStatus)
+                }
+            }
+            do {
+                try process.run()
+            } catch {
+                process.terminationHandler = nil
+                let shouldResume = finished.withLock { done -> Bool in
+                    guard !done else { return false }
+                    done = true
+                    return true
+                }
+                if shouldResume {
+                    continuation.resume(throwing: error)
+                }
             }
         }
     }

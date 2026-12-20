@@ -239,7 +239,7 @@ import TransportCore
             let tar = Process()
             tar.executableURL = URL(filePath: "/usr/bin/tar")
             tar.arguments = ["-czf", archive.path, "-C", source.path, "cloudflared"]
-            let status = try await runTestProcess(tar)
+            let status = try await runProcessAndWaitForExit(tar)
             try #require(status == 0)
             let bytes = try Data(contentsOf: archive)
             let digest = DefaultCloudflaredBinaryProvider.sha256Hex(bytes)
@@ -248,35 +248,6 @@ import TransportCore
 
         func freshCopy() -> CloudflaredTestArchive {
             CloudflaredTestArchive(bytes: bytes, digest: digest, binaryDigest: binaryDigest)
-        }
-
-        private static func runTestProcess(_ process: Process) async throws -> Int32 {
-            let finished = Mutex(false)
-            return try await withCheckedThrowingContinuation { continuation in
-                process.terminationHandler = { exited in
-                    let shouldResume = finished.withLock { done -> Bool in
-                        guard !done else { return false }
-                        done = true
-                        return true
-                    }
-                    if shouldResume {
-                        continuation.resume(returning: exited.terminationStatus)
-                    }
-                }
-                do {
-                    try process.run()
-                } catch {
-                    process.terminationHandler = nil
-                    let shouldResume = finished.withLock { done -> Bool in
-                        guard !done else { return false }
-                        done = true
-                        return true
-                    }
-                    if shouldResume {
-                        continuation.resume(throwing: error)
-                    }
-                }
-            }
         }
 
         func downloadArchive(from url: URL) async throws(NetworkAdapterError) -> Data {
