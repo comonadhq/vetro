@@ -248,12 +248,16 @@ final class FaceIDLockController {
         guard isLockEnabled else {
             return
         }
-        if !isBackground,
-           previousState == .active,
-           activeExternalPromptToken != nil,
-           !consumedExternalPromptDeactivation {
-            consumedExternalPromptDeactivation = true
-            return
+        if !isBackground, !isLocked {
+            if previousState == .active,
+               activeExternalPromptToken != nil,
+               !consumedExternalPromptDeactivation {
+                consumedExternalPromptDeactivation = true
+                return
+            }
+            if previousState == .inactive {
+                return
+            }
         }
         activeExternalPromptToken = nil
         consumedExternalPromptDeactivation = false

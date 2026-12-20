@@ -168,16 +168,7 @@ struct ClientBiometricUnlockTests {
         try await waitForCondition { store.canOfferBiometricMacUnlock }
 
         let requestID = try #require(await store.requestBiometricMacUnlock())
-        let challengeID = UUID()
-        let nonce = Data(repeating: 0x44, count: 32)
-        try await transport.enqueueControl(.unlockChallenge(
-            UnlockChallengePayload(
-                requestID: requestID,
-                challengeID: challengeID,
-                nonce: nonce,
-                expiresAtUnixSeconds: 1_900_000_030
-            )
-        ))
+        try await transport.enqueueControl(.unlockChallenge(makeChallenge(requestID: requestID, nonceByte: 0x44)))
         try await waitForCondition { store.macUnlockState.isAuthenticating }
 
         await store.handleScenePhaseChange(.inactive)
@@ -284,7 +275,9 @@ struct ClientBiometricUnlockTests {
         try await waitForCondition { store.macUnlockState.hostLockState?.isScreenLocked == true }
         #expect(store.macUnlockBannerPresentation == .prompt)
     }
+}
 
+extension ClientBiometricUnlockTests {
     @Test("Stale cancelled biometric prompt does not cancel a replacement unlock flow")
     func staleCancelledPromptDoesNotCancelReplacementFlow() async throws {
         let firstGate = BiometricContinuationGate()
@@ -337,6 +330,51 @@ struct ClientBiometricUnlockTests {
         }
         #expect(sentReq2Approved)
         #expect(!sentReq1)
+    }
+
+    @Test("Duplicate inactive callbacks during Face ID prompt do not lock App Lock or cancel Mac unlock")
+    func duplicateInactiveDuringFaceIDPromptDoesNotLockOrCancel() async throws {
+        let lockController = FaceIDLockController(
+            authPort: CountingPrivacyAuthPort(),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        #expect(lockController.enableLock())
+        let gate = BiometricContinuationGate()
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { true },
+            evaluateBiometrics: { _ in await gate.wait() }
+        )
+        let (store, transport) = try await makeConnectedStore(
+            lockController: lockController,
+            authenticator: authenticator
+        )
+        defer { Task { await store.disconnect(reason: "test cleanup") } }
+
+        try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
+        try await waitForCondition { store.canOfferBiometricMacUnlock }
+
+        let requestID = try #require(await store.requestBiometricMacUnlock())
+        try await transport.enqueueControl(.unlockChallenge(makeChallenge(requestID: requestID, nonceByte: 0x61)))
+        try await waitForCondition { store.macUnlockState.isAuthenticating }
+
+        await store.handleScenePhaseChange(.inactive)
+        await store.handleScenePhaseChange(.inactive)
+        #expect(!lockController.isLocked)
+        #expect(!lockController.shouldBlockVideoFrames)
+        #expect(store.macUnlockState.isAuthenticating)
+
+        await gate.resume(with: .authenticated)
+        try await waitForCondition { store.macUnlockState.isAwaitingHostResult }
+        await store.handleScenePhaseChange(.active)
+        #expect(!lockController.isLocked)
+        let sent = await transport.sentControlMessages
+        let approved = sent.contains {
+            if case let .submitUnlockApproval(a) = $0 {
+                return a.requestID == requestID && a.biometricOutcome == .authenticated
+            }
+            return false
+        }
+        #expect(approved)
     }
 }
 
