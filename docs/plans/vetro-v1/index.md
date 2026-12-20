@@ -120,7 +120,7 @@ State. later
 Demo. A user reaches paired Macs through the Go Comonad E2EE relay (`B07`, `#18`) or a Safari 26+ WebCodecs browser Client (`B17`, `#20`). This milestone also adds post-v1.0 workflows (`#159` to `#168`, `#170` to `#173`, `#199`, `#200`).
 Depends on. M3.
 Blocks.
-- B07 Build the open-source Go Comonad E2EE relay and sell the $9.99 Tunnels plan of ADR 0010 D3 (#18). Lane. e. Depends on. B11, B18. Brief. B07.md.
+- B07 Build the open-source Go Comonad E2EE relay and sell the $9.99 Tunnels plan of ADR 0010 D3 (#18). Lane. e. Depends on. B06, B11, B18. Brief. B07.md.
 - B17 Add a Safari 26 WebCodecs browser Client over the own Cloudflare Tunnel of the user (#20). Lane. e. Depends on. B10. Brief. stub.
 Fog. Android Chrome WebCodecs HEVC fallback matrix, multi-region geo-routed relay scaling, Low audit follow-ups (`#139` to `#147`, `#149`), and post-v1.0 issues (`#159` to `#168`, `#170` to `#173`, `#199`, `#200`).
 
