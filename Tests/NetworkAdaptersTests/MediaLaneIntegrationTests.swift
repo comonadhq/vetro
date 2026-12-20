@@ -19,20 +19,21 @@ private final class AtomicIntCounter: Sendable {
 }
 
 private actor LaneWritePauseGate {
+    private var pauseEveryWrite: Bool
     private var armed = true
     private var paused = false
-    private var pausedWaiter: CheckedContinuation<Void, Never>?
+    private var pausedWaiters: [CheckedContinuation<Void, Never>] = []
     private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
 
-    func pauseFirstWriteIfArmed() async {
-        guard armed else {
-            return
-        }
-        armed = false
+    init(pauseEveryWrite: Bool = false) {
+        self.pauseEveryWrite = pauseEveryWrite
+    }
+
+    func pauseWriteIfArmed() async {
+        guard armed else { return }
+        if !pauseEveryWrite { armed = false }
         paused = true
-        let waiter = pausedWaiter
-        pausedWaiter = nil
-        waiter?.resume()
+        resumeAll(&pausedWaiters)
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 if paused, !Task.isCancelled {
@@ -42,32 +43,33 @@ private actor LaneWritePauseGate {
                 }
             }
         } onCancel: {
-            Task { await self.release() }
+            Task { await self.releaseAll() }
         }
     }
 
     func waitUntilPaused() async -> Bool {
-        if paused {
-            return true
-        }
+        if paused { return true }
         await withCheckedContinuation { continuation in
-            if paused {
-                continuation.resume()
-            } else {
-                pausedWaiter = continuation
-            }
+            if paused { continuation.resume() } else { pausedWaiters.append(continuation) }
         }
         return true
     }
 
-    func release() {
-        armed = false
+    func releaseOne() {
         paused = false
-        let waiters = releaseWaiters
-        releaseWaiters.removeAll()
-        for waiter in waiters {
-            waiter.resume()
-        }
+        resumeAll(&releaseWaiters)
+    }
+
+    func releaseAll() {
+        armed = false
+        pauseEveryWrite = false
+        releaseOne()
+    }
+
+    private func resumeAll(_ waiters: inout [CheckedContinuation<Void, Never>]) {
+        let pending = waiters
+        waiters.removeAll()
+        for waiter in pending { waiter.resume() }
     }
 }
 
@@ -80,6 +82,16 @@ private final class SentChannelRecorder: Sendable {
 
     func snapshot() -> [ChannelKind] {
         channels.withLock { $0 }
+    }
+}
+
+private struct PairedMediaKeys {
+    let host = NoisePrivateKey()
+    let client = NoisePrivateKey()
+    var peerStore: InMemoryPeerStore {
+        InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: client.publicKey, pairedAtUnixSeconds: 100)
+        ])
     }
 }
 
@@ -111,7 +123,7 @@ struct MediaLaneIntegrationTests {
         let harness = try await makeDualWSSPair()
         defer {
             Task {
-                await harness.mediaGate.release()
+                await harness.mediaGate.releaseAll()
                 await harness.client.close()
                 await harness.server.stop()
             }
@@ -125,33 +137,19 @@ struct MediaLaneIntegrationTests {
         for seq in UInt64(1) ... 4 {
             try await harness.arbiter.sendFrame(makeAudioFrame(sequence: seq), forSession: sessionID)
         }
-        try await sendBulkChunks(count: 3, on: harness.client)
-        try await verifyControlPingRoundTrips(range: 10 ... 14, on: harness.client)
+        try await sendBulkChunks(count: 3, send: harness.client.sendFrame)
+        try await verifyControlPingRoundTrips(
+            range: 10 ... 14,
+            send: harness.client.sendFrame,
+            receive: harness.client.receiveFrame
+        )
         #expect(await waitUntilMediaCondition { harness.bulkCounter.current == 3 })
 
-        let firstMediaTask = Task { try await harness.client.receiveFrame() }
-        try await Task.sleep(for: .milliseconds(20))
-        await harness.mediaGate.release()
-
-        let firstMedia = try await firstMediaTask.value
+        let firstMedia = try await receiveNextWithRegisteredReader(on: harness)
         #expect(firstMedia.channel == .video)
         #expect(try VideoFramePacket.decode(firstMedia.payload).sequence == 1)
 
-        if preQueueTailFrames {
-            #expect(await waitUntilMediaCondition { await harness.client.queuedMediaFrameCount == 5 })
-        }
-        var tailVideoSeqs: [UInt64] = []
-        var tailAudioSeqs: [UInt64] = []
-        for _ in 0 ..< 5 {
-            let frame = try await harness.client.receiveFrame()
-            if frame.channel == .video {
-                try tailVideoSeqs.append(VideoFramePacket.decode(frame.payload).sequence)
-            } else if frame.channel == .audio {
-                try tailAudioSeqs.append(AudioFramePacket.decode(frame.payload).sequence)
-            }
-        }
-        #expect(tailVideoSeqs == [2])
-        #expect(tailAudioSeqs == [1, 2, 3, 4])
+        try await verifyDualWSSTailFrames(on: harness, preQueueTailFrames: preQueueTailFrames)
         #expect(harness.hostSentChannels.snapshot() == [.video, .audio, .audio, .video, .audio, .audio])
 
         for seq in UInt64(100) ... 103 {
@@ -160,6 +158,46 @@ struct MediaLaneIntegrationTests {
         #expect(await waitUntilMediaCondition { await harness.client.queuedMediaFrameCount == 4 })
         await harness.client.flushInboundAudio()
         #expect(await harness.client.queuedMediaFrameCount == 0)
+    }
+
+    private func receiveNextWithRegisteredReader(on harness: DualWSSHarness) async throws -> WireFrame {
+        #expect(await harness.mediaGate.waitUntilPaused())
+        let readTask = Task { try await harness.client.receiveFrame() }
+        #expect(await waitUntilMediaCondition { await harness.client.inboundWaiterCount == 1 })
+        await harness.mediaGate.releaseOne()
+        return try await readTask.value
+    }
+
+    private func verifyDualWSSTailFrames(on harness: DualWSSHarness, preQueueTailFrames: Bool) async throws {
+        var tailChannels: [ChannelKind] = []
+        var tailVideoSeqs: [UInt64] = []
+        var tailAudioSeqs: [UInt64] = []
+        if preQueueTailFrames {
+            #expect(await harness.client.inboundWaiterCount == 0)
+            await harness.mediaGate.releaseAll()
+            #expect(await waitUntilMediaCondition { await harness.client.queuedMediaFrameCount == 5 })
+        }
+        for _ in 0 ..< 5 {
+            let frame = preQueueTailFrames
+                ? try await harness.client.receiveFrame()
+                : try await receiveNextWithRegisteredReader(on: harness)
+            tailChannels.append(frame.channel)
+            if frame.channel == .video {
+                try tailVideoSeqs.append(VideoFramePacket.decode(frame.payload).sequence)
+            } else if frame.channel == .audio {
+                try tailAudioSeqs.append(AudioFramePacket.decode(frame.payload).sequence)
+            }
+        }
+        if !preQueueTailFrames {
+            #expect(await harness.client.queuedMediaFrameCount == 0)
+            await harness.mediaGate.releaseAll()
+        }
+        let expectedChannels: [ChannelKind] = preQueueTailFrames
+            ? [.audio, .video, .audio, .audio, .audio]
+            : [.audio, .audio, .video, .audio, .audio]
+        #expect(tailChannels == expectedChannels)
+        #expect(tailVideoSeqs == [2])
+        #expect(tailAudioSeqs == [1, 2, 3, 4])
     }
 
     @Test("QUIC applies weighted lanes, control priority, and flushAudio [control:prod-bulk-weighted-lanes]")
@@ -175,7 +213,7 @@ struct MediaLaneIntegrationTests {
 
         let writeGate = LaneWritePauseGate()
         await harness.arbiter.setControlWriteInterceptorForTesting { _, proceed throws(NetworkAdapterError) in
-            await writeGate.pauseFirstWriteIfArmed()
+            await writeGate.pauseWriteIfArmed()
             try await proceed()
         }
 
@@ -192,7 +230,7 @@ struct MediaLaneIntegrationTests {
         await harness.arbiter.flushAudio(forSession: sessionID)
         let firstTask = Task { try await harness.client.receiveFrame() }
         try await Task.sleep(for: .milliseconds(20))
-        await writeGate.release()
+        await writeGate.releaseAll()
         try await controlSend.value
 
         let first = try await firstTask.value
@@ -205,8 +243,12 @@ struct MediaLaneIntegrationTests {
         #expect(third.channel == .video)
         #expect(try VideoFramePacket.decode(third.payload).sequence == 2)
 
-        try await sendBulkChunks(count: 4, on: harness.client)
-        try await verifyControlPingRoundTrips(range: 88 ... 88, on: harness.client)
+        try await sendBulkChunks(count: 4, send: harness.client.sendFrame)
+        try await verifyControlPingRoundTrips(
+            range: 88 ... 88,
+            send: harness.client.sendFrame,
+            receive: harness.client.receiveFrame
+        )
         #expect(await waitUntilMediaCondition { harness.bulkCounter.current == 4 })
 
         for seq in UInt64(200) ... 202 {
@@ -219,26 +261,16 @@ struct MediaLaneIntegrationTests {
 
     @Test("S4: Stalled QUIC bulk write expires on writeTimeout and terminates session instead of blocking control")
     func stalledQuicBulkWriteTimesOutAndFailsControlSend() async throws {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore(initialPeers: [
-            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
-        ])
-        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
+        let keys = PairedMediaKeys()
+        let arbiter = HostSessionArbiter(hostStaticKey: keys.host, peerStore: keys.peerStore)
         let server = HostQuicServer(arbiter: arbiter)
         let port = try await server.listen(port: 0)
-        let client = ClientQuicTransport(clientStaticKey: clientKey, writeTimeoutSeconds: 0.15)
+        let client = ClientQuicTransport(clientStaticKey: keys.client, writeTimeoutSeconds: 0.15)
         let gate = LaneWritePauseGate()
-        defer {
-            Task {
-                await gate.release()
-                await client.close()
-                await server.stop()
-            }
-        }
-        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        defer { Task { await releaseQuicTestResources(gate: gate, client: client, server: server) } }
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: keys.host.publicKey)
         await client.setWriteInterceptorForTesting { _, proceed throws(NetworkAdapterError) in
-            await gate.pauseFirstWriteIfArmed()
+            await gate.pauseWriteIfArmed()
             try await proceed()
         }
 
@@ -249,59 +281,32 @@ struct MediaLaneIntegrationTests {
         #expect(await gate.waitUntilPaused())
 
         let ping = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 99).encode())
-        let controlError: NetworkAdapterError? = await withTaskGroup(of: NetworkAdapterError?.self) { group in
-            group.addTask {
-                do {
-                    try await client.sendFrame(ping)
-                    return nil
-                } catch let error as NetworkAdapterError {
-                    return error
-                } catch {
-                    return .connectionFailed("\(error)")
-                }
-            }
-            group.addTask {
-                try? await Task.sleep(for: .milliseconds(700))
-                return .connectionFailed("control send stalled past QUIC write deadline")
-            }
-            let first = await group.next().flatMap(\.self)
-            group.cancelAll()
-            if first != .requestTimedOut {
-                await gate.release()
-                await client.close()
-                await server.stop()
-            }
-            return first
-        }
+        let controlError = await awaitWriteTimeout(
+            message: "control send stalled past QUIC write deadline",
+            gate: gate,
+            client: client,
+            server: server,
+            operation: { try await client.sendFrame(ping) }
+        )
         #expect(controlError == .requestTimedOut)
-        await gate.release()
+        await gate.releaseAll()
     }
 
     @Test(
         "S13: Stalled Host QUIC media write expires on writeTimeout and terminates session instead of blocking control"
     )
     func stalledHostQuicMediaWriteTimesOutAndFailsControlSend() async throws {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore(initialPeers: [
-            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
-        ])
-        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore, writeTimeoutSeconds: 0.15)
+        let keys = PairedMediaKeys()
+        let arbiter = HostSessionArbiter(hostStaticKey: keys.host, peerStore: keys.peerStore, writeTimeoutSeconds: 0.15)
         let server = HostQuicServer(arbiter: arbiter)
         let port = try await server.listen(port: 0)
-        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        let client = ClientQuicTransport(clientStaticKey: keys.client)
         let gate = LaneWritePauseGate()
-        defer {
-            Task {
-                await gate.release()
-                await client.close()
-                await server.stop()
-            }
-        }
-        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        defer { Task { await releaseQuicTestResources(gate: gate, client: client, server: server) } }
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: keys.host.publicKey)
         let sessionID = try #require(await arbiter.waitForActiveSessionID())
         await arbiter.setControlWriteInterceptorForTesting { _, proceed throws(NetworkAdapterError) in
-            await gate.pauseFirstWriteIfArmed()
+            await gate.pauseWriteIfArmed()
             try await proceed()
         }
 
@@ -309,10 +314,39 @@ struct MediaLaneIntegrationTests {
         #expect(await gate.waitUntilPaused())
 
         let policyFrame = try WireFrame(channel: .control, payload: ControlMessage.setInputEnabled(false).encode())
-        let controlError: NetworkAdapterError? = await withTaskGroup(of: NetworkAdapterError?.self) { group in
+        let controlError = await awaitWriteTimeout(
+            message: "Host control send stalled past QUIC write deadline",
+            gate: gate,
+            client: client,
+            server: server,
+            operation: { try await arbiter.sendFrame(policyFrame, forSession: sessionID) }
+        )
+        #expect(controlError == .requestTimedOut)
+        #expect(await waitUntilMediaCondition(timeout: .seconds(1)) { await arbiter.activeSessionID == nil })
+        await gate.releaseAll()
+    }
+
+    private func releaseQuicTestResources(
+        gate: LaneWritePauseGate,
+        client: ClientQuicTransport,
+        server: HostQuicServer
+    ) async {
+        await gate.releaseAll()
+        await client.close()
+        await server.stop()
+    }
+
+    private func awaitWriteTimeout(
+        message: String,
+        gate: LaneWritePauseGate,
+        client: ClientQuicTransport,
+        server: HostQuicServer,
+        operation: @escaping @Sendable () async throws -> Void
+    ) async -> NetworkAdapterError? {
+        await withTaskGroup(of: NetworkAdapterError?.self) { group in
             group.addTask {
                 do {
-                    try await arbiter.sendFrame(policyFrame, forSession: sessionID)
+                    try await operation()
                     return nil
                 } catch let error as NetworkAdapterError {
                     return error
@@ -322,45 +356,36 @@ struct MediaLaneIntegrationTests {
             }
             group.addTask {
                 try? await Task.sleep(for: .milliseconds(700))
-                return .connectionFailed("Host control send stalled past QUIC write deadline")
+                return .connectionFailed(message)
             }
             let first = await group.next().flatMap(\.self)
             group.cancelAll()
             if first != .requestTimedOut {
-                await gate.release()
-                await client.close()
-                await server.stop()
+                await releaseQuicTestResources(gate: gate, client: client, server: server)
             }
             return first
         }
-        #expect(controlError == .requestTimedOut)
-        #expect(await waitUntilMediaCondition(timeout: .seconds(1)) { await arbiter.activeSessionID == nil })
-        await gate.release()
     }
 }
 
 private extension MediaLaneIntegrationTests {
     func makeDualWSSPair() async throws -> DualWSSHarness {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore(initialPeers: [
-            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
-        ])
-        let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
-        let mediaGate = LaneWritePauseGate()
+        let keys = PairedMediaKeys()
+        let server = HostDualWebSocketServer(hostStaticKey: keys.host, peerStore: keys.peerStore)
+        let mediaGate = LaneWritePauseGate(pauseEveryWrite: true)
         let hostSentChannels = SentChannelRecorder()
         await server.setMediaWriteInterceptor { channel, payload, stream throws(NetworkAdapterError) in
-            await mediaGate.pauseFirstWriteIfArmed()
+            await mediaGate.pauseWriteIfArmed()
             hostSentChannels.append(channel)
             try await stream.sendBinaryMessage(payload)
         }
         let arbiter = await server.arbiter
         let bulkCounter = await installPingAndBulkHandler(on: arbiter)
         let port = try await server.listen(port: 0)
-        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        let client = ClientDualWebSocketTransport(clientStaticKey: keys.client)
         _ = try await client.connect(
             endpoint: DualWebSocketEndpoint(loopbackPort: port),
-            hostPublicKey: hostKey.publicKey
+            hostPublicKey: keys.host.publicKey
         )
         try await negotiateTestSession(on: arbiter, send: client.sendFrame, receive: client.receiveFrame)
         return DualWSSHarness(
@@ -374,17 +399,13 @@ private extension MediaLaneIntegrationTests {
     }
 
     private func makeQuicPair() async throws -> QuicHarness {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore(initialPeers: [
-            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
-        ])
-        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
+        let keys = PairedMediaKeys()
+        let arbiter = HostSessionArbiter(hostStaticKey: keys.host, peerStore: keys.peerStore)
         let bulkCounter = await installPingAndBulkHandler(on: arbiter)
         let server = HostQuicServer(arbiter: arbiter)
         let port = try await server.listen(port: 0)
-        let client = ClientQuicTransport(clientStaticKey: clientKey)
-        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        let client = ClientQuicTransport(clientStaticKey: keys.client)
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: keys.host.publicKey)
         try await negotiateTestSession(on: arbiter, send: client.sendFrame, receive: client.receiveFrame)
         return QuicHarness(server: server, client: client, arbiter: arbiter, bulkCounter: bulkCounter)
     }
@@ -403,7 +424,10 @@ private extension MediaLaneIntegrationTests {
         return bulkCounter
     }
 
-    private func sendBulkChunks(count: Int, on client: ClientDualWebSocketTransport) async throws {
+    private func sendBulkChunks(
+        count: Int,
+        send: (WireFrame) async throws -> Void
+    ) async throws {
         let transferID = FileTransferID(UUID())
         for index in 0 ..< count {
             let chunk = try BulkFrame.chunk(
@@ -413,45 +437,19 @@ private extension MediaLaneIntegrationTests {
                     bytes: Data(repeating: UInt8(index + 1), count: 4096)
                 )
             )
-            try await client.sendFrame(WireFrame(channel: .bulk, payload: chunk.encode()))
-        }
-    }
-
-    private func sendBulkChunks(count: Int, on client: ClientQuicTransport) async throws {
-        let transferID = FileTransferID(UUID())
-        for index in 0 ..< count {
-            let chunk = try BulkFrame.chunk(
-                FileChunk(
-                    transferID: transferID,
-                    offset: UInt64(index * 4096),
-                    bytes: Data(repeating: UInt8(index + 1), count: 4096)
-                )
-            )
-            try await client.sendFrame(WireFrame(channel: .bulk, payload: chunk.encode()))
+            try await send(WireFrame(channel: .bulk, payload: chunk.encode()))
         }
     }
 
     private func verifyControlPingRoundTrips(
         range: ClosedRange<UInt64>,
-        on client: ClientDualWebSocketTransport
+        send: (WireFrame) async throws -> Void,
+        receive: () async throws -> WireFrame
     ) async throws {
         for ts in range {
             let ping = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: ts).encode())
-            try await client.sendFrame(ping)
-            let pong = try await client.receiveFrame()
-            #expect(pong.channel == .control)
-            #expect(try ControlMessage.decode(pong.payload) == .pong(timestampMs: ts))
-        }
-    }
-
-    private func verifyControlPingRoundTrips(
-        range: ClosedRange<UInt64>,
-        on client: ClientQuicTransport
-    ) async throws {
-        for ts in range {
-            let ping = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: ts).encode())
-            try await client.sendFrame(ping)
-            let pong = try await client.receiveFrame()
+            try await send(ping)
+            let pong = try await receive()
             #expect(pong.channel == .control)
             #expect(try ControlMessage.decode(pong.payload) == .pong(timestampMs: ts))
         }

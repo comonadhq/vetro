@@ -168,6 +168,10 @@ public actor ClientDualWebSocketTransport {
         controlQueue.count
     }
 
+    var inboundWaiterCount: Int {
+        inboundWaiters.count
+    }
+
     var pendingCleanupWaiterCountForTesting: Int {
         pendingHandshake?.cleanupWaiters.count ?? 0
     }
