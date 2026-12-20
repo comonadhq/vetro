@@ -56,10 +56,7 @@
     "controls": {
       "matrix": ".astack/matrix.json",
       "criteria": [
-        "B06-DELTA-AUDIT-1",
-        "UNLOCK-1",
-        "UNLOCK-4",
-        "UNLOCK-5"
+        "B06-DELTA-AUDIT-1"
       ]
     }
   },
@@ -70,95 +67,36 @@
     },
     "objects": [
       {
-        "name": "HostLockState",
+        "name": "AuditedSurface",
         "link": {
-          "path": "Sources/CoreProtocol/BiometricUnlock.swift",
-          "symbol": "HostLockStatePayload"
+          "path": "docs/reference/b06-s4-delta-security-audit.md",
+          "symbol": "B08"
         }
       },
       {
-        "name": "UnlockChallenge",
+        "name": "AuditRegister",
         "link": {
-          "path": "Sources/CoreProtocol/BiometricUnlock.swift",
-          "symbol": "UnlockChallengePayload"
-        }
-      },
-      {
-        "name": "UnlockResult",
-        "link": {
-          "path": "Sources/CoreProtocol/BiometricUnlock.swift",
-          "symbol": "UnlockResultPayload"
-        }
-      },
-      {
-        "name": "ErasedState",
-        "link": {
-          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
-          "symbol": "HostBiometricUnlockCoordinator"
+          "path": "docs/reference/b06-s4-delta-security-audit.md",
+          "symbol": "Findings"
         }
       }
     ],
     "arrows": [
       {
-        "name": "issueChallenge",
-        "from": "HostLockState",
-        "to": "UnlockChallenge",
+        "name": "Audit",
+        "from": "AuditedSurface",
+        "to": "AuditRegister",
         "link": {
-          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
-          "symbol": "issueChallenge"
-        },
-        "effects": []
-      },
-      {
-        "name": "evaluateApproval",
-        "from": "UnlockChallenge",
-        "to": "UnlockResult",
-        "link": {
-          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
-          "symbol": "evaluateApproval"
-        },
-        "effects": []
-      },
-      {
-        "name": "eraseOnDisableOrRevoke",
-        "from": "UnlockResult",
-        "to": "ErasedState",
-        "link": {
-          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
-          "symbol": "eraseOnDisableOrRevoke"
+          "path": "docs/reference/b06-s4-delta-security-audit.md",
+          "symbol": "Audit"
         },
         "effects": []
       }
     ],
-    "composites": [
-      {
-        "arrows": [
-          "eraseOnDisableOrRevoke",
-          "evaluateApproval",
-          "issueChallenge"
-        ],
-        "op": "o"
-      }
-    ],
-    "equality": "The audit report matches live source code at commit 4dc70c8b across all four B08 and B18 surfaces, maps each concrete finding to its GitHub issue (#204 to #225), and gates v1.0.0 on closing all 5 high findings (#204 to #208).",
-    "laws": [
-      {
-        "law": "id-left",
-        "status": "witnessed",
-        "witness": "control:os-surface-power-intents"
-      },
-      {
-        "law": "id-right",
-        "status": "witnessed",
-        "witness": "control:wake-on-lan-client"
-      },
-      {
-        "law": "assoc",
-        "status": "witnessed",
-        "witness": "control:host-biometric-unlock"
-      }
-    ],
-    "typedWitness": "apps/HostMacTests/HostBiometricUnlockTests.swift"
+    "composites": [],
+    "equality": "The audit report cites verified file paths and line ranges at commit 4dc70c8b across all four B08 and B18 surfaces, maps each concrete finding to its GitHub issue (#204 to #225), and gates v1.0.0 on closing all 5 high findings (#204 to #208).",
+    "laws": [],
+    "typedWitness": "docs/reference/b06-s4-delta-security-audit.md"
   },
   "abstraction": {
     "hides": "Line-level threat analysis, verified control citations, and finding triage across B08 OS surfaces, short 0x04 power actions, LAN Wake-on-LAN, and opt-in biometric Lock Screen unlock behind one severity-ranked release-gate register.",
@@ -175,13 +113,6 @@
       }
     ],
     "relation": [
-      {
-        "concrete": {
-          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
-          "symbol": "issueChallenge"
-        },
-        "modelAction": "IssueChallenge"
-      },
       {
         "concrete": {
           "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
@@ -240,6 +171,6 @@
     }
   ],
   "limits": [
-    "This PR publishes the B06/S4 delta audit report and plan update without editing runtime Swift code; the five High findings (#204 to #208) document concrete divergences between the formal safety models and runtime code and close in separate remediation PRs."
+    "This PR publishes the B06/S4 delta audit report and plan update without editing runtime Swift code; #205, #206, and #207 document gaps against BiometricUnlockSafety.tla and WakeOnLANSafety.tla, while #204 and #208 cover regular input separation and 0x04 concurrency or frame-size limits outside those finite models."
   ]
 }
