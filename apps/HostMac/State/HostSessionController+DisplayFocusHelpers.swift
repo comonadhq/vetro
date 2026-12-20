@@ -36,7 +36,18 @@ extension HostSessionController {
 
     func applyLocalSurfaceOutcome(_ outcome: SurfaceOutcome) {
         surfaceState.activeOutcome = outcome
-        isCaptureActive = outcome.surfaceRevision > 0
+        let hasLiveStream = switch outcome.surface {
+        case .display:
+            surfaceState.activeDisplayStreamID != nil
+        case .window:
+            surfaceState.activeWindowStreamID != nil
+        case .unavailable:
+            false
+        }
+        isCaptureActive = outcome.surfaceRevision > 0 && hasLiveStream
+        if outcome.requestID != nil, outcome.surfaceRevision > 0, hasLiveStream {
+            surfaceState.isCaptureSuppressedByUserStop = false
+        }
         switch outcome.surface {
         case let .display(info):
             surfaceState.activeWindowEntry = nil
