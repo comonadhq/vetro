@@ -25,6 +25,7 @@ extension HostQuicServer {
             return nil
         }
         connectingConnections[connectionID] = connection
+        startedIncomingConnectionCount += 1
         let targetQueue = queue
         let lifetime = CompositeSocketLifetime()
         lifetime.register(abort: { connection.cancel() })
@@ -72,11 +73,8 @@ extension HostQuicServer {
                 break
             }
         }
+        startedIncomingConnectionCount += 1
         connection.start(queue: queue)
-        queue.asyncAfter(deadline: .now() + .milliseconds(500)) { [weak connection] in
-            connection?.stateUpdateHandler = nil
-            connection?.forceCancel()
-        }
     }
 
     func configureBonjourService(on nwListener: NWListener, port: UInt16) {

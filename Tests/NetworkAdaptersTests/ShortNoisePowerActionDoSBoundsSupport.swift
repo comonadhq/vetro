@@ -312,27 +312,23 @@ enum ShortPowerDoSTestHelpers {
         }
     }
 
-    static func probeExcessQuicRejectedImmediately(
+    static func probeExcessQuicNotAdmitted(
         port: UInt16,
         clientKey: NoisePrivateKey,
-        timeoutSeconds: TimeInterval = 1.5
+        hostPublicKey: NoisePublicKey
     ) async -> Bool {
-        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
-            return false
-        }
         let client = ClientQuicTransport(clientStaticKey: clientKey)
-        let endpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: nwPort)
-        let lifetime = CompositeSocketLifetime()
         do {
-            let excess = try await client.openReadyStreamChannel(
-                to: endpoint,
-                lifetime: lifetime,
-                connectTimeoutSeconds: timeoutSeconds
+            _ = try await client.sendPowerAction(
+                .lock,
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: 0.35
             )
-            defer { Task { await excess.close() } }
-            return await waitForQuicCloseOrRejection(on: excess, timeoutSeconds: timeoutSeconds)
+            return false
         } catch {
-            return error != .requestTimedOut
+            return true
         }
     }
 }

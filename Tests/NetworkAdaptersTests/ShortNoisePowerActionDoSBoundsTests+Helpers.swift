@@ -254,14 +254,18 @@ extension ShortNoisePowerActionDoSBoundsTests {
             await quicServer.activeUnauthenticatedConnectionCount == cap
         }
         #expect(reachedQuicCap)
-
-        let excessQuicClosed = await ShortPowerDoSTestHelpers.probeExcessQuicRejectedImmediately(
+        let startedBeforeExcess = await quicServer.startedIncomingConnectionCount
+        let noiseBeforeExcess = await arbiter.noiseHandshakeAttemptCount
+        let excessQuicRejected = await ShortPowerDoSTestHelpers.probeExcessQuicNotAdmitted(
             port: quicPort,
-            clientKey: powerKey
+            clientKey: powerKey,
+            hostPublicKey: hostKey.publicKey
         )
-        #expect(excessQuicClosed)
+        #expect(excessQuicRejected)
         #expect(await quicServer.activeUnauthenticatedConnectionCount == cap)
         #expect(await quicServer.rejectedUnauthenticatedConnectionCount >= 1)
+        #expect(await quicServer.startedIncomingConnectionCount == startedBeforeExcess)
+        #expect(await arbiter.noiseHandshakeAttemptCount == noiseBeforeExcess)
         #expect(await arbiter.activeSessionID == sessionID)
         let ping = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 91).encode())
         try await sessionClient.sendFrame(ping)
@@ -273,16 +277,11 @@ extension ShortNoisePowerActionDoSBoundsTests {
             await quicServer.activeUnauthenticatedConnectionCount <= cap - 2
         }
         #expect(releasedQuicSlots)
-        let validQuicID = UUID()
-        let quicResult = try await ClientQuicTransport(clientStaticKey: powerKey).sendPowerAction(
-            .lock,
-            requestID: validQuicID,
-            host: "127.0.0.1",
+        try await assertFollowUpQuicLockSucceeds(
+            clientKey: powerKey,
             port: quicPort,
-            hostPublicKey: hostKey.publicKey,
-            timeoutSeconds: 5.0
+            hostPublicKey: hostKey.publicKey
         )
-        #expect(quicResult == PowerActionResult(requestID: validQuicID, action: .lock, status: .done))
     }
 
     private func openStalledQuicChannels(
