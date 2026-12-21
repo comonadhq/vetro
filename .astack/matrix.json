@@ -223,6 +223,7 @@
     "apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift",
     "apps/ClientAppleTests/ClientBiometricUnlockTests.swift",
     "Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift",
+    "Tests/NetworkAdaptersTests/ReconnectReplayDoSTests.swift",
     "apps/HostMacTests/HostPairingTicketInvalidationTests.swift"
   ],
   "links": [
@@ -248,6 +249,8 @@
         "host-stop-hosting-invalidates-qr",
         "quic-auth-rejections",
         "quic-contention",
+        "reconnect-replay-no-hostbusy",
+        "handshake-slot-policy-laws",
         "quic-view-only-guard"
       ]
     },
