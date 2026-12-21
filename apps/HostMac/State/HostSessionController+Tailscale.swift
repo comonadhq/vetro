@@ -19,7 +19,7 @@ struct TailscalePolicyEditorState: Equatable, Sendable {
             filterText
                 .split(separator: ",")
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
+                .filter { $0.isEmpty == false }
         )
     }
 }
@@ -47,7 +47,7 @@ func reduceTailscalePolicyEditor(_ input: TailscalePolicyTransition) -> Tailscal
                 activePolicy: nil
             )
         }
-        guard !input.state.allowsOtherPeers else {
+        guard input.state.allowsOtherPeers == false else {
             return input.state
         }
         return TailscalePolicyEditorState(
@@ -125,7 +125,7 @@ private func reduceTailscalePolicyApplyDraft(
             activePolicy: .anyOnlineTailnetPeer
         )
     case .allowedLogins:
-        guard !entries.isEmpty else {
+        guard entries.isEmpty == false else {
             return state
         }
         return TailscalePolicyEditorState(
@@ -135,7 +135,7 @@ private func reduceTailscalePolicyApplyDraft(
             activePolicy: .allowedLogins(entries)
         )
     case .allowedTags:
-        guard !entries.isEmpty else {
+        guard entries.isEmpty == false else {
             return state
         }
         return TailscalePolicyEditorState(
@@ -181,8 +181,14 @@ private func tailscalePolicyEditorState(for policy: TailscalePeerPolicy?) -> Tai
     }
 }
 
-func tailscalePolicyStatusSummary(_ state: TailscalePolicyEditorState) -> String {
+func tailscalePolicyStatusSummary(
+    _ state: TailscalePolicyEditorState,
+    isSyncPending: Bool = false
+) -> String {
     guard let policy = state.activePolicy else {
+        if isSyncPending {
+            return "Active: Your account only. Updating policy..."
+        }
         switch state.mode {
         case .allowedLogins:
             return "Active: Your account only. Enter logins and click Apply to allow others."
@@ -195,15 +201,23 @@ func tailscalePolicyStatusSummary(_ state: TailscalePolicyEditorState) -> String
     let draftEntries = TailscalePolicyEditorState.parseFilterEntries(state.filterText)
     switch policy {
     case .anyOnlineTailnetPeer:
-        return "Active: Any online device on your tailnet."
+        return isSyncPending
+            ? "Active: Any online device on your tailnet. Updating policy..."
+            : "Active: Any online device on your tailnet."
     case let .allowedLogins(logins):
         let list = logins.sorted().joined(separator: ", ")
+        if isSyncPending {
+            return "Active: Allowed logins (\(list)). Updating policy..."
+        }
         if state.mode == .allowedLogins, draftEntries == logins {
             return "Active: Allowed logins (\(list))."
         }
         return "Active: Allowed logins (\(list)). Click Apply to save changes."
     case let .allowedTags(tags):
         let list = tags.sorted().joined(separator: ", ")
+        if isSyncPending {
+            return "Active: Allowed tags (\(list)). Updating policy..."
+        }
         if state.mode == .allowedTags, draftEntries == tags {
             return "Active: Allowed tags (\(list))."
         }
@@ -218,6 +232,15 @@ struct TailnetAdvert: Equatable, Sendable {
 }
 
 extension HostSessionController {
+    var desiredTailscalePolicyEditorState: TailscalePolicyEditorState {
+        TailscalePolicyEditorState(
+            allowsOtherPeers: allowsOtherTailnetPeers,
+            mode: tailscalePolicyMode,
+            filterText: tailscalePolicyFilterText,
+            activePolicy: desiredTailscalePeerPolicy
+        )
+    }
+
     var tailscalePolicyEditorState: TailscalePolicyEditorState {
         TailscalePolicyEditorState(
             allowsOtherPeers: allowsOtherTailnetPeers,
@@ -227,8 +250,15 @@ extension HostSessionController {
         )
     }
 
+    var isTailscalePolicySyncPending: Bool {
+        desiredTailscalePolicyGeneration != confirmedTailscalePolicyGeneration
+    }
+
     var tailscalePolicyStatusLine: String {
-        tailscalePolicyStatusSummary(tailscalePolicyEditorState)
+        tailscalePolicyStatusSummary(
+            tailscalePolicyEditorState,
+            isSyncPending: isTailscalePolicySyncPending
+        )
     }
 
     var tailnetAdvert: TailnetAdvert? {
@@ -292,35 +322,41 @@ extension HostSessionController {
     }
 
     func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async {
-        applyTailscalePolicyEditorState(
-            reduceTailscalePolicyEditor(
-                TailscalePolicyTransition(state: tailscalePolicyEditorState, action: .syncFromPolicy(policy))
+        let nextState = reduceTailscalePolicyEditor(
+            TailscalePolicyTransition(
+                state: desiredTailscalePolicyEditorState,
+                action: .syncFromPolicy(policy)
             )
         )
-        await syncTailscalePolicyToArbiter()
+        applyTailscalePolicyDraftState(nextState)
+        await syncTailscalePolicyToArbiter(nextState.activePolicy)
     }
 
     func setAllowsOtherTailnetPeers(_ allows: Bool) async {
-        let previousPolicy = tailscalePeerPolicy
-        applyTailscalePolicyEditorState(
-            reduceTailscalePolicyEditor(
-                TailscalePolicyTransition(state: tailscalePolicyEditorState, action: .setAllowsOtherPeers(allows))
+        let previousDesiredPolicy = desiredTailscalePeerPolicy
+        let nextState = reduceTailscalePolicyEditor(
+            TailscalePolicyTransition(
+                state: desiredTailscalePolicyEditorState,
+                action: .setAllowsOtherPeers(allows)
             )
         )
-        if !allows || tailscalePeerPolicy != previousPolicy {
-            await syncTailscalePolicyToArbiter()
+        applyTailscalePolicyDraftState(nextState)
+        if allows == false || nextState.activePolicy != previousDesiredPolicy {
+            await syncTailscalePolicyToArbiter(nextState.activePolicy)
         }
     }
 
     func selectTailscalePolicyMode(_ nextMode: TailscalePeerPolicyMode) async {
-        let previousPolicy = tailscalePeerPolicy
-        applyTailscalePolicyEditorState(
-            reduceTailscalePolicyEditor(
-                TailscalePolicyTransition(state: tailscalePolicyEditorState, action: .selectMode(nextMode))
+        let previousDesiredPolicy = desiredTailscalePeerPolicy
+        let nextState = reduceTailscalePolicyEditor(
+            TailscalePolicyTransition(
+                state: desiredTailscalePolicyEditorState,
+                action: .selectMode(nextMode)
             )
         )
-        if nextMode == .anyPeer || tailscalePeerPolicy != previousPolicy {
-            await syncTailscalePolicyToArbiter()
+        applyTailscalePolicyDraftState(nextState)
+        if nextMode == .anyPeer || nextState.activePolicy != previousDesiredPolicy {
+            await syncTailscalePolicyToArbiter(nextState.activePolicy)
         }
     }
 
@@ -333,45 +369,73 @@ extension HostSessionController {
         case .anyPeer:
             true
         case .allowedLogins, .allowedTags:
-            !Self.parseTailscalePolicyFilterEntries(tailscalePolicyFilterText).isEmpty
+            Self.parseTailscalePolicyFilterEntries(tailscalePolicyFilterText).isEmpty == false
         }
     }
 
     func applyTailscalePeerPolicyDraft(mode: TailscalePeerPolicyMode, filterText: String) async {
-        let previousState = tailscalePolicyEditorState
+        let previousState = desiredTailscalePolicyEditorState
         let nextState = reduceTailscalePolicyEditor(
             TailscalePolicyTransition(state: previousState, action: .applyDraft(mode: mode, filterText: filterText))
         )
-        let shouldSync = mode == .anyPeer || !Self.parseTailscalePolicyFilterEntries(filterText).isEmpty
-        applyTailscalePolicyEditorState(nextState)
+        let shouldSync = mode == .anyPeer
+            || Self.parseTailscalePolicyFilterEntries(filterText).isEmpty == false
+        applyTailscalePolicyDraftState(nextState)
         if shouldSync {
-            await syncTailscalePolicyToArbiter()
+            await syncTailscalePolicyToArbiter(nextState.activePolicy)
         }
     }
 
     func syncTailscalePolicyDraft(from policy: TailscalePeerPolicy?) {
-        applyTailscalePolicyEditorState(
-            reduceTailscalePolicyEditor(
-                TailscalePolicyTransition(state: tailscalePolicyEditorState, action: .syncFromPolicy(policy))
+        let nextState = reduceTailscalePolicyEditor(
+            TailscalePolicyTransition(
+                state: desiredTailscalePolicyEditorState,
+                action: .syncFromPolicy(policy)
             )
         )
+        applyTailscalePolicyDraftState(nextState)
+        tailscalePeerPolicy = nextState.activePolicy
+        confirmedTailscalePolicyGeneration = desiredTailscalePolicyGeneration
     }
 
-    private func applyTailscalePolicyEditorState(_ next: TailscalePolicyEditorState) {
+    private func applyTailscalePolicyDraftState(_ next: TailscalePolicyEditorState) {
         allowsOtherTailnetPeers = next.allowsOtherPeers
         tailscalePolicyMode = next.mode
         tailscalePolicyFilterText = next.filterText
-        tailscalePeerPolicy = next.activePolicy
+        desiredTailscalePeerPolicy = next.activePolicy
     }
 
-    private func syncTailscalePolicyToArbiter() async {
-        let previous = tailscalePolicySyncTask
-        let task = Task { @MainActor in
-            await previous?.value
-            await sessionArbiter?.setTailscalePeerPolicy(tailscalePeerPolicy)
+    private func syncTailscalePolicyToArbiter(_ targetPolicy: TailscalePeerPolicy?) async {
+        desiredTailscalePolicyGeneration &+= 1
+        let generation = desiredTailscalePolicyGeneration
+        guard let arbiter = sessionArbiter else {
+            confirmedTailscalePolicyGeneration = generation
+            tailscalePeerPolicy = targetPolicy
+            return
         }
-        tailscalePolicySyncTask = task
-        await task.value
+        let previousInstall = tailscalePolicyInstallTask
+        let installTask = Task<InstalledTailscalePeerPolicy?, Never> { @MainActor in
+            defer {
+                if desiredTailscalePolicyGeneration == generation {
+                    tailscalePolicyInstallTask = nil
+                }
+            }
+            _ = await previousInstall?.value
+            guard sessionArbiter === arbiter else {
+                return nil
+            }
+            let installed = await arbiter.installTailscalePeerPolicy(targetPolicy)
+            if sessionArbiter === arbiter, generation >= confirmedTailscalePolicyGeneration {
+                confirmedTailscalePolicyGeneration = generation
+                tailscalePeerPolicy = targetPolicy
+            }
+            return installed
+        }
+        tailscalePolicyInstallTask = installTask
+        guard let installed = await installTask.value else {
+            return
+        }
+        await arbiter.revalidateTailscaleConnections(after: installed)
     }
 
     func buildPairingRoutes(advertisedHost: String?, port: UInt16) throws -> [TransportRoute] {

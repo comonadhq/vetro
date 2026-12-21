@@ -3,6 +3,11 @@ import CryptoNoise
 import Foundation
 import TransportCore
 
+public struct InstalledTailscalePeerPolicy: Equatable, Sendable {
+    let policyGeneration: UInt64
+    let pendingConnectionIDs: [UUID]
+}
+
 public extension HostSessionArbiter {
     /// Replaces the whois source and the Tailscale user who signed the Host node in.
     /// Each tracked tailnet Session ends, so a Session of an earlier signer never outlives a new sign-in.
@@ -26,10 +31,42 @@ public extension HostSessionArbiter {
         }
     }
 
-    func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async {
+    func installTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async -> InstalledTailscalePeerPolicy {
         tailscalePeerPolicy = policy
         tailscalePolicyGeneration &+= 1
-        await revalidateTrackedTailscaleConnections(forPolicyGeneration: tailscalePolicyGeneration)
+        let generation = tailscalePolicyGeneration
+        var pendingConnectionIDs: [UUID] = []
+        var sessionsToClose: [ActiveConnection] = []
+        for connection in trackedTailscaleConnections() {
+            if connection.remoteAddress != nil,
+               isTailscaleConnectionAllowedSynchronously(connection) {
+                pendingConnectionIDs.append(connection.id)
+            } else {
+                sessionsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
+            }
+        }
+        for session in sessionsToClose {
+            await session.mediaSender?.closeMedia()
+            await session.channel.close()
+        }
+        return InstalledTailscalePeerPolicy(
+            policyGeneration: generation,
+            pendingConnectionIDs: pendingConnectionIDs
+        )
+    }
+
+    func revalidateTailscaleConnections(after installed: InstalledTailscalePeerPolicy) async {
+        for sessionID in installed.pendingConnectionIDs {
+            guard let connection = trackedConnection(for: sessionID) else {
+                continue
+            }
+            await revalidateTailscaleConnection(connection, forPolicyGeneration: installed.policyGeneration)
+        }
+    }
+
+    func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async {
+        let installed = await installTailscalePeerPolicy(policy)
+        await revalidateTailscaleConnections(after: installed)
     }
 }
 
@@ -221,26 +258,6 @@ extension HostSessionArbiter {
             throw .handshakeFailed(.tailscaleLocalAPIUnavailable(reason))
         } catch {
             throw .handshakeFailed(.tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer"))
-        }
-    }
-
-    private func revalidateTrackedTailscaleConnections(forPolicyGeneration policyGeneration: UInt64) async {
-        var pendingWhois: [ActiveConnection] = []
-        var sessionsToClose: [ActiveConnection] = []
-        for connection in trackedTailscaleConnections() {
-            if connection.remoteAddress != nil,
-               isTailscaleConnectionAllowedSynchronously(connection) {
-                pendingWhois.append(connection)
-            } else {
-                sessionsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
-            }
-        }
-        for session in sessionsToClose {
-            await session.mediaSender?.closeMedia()
-            await session.channel.close()
-        }
-        for connection in pendingWhois {
-            await revalidateTailscaleConnection(connection, forPolicyGeneration: policyGeneration)
         }
     }
 

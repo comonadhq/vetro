@@ -8,6 +8,10 @@
       "obligation": "TN-WHOIS-1"
     },
     {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+      "obligation": "TS-HOST-1"
+    },
+    {
       "path": "apps/HostMac/State/HostSessionController.swift",
       "obligation": "TS-HOST-1"
     },
@@ -22,6 +26,14 @@
     {
       "path": "Tests/NetworkAdaptersTests/HostQuicServerDefaultPolicyTests.swift",
       "obligation": "TN-WHOIS-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostBoundedPauseGate.swift",
+      "obligation": "TS-HOST-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostTailnetTestDoubles.swift",
+      "obligation": "TS-HOST-1"
     },
     {
       "path": "apps/HostMacTests/HostTailscaleTests.swift",

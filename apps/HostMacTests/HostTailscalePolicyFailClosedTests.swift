@@ -5,6 +5,7 @@ import Foundation
 import InputEngine
 import NetworkAdapters
 import SwiftUI
+import Synchronization
 import Testing
 import TransportCore
 @testable import VetroHost
@@ -18,7 +19,7 @@ struct HostTailscalePolicyFailClosedTests {
     func switchingFromAnyPeerToAllowedLoginsRevokesAnyPeerPolicyImmediately() async throws {
         let hostKey = NoisePrivateKey()
         let guestKey = NoisePrivateKey()
-        let controller = try makeFailClosedPolicyController(hostKey: hostKey, guestKey: guestKey)
+        let (controller, _) = try makeFailClosedPolicyController(hostKey: hostKey, guestKey: guestKey)
 
         try await controller.startHosting(port: 0)
         let guestClient = ClientQuicTransport(clientStaticKey: guestKey)
@@ -36,7 +37,7 @@ struct HostTailscalePolicyFailClosedTests {
             #expect(controller.allowsOtherTailnetPeers == true)
             #expect(controller.tailscalePolicyMode == .allowedLogins)
             #expect(controller.tailscalePeerPolicy == nil)
-            try await waitUntilMain { !controller.isSharingBadgeVisible }
+            try await waitUntilMain { controller.isSharingBadgeVisible == false }
 
             let deniedError = NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")
             await #expect(throws: deniedError) {
@@ -68,7 +69,7 @@ struct HostTailscalePolicyFailClosedTests {
             await controller.selectTailscalePolicyMode(.allowedTags)
             #expect(controller.tailscalePeerPolicy == nil)
             #expect(controller.tailscalePolicyFilterText.isEmpty)
-            try await waitUntilMain { !controller.isSharingBadgeVisible }
+            try await waitUntilMain { controller.isSharingBadgeVisible == false }
 
             await retryGuestClient.close()
             await guestClient.close()
@@ -140,19 +141,217 @@ struct HostTailscalePolicyFailClosedTests {
                 == "Active: Allowed logins (alex@example.com). Click Apply to save changes."
         )
     }
+
+    @Test("tailscalePolicyStatusSummary shows confirmed policy while sync is pending")
+    func statusSummaryShowsConfirmedPolicyWhileSyncPending() {
+        let pendingFromAnyPeer = TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .allowedLogins,
+            filterText: "",
+            activePolicy: .anyOnlineTailnetPeer
+        )
+        #expect(
+            tailscalePolicyStatusSummary(pendingFromAnyPeer, isSyncPending: true)
+                == "Active: Any online device on your tailnet. Updating policy..."
+        )
+        let pendingFromNil = TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .anyPeer,
+            filterText: "",
+            activePolicy: nil
+        )
+        #expect(
+            tailscalePolicyStatusSummary(pendingFromNil, isSyncPending: true)
+                == "Active: Your account only. Updating policy..."
+        )
+    }
+
+    @Test("Revoking Any Tailnet Peer evicts guest immediately while earlier whois verification is held open")
+    func revokingAnyPeerDoesNotBlockOnEarlierSlowWhoisVerification() async throws {
+        let hostKey = NoisePrivateKey()
+        let guestKey = NoisePrivateKey()
+        let (controller, driver) = try makeFailClosedPolicyController(hostKey: hostKey, guestKey: guestKey)
+        let whoisGate = HostBoundedPauseGate()
+        try await controller.startHosting(port: 0)
+        let guestClient = ClientQuicTransport(clientStaticKey: guestKey)
+        let retryGuestClient = ClientQuicTransport(clientStaticKey: guestKey)
+        var slowUpdateTask: Task<Void, Never>?
+        var revokeTask: Task<Void, Never>?
+        do {
+            try await whoisGate.releasingOnExit {
+                let relayPort = try await connectGuestUnderAnyPeer(
+                    controller: controller,
+                    guestClient: guestClient,
+                    hostPublicKey: hostKey.publicKey
+                )
+                await driver.pauseNextWhois(for: "100.80.12.10", on: whoisGate)
+                slowUpdateTask = Task { @MainActor in
+                    await controller.selectTailscalePolicyMode(.anyPeer)
+                }
+                #expect(await whoisGate.waitUntilEntered(timeout: .seconds(2)))
+
+                let revoke = await startBoundedMainAction(timeout: .seconds(2)) {
+                    await controller.selectTailscalePolicyMode(.allowedLogins)
+                }
+                revokeTask = revoke.task
+                #expect(revoke.completed)
+                #expect(controller.tailscalePeerPolicy == nil)
+                #expect(controller.isTailscalePolicySyncPending == false)
+                #expect(await controller.tailnetRelayServer?.activeSessionID == nil)
+                try await waitUntilMain { controller.isSharingBadgeVisible == false }
+                try assertRemoteAccessStatusLine(
+                    on: controller,
+                    contains: "Active: Your account only. Enter logins and click Apply to allow others."
+                )
+                try await assertGuestDenied(
+                    client: retryGuestClient,
+                    relayPort: relayPort,
+                    hostPublicKey: hostKey.publicKey
+                )
+            }
+            await revokeTask?.value
+            await slowUpdateTask?.value
+            #expect(controller.tailscalePeerPolicy == nil)
+            await retryGuestClient.close()
+            await guestClient.close()
+            await controller.stopHosting()
+        } catch {
+            whoisGate.release()
+            await revokeTask?.value
+            await slowUpdateTask?.value
+            await retryGuestClient.close()
+            await guestClient.close()
+            await controller.stopHosting()
+            throw error
+        }
+    }
+
+    @Test("Pending install keeps showing confirmed policy and preserves queued revocation before a later Apply")
+    func pendingInstallShowsConfirmedPolicyAndPreservesIntermediateRevocation() async throws {
+        let hostKey = NoisePrivateKey()
+        let guestKey = NoisePrivateKey()
+        let (controller, _) = try makeFailClosedPolicyController(hostKey: hostKey, guestKey: guestKey)
+        let installGate = HostBoundedPauseGate()
+        try await controller.startHosting(port: 0)
+        let guestClient = ClientQuicTransport(clientStaticKey: guestKey)
+        var revokeTask: Task<Void, Never>?
+        var applyTask: Task<Void, Never>?
+        do {
+            try await installGate.releasingOnExit {
+                _ = try await connectGuestUnderAnyPeer(
+                    controller: controller,
+                    guestClient: guestClient,
+                    hostPublicKey: hostKey.publicKey
+                )
+                controller.tailscalePolicyInstallTask = Task {
+                    await installGate.pauseOnce()
+                    return nil
+                }
+                revokeTask = Task { @MainActor in
+                    await controller.selectTailscalePolicyMode(.allowedLogins)
+                }
+                try await waitUntilMain { controller.tailscalePolicyMode == .allowedLogins }
+                #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+                #expect(controller.isTailscalePolicySyncPending)
+                let pendingPaneText = try renderRemoteAccessText(on: controller)
+                #expect(pendingPaneText.contains("Active: Any online device on your tailnet. Updating policy..."))
+                #expect(pendingPaneText.contains("Active: Your account only.") == false)
+
+                applyTask = Task { @MainActor in
+                    await controller.applyTailscalePeerPolicyDraft(
+                        mode: .allowedLogins,
+                        filterText: "guest@example.com"
+                    )
+                }
+                try await waitUntilMain { controller.tailscalePolicyFilterText == "guest@example.com" }
+                #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+            }
+            await revokeTask?.value
+            await applyTask?.value
+            #expect(controller.tailscalePeerPolicy == .allowedLogins(["guest@example.com"]))
+            #expect(controller.isTailscalePolicySyncPending == false)
+            #expect(await controller.tailnetRelayServer?.activeSessionID == nil)
+            try await waitUntilMain { controller.isSharingBadgeVisible == false }
+            #expect(controller.tailscalePolicyStatusLine == "Active: Allowed logins (guest@example.com).")
+            let finalPaneText = try renderRemoteAccessText(on: controller)
+            #expect(finalPaneText.contains("Active: Allowed logins"))
+            #expect(finalPaneText.contains("guest@example.com"))
+            #expect(finalPaneText.contains("Updating policy") == false)
+            await guestClient.close()
+            await controller.stopHosting()
+        } catch {
+            installGate.release()
+            await revokeTask?.value
+            await applyTask?.value
+            await guestClient.close()
+            await controller.stopHosting()
+            throw error
+        }
+    }
+}
+
+@MainActor
+private func connectGuestUnderAnyPeer(
+    controller: HostSessionController,
+    guestClient: ClientQuicTransport,
+    hostPublicKey: NoisePublicKey
+) async throws -> UInt16 {
+    let relayPort = try #require(await controller.tailnetRelayServer?.boundPort)
+    await controller.selectTailscalePolicyMode(.anyPeer)
+    _ = try await guestClient.connect(host: "127.0.0.1", port: relayPort, hostPublicKey: hostPublicKey)
+    try await waitUntilMain { controller.isSharingBadgeVisible }
+    return relayPort
+}
+
+private func assertGuestDenied(
+    client: ClientQuicTransport,
+    relayPort: UInt16,
+    hostPublicKey: NoisePublicKey
+) async throws {
+    let deniedError = NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")
+    await #expect(throws: deniedError) {
+        _ = try await client.connect(host: "127.0.0.1", port: relayPort, hostPublicKey: hostPublicKey)
+    }
+}
+
+@MainActor
+private func renderRemoteAccessText(on controller: HostSessionController) throws -> String {
+    try visibleText(
+        of: RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)),
+        size: CGSize(width: 760, height: 960)
+    )
+}
+
+@MainActor
+private func startBoundedMainAction(
+    timeout: Duration,
+    action: @escaping @MainActor () async -> Void
+) async -> (completed: Bool, task: Task<Void, Never>) {
+    let completed = Mutex(false)
+    let task = Task { @MainActor in
+        await action()
+        completed.withLock { $0 = true }
+    }
+    let deadline = ContinuousClock.now + timeout
+    while ContinuousClock.now < deadline {
+        if completed.withLock({ $0 }) {
+            await task.value
+            return (true, task)
+        }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return (completed.withLock { $0 }, task)
 }
 
 @MainActor
 private func assertRemoteAccessStatusLine(on controller: HostSessionController, contains expected: String) throws {
-    let paneText = try visibleText(
-        of: RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)),
-        size: CGSize(width: 760, height: 960)
-    )
+    #expect(controller.tailscalePolicyStatusLine.contains(expected))
+    let paneText = try renderRemoteAccessText(on: controller)
     #expect(paneText.contains(expected))
 }
 
 private func assertTailscalePolicyEditorInvariants(_ state: TailscalePolicyEditorState) {
-    if !state.allowsOtherPeers {
+    if state.allowsOtherPeers == false {
         #expect(state.activePolicy == nil)
     }
     switch state.activePolicy {
@@ -174,7 +373,7 @@ private func assertTailscalePolicyEditorInvariants(_ state: TailscalePolicyEdito
 private func makeFailClosedPolicyController(
     hostKey: NoisePrivateKey,
     guestKey: NoisePrivateKey
-) throws -> HostSessionController {
+) throws -> (HostSessionController, HostFakeTailnetDriver) {
     let peerStore = InMemoryPeerStore(initialPeers: [
         PairedPeer(
             id: String(guestKey.publicKey.hexString.prefix(16)),
@@ -193,7 +392,7 @@ private func makeFailClosedPolicyController(
         ]
     )
     let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-    return try HostSessionController(
+    let controller = try HostSessionController(
         hostStaticKey: hostKey,
         hostName: "Studio Mac",
         enableBonjour: false,
@@ -206,4 +405,5 @@ private func makeFailClosedPolicyController(
         hostTailnet: makeFakeHostTailnet(driver: driver),
         tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
     )
+    return (controller, driver)
 }
