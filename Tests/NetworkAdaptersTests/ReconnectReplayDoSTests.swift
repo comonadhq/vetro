@@ -302,58 +302,38 @@ struct ReconnectReplayDoSTests {
         let peerA = NoisePrivateKey().publicKey
         let peerB = NoisePrivateKey().publicKey
 
-        let openState = HandshakeSlotPolicyState(
-            isListenerEpochValid: true,
-            isRejectingNewSessionsForUpdate: false,
-            isPeerRevoking: false,
-            isPeerRevoked: false,
-            confirmedPendingPeerKeys: [],
-            activePeerKey: nil
-        )
-        #expect(openState.evaluateAdmission(for: peerA).isSuccess)
-        #expect(openState.evaluateAdmission(for: peerB).isSuccess)
+        func makeState(
+            candidate: NoisePublicKey,
+            epochValid: Bool = true,
+            revoked: Bool = false,
+            confirmedPending: Set<NoisePublicKey> = [],
+            active: NoisePublicKey? = nil
+        ) -> HandshakeSlotPolicyState {
+            HandshakeSlotPolicyState(
+                candidatePeerKey: candidate,
+                isListenerEpochValid: epochValid,
+                isRejectingNewSessionsForUpdate: false,
+                isPeerRevoking: false,
+                isPeerRevoked: revoked,
+                confirmedPendingPeerKeys: confirmedPending,
+                activePeerKey: active
+            )
+        }
 
-        let confirmedPendingA = HandshakeSlotPolicyState(
-            isListenerEpochValid: true,
-            isRejectingNewSessionsForUpdate: false,
-            isPeerRevoking: false,
-            isPeerRevoked: false,
-            confirmedPendingPeerKeys: [peerA],
-            activePeerKey: nil
+        #expect(makeState(candidate: peerA).evaluateAdmission().isSuccess)
+        #expect(makeState(candidate: peerB).evaluateAdmission().isSuccess)
+        #expect(makeState(candidate: peerA, confirmedPending: [peerA]).evaluateAdmission().isSuccess)
+        #expect(makeState(candidate: peerB, confirmedPending: [peerA]).evaluateAdmission().failureError == .hostBusy)
+        #expect(makeState(candidate: peerA, active: peerA).evaluateAdmission().isSuccess)
+        #expect(makeState(candidate: peerB, active: peerA).evaluateAdmission().failureError == .hostBusy)
+        #expect(
+            makeState(candidate: peerB, revoked: true, confirmedPending: [peerA], active: peerA)
+                .evaluateAdmission().failureError == .unauthorizedPeer
         )
-        #expect(confirmedPendingA.evaluateAdmission(for: peerA).isSuccess)
-        #expect(confirmedPendingA.evaluateAdmission(for: peerB).failureError == .hostBusy)
-
-        let activeA = HandshakeSlotPolicyState(
-            isListenerEpochValid: true,
-            isRejectingNewSessionsForUpdate: false,
-            isPeerRevoking: false,
-            isPeerRevoked: false,
-            confirmedPendingPeerKeys: [],
-            activePeerKey: peerA
+        #expect(
+            makeState(candidate: peerB, epochValid: false, revoked: true, confirmedPending: [peerA], active: peerA)
+                .evaluateAdmission().failureError == .connectionClosed
         )
-        #expect(activeA.evaluateAdmission(for: peerA).isSuccess)
-        #expect(activeA.evaluateAdmission(for: peerB).failureError == .hostBusy)
-
-        let revokedWhileBusy = HandshakeSlotPolicyState(
-            isListenerEpochValid: true,
-            isRejectingNewSessionsForUpdate: false,
-            isPeerRevoking: false,
-            isPeerRevoked: true,
-            confirmedPendingPeerKeys: [peerA],
-            activePeerKey: peerA
-        )
-        #expect(revokedWhileBusy.evaluateAdmission(for: peerB).failureError == .unauthorizedPeer)
-
-        let staleEpoch = HandshakeSlotPolicyState(
-            isListenerEpochValid: false,
-            isRejectingNewSessionsForUpdate: false,
-            isPeerRevoking: true,
-            isPeerRevoked: true,
-            confirmedPendingPeerKeys: [peerA],
-            activePeerKey: peerA
-        )
-        #expect(staleEpoch.evaluateAdmission(for: peerB).failureError == .connectionClosed)
     }
 }
 

@@ -10,6 +10,7 @@ struct ConfirmedHandshakeContext: Sendable {
 }
 
 struct HandshakeSlotPolicyState: Equatable, Sendable {
+    let candidatePeerKey: NoisePublicKey
     let isListenerEpochValid: Bool
     let isRejectingNewSessionsForUpdate: Bool
     let isPeerRevoking: Bool
@@ -17,17 +18,17 @@ struct HandshakeSlotPolicyState: Equatable, Sendable {
     let confirmedPendingPeerKeys: Set<NoisePublicKey>
     let activePeerKey: NoisePublicKey?
 
-    func evaluateAdmission(for remoteKey: NoisePublicKey) -> Result<Void, NetworkAdapterError> {
+    func evaluateAdmission() -> Result<Void, NetworkAdapterError> {
         guard isListenerEpochValid, !isRejectingNewSessionsForUpdate else {
             return .failure(.connectionClosed)
         }
         guard !isPeerRevoking, !isPeerRevoked else {
             return .failure(.unauthorizedPeer)
         }
-        if confirmedPendingPeerKeys.contains(where: { $0 != remoteKey }) {
+        if confirmedPendingPeerKeys.contains(where: { $0 != candidatePeerKey }) {
             return .failure(.hostBusy)
         }
-        if let activePeerKey, activePeerKey != remoteKey {
+        if let activePeerKey, activePeerKey != candidatePeerKey {
             return .failure(.hostBusy)
         }
         return .success(())
@@ -103,6 +104,7 @@ extension HostSessionArbiter {
                 .map(\.peerPublicKey)
         )
         return HandshakeSlotPolicyState(
+            candidatePeerKey: remoteKey,
             isListenerEpochValid: isListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch),
             isRejectingNewSessionsForUpdate: isRejectingNewSessionsForUpdate,
             isPeerRevoking: isPeerActivelyRevoking(remoteKey),
@@ -124,7 +126,7 @@ extension HostSessionArbiter {
             acceptedEpoch: acceptedEpoch,
             expectedRevocationGeneration: expectedRevocationGeneration
         )
-        try policy.evaluateAdmission(for: remoteKey).get()
+        try policy.evaluateAdmission().get()
     }
 
     func withConfirmedHandshakeSlot<T: Sendable>(

@@ -100,7 +100,7 @@
       }
     ],
     "composites": [],
-    "equality": "Pure value equality on Result<Void, NetworkAdapterError>: evaluateAdmission checks listener epoch and update gate first, revocation second, confirmed pending slots third, and active peer contention last with zero side effects.",
+    "equality": "Pure value equality on Result<Void, NetworkAdapterError>: evaluateAdmission maps HandshakeSlotPolicyState (including candidatePeerKey, listener epoch, update gate, revocation flags, confirmed pending peer keys, and active peer key) to AdmissionDecision with zero side effects.",
     "laws": [],
     "typedWitness": "Tests/NetworkAdaptersTests/ReconnectReplayDoSTests.swift"
   },
