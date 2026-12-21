@@ -11,23 +11,7 @@ struct RemoteAccessPane: View {
 
     var body: some View {
         KitPage {
-            HostingCard(controller: controller)
-            if let node = controller.remoteSetup.nodeState.runningNode {
-                remoteAddressCard(node)
-            }
-            TailnetGroup(controller: controller)
-            if let node = controller.remoteSetup.nodeState.runningNode {
-                AccessGroup(controller: controller, loginName: node.account.loginName)
-                if let status = controller.remoteSetup.runningStatus {
-                    ConnectionGroup(rows: remoteSetupConnectionRows(from: status))
-                }
-            }
-            PairedDevicesGroup(controller: controller)
-            HostCloudflareSectionView(controller: controller, onPair: { isPairDevicePresented = true })
-            Text("Vetro is not made by Tailscale or Cloudflare.")
-                .font(.footnote)
-                .foregroundStyle(palette.textSecondary.color)
-                .frame(maxWidth: .infinity)
+            sections
         }
         .onAppear {
             NSApplication.shared.activate()
@@ -38,6 +22,27 @@ struct RemoteAccessPane: View {
         .onDisappear {
             Task { await controller.remoteSetupDidClose() }
         }
+    }
+
+    @ViewBuilder
+    var sections: some View {
+        HostingCard(controller: controller)
+        if let node = controller.remoteSetup.nodeState.runningNode {
+            remoteAddressCard(node)
+        }
+        TailnetGroup(controller: controller)
+        if let node = controller.remoteSetup.nodeState.runningNode {
+            AccessGroup(controller: controller, loginName: node.account.loginName)
+            if let status = controller.remoteSetup.runningStatus {
+                ConnectionGroup(rows: remoteSetupConnectionRows(from: status))
+            }
+        }
+        PairedDevicesGroup(controller: controller)
+        HostCloudflareSectionView(controller: controller, onPair: { isPairDevicePresented = true })
+        Text("Vetro is not made by Tailscale or Cloudflare.")
+            .font(.footnote)
+            .foregroundStyle(palette.textSecondary.color)
+            .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder

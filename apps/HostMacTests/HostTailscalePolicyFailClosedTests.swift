@@ -190,8 +190,7 @@ struct HostTailscalePolicyFailClosedTests {
             try await waitUntilMain { controller.isSharingBadgeVisible == false }
             #expect(controller.tailscalePolicyStatusLine == "Active: Allowed logins (guest@example.com).")
             let finalPaneText = try renderRemoteAccessText(on: controller)
-            #expect(finalPaneText.contains("Active: Allowed logins"))
-            #expect(finalPaneText.contains("guest@example.com"))
+            #expect(finalPaneText.contains("Active: Allowed logins (guest@example.com)."))
             #expect(finalPaneText.contains("Updating policy") == false)
             await guestClient.close()
             await controller.stopHosting()
@@ -243,6 +242,7 @@ struct HostTailscalePolicyFailClosedTests {
             try await waitUntilMain { controller.isSharingBadgeVisible == false }
             let settledPaneText = try renderRemoteAccessText(on: controller)
             #expect(settledPaneText.contains("Updating policy") == false)
+            #expect(settledPaneText.contains("Active:") == false)
             await guestClient.close()
             await controller.stopHosting()
         } catch {
@@ -368,8 +368,10 @@ private func assertGuestDenied(
 @MainActor
 private func renderRemoteAccessText(on controller: HostSessionController) throws -> String {
     try visibleText(
-        of: RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)),
-        size: CGSize(width: 760, height: 960)
+        of: VStack(alignment: .leading, spacing: 8) {
+            RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)).sections
+        }
+        .frame(width: 640)
     )
 }
 
