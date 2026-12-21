@@ -25,6 +25,7 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
     private var statusResult: Result<TailnetNodeStatus, TailnetDriverError>
     private var statusGate: HostTestPauseGate?
     private var startGate: HostTestPauseGate?
+    private var whoisGate: (address: String, gate: HostBoundedPauseGate)?
     private var logoutFailure: TailnetDriverError?
     private let relaySources: Mutex<[UInt16: TailnetEndpoint]>
     private let scriptedWhois: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]
@@ -49,6 +50,10 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
 
     func pauseNextStart(on gate: HostTestPauseGate) {
         startGate = gate
+    }
+
+    func pauseNextWhois(for address: String, on gate: HostBoundedPauseGate) {
+        whoisGate = (TailscaleAddressClassifier.normalizeIPAddress(address), gate)
     }
 
     func setStatus(_ status: Result<TailnetNodeStatus, TailnetDriverError>) {
@@ -83,6 +88,10 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
 
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
         let normalized = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
+        if let armed = whoisGate, armed.address == normalized {
+            whoisGate = nil
+            await armed.gate.pauseOnce()
+        }
         if let result = scriptedWhois[normalized] {
             return try result.get()
         }

@@ -235,19 +235,21 @@ struct HostTailscaleTests {
         #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
 
         await controller.selectTailscalePolicyMode(.allowedLogins)
+        #expect(controller.allowsOtherTailnetPeers == true)
         #expect(controller.tailscalePolicyMode == .allowedLogins)
-        #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+        #expect(controller.tailscalePeerPolicy == nil)
 
         await controller.selectTailscalePolicyMode(.allowedTags)
+        #expect(controller.allowsOtherTailnetPeers == true)
         #expect(controller.tailscalePolicyMode == .allowedTags)
-        #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+        #expect(controller.tailscalePeerPolicy == nil)
 
         controller.tailscalePolicyFilterText = " , , "
         #expect(controller.canApplyTailscalePeerPolicyDraft == false)
         await controller.applyTailscalePeerPolicyDraft(mode: .allowedLogins, filterText: " , , ")
-        #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+        #expect(controller.tailscalePeerPolicy == nil)
         await controller.applyTailscalePeerPolicyDraft(mode: .allowedTags, filterText: ",,,")
-        #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+        #expect(controller.tailscalePeerPolicy == nil)
         controller.tailscalePolicyFilterText = " , tag:personal , "
         #expect(controller.canApplyTailscalePeerPolicyDraft == true)
 
