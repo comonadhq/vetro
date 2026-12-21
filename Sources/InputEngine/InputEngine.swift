@@ -4,6 +4,7 @@ import Foundation
 public actor InputEngine {
     let injector: any HIDEventInjector
     let permissionChecker: any AccessibilityPermissionChecking
+    let sessionSecurityChecker: any InputSessionSecurityChecking
     var tracker = HeldInputTracker()
     var pendingReleaseActions: [InjectedHIDAction] = []
     var displayBounds: DisplayBounds
@@ -23,12 +24,14 @@ public actor InputEngine {
     public init(
         injector: any HIDEventInjector,
         permissionChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
+        sessionSecurityChecker: any InputSessionSecurityChecking = SystemInputSessionSecurityChecker(),
         displayBounds: DisplayBounds = .defaultBounds,
         liveWindowChecker: (any LiveWindowGeometryChecking)? = nil,
         enableNativeMagnifyEvents: Bool = false
     ) {
         self.injector = injector
         self.permissionChecker = permissionChecker
+        self.sessionSecurityChecker = sessionSecurityChecker
         self.displayBounds = displayBounds
         self.liveWindowChecker = liveWindowChecker
         self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
@@ -37,12 +40,14 @@ public actor InputEngine {
     #if os(macOS)
         public init(
             permissionChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
+            sessionSecurityChecker: any InputSessionSecurityChecking = SystemInputSessionSecurityChecker(),
             displayBounds: DisplayBounds = .defaultBounds,
             liveWindowChecker: (any LiveWindowGeometryChecking)? = nil,
             enableNativeMagnifyEvents: Bool = false
         ) {
             injector = CGEventInjector()
             self.permissionChecker = permissionChecker
+            self.sessionSecurityChecker = sessionSecurityChecker
             self.displayBounds = displayBounds
             self.liveWindowChecker = liveWindowChecker
             self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
@@ -165,6 +170,13 @@ public actor InputEngine {
         enqueueAndDeliverReleases(reason: reason, canDeliverNow: canDeliver)
     }
 
+    public func releaseHeldInputsIfNeeded(reason: InputReleaseReason) {
+        guard hasHeldInputs else {
+            return
+        }
+        releaseAllInputs(reason: reason)
+    }
+
     @discardableResult
     public func flushPendingReleasesIfTrusted() -> Bool {
         guard !pendingReleaseActions.isEmpty else {
@@ -192,6 +204,14 @@ public actor InputEngine {
             isSessionInputEnabled = false
             enqueueAndDeliverReleases(reason: .permissionRevoked, canDeliverNow: false)
             throw .accessibilityPermissionMissing
+        }
+        if sessionSecurityChecker.isScreenLocked() {
+            releaseHeldInputsIfNeeded(reason: .screenLocked)
+            throw .screenLocked
+        }
+        if sessionSecurityChecker.isSecureEventInputEnabled() {
+            releaseHeldInputsIfNeeded(reason: .secureEventInputActive)
+            throw .secureEventInputActive
         }
         try deliverPendingReleasesOrThrow()
     }

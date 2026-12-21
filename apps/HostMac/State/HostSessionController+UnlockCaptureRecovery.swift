@@ -1,6 +1,7 @@
 import CapturePipeline
 import CoreProtocol
 import Foundation
+import InputEngine
 import NetworkAdapters
 import VirtualDisplayRuntime
 
@@ -191,6 +192,39 @@ extension HostSessionController {
         return true
     }
 
+    func handleAcceptedSurfaceInput(
+        _ surfaceInput: SurfaceInput,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        guard hasReadySurface, !isViewOnly, !isForcedViewOnly else {
+            return
+        }
+        if let blockReason = regularInputBlockReason() {
+            await inputEngine.releaseHeldInputsIfNeeded(reason: blockReason)
+            return
+        }
+        guard let phase = await host.sessionPhase(for: sessionID),
+              isHosting, activeSessionID == sessionID, hasReadySurface, !isViewOnly, !isForcedViewOnly else {
+            return
+        }
+        if let blockReason = regularInputBlockReason() {
+            await inputEngine.releaseHeldInputsIfNeeded(reason: blockReason)
+            return
+        }
+        await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
+    }
+
+    private func regularInputBlockReason() -> InputReleaseReason? {
+        if power.powerControlPort.isScreenLockedForInput() {
+            return .screenLocked
+        }
+        if power.powerControlPort.isSecureEventInputEnabled() {
+            return .secureEventInputActive
+        }
+        return nil
+    }
+
     func handleObservedScreenLockChange(_ isLocked: Bool, expectedEpoch: UInt64? = nil) async {
         guard isHosting else {
             return
@@ -200,15 +234,33 @@ extension HostSessionController {
         }
         let effectiveLocked = isLocked || power.powerControlPort.isScreenLocked()
         biometricUnlock.isScreenLocked = effectiveLocked
+        if effectiveLocked {
+            let sessionToNotify = activeSessionWelcomeSent ? activeSessionID : nil
+            if sessionToNotify != nil {
+                if isLocked {
+                    surfaceState.observedLockCycle &+= 1
+                }
+                surfaceState.hasDeferredUnlockRecovery = false
+            }
+            await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
+            guard isHosting else {
+                return
+            }
+            if let expectedEpoch, hostingEpoch != expectedEpoch {
+                return
+            }
+            if let sessionID = sessionToNotify,
+               activeSessionID == sessionID,
+               activeSessionWelcomeSent,
+               let arbiter = sessionArbiter {
+                await sendHostLockStateIfNegotiated(sessionID: sessionID, on: arbiter)
+            }
+            return
+        }
         guard let sessionID = activeSessionID, let arbiter = sessionArbiter, activeSessionWelcomeSent else {
             return
         }
-        if effectiveLocked {
-            if isLocked {
-                surfaceState.observedLockCycle &+= 1
-            }
-            surfaceState.hasDeferredUnlockRecovery = false
-        } else if surfaceState.recoveredLockCycle != surfaceState.observedLockCycle {
+        if surfaceState.recoveredLockCycle != surfaceState.observedLockCycle {
             surfaceState.recoveredLockCycle = surfaceState.observedLockCycle
             surfaceState.inactiveFollowUpLockCycleUsed = nil
             if surfaceState.isCaptureSuppressedByUserStop {

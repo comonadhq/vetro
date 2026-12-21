@@ -97,6 +97,15 @@ extension HostSessionController {
         ), allowed else {
             return
         }
+        await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
+        guard let stillAllowed = await verifyPowerActionAllowed(
+            action: .lock,
+            requestID: requestID,
+            sessionID: sessionID,
+            on: host
+        ), stillAllowed else {
+            return
+        }
         guard power.powerControlPort.lockScreen() else {
             await sendPowerResult(requestID: requestID, action: .lock, status: .failed, sessionID: sessionID, on: host)
             return
@@ -106,6 +115,10 @@ extension HostSessionController {
             return
         }
         if locked {
+            await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
+            guard isHosting, activeSessionID == sessionID else {
+                return
+            }
             releaseSessionDisplayHold(for: sessionID)
             await sendPowerResult(requestID: requestID, action: .lock, status: .done, sessionID: sessionID, on: host)
             await sendHostLockStateIfNegotiated(sessionID: sessionID, on: host)

@@ -75,7 +75,11 @@ struct ScrollAndZoomInputTests {
         #expect(plain.getIntegerValueField(.scrollWheelEventMomentumPhase) == 0)
 
         let injector = ZoomRecordingInjector()
-        let engine = InputEngine(injector: injector, permissionChecker: ZoomTrustedChecker())
+        let engine = InputEngine(
+            injector: injector,
+            permissionChecker: ZoomTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker()
+        )
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
         try await engine.handleInput(
             .scroll(deltaX: 1, deltaY: -8, isPrecise: true, phase: .momentum(.changed)),
@@ -89,7 +93,11 @@ struct ScrollAndZoomInputTests {
     @Test("Content zoom posts Command-Plus/Minus by default and respects the gate [control:host-content-zoom-gate]")
     func contentZoomInjectsKeyStepsByDefault() async throws {
         let injector = ZoomRecordingInjector()
-        let engine = InputEngine(injector: injector, permissionChecker: ZoomTrustedChecker())
+        let engine = InputEngine(
+            injector: injector,
+            permissionChecker: ZoomTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker()
+        )
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
 
         try await engine.handleInput(.contentZoom(phase: .began, magnificationDelta: 0), sessionPhase: activePhase)
@@ -122,7 +130,11 @@ struct ScrollAndZoomInputTests {
     @Test("Extreme finite magnification deltas cap at four steps without trapping")
     func contentZoomCapsExtremeFiniteDeltasWithoutTrapping() async throws {
         let injector = ZoomRecordingInjector()
-        let engine = InputEngine(injector: injector, permissionChecker: ZoomTrustedChecker())
+        let engine = InputEngine(
+            injector: injector,
+            permissionChecker: ZoomTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker()
+        )
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
 
         try await engine.handleInput(
@@ -163,6 +175,7 @@ struct ScrollAndZoomInputTests {
         let nativeEngine = InputEngine(
             injector: nativeInjector,
             permissionChecker: ZoomTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker(),
             enableNativeMagnifyEvents: true
         )
         try await nativeEngine.handleInput(
@@ -183,6 +196,7 @@ struct ScrollAndZoomInputTests {
         let fallbackEngine = InputEngine(
             injector: failingInjector,
             permissionChecker: ZoomTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker(),
             enableNativeMagnifyEvents: true
         )
         try await fallbackEngine.handleInput(
@@ -220,6 +234,7 @@ struct ScrollAndZoomInputTests {
         let engine = InputEngine(
             injector: injector,
             permissionChecker: ZoomTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker(),
             liveWindowChecker: checker
         )
         let sessionID = UUID()
@@ -274,6 +289,7 @@ struct ScrollAndZoomInputTests {
         let engine = InputEngine(
             injector: injector,
             permissionChecker: ZoomTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker(),
             liveWindowChecker: checker
         )
         let sessionID = UUID()

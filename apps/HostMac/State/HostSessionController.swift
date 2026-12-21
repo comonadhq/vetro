@@ -235,6 +235,7 @@ final class HostSessionController {
         inputEngine = Self.makeInputEngine(
             inputInjector,
             accessibilityChecker,
+            HostPowerInputSecurityChecker(powerControlPort: resolvedPower.powerControlPort),
             windowGeometryChecker,
             enableNativeMagnifyEvents
         )
@@ -261,12 +262,14 @@ extension HostSessionController {
     private static func makeInputEngine(
         _ injector: any HIDEventInjector,
         _ checker: any AccessibilityPermissionChecking,
+        _ securityChecker: any InputSessionSecurityChecking,
         _ windowChecker: (any LiveWindowGeometryChecking)?,
         _ enableNativeMagnify: Bool
     ) -> InputEngine {
         InputEngine(
             injector: injector,
             permissionChecker: checker,
+            sessionSecurityChecker: securityChecker,
             liveWindowChecker: windowChecker,
             enableNativeMagnifyEvents: enableNativeMagnify
         )

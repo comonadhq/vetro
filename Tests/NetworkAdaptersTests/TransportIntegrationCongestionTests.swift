@@ -206,7 +206,11 @@ private extension TransportIntegrationCongestionTests {
             heartbeat: fastHeartbeat
         )
         let injector = CongestionRecordingInjector(failOnMouseDownNumber: failOnMouseDownNumber)
-        let inputEngine = InputEngine(injector: injector, permissionChecker: CongestionTrustedPermissionChecker())
+        let inputEngine = InputEngine(
+            injector: injector,
+            permissionChecker: CongestionTrustedPermissionChecker(),
+            sessionSecurityChecker: CongestionUnlockedSecurityChecker()
+        )
         await wireCongestionHostHandlers(
             arbiter: arbiter,
             inputEngine: inputEngine,

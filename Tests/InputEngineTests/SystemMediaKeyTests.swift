@@ -33,7 +33,11 @@ struct SystemMediaKeyTests {
         #expect(SystemShortcutTable.systemShortcut(for: expected.action) == nil)
 
         let injector = MediaKeyRecordingInjector()
-        let engine = InputEngine(injector: injector, permissionChecker: MediaAlwaysTrustedChecker())
+        let engine = InputEngine(
+            injector: injector,
+            permissionChecker: MediaAlwaysTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker()
+        )
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
 
         try await engine.handleInput(.systemAction(expected.action), sessionPhase: activePhase)
@@ -77,7 +81,8 @@ struct SystemMediaKeyTests {
             let viewOnlyInjector = MediaKeyRecordingInjector()
             let viewOnlyEngine = InputEngine(
                 injector: viewOnlyInjector,
-                permissionChecker: MediaAlwaysTrustedChecker()
+                permissionChecker: MediaAlwaysTrustedChecker(),
+                sessionSecurityChecker: UnlockedInputSecurityChecker()
             )
             await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
                 try await viewOnlyEngine.handleInput(.systemAction(action), sessionPhase: viewOnlyPhase)
@@ -87,7 +92,8 @@ struct SystemMediaKeyTests {
             let localDisabledInjector = MediaKeyRecordingInjector()
             let localDisabledEngine = InputEngine(
                 injector: localDisabledInjector,
-                permissionChecker: MediaAlwaysTrustedChecker()
+                permissionChecker: MediaAlwaysTrustedChecker(),
+                sessionSecurityChecker: UnlockedInputSecurityChecker()
             )
             await localDisabledEngine.setInputEnabled(false)
             await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
@@ -98,7 +104,8 @@ struct SystemMediaKeyTests {
             let untrustedInjector = MediaKeyRecordingInjector()
             let untrustedEngine = InputEngine(
                 injector: untrustedInjector,
-                permissionChecker: MediaNeverTrustedChecker()
+                permissionChecker: MediaNeverTrustedChecker(),
+                sessionSecurityChecker: UnlockedInputSecurityChecker()
             )
             await #expect(throws: InputEngineError.accessibilityPermissionMissing) {
                 try await untrustedEngine.handleInput(.systemAction(action), sessionPhase: activePhase)
@@ -108,7 +115,8 @@ struct SystemMediaKeyTests {
             let preHandshakeInjector = MediaKeyRecordingInjector()
             let preHandshakeEngine = InputEngine(
                 injector: preHandshakeInjector,
-                permissionChecker: MediaAlwaysTrustedChecker()
+                permissionChecker: MediaAlwaysTrustedChecker(),
+                sessionSecurityChecker: UnlockedInputSecurityChecker()
             )
             await #expect(throws: InputEngineError.sessionInactive) {
                 try await preHandshakeEngine.handleInput(.systemAction(action), sessionPhase: .awaitingHandshake)
@@ -123,6 +131,7 @@ struct SystemMediaKeyTests {
         let engine = InputEngine(
             injector: injector,
             permissionChecker: MediaAlwaysTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker(),
             liveWindowChecker: MediaWindowChecker(validation: .notFrontmost)
         )
         let sessionID = UUID()

@@ -16,6 +16,11 @@
         func isAccessibilityTrusted() -> Bool { true }
     }
 
+    private struct UnlockedUserStopSecurity: InputSessionSecurityChecking {
+        func isScreenLocked() -> Bool { false }
+        func isSecureEventInputEnabled() -> Bool { false }
+    }
+
     private actor NoOpUserStopEncoder: VideoFrameEncoder {
         func encodeFrame(
             pixelBuffer _: CapturedPixelBuffer,
@@ -158,7 +163,8 @@
             )
             let inputEngine = InputEngine(
                 injector: NoOpUserStopInjector(),
-                permissionChecker: TrustedUserStopAccess()
+                permissionChecker: TrustedUserStopAccess(),
+                sessionSecurityChecker: UnlockedUserStopSecurity()
             )
             let ownerID = UUID()
             await inputEngine.activateSession(ownerID, inputEnabled: true)
@@ -238,7 +244,8 @@
             )
             let inputEngine = InputEngine(
                 injector: NoOpUserStopInjector(),
-                permissionChecker: TrustedUserStopAccess()
+                permissionChecker: TrustedUserStopAccess(),
+                sessionSecurityChecker: UnlockedUserStopSecurity()
             )
             let ownerID = UUID()
             await inputEngine.activateSession(ownerID, inputEnabled: true)

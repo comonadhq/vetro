@@ -30,7 +30,7 @@ struct SystemShortcutTests {
     func systemActionsInjectExpectedKeyEvents(expected: ShortcutExpectation) async throws {
         let injector = ShortcutRecordingInjector()
         let checker = AlwaysTrustedChecker()
-        let engine = InputEngine(injector: injector, permissionChecker: checker)
+        let engine = makeShortcutEngine(injector: injector, permissionChecker: checker)
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
 
         try await engine.handleInput(.systemAction(expected.action), sessionPhase: activePhase)
@@ -49,7 +49,7 @@ struct SystemShortcutTests {
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
 
         let exposeInjector = ShortcutRecordingInjector()
-        let exposeEngine = InputEngine(injector: exposeInjector, permissionChecker: AlwaysTrustedChecker())
+        let exposeEngine = makeShortcutEngine(injector: exposeInjector)
         try await exposeEngine.handleInput(.systemAction(.appExpose), sessionPhase: activePhase)
         #expect(exposeInjector.recordedActions() == [
             .key(scancode: 125, isDown: true, modifiers: [.control]),
@@ -58,7 +58,7 @@ struct SystemShortcutTests {
         ])
 
         let desktopInjector = ShortcutRecordingInjector()
-        let desktopEngine = InputEngine(injector: desktopInjector, permissionChecker: AlwaysTrustedChecker())
+        let desktopEngine = makeShortcutEngine(injector: desktopInjector)
         try await desktopEngine.handleInput(.systemAction(.showDesktop), sessionPhase: activePhase)
         #expect(desktopInjector.recordedActions() == [
             .key(scancode: 103, isDown: true, modifiers: []),
@@ -67,7 +67,7 @@ struct SystemShortcutTests {
 
         #expect(SystemShortcutTable.systemShortcut(for: .showApps) == nil)
         let appsInjector = ShortcutRecordingInjector()
-        let appsEngine = InputEngine(injector: appsInjector, permissionChecker: AlwaysTrustedChecker())
+        let appsEngine = makeShortcutEngine(injector: appsInjector)
         try await appsEngine.handleInput(.systemAction(.showApps), sessionPhase: activePhase)
         #expect(appsInjector.recordedActions() == [.openAppsView])
 
@@ -75,24 +75,24 @@ struct SystemShortcutTests {
         let viewOnlyPhase = SessionPhase.active(peerID: "c1", inputEnabled: false, activeDisplayID: 1)
         for action in newActions {
             let viewOnlyInjector = ShortcutRecordingInjector()
-            let viewOnlyEngine = InputEngine(injector: viewOnlyInjector, permissionChecker: AlwaysTrustedChecker())
+            let viewOnlyEngine = makeShortcutEngine(injector: viewOnlyInjector)
             await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
                 try await viewOnlyEngine.handleInput(.systemAction(action), sessionPhase: viewOnlyPhase)
             }
             #expect(viewOnlyInjector.recordedActions().isEmpty)
 
             let untrustedInjector = ShortcutRecordingInjector()
-            let untrustedEngine = InputEngine(injector: untrustedInjector, permissionChecker: NeverTrustedChecker())
+            let untrustedEngine = makeShortcutEngine(
+                injector: untrustedInjector,
+                permissionChecker: NeverTrustedChecker()
+            )
             await #expect(throws: InputEngineError.accessibilityPermissionMissing) {
                 try await untrustedEngine.handleInput(.systemAction(action), sessionPhase: activePhase)
             }
             #expect(untrustedInjector.recordedActions().isEmpty)
 
             let localDisabledInjector = ShortcutRecordingInjector()
-            let localDisabledEngine = InputEngine(
-                injector: localDisabledInjector,
-                permissionChecker: AlwaysTrustedChecker()
-            )
+            let localDisabledEngine = makeShortcutEngine(injector: localDisabledInjector)
             await localDisabledEngine.setInputEnabled(false)
             await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
                 try await localDisabledEngine.handleInput(.systemAction(action), sessionPhase: activePhase)
@@ -100,10 +100,7 @@ struct SystemShortcutTests {
             #expect(localDisabledInjector.recordedActions().isEmpty)
 
             let preHandshakeInjector = ShortcutRecordingInjector()
-            let preHandshakeEngine = InputEngine(
-                injector: preHandshakeInjector,
-                permissionChecker: AlwaysTrustedChecker()
-            )
+            let preHandshakeEngine = makeShortcutEngine(injector: preHandshakeInjector)
             await #expect(throws: InputEngineError.sessionInactive) {
                 try await preHandshakeEngine.handleInput(.systemAction(action), sessionPhase: .awaitingHandshake)
             }
@@ -180,6 +177,17 @@ struct SystemShortcutTests {
             #expect(!spaceEvent.flags.contains(.maskNumericPad))
         }
     #endif
+}
+
+private func makeShortcutEngine(
+    injector: any HIDEventInjector,
+    permissionChecker: any AccessibilityPermissionChecking = AlwaysTrustedChecker()
+) -> InputEngine {
+    InputEngine(
+        injector: injector,
+        permissionChecker: permissionChecker,
+        sessionSecurityChecker: UnlockedInputSecurityChecker()
+    )
 }
 
 private struct NeverTrustedChecker: AccessibilityPermissionChecking {

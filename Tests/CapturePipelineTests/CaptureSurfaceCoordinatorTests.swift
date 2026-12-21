@@ -19,9 +19,20 @@
     }
 
     private struct TrustedAccess: AccessibilityPermissionChecking {
-        func isAccessibilityTrusted() -> Bool {
-            true
-        }
+        func isAccessibilityTrusted() -> Bool { true }
+    }
+
+    private struct UnlockedSurfaceSecurityChecker: InputSessionSecurityChecking {
+        func isScreenLocked() -> Bool { false }
+        func isSecureEventInputEnabled() -> Bool { false }
+    }
+
+    private func makeSurfaceInputEngine() -> InputEngine {
+        InputEngine(
+            injector: StubSurfaceInjector(),
+            permissionChecker: TrustedAccess(),
+            sessionSecurityChecker: UnlockedSurfaceSecurityChecker()
+        )
     }
 
     private actor FakeSurfaceCaptureSource: DisplayCaptureSource, WindowCaptureSource {
@@ -174,7 +185,7 @@
                 captureSource: source,
                 encoderFactory: { _ in FastStubEncoder() }
             )
-            let inputEngine = InputEngine(injector: StubSurfaceInjector(), permissionChecker: TrustedAccess())
+            let inputEngine = makeSurfaceInputEngine()
             let sessionID = UUID()
             let phase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
             await inputEngine.activateSession(sessionID, inputEnabled: true)
@@ -223,7 +234,7 @@
                 captureSource: source,
                 encoderFactory: { _ in FastStubEncoder() }
             )
-            let inputEngine = InputEngine(injector: StubSurfaceInjector(), permissionChecker: TrustedAccess())
+            let inputEngine = makeSurfaceInputEngine()
             let sessionID = UUID()
             await inputEngine.activateSession(sessionID, inputEnabled: true)
 
@@ -252,7 +263,7 @@
                 captureSource: source,
                 encoderFactory: { _ in FastStubEncoder() }
             )
-            let inputEngine = InputEngine(injector: StubSurfaceInjector(), permissionChecker: TrustedAccess())
+            let inputEngine = makeSurfaceInputEngine()
             let sessionID = UUID()
             await inputEngine.activateSession(sessionID, inputEnabled: true)
 
@@ -363,7 +374,7 @@
                 captureSource: source,
                 encoderFactory: { _ in FastStubEncoder() }
             )
-            let inputEngine = InputEngine(injector: StubSurfaceInjector(), permissionChecker: TrustedAccess())
+            let inputEngine = makeSurfaceInputEngine()
             let sessionID = UUID()
             await inputEngine.activateSession(sessionID, inputEnabled: true)
             let callbacks = WindowSurfaceCallbacks(
@@ -427,7 +438,7 @@
                 captureSource: source,
                 encoderFactory: { _ in FastStubEncoder() }
             )
-            let inputEngine = InputEngine(injector: StubSurfaceInjector(), permissionChecker: TrustedAccess())
+            let inputEngine = makeSurfaceInputEngine()
             let sessionID = UUID()
             await inputEngine.activateSession(sessionID, inputEnabled: true)
             let bounds = DisplayBounds(originX: 0, originY: 0, width: 1000, height: 500)
@@ -474,12 +485,7 @@
         private func makeTinyBuffer() throws -> CapturedPixelBuffer {
             var pixelBuffer: CVPixelBuffer?
             let status = CVPixelBufferCreate(
-                kCFAllocatorDefault,
-                64,
-                64,
-                kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-                nil,
-                &pixelBuffer
+                kCFAllocatorDefault, 64, 64, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, nil, &pixelBuffer
             )
             guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
                 throw CaptureError.streamFailed("pixel buffer creation failed")
