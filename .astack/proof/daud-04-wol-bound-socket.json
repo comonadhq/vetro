@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "change": "daud-04-wol-bound-socket",
+  "base": "7bf2a01e0fb54880414f573de4b9495296dd2973",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/WakeOnLANBroadcaster.swift",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/WakeOnLANClient.swift",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "apps/ClientApple/Intents/VetroWakeCoordinator.swift",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/WakeOnLANBoundSocketTests.swift",
+      "obligation": "WOL-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientWakeOnLANTests+Flow.swift",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": "formal/WakeOnLANSafety.tla",
+      "obligation": "WOL-3"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "WOL-3"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/WakeOnLANClient.swift",
+      "symbol": "WakeOnLANClient"
+    },
+    "terms": [
+      "Client",
+      "Host"
+    ],
+    "invariants": [
+      {
+        "name": "Wake-on-LAN target computation admits only private RFC 1918 IPv4 addresses on physical broadcast-capable en* interfaces with nonzero interfaceIndex and contiguous netmasks up to /30 inside their RFC 1918 block.",
+        "modelRef": "NoBroadcastWhenBlocked"
+      },
+      {
+        "name": "UDPWakeOnLANBroadcaster sets SO_BROADCAST=1, IP_TTL=1, and IP_BOUND_IF=interfaceIndex before any sendto on each interface socket, and WakeOnLANClient rechecks hasLocalNetwork and live targets before every burst.",
+        "modelRef": "NoBroadcastWhenBlocked"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "WOL-1",
+        "WOL-3"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "LocalIPv4BroadcastInterfaceList",
+        "link": {
+          "path": "Sources/NetworkAdapters/WakeOnLANBroadcaster.swift",
+          "symbol": "LocalIPv4BroadcastInterface"
+        }
+      },
+      {
+        "name": "WakeOnLANInterfaceTargetList",
+        "link": {
+          "path": "Sources/NetworkAdapters/WakeOnLANBroadcaster.swift",
+          "symbol": "WakeOnLANInterfaceTarget"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "computeBoundTargets",
+        "from": "LocalIPv4BroadcastInterfaceList",
+        "to": "WakeOnLANInterfaceTargetList",
+        "link": {
+          "path": "Sources/NetworkAdapters/WakeOnLANBroadcaster.swift",
+          "symbol": "computeBoundTargets"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "WakeOnLANBroadcastTargets.computeBoundTargets filters non-RFC1918 IPv4 addresses, non-contiguous masks, /31 and /32 masks, supernets escaping their RFC 1918 block, virtual or point-to-point adapters, and interfaceIndex 0, and groups deduplicated directed plus limited broadcast addresses per interfaceIndex.",
+    "laws": [],
+    "typedWitness": "Tests/NetworkAdaptersTests/WakeOnLANBoundSocketTests.swift"
+  },
+  "abstraction": {
+    "hides": "POSIX getifaddrs/if_nametoindex enumeration, RFC 1918 and contiguous netmask validation, per-interface UDP socket creation with SO_BROADCAST, IP_TTL=1, and IP_BOUND_IF, and live per-burst local-network rechecks.",
+    "callersKnow": [
+      "WakeOnLANBroadcastTargets.computeBoundTargets returns interface-pinned WakeOnLANInterfaceTarget values carrying nonzero interfaceIndex and private LAN broadcast addresses.",
+      "UDPWakeOnLANBroadcaster.send opens one UDP socket per interface, configures SO_BROADCAST=1, IP_TTL=1, and IP_BOUND_IF=interfaceIndex before any sendto, and aborts that interface with 0 datagrams if any option fails.",
+      "WakeOnLANClient re-evaluates request.hasLocalNetwork() and live broadcastTargets() before every burst send."
+    ],
+    "deletionTest": "Removing RFC 1918 and netmask filtering, IP_BOUND_IF and IP_TTL=1 socket pinning, or per-burst local-network rechecks lets Wake-on-LAN leak magic packets over VPN or cellular routes or reuse stale targets after Wi-Fi drops (#207).",
+    "alternatives": [
+      {
+        "name": "Send UDP broadcasts on one unbound socket using targets cached before burst 1",
+        "rejectedBecause": "Full-tunnel VPNs or cellular fallback can route unbound broadcasts off LAN, and bursts 2 and 3 keep sending after Wi-Fi drops."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/WakeOnLANClient.swift",
+          "symbol": "validatePreflight"
+        },
+        "modelAction": "RunWakeIntent"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/WakeOnLANClient.swift",
+          "symbol": "sendMagicPacketBurst"
+        },
+        "modelAction": "SendMagicPacket"
+      }
+    ],
+    "omitted": [
+      "WakeOnLANSafety.tla models per-burst local network, private LAN target presence, and TTL=1 bound-socket preconditions; exact bit-level RFC 1918 netmask arithmetic and Darwin setsockopt option ordering are verified directly by WakeOnLANBoundSocketTests."
+    ]
+  },
+  "model": {
+    "module": "formal/WakeOnLANSafety.tla",
+    "config": "formal/WakeOnLANSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Single Client and paired Mac Host with device lock, Face ID lock, Keychain lock, pairing exclusivity, multicast entitlement, stored MAC, local network, private LAN target validity, IP_BOUND_IF + IP_TTL=1 socket binding, Host awake state, wake state machine, and MaxBroadcasts = 2."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoBroadcastWhenBlocked"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/WakeOnLANSafety.tla",
+      "action": "SendMagicPacket",
+      "original": "    /\\ onLocalNetwork\n    /\\ hasPrivateLANTarget\n    /\\ socketBoundWithTTL1",
+      "replacement": "    /\\ TRUE\n    /\\ hasPrivateLANTarget\n    /\\ socketBoundWithTTL1",
+      "defect": "Reuse burst-1 local-network check on burst 2 after Wi-Fi drops.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoBroadcastWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/WakeOnLANSafety.tla",
+      "action": "RunWakeIntent",
+      "original": "    /\\ onLocalNetwork\n    /\\ hasPrivateLANTarget\n    /\\ socketBoundWithTTL1",
+      "replacement": "    /\\ onLocalNetwork\n    /\\ TRUE\n    /\\ socketBoundWithTTL1",
+      "defect": "Broadcast on a non-RFC1918, /31, non-contiguous, or non-physical LAN interface.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoBroadcastWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/WakeOnLANSafety.tla",
+      "action": "SendMagicPacket",
+      "original": "    /\\ onLocalNetwork\n    /\\ hasPrivateLANTarget\n    /\\ socketBoundWithTTL1",
+      "replacement": "    /\\ onLocalNetwork\n    /\\ TRUE\n    /\\ socketBoundWithTTL1",
+      "defect": "Reuse cached burst-1 interface targets on burst 2 after the private LAN interface disappears.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoBroadcastWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/WakeOnLANSafety.tla",
+      "action": "RunWakeIntent",
+      "original": "    /\\ onLocalNetwork\n    /\\ hasPrivateLANTarget\n    /\\ socketBoundWithTTL1",
+      "replacement": "    /\\ onLocalNetwork\n    /\\ hasPrivateLANTarget\n    /\\ TRUE",
+      "defect": "Send UDP magic packet on an unbound socket or without IP_TTL=1.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoBroadcastWhenBlocked"
+      }
+    }
+  ],
+  "limits": [
+    "WakeOnLANBoundSocketTests verifies RFC 1918 and netmask filtering, setsockopt option ordering (SO_BROADCAST, IP_TTL=1, IP_BOUND_IF), and per-burst local-network rechecks using injected WakeOnLANSocketOperations plus an unsent Darwin UDP getsockopt ABI check. Live iOS full-tunnel VPN and physical Wi-Fi drop packet capture remains outside automated unit-test execution."
+  ]
+}

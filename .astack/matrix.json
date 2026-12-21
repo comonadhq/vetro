@@ -213,6 +213,7 @@
     "Tests/CryptoNoiseTests/PairingPayloadWakeMACTests.swift",
     "apps/HostMacTests/HostWakeOnLANTests.swift",
     "Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift",
+    "Tests/NetworkAdaptersTests/WakeOnLANBoundSocketTests.swift",
     "apps/ClientAppleTests/ClientWakeOnLANTests.swift",
     "Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift",
     "apps/HostMacTests/HostBiometricUnlockTests.swift",
@@ -1431,7 +1432,9 @@
         "wake-on-lan-protocol",
         "pairing-wake-mac",
         "host-wake-mac-sharing",
-        "wake-on-lan-client"
+        "wake-on-lan-client",
+        "wake-on-lan-private-targets",
+        "wake-on-lan-bound-socket"
       ]
     },
     {
@@ -1446,6 +1449,7 @@
       "criterion": "WOL-3",
       "controls": [
         "wake-on-lan-client",
+        "wake-on-lan-burst-recheck",
         "wake-on-lan-intents",
         "client-release-archive",
         "client-localization-export"
