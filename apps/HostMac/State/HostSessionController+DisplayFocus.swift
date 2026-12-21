@@ -99,6 +99,7 @@ extension HostSessionController {
         activePairingOffer = nil
         resolvePendingManualSAS(false)
         resolvePendingQuickTunnelApproval(false)
+        pairingRegistry.invalidateActiveTicketsImmediately()
         let grant = clearActiveSessionState()
         return StoppedHostingSnapshot(epoch: hostingEpoch, sessionID: retiringSessionID, grant: grant)
     }

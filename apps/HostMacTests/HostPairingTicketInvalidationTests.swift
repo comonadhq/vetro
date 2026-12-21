@@ -3,8 +3,51 @@ import CryptoNoise
 import Foundation
 import NetworkAdapters
 import SwiftUI
+import Synchronization
 import Testing
 @testable import VetroHost
+
+private final class PairingInvalidationHoldGate: Sendable {
+    private struct State {
+        var released = false
+        var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+    }
+
+    private let state = Mutex(State())
+
+    func wait() async {
+        let waiterID = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let resumeNow = state.withLock { box -> Bool in
+                    if box.released || Task.isCancelled { return true }
+                    box.waiters[waiterID] = continuation
+                    return false
+                }
+                if resumeNow {
+                    continuation.resume()
+                }
+            }
+        } onCancel: {
+            let continuation = state.withLock { box in
+                box.waiters.removeValue(forKey: waiterID)
+            }
+            continuation?.resume()
+        }
+    }
+
+    func release() {
+        let pending = state.withLock { box -> [CheckedContinuation<Void, Never>] in
+            box.released = true
+            let waiters = Array(box.waiters.values)
+            box.waiters.removeAll()
+            return waiters
+        }
+        for waiter in pending {
+            waiter.resume()
+        }
+    }
+}
 
 @Suite("Host pairing ticket invalidation")
 @MainActor
@@ -33,11 +76,14 @@ struct HostPairingTicketInvalidationTests {
         try await waitUntilMain { controller.activePairingOffer?.mode == .qrCode }
         let shownOffer = try #require(controller.activePairingOffer)
 
+        let holdGate = PairingInvalidationHoldGate()
+        defer { holdGate.release() }
+        controller.pendingPairingInvalidationTask = Task { await holdGate.wait() }
+
         window.contentView = nil
         window.orderOut(nil)
-        try await waitUntilMain {
-            controller.activePairingOffer == nil && controller.pendingPairingInvalidationTask == nil
-        }
+        try await waitUntilMain { controller.activePairingOffer == nil }
+        #expect(controller.pendingPairingInvalidationTask != nil)
 
         let client = ClientQuicTransport()
         defer { Task { await client.close() } }
@@ -57,6 +103,8 @@ struct HostPairingTicketInvalidationTests {
             )
         }
         #expect(controller.pairedPeers.isEmpty)
+        holdGate.release()
+        await controller.pendingPairingInvalidationTask?.value
     }
 
     @Test(
@@ -166,7 +214,12 @@ struct HostPairingTicketInvalidationTests {
         try await waitUntilQuickApprovalVisible(on: controller)
         let attemptID = try #require(controller.cloudflareState.pendingQuickTunnelApproval?.attemptID)
 
-        await controller.endPairing()
+        let holdGate = PairingInvalidationHoldGate()
+        defer { holdGate.release() }
+        controller.pendingPairingInvalidationTask = Task { await holdGate.wait() }
+
+        controller.dismissPairingOffer()
+        #expect(controller.pendingPairingInvalidationTask != nil)
         controller.approveQuickTunnelPairing(attemptID: attemptID)
 
         await #expect(throws: NetworkAdapterError.quickTunnelApprovalDenied) {
@@ -174,5 +227,7 @@ struct HostPairingTicketInvalidationTests {
         }
         #expect(controller.cloudflareState.pendingQuickTunnelApproval == nil)
         #expect(controller.pairedPeers.isEmpty)
+        holdGate.release()
+        await controller.pendingPairingInvalidationTask?.value
     }
 }

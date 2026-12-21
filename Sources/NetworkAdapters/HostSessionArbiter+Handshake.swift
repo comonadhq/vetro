@@ -152,8 +152,9 @@ extension HostSessionArbiter {
             if activePairingOfferID == ticket.offerID {
                 activePairingOfferID = nil
             }
+            pairingRegistry.retireOffer(offerID: ticket.offerID)
         }
-        guard activePairingOfferID == ticket.offerID else {
+        guard activePairingOfferID == ticket.offerID, pairingRegistry.isOfferCurrent(ticket.offerID) else {
             throw supersededOfferRejectionError(ticket: ticket, routeContext: routeContext)
         }
         let sas = responderResult.transport.shortAuthenticationString

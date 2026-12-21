@@ -204,7 +204,9 @@ extension HostSessionArbiter {
         on channel: any HostSessionWireChannel
     ) async -> Bool {
         let remainingSeconds = ticket.expiresAtUnixSeconds - clock()
-        guard remainingSeconds > 0, activePairingOfferID == ticket.offerID else {
+        guard remainingSeconds > 0,
+              activePairingOfferID == ticket.offerID,
+              pairingRegistry.isOfferCurrent(ticket.offerID) else {
             return false
         }
         let request = ManualSASRequest(
@@ -221,7 +223,9 @@ extension HostSessionArbiter {
         ) {
             await verifier(request)
         }
-        return approved && pairingOfferGeneration == expectedOfferGeneration
+        return approved
+            && pairingOfferGeneration == expectedOfferGeneration
+            && pairingRegistry.isOfferCurrent(ticket.offerID)
     }
 
     func awaitQuickTunnelApproval(
@@ -232,7 +236,9 @@ extension HostSessionArbiter {
         on channel: any HostSessionWireChannel
     ) async -> Bool {
         let remainingSeconds = ticket.expiresAtUnixSeconds - clock()
-        guard remainingSeconds > 0, activePairingOfferID == ticket.offerID else {
+        guard remainingSeconds > 0,
+              activePairingOfferID == ticket.offerID,
+              pairingRegistry.isOfferCurrent(ticket.offerID) else {
             return false
         }
         let request = QuickTunnelApprovalRequest(
@@ -250,7 +256,9 @@ extension HostSessionArbiter {
         ) {
             await verifier(request)
         }
-        return approved && pairingOfferGeneration == expectedOfferGeneration
+        return approved
+            && pairingOfferGeneration == expectedOfferGeneration
+            && pairingRegistry.isOfferCurrent(ticket.offerID)
     }
 
     func releaseHandshakeSlot(_ attemptID: UUID) {

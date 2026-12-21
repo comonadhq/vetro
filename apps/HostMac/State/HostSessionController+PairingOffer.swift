@@ -21,6 +21,7 @@ extension HostSessionController {
         if quickTunnelApprovalWaiter != nil {
             resolvePendingQuickTunnelApproval(false)
         }
+        pairingRegistry.invalidateActiveTicketsImmediately()
         guard let arbiter = sessionArbiter else {
             return
         }
