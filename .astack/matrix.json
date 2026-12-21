@@ -225,7 +225,9 @@
     "Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift",
     "Tests/NetworkAdaptersTests/ReconnectReplayDoSTests.swift",
     "Tests/NetworkAdaptersTests/TailnetIngressScopeTests.swift",
-    "apps/HostMacTests/HostPairingTicketInvalidationTests.swift"
+    "Tests/NetworkAdaptersTests/HostQuicServerDefaultPolicyTests.swift",
+    "apps/HostMacTests/HostPairingTicketInvalidationTests.swift",
+    "apps/HostMacTests/HostTailscalePolicyFailClosedTests.swift"
   ],
   "links": [
     {
@@ -405,7 +407,10 @@
         "ts-whois-policy-gate",
         "ts-host-discovery",
         "aud10-network-rejects-tailscale-ip",
-        "aud10-ingress-classifier-laws"
+        "aud10-ingress-classifier-laws",
+        "aud11-quic-default-fail-closed",
+        "aud11-picker-revokes-any-peer",
+        "aud11-policy-editor-laws"
       ]
     },
     {
@@ -587,7 +592,9 @@
       "controls": [
         "ts-whois-policy-gate",
         "aud10-network-rejects-tailscale-ip",
-        "aud10-ingress-classifier-laws"
+        "aud10-ingress-classifier-laws",
+        "aud11-quic-default-fail-closed",
+        "aud11-picker-revokes-any-peer"
       ]
     },
     {

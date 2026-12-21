@@ -91,6 +91,7 @@ final class HostSessionController {
     @ObservationIgnored var tailnetRelayServer: HostQuicServer?
     @ObservationIgnored var remoteSetupWatch: Task<Void, Never>?
     @ObservationIgnored var signInApprovalExpiry: Task<Void, Never>?
+    @ObservationIgnored var tailscalePolicySyncTask: Task<Void, Never>?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
     var isHosting = false

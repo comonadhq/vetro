@@ -71,7 +71,7 @@ public actor HostQuicServer {
         clock: @escaping Clock = { Int64(Date().timeIntervalSince1970) },
         manualSASVerifier: @escaping ManualSASVerifier = { _ in false },
         tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
-        tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
+        tailscalePeerPolicy: TailscalePeerPolicy? = nil,
         whoisTimeoutSeconds: TimeInterval = 3.0,
         remoteAddressExtractor: @escaping @Sendable (NWConnection)
             -> String? = { TailscaleAddressClassifier.extractRemoteIPAddress(from: $0.endpoint) }

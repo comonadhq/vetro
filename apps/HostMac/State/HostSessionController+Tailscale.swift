@@ -8,6 +8,209 @@ enum TailscalePeerPolicyMode: String, CaseIterable, Equatable, Sendable {
     case allowedTags = "Allowed Tags"
 }
 
+struct TailscalePolicyEditorState: Equatable, Sendable {
+    var allowsOtherPeers: Bool
+    var mode: TailscalePeerPolicyMode
+    var filterText: String
+    var activePolicy: TailscalePeerPolicy?
+
+    static func parseFilterEntries(_ filterText: String) -> Set<String> {
+        Set(
+            filterText
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        )
+    }
+}
+
+enum TailscalePolicyEditorAction: Equatable, Sendable {
+    case setAllowsOtherPeers(Bool)
+    case selectMode(TailscalePeerPolicyMode)
+    case applyDraft(mode: TailscalePeerPolicyMode, filterText: String)
+    case syncFromPolicy(TailscalePeerPolicy?)
+}
+
+struct TailscalePolicyTransition: Equatable, Sendable {
+    let state: TailscalePolicyEditorState
+    let action: TailscalePolicyEditorAction
+}
+
+func reduceTailscalePolicyEditor(_ input: TailscalePolicyTransition) -> TailscalePolicyEditorState {
+    switch input.action {
+    case let .setAllowsOtherPeers(allows):
+        guard allows else {
+            return TailscalePolicyEditorState(
+                allowsOtherPeers: false,
+                mode: .allowedLogins,
+                filterText: "",
+                activePolicy: nil
+            )
+        }
+        guard !input.state.allowsOtherPeers else {
+            return input.state
+        }
+        return TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .allowedLogins,
+            filterText: "",
+            activePolicy: nil
+        )
+    case let .selectMode(nextMode):
+        return reduceTailscalePolicyModeSelection(state: input.state, nextMode: nextMode)
+    case let .applyDraft(mode, filterText):
+        return reduceTailscalePolicyApplyDraft(state: input.state, mode: mode, filterText: filterText)
+    case let .syncFromPolicy(policy):
+        return tailscalePolicyEditorState(for: policy)
+    }
+}
+
+private func reduceTailscalePolicyModeSelection(
+    state: TailscalePolicyEditorState,
+    nextMode: TailscalePeerPolicyMode
+) -> TailscalePolicyEditorState {
+    switch nextMode {
+    case .anyPeer:
+        return TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .anyPeer,
+            filterText: "",
+            activePolicy: .anyOnlineTailnetPeer
+        )
+    case .allowedLogins:
+        if case .allowedLogins = state.activePolicy {
+            return TailscalePolicyEditorState(
+                allowsOtherPeers: true,
+                mode: .allowedLogins,
+                filterText: state.filterText,
+                activePolicy: state.activePolicy
+            )
+        }
+        return TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .allowedLogins,
+            filterText: state.mode == .allowedLogins ? state.filterText : "",
+            activePolicy: nil
+        )
+    case .allowedTags:
+        if case .allowedTags = state.activePolicy {
+            return TailscalePolicyEditorState(
+                allowsOtherPeers: true,
+                mode: .allowedTags,
+                filterText: state.filterText,
+                activePolicy: state.activePolicy
+            )
+        }
+        return TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .allowedTags,
+            filterText: state.mode == .allowedTags ? state.filterText : "",
+            activePolicy: nil
+        )
+    }
+}
+
+private func reduceTailscalePolicyApplyDraft(
+    state: TailscalePolicyEditorState,
+    mode: TailscalePeerPolicyMode,
+    filterText: String
+) -> TailscalePolicyEditorState {
+    let entries = TailscalePolicyEditorState.parseFilterEntries(filterText)
+    switch mode {
+    case .anyPeer:
+        return TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .anyPeer,
+            filterText: "",
+            activePolicy: .anyOnlineTailnetPeer
+        )
+    case .allowedLogins:
+        guard !entries.isEmpty else {
+            return state
+        }
+        return TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .allowedLogins,
+            filterText: entries.sorted().joined(separator: ", "),
+            activePolicy: .allowedLogins(entries)
+        )
+    case .allowedTags:
+        guard !entries.isEmpty else {
+            return state
+        }
+        return TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .allowedTags,
+            filterText: entries.sorted().joined(separator: ", "),
+            activePolicy: .allowedTags(entries)
+        )
+    }
+}
+
+private func tailscalePolicyEditorState(for policy: TailscalePeerPolicy?) -> TailscalePolicyEditorState {
+    guard let policy else {
+        return TailscalePolicyEditorState(
+            allowsOtherPeers: false,
+            mode: .allowedLogins,
+            filterText: "",
+            activePolicy: nil
+        )
+    }
+    switch policy {
+    case .anyOnlineTailnetPeer:
+        return TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .anyPeer,
+            filterText: "",
+            activePolicy: .anyOnlineTailnetPeer
+        )
+    case let .allowedLogins(logins):
+        return TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .allowedLogins,
+            filterText: logins.sorted().joined(separator: ", "),
+            activePolicy: .allowedLogins(logins)
+        )
+    case let .allowedTags(tags):
+        return TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .allowedTags,
+            filterText: tags.sorted().joined(separator: ", "),
+            activePolicy: .allowedTags(tags)
+        )
+    }
+}
+
+func tailscalePolicyStatusSummary(_ state: TailscalePolicyEditorState) -> String {
+    guard let policy = state.activePolicy else {
+        switch state.mode {
+        case .allowedLogins:
+            return "Active: Your account only. Enter logins and click Apply to allow others."
+        case .allowedTags:
+            return "Active: Your account only. Enter tags and click Apply to allow others."
+        case .anyPeer:
+            return "Active: Your account only."
+        }
+    }
+    let draftEntries = TailscalePolicyEditorState.parseFilterEntries(state.filterText)
+    switch policy {
+    case .anyOnlineTailnetPeer:
+        return "Active: Any online device on your tailnet."
+    case let .allowedLogins(logins):
+        let list = logins.sorted().joined(separator: ", ")
+        if state.mode == .allowedLogins, draftEntries == logins {
+            return "Active: Allowed logins (\(list))."
+        }
+        return "Active: Allowed logins (\(list)). Click Apply to save changes."
+    case let .allowedTags(tags):
+        let list = tags.sorted().joined(separator: ", ")
+        if state.mode == .allowedTags, draftEntries == tags {
+            return "Active: Allowed tags (\(list))."
+        }
+        return "Active: Allowed tags (\(list)). Click Apply to save changes."
+    }
+}
+
 struct TailnetAdvert: Equatable, Sendable {
     let route: TransportRoute
     let stableNodeID: TailnetStableNodeID
@@ -15,6 +218,19 @@ struct TailnetAdvert: Equatable, Sendable {
 }
 
 extension HostSessionController {
+    var tailscalePolicyEditorState: TailscalePolicyEditorState {
+        TailscalePolicyEditorState(
+            allowsOtherPeers: allowsOtherTailnetPeers,
+            mode: tailscalePolicyMode,
+            filterText: tailscalePolicyFilterText,
+            activePolicy: tailscalePeerPolicy
+        )
+    }
+
+    var tailscalePolicyStatusLine: String {
+        tailscalePolicyStatusSummary(tailscalePolicyEditorState)
+    }
+
     var tailnetAdvert: TailnetAdvert? {
         guard let tailscaleRoute, let tailscaleStableNodeID, let tailscaleSignerLoginName else {
             return nil
@@ -76,33 +292,40 @@ extension HostSessionController {
     }
 
     func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async {
-        tailscalePeerPolicy = policy
-        syncTailscalePolicyDraft(from: policy)
-        await sessionArbiter?.setTailscalePeerPolicy(policy)
+        applyTailscalePolicyEditorState(
+            reduceTailscalePolicyEditor(
+                TailscalePolicyTransition(state: tailscalePolicyEditorState, action: .syncFromPolicy(policy))
+            )
+        )
+        await syncTailscalePolicyToArbiter()
     }
 
     func setAllowsOtherTailnetPeers(_ allows: Bool) async {
-        guard allows else {
-            await setTailscalePeerPolicy(nil)
-            return
+        let previousPolicy = tailscalePeerPolicy
+        applyTailscalePolicyEditorState(
+            reduceTailscalePolicyEditor(
+                TailscalePolicyTransition(state: tailscalePolicyEditorState, action: .setAllowsOtherPeers(allows))
+            )
+        )
+        if !allows || tailscalePeerPolicy != previousPolicy {
+            await syncTailscalePolicyToArbiter()
         }
-        allowsOtherTailnetPeers = true
     }
 
     func selectTailscalePolicyMode(_ nextMode: TailscalePeerPolicyMode) async {
-        tailscalePolicyMode = nextMode
-        if nextMode == .anyPeer {
-            await setTailscalePeerPolicy(.anyOnlineTailnetPeer)
+        let previousPolicy = tailscalePeerPolicy
+        applyTailscalePolicyEditorState(
+            reduceTailscalePolicyEditor(
+                TailscalePolicyTransition(state: tailscalePolicyEditorState, action: .selectMode(nextMode))
+            )
+        )
+        if nextMode == .anyPeer || tailscalePeerPolicy != previousPolicy {
+            await syncTailscalePolicyToArbiter()
         }
     }
 
     static func parseTailscalePolicyFilterEntries(_ filterText: String) -> Set<String> {
-        Set(
-            filterText
-                .split(separator: ",")
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
-        )
+        TailscalePolicyEditorState.parseFilterEntries(filterText)
     }
 
     var canApplyTailscalePeerPolicyDraft: Bool {
@@ -115,44 +338,40 @@ extension HostSessionController {
     }
 
     func applyTailscalePeerPolicyDraft(mode: TailscalePeerPolicyMode, filterText: String) async {
-        let entries = Self.parseTailscalePolicyFilterEntries(filterText)
-        let policy: TailscalePeerPolicy
-        switch mode {
-        case .anyPeer:
-            policy = .anyOnlineTailnetPeer
-        case .allowedLogins:
-            guard !entries.isEmpty else {
-                return
-            }
-            policy = .allowedLogins(entries)
-        case .allowedTags:
-            guard !entries.isEmpty else {
-                return
-            }
-            policy = .allowedTags(entries)
+        let previousState = tailscalePolicyEditorState
+        let nextState = reduceTailscalePolicyEditor(
+            TailscalePolicyTransition(state: previousState, action: .applyDraft(mode: mode, filterText: filterText))
+        )
+        let shouldSync = mode == .anyPeer || !Self.parseTailscalePolicyFilterEntries(filterText).isEmpty
+        applyTailscalePolicyEditorState(nextState)
+        if shouldSync {
+            await syncTailscalePolicyToArbiter()
         }
-        await setTailscalePeerPolicy(policy)
     }
 
     func syncTailscalePolicyDraft(from policy: TailscalePeerPolicy?) {
-        guard let policy else {
-            allowsOtherTailnetPeers = false
-            tailscalePolicyMode = .allowedLogins
-            tailscalePolicyFilterText = ""
-            return
+        applyTailscalePolicyEditorState(
+            reduceTailscalePolicyEditor(
+                TailscalePolicyTransition(state: tailscalePolicyEditorState, action: .syncFromPolicy(policy))
+            )
+        )
+    }
+
+    private func applyTailscalePolicyEditorState(_ next: TailscalePolicyEditorState) {
+        allowsOtherTailnetPeers = next.allowsOtherPeers
+        tailscalePolicyMode = next.mode
+        tailscalePolicyFilterText = next.filterText
+        tailscalePeerPolicy = next.activePolicy
+    }
+
+    private func syncTailscalePolicyToArbiter() async {
+        let previous = tailscalePolicySyncTask
+        let task = Task { @MainActor in
+            await previous?.value
+            await sessionArbiter?.setTailscalePeerPolicy(tailscalePeerPolicy)
         }
-        allowsOtherTailnetPeers = true
-        switch policy {
-        case .anyOnlineTailnetPeer:
-            tailscalePolicyMode = .anyPeer
-            tailscalePolicyFilterText = ""
-        case let .allowedLogins(logins):
-            tailscalePolicyMode = .allowedLogins
-            tailscalePolicyFilterText = logins.sorted().joined(separator: ", ")
-        case let .allowedTags(tags):
-            tailscalePolicyMode = .allowedTags
-            tailscalePolicyFilterText = tags.sorted().joined(separator: ", ")
-        }
+        tailscalePolicySyncTask = task
+        await task.value
     }
 
     func buildPairingRoutes(advertisedHost: String?, port: UInt16) throws -> [TransportRoute] {

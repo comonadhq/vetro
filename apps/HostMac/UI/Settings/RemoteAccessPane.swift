@@ -188,6 +188,10 @@ private struct AccessGroup: View {
                     .disabled(!controller.canApplyTailscalePeerPolicyDraft)
                 }
             }
+            Text(controller.tailscalePolicyStatusLine)
+                .font(.footnote)
+                .foregroundStyle(palette.textSecondary.color)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
