@@ -91,7 +91,7 @@ extension HostBiometricUnlockCoordinator {
         case let .failed(status):
             return status
         }
-        let typed = hooks.typePassword(password) { [weak self] in
+        let typed = await hooks.typePassword(password) { [weak self] in
             guard let self else { return false }
             return self.checkLiveApprovalGates(hooks: hooks, expectedEpoch: expectedEpoch) == nil
         }
@@ -99,7 +99,10 @@ extension HostBiometricUnlockCoordinator {
         guard typed else {
             return checkLiveApprovalGates(hooks: hooks, expectedEpoch: expectedEpoch) ?? .failedUnlockDidNotClear
         }
-        let unlocked = await pollUntilScreenUnlocked(expectedEpoch: expectedEpoch, isScreenLocked: hooks.isScreenLocked)
+        let unlocked = await pollUntilScreenUnlocked(
+            expectedEpoch: expectedEpoch,
+            unlockSessionState: hooks.unlockSessionState
+        )
         guard unlocked else {
             return .failedUnlockDidNotClear
         }
@@ -108,9 +111,9 @@ extension HostBiometricUnlockCoordinator {
 
     func pollUntilScreenUnlocked(
         expectedEpoch: UInt64,
-        isScreenLocked: () -> Bool
+        unlockSessionState: () -> HostUnlockSessionState
     ) async -> Bool {
-        if !isScreenLocked() {
+        if unlockSessionState().isUnlockedOnActiveConsole {
             return true
         }
         for _ in 0 ..< unlockPollAttempts {
@@ -120,7 +123,7 @@ extension HostBiometricUnlockCoordinator {
             if unlockPollInterval > .zero {
                 try? await sleepPowerClock(on: unlockClock, duration: unlockPollInterval)
             }
-            if !isScreenLocked() {
+            if unlockSessionState().isUnlockedOnActiveConsole {
                 return true
             }
         }
@@ -131,7 +134,7 @@ extension HostBiometricUnlockCoordinator {
         guard isOptedIn, gates.isPeerPaired else { return .refusedNotOptedIn }
         guard gates.isAccessibilityTrusted else { return .refusedAccessibilityDenied }
         guard !gates.isViewOnly else { return .refusedViewOnly }
-        guard gates.isScreenLocked else { return .refusedNotLocked }
+        guard gates.unlockSessionState.isEligibleForRemoteUnlock else { return .refusedNotLocked }
         return nil
     }
 
@@ -139,7 +142,7 @@ extension HostBiometricUnlockCoordinator {
         guard isOptedIn else { return .refusedNotOptedIn }
         guard hooks.isAccessibilityTrusted() else { return .refusedAccessibilityDenied }
         guard !hooks.isViewOnly() else { return .refusedViewOnly }
-        guard hooks.isScreenLocked() else { return .refusedNotLocked }
+        guard hooks.unlockSessionState().isEligibleForRemoteUnlock else { return .refusedNotLocked }
         guard policyEpoch == expectedEpoch else { return .refusedExpiredOrReplay }
         return nil
     }

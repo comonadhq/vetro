@@ -122,7 +122,7 @@ public protocol HIDEventInjector: Sendable {
             case let .modifierFlags(modifiers):
                 try postFlagsChanged(source: requireEventSource(), modifiers: modifiers)
             case let .unicodeText(text):
-                try postUnicodeText(source: requireEventSource(), text: text)
+                try postUnicodeText(text: text)
             case .openAppsView:
                 try openAppsView()
             case let .systemDefinedKey(keyType, isDown):
@@ -336,17 +336,32 @@ public protocol HIDEventInjector: Sendable {
             return chunks
         }
 
-        private func postUnicodeText(source: CGEventSource, text: String) throws(InputEngineError) {
+        public static func makeIsolatedUnicodeEvents(
+            for text: String
+        ) throws(InputEngineError) -> [(keyDown: CGEvent, keyUp: CGEvent)] {
+            guard let source = CGEventSource(stateID: .privateState) else {
+                throw .eventCreationFailed("CGEventSource unavailable")
+            }
+            var pairs: [(keyDown: CGEvent, keyUp: CGEvent)] = []
             for var slice in Self.utf16EventChunks(for: text) {
                 guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
                       let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false)
                 else {
                     throw .eventCreationFailed("failed to construct unicode CGEvent")
                 }
+                keyDown.flags = []
+                keyUp.flags = []
                 keyDown.keyboardSetUnicodeString(stringLength: slice.count, unicodeString: &slice)
                 keyUp.keyboardSetUnicodeString(stringLength: slice.count, unicodeString: &slice)
-                keyDown.post(tap: .cghidEventTap)
-                keyUp.post(tap: .cghidEventTap)
+                pairs.append((keyDown: keyDown, keyUp: keyUp))
+            }
+            return pairs
+        }
+
+        private func postUnicodeText(text: String) throws(InputEngineError) {
+            for pair in try Self.makeIsolatedUnicodeEvents(for: text) {
+                pair.keyDown.post(tap: .cghidEventTap)
+                pair.keyUp.post(tap: .cghidEventTap)
             }
         }
     }

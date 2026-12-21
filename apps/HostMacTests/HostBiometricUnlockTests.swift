@@ -255,7 +255,12 @@ struct HostBiometricUnlockTests {
         let gates = UnlockRuntimeGates(
             isViewOnly: false,
             isAccessibilityTrusted: true,
-            isScreenLocked: true,
+            unlockSessionState: HostUnlockSessionState(
+                isScreenLocked: true,
+                isOnConsole: true,
+                isLoginDone: true,
+                isSecureEventInputEnabled: true
+            ),
             isPeerPaired: true
         )
         let requestID = UUID()
@@ -304,6 +309,7 @@ struct HostBiometricUnlockTests {
                 settings: .inMemory(),
                 screenLockObserver: InertScreenLockObserver(),
                 wakeSettleDelay: .zero,
+                preReturnSettleDelay: .zero,
                 unlockPollInterval: .zero,
                 unlockPollAttempts: 1
             ),
@@ -316,7 +322,14 @@ struct HostBiometricUnlockTests {
         UnlockExecutionHooks(
             isViewOnly: { false },
             isAccessibilityTrusted: { true },
-            isScreenLocked: { trace.isLocked },
+            unlockSessionState: {
+                HostUnlockSessionState(
+                    isScreenLocked: trace.isLocked,
+                    isOnConsole: true,
+                    isLoginDone: true,
+                    isSecureEventInputEnabled: trace.isLocked
+                )
+            },
             isPeerPaired: { true },
             wakeDisplay: {
                 trace.effects.append("wake")
