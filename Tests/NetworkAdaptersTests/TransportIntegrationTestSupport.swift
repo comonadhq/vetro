@@ -144,10 +144,17 @@ actor StubTailnetPeerVerifier: TailnetPeerVerifier {
     }
 }
 
+enum GateWaitOutcome: Equatable, Sendable {
+    case entered
+    case aborted
+    case cancelled
+    case timedOut
+}
+
 final class GateEntryLatch: Sendable {
     private struct Waiter {
         let id: UUID
-        let continuation: CheckedContinuation<Bool, Never>
+        let continuation: CheckedContinuation<GateWaitOutcome, Never>
     }
 
     private struct State {
@@ -166,19 +173,22 @@ final class GateEntryLatch: Sendable {
     func wait<C: Clock>(
         timeout: Duration = .seconds(5),
         clock: C = ContinuousClock()
-    ) async -> Bool where C.Duration == Duration {
+    ) async -> GateWaitOutcome where C.Duration == Duration {
         guard !Task.isCancelled else {
-            return false
+            return .cancelled
         }
         let waiterID = UUID()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                let immediate: Bool? = state.withLock { state in
+                let immediate: GateWaitOutcome? = state.withLock { state in
                     if state.entered {
-                        return true
+                        return .entered
                     }
-                    if state.aborted || Task.isCancelled {
-                        return false
+                    if state.aborted {
+                        return .aborted
+                    }
+                    if Task.isCancelled {
+                        return .cancelled
                     }
                     state.waiters.append(Waiter(id: waiterID, continuation: continuation))
                     return nil
@@ -193,7 +203,7 @@ final class GateEntryLatch: Sendable {
                     } catch {
                         return
                     }
-                    self?.finishWaiter(id: waiterID, result: false)
+                    self?.finishWaiter(id: waiterID, outcome: .timedOut)
                 }
                 let stillWaiting = state.withLock { state -> Bool in
                     guard state.waiters.contains(where: { $0.id == waiterID }) else {
@@ -207,7 +217,7 @@ final class GateEntryLatch: Sendable {
                 }
             }
         } onCancel: {
-            self.finishWaiter(id: waiterID, result: false)
+            self.finishWaiter(id: waiterID, outcome: .cancelled)
         }
     }
 
@@ -221,7 +231,7 @@ final class GateEntryLatch: Sendable {
             return (pending, activeTimers)
         }
         timers.forEach { $0.cancel() }
-        waiters.forEach { $0.continuation.resume(returning: true) }
+        waiters.forEach { $0.continuation.resume(returning: .entered) }
     }
 
     func abortWait() {
@@ -234,10 +244,10 @@ final class GateEntryLatch: Sendable {
             return (pending, activeTimers)
         }
         timers.forEach { $0.cancel() }
-        waiters.forEach { $0.continuation.resume(returning: false) }
+        waiters.forEach { $0.continuation.resume(returning: .aborted) }
     }
 
-    private func finishWaiter(id: UUID, result: Bool) {
+    private func finishWaiter(id: UUID, outcome: GateWaitOutcome) {
         let (waiter, timer) = state.withLock { state -> (Waiter?, Task<Void, Never>?) in
             let timer = state.timers.removeValue(forKey: id)
             guard let index = state.waiters.firstIndex(where: { $0.id == id }) else {
@@ -246,7 +256,7 @@ final class GateEntryLatch: Sendable {
             return (state.waiters.remove(at: index), timer)
         }
         timer?.cancel()
-        waiter?.continuation.resume(returning: result)
+        waiter?.continuation.resume(returning: outcome)
     }
 }
 
@@ -271,7 +281,7 @@ final class GatedWhoisPeerVerifier: TailnetPeerVerifier, Sendable {
     func waitUntilWhoisEntered<C: Clock>(
         timeout: Duration = .seconds(5),
         clock: C = ContinuousClock()
-    ) async -> Bool where C.Duration == Duration {
+    ) async -> GateWaitOutcome where C.Duration == Duration {
         await entryLatch.wait(timeout: timeout, clock: clock)
     }
 
@@ -377,7 +387,7 @@ final class ManualApprovalGate: Sendable {
     func waitUntilEntered<C: Clock>(
         timeout: Duration = .seconds(5),
         clock: C = ContinuousClock()
-    ) async -> Bool where C.Duration == Duration {
+    ) async -> GateWaitOutcome where C.Duration == Duration {
         await entryLatch.wait(timeout: timeout, clock: clock)
     }
 

@@ -194,7 +194,7 @@ struct TransportIntegrationTests {
                         clientName: "Stop Race Phone"
                     )
                 }
-                #expect(await gatedVerifier.waitUntilWhoisEntered())
+                #expect(await gatedVerifier.waitUntilWhoisEntered() == .entered)
                 await gated.stop()
                 gatedVerifier.releaseWhois()
                 await #expect(throws: NetworkAdapterError.self) {
@@ -299,7 +299,7 @@ struct TransportIntegrationTests {
                         clientName: "Guest Phone"
                     )
                 }
-                #expect(await approvalGate.waitUntilEntered())
+                #expect(await approvalGate.waitUntilEntered() == .entered)
                 await server.setTailscalePeerPolicy(.allowedLogins(["owner@example.com"]))
                 approvalGate.resolve(approved: true)
 
@@ -318,45 +318,53 @@ struct TransportIntegrationTests {
 
 @Suite("TransportIntegration Test Gate Bounds", .timeLimit(.minutes(1)))
 struct TransportIntegrationTestGateBoundsTests {
-    @Test("GatedWhoisPeerVerifier returns false on abort, cancellation, and timeout")
-    func gatedWhoisReturnsFalseOnAbortCancellationAndTimeout() async throws {
+    @Test("GatedWhoisPeerVerifier reports exact abort, cancellation, and controlled-clock timeout")
+    func gatedWhoisReturnsExactOutcomeOnAbortCancellationAndTimeout() async throws {
+        let clock = ManualTestClock()
         let preAborted = GatedWhoisPeerVerifier()
         preAborted.abortWait()
-        #expect(await preAborted.waitUntilWhoisEntered(timeout: .seconds(5)) == false)
+        #expect(await preAborted.waitUntilWhoisEntered(timeout: .seconds(5), clock: clock) == .aborted)
 
         let aborted = GatedWhoisPeerVerifier()
-        let abortedTask = Task { await aborted.waitUntilWhoisEntered(timeout: .seconds(5)) }
+        let abortedTask = Task { await aborted.waitUntilWhoisEntered(timeout: .seconds(5), clock: clock) }
         try await waitForNetworkTestCondition(label: "whois-abort-waiter") { aborted.enteredWaiterCount == 1 }
         aborted.abortWait()
-        #expect(await abortedTask.value == false)
+        #expect(await abortedTask.value == .aborted)
 
         let cancelled = GatedWhoisPeerVerifier()
-        let cancelledTask = Task { await cancelled.waitUntilWhoisEntered(timeout: .seconds(5)) }
+        let cancelledTask = Task { await cancelled.waitUntilWhoisEntered(timeout: .seconds(5), clock: clock) }
         try await waitForNetworkTestCondition(label: "whois-cancel-waiter") { cancelled.enteredWaiterCount == 1 }
         cancelledTask.cancel()
-        #expect(await cancelledTask.value == false)
+        #expect(await cancelledTask.value == .cancelled)
 
+        let timeoutClock = ManualTestClock()
         let timedOut = GatedWhoisPeerVerifier()
-        #expect(await timedOut.waitUntilWhoisEntered(timeout: .milliseconds(20)) == false)
+        let timeoutTask = Task { await timedOut.waitUntilWhoisEntered(timeout: .seconds(5), clock: timeoutClock) }
+        try await timeoutClock.waitUntilPendingSleepCount(atLeast: 1)
+        timeoutClock.advance(by: .seconds(4))
+        #expect(timedOut.enteredWaiterCount == 1)
+        timeoutClock.advance(by: .seconds(1))
+        #expect(await timeoutTask.value == .timedOut)
     }
 
-    @Test("ManualApprovalGate returns false on abort, cancellation, and timeout")
-    func manualApprovalGateReturnsFalseOnAbortCancellationAndTimeout() async throws {
+    @Test("ManualApprovalGate reports exact abort, cancellation, and controlled-clock timeout")
+    func manualApprovalGateReturnsExactOutcomeOnAbortCancellationAndTimeout() async throws {
+        let clock = ManualTestClock()
         let preAborted = ManualApprovalGate()
         preAborted.abortWait()
-        #expect(await preAborted.waitUntilEntered(timeout: .seconds(5)) == false)
+        #expect(await preAborted.waitUntilEntered(timeout: .seconds(5), clock: clock) == .aborted)
 
         let aborted = ManualApprovalGate()
-        let abortedTask = Task { await aborted.waitUntilEntered(timeout: .seconds(5)) }
+        let abortedTask = Task { await aborted.waitUntilEntered(timeout: .seconds(5), clock: clock) }
         try await waitForNetworkTestCondition(label: "approval-abort-waiter") { aborted.enteredWaiterCount == 1 }
         aborted.abortWait()
-        #expect(await abortedTask.value == false)
+        #expect(await abortedTask.value == .aborted)
 
         let cancelled = ManualApprovalGate()
-        let cancelledTask = Task { await cancelled.waitUntilEntered(timeout: .seconds(5)) }
+        let cancelledTask = Task { await cancelled.waitUntilEntered(timeout: .seconds(5), clock: clock) }
         try await waitForNetworkTestCondition(label: "approval-cancel-waiter") { cancelled.enteredWaiterCount == 1 }
         cancelledTask.cancel()
-        #expect(await cancelledTask.value == false)
+        #expect(await cancelledTask.value == .cancelled)
 
         let cancelledDecision = ManualApprovalGate()
         let decisionTask = Task { await cancelledDecision.waitForDecision() }
@@ -366,8 +374,14 @@ struct TransportIntegrationTestGateBoundsTests {
         decisionTask.cancel()
         #expect(await decisionTask.value == false)
 
+        let timeoutClock = ManualTestClock()
         let timedOut = ManualApprovalGate()
-        #expect(await timedOut.waitUntilEntered(timeout: .milliseconds(20)) == false)
+        let timeoutTask = Task { await timedOut.waitUntilEntered(timeout: .seconds(5), clock: timeoutClock) }
+        try await timeoutClock.waitUntilPendingSleepCount(atLeast: 1)
+        timeoutClock.advance(by: .seconds(4))
+        #expect(timedOut.enteredWaiterCount == 1)
+        timeoutClock.advance(by: .seconds(1))
+        #expect(await timeoutTask.value == .timedOut)
     }
 
     @Test("Zero-duration timer never misses a registered gate waiter")
@@ -375,9 +389,9 @@ struct TransportIntegrationTestGateBoundsTests {
         let clock = ManualTestClock()
         for _ in 0 ..< 50 {
             let whoisGate = GatedWhoisPeerVerifier()
-            #expect(await whoisGate.waitUntilWhoisEntered(timeout: .zero, clock: clock) == false)
+            #expect(await whoisGate.waitUntilWhoisEntered(timeout: .zero, clock: clock) == .timedOut)
             let approvalGate = ManualApprovalGate()
-            #expect(await approvalGate.waitUntilEntered(timeout: .zero, clock: clock) == false)
+            #expect(await approvalGate.waitUntilEntered(timeout: .zero, clock: clock) == .timedOut)
         }
     }
 }
