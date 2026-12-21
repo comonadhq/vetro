@@ -125,43 +125,47 @@
     },
     "objects": [
       {
-        "name": "PairingOfferRequest",
+        "name": "PairingRegistryState",
         "link": {
           "path": "Sources/NetworkAdapters/PairingRegistry.swift",
-          "symbol": "PairingTicket"
-        }
-      },
-      {
-        "name": "SingleActivePairingState",
-        "link": {
-          "path": "Sources/NetworkAdapters/PairingRegistry.swift",
-          "symbol": "PairingRegistry"
+          "symbol": "PairingRegistryState"
         }
       }
     ],
     "arrows": [
       {
-        "name": "issueSingleActiveTicket",
-        "from": "PairingOfferRequest",
-        "to": "SingleActivePairingState",
+        "name": "issuing",
+        "from": "PairingRegistryState",
+        "to": "PairingRegistryState",
         "link": {
           "path": "Sources/NetworkAdapters/PairingRegistry.swift",
-          "symbol": "issueTicket"
+          "symbol": "issuing"
+        },
+        "effects": []
+      },
+      {
+        "name": "invalidatingActiveTickets",
+        "from": "PairingRegistryState",
+        "to": "PairingRegistryState",
+        "link": {
+          "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+          "symbol": "invalidatingActiveTickets"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Issuing a replacement pairing ticket, dismissing Pair Device, or stopping hosting removes all prior active tickets so consuming them throws pairingNotActive while retaining consumed replay entries.",
+    "equality": "Pure value equality on PairingRegistryState: issuing replaces any prior active ticket with the new ticket while keeping consumed replay records; invalidatingActiveTickets removes all active tickets and clears activeOfferID while keeping consumed replay records.",
     "laws": [],
     "typedWitness": "Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift"
   },
   "abstraction": {
-    "hides": "Single-active ticket storage and per-owner monotonic generation fencing inside PairingRegistry, offer-ID approval gating in HostSessionArbiter, and serialized dismissal invalidation in HostSessionController.",
+    "hides": "Mutex-backed PairingRegistryState storage and per-owner monotonic generation fencing inside PairingRegistry, synchronous dismissal and pre-lookup revocation in HostSessionController, and offer-ID approval gating in HostSessionArbiter.",
     "callersKnow": [
-      "PairingRegistry.issueTicket invalidates any earlier active ticket while keeping consumed replay records intact.",
+      "PairingRegistry.issueTicket replaces any earlier active ticket while keeping consumed replay records intact.",
+      "PairingRegistry.invalidateActiveTicketsImmediately revokes active tickets and clears activeOfferID synchronously before dismissal or route lookup returns.",
       "HostSessionArbiter.endPairing and stopAll cancel pending approval prompts and invalidate active tickets through the current offer generation.",
-      "Dismissing PairDeviceSheet or calling HostSessionController.stopHosting clears activePairingOffer and rejects subsequent pairings with superseded or dismissed tickets."
+      "Dismissing PairDeviceSheet, switching pairing modes before route lookup, or calling HostSessionController.stopHosting clears activePairingOffer and rejects superseded or dismissed tickets."
     ],
     "deletionTest": "Removing active ticket invalidation on issueTicket, endPairing, PairDeviceSheet dismissal, or stopHosting allows an earlier QR ticket to pair silently for up to 120 seconds (#130).",
     "alternatives": [

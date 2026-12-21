@@ -209,7 +209,61 @@ struct PairingTicketInvalidationTests {
         #expect(try await peerStore.loadPeers().isEmpty)
     }
 
-    private func assertRegistrySingleActiveAndGenerationMonotonicity() async throws {
+    @Test("Pure PairingRegistryState transitions supersede, expire, replay, and clear offers without side effects")
+    func purePairingRegistryStateTransitions() {
+        let first = PairingTicket(preSharedKey: .generate(), expiresAtUnixSeconds: 200, mode: .qrCode)
+        let second = PairingTicket(preSharedKey: .generate(), expiresAtUnixSeconds: 210, mode: .manualDetails)
+        let third = PairingTicket(preSharedKey: .generate(), expiresAtUnixSeconds: 220, mode: .qrCode)
+
+        let afterFirst = PairingRegistryState().issuing(first)
+        #expect(afterFirst.isOfferCurrent(first.offerID))
+
+        let afterSecond = afterFirst.issuing(second)
+        #expect(!afterSecond.isOfferCurrent(first.offerID))
+        #expect(afterSecond.isOfferCurrent(second.offerID))
+        let staleConsume = afterSecond.consuming(ticketID: first.ticketID, nowUnixSeconds: 150)
+        #expect(staleConsume.result == .failure(.pairingNotActive))
+        #expect(staleConsume.next == afterSecond)
+
+        let validConsume = afterSecond.consuming(ticketID: second.ticketID, nowUnixSeconds: 150)
+        #expect(validConsume.result == .success(second))
+        #expect(validConsume.next.isOfferCurrent(second.offerID))
+
+        let replayConsume = validConsume.next.consuming(ticketID: second.ticketID, nowUnixSeconds: 151)
+        #expect(replayConsume.result == .failure(.pairingTokenReplayed))
+        #expect(replayConsume.next == validConsume.next)
+
+        let dismissed = validConsume.next.issuing(third).invalidatingActiveTickets()
+        #expect(!dismissed.isOfferCurrent(third.offerID))
+        #expect(dismissed.invalidatingActiveTickets() == dismissed)
+        #expect(
+            dismissed.consuming(ticketID: third.ticketID, nowUnixSeconds: 152).result
+                == .failure(.pairingNotActive)
+        )
+        #expect(
+            dismissed.consuming(ticketID: second.ticketID, nowUnixSeconds: 152).result
+                == .failure(.pairingTokenReplayed)
+        )
+
+        let expiredConsume = PairingRegistryState().issuing(first).consuming(
+            ticketID: first.ticketID,
+            nowUnixSeconds: first.expiresAtUnixSeconds
+        )
+        #expect(expiredConsume.result == .failure(.pairingTokenExpired))
+        #expect(!expiredConsume.next.isOfferCurrent(first.offerID))
+        #expect(
+            expiredConsume.next.consuming(ticketID: first.ticketID, nowUnixSeconds: 150).result
+                == .failure(.pairingTokenReplayed)
+        )
+
+        let purged = PairingRegistryState().issuing(first).purgingExpired(nowUnixSeconds: first.expiresAtUnixSeconds)
+        #expect(!purged.isOfferCurrent(first.offerID))
+        #expect(purged.consuming(ticketID: first.ticketID, nowUnixSeconds: 150).result == .failure(.pairingNotActive))
+    }
+}
+
+private extension PairingTicketInvalidationTests {
+    func assertRegistrySingleActiveAndGenerationMonotonicity() async throws {
         let registry = PairingRegistry()
         let first = await registry.issueTicket(mode: .qrCode, nowUnixSeconds: 1000, ttlSeconds: 120)
         let second = await registry.issueTicket(mode: .manualDetails, nowUnixSeconds: 1001, ttlSeconds: 120)
@@ -260,7 +314,7 @@ struct PairingTicketInvalidationTests {
         }
     }
 
-    private func assertQuicPairFailsExpired(
+    func assertQuicPairFailsExpired(
         port: UInt16,
         hostPublicKey: NoisePublicKey,
         preSharedKey: NoisePreSharedKey,
@@ -279,7 +333,7 @@ struct PairingTicketInvalidationTests {
         }
     }
 
-    private func assertQuickTunnelSupersededBeforeConsumeRejected(
+    func assertQuickTunnelSupersededBeforeConsumeRejected(
         arbiter: HostSessionArbiter,
         endpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
@@ -301,7 +355,7 @@ struct PairingTicketInvalidationTests {
         #expect(await quickGate.count() == 0)
     }
 
-    private func assertQuickTunnelInFlightRejectedOnSupersedeAndDismiss(
+    func assertQuickTunnelInFlightRejectedOnSupersedeAndDismiss(
         arbiter: HostSessionArbiter,
         endpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
@@ -336,7 +390,7 @@ struct PairingTicketInvalidationTests {
         }
     }
 
-    private func assertManualDetailsOverQuickTunnelChecksOfferLifecycle(
+    func assertManualDetailsOverQuickTunnelChecksOfferLifecycle(
         arbiter: HostSessionArbiter,
         endpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
