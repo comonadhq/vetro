@@ -24,6 +24,10 @@
       "obligation": "TN-WHOIS-1"
     },
     {
+      "path": "Tests/NetworkAdaptersTests/TransportIntegrationTestSupport.swift",
+      "obligation": "TN-WHOIS-1"
+    },
+    {
       "path": "Tests/NetworkAdaptersTests/HostTailscalePolicyRollbackTests.swift",
       "obligation": "TN-WHOIS-1"
     },
