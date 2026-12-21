@@ -135,10 +135,6 @@ public struct PairingRegistryState: Equatable, Sendable {
         return next
     }
 
-    func retiringOffer(offerID: UUID) -> Self {
-        invalidatingActiveTicket(matchingOfferID: offerID)
-    }
-
     public func purgingExpired(nowUnixSeconds: Int64) -> Self {
         var next = self
         for (ticketID, record) in next.records {
@@ -247,7 +243,7 @@ public actor PairingRegistry {
 
     nonisolated func retireOffer(offerID: UUID) {
         state.withLock { current in
-            current = current.retiringOffer(offerID: offerID)
+            current = current.invalidatingActiveTicket(matchingOfferID: offerID)
         }
     }
 
