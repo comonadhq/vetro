@@ -218,6 +218,7 @@
     "apps/HostMacTests/HostBiometricUnlockTests.swift",
     "apps/HostMacTests/HostBiometricUnlockTests+Security.swift",
     "apps/HostMacTests/HostBiometricUnlockConsoleGuardTests.swift",
+    "apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift",
     "apps/ClientAppleTests/ClientBiometricUnlockTests.swift"
   ],
   "links": [
@@ -1492,7 +1493,10 @@
       "criterion": "UNLOCK-5",
       "controls": [
         "host-biometric-unlock",
-        "host-tests-no-system-keychain"
+        "host-tests-no-system-keychain",
+        "host-unlock-dual-keychain-erase",
+        "host-unlock-pending-erase-retry",
+        "host-unlock-pending-erase-ui"
       ]
     },
     {

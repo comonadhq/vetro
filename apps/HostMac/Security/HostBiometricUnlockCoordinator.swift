@@ -114,6 +114,7 @@ final class HostBiometricUnlockCoordinator {
 
     var isOptedIn: Bool
     var hasStoredPassword: Bool
+    var hasPendingErase: Bool
 
     init(
         services: HostUnlockServices,
@@ -134,13 +135,18 @@ final class HostBiometricUnlockCoordinator {
         unlockClock = services.unlockClock
         self.clock = clock
         nonceGenerator = services.nonceGenerator ?? HostUnlockPasswordTyper.generateNonce
-        let persistedOptIn = resolvedSettings.isOptedIn
+        let persistedPendingErase = resolvedSettings.isPendingErase
+        let persistedOptIn = persistedPendingErase ? false : resolvedSettings.isOptedIn
         isOptedIn = persistedOptIn
         hasStoredPassword = persistedOptIn ? ((try? resolvedStore.hasStoredPassword()) ?? false) : false
+        hasPendingErase = persistedPendingErase
+        if persistedPendingErase {
+            _ = retryPendingEraseIfNeeded()
+        }
     }
 
     var isRemoteUnlockReady: Bool {
-        isOptedIn && hasStoredPassword
+        isOptedIn && hasStoredPassword && !hasPendingErase
     }
 
     func currentLockState(isScreenLocked: Bool) -> HostLockStatePayload {
@@ -152,6 +158,10 @@ final class HostBiometricUnlockCoordinator {
     }
 
     func refreshConfiguredState() {
+        if hasPendingErase || settings.isPendingErase {
+            _ = retryPendingEraseIfNeeded()
+            return
+        }
         guard isOptedIn else {
             hasStoredPassword = false
             return
@@ -159,10 +169,40 @@ final class HostBiometricUnlockCoordinator {
         hasStoredPassword = (try? passwordStore.hasStoredPassword()) ?? false
     }
 
+    @discardableResult
+    func retryPendingEraseIfNeeded() -> Bool {
+        guard hasPendingErase || settings.isPendingErase else {
+            return true
+        }
+        policyEpoch &+= 1
+        activeChallenge = nil
+        settings.setOptedIn(false)
+        isOptedIn = false
+        hasStoredPassword = false
+        do {
+            try passwordStore.erasePassword()
+            settings.setPendingErase(false)
+            hasPendingErase = false
+            return true
+        } catch {
+            settings.setPendingErase(true)
+            hasPendingErase = true
+            return false
+        }
+    }
+
     func enableRemoteUnlock(
         password: String,
         auditWriter: CareAuditWriter
     ) async throws(HostUnlockPasswordStoreError) {
+        guard !password.isEmpty else {
+            throw .emptyPassword
+        }
+        if hasPendingErase || settings.isPendingErase {
+            try passwordStore.erasePassword()
+            settings.setPendingErase(false)
+            hasPendingErase = false
+        }
         try passwordStore.savePassword(password)
         policyEpoch &+= 1
         activeChallenge = nil
@@ -190,16 +230,25 @@ final class HostBiometricUnlockCoordinator {
         peerKeyFingerprint: String,
         auditWriter: CareAuditWriter
     ) async -> Bool {
-        let shouldWriteAudit = isOptedIn || hasStoredPassword || activeChallenge != nil || reason == .disabled
+        let shouldWriteAudit = isOptedIn
+            || hasStoredPassword
+            || hasPendingErase
+            || activeChallenge != nil
+            || reason == .disabled
         policyEpoch &+= 1
         activeChallenge = nil
         settings.setOptedIn(false)
+        settings.setPendingErase(true)
         isOptedIn = false
         hasStoredPassword = false
-        var erasedCleanly = true
+        let erasedCleanly: Bool
         do {
             try passwordStore.erasePassword()
+            settings.setPendingErase(false)
+            hasPendingErase = false
+            erasedCleanly = true
         } catch {
+            hasPendingErase = true
             erasedCleanly = false
         }
         if shouldWriteAudit {

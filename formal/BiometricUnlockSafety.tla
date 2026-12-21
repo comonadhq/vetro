@@ -6,6 +6,8 @@ CONSTANTS MaxAttempts
 VARIABLES
     optedIn,
     hasStoredPassword,
+    hasLegacyStoredPassword,
+    pendingErase,
     screenLocked,
     onConsole,
     loginDone,
@@ -30,7 +32,8 @@ VARIABLES
     clientRequestedWhenBlocked
 
 vars == <<
-    optedIn, hasStoredPassword, screenLocked, onConsole, loginDone, secureEventInput,
+    optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+    screenLocked, onConsole, loginDone, secureEventInput,
     viewOnly, accessibilityTrusted,
     peerPaired, clientIsPhone, clientAppLocked,
     challengeState, challengeExpired, typingPhase, attemptsInWindow, typedKeysCount,
@@ -44,6 +47,7 @@ TypingPhases == {"idle", "passwordTyped"}
 
 HostUnlockBlocked ==
     ~optedIn
+        \/ pendingErase
         \/ ~hasStoredPassword
         \/ ~peerPaired
         \/ viewOnly
@@ -56,6 +60,8 @@ HostUnlockBlocked ==
 TypeOK ==
     /\ optedIn \in BOOLEAN
     /\ hasStoredPassword \in BOOLEAN
+    /\ hasLegacyStoredPassword \in BOOLEAN
+    /\ pendingErase \in BOOLEAN
     /\ screenLocked \in BOOLEAN
     /\ onConsole \in BOOLEAN
     /\ loginDone \in BOOLEAN
@@ -82,7 +88,12 @@ TypeOK ==
 Init ==
     /\ peerPaired = TRUE
     /\ optedIn \in BOOLEAN
-    /\ hasStoredPassword = optedIn
+    /\ pendingErase \in BOOLEAN
+    /\ ~(optedIn /\ pendingErase)
+    /\ hasStoredPassword \in BOOLEAN
+    /\ hasLegacyStoredPassword \in BOOLEAN
+    /\ (optedIn => hasStoredPassword)
+    /\ ((~optedIn /\ ~pendingErase) => (~hasStoredPassword /\ ~hasLegacyStoredPassword))
     /\ screenLocked \in BOOLEAN
     /\ onConsole \in BOOLEAN
     /\ loginDone \in BOOLEAN
@@ -108,12 +119,14 @@ Init ==
 EnableOptIn ==
     /\ peerPaired
     /\ ~optedIn
+    /\ ~pendingErase
     /\ typingPhase = "idle"
     /\ optedIn' = TRUE
     /\ hasStoredPassword' = TRUE
     /\ challengeState' = "none"
     /\ challengeExpired' = FALSE
     /\ UNCHANGED <<
+        hasLegacyStoredPassword, pendingErase,
         screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted, peerPaired,
         clientIsPhone, clientAppLocked, typingPhase, attemptsInWindow, typedKeysCount,
         passwordSentOnWire, passwordInAuditLog,
@@ -125,10 +138,34 @@ DisableOptIn ==
     /\ optedIn
     /\ optedIn' = FALSE
     /\ hasStoredPassword' = FALSE
+    /\ hasLegacyStoredPassword' = FALSE
+    /\ pendingErase' = FALSE
     /\ challengeState' = "none"
     /\ challengeExpired' = FALSE
-    /\ secretSurvivedDisableOrRevoke' = (secretSurvivedDisableOrRevoke \/ hasStoredPassword')
+    /\ secretSurvivedDisableOrRevoke' = (
+        secretSurvivedDisableOrRevoke
+            \/ ((hasStoredPassword' \/ hasLegacyStoredPassword') /\ ~pendingErase')
+        )
     /\ UNCHANGED <<
+        screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted, peerPaired,
+        clientIsPhone, clientAppLocked, typingPhase, attemptsInWindow, typedKeysCount,
+        passwordSentOnWire, passwordInAuditLog,
+        typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
+        typedOverRateLimit, clientRequestedWhenBlocked
+        >>
+
+DisableOptInEraseFailed ==
+    /\ optedIn
+    /\ optedIn' = FALSE
+    /\ pendingErase' = TRUE
+    /\ challengeState' = "none"
+    /\ challengeExpired' = FALSE
+    /\ secretSurvivedDisableOrRevoke' = (
+        secretSurvivedDisableOrRevoke
+            \/ ((hasStoredPassword \/ hasLegacyStoredPassword) /\ ~pendingErase')
+        )
+    /\ UNCHANGED <<
+        hasStoredPassword, hasLegacyStoredPassword,
         screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted, peerPaired,
         clientIsPhone, clientAppLocked, typingPhase, attemptsInWindow, typedKeysCount,
         passwordSentOnWire, passwordInAuditLog,
@@ -141,9 +178,14 @@ RevokeAnyPeer ==
     /\ peerPaired' = FALSE
     /\ optedIn' = FALSE
     /\ hasStoredPassword' = FALSE
+    /\ hasLegacyStoredPassword' = FALSE
+    /\ pendingErase' = FALSE
     /\ challengeState' = "none"
     /\ challengeExpired' = FALSE
-    /\ secretSurvivedDisableOrRevoke' = (secretSurvivedDisableOrRevoke \/ hasStoredPassword')
+    /\ secretSurvivedDisableOrRevoke' = (
+        secretSurvivedDisableOrRevoke
+            \/ ((hasStoredPassword' \/ hasLegacyStoredPassword') /\ ~pendingErase')
+        )
     /\ UNCHANGED <<
         screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
         clientIsPhone, clientAppLocked, typingPhase, attemptsInWindow, typedKeysCount,
@@ -152,10 +194,48 @@ RevokeAnyPeer ==
         typedOverRateLimit, clientRequestedWhenBlocked
         >>
 
+RevokeAnyPeerEraseFailed ==
+    /\ peerPaired
+    /\ peerPaired' = FALSE
+    /\ optedIn' = FALSE
+    /\ pendingErase' = TRUE
+    /\ challengeState' = "none"
+    /\ challengeExpired' = FALSE
+    /\ secretSurvivedDisableOrRevoke' = (
+        secretSurvivedDisableOrRevoke
+            \/ ((hasStoredPassword \/ hasLegacyStoredPassword) /\ ~pendingErase')
+        )
+    /\ UNCHANGED <<
+        hasStoredPassword, hasLegacyStoredPassword,
+        screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
+        clientIsPhone, clientAppLocked, typingPhase, attemptsInWindow, typedKeysCount,
+        passwordSentOnWire, passwordInAuditLog,
+        typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
+        typedOverRateLimit, clientRequestedWhenBlocked
+        >>
+
+RetryPendingErase ==
+    /\ pendingErase
+    /\ ~optedIn
+    /\ hasStoredPassword' = FALSE
+    /\ hasLegacyStoredPassword' = FALSE
+    /\ pendingErase' = FALSE
+    /\ challengeState' = "none"
+    /\ challengeExpired' = FALSE
+    /\ UNCHANGED <<
+        optedIn,
+        screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted, peerPaired,
+        clientIsPhone, clientAppLocked, typingPhase, attemptsInWindow, typedKeysCount,
+        passwordSentOnWire, passwordInAuditLog,
+        typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
+        typedOverRateLimit, secretSurvivedDisableOrRevoke, clientRequestedWhenBlocked
+        >>
+
 ToggleScreenLock ==
     /\ screenLocked' = ~screenLocked
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted, peerPaired,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted, peerPaired,
         clientIsPhone, clientAppLocked, challengeState, challengeExpired, typingPhase,
         attemptsInWindow, typedKeysCount, passwordSentOnWire, passwordInAuditLog,
         typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
@@ -165,7 +245,8 @@ ToggleScreenLock ==
 ToggleOnConsole ==
     /\ onConsole' = ~onConsole
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, loginDone, secureEventInput, viewOnly, accessibilityTrusted, peerPaired,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, loginDone, secureEventInput, viewOnly, accessibilityTrusted, peerPaired,
         clientIsPhone, clientAppLocked, challengeState, challengeExpired, typingPhase,
         attemptsInWindow, typedKeysCount, passwordSentOnWire, passwordInAuditLog,
         typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
@@ -175,7 +256,8 @@ ToggleOnConsole ==
 ToggleLoginDone ==
     /\ loginDone' = ~loginDone
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, onConsole, secureEventInput, viewOnly, accessibilityTrusted, peerPaired,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, onConsole, secureEventInput, viewOnly, accessibilityTrusted, peerPaired,
         clientIsPhone, clientAppLocked, challengeState, challengeExpired, typingPhase,
         attemptsInWindow, typedKeysCount, passwordSentOnWire, passwordInAuditLog,
         typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
@@ -185,7 +267,8 @@ ToggleLoginDone ==
 ToggleSecureEventInput ==
     /\ secureEventInput' = ~secureEventInput
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, onConsole, loginDone, viewOnly, accessibilityTrusted, peerPaired,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, onConsole, loginDone, viewOnly, accessibilityTrusted, peerPaired,
         clientIsPhone, clientAppLocked, challengeState, challengeExpired, typingPhase,
         attemptsInWindow, typedKeysCount, passwordSentOnWire, passwordInAuditLog,
         typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
@@ -197,7 +280,8 @@ ToggleViewOnly ==
     /\ challengeState' = IF ~viewOnly THEN "none" ELSE challengeState
     /\ challengeExpired' = IF ~viewOnly THEN FALSE ELSE challengeExpired
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, onConsole, loginDone, secureEventInput, accessibilityTrusted, peerPaired,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, onConsole, loginDone, secureEventInput, accessibilityTrusted, peerPaired,
         clientIsPhone, clientAppLocked, typingPhase, attemptsInWindow, typedKeysCount,
         passwordSentOnWire, passwordInAuditLog,
         typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
@@ -209,7 +293,8 @@ ToggleAccessibility ==
     /\ challengeState' = IF accessibilityTrusted THEN "none" ELSE challengeState
     /\ challengeExpired' = IF accessibilityTrusted THEN FALSE ELSE challengeExpired
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, onConsole, loginDone, secureEventInput, viewOnly, peerPaired,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, onConsole, loginDone, secureEventInput, viewOnly, peerPaired,
         clientIsPhone, clientAppLocked, typingPhase, attemptsInWindow, typedKeysCount,
         passwordSentOnWire, passwordInAuditLog,
         typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
@@ -219,7 +304,8 @@ ToggleAccessibility ==
 ToggleClientAppLock ==
     /\ clientAppLocked' = ~clientAppLocked
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
         peerPaired, clientIsPhone, challengeState, challengeExpired, typingPhase,
         attemptsInWindow, typedKeysCount, passwordSentOnWire, passwordInAuditLog,
         typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
@@ -231,7 +317,8 @@ ExpireChallenge ==
     /\ ~challengeExpired
     /\ challengeExpired' = TRUE
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
         peerPaired, clientIsPhone, clientAppLocked, challengeState, typingPhase,
         attemptsInWindow, typedKeysCount, passwordSentOnWire, passwordInAuditLog,
         typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
@@ -243,7 +330,8 @@ AdvanceRateLimitWindow ==
     /\ typingPhase = "idle"
     /\ attemptsInWindow' = 0
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
         peerPaired, clientIsPhone, clientAppLocked, challengeState, challengeExpired, typingPhase,
         typedKeysCount, passwordSentOnWire, passwordInAuditLog,
         typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
@@ -255,6 +343,7 @@ IssueChallenge ==
     /\ clientIsPhone
     /\ ~clientAppLocked
     /\ optedIn
+    /\ ~pendingErase
     /\ hasStoredPassword
     /\ peerPaired
     /\ ~viewOnly
@@ -268,7 +357,8 @@ IssueChallenge ==
     /\ challengeExpired' = FALSE
     /\ clientRequestedWhenBlocked' = (clientRequestedWhenBlocked \/ ~clientIsPhone \/ clientAppLocked)
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
         peerPaired, clientIsPhone, clientAppLocked, typingPhase, attemptsInWindow, typedKeysCount,
         passwordSentOnWire, passwordInAuditLog,
         typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
@@ -282,6 +372,7 @@ EvaluateApprovedUnlock ==
     /\ attemptsInWindow < MaxAttempts
     /\ typedKeysCount < MaxAttempts
     /\ optedIn
+    /\ ~pendingErase
     /\ hasStoredPassword
     /\ peerPaired
     /\ ~viewOnly
@@ -298,7 +389,8 @@ EvaluateApprovedUnlock ==
     /\ typedOnReplayOrExpired' = (typedOnReplayOrExpired \/ challengeState # "issued" \/ challengeExpired)
     /\ typedOverRateLimit' = (typedOverRateLimit \/ attemptsInWindow >= MaxAttempts)
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, onConsole, loginDone, secureEventInput,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, onConsole, loginDone, secureEventInput,
         viewOnly, accessibilityTrusted, peerPaired,
         clientIsPhone, clientAppLocked, typedKeysCount, passwordSentOnWire, passwordInAuditLog,
         typedWithoutBiometry, secretSurvivedDisableOrRevoke, clientRequestedWhenBlocked
@@ -308,6 +400,7 @@ SubmitReturnKey ==
     /\ typingPhase = "passwordTyped"
     /\ typedKeysCount < MaxAttempts
     /\ optedIn
+    /\ ~pendingErase
     /\ hasStoredPassword
     /\ peerPaired
     /\ ~viewOnly
@@ -321,7 +414,8 @@ SubmitReturnKey ==
     /\ screenLocked' = FALSE
     /\ typedWhileBlocked' = (typedWhileBlocked \/ HostUnlockBlocked)
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, onConsole, loginDone, secureEventInput,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        onConsole, loginDone, secureEventInput,
         viewOnly, accessibilityTrusted, peerPaired,
         clientIsPhone, clientAppLocked, challengeState, challengeExpired,
         attemptsInWindow, passwordSentOnWire, passwordInAuditLog,
@@ -334,7 +428,8 @@ AbortReturnAfterGateLoss ==
     /\ HostUnlockBlocked
     /\ typingPhase' = "idle"
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, onConsole, loginDone, secureEventInput,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, onConsole, loginDone, secureEventInput,
         viewOnly, accessibilityTrusted, peerPaired,
         clientIsPhone, clientAppLocked, challengeState, challengeExpired,
         attemptsInWindow, typedKeysCount, passwordSentOnWire, passwordInAuditLog,
@@ -351,7 +446,8 @@ EvaluateRejectedBiometry ==
     /\ challengeExpired' = FALSE
     /\ attemptsInWindow' = attemptsInWindow + 1
     /\ UNCHANGED <<
-        optedIn, hasStoredPassword, screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
+        optedIn, hasStoredPassword, hasLegacyStoredPassword, pendingErase,
+        screenLocked, onConsole, loginDone, secureEventInput, viewOnly, accessibilityTrusted,
         peerPaired, clientIsPhone, clientAppLocked, typingPhase, typedKeysCount,
         passwordSentOnWire, passwordInAuditLog,
         typedWhileBlocked, typedWithoutBiometry, typedOnReplayOrExpired,
@@ -361,7 +457,10 @@ EvaluateRejectedBiometry ==
 Next ==
     \/ EnableOptIn
     \/ DisableOptIn
+    \/ DisableOptInEraseFailed
     \/ RevokeAnyPeer
+    \/ RevokeAnyPeerEraseFailed
+    \/ RetryPendingErase
     \/ ToggleScreenLock
     \/ ToggleOnConsole
     \/ ToggleLoginDone
@@ -388,8 +487,13 @@ UnlockSafety ==
     /\ ~clientRequestedWhenBlocked
     /\ ~passwordSentOnWire
     /\ ~passwordInAuditLog
-    /\ (~optedIn => ~hasStoredPassword)
-    /\ (~peerPaired => (~optedIn /\ ~hasStoredPassword /\ challengeState # "issued"))
+    /\ ~(optedIn /\ pendingErase)
+    /\ ((~optedIn /\ ~pendingErase) => (~hasStoredPassword /\ ~hasLegacyStoredPassword))
+    /\ (~peerPaired => (
+        ~optedIn
+            /\ ((~hasStoredPassword /\ ~hasLegacyStoredPassword) \/ pendingErase)
+            /\ challengeState # "issued"
+        ))
     /\ ~(viewOnly /\ challengeState = "issued")
     /\ ~(~accessibilityTrusted /\ challengeState = "issued")
 
