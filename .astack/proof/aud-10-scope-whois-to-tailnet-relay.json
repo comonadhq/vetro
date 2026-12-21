@@ -1,0 +1,256 @@
+{
+  "version": 1,
+  "change": "aud-10-scope-whois-to-tailnet-relay",
+  "base": "0ab9b2e02f95946ccffd6d336d0c7b9c837fe8b9",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/HostTailnet.swift",
+      "obligation": "TN-WHOIS-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+      "obligation": "TN-WHOIS-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+      "obligation": "TN-WHOIS-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/TailnetIngressScopeTests.swift",
+      "obligation": "TN-WHOIS-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift",
+      "obligation": "TN-WHOIS-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/TransportIntegrationTestSupport.swift",
+      "obligation": "TN-WHOIS-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/HostTailscalePolicyRollbackTests.swift",
+      "obligation": "TN-WHOIS-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostTailnetTestDoubles.swift",
+      "obligation": "TS-HOST-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostTailscaleTests.swift",
+      "obligation": "TS-HOST-1"
+    },
+    {
+      "path": "formal/TailnetIngressIsolation.tla",
+      "obligation": "TN-WHOIS-1"
+    },
+    {
+      "path": "formal/TailnetIngressIsolation.cfg",
+      "obligation": "TN-WHOIS-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "TN-WHOIS-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "symbol": "HostSessionArbiter"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Tailnet Node",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Only connections arriving on the embedded tailnetRelay ingress query the embedded Tailnet whois verifier.",
+        "modelRef": "OnlyRelayQueriesEmbeddedWhois"
+      },
+      {
+        "name": "Connections on the OS network listener with Tailscale or CGNAT source IPs never take the LAN branch or reach Noise.",
+        "modelRef": "NetworkListenerNeverAllowsTailscaleAsLAN"
+      },
+      {
+        "name": "Connections on the OS network listener with Tailscale or CGNAT source IPs never reach Noise or attribute a Tailnet node ID.",
+        "modelRef": "NetworkTailscaleNeverReachesNoise"
+      },
+      {
+        "name": "Connections on the tailnetRelay ingress never take the LAN branch and require a Tailscale IP plus whois verification before Noise.",
+        "modelRef": "RelayIngressNeverTakesLocalNetwork"
+      },
+      {
+        "name": "Paired peer tailnetNodeID attribution occurs only after a tailnetRelay flow passes embedded whois.",
+        "modelRef": "NodeIDAttributionRequiresRelayWhois"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D3"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "TN-WHOIS-1",
+        "TS-HOST-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "TailnetIngressInput",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "TailnetIngressInput"
+        }
+      },
+      {
+        "name": "TailnetIngressDecision",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "TailnetIngressDecision"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "classifyTailnetIngress",
+        "from": "TailnetIngressInput",
+        "to": "TailnetIngressDecision",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "classifyTailnetIngress"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Pure value equality on TailnetIngressDecision: classifyTailnetIngress maps TailnetIngressInput (HostQuicIngressKind and optional raw remote IP) deterministically to localNetwork, verifyEmbeddedTailnetPeer, or rejectTailnetPeer with zero side effects.",
+    "laws": [],
+    "typedWitness": "Tests/NetworkAdaptersTests/TailnetIngressScopeTests.swift"
+  },
+  "abstraction": {
+    "hides": "HostQuicIngressKind classification in classifyTailnetIngress and IncomingTailscaleAuthorization handoff from HostQuicServer to HostSessionArbiter.authorizeTailscalePeer.",
+    "callersKnow": [
+      "Only HostQuicServer instances with .tailnetRelay ingress invoke embedded Tailnet whois and produce .tailscaleDirect route contexts.",
+      "An OS .network listener rejects any Tailscale or CGNAT source IP (100.64.0.0/10, IPv4-mapped IPv6, or fd7a:115c:a1e0::/48) with .tailscalePeerDenied before whois and before Noise.",
+      "An OS .network listener continues to admit non-Tailscale LAN addresses without consulting embedded Tailnet whois."
+    ],
+    "deletionTest": "Omitting HostQuicIngressKind from authorizeTailscalePeer routes OS .network listener connections from 100.64.0.0/10 or fd7a:115c:a1e0::/48 into embedded Tailnet whois, causing cross-tailnet identity confusion and unrelated tailnetNodeID writes (#132).",
+    "alternatives": [
+      {
+        "name": "Treat Tailscale-range IPs on the OS network listener as ordinary LAN peers",
+        "rejectedBecause": "Accepting unverified 100.64.0.0/10 or fd7a:115c:a1e0::/48 peers on the OS listener violates ADR 0008 D3 and #132 acceptance criteria, which require rejecting them as Tailnet peers rather than bypassing Tailnet admission."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "classifyTailnetIngress"
+        },
+        "modelAction": "ClassifyIngress"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "performWhoisLookup"
+        },
+        "modelAction": "RunEmbeddedWhois"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "authorizeTailscalePeer"
+        },
+        "modelAction": "FailWhoisUnavailable"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "writeTailnetNodeID"
+        },
+        "modelAction": "EnterTailnetNoiseAndAttributePeer"
+      }
+    ],
+    "omitted": [
+      "TailnetIngressIsolation.tla abstracts IP address parsing and CIDR math into IPClasses = {\"none\", \"lan\", \"tailscale\"}; exact IPv4 CGNAT boundaries, IPv4-mapped IPv6, and Tailscale IPv6 normalization are verified by TailnetIngressScopeTests."
+    ]
+  },
+  "model": {
+    "module": "formal/TailnetIngressIsolation.tla",
+    "config": "formal/TailnetIngressIsolation.cfg",
+    "dependencies": [],
+    "bounds": [
+      "embeddedTailnetRunning in BOOLEAN, Listeners = {\"none\", \"network\", \"tailnetRelay\"}, IPClasses = {\"none\", \"lan\", \"tailscale\"}, Decisions, Stages, whoisQueried and whoisApproved in BOOLEAN, and NodeIDs = {\"none\", \"embeddedPeer\"}."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "OnlyRelayQueriesEmbeddedWhois",
+      "NetworkListenerNeverAllowsTailscaleAsLAN",
+      "NetworkTailscaleNeverReachesNoise",
+      "RelayIngressNeverTakesLocalNetwork",
+      "NodeIDAttributionRequiresRelayWhois"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/TailnetIngressIsolation.tla",
+      "action": "ClassifyIngress",
+      "original": "        ELSE IF sourceIPClass = \"tailscale\"\n             THEN \"rejectTailnetPeer\"\n             ELSE \"localNetwork\"",
+      "replacement": "        ELSE IF sourceIPClass = \"tailscale\"\n             THEN \"verifyEmbeddedTailnetPeer\"\n             ELSE \"localNetwork\"",
+      "defect": "Route Tailscale-range IPs arriving on the OS network listener into embedded Tailnet whois (#132 bug).",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyRelayQueriesEmbeddedWhois"
+      }
+    },
+    {
+      "file": "formal/TailnetIngressIsolation.tla",
+      "action": "ClassifyIngress",
+      "original": "        ELSE IF sourceIPClass = \"tailscale\"\n             THEN \"rejectTailnetPeer\"\n             ELSE \"localNetwork\"",
+      "replacement": "        ELSE \"localNetwork\"",
+      "defect": "Allow Tailscale-range IPs on the OS network listener to bypass Tailnet admission through the LAN branch.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NetworkListenerNeverAllowsTailscaleAsLAN"
+      }
+    },
+    {
+      "file": "formal/TailnetIngressIsolation.tla",
+      "action": "ClassifyIngress",
+      "original": "        IF flowListener = \"tailnetRelay\"\n        THEN IF sourceIPClass = \"tailscale\"\n             THEN \"verifyEmbeddedTailnetPeer\"\n             ELSE \"rejectTailnetPeer\"",
+      "replacement": "        IF flowListener = \"tailnetRelay\"\n        THEN IF sourceIPClass = \"tailscale\"\n             THEN \"verifyEmbeddedTailnetPeer\"\n             ELSE \"localNetwork\"",
+      "defect": "Allow a tailnetRelay flow without a Tailscale peer IP to fall back to the LAN branch.",
+      "expect": {
+        "kind": "invariant",
+        "name": "RelayIngressNeverTakesLocalNetwork"
+      }
+    },
+    {
+      "file": "formal/TailnetIngressIsolation.tla",
+      "action": "RunEmbeddedWhois",
+      "original": "    /\\ whoisQueried' = TRUE\n    /\\ whoisApproved' = allowed\n    /\\ flowStage' = IF allowed THEN \"whois_passed\" ELSE \"rejected\"",
+      "replacement": "    /\\ whoisQueried' = TRUE\n    /\\ whoisApproved' = allowed\n    /\\ flowStage' = \"whois_passed\"",
+      "defect": "Admit a denied embedded whois peer into Noise and node ID attribution.",
+      "expect": {
+        "kind": "invariant",
+        "name": "RelayIngressNeverTakesLocalNetwork"
+      }
+    }
+  ],
+  "limits": [
+    "TailnetIngressScopeTests verifies loopback QUIC listeners using injected remoteAddressExtractor values and FakeTailnetNodeDriver relay sources. Live dual-homed macOS system Tailscale utun routing collision is not exercised in unit tests."
+  ]
+}

@@ -224,6 +224,7 @@
     "apps/ClientAppleTests/ClientBiometricUnlockTests.swift",
     "Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift",
     "Tests/NetworkAdaptersTests/ReconnectReplayDoSTests.swift",
+    "Tests/NetworkAdaptersTests/TailnetIngressScopeTests.swift",
     "apps/HostMacTests/HostPairingTicketInvalidationTests.swift"
   ],
   "links": [
@@ -402,7 +403,9 @@
       "criterion": "TS-HOST-1",
       "controls": [
         "ts-whois-policy-gate",
-        "ts-host-discovery"
+        "ts-host-discovery",
+        "aud10-network-rejects-tailscale-ip",
+        "aud10-ingress-classifier-laws"
       ]
     },
     {
@@ -582,7 +585,9 @@
     {
       "criterion": "TN-WHOIS-1",
       "controls": [
-        "ts-whois-policy-gate"
+        "ts-whois-policy-gate",
+        "aud10-network-rejects-tailscale-ip",
+        "aud10-ingress-classifier-laws"
       ]
     },
     {

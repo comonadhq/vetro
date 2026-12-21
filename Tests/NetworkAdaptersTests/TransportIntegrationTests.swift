@@ -25,50 +25,34 @@ struct TransportIntegrationTests {
                 )
             ]
         )
-        let simulatedRemote = Mutex<String>("::ffff:100.80.12.99")
         let connectedKinds = Mutex<[PeerTransportKind]>([])
-        let server = HostQuicServer(
-            hostStaticKey: hostKey,
+        let relay = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailnetPeerVerifier: fakeVerifier,
-            tailscalePeerPolicy: .allowedLogins(["alex@example.com"]),
-            remoteAddressExtractor: { _ in simulatedRemote.withLock { $0 } }
+            verifier: fakeVerifier,
+            policy: .allowedLogins(["alex@example.com"]),
+            peerAddress: "::ffff:100.80.12.99"
         )
-        await server.setSessionEventHandler { event in
+        let lanServer = HostQuicServer(
+            arbiter: relay.arbiter,
+            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
+            remoteAddressExtractor: { _ in "192.168.1.25" }
+        )
+        await relay.arbiter.setSessionEventHandler { event in
             if case let .connected(session) = event {
                 connectedKinds.withLock { $0.append(session.transportKind) }
             }
         }
-        let port = try await server.listen()
-        defer { Task { await server.stop() } }
-
-        let ticket = await server.beginPairing(mode: .qrCode)
-        try await expectTailscaleDeniedPairing(port: port, hostKey: hostKey.publicKey, psk: ticket.preSharedKey)
-        #expect(try await peerStore.loadPeers().isEmpty)
-        #expect(await fakeVerifier.whoisCallCount == 1)
-
-        simulatedRemote.withLock { $0 = "100.80.12.10" }
-        let authorizedClient = ClientQuicTransport()
-        _ = try await authorizedClient.pair(
-            host: "127.0.0.1",
-            port: port,
-            hostPublicKey: hostKey.publicKey,
-            preSharedKey: ticket.preSharedKey,
-            clientName: "Alex iPhone"
-        )
-        #expect(try await peerStore.loadPeers().count == 1)
-        try await waitForNetworkTestCondition(label: "tailscale") { connectedKinds.withLock { $0.count >= 1 } }
-        #expect(connectedKinds.withLock { $0.last } == .tailscaleDirect)
-        await authorizedClient.close()
-
-        simulatedRemote.withLock { $0 = "192.168.1.25" }
-        let whoisBeforeLAN = await fakeVerifier.whoisCallCount
-        _ = try await authorizedClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
-        #expect(await fakeVerifier.whoisCallCount == whoisBeforeLAN)
-        try await waitForNetworkTestCondition(label: "LAN") { connectedKinds.withLock { $0.count >= 2 } }
-        #expect(connectedKinds.withLock { $0.last } == .localNetwork)
-        await authorizedClient.close()
+        try await relay.withStartedPort(extraServer: lanServer) { relayPort in
+            let lanPort = try await lanServer.listen()
+            try await assertTailscalePairThenLANConnect(
+                relay: relay,
+                ports: (relay: relayPort, lan: lanPort),
+                peerStore: peerStore,
+                verifier: fakeVerifier,
+                connectedKinds: connectedKinds
+            )
+        }
     }
 
     @Test("ConnectionCheckEngine probes routes without preempting active session [control:client-connection-check]")
@@ -139,82 +123,87 @@ struct TransportIntegrationTests {
                 )
             ]
         )
-        let server = HostQuicServer(
-            hostStaticKey: hostKey,
+        let relay = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: InMemoryPeerStore(),
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailnetPeerVerifier: fakeVerifier,
-            tailscalePeerPolicy: .anyOnlineTailnetPeer,
-            remoteAddressExtractor: { _ in "100.80.12.10" }
+            verifier: fakeVerifier,
+            policy: .anyOnlineTailnetPeer,
+            peerAddress: "100.80.12.10"
         )
-        let port = try await server.listen()
-        defer { Task { await server.stop() } }
+        let server = relay.server
+        try await relay.withStartedPort { port in
+            try await ClientQuicTransport().withCleanup { client in
+                let ticket = await server.beginPairing(mode: .qrCode)
+                _ = try await client.pair(
+                    host: "127.0.0.1",
+                    port: port,
+                    hostPublicKey: hostKey.publicKey,
+                    preSharedKey: ticket.preSharedKey,
+                    clientName: "Guest Phone"
+                )
+                #expect(await server.activeSessionID != nil)
 
-        let client = ClientQuicTransport()
-        let ticket = await server.beginPairing(mode: .qrCode)
-        _ = try await client.pair(
-            host: "127.0.0.1",
-            port: port,
-            hostPublicKey: hostKey.publicKey,
-            preSharedKey: ticket.preSharedKey,
-            clientName: "Guest Phone"
-        )
-        #expect(await server.activeSessionID != nil)
-
-        await server.setTailscalePeerPolicy(.allowedLogins(["owner@example.com"]))
-        #expect(await server.activeSessionID == nil)
-        await client.close()
+                await server.setTailscalePeerPolicy(.allowedLogins(["owner@example.com"]))
+                #expect(await server.activeSessionID == nil)
+            }
+        }
     }
 
     @Test("HostQuicServer fails closed when Tailscale LocalAPI is unconfigured or stopped mid-whois")
     func hostQuicServerFailsClosedWithoutLocalAPIOrMidWhoisStop() async throws {
         let hostKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
-        let unconfiguredServer = HostQuicServer(
-            hostStaticKey: hostKey,
+        let unconfigured = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailnetPeerVerifier: nil,
-            remoteAddressExtractor: { _ in "100.80.12.50" }
+            verifier: nil,
+            peerAddress: "100.80.12.50"
         )
-        let unconfiguredPort = try await unconfiguredServer.listen()
-        defer { Task { await unconfiguredServer.stop() } }
-        let ticket = await unconfiguredServer.beginPairing(mode: .qrCode)
-        try await expectTailscaleLocalAPIUnavailablePairing(
-            port: unconfiguredPort,
-            hostKey: hostKey.publicKey,
-            psk: ticket.preSharedKey
-        )
-        #expect(try await peerStore.loadPeers().isEmpty)
+        try await unconfigured.withStartedPort { unconfiguredPort in
+            let ticket = await unconfigured.server.beginPairing(mode: .qrCode)
+            let unavailable = NetworkAdapterError.tailscaleLocalAPIUnavailable(
+                "Host Tailscale LocalAPI is unavailable"
+            )
+            try await expectRejectedTailscalePairing(
+                unconfiguredPort,
+                hostKey.publicKey,
+                ticket.preSharedKey,
+                unavailable
+            )
+            #expect(try await peerStore.loadPeers().isEmpty)
+        }
 
         let gatedVerifier = GatedWhoisPeerVerifier()
-        let gatedServer = HostQuicServer(
-            hostStaticKey: hostKey,
+        let gated = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailnetPeerVerifier: gatedVerifier,
-            remoteAddressExtractor: { _ in "100.80.12.51" }
+            verifier: gatedVerifier,
+            peerAddress: "100.80.12.51"
         )
-        let gatedPort = try await gatedServer.listen()
-        let gatedTicket = await gatedServer.beginPairing(mode: .qrCode)
-        let client = ClientQuicTransport()
-        let pairTask = Task {
-            try await client.pair(
-                host: "127.0.0.1",
-                port: gatedPort,
-                hostPublicKey: hostKey.publicKey,
-                preSharedKey: gatedTicket.preSharedKey,
-                clientName: "Stop Race Phone"
-            )
+        try await gated.withStartedPort { gatedPort in
+            try await ClientQuicTransport().withCleanup { client in
+                defer { gatedVerifier.releaseWhois() }
+                let gatedTicket = await gated.server.beginPairing(mode: .qrCode)
+                let pairTask = Task {
+                    defer { gatedVerifier.abortWait() }
+                    return try await client.pair(
+                        host: "127.0.0.1",
+                        port: gatedPort,
+                        hostPublicKey: hostKey.publicKey,
+                        preSharedKey: gatedTicket.preSharedKey,
+                        clientName: "Stop Race Phone"
+                    )
+                }
+                #expect(await gatedVerifier.waitUntilWhoisEntered() == .entered)
+                await gated.stop()
+                gatedVerifier.releaseWhois()
+                await #expect(throws: NetworkAdapterError.self) {
+                    _ = try await pairTask.value
+                }
+                let peers = try await peerStore.loadPeers()
+                #expect(peers.isEmpty)
+            }
         }
-        await gatedVerifier.waitUntilWhoisEntered()
-        await gatedServer.stop()
-        await gatedVerifier.releaseWhois()
-        await #expect(throws: NetworkAdapterError.self) {
-            _ = try await pairTask.value
-        }
-        #expect(try await peerStore.loadPeers().isEmpty)
-        await client.close()
     }
 
     @Test("ConnectionCheckEngine maps stalled probes to bounded timeout unreachable status")
@@ -251,29 +240,27 @@ struct TransportIntegrationTests {
                 pairedAtUnixSeconds: 100
             )
         )
-        let server = HostQuicServer(
-            hostStaticKey: hostKey,
+        let relay = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailnetPeerVerifier: nil,
-            remoteAddressExtractor: { _ in "100.80.12.77" }
+            verifier: nil,
+            peerAddress: "100.80.12.77"
         )
-        let port = try await server.listen()
-        defer { Task { await server.stop() } }
-
-        let engine = ConnectionCheckEngine(
-            clientStaticKey: clientKey,
-            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: port) }
-        )
-        let result = try await engine.diagnoseRoute(
-            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
-            hostPublicKey: hostKey.publicKey,
-            hostAllowance: .personal,
-            timeoutSeconds: 2.0
-        )
-        if case .unreachable = result.status {
-        } else {
-            Issue.record("Expected unreachable for LocalAPI unavailability, got \(result.status)")
+        try await relay.withStartedPort { port in
+            let engine = ConnectionCheckEngine(
+                clientStaticKey: clientKey,
+                tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: port) }
+            )
+            let result = try await engine.diagnoseRoute(
+                .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
+                hostPublicKey: hostKey.publicKey,
+                hostAllowance: .personal,
+                timeoutSeconds: 2.0
+            )
+            if case .unreachable = result.status {
+            } else {
+                Issue.record("Expected unreachable for LocalAPI unavailability, got \(result.status)")
+            }
         }
     }
 
@@ -289,201 +276,126 @@ struct TransportIntegrationTests {
             ]
         )
         let approvalGate = ManualApprovalGate()
-        let server = HostQuicServer(
-            hostStaticKey: hostKey,
+        let relay = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            manualSASVerifier: { _ in await approvalGate.waitForDecision() },
-            tailnetPeerVerifier: fakeVerifier,
-            tailscalePeerPolicy: .anyOnlineTailnetPeer,
-            remoteAddressExtractor: { _ in "100.80.12.10" }
+            verifier: fakeVerifier,
+            policy: .anyOnlineTailnetPeer,
+            peerAddress: "100.80.12.10"
         )
-        let port = try await server.listen()
-        defer { Task { await server.stop() } }
-
-        let ticket = await server.beginPairing(mode: .manualDetails)
-        let client = ClientQuicTransport()
-        defer { Task { await client.close() } }
-        let pairTask = Task {
-            try await client.pair(
-                host: "127.0.0.1",
-                port: port,
-                hostPublicKey: hostKey.publicKey,
-                preSharedKey: ticket.preSharedKey,
-                clientName: "Guest Phone"
-            )
-        }
-        await approvalGate.waitUntilEntered()
-        await server.setTailscalePeerPolicy(.allowedLogins(["owner@example.com"]))
-        await approvalGate.resolve(approved: true)
-
-        await #expect(throws: NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")) {
-            _ = try await pairTask.value
-        }
-        #expect(await server.activeSessionID == nil)
-        #expect(try await peerStore.loadPeers().isEmpty)
-    }
-}
-
-private func expectTailscaleDeniedPairing(
-    port: UInt16,
-    hostKey: NoisePublicKey,
-    psk: NoisePreSharedKey
-) async throws {
-    let deniedClient = ClientQuicTransport()
-    defer { Task { await deniedClient.close() } }
-    do {
-        _ = try await deniedClient.pair(
-            host: "127.0.0.1",
-            port: port,
-            hostPublicKey: hostKey,
-            preSharedKey: psk,
-            clientName: "Denied Phone"
-        )
-        Issue.record("Expected unauthorized Tailscale peer to be rejected")
-    } catch {
-        #expect(error == .tailscalePeerDenied("remote Tailscale peer denied by host policy"))
-    }
-}
-
-private func expectTailscaleLocalAPIUnavailablePairing(
-    port: UInt16,
-    hostKey: NoisePublicKey,
-    psk: NoisePreSharedKey
-) async throws {
-    let client = ClientQuicTransport()
-    defer { Task { await client.close() } }
-    do {
-        _ = try await client.pair(
-            host: "127.0.0.1",
-            port: port,
-            hostPublicKey: hostKey,
-            preSharedKey: psk,
-            clientName: "Unconfigured Phone"
-        )
-        Issue.record("Expected LocalAPI unavailability rejection")
-    } catch {
-        #expect(error == .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI is unavailable"))
-    }
-}
-
-private func installPingEchoHandler(
-    on server: HostQuicServer,
-    onPing: @escaping @Sendable (UInt64) -> Void
-) async {
-    await server.setFrameHandler { sessionID, action, host in
-        if case let .acceptControl(.ping(ts)) = action {
-            onPing(ts)
-            if let payload = try? ControlMessage.pong(timestampMs: ts).encode(),
-               let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame, forSession: sessionID)
-            }
-        }
-    }
-}
-
-private func assertFreeExtraHostConnectionCheck(_ results: [RouteDiagnosticResult]) {
-    #expect(results.count == 3)
-    #expect(results.first?.status.isReachable == true)
-    #expect(results.dropFirst().map(\.status) == [
-        ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost),
-        ConnectionCheckEngine.tierRestrictedStatus(for: .cloudflareTunnel)
-    ])
-}
-
-private func assertFreeIncludedHostConnectionCheck(_ results: [RouteDiagnosticResult]) {
-    #expect(results.count == 3)
-    #expect(results.prefix(2).map(\.status.isReachable) == [true, true])
-    #expect(results.last?.status == ConnectionCheckEngine.tierRestrictedStatus(for: .cloudflareTunnel))
-}
-
-private func assertPersonalConnectionCheck(_ results: [RouteDiagnosticResult]) {
-    guard case .reachable = results[1].status else {
-        Issue.record("Expected Tailscale route reachable for Personal tier, got \(results[1].status)")
-        return
-    }
-    guard case .reachable = results[2].status else {
-        Issue.record("Expected Cloudflare Dual-WSS route reachable for Personal tier, got \(results[2].status)")
-        return
-    }
-}
-
-private actor StubTailnetPeerVerifier: TailnetPeerVerifier {
-    private let whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]
-    private(set) var whoisCallCount = 0
-
-    init(whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]) {
-        self.whoisByAddress = whoisByAddress
-    }
-
-    func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
-        whoisCallCount += 1
-        let normalized = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
-        if let result = whoisByAddress[normalized] {
-            return try result.get()
-        }
-        throw .tailscalePeerDenied("unknown peer \(normalized)")
-    }
-}
-
-private actor GatedWhoisPeerVerifier: TailnetPeerVerifier {
-    private var entered = false
-    private var enteredWaiter: CheckedContinuation<Void, Never>?
-    private var releaseWaiter: CheckedContinuation<Void, Never>?
-    private var released = false
-
-    func waitUntilWhoisEntered() async {
-        if entered {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            enteredWaiter = continuation
-        }
-    }
-
-    func releaseWhois() {
-        released = true
-        releaseWaiter?.resume()
-        releaseWaiter = nil
-    }
-
-    func whois(remoteAddress _: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
-        entered = true
-        enteredWaiter?.resume()
-        enteredWaiter = nil
-        if !released {
-            await withTaskCancellationHandler {
-                await withCheckedContinuation { continuation in
-                    releaseWaiter = continuation
+        let server = relay.server
+        await server.setManualSASVerifier { _ in await approvalGate.waitForDecision() }
+        try await relay.withStartedPort { port in
+            try await ClientQuicTransport().withCleanup { client in
+                defer { approvalGate.abortWait() }
+                let ticket = await server.beginPairing(mode: .manualDetails)
+                let pairTask = Task {
+                    defer { approvalGate.abortWait() }
+                    return try await client.pair(
+                        host: "127.0.0.1",
+                        port: port,
+                        hostPublicKey: hostKey.publicKey,
+                        preSharedKey: ticket.preSharedKey,
+                        clientName: "Guest Phone"
+                    )
                 }
-            } onCancel: {
-                Task { await self.releaseWhois() }
+                #expect(await approvalGate.waitUntilEntered() == .entered)
+                await server.setTailscalePeerPolicy(.allowedLogins(["owner@example.com"]))
+                approvalGate.resolve(approved: true)
+
+                await #expect(
+                    throws: NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")
+                ) {
+                    _ = try await pairTask.value
+                }
+                #expect(await server.activeSessionID == nil)
+                let peers = try await peerStore.loadPeers()
+                #expect(peers.isEmpty)
             }
         }
-        return TailscalePeerIdentity(nodeID: "n-gated", loginName: "alex@example.com", isOnline: true)
     }
 }
 
-private actor ManualApprovalGate {
-    private var entered = false
-    private var enteredWaiter: CheckedContinuation<Void, Never>?
-    private var decisionWaiter: CheckedContinuation<Bool, Never>?
+@Suite("TransportIntegration Test Gate Bounds", .timeLimit(.minutes(1)))
+struct TransportIntegrationTestGateBoundsTests {
+    @Test("GatedWhoisPeerVerifier reports exact abort, cancellation, and controlled-clock timeout")
+    func gatedWhoisReturnsExactOutcomeOnAbortCancellationAndTimeout() async throws {
+        let clock = ManualTestClock()
+        let preAborted = GatedWhoisPeerVerifier()
+        preAborted.abortWait()
+        #expect(await preAborted.waitUntilWhoisEntered(timeout: .seconds(5), clock: clock) == .aborted)
 
-    func waitForDecision() async -> Bool {
-        entered = true
-        enteredWaiter?.resume()
-        enteredWaiter = nil
-        return await withCheckedContinuation { decisionWaiter = $0 }
+        let aborted = GatedWhoisPeerVerifier()
+        let abortedTask = Task { await aborted.waitUntilWhoisEntered(timeout: .seconds(5), clock: clock) }
+        try await waitForNetworkTestCondition(label: "whois-abort-waiter") { aborted.enteredWaiterCount == 1 }
+        aborted.abortWait()
+        #expect(await abortedTask.value == .aborted)
+
+        let cancelled = GatedWhoisPeerVerifier()
+        let cancelledTask = Task { await cancelled.waitUntilWhoisEntered(timeout: .seconds(5), clock: clock) }
+        try await waitForNetworkTestCondition(label: "whois-cancel-waiter") { cancelled.enteredWaiterCount == 1 }
+        cancelledTask.cancel()
+        #expect(await cancelledTask.value == .cancelled)
+
+        let timeoutClock = ManualTestClock()
+        let timedOut = GatedWhoisPeerVerifier()
+        let timeoutTask = Task { await timedOut.waitUntilWhoisEntered(timeout: .seconds(5), clock: timeoutClock) }
+        try await timeoutClock.waitUntilPendingSleepCount(atLeast: 1)
+        timeoutClock.advance(by: .seconds(4))
+        #expect(timeoutClock.pendingSleepCount == 1)
+        #expect(timedOut.enteredWaiterCount == 1)
+        timeoutClock.advance(by: .seconds(1))
+        #expect(timeoutClock.pendingSleepCount == 0)
+        #expect(await timeoutTask.value == .timedOut)
     }
 
-    func waitUntilEntered() async {
-        if !entered {
-            await withCheckedContinuation { enteredWaiter = $0 }
+    @Test("ManualApprovalGate reports exact abort, cancellation, and controlled-clock timeout")
+    func manualApprovalGateReturnsExactOutcomeOnAbortCancellationAndTimeout() async throws {
+        let clock = ManualTestClock()
+        let preAborted = ManualApprovalGate()
+        preAborted.abortWait()
+        #expect(await preAborted.waitUntilEntered(timeout: .seconds(5), clock: clock) == .aborted)
+
+        let aborted = ManualApprovalGate()
+        let abortedTask = Task { await aborted.waitUntilEntered(timeout: .seconds(5), clock: clock) }
+        try await waitForNetworkTestCondition(label: "approval-abort-waiter") { aborted.enteredWaiterCount == 1 }
+        aborted.abortWait()
+        #expect(await abortedTask.value == .aborted)
+
+        let cancelled = ManualApprovalGate()
+        let cancelledTask = Task { await cancelled.waitUntilEntered(timeout: .seconds(5), clock: clock) }
+        try await waitForNetworkTestCondition(label: "approval-cancel-waiter") { cancelled.enteredWaiterCount == 1 }
+        cancelledTask.cancel()
+        #expect(await cancelledTask.value == .cancelled)
+
+        let cancelledDecision = ManualApprovalGate()
+        let decisionTask = Task { await cancelledDecision.waitForDecision() }
+        try await waitForNetworkTestCondition(label: "approval-decision-waiter") {
+            cancelledDecision.decisionWaiterCount == 1
         }
+        decisionTask.cancel()
+        #expect(await decisionTask.value == false)
+
+        let timeoutClock = ManualTestClock()
+        let timedOut = ManualApprovalGate()
+        let timeoutTask = Task { await timedOut.waitUntilEntered(timeout: .seconds(5), clock: timeoutClock) }
+        try await timeoutClock.waitUntilPendingSleepCount(atLeast: 1)
+        timeoutClock.advance(by: .seconds(4))
+        #expect(timeoutClock.pendingSleepCount == 1)
+        #expect(timedOut.enteredWaiterCount == 1)
+        timeoutClock.advance(by: .seconds(1))
+        #expect(timeoutClock.pendingSleepCount == 0)
+        #expect(await timeoutTask.value == .timedOut)
     }
 
-    func resolve(approved: Bool) {
-        decisionWaiter?.resume(returning: approved)
-        decisionWaiter = nil
+    @Test("Zero-duration timer never misses a registered gate waiter")
+    func zeroDurationTimerNeverMissesRegisteredWaiter() async {
+        let clock = ManualTestClock()
+        for _ in 0 ..< 50 {
+            let whoisGate = GatedWhoisPeerVerifier()
+            #expect(await whoisGate.waitUntilWhoisEntered(timeout: .zero, clock: clock) == .timedOut)
+            let approvalGate = ManualApprovalGate()
+            #expect(await approvalGate.waitUntilEntered(timeout: .zero, clock: clock) == .timedOut)
+        }
     }
 }
