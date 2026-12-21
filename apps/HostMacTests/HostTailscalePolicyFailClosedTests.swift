@@ -82,90 +82,6 @@ struct HostTailscalePolicyFailClosedTests {
         }
     }
 
-    @Test("reduceTailscalePolicyEditor enforces fail-closed invariants [control:aud11-policy-editor-laws]")
-    func reduceTailscalePolicyEditorEnforcesFailClosedInvariants() {
-        let initial = TailscalePolicyEditorState(
-            allowsOtherPeers: false,
-            mode: .allowedLogins,
-            filterText: "",
-            activePolicy: nil
-        )
-        let actions: [TailscalePolicyEditorAction] = [
-            .setAllowsOtherPeers(true),
-            .selectMode(.anyPeer),
-            .selectMode(.allowedLogins),
-            .applyDraft(mode: .allowedLogins, filterText: " , "),
-            .applyDraft(mode: .allowedLogins, filterText: "alex@example.com, sam@example.com"),
-            .selectMode(.allowedLogins),
-            .selectMode(.allowedTags),
-            .applyDraft(mode: .allowedTags, filterText: "tag:personal"),
-            .selectMode(.anyPeer),
-            .selectMode(.allowedTags),
-            .setAllowsOtherPeers(false),
-            .syncFromPolicy(.allowedLogins(["owner@example.com"])),
-            .syncFromPolicy(nil)
-        ]
-
-        var state = initial
-        for action in actions {
-            let transition = TailscalePolicyTransition(state: state, action: action)
-            let next = reduceTailscalePolicyEditor(transition)
-            #expect(next == reduceTailscalePolicyEditor(transition))
-            assertTailscalePolicyEditorInvariants(next)
-            state = next
-        }
-
-        let anyPeer = reduceTailscalePolicyEditor(
-            TailscalePolicyTransition(state: initial, action: .selectMode(.anyPeer))
-        )
-        #expect(anyPeer.activePolicy == .anyOnlineTailnetPeer)
-        let switchedToLogins = reduceTailscalePolicyEditor(
-            TailscalePolicyTransition(state: anyPeer, action: .selectMode(.allowedLogins))
-        )
-        #expect(switchedToLogins.allowsOtherPeers == true)
-        #expect(switchedToLogins.mode == .allowedLogins)
-        #expect(switchedToLogins.activePolicy == nil)
-        #expect(tailscalePolicyStatusSummary(switchedToLogins).contains("Active: Your account only."))
-
-        let applied = reduceTailscalePolicyEditor(
-            TailscalePolicyTransition(
-                state: switchedToLogins,
-                action: .applyDraft(mode: .allowedLogins, filterText: "alex@example.com")
-            )
-        )
-        #expect(tailscalePolicyStatusSummary(applied) == "Active: Allowed logins (alex@example.com).")
-        var editedDraft = applied
-        editedDraft.filterText = "alex@example.com, sam@example.com"
-        #expect(
-            tailscalePolicyStatusSummary(editedDraft)
-                == "Active: Allowed logins (alex@example.com). Click Apply to save changes."
-        )
-    }
-
-    @Test("tailscalePolicyStatusSummary shows confirmed policy while sync is pending")
-    func statusSummaryShowsConfirmedPolicyWhileSyncPending() {
-        let pendingFromAnyPeer = TailscalePolicyEditorState(
-            allowsOtherPeers: true,
-            mode: .allowedLogins,
-            filterText: "",
-            activePolicy: .anyOnlineTailnetPeer
-        )
-        #expect(
-            tailscalePolicyStatusSummary(pendingFromAnyPeer, isSyncPending: true)
-                == "Active: Any online device on your tailnet. Updating policy..."
-        )
-        let pendingFromNil = TailscalePolicyEditorState(
-            allowsOtherPeers: true,
-            mode: .anyPeer,
-            filterText: "",
-            activePolicy: nil
-        )
-        #expect(
-            tailscalePolicyStatusSummary(pendingFromNil, isSyncPending: true)
-                == "Active: Your account only. Updating policy..."
-        )
-    }
-
     @Test("Revoking Any Tailnet Peer evicts guest immediately while earlier whois verification is held open")
     func revokingAnyPeerDoesNotBlockOnEarlierSlowWhoisVerification() async throws {
         let hostKey = NoisePrivateKey()
@@ -287,6 +203,141 @@ struct HostTailscalePolicyFailClosedTests {
             await controller.stopHosting()
             throw error
         }
+    }
+
+    @Test("Turning off other peers keeps pending status visible in RemoteAccessPane until install finishes")
+    func disablingOtherPeersKeepsPendingStatusVisibleUntilInstallCompletes() async throws {
+        let hostKey = NoisePrivateKey()
+        let guestKey = NoisePrivateKey()
+        let (controller, _) = try makeFailClosedPolicyController(hostKey: hostKey, guestKey: guestKey)
+        let installGate = HostBoundedPauseGate()
+        try await controller.startHosting(port: 0)
+        let guestClient = ClientQuicTransport(clientStaticKey: guestKey)
+        var disableTask: Task<Void, Never>?
+        do {
+            try await installGate.releasingOnExit {
+                _ = try await connectGuestUnderAnyPeer(
+                    controller: controller,
+                    guestClient: guestClient,
+                    hostPublicKey: hostKey.publicKey
+                )
+                controller.tailscalePolicyInstallTask = Task {
+                    await installGate.pauseOnce()
+                    return nil
+                }
+                disableTask = Task { @MainActor in
+                    await controller.setAllowsOtherTailnetPeers(false)
+                }
+                try await waitUntilMain { controller.allowsOtherTailnetPeers == false }
+                #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+                #expect(controller.isTailscalePolicySyncPending)
+                let pendingPaneText = try renderRemoteAccessText(on: controller)
+                #expect(pendingPaneText.contains("Active: Any online device on your tailnet. Updating policy..."))
+                #expect(pendingPaneText.contains("Active: Your account only.") == false)
+            }
+            await disableTask?.value
+            #expect(controller.allowsOtherTailnetPeers == false)
+            #expect(controller.tailscalePeerPolicy == nil)
+            #expect(controller.isTailscalePolicySyncPending == false)
+            #expect(await controller.tailnetRelayServer?.activeSessionID == nil)
+            try await waitUntilMain { controller.isSharingBadgeVisible == false }
+            let settledPaneText = try renderRemoteAccessText(on: controller)
+            #expect(settledPaneText.contains("Updating policy") == false)
+            await guestClient.close()
+            await controller.stopHosting()
+        } catch {
+            installGate.release()
+            await disableTask?.value
+            await guestClient.close()
+            await controller.stopHosting()
+            throw error
+        }
+    }
+}
+
+extension HostTailscalePolicyFailClosedTests {
+    @Test("reduceTailscalePolicyEditor enforces fail-closed invariants [control:aud11-policy-editor-laws]")
+    func reduceTailscalePolicyEditorEnforcesFailClosedInvariants() {
+        let initial = TailscalePolicyEditorState(
+            allowsOtherPeers: false,
+            mode: .allowedLogins,
+            filterText: "",
+            activePolicy: nil
+        )
+        let actions: [TailscalePolicyEditorAction] = [
+            .setAllowsOtherPeers(true),
+            .selectMode(.anyPeer),
+            .selectMode(.allowedLogins),
+            .applyDraft(mode: .allowedLogins, filterText: " , "),
+            .applyDraft(mode: .allowedLogins, filterText: "alex@example.com, sam@example.com"),
+            .selectMode(.allowedLogins),
+            .selectMode(.allowedTags),
+            .applyDraft(mode: .allowedTags, filterText: "tag:personal"),
+            .selectMode(.anyPeer),
+            .selectMode(.allowedTags),
+            .setAllowsOtherPeers(false),
+            .syncFromPolicy(.allowedLogins(["owner@example.com"])),
+            .syncFromPolicy(nil)
+        ]
+
+        var state = initial
+        for action in actions {
+            let transition = TailscalePolicyTransition(state: state, action: action)
+            let next = reduceTailscalePolicyEditor(transition)
+            #expect(next == reduceTailscalePolicyEditor(transition))
+            assertTailscalePolicyEditorInvariants(next)
+            state = next
+        }
+
+        let anyPeer = reduceTailscalePolicyEditor(
+            TailscalePolicyTransition(state: initial, action: .selectMode(.anyPeer))
+        )
+        #expect(anyPeer.activePolicy == .anyOnlineTailnetPeer)
+        let switchedToLogins = reduceTailscalePolicyEditor(
+            TailscalePolicyTransition(state: anyPeer, action: .selectMode(.allowedLogins))
+        )
+        #expect(switchedToLogins.allowsOtherPeers == true)
+        #expect(switchedToLogins.mode == .allowedLogins)
+        #expect(switchedToLogins.activePolicy == nil)
+        #expect(tailscalePolicyStatusSummary(switchedToLogins).contains("Active: Your account only."))
+
+        let applied = reduceTailscalePolicyEditor(
+            TailscalePolicyTransition(
+                state: switchedToLogins,
+                action: .applyDraft(mode: .allowedLogins, filterText: "alex@example.com")
+            )
+        )
+        #expect(tailscalePolicyStatusSummary(applied) == "Active: Allowed logins (alex@example.com).")
+        var editedDraft = applied
+        editedDraft.filterText = "alex@example.com, sam@example.com"
+        #expect(
+            tailscalePolicyStatusSummary(editedDraft)
+                == "Active: Allowed logins (alex@example.com). Click Apply to save changes."
+        )
+    }
+
+    @Test("tailscalePolicyStatusSummary shows confirmed policy while sync is pending")
+    func statusSummaryShowsConfirmedPolicyWhileSyncPending() {
+        let pendingFromAnyPeer = TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .allowedLogins,
+            filterText: "",
+            activePolicy: .anyOnlineTailnetPeer
+        )
+        #expect(
+            tailscalePolicyStatusSummary(pendingFromAnyPeer, isSyncPending: true)
+                == "Active: Any online device on your tailnet. Updating policy..."
+        )
+        let pendingFromNil = TailscalePolicyEditorState(
+            allowsOtherPeers: true,
+            mode: .anyPeer,
+            filterText: "",
+            activePolicy: nil
+        )
+        #expect(
+            tailscalePolicyStatusSummary(pendingFromNil, isSyncPending: true)
+                == "Active: Your account only. Updating policy..."
+        )
     }
 }
 

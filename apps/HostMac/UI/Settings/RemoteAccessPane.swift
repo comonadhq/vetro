@@ -150,6 +150,11 @@ private struct AccessGroup: View {
                 otherPeersPolicyEditor
                     .padding(.horizontal, KitMetrics.rowInset)
                     .padding(.vertical, 10)
+            } else if controller.isTailscalePolicySyncPending || controller.tailscalePeerPolicy != nil {
+                policyStatusLine
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, KitMetrics.rowInset)
+                    .padding(.vertical, 10)
             }
         }
     }
@@ -188,11 +193,15 @@ private struct AccessGroup: View {
                     .disabled(!controller.canApplyTailscalePeerPolicyDraft)
                 }
             }
-            Text(controller.tailscalePolicyStatusLine)
-                .font(.footnote)
-                .foregroundStyle(palette.textSecondary.color)
-                .fixedSize(horizontal: false, vertical: true)
+            policyStatusLine
         }
+    }
+
+    private var policyStatusLine: some View {
+        Text(controller.tailscalePolicyStatusLine)
+            .font(.footnote)
+            .foregroundStyle(palette.textSecondary.color)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
