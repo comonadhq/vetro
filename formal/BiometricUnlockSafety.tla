@@ -92,7 +92,7 @@ Init ==
     /\ ~(optedIn /\ pendingErase)
     /\ hasStoredPassword \in BOOLEAN
     /\ hasLegacyStoredPassword \in BOOLEAN
-    /\ (optedIn => hasStoredPassword)
+    /\ (optedIn => (hasStoredPassword \/ hasLegacyStoredPassword))
     /\ ((~optedIn /\ ~pendingErase) => (~hasStoredPassword /\ ~hasLegacyStoredPassword))
     /\ screenLocked \in BOOLEAN
     /\ onConsole \in BOOLEAN
