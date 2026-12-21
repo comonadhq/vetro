@@ -81,7 +81,8 @@ struct RemoteUnlockSection: View {
         KitFooter(
             text: "Optional and off by default. Your Mac login password stays only in this Mac's Keychain, "
                 + "never leaves this Mac, requires a fresh iPhone Face ID or Touch ID approval, "
-                + "and erases immediately if you turn this off or revoke any paired device."
+                + "and erases when you turn this off or revoke any paired device, "
+                + "retrying automatically if Keychain is unavailable."
         )
         .sheet(isPresented: $isShowingSetupSheet) {
             RemoteUnlockSetupSheet(controller: controller)
@@ -141,7 +142,8 @@ private struct RemoteUnlockSetupSheet: View {
             Text(
                 "Enter your macOS login password to store it in this Mac's local Keychain. "
                     + "Vetro never sends your password to your iPhone or iCloud. "
-                    + "Turning this off or revoking any paired device deletes the stored password immediately."
+                    + "Turning this off or revoking any paired device erases the stored password "
+                    + "and retries automatically if Keychain is unavailable."
             )
             .font(.subheadline)
             .foregroundStyle(palette.textSecondary.color)
