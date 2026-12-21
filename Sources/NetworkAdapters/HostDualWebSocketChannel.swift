@@ -12,7 +12,7 @@ final class DualWebSocketControlChannel: HostSessionWireChannel {
     }
 
     func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data {
-        try await stream.readBinaryMessage()
+        try await stream.readBinaryMessage(maxBytes: HandshakeConfirmation.maxConfirmationCiphertextBytes)
     }
 
     func sendEncryptedFrame(
