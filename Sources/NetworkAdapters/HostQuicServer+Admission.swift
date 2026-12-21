@@ -15,6 +15,10 @@ extension HostQuicServer {
         maxUnauthenticatedConnections = max(1, limit)
     }
 
+    func setExcessConnectionRejectedHookForTesting(_ hook: (@Sendable (NWConnection) -> Void)?) {
+        excessConnectionRejectedHook = hook
+    }
+
     func prepareIncomingChannel(
         _ connection: NWConnection,
         connectionID: UUID,

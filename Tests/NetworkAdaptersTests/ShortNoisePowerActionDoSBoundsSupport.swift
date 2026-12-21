@@ -348,23 +348,60 @@ enum ShortPowerDoSTestHelpers {
         }
     }
 
-    static func probeExcessQuicNotAdmitted(
-        port: UInt16,
-        clientKey: NoisePrivateKey,
-        hostPublicKey: NoisePublicKey
+    static func verifyRejectedConnectionWasCancelledUnstarted(
+        _ connection: NWConnection,
+        timeoutSeconds: TimeInterval = 1.0
     ) async -> Bool {
-        let client = ClientQuicTransport(clientStaticKey: clientKey)
-        do {
-            _ = try await client.sendPowerAction(
-                .lock,
-                host: "127.0.0.1",
-                port: port,
-                hostPublicKey: hostPublicKey,
-                timeoutSeconds: 0.35
-            )
+        guard case .setup = connection.state else {
             return false
+        }
+        let probeQueue = DispatchQueue(label: "uk.co.comonad.vetro.test.dos.cancelprobe")
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(abort: { connection.forceCancel() })
+        do {
+            return try await withSocketDeadline(
+                deadlineFromNow(seconds: timeoutSeconds),
+                lifetime: lifetime
+            ) {
+                await awaitDirectCancelledTransition(on: connection, queue: probeQueue)
+            }
         } catch {
-            return true
+            return false
+        }
+    }
+
+    private static func awaitDirectCancelledTransition(
+        on connection: NWConnection,
+        queue: DispatchQueue
+    ) async -> Bool {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            let resumed = Mutex(false)
+            let finish: @Sendable (Bool) -> Void = { value in
+                let shouldResume = resumed.withLock { already in
+                    guard !already else { return false }
+                    already = true
+                    return true
+                }
+                guard shouldResume else { return }
+                connection.stateUpdateHandler = nil
+                continuation.resume(returning: value)
+            }
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .cancelled:
+                    finish(true)
+                case .preparing, .ready:
+                    connection.forceCancel()
+                    finish(false)
+                case .failed:
+                    finish(false)
+                case .setup, .waiting:
+                    break
+                @unknown default:
+                    break
+                }
+            }
+            connection.start(queue: queue)
         }
     }
 }

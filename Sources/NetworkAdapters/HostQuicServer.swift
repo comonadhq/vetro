@@ -57,6 +57,7 @@ public actor HostQuicServer {
     var unauthenticatedConnectionIDs: Set<UUID> = []
     var rejectedUnauthenticatedConnectionCount = 0
     var startedIncomingConnectionCount = 0
+    var excessConnectionRejectedHook: (@Sendable (NWConnection) -> Void)?
     var startingListeners: [UInt64: NWListener] = [:]
     var pendingStartConnections: [UInt64: [PendingStartConnection]] = [:]
     var connectingConnections: [UUID: NWConnection] = [:]
@@ -470,6 +471,7 @@ extension HostQuicServer {
         guard unauthenticatedConnectionIDs.count < maxUnauthenticatedConnections else {
             rejectedUnauthenticatedConnectionCount += 1
             connection.forceCancel()
+            excessConnectionRejectedHook?(connection)
             return
         }
         let connectionID = UUID()

@@ -254,18 +254,13 @@ extension ShortNoisePowerActionDoSBoundsTests {
             await quicServer.activeUnauthenticatedConnectionCount == cap
         }
         #expect(reachedQuicCap)
-        let startedBeforeExcess = await quicServer.startedIncomingConnectionCount
-        let noiseBeforeExcess = await arbiter.noiseHandshakeAttemptCount
-        let excessQuicRejected = await ShortPowerDoSTestHelpers.probeExcessQuicNotAdmitted(
-            port: quicPort,
-            clientKey: powerKey,
-            hostPublicKey: hostKey.publicKey
+        try await assertExcessQuicCancelledBeforeAdmissionReturns(
+            quicServer: quicServer,
+            quicPort: quicPort,
+            powerKey: powerKey,
+            hostPublicKey: hostKey.publicKey,
+            cap: cap
         )
-        #expect(excessQuicRejected)
-        #expect(await quicServer.activeUnauthenticatedConnectionCount == cap)
-        #expect(await quicServer.rejectedUnauthenticatedConnectionCount >= 1)
-        #expect(await quicServer.startedIncomingConnectionCount == startedBeforeExcess)
-        #expect(await arbiter.noiseHandshakeAttemptCount == noiseBeforeExcess)
         #expect(await arbiter.activeSessionID == sessionID)
         let ping = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 91).encode())
         try await sessionClient.sendFrame(ping)
@@ -282,6 +277,55 @@ extension ShortNoisePowerActionDoSBoundsTests {
             port: quicPort,
             hostPublicKey: hostKey.publicKey
         )
+    }
+
+    private func assertExcessQuicCancelledBeforeAdmissionReturns(
+        quicServer: HostQuicServer,
+        quicPort: UInt16,
+        powerKey: NoisePrivateKey,
+        hostPublicKey: NoisePublicKey,
+        cap: Int
+    ) async throws {
+        let arbiter = await quicServer.arbiter
+        let startedBeforeExcess = await quicServer.startedIncomingConnectionCount
+        let noiseBeforeExcess = await arbiter.noiseHandshakeAttemptCount
+        let rejectedConnection = Mutex<NWConnection?>(nil)
+        let excessRejectedLatch = EntryCounterLatch()
+        defer { excessRejectedLatch.release() }
+        await quicServer.setExcessConnectionRejectedHookForTesting { connection in
+            rejectedConnection.withLock { existing in
+                if existing == nil {
+                    existing = connection
+                }
+            }
+            excessRejectedLatch.recordEntryOnly()
+        }
+        let excessStart = ContinuousClock.now
+        let excessClientTask = Task {
+            let client = ClientQuicTransport(clientStaticKey: powerKey)
+            return try await client.sendPowerAction(
+                .lock,
+                host: "127.0.0.1",
+                port: quicPort,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: 5.0
+            )
+        }
+        defer { excessClientTask.cancel() }
+        await excessRejectedLatch.waitForEntries(1)
+        #expect(ContinuousClock.now - excessStart < .seconds(1.5))
+        let cancelledConnection = try #require(rejectedConnection.withLock { $0 })
+        let cancelledBeforeReturn = await ShortPowerDoSTestHelpers.verifyRejectedConnectionWasCancelledUnstarted(
+            cancelledConnection
+        )
+        #expect(cancelledBeforeReturn)
+        await quicServer.setExcessConnectionRejectedHookForTesting(nil)
+        excessClientTask.cancel()
+        _ = await excessClientTask.result
+        #expect(await quicServer.activeUnauthenticatedConnectionCount == cap)
+        #expect(await quicServer.rejectedUnauthenticatedConnectionCount >= 1)
+        #expect(await quicServer.startedIncomingConnectionCount == startedBeforeExcess)
+        #expect(await arbiter.noiseHandshakeAttemptCount == noiseBeforeExcess)
     }
 
     private func openStalledQuicChannels(
