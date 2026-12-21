@@ -144,41 +144,33 @@ actor StubTailnetPeerVerifier: TailnetPeerVerifier {
     }
 }
 
-final class GatedWhoisPeerVerifier: TailnetPeerVerifier, Sendable {
-    private struct EnteredWaiter {
+final class GateEntryLatch: Sendable {
+    private struct Waiter {
         let id: UUID
         let continuation: CheckedContinuation<Bool, Never>
-    }
-
-    private struct ReleaseWaiter {
-        let id: UUID
-        let continuation: CheckedContinuation<Void, Never>
     }
 
     private struct State {
         var entered = false
         var aborted = false
-        var released = false
-        var enteredWaiters: [EnteredWaiter] = []
-        var releaseWaiters: [ReleaseWaiter] = []
+        var waiters: [Waiter] = []
+        var timers: [UUID: Task<Void, Never>] = [:]
     }
 
     private let state = Mutex(State())
 
-    var enteredWaiterCount: Int {
-        state.withLock { $0.enteredWaiters.count }
+    var waiterCount: Int {
+        state.withLock { $0.waiters.count }
     }
 
-    func waitUntilWhoisEntered(timeout: Duration = .seconds(5)) async -> Bool {
+    func wait<C: Clock>(
+        timeout: Duration = .seconds(5),
+        clock: C = ContinuousClock()
+    ) async -> Bool where C.Duration == Duration {
         guard !Task.isCancelled else {
             return false
         }
         let waiterID = UUID()
-        let timer = Task { [weak self] in
-            try? await Task.sleep(for: timeout)
-            self?.finishEnteredWaiter(id: waiterID, result: false)
-        }
-        defer { timer.cancel() }
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 let immediate: Bool? = state.withLock { state in
@@ -188,28 +180,103 @@ final class GatedWhoisPeerVerifier: TailnetPeerVerifier, Sendable {
                     if state.aborted || Task.isCancelled {
                         return false
                     }
-                    state.enteredWaiters.append(EnteredWaiter(id: waiterID, continuation: continuation))
+                    state.waiters.append(Waiter(id: waiterID, continuation: continuation))
                     return nil
                 }
                 if let immediate {
                     continuation.resume(returning: immediate)
+                    return
+                }
+                let timer = Task { [weak self] in
+                    do {
+                        try await clock.sleep(for: timeout)
+                    } catch {
+                        return
+                    }
+                    self?.finishWaiter(id: waiterID, result: false)
+                }
+                let stillWaiting = state.withLock { state -> Bool in
+                    guard state.waiters.contains(where: { $0.id == waiterID }) else {
+                        return false
+                    }
+                    state.timers[waiterID] = timer
+                    return true
+                }
+                if !stillWaiting {
+                    timer.cancel()
                 }
             }
         } onCancel: {
-            self.finishEnteredWaiter(id: waiterID, result: false)
+            self.finishWaiter(id: waiterID, result: false)
         }
     }
 
+    func signalEntered() {
+        let (waiters, timers) = state.withLock { state -> ([Waiter], [Task<Void, Never>]) in
+            state.entered = true
+            let pending = state.waiters
+            let activeTimers = Array(state.timers.values)
+            state.waiters.removeAll()
+            state.timers.removeAll()
+            return (pending, activeTimers)
+        }
+        timers.forEach { $0.cancel() }
+        waiters.forEach { $0.continuation.resume(returning: true) }
+    }
+
     func abortWait() {
-        let waiters = state.withLock { state -> [EnteredWaiter] in
+        let (waiters, timers) = state.withLock { state -> ([Waiter], [Task<Void, Never>]) in
             state.aborted = true
-            let pending = state.enteredWaiters
-            state.enteredWaiters.removeAll()
-            return pending
+            let pending = state.waiters
+            let activeTimers = Array(state.timers.values)
+            state.waiters.removeAll()
+            state.timers.removeAll()
+            return (pending, activeTimers)
         }
-        for waiter in waiters {
-            waiter.continuation.resume(returning: false)
+        timers.forEach { $0.cancel() }
+        waiters.forEach { $0.continuation.resume(returning: false) }
+    }
+
+    private func finishWaiter(id: UUID, result: Bool) {
+        let (waiter, timer) = state.withLock { state -> (Waiter?, Task<Void, Never>?) in
+            let timer = state.timers.removeValue(forKey: id)
+            guard let index = state.waiters.firstIndex(where: { $0.id == id }) else {
+                return (nil, timer)
+            }
+            return (state.waiters.remove(at: index), timer)
         }
+        timer?.cancel()
+        waiter?.continuation.resume(returning: result)
+    }
+}
+
+final class GatedWhoisPeerVerifier: TailnetPeerVerifier, Sendable {
+    private struct ReleaseWaiter {
+        let id: UUID
+        let continuation: CheckedContinuation<Void, Never>
+    }
+
+    private struct State {
+        var released = false
+        var releaseWaiters: [ReleaseWaiter] = []
+    }
+
+    private let entryLatch = GateEntryLatch()
+    private let state = Mutex(State())
+
+    var enteredWaiterCount: Int {
+        entryLatch.waiterCount
+    }
+
+    func waitUntilWhoisEntered<C: Clock>(
+        timeout: Duration = .seconds(5),
+        clock: C = ContinuousClock()
+    ) async -> Bool where C.Duration == Duration {
+        await entryLatch.wait(timeout: timeout, clock: clock)
+    }
+
+    func abortWait() {
+        entryLatch.abortWait()
     }
 
     func releaseWhois() {
@@ -225,15 +292,7 @@ final class GatedWhoisPeerVerifier: TailnetPeerVerifier, Sendable {
     }
 
     func whois(remoteAddress _: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
-        let enteredWaiters = state.withLock { state -> [EnteredWaiter] in
-            state.entered = true
-            let pending = state.enteredWaiters
-            state.enteredWaiters.removeAll()
-            return pending
-        }
-        for waiter in enteredWaiters {
-            waiter.continuation.resume(returning: true)
-        }
+        entryLatch.signalEntered()
         let releaseID = UUID()
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -257,16 +316,6 @@ final class GatedWhoisPeerVerifier: TailnetPeerVerifier, Sendable {
         return TailscalePeerIdentity(nodeID: "n-gated", loginName: "alex@example.com", isOnline: true)
     }
 
-    private func finishEnteredWaiter(id: UUID, result: Bool) {
-        let waiter = state.withLock { state -> EnteredWaiter? in
-            guard let index = state.enteredWaiters.firstIndex(where: { $0.id == id }) else {
-                return nil
-            }
-            return state.enteredWaiters.remove(at: index)
-        }
-        waiter?.continuation.resume(returning: result)
-    }
-
     private func finishReleaseWaiter(id: UUID) {
         let waiter = state.withLock { state -> ReleaseWaiter? in
             guard let index = state.releaseWaiters.firstIndex(where: { $0.id == id }) else {
@@ -285,17 +334,16 @@ final class ManualApprovalGate: Sendable {
     }
 
     private struct State {
-        var entered = false
         var aborted = false
         var decision: Bool?
-        var enteredWaiters: [BoolWaiter] = []
         var decisionWaiters: [BoolWaiter] = []
     }
 
+    private let entryLatch = GateEntryLatch()
     private let state = Mutex(State())
 
     var enteredWaiterCount: Int {
-        state.withLock { $0.enteredWaiters.count }
+        entryLatch.waiterCount
     }
 
     var decisionWaiterCount: Int {
@@ -303,15 +351,7 @@ final class ManualApprovalGate: Sendable {
     }
 
     func waitForDecision() async -> Bool {
-        let enteredWaiters = state.withLock { state -> [BoolWaiter] in
-            state.entered = true
-            let pending = state.enteredWaiters
-            state.enteredWaiters.removeAll()
-            return pending
-        }
-        for waiter in enteredWaiters {
-            waiter.continuation.resume(returning: true)
-        }
+        entryLatch.signalEntered()
         let waiterID = UUID()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -334,48 +374,20 @@ final class ManualApprovalGate: Sendable {
         }
     }
 
-    func waitUntilEntered(timeout: Duration = .seconds(5)) async -> Bool {
-        guard !Task.isCancelled else {
-            return false
-        }
-        let waiterID = UUID()
-        let timer = Task { [weak self] in
-            try? await Task.sleep(for: timeout)
-            self?.finishEnteredWaiter(id: waiterID, result: false)
-        }
-        defer { timer.cancel() }
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                let immediate: Bool? = state.withLock { state in
-                    if state.entered {
-                        return true
-                    }
-                    if state.aborted || Task.isCancelled {
-                        return false
-                    }
-                    state.enteredWaiters.append(BoolWaiter(id: waiterID, continuation: continuation))
-                    return nil
-                }
-                if let immediate {
-                    continuation.resume(returning: immediate)
-                }
-            }
-        } onCancel: {
-            self.finishEnteredWaiter(id: waiterID, result: false)
-        }
+    func waitUntilEntered<C: Clock>(
+        timeout: Duration = .seconds(5),
+        clock: C = ContinuousClock()
+    ) async -> Bool where C.Duration == Duration {
+        await entryLatch.wait(timeout: timeout, clock: clock)
     }
 
     func abortWait() {
-        let (enteredWaiters, decisionWaiters) = state.withLock { state -> ([BoolWaiter], [BoolWaiter]) in
+        entryLatch.abortWait()
+        let decisionWaiters = state.withLock { state -> [BoolWaiter] in
             state.aborted = true
-            let entered = state.enteredWaiters
             let decisions = state.decisionWaiters
-            state.enteredWaiters.removeAll()
             state.decisionWaiters.removeAll()
-            return (entered, decisions)
-        }
-        for waiter in enteredWaiters {
-            waiter.continuation.resume(returning: false)
+            return decisions
         }
         for waiter in decisionWaiters {
             waiter.continuation.resume(returning: false)
@@ -392,16 +404,6 @@ final class ManualApprovalGate: Sendable {
         for waiter in waiters {
             waiter.continuation.resume(returning: approved)
         }
-    }
-
-    private func finishEnteredWaiter(id: UUID, result: Bool) {
-        let waiter = state.withLock { state -> BoolWaiter? in
-            guard let index = state.enteredWaiters.firstIndex(where: { $0.id == id }) else {
-                return nil
-            }
-            return state.enteredWaiters.remove(at: index)
-        }
-        waiter?.continuation.resume(returning: result)
     }
 
     private func finishDecisionWaiter(id: UUID, result: Bool) {

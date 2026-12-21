@@ -369,4 +369,15 @@ struct TransportIntegrationTestGateBoundsTests {
         let timedOut = ManualApprovalGate()
         #expect(await timedOut.waitUntilEntered(timeout: .milliseconds(20)) == false)
     }
+
+    @Test("Zero-duration timer never misses a registered gate waiter")
+    func zeroDurationTimerNeverMissesRegisteredWaiter() async {
+        let clock = ManualTestClock()
+        for _ in 0 ..< 50 {
+            let whoisGate = GatedWhoisPeerVerifier()
+            #expect(await whoisGate.waitUntilWhoisEntered(timeout: .zero, clock: clock) == false)
+            let approvalGate = ManualApprovalGate()
+            #expect(await approvalGate.waitUntilEntered(timeout: .zero, clock: clock) == false)
+        }
+    }
 }
