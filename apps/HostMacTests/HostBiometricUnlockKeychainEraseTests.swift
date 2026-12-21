@@ -66,9 +66,14 @@ struct HostBiometricUnlockKeychainEraseTests {
         #expect(try dataProtectionStore.loadPassword() == "DP-Error-Secret!")
 
         keychain.setDeleteStatus(errSecMissingEntitlement, useDataProtection: true)
-        try legacyStore.savePassword("Legacy-Entitlement-Fallback!")
-        try dataProtectionStore.erasePassword()
+        try legacyStore.savePassword("Legacy-Entitlement-Error!")
+        #expect(throws: HostUnlockPasswordStoreError.keychainUnavailable(
+            "Could not erase unlock secret from the Mac Keychain"
+        )) {
+            try dataProtectionStore.erasePassword()
+        }
         #expect(try legacyStore.loadPassword() == nil)
+        #expect(try dataProtectionStore.loadPassword() == "DP-Error-Secret!")
     }
 
     @Test(

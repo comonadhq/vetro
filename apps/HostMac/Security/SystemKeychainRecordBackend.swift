@@ -226,9 +226,7 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         if useDataProtection {
             let dpQuery = baseQuery(service: service, account: account, useDataProtection: true)
             let dpStatus = operations.delete(dpQuery as CFDictionary)
-            let dpFailed = dpStatus != errSecSuccess
-                && dpStatus != errSecItemNotFound
-                && dpStatus != errSecMissingEntitlement
+            let dpFailed = dpStatus != errSecSuccess && dpStatus != errSecItemNotFound
             let legacyQuery = baseQuery(service: service, account: account, useDataProtection: false)
             let legacyStatus = operations.delete(legacyQuery as CFDictionary)
             if dpFailed {
