@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "change": "daud-02-unlock-console-guard",
+  "base": "e003954f8baea8627a83bc638122ae3e21019eb3",
+  "scope": [
+    {
+      "path": "Sources/InputEngine/EventInjector.swift",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "Tests/InputEngineTests/InputEngineLockSecurityTests.swift",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "apps/HostMac/Power/HostPowerControl.swift",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "apps/HostMac/Security/HostUnlockPasswordStore.swift",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator+Evaluation.swift",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+BiometricUnlock.swift",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "apps/HostMacTests/HostBiometricUnlockTestSupport.swift",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "apps/HostMacTests/HostBiometricUnlockTests.swift",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "apps/HostMacTests/HostBiometricUnlockConsoleGuardTests.swift",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": "formal/BiometricUnlockSafety.tla",
+      "obligation": "UNLOCK-4"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "UNLOCK-4"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator.swift",
+      "symbol": "HostBiometricUnlockCoordinator"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Remote unlock types 0 characters unless CGSSessionScreenIsLocked, kCGSessionOnConsoleKey, kCGSessionLoginDoneKey, and IsSecureEventInputEnabled are all true.",
+        "modelRef": "UnlockSafety"
+      },
+      {
+        "name": "If any unlock gate clears during typing or the pre-Return settle window, the Host aborts before posting Return.",
+        "modelRef": "UnlockSafety"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0013-opt-in-biometric-lock-screen-unlock.md",
+        "decision": "D4"
+      },
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "UNLOCK-4"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "CGSessionSnapshot",
+        "link": {
+          "path": "apps/HostMac/Power/HostPowerControl.swift",
+          "symbol": "SystemHostPowerControlPort"
+        }
+      },
+      {
+        "name": "HostUnlockSessionState",
+        "link": {
+          "path": "apps/HostMac/Power/HostPowerControl.swift",
+          "symbol": "HostUnlockSessionState"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "unlockSessionState",
+        "from": "CGSessionSnapshot",
+        "to": "HostUnlockSessionState",
+        "link": {
+          "path": "apps/HostMac/Power/HostPowerControl.swift",
+          "symbol": "unlockSessionState"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "SystemHostPowerControlPort.unlockSessionState maps nil or incomplete CoreGraphics session dictionaries fail-closed to ineligible states, and marks isEligibleForRemoteUnlock true only when CGSSessionScreenIsLocked, kCGSessionOnConsoleKey, kCGSessionLoginDoneKey, and IsSecureEventInputEnabled are all true.",
+    "laws": [],
+    "typedWitness": "apps/HostMacTests/HostBiometricUnlockConsoleGuardTests.swift"
+  },
+  "abstraction": {
+    "hides": "CoreGraphics CGSessionCopyCurrentDictionary parsing, HIToolbox IsSecureEventInputEnabled checks, private-state zero-flag unicode CGEvent creation, and pre-Return settle gating behind HostUnlockSessionState, HostUnlockPasswordTyper, and CGEventInjector.makeIsolatedUnicodeEvents.",
+    "callersKnow": [
+      "Remote unlock refuses challenge issue and approval evaluation with 0 typed characters whenever console ownership, login completion, screen lock, or Secure Event Input is false.",
+      "HostUnlockPasswordTyper waits preReturnSettleDelay and re-checks live unlock authorization and cancellation before posting the Return key.",
+      "CGEventInjector builds unicode key events from CGEventSource(stateID: .privateState) with zeroed modifier flags."
+    ],
+    "deletionTest": "Removing HostUnlockSessionState console and Secure Input checks, the pre-Return settle recheck, or private-state zeroed unicode flags allows remote unlock typing into another Fast User Switching console, an unlocked app after Apple Watch Auto Unlock, or with leaked physical modifier flags (#205).",
+    "alternatives": [
+      {
+        "name": "Check only CGSSessionScreenIsLocked before typing without console, login-done, Secure Input, or pre-Return settle",
+        "rejectedBecause": "Fast User Switching leaves CGSSessionScreenIsLocked true off-console, and synchronous typing before Return cannot observe an asynchronous local unlock notification."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/HostBiometricUnlockCoordinator+Evaluation.swift",
+          "symbol": "checkLiveApprovalGates"
+        },
+        "modelAction": "EvaluateApprovedUnlock"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/HostUnlockPasswordStore.swift",
+          "symbol": "typeLoginPassword"
+        },
+        "modelAction": "SubmitReturnKey"
+      }
+    ],
+    "omitted": [
+      "BiometricUnlockSafety.tla models per-phase unlock gating across screen lock, console ownership, login completion, Secure Event Input, and pre-Return gate loss; unicode CGEvent private-state isolation and zeroed modifier flags are verified directly by InputEngineLockSecurityTests."
+    ]
+  },
+  "model": {
+    "module": "formal/BiometricUnlockSafety.tla",
+    "config": "formal/BiometricUnlockSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Single Mac Host and paired Client with opt-in, Keychain password presence, screen lock, console ownership, login completion, Secure Event Input, view-only, Accessibility, peer pairing, iPhone idiom, Client App Lock, single-use challenge state, typing phase (idle/passwordTyped), expiry, and 3-attempt sliding rate-limit window (MaxAttempts = 3)."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "UnlockSafety"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "EvaluateApprovedUnlock",
+      "original": "    /\\ screenLocked\n    /\\ onConsole\n    /\\ loginDone\n    /\\ secureEventInput",
+      "replacement": "    /\\ screenLocked\n    /\\ TRUE\n    /\\ loginDone\n    /\\ secureEventInput",
+      "defect": "Allow password typing when the Host user session does not own the active console (Fast User Switching).",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    },
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "EvaluateApprovedUnlock",
+      "original": "    /\\ screenLocked\n    /\\ onConsole\n    /\\ loginDone\n    /\\ secureEventInput",
+      "replacement": "    /\\ screenLocked\n    /\\ onConsole\n    /\\ TRUE\n    /\\ secureEventInput",
+      "defect": "Allow password typing when macOS session login is incomplete.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    },
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "EvaluateApprovedUnlock",
+      "original": "    /\\ screenLocked\n    /\\ onConsole\n    /\\ loginDone\n    /\\ secureEventInput",
+      "replacement": "    /\\ screenLocked\n    /\\ onConsole\n    /\\ loginDone\n    /\\ TRUE",
+      "defect": "Allow password typing when macOS Secure Event Input is inactive.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    },
+    {
+      "file": "formal/BiometricUnlockSafety.tla",
+      "action": "SubmitReturnKey",
+      "original": "    /\\ screenLocked\n    /\\ onConsole\n    /\\ loginDone\n    /\\ secureEventInput",
+      "replacement": "    /\\ TRUE\n    /\\ onConsole\n    /\\ loginDone\n    /\\ secureEventInput",
+      "defect": "Post Return after the Mac unlocks between password typing and the Return key.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UnlockSafety"
+      }
+    }
+  ],
+  "limits": [
+    "HostBiometricUnlockConsoleGuardTests verifies CGSession dictionary parsing, console, login-done, Secure Event Input, and pre-Return settle aborts against simulated HostPowerControlPort states and settle hooks; InputEngineLockSecurityTests inspects unposted CGEvents from CGEventInjector.makeIsolatedUnicodeEvents without posting to cghidEventTap. Live macOS Fast User Switching and Apple Watch Auto Unlock hardware behavior remains outside automated unit-test execution."
+  ]
+}

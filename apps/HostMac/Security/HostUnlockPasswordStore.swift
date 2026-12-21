@@ -250,23 +250,31 @@ enum HostUnlockPasswordTyper {
         SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
     }
 
+    @MainActor
     static func typeLoginPassword(
         _ password: String,
         using injector: any HIDEventInjector,
-        isStillAuthorized: () -> Bool
-    ) -> Bool {
-        guard !password.isEmpty, isStillAuthorized() else {
+        preReturnSettleDelay: Duration = .milliseconds(50),
+        settle: @MainActor (Duration) async -> Void = { duration in
+            try? await Task.sleep(for: duration)
+        },
+        isStillAuthorized: @MainActor () -> Bool
+    ) async -> Bool {
+        guard !password.isEmpty, !Task.isCancelled, isStillAuthorized() else {
             return false
         }
         do {
             try injector.inject(.modifierFlags([]))
             for scalar in password.unicodeScalars {
-                guard isStillAuthorized() else {
+                guard !Task.isCancelled, isStillAuthorized() else {
                     return false
                 }
                 try injector.inject(.unicodeText(String(scalar)))
             }
-            guard isStillAuthorized() else {
+            if preReturnSettleDelay > .zero {
+                await settle(preReturnSettleDelay)
+            }
+            guard !Task.isCancelled, isStillAuthorized() else {
                 return false
             }
             try injector.inject(.key(scancode: returnKeyScancode, isDown: true, modifiers: []))

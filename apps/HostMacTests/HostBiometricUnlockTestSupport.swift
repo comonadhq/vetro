@@ -14,30 +14,6 @@ final class MutableTestClockBox: @unchecked Sendable {
     func advance(by seconds: Int64) { current.withLock { $0 += seconds } }
 }
 
-final class UnlockTestPowerPort: HostPowerControlPort {
-    private struct State {
-        var locked: Bool
-        var secureEventInput = false
-        var wakeCalls = 0
-    }
-
-    private let state: Mutex<State>
-    init(initialLocked: Bool) { state = Mutex(State(locked: initialLocked)) }
-    func setScreenLocked(_ locked: Bool) { state.withLock { $0.locked = locked } }
-    func setSecureEventInputEnabled(_ enabled: Bool) { state.withLock { $0.secureEventInput = enabled } }
-    func wakeCallCount() -> Int { state.withLock(\.wakeCalls) }
-    func lockScreen() -> Bool { state.withLock { $0.locked = true
-        return true
-    } }
-    func isScreenLocked() -> Bool { state.withLock(\.locked) }
-    func isSecureEventInputEnabled() -> Bool { state.withLock(\.secureEventInput) }
-    func wakeDisplayForUnlock() -> Bool { state.withLock { $0.wakeCalls += 1
-        return true
-    } }
-    func canSleepSystem() -> Bool { true }
-    func sleepSystem() -> Bool { true }
-}
-
 final class UnlockVerifyingHIDInjector: HIDEventInjector, @unchecked Sendable {
     private struct State {
         var actions: [InjectedHIDAction] = []
@@ -424,6 +400,7 @@ final class BiometricUnlockTestHarness {
                 settings: .inMemory(),
                 screenLockObserver: InertScreenLockObserver(),
                 wakeSettleDelay: .zero,
+                preReturnSettleDelay: .zero,
                 unlockPollInterval: .zero,
                 unlockPollAttempts: 3
             ),
@@ -441,8 +418,7 @@ final class BiometricUnlockTestHarness {
 
     func awaitLockState() async throws -> HostLockStatePayload {
         for _ in 0 ..< 12 {
-            let message = try await nextControlMessage()
-            if case let .hostLockState(state) = message { return state }
+            if case let .hostLockState(state) = try await nextControlMessage() { return state }
         }
         Issue.record("Timed out waiting for hostLockState")
         return HostLockStatePayload(
@@ -457,8 +433,7 @@ final class BiometricUnlockTestHarness {
         wirePayloads.append(encoded)
         try await client.sendFrame(WireFrame(channel: .control, payload: encoded))
         for _ in 0 ..< 12 {
-            let message = try await nextControlMessage()
-            if case let .unlockChallenge(challenge) = message, challenge.requestID == requestID { return challenge }
+            if case let .unlockChallenge(c) = try await nextControlMessage(), c.requestID == requestID { return c }
         }
         throw ProtocolError.truncatedFrame
     }
