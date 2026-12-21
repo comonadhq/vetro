@@ -17,15 +17,14 @@ struct TailnetRelayTestHost: Sendable {
         await arbiter.stopAll()
     }
 
-    func withStartedPort<T>(
+    func withStartedPort(
         extraServer: HostQuicServer? = nil,
-        _ body: (UInt16) async throws -> T
-    ) async throws -> T {
+        _ body: (UInt16) async throws -> Void
+    ) async throws {
         let port = try await server.listen()
         do {
-            let value = try await body(port)
+            try await body(port)
             await stop(with: extraServer)
-            return value
         } catch {
             await stop(with: extraServer)
             throw error
@@ -34,11 +33,10 @@ struct TailnetRelayTestHost: Sendable {
 }
 
 extension ClientQuicTransport {
-    func withCleanup<T>(_ body: (ClientQuicTransport) async throws -> T) async throws -> T {
+    func withCleanup(_ body: (ClientQuicTransport) async throws -> Void) async throws {
         do {
-            let value = try await body(self)
+            try await body(self)
             await close()
-            return value
         } catch {
             await close()
             throw error

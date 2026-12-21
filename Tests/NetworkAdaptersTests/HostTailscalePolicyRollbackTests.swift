@@ -356,11 +356,10 @@ private struct DisplacedTailscaleFixture: Sendable {
         await arbiter.stopAll()
     }
 
-    func withTeardown<T>(_ body: () async throws -> T) async throws -> T {
+    func withTeardown(_ body: () async throws -> Void) async throws {
         do {
-            let value = try await body()
+            try await body()
             await tearDown()
-            return value
         } catch {
             await tearDown()
             throw error
@@ -441,11 +440,10 @@ actor ReadyDeliveryGate {
         releaseWaiter = nil
     }
 
-    func releasingOnExit<T>(_ body: () async throws -> T) async throws -> T {
+    func releasingOnExit(_ body: () async throws -> Void) async throws {
         do {
-            let value = try await body()
+            try await body()
             release()
-            return value
         } catch {
             release()
             throw error
