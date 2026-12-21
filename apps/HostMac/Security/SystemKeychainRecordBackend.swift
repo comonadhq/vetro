@@ -223,12 +223,22 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         account: String,
         useDataProtection: Bool
     ) throws(NetworkAdapterError) {
-        let query = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
-        let status = operations.delete(query as CFDictionary)
-        if status == errSecMissingEntitlement, useDataProtection {
-            try deleteData(service: service, account: account, useDataProtection: false)
+        if useDataProtection {
+            let dpQuery = baseQuery(service: service, account: account, useDataProtection: true)
+            let dpStatus = operations.delete(dpQuery as CFDictionary)
+            let dpFailed = dpStatus != errSecSuccess && dpStatus != errSecItemNotFound
+            let legacyQuery = baseQuery(service: service, account: account, useDataProtection: false)
+            let legacyStatus = operations.delete(legacyQuery as CFDictionary)
+            if dpFailed {
+                throw .peerPersistenceFailed("Keychain delete failed with status \(dpStatus)")
+            }
+            guard legacyStatus == errSecSuccess || legacyStatus == errSecItemNotFound else {
+                throw .peerPersistenceFailed("Keychain delete failed with status \(legacyStatus)")
+            }
             return
         }
+        let query = baseQuery(service: service, account: account, useDataProtection: false)
+        let status = operations.delete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw .peerPersistenceFailed("Keychain delete failed with status \(status)")
         }

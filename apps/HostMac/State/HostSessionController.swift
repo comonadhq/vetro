@@ -324,6 +324,8 @@ extension HostSessionController {
 
     func startHosting(port: UInt16 = 0) async throws {
         lastError = nil
+        unlockCoordinator.refreshConfiguredState()
+        syncBiometricUnlockState()
         hostingEpoch &+= 1
         let startedEpoch = hostingEpoch
         while let pendingStop = hostingStopTask {

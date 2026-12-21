@@ -9,6 +9,7 @@ struct HostBiometricUnlockState: Equatable, Sendable {
     var isEnabled: Bool
     var isConfigured: Bool
     var isScreenLocked: Bool
+    var hasPendingErase: Bool
     var lastErrorMessage: String?
 
     @MainActor
@@ -16,19 +17,25 @@ struct HostBiometricUnlockState: Equatable, Sendable {
         isEnabled = coordinator.isOptedIn
         isConfigured = coordinator.hasStoredPassword
         self.isScreenLocked = isScreenLocked
+        hasPendingErase = coordinator.hasPendingErase
         lastErrorMessage = nil
     }
 
     var isReady: Bool {
-        isEnabled && isConfigured
+        isEnabled && isConfigured && !hasPendingErase
     }
 }
 
 extension HostSessionController {
     func syncBiometricUnlockState() {
+        let wasPendingErase = biometricUnlock.hasPendingErase
         biometricUnlock.isEnabled = unlockCoordinator.isOptedIn
         biometricUnlock.isConfigured = unlockCoordinator.hasStoredPassword
         biometricUnlock.isScreenLocked = power.powerControlPort.isScreenLocked()
+        biometricUnlock.hasPendingErase = unlockCoordinator.hasPendingErase
+        if wasPendingErase, !biometricUnlock.hasPendingErase {
+            biometricUnlock.lastErrorMessage = nil
+        }
     }
 
     func enableRemoteUnlock(password: String) async throws(HostUnlockPasswordStoreError) {
@@ -63,6 +70,19 @@ extension HostSessionController {
         return erased
     }
 
+    @discardableResult
+    func retryPendingUnlockPasswordErase() async -> Bool {
+        biometricUnlock.lastErrorMessage = nil
+        let erased = unlockCoordinator.retryPendingEraseIfNeeded()
+        if !erased {
+            biometricUnlock.lastErrorMessage =
+                "Remote unlock is off, but the Mac Keychain item could not be deleted yet."
+        }
+        syncBiometricUnlockState()
+        await broadcastCurrentHostLockState()
+        return erased
+    }
+
     func eraseRemoteUnlockOnPeerRevocation(
         revokedPeerName: String,
         revokedPeerPublicKey: NoisePublicKey
@@ -74,9 +94,11 @@ extension HostSessionController {
             auditWriter: care.auditWriter
         )
         if !erased {
+            let message = "Remote unlock turned off after device removal, but the Keychain item could not be erased."
+            biometricUnlock.lastErrorMessage = message
             lastError = HostErrorNotice(
                 area: .session,
-                message: "Remote unlock turned off after device removal, but the Keychain item could not be erased."
+                message: message
             )
         }
         syncBiometricUnlockState()
