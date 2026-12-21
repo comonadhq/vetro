@@ -87,11 +87,15 @@
         "modelRef": "OtherPeerRequiresActiveOptIn"
       },
       {
-        "name": "The Host UI confirmed policy matches the live arbiter policy in every state, including while updates or slow whois revalidations are in flight.",
-        "modelRef": "ConfirmedPolicyMatchesArbiter"
+        "name": "Policy installation on HostSessionArbiter always completes before MainActor confirmation is pending.",
+        "modelRef": "ConfirmationNeverPrecedesInstallation"
       },
       {
-        "name": "Once the serialized policy install queue drains, both arbiter policy and confirmed policy match desired policy.",
+        "name": "Once confirmation runs on MainActor, the confirmed UI policy agrees with the arbiter policy even while later updates or slow whois checks remain in flight.",
+        "modelRef": "ConfirmedMatchesArbiterAfterConfirmation"
+      },
+      {
+        "name": "Once the serialized install queue and pending confirmation drain, both arbiter policy and confirmed policy match desired policy.",
         "modelRef": "SyncedArbiterMatchesDesired"
       }
     ],
@@ -151,9 +155,9 @@
     "callersKnow": [
       "HostQuicServer convenience init defaults tailscalePeerPolicy to nil so only the untagged Host signer is allowed unless the owner explicitly opts in.",
       "Switching the Host Remote Access picker away from Any Tailnet Peer to Allowed Logins or Allowed Tags revokes .anyOnlineTailnetPeer to nil and evicts active non-signer Tailnet Sessions without blocking on earlier slow whois revalidations.",
-      "RemoteAccessPane displays the confirmed arbiter policy until installation completes and preserves queued revocations before a subsequent Apply."
+      "RemoteAccessPane keeps the confirmed arbiter policy status visible until installation completes, even after toggling off access for other peers, and preserves queued revocations before a subsequent Apply."
     ],
-    "deletionTest": "Leaving selectTailscalePolicyMode without revoking .anyOnlineTailnetPeer, serializing slow whois inside the install queue, or updating confirmed UI state before arbiter installation permits arbitrary Tailnet peers while the UI reports Allowed Logins or account-only access (#133).",
+    "deletionTest": "Leaving selectTailscalePolicyMode without revoking .anyOnlineTailnetPeer, serializing slow whois inside the install queue, hiding the status line while toggle-off installation runs, or updating confirmed UI state before arbiter installation permits arbitrary Tailnet peers while the UI reports Allowed Logins or hides active opt-in status (#133).",
     "alternatives": [
       {
         "name": "Keep .anyOnlineTailnetPeer active while displaying a warning banner until Apply",
@@ -202,6 +206,13 @@
       },
       {
         "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Tailscale.swift",
+          "symbol": "syncTailscalePolicyToArbiter"
+        },
+        "modelAction": "ConfirmInstalledPolicy"
+      },
+      {
+        "concrete": {
           "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
           "symbol": "revalidateTailscaleConnections"
         },
@@ -217,7 +228,7 @@
     "config": "formal/TailnetPolicyPickerSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "serverDefaultPolicy in {\"uninitialized\", \"none\", \"anyPeer\"}, allowsOtherPeers in BOOLEAN, pickerMode in Modes, desiredPolicy, confirmedPolicy and arbiterPolicy in Policies, installQueue in Seq(Policies) with Len(installQueue) <= 2, activeSessionPeer in SessionPeers, and whoisInFlight and whoisStale in BOOLEAN."
+      "serverDefaultPolicy in {\"uninitialized\", \"none\", \"anyPeer\"}, allowsOtherPeers in BOOLEAN, pickerMode in Modes, desiredPolicy, confirmedPolicy and arbiterPolicy in Policies, installQueue in Seq(Policies) with Len(installQueue) <= 2, pendingConfirmation in {\"empty\"} \\cup Policies, activeSessionPeer in SessionPeers, and whoisInFlight and whoisStale in BOOLEAN."
     ],
     "fairness": [],
     "invariants": [
@@ -226,7 +237,8 @@
       "OptOutAlwaysFailClosed",
       "ActivePolicyMatchesPickerMode",
       "OtherPeerRequiresActiveOptIn",
-      "ConfirmedPolicyMatchesArbiter",
+      "ConfirmationNeverPrecedesInstallation",
+      "ConfirmedMatchesArbiterAfterConfirmation",
       "SyncedArbiterMatchesDesired"
     ],
     "properties": []
@@ -270,15 +282,26 @@
       "action": "SelectPickerMode",
       "original": "          /\\ confirmedPolicy' = confirmedPolicy",
       "replacement": "          /\\ confirmedPolicy' = nextDesired",
-      "defect": "Report account-only confirmed status in the UI before the arbiter installs the queued policy.",
+      "defect": "Update confirmed UI status in SelectPickerMode before the arbiter installs the queued policy.",
       "expect": {
         "kind": "invariant",
-        "name": "ConfirmedPolicyMatchesArbiter"
+        "name": "ConfirmedMatchesArbiterAfterConfirmation"
+      }
+    },
+    {
+      "file": "formal/TailnetPolicyPickerSafety.tla",
+      "action": "InstallNextPolicy",
+      "original": "          /\\ arbiterPolicy' = target\n          /\\ pendingConfirmation' = target",
+      "replacement": "          /\\ arbiterPolicy' = arbiterPolicy\n          /\\ pendingConfirmation' = target",
+      "defect": "Schedule MainActor confirmation before installing the target policy on the arbiter.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ConfirmationNeverPrecedesInstallation"
       }
     }
   ],
   "limits": [
     "HostTailscalePolicyFailClosedTests exercises HostSessionController and RemoteAccessPane with HostFakeTailnetDriver over loopback QUIC rather than a live Tailscale control plane.",
-    "The cross-actor return hop between HostSessionArbiter.installTailscalePeerPolicy completing and HostSessionController updating confirmed tailscalePeerPolicy on MainActor is modeled as a single InstallNextPolicy step in TailnetPolicyPickerSafety.tla; during narrowing revocations, the arbiter revokes before the UI confirms."
+    "Between InstallNextPolicy and ConfirmInstalledPolicy (while HostSessionArbiter closes evicted channels or returns across the actor hop to MainActor), arbiterPolicy holds the newly installed policy while confirmedPolicy holds the prior policy and RemoteAccessPane shows Updating policy; during narrowing revocations, the arbiter revokes before the UI confirms."
   ]
 }
