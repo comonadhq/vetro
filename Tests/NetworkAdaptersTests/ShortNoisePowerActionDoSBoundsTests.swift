@@ -297,4 +297,10 @@ struct ShortNoisePowerActionDoSBoundsTests {
         #expect(drained)
         #expect(await wssServer.rejectedUnauthenticatedConnectionCount == 0)
     }
+
+    @Test("Rejection helpers return false on valid QUIC ready and split WebSocket ready frames")
+    func rejectionHelpersRejectSuccessfulRepliesAndSplitFrames() async throws {
+        try await assertQuicRejectionHelperReturnsFalseOnReady()
+        try await assertWebSocketRejectionHelperReturnsFalseOnSplitReady()
+    }
 }

@@ -130,6 +130,83 @@ extension ShortNoisePowerActionDoSBoundsTests {
         try await assertDualWSSFrameRejected129(part1 + part2, port: tcpPort, slot: tcpSlot, queue: queue)
     }
 
+    func assertQuicRejectionHelperReturnsFalseOnReady() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let arbiter = makeArbiter(hostKey: hostKey, peers: [clientKey.publicKey], handshakeTimeoutSeconds: 5.0)
+        let quicServer = HostQuicServer(arbiter: arbiter)
+        let quicPort = try await quicServer.listen(port: 0)
+        defer { Task { await quicServer.stop() } }
+
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        let nwPort = try #require(NWEndpoint.Port(rawValue: quicPort))
+        let channel = try await client.openReadyStreamChannel(
+            to: .hostPort(host: .ipv4(.loopback), port: nwPort),
+            lifetime: CompositeSocketLifetime(),
+            connectTimeoutSeconds: 2.0
+        )
+        defer { Task { await channel.close() } }
+        var initiator = try await client.makeInitiator(
+            pattern: .ik,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: nil
+        )
+        let msg1 = try await client.writeInitiatorMessage1(&initiator, payload: Data())
+        let wire = try HandshakeClientMessage.powerAction(noiseMessage1: msg1).encode()
+        try await channel.sendRaw(wire)
+        let response = try await HandshakeServerResponse.read(from: channel)
+        guard case let .accepted(msg2) = response else {
+            Issue.record("Expected accepted message2 for positive control")
+            return
+        }
+        var session = try await client.finishInitiatorHandshake(&initiator, message2: msg2)
+        let confirm = try await client.encryptHandshakeMessage(
+            &session,
+            plaintext: HandshakeConfirmation.powerActionClientTag
+        )
+        try await channel.sendLengthPrefixedCiphertext(confirm)
+        let treatedAsRejected = await ShortPowerDoSTestHelpers.waitForQuicCloseOrRejection(
+            on: channel,
+            timeoutSeconds: 1.5
+        )
+        #expect(treatedAsRejected == false)
+    }
+
+    func assertWebSocketRejectionHelperReturnsFalseOnSplitReady() async throws {
+        let queue = DispatchQueue(label: "uk.co.comonad.vetro.test.dos.splitready")
+        let tcpOptions = NWProtocolTCP.Options()
+        tcpOptions.noDelay = true
+        let tcpParams = NWParameters(tls: nil, tcp: tcpOptions)
+        tcpParams.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        let tcpListener = try NWListener(using: tcpParams)
+        let tcpSlot = AcceptedConnSlot()
+        tcpListener.newConnectionHandler = { conn in tcpSlot.deliver(conn) }
+        let tcpPort = try await startListenerAndAwaitPort(tcpListener, queue: queue)
+        defer { tcpListener.cancel() }
+
+        let clientTCP = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
+        defer { clientTCP.cancel() }
+        let serverTCP = await tcpSlot.nextConnection()
+        try await waitUntilConnectionReady(serverTCP, queue: queue)
+        defer { serverTCP.cancel() }
+
+        let readyPayload = try HandshakeFinalResponse.ready(encryptedAck: Data(repeating: 0xAB, count: 32)).encode()
+        let fullFrame = try WebSocketFrameCodec.encodeFrame(opcode: .binary, payload: readyPayload)
+        let prefix = Data(fullFrame.prefix(3))
+        let suffix = Data(fullFrame.dropFirst(3))
+        let sendTask = Task {
+            try await ShortPowerDoSTestHelpers.sendRawData(prefix, on: serverTCP)
+            try await Task.sleep(for: .milliseconds(25))
+            try await ShortPowerDoSTestHelpers.sendRawData(suffix, on: serverTCP)
+        }
+        let treatedAsRejected = await ShortPowerDoSTestHelpers.waitForRejectionOrEOF(
+            on: clientTCP,
+            timeoutSeconds: 1.5
+        )
+        try await sendTask.value
+        #expect(treatedAsRejected == false)
+    }
+
     func assertQuicOversizedConfirmationRejectedFast(
         port: UInt16,
         clientKey: NoisePrivateKey,

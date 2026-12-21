@@ -249,32 +249,68 @@ enum ShortPowerDoSTestHelpers {
         let lifetime = CompositeSocketLifetime()
         lifetime.register(abort: { Task { await channel.close() } })
         do {
-            _ = try await withSocketDeadline(deadlineFromNow(seconds: timeoutSeconds), lifetime: lifetime) {
+            let finalResponse = try await withSocketDeadline(
+                deadlineFromNow(seconds: timeoutSeconds),
+                lifetime: lifetime
+            ) {
                 try await HandshakeFinalResponse.read(from: channel)
             }
-            return true
+            switch finalResponse {
+            case .rejected(.authenticationFailed):
+                return true
+            case .ready, .authenticatedRejection, .rejected:
+                return false
+            }
         } catch {
-            return error != .requestTimedOut
+            switch error {
+            case .connectionClosed, .connectionFailed:
+                return true
+            default:
+                return false
+            }
         }
     }
 
     static func waitForRejectionOrEOF(on connection: NWConnection, timeoutSeconds: TimeInterval) async -> Bool {
-        do {
-            let chunk = try await receiveChunk(on: connection, timeoutSeconds: timeoutSeconds)
-            if chunk.isEmpty {
+        let deadline = deadlineFromNow(seconds: timeoutSeconds)
+        var buffer = Data()
+        while true {
+            do {
+                if let frame = try WebSocketFrameCodec.decodeNextFrame(from: &buffer, requireMasked: false) {
+                    if frame.opcode == .close {
+                        return true
+                    }
+                    guard frame.opcode == .binary else {
+                        return false
+                    }
+                    return frame.payload == Data([HandshakeRejectionCode.authenticationFailed.rawValue])
+                        || frame.payload == Data([HandshakeRejectionCode.dualWebSocketMediaBindFailed.rawValue])
+                }
+            } catch {
+                return false
+            }
+            let remaining = deadline - ContinuousClock.now
+            guard remaining > .zero else {
+                return false
+            }
+            let remainingSeconds = Double(remaining.components.seconds)
+                + Double(remaining.components.attoseconds) / 1_000_000_000_000_000_000.0
+            do {
+                let chunk = try await receiveChunk(on: connection, timeoutSeconds: max(0.01, remainingSeconds))
+                if chunk.isEmpty {
+                    return true
+                }
+                buffer.append(chunk)
+            } catch let error as NetworkAdapterError {
+                switch error {
+                case .connectionClosed, .connectionFailed:
+                    return true
+                default:
+                    return false
+                }
+            } catch {
                 return true
             }
-            var buffer = chunk
-            if let frame = try? WebSocketFrameCodec.decodeNextFrame(from: &buffer, requireMasked: false) {
-                return frame.opcode == .close
-                    || frame.payload == Data([HandshakeRejectionCode.authenticationFailed.rawValue])
-                    || frame.payload == Data([HandshakeRejectionCode.dualWebSocketMediaBindFailed.rawValue])
-            }
-            return true
-        } catch let error as NetworkAdapterError {
-            return error != .requestTimedOut
-        } catch {
-            return true
         }
     }
 
