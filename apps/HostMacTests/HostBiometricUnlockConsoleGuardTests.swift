@@ -99,26 +99,23 @@ struct HostBiometricUnlockConsoleGuardTests {
         let secret = "Race-Secret!"
         let lockedState = Mutex(true)
         let settleEntered = Mutex(false)
-        let injector = UnlockRaceHIDInjector(triggerAfterUnicodeCount: secret.unicodeScalars.count) {
-            Task { @MainActor in
-                lockedState.withLock { $0 = false }
-            }
-        }
+        let injector = UnlockRaceHIDInjector()
         let typed = await HostUnlockPasswordTyper.typeLoginPassword(
             secret,
             using: injector,
             preReturnSettleDelay: .milliseconds(50),
             settle: { _ in
                 settleEntered.withLock { $0 = true }
-                await Task.yield()
+                lockedState.withLock { $0 = false }
             },
             isStillAuthorized: { lockedState.withLock { $0 } }
         )
         #expect(settleEntered.withLock { $0 })
+        #expect(injector.unicodeCount() == secret.unicodeScalars.count)
         #expect(typed == false)
         #expect(injector.hasReturnKey() == false)
 
-        let cancelledInjector = UnlockRaceHIDInjector(triggerAfterUnicodeCount: 99, onTrigger: {})
+        let cancelledInjector = UnlockRaceHIDInjector()
         let cancelSettleEntered = Mutex(false)
         let cancelledTask = Task { @MainActor in
             await HostUnlockPasswordTyper.typeLoginPassword(
@@ -215,7 +212,7 @@ struct HostBiometricUnlockConsoleGuardTests {
             pollAttempts: 1
         )
         let sessionBox = Mutex(MutableUnlockSessionFields())
-        let injector = UnlockRaceHIDInjector(triggerAfterUnicodeCount: secret.unicodeScalars.count) {}
+        let injector = UnlockRaceHIDInjector()
         let releaseCount = Mutex(0)
         let hooks = UnlockExecutionHooks(
             isViewOnly: { false },
@@ -389,25 +386,13 @@ private final class UnlockRaceHIDInjector: HIDEventInjector, Sendable {
     }
 
     private let state = Mutex(State())
-    private let triggerAfterUnicodeCount: Int
-    private let onTrigger: @Sendable () -> Void
-
-    init(triggerAfterUnicodeCount: Int, onTrigger: @escaping @Sendable () -> Void) {
-        self.triggerAfterUnicodeCount = triggerAfterUnicodeCount
-        self.onTrigger = onTrigger
-    }
 
     func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
-        let shouldTrigger = state.withLock { current -> Bool in
+        state.withLock { current in
             current.actions.append(action)
             if case .unicodeText = action {
                 current.unicodeCount += 1
-                return current.unicodeCount == triggerAfterUnicodeCount
             }
-            return false
-        }
-        if shouldTrigger {
-            onTrigger()
         }
     }
 
