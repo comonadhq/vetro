@@ -119,17 +119,22 @@ struct HostBiometricUnlockConsoleGuardTests {
         #expect(injector.hasReturnKey() == false)
 
         let cancelledInjector = UnlockRaceHIDInjector(triggerAfterUnicodeCount: 99, onTrigger: {})
+        let cancelSettleEntered = Mutex(false)
         let cancelledTask = Task { @MainActor in
             await HostUnlockPasswordTyper.typeLoginPassword(
                 secret,
                 using: cancelledInjector,
-                preReturnSettleDelay: .seconds(5),
-                settle: { duration in try? await Task.sleep(for: duration) },
+                preReturnSettleDelay: .milliseconds(50),
+                settle: { _ in
+                    cancelSettleEntered.withLock { $0 = true }
+                    withUnsafeCurrentTask { $0?.cancel() }
+                },
                 isStillAuthorized: { true }
             )
         }
-        cancelledTask.cancel()
         #expect(await cancelledTask.value == false)
+        #expect(cancelSettleEntered.withLock { $0 })
+        #expect(cancelledInjector.unicodeCount() == secret.unicodeScalars.count)
         #expect(cancelledInjector.hasReturnKey() == false)
     }
 
@@ -404,6 +409,10 @@ private final class UnlockRaceHIDInjector: HIDEventInjector, Sendable {
         if shouldTrigger {
             onTrigger()
         }
+    }
+
+    func unicodeCount() -> Int {
+        state.withLock(\.unicodeCount)
     }
 
     func hasReturnKey() -> Bool {
