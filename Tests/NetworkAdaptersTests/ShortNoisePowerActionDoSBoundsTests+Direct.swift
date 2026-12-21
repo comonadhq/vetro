@@ -214,6 +214,14 @@ extension ShortNoisePowerActionDoSBoundsTests {
         try await sendTask.value
         #expect(treatedAsRejected == false)
 
+        try await assertCancelProbeControls(tcpPort: tcpPort, tcpSlot: tcpSlot)
+        try await assertBoundedSlotRespectsTimeoutAndCancellation()
+    }
+
+    private func assertCancelProbeControls(
+        tcpPort: UInt16,
+        tcpSlot: BoundedAsyncSlot<NWConnection>
+    ) async throws {
         let uncancelledClient = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
         defer { uncancelledClient.cancel() }
         let uncancelledServer = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
@@ -223,6 +231,18 @@ extension ShortNoisePowerActionDoSBoundsTests {
         )
         #expect(falselyReportedCancelled == false)
 
+        let remoteClosedClient = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
+        let remoteClosedServer = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
+        defer { remoteClosedServer.forceCancel() }
+        remoteClosedClient.forceCancel()
+        let clientCancelled = await ShortPowerDoSTestHelpers.waitUntil(timeoutSeconds: 1.0) {
+            if case .cancelled = remoteClosedClient.state { true } else { false }
+        }
+        #expect(clientCancelled)
+        let falselyReportedOnRemoteClose = await ShortPowerDoSTestHelpers
+            .verifyRejectedConnectionWasCancelledUnstarted(remoteClosedServer)
+        #expect(falselyReportedOnRemoteClose == false)
+
         let cancelledClient = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
         defer { cancelledClient.cancel() }
         let cancelledServer = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
@@ -231,7 +251,19 @@ extension ShortNoisePowerActionDoSBoundsTests {
             cancelledServer
         )
         #expect(reportedCancelled == true)
-        try await assertBoundedSlotRespectsTimeoutAndCancellation()
+
+        let delayedClient = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
+        defer { delayedClient.cancel() }
+        let delayedServer = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
+        delayedServer.forceCancel()
+        let pathDetached = await ShortPowerDoSTestHelpers.waitUntil(timeoutSeconds: 1.0) {
+            delayedServer.currentPath == nil
+        }
+        #expect(pathDetached)
+        let reportedAfterPathDetach = await ShortPowerDoSTestHelpers.verifyRejectedConnectionWasCancelledUnstarted(
+            delayedServer
+        )
+        #expect(reportedAfterPathDetach == true)
     }
 
     private func assertBoundedSlotRespectsTimeoutAndCancellation() async throws {

@@ -347,13 +347,18 @@ enum ShortPowerDoSTestHelpers {
             return true
         }
     }
+}
 
+extension ShortPowerDoSTestHelpers {
     static func verifyRejectedConnectionWasCancelledUnstarted(
         _ connection: NWConnection,
         timeoutSeconds: TimeInterval = 1.0
     ) async -> Bool {
         guard case .setup = connection.state else {
             return false
+        }
+        if connection.currentPath == nil {
+            return true
         }
         let probeQueue = DispatchQueue(label: "uk.co.comonad.vetro.test.dos.cancelprobe")
         let lifetime = CompositeSocketLifetime()
@@ -375,14 +380,17 @@ enum ShortPowerDoSTestHelpers {
         lifetime: CompositeSocketLifetime
     ) async -> Bool {
         await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            let resumed = Mutex(false)
+            let state = Mutex<(resumed: Bool, watcher: Task<Void, Never>?)>((false, nil))
             let finish: @Sendable (Bool) -> Void = { value in
-                let shouldResume = resumed.withLock { already in
-                    guard !already else { return false }
-                    already = true
-                    return true
+                let result: (shouldResume: Bool, watcher: Task<Void, Never>?) = state.withLock { box in
+                    guard !box.resumed else { return (false, nil) }
+                    box.resumed = true
+                    let task = box.watcher
+                    box.watcher = nil
+                    return (true, task)
                 }
-                guard shouldResume else { return }
+                result.watcher?.cancel()
+                guard result.shouldResume else { return }
                 connection.stateUpdateHandler = nil
                 continuation.resume(returning: value)
             }
@@ -390,33 +398,57 @@ enum ShortPowerDoSTestHelpers {
                 finish(false)
                 connection.forceCancel()
             })
-            guard !resumed.withLock({ $0 }) else {
+            guard !state.withLock({ $0.resumed }) else {
                 return
             }
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .cancelled:
-                    finish(true)
-                case .preparing, .ready:
-                    finish(false)
-                    connection.forceCancel()
-                case .failed:
-                    finish(false)
-                case .setup, .waiting:
-                    break
-                @unknown default:
-                    break
+            installCancelProbeCallbacks(on: connection, finish: finish)
+            connection.start(queue: queue)
+            let watcher = Task {
+                while !Task.isCancelled {
+                    if connection.currentPath == nil, case .setup = connection.state {
+                        finish(true)
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(5))
                 }
             }
-            connection.send(content: Data(), completion: .contentProcessed { error in
-                if case .posix(.ECANCELED) = error {
-                    finish(true)
-                } else {
-                    finish(false)
-                    connection.forceCancel()
-                }
-            })
-            connection.start(queue: queue)
+            let cancelWatcher = state.withLock { box -> Bool in
+                if box.resumed { return true }
+                box.watcher = watcher
+                return false
+            }
+            if cancelWatcher {
+                watcher.cancel()
+            }
         }
+    }
+
+    private static func installCancelProbeCallbacks(
+        on connection: NWConnection,
+        finish: @escaping @Sendable (Bool) -> Void
+    ) {
+        connection.stateUpdateHandler = { state in
+            switch state {
+            case .cancelled:
+                finish(true)
+            case .preparing, .ready:
+                finish(false)
+                connection.forceCancel()
+            case .failed:
+                finish(false)
+            case .setup, .waiting:
+                break
+            @unknown default:
+                break
+            }
+        }
+        connection.send(content: Data([0x01]), isComplete: true, completion: .contentProcessed { error in
+            if case .posix(.ECANCELED) = error {
+                finish(true)
+            } else {
+                finish(false)
+                connection.forceCancel()
+            }
+        })
     }
 }
