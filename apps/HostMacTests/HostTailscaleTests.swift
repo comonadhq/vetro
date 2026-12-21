@@ -155,51 +155,58 @@ struct HostTailscaleTests {
         }
 
         try await controller.startHosting(port: 0)
-        let relayPort = try #require(await controller.tailnetRelayServer?.boundPort)
-        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
-
         let clientKey = NoisePrivateKey()
         let client = ClientQuicTransport(clientStaticKey: clientKey)
-        _ = try await client.pair(
-            host: "127.0.0.1",
-            port: relayPort,
-            hostPublicKey: hostKey.publicKey,
-            preSharedKey: offer.ticket.preSharedKey,
-            clientName: "Alex iPhone"
-        )
-        try await waitUntilMain { controller.isSharingBadgeVisible }
-        #expect(controller.activeTransportKind == .tailscaleDirect)
-        try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
-        try await waitUntilMain { controller.isCaptureActive }
-        #expect(recordedConfigs.withLock { $0.last?.targetBitrateBps } == TransportProfile.tailnet.initialBitrateBps)
+        do {
+            let relayPort = try #require(await controller.tailnetRelayServer?.boundPort)
+            let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
 
-        let keyDown = try SurfaceInput(
-            surfaceRevision: 1,
-            event: .key(scancode: 6, isDown: true, modifiers: [.command])
-        ).encode()
-        try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
-        try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
+            _ = try await client.pair(
+                host: "127.0.0.1",
+                port: relayPort,
+                hostPublicKey: hostKey.publicKey,
+                preSharedKey: offer.ticket.preSharedKey,
+                clientName: "Alex iPhone"
+            )
+            try await waitUntilMain { controller.isSharingBadgeVisible }
+            #expect(controller.activeTransportKind == .tailscaleDirect)
+            try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
+            try await waitUntilMain { controller.isCaptureActive }
+            let lastTargetBitrate = recordedConfigs.withLock { $0.last?.targetBitrateBps }
+            #expect(lastTargetBitrate == TransportProfile.tailnet.initialBitrateBps)
 
-        await controller.setTailscalePeerPolicy(.allowedLogins(["other@example.com"]))
-        try await waitUntilMain { !controller.isSharingBadgeVisible }
-        #expect(await controller.inputEngine.hasHeldInputs == false)
-        await client.close()
+            let keyDown = try SurfaceInput(
+                surfaceRevision: 1,
+                event: .key(scancode: 6, isDown: true, modifiers: [.command])
+            ).encode()
+            try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
+            try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
 
-        await controller.setTailscalePeerPolicy(.allowedLogins(["alex@example.com"]))
-        let engine = ConnectionCheckEngine(
-            clientStaticKey: clientKey,
-            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: relayPort) }
-        )
-        let probeResult = try await engine.diagnoseRoute(
-            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
-            hostPublicKey: hostKey.publicKey,
-            hostAllowance: .personal,
-            timeoutSeconds: 2.0
-        )
-        #expect(probeResult.status.isReachable)
-        #expect(controller.isSharingBadgeVisible == false)
-        #expect(controller.isCaptureActive == false)
-        await controller.stopHosting()
+            await controller.setTailscalePeerPolicy(.allowedLogins(["other@example.com"]))
+            try await waitUntilMain { !controller.isSharingBadgeVisible }
+            #expect(await controller.inputEngine.hasHeldInputs == false)
+            await client.close()
+
+            await controller.setTailscalePeerPolicy(.allowedLogins(["alex@example.com"]))
+            let engine = ConnectionCheckEngine(
+                clientStaticKey: clientKey,
+                tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: relayPort) }
+            )
+            let probeResult = try await engine.diagnoseRoute(
+                .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
+                hostPublicKey: hostKey.publicKey,
+                hostAllowance: .personal,
+                timeoutSeconds: 2.0
+            )
+            #expect(probeResult.status.isReachable)
+            #expect(controller.isSharingBadgeVisible == false)
+            #expect(controller.isCaptureActive == false)
+            await controller.stopHosting()
+        } catch {
+            await client.close()
+            await controller.stopHosting()
+            throw error
+        }
     }
 
     @Test("Host allows only its signer by default, and the opt-in parses logins and tags and updates the live server")

@@ -16,6 +16,34 @@ struct TailnetRelayTestHost: Sendable {
         await server.stop()
         await arbiter.stopAll()
     }
+
+    func withStartedPort<T>(
+        extraServer: HostQuicServer? = nil,
+        _ body: (UInt16) async throws -> T
+    ) async throws -> T {
+        let port = try await server.listen()
+        do {
+            let value = try await body(port)
+            await stop(with: extraServer)
+            return value
+        } catch {
+            await stop(with: extraServer)
+            throw error
+        }
+    }
+}
+
+extension ClientQuicTransport {
+    func withCleanup<T>(_ body: (ClientQuicTransport) async throws -> T) async throws -> T {
+        do {
+            let value = try await body(self)
+            await close()
+            return value
+        } catch {
+            await close()
+            throw error
+        }
+    }
 }
 
 func makeTailnetRelayHost(
@@ -384,5 +412,77 @@ final class ManualApprovalGate: Sendable {
             return state.decisionWaiters.remove(at: index)
         }
         waiter?.continuation.resume(returning: result)
+    }
+}
+
+actor MutableWhoisPeerVerifier: TailnetPeerVerifier {
+    private var identities: [String: TailscalePeerIdentity]
+    private var gatedAddress: String?
+    private var gate: ReadyDeliveryGate?
+    private(set) var whoisCallCount = 0
+
+    init(identities: [String: TailscalePeerIdentity]) {
+        self.identities = identities
+    }
+
+    func setIdentity(for address: String, identity: TailscalePeerIdentity) {
+        identities[address] = identity
+    }
+
+    func armGate(for address: String, gate: ReadyDeliveryGate) {
+        gatedAddress = address
+        self.gate = gate
+    }
+
+    func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        whoisCallCount += 1
+        if gatedAddress == remoteAddress, let armedGate = gate {
+            gatedAddress = nil
+            gate = nil
+            await armedGate.enterAndWait()
+            if Task.isCancelled {
+                throw .connectionClosed
+            }
+        }
+        guard let identity = identities[remoteAddress] else {
+            throw .tailscalePeerDenied("unknown peer \(remoteAddress)")
+        }
+        return identity
+    }
+}
+
+func assertTailscalePairThenLANConnect(
+    relay: TailnetRelayTestHost,
+    ports: (relay: UInt16, lan: UInt16),
+    peerStore: InMemoryPeerStore,
+    verifier: StubTailnetPeerVerifier,
+    connectedKinds: borrowing Mutex<[PeerTransportKind]>
+) async throws {
+    let ticket = await relay.arbiter.beginPairing(mode: .qrCode)
+    let hostPublicKey = await relay.server.hostStaticKey.publicKey
+    let denied = NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")
+    try await expectRejectedTailscalePairing(ports.relay, hostPublicKey, ticket.preSharedKey, denied)
+    #expect(try await peerStore.loadPeers().isEmpty)
+    #expect(await verifier.whoisCallCount == 1)
+
+    relay.driver.reassignRelaySources(everyLoopbackPort(from: "100.80.12.10"))
+    try await ClientQuicTransport().withCleanup { client in
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: ports.relay,
+            hostPublicKey: hostPublicKey,
+            preSharedKey: ticket.preSharedKey,
+            clientName: "Alex iPhone"
+        )
+        #expect(try await peerStore.loadPeers().count == 1)
+        try await waitForNetworkTestCondition(label: "tailscale") { connectedKinds.withLock { $0.count >= 1 } }
+        #expect(connectedKinds.withLock { $0.last } == .tailscaleDirect)
+        await client.close()
+
+        let whoisBeforeLAN = await verifier.whoisCallCount
+        _ = try await client.connect(host: "127.0.0.1", port: ports.lan, hostPublicKey: hostPublicKey)
+        #expect(await verifier.whoisCallCount == whoisBeforeLAN)
+        try await waitForNetworkTestCondition(label: "LAN") { connectedKinds.withLock { $0.count >= 2 } }
+        #expect(connectedKinds.withLock { $0.last } == .localNetwork)
     }
 }
