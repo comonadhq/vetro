@@ -155,14 +155,14 @@ struct HostTailscaleTests {
         }
 
         try await controller.startHosting(port: 0)
-        let port = try #require(controller.listeningPort)
+        let relayPort = try #require(await controller.tailnetRelayServer?.boundPort)
         let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
 
         let clientKey = NoisePrivateKey()
         let client = ClientQuicTransport(clientStaticKey: clientKey)
         _ = try await client.pair(
             host: "127.0.0.1",
-            port: port,
+            port: relayPort,
             hostPublicKey: hostKey.publicKey,
             preSharedKey: offer.ticket.preSharedKey,
             clientName: "Alex iPhone"
@@ -188,7 +188,7 @@ struct HostTailscaleTests {
         await controller.setTailscalePeerPolicy(.allowedLogins(["alex@example.com"]))
         let engine = ConnectionCheckEngine(
             clientStaticKey: clientKey,
-            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: port) }
+            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: relayPort) }
         )
         let probeResult = try await engine.diagnoseRoute(
             .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
@@ -256,10 +256,12 @@ private func makeTailscaleCaptureController(
     hostKey: NoisePrivateKey,
     onEncoderConfig: @escaping @Sendable (VideoEncoderConfiguration) -> Void
 ) throws -> HostSessionController {
-    let verifier = StubHostPeerVerifier(
+    let driver = try HostFakeTailnetDriver(
+        status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())),
+        relaySources: everyHostLoopbackPort(from: "100.80.12.10"),
         whoisByAddress: [
             "100.80.12.10": .success(
-                TailscalePeerIdentity(nodeID: "n-1", loginName: "alex@example.com", isOnline: true)
+                TailscalePeerIdentity(nodeID: "CLIENTNODE1", loginName: "alex@example.com", isOnline: true)
             )
         ]
     )
@@ -279,25 +281,8 @@ private func makeTailscaleCaptureController(
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
         displayBoundsResolver: { _ in .defaultBounds },
         lanAddressResolver: { "127.0.0.1" },
-        tailnetPeerVerifier: verifier,
-        tailnetSettings: makeIsolatedHostTailnetSettings(),
-        tailscalePeerPolicy: .anyOnlineTailnetPeer,
-        remoteAddressExtractor: { _ in "100.80.12.10" }
+        hostTailnet: makeFakeHostTailnet(driver: driver),
+        tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true),
+        tailscalePeerPolicy: .anyOnlineTailnetPeer
     )
-}
-
-private actor StubHostPeerVerifier: TailnetPeerVerifier {
-    private let whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]
-
-    init(whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]) {
-        self.whoisByAddress = whoisByAddress
-    }
-
-    func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
-        let normalized = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
-        if let result = whoisByAddress[normalized] {
-            return try result.get()
-        }
-        throw .tailscalePeerDenied("unknown peer \(normalized)")
-    }
 }

@@ -449,14 +449,14 @@ extension HostQuicServer {
         } catch {
             throw .handshakeFailed(error)
         }
-        if case .tailnetRelay = ingress, remoteAddress == nil {
-            throw .peerRejected(.tailscalePeerDenied("the relay flow has no tailnet peer"))
-        }
         let routeContext = try await arbiter.authorizeTailscalePeer(
-            remoteAddress: remoteAddress,
-            listenerID: listenerID,
-            acceptedEpoch: acceptedEpoch,
-            channelID: channelID,
+            IncomingTailscaleAuthorization(
+                ingress: ingress.kind,
+                remoteAddress: remoteAddress,
+                listenerID: listenerID,
+                acceptedEpoch: acceptedEpoch,
+                channelID: channelID
+            ),
             on: channel
         )
         do throws(NetworkAdapterError) {

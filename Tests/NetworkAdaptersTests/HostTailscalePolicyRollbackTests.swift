@@ -206,12 +206,17 @@ struct HostTailscalePolicyRollbackTests {
             "100.80.12.10": TailscalePeerIdentity(nodeID: "node-1", loginName: "owner@example.com", isOnline: true)
         ])
         let secondVerifier = MutableWhoisPeerVerifier(identities: [:])
-        let server = HostQuicServer(
+        let arbiter = HostSessionArbiter(
             hostStaticKey: hostKey,
             peerStore: peerStore,
             tailnetPeerVerifier: firstVerifier,
-            tailscalePeerPolicy: .allowedLogins(["owner@example.com"]),
-            remoteAddressExtractor: { _ in "100.80.12.10" }
+            tailscalePeerPolicy: .allowedLogins(["owner@example.com"])
+        )
+        let driver = FakeTailnetNodeDriver(relaySources: everyLoopbackPort(from: "100.80.12.10"))
+        let server = HostQuicServer(
+            arbiter: arbiter,
+            configuration: HostQuicConfiguration(),
+            ingress: .tailnetRelay(driver)
         )
         let port = try await server.listen(port: 0)
         let client = ClientQuicTransport(clientStaticKey: clientKey)
@@ -220,6 +225,7 @@ struct HostTailscalePolicyRollbackTests {
                 await peerStore.releaseGate()
                 await client.close()
                 await server.stop()
+                await arbiter.stopAll()
             }
         }
 
@@ -269,22 +275,38 @@ struct HostTailscalePolicyRollbackTests {
         var identities = extraIdentities
         identities["100.80.12.10"] = TailscalePeerIdentity(nodeID: "node-1", loginName: loginName, isOnline: true)
         let verifier = MutableWhoisPeerVerifier(identities: identities)
-        let simulatedRemote = Mutex<String>("100.80.12.10")
-        let server = HostQuicServer(
+        let arbiter = HostSessionArbiter(
             hostStaticKey: hostKey,
             peerStore: peerStore,
             tailnetPeerVerifier: verifier,
             tailscalePeerPolicy: .anyOnlineTailnetPeer,
-            whoisTimeoutSeconds: Self.whoisTimeoutPastSuiteTimeLimitSeconds,
-            remoteAddressExtractor: { _ in simulatedRemote.withLock { $0 } }
+            whoisTimeoutSeconds: Self.whoisTimeoutPastSuiteTimeLimitSeconds
         )
-        let port = try await server.listen(port: 0)
+        let driver = FakeTailnetNodeDriver(relaySources: everyLoopbackPort(from: "100.80.12.10"))
+        let server = HostQuicServer(
+            arbiter: arbiter,
+            configuration: HostQuicConfiguration(),
+            ingress: .tailnetRelay(driver)
+        )
+        let relayPort = try await server.listen(port: 0)
+        let lanServer = HostQuicServer(
+            arbiter: arbiter,
+            configuration: HostQuicConfiguration(),
+            remoteAddressExtractor: { _ in secondRemoteAddress }
+        )
+        let lanPort = try await lanServer.listen(port: 0)
         let tailscaleClient = ClientQuicTransport(clientStaticKey: clientKey)
-        _ = try await tailscaleClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        _ = try await tailscaleClient.connect(host: "127.0.0.1", port: relayPort, hostPublicKey: hostKey.publicKey)
         let initialSessionID = try #require(await server.activeSessionID)
         try #require(await server.activeConnection?.transportKind == .tailscaleDirect)
 
-        simulatedRemote.withLock { $0 = secondRemoteAddress }
+        let secondPort: UInt16
+        if TailscaleAddressClassifier.isTailscaleIPAddress(secondRemoteAddress) {
+            driver.reassignRelaySources(everyLoopbackPort(from: secondRemoteAddress))
+            secondPort = relayPort
+        } else {
+            secondPort = lanPort
+        }
         let readyGate = ReadyDeliveryGate()
         await server.setReadyDeliverySender { _, _ throws(NetworkAdapterError) in
             await readyGate.enterAndWait()
@@ -293,12 +315,14 @@ struct HostTailscalePolicyRollbackTests {
         return DisplacedTailscaleFixture(
             hostKey: hostKey,
             clientKey: clientKey,
+            arbiter: arbiter,
             server: server,
+            lanServer: lanServer,
             verifier: verifier,
             tailscaleClient: tailscaleClient,
             lanClient: ClientQuicTransport(clientStaticKey: clientKey),
             readyGate: readyGate,
-            port: port,
+            port: secondPort,
             initialSessionID: initialSessionID
         )
     }
@@ -307,7 +331,9 @@ struct HostTailscalePolicyRollbackTests {
 private struct DisplacedTailscaleFixture: Sendable {
     let hostKey: NoisePrivateKey
     let clientKey: NoisePrivateKey
+    let arbiter: HostSessionArbiter
     let server: HostQuicServer
+    let lanServer: HostQuicServer
     let verifier: MutableWhoisPeerVerifier
     let tailscaleClient: ClientQuicTransport
     let lanClient: ClientQuicTransport
@@ -319,7 +345,9 @@ private struct DisplacedTailscaleFixture: Sendable {
         await readyGate.release()
         await lanClient.close()
         await tailscaleClient.close()
+        await lanServer.stop()
         await server.stop()
+        await arbiter.stopAll()
     }
 }
 

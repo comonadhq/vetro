@@ -33,30 +33,70 @@ public extension HostSessionArbiter {
     }
 }
 
+struct TailnetIngressInput: Equatable, Sendable {
+    let ingress: HostQuicIngressKind
+    let remoteAddress: String?
+}
+
+enum TailnetIngressDecision: Equatable, Sendable {
+    case localNetwork(normalizedRemoteAddress: String?)
+    case verifyEmbeddedTailnetPeer(normalizedIP: String)
+    case rejectTailnetPeer(reason: String)
+}
+
+struct IncomingTailscaleAuthorization: Sendable {
+    let ingress: HostQuicIngressKind
+    let remoteAddress: String?
+    let listenerID: UUID
+    let acceptedEpoch: UInt64
+    let channelID: UUID
+}
+
+func classifyTailnetIngress(_ input: TailnetIngressInput) -> TailnetIngressDecision {
+    let normalized = input.remoteAddress.map { TailscaleAddressClassifier.normalizeIPAddress($0) }
+    let isTailscaleIP = normalized.map { TailscaleAddressClassifier.isTailscaleIPAddress($0) } ?? false
+    switch input.ingress {
+    case .tailnetRelay:
+        guard let normalized, isTailscaleIP else {
+            return .rejectTailnetPeer(reason: "the relay flow has no tailnet peer")
+        }
+        return .verifyEmbeddedTailnetPeer(normalizedIP: normalized)
+    case .network:
+        if isTailscaleIP {
+            return .rejectTailnetPeer(reason: "Tailscale-range peer must connect through the embedded Tailnet relay")
+        }
+        return .localNetwork(normalizedRemoteAddress: normalized)
+    }
+}
+
 extension HostSessionArbiter {
     var tailnetPeerAdmission: TailnetSignerPolicy {
         TailnetSignerPolicy(signerLoginName: tailnetSignerLoginName, otherPeersOptIn: tailscalePeerPolicy)
     }
 
     func authorizeTailscalePeer(
-        remoteAddress: String?,
-        listenerID: UUID,
-        acceptedEpoch: UInt64,
-        channelID: UUID,
+        _ request: IncomingTailscaleAuthorization,
         on channel: any HostSessionWireChannel
     ) async throws(IncomingRejection) -> PeerRouteContext {
-        guard let remoteAddress, TailscaleAddressClassifier.isTailscaleIPAddress(remoteAddress) else {
+        let normalizedIP: String
+        switch classifyTailnetIngress(
+            TailnetIngressInput(ingress: request.ingress, remoteAddress: request.remoteAddress)
+        ) {
+        case let .localNetwork(normalizedRemoteAddress):
             return PeerRouteContext(
-                listenerID: listenerID,
-                acceptedEpoch: acceptedEpoch,
+                listenerID: request.listenerID,
+                acceptedEpoch: request.acceptedEpoch,
                 transportKind: .localNetwork,
-                remoteAddress: remoteAddress.map { TailscaleAddressClassifier.normalizeIPAddress($0) },
+                remoteAddress: normalizedRemoteAddress,
                 tailscalePeerIdentity: nil,
                 tailscaleLocalAPIGeneration: nil,
                 requiresQuickTunnelApproval: false
             )
+        case let .rejectTailnetPeer(reason):
+            throw .peerRejected(.tailscalePeerDenied(reason))
+        case let .verifyEmbeddedTailnetPeer(ip):
+            normalizedIP = ip
         }
-        let normalizedIP = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
         guard let verifier = tailnetPeerVerifier else {
             throw .handshakeFailed(.tailscaleLocalAPIUnavailable("Tailscale LocalAPI is not configured on Host"))
         }
@@ -64,11 +104,11 @@ extension HostSessionArbiter {
         let identity = try await performWhoisLookup(
             verifier: verifier,
             normalizedIP: normalizedIP,
-            channelID: channelID,
+            channelID: request.channelID,
             on: channel
         )
         do throws(NetworkAdapterError) {
-            try ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+            try ensureListenerEpochValid(listenerID: request.listenerID, epoch: request.acceptedEpoch)
         } catch {
             throw .handshakeFailed(error)
         }
@@ -81,8 +121,8 @@ extension HostSessionArbiter {
             throw .peerRejected(.tailscalePeerDenied("remote Tailscale peer denied by host policy"))
         }
         return PeerRouteContext(
-            listenerID: listenerID,
-            acceptedEpoch: acceptedEpoch,
+            listenerID: request.listenerID,
+            acceptedEpoch: request.acceptedEpoch,
             transportKind: .tailscaleDirect,
             remoteAddress: normalizedIP,
             tailscalePeerIdentity: identity,

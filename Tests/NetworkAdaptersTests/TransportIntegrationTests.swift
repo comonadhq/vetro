@@ -25,34 +25,39 @@ struct TransportIntegrationTests {
                 )
             ]
         )
-        let simulatedRemote = Mutex<String>("::ffff:100.80.12.99")
         let connectedKinds = Mutex<[PeerTransportKind]>([])
-        let server = HostQuicServer(
-            hostStaticKey: hostKey,
+        let relay = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailnetPeerVerifier: fakeVerifier,
-            tailscalePeerPolicy: .allowedLogins(["alex@example.com"]),
-            remoteAddressExtractor: { _ in simulatedRemote.withLock { $0 } }
+            verifier: fakeVerifier,
+            policy: .allowedLogins(["alex@example.com"]),
+            peerAddress: "::ffff:100.80.12.99"
         )
-        await server.setSessionEventHandler { event in
+        let lanServer = HostQuicServer(
+            arbiter: relay.arbiter,
+            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
+            remoteAddressExtractor: { _ in "192.168.1.25" }
+        )
+        await relay.arbiter.setSessionEventHandler { event in
             if case let .connected(session) = event {
                 connectedKinds.withLock { $0.append(session.transportKind) }
             }
         }
-        let port = try await server.listen()
-        defer { Task { await server.stop() } }
+        let relayPort = try await relay.server.listen()
+        let lanPort = try await lanServer.listen()
+        defer { Task { await relay.stop(with: lanServer) } }
 
-        let ticket = await server.beginPairing(mode: .qrCode)
-        try await expectTailscaleDeniedPairing(port: port, hostKey: hostKey.publicKey, psk: ticket.preSharedKey)
+        let ticket = await relay.arbiter.beginPairing(mode: .qrCode)
+        let denied = NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")
+        try await expectRejectedTailscalePairing(relayPort, hostKey.publicKey, ticket.preSharedKey, denied)
         #expect(try await peerStore.loadPeers().isEmpty)
         #expect(await fakeVerifier.whoisCallCount == 1)
 
-        simulatedRemote.withLock { $0 = "100.80.12.10" }
+        relay.driver.reassignRelaySources(everyLoopbackPort(from: "100.80.12.10"))
         let authorizedClient = ClientQuicTransport()
         _ = try await authorizedClient.pair(
             host: "127.0.0.1",
-            port: port,
+            port: relayPort,
             hostPublicKey: hostKey.publicKey,
             preSharedKey: ticket.preSharedKey,
             clientName: "Alex iPhone"
@@ -62,9 +67,8 @@ struct TransportIntegrationTests {
         #expect(connectedKinds.withLock { $0.last } == .tailscaleDirect)
         await authorizedClient.close()
 
-        simulatedRemote.withLock { $0 = "192.168.1.25" }
         let whoisBeforeLAN = await fakeVerifier.whoisCallCount
-        _ = try await authorizedClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        _ = try await authorizedClient.connect(host: "127.0.0.1", port: lanPort, hostPublicKey: hostKey.publicKey)
         #expect(await fakeVerifier.whoisCallCount == whoisBeforeLAN)
         try await waitForNetworkTestCondition(label: "LAN") { connectedKinds.withLock { $0.count >= 2 } }
         #expect(connectedKinds.withLock { $0.last } == .localNetwork)
@@ -139,16 +143,16 @@ struct TransportIntegrationTests {
                 )
             ]
         )
-        let server = HostQuicServer(
-            hostStaticKey: hostKey,
+        let relay = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: InMemoryPeerStore(),
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailnetPeerVerifier: fakeVerifier,
-            tailscalePeerPolicy: .anyOnlineTailnetPeer,
-            remoteAddressExtractor: { _ in "100.80.12.10" }
+            verifier: fakeVerifier,
+            policy: .anyOnlineTailnetPeer,
+            peerAddress: "100.80.12.10"
         )
+        let server = relay.server
         let port = try await server.listen()
-        defer { Task { await server.stop() } }
+        defer { Task { await relay.stop() } }
 
         let client = ClientQuicTransport()
         let ticket = await server.beginPairing(mode: .qrCode)
@@ -170,33 +174,28 @@ struct TransportIntegrationTests {
     func hostQuicServerFailsClosedWithoutLocalAPIOrMidWhoisStop() async throws {
         let hostKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
-        let unconfiguredServer = HostQuicServer(
-            hostStaticKey: hostKey,
+        let unconfigured = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailnetPeerVerifier: nil,
-            remoteAddressExtractor: { _ in "100.80.12.50" }
+            verifier: nil,
+            peerAddress: "100.80.12.50"
         )
-        let unconfiguredPort = try await unconfiguredServer.listen()
-        defer { Task { await unconfiguredServer.stop() } }
-        let ticket = await unconfiguredServer.beginPairing(mode: .qrCode)
-        try await expectTailscaleLocalAPIUnavailablePairing(
-            port: unconfiguredPort,
-            hostKey: hostKey.publicKey,
-            psk: ticket.preSharedKey
-        )
+        let unconfiguredPort = try await unconfigured.server.listen()
+        defer { Task { await unconfigured.stop() } }
+        let ticket = await unconfigured.server.beginPairing(mode: .qrCode)
+        let unavailable = NetworkAdapterError.tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI is unavailable")
+        try await expectRejectedTailscalePairing(unconfiguredPort, hostKey.publicKey, ticket.preSharedKey, unavailable)
         #expect(try await peerStore.loadPeers().isEmpty)
 
         let gatedVerifier = GatedWhoisPeerVerifier()
-        let gatedServer = HostQuicServer(
-            hostStaticKey: hostKey,
+        let gated = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailnetPeerVerifier: gatedVerifier,
-            remoteAddressExtractor: { _ in "100.80.12.51" }
+            verifier: gatedVerifier,
+            peerAddress: "100.80.12.51"
         )
-        let gatedPort = try await gatedServer.listen()
-        let gatedTicket = await gatedServer.beginPairing(mode: .qrCode)
+        let gatedPort = try await gated.server.listen()
+        let gatedTicket = await gated.server.beginPairing(mode: .qrCode)
         let client = ClientQuicTransport()
         let pairTask = Task {
             try await client.pair(
@@ -208,7 +207,7 @@ struct TransportIntegrationTests {
             )
         }
         await gatedVerifier.waitUntilWhoisEntered()
-        await gatedServer.stop()
+        await gated.stop()
         await gatedVerifier.releaseWhois()
         await #expect(throws: NetworkAdapterError.self) {
             _ = try await pairTask.value
@@ -251,15 +250,14 @@ struct TransportIntegrationTests {
                 pairedAtUnixSeconds: 100
             )
         )
-        let server = HostQuicServer(
-            hostStaticKey: hostKey,
+        let relay = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailnetPeerVerifier: nil,
-            remoteAddressExtractor: { _ in "100.80.12.77" }
+            verifier: nil,
+            peerAddress: "100.80.12.77"
         )
-        let port = try await server.listen()
-        defer { Task { await server.stop() } }
+        let port = try await relay.server.listen()
+        defer { Task { await relay.stop() } }
 
         let engine = ConnectionCheckEngine(
             clientStaticKey: clientKey,
@@ -289,17 +287,17 @@ struct TransportIntegrationTests {
             ]
         )
         let approvalGate = ManualApprovalGate()
-        let server = HostQuicServer(
-            hostStaticKey: hostKey,
+        let relay = makeTailnetRelayHost(
+            hostKey: hostKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            manualSASVerifier: { _ in await approvalGate.waitForDecision() },
-            tailnetPeerVerifier: fakeVerifier,
-            tailscalePeerPolicy: .anyOnlineTailnetPeer,
-            remoteAddressExtractor: { _ in "100.80.12.10" }
+            verifier: fakeVerifier,
+            policy: .anyOnlineTailnetPeer,
+            peerAddress: "100.80.12.10"
         )
+        let server = relay.server
+        await server.setManualSASVerifier { _ in await approvalGate.waitForDecision() }
         let port = try await server.listen()
-        defer { Task { await server.stop() } }
+        defer { Task { await relay.stop() } }
 
         let ticket = await server.beginPairing(mode: .manualDetails)
         let client = ClientQuicTransport()
@@ -325,46 +323,55 @@ struct TransportIntegrationTests {
     }
 }
 
-private func expectTailscaleDeniedPairing(
-    port: UInt16,
-    hostKey: NoisePublicKey,
-    psk: NoisePreSharedKey
-) async throws {
-    let deniedClient = ClientQuicTransport()
-    defer { Task { await deniedClient.close() } }
-    do {
-        _ = try await deniedClient.pair(
-            host: "127.0.0.1",
-            port: port,
-            hostPublicKey: hostKey,
-            preSharedKey: psk,
-            clientName: "Denied Phone"
-        )
-        Issue.record("Expected unauthorized Tailscale peer to be rejected")
-    } catch {
-        #expect(error == .tailscalePeerDenied("remote Tailscale peer denied by host policy"))
+private struct TailnetRelayTestHost: Sendable {
+    let arbiter: HostSessionArbiter
+    let driver: FakeTailnetNodeDriver
+    let server: HostQuicServer
+
+    func stop(with other: HostQuicServer? = nil) async {
+        await other?.stop()
+        await server.stop()
+        await arbiter.stopAll()
     }
 }
 
-private func expectTailscaleLocalAPIUnavailablePairing(
-    port: UInt16,
-    hostKey: NoisePublicKey,
-    psk: NoisePreSharedKey
+private func makeTailnetRelayHost(
+    hostKey: NoisePrivateKey,
+    peerStore: any PeerStore,
+    verifier: (any TailnetPeerVerifier)?,
+    policy: TailscalePeerPolicy? = .anyOnlineTailnetPeer,
+    peerAddress: String
+) -> TailnetRelayTestHost {
+    let config = HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true)
+    let arbiter = HostSessionArbiter(
+        hostStaticKey: hostKey,
+        peerStore: peerStore,
+        defaultInputEnabled: config.defaultInputEnabled,
+        tailnetPeerVerifier: verifier,
+        tailscalePeerPolicy: policy
+    )
+    let driver = FakeTailnetNodeDriver(relaySources: everyLoopbackPort(from: peerAddress))
+    let server = HostQuicServer(arbiter: arbiter, configuration: config, ingress: .tailnetRelay(driver))
+    return TailnetRelayTestHost(arbiter: arbiter, driver: driver, server: server)
+}
+
+private func expectRejectedTailscalePairing(
+    _ port: UInt16,
+    _ hostKey: NoisePublicKey,
+    _ psk: NoisePreSharedKey,
+    _ expectedError: NetworkAdapterError
 ) async throws {
     let client = ClientQuicTransport()
-    defer { Task { await client.close() } }
-    do {
+    await #expect(throws: expectedError) {
         _ = try await client.pair(
             host: "127.0.0.1",
             port: port,
             hostPublicKey: hostKey,
             preSharedKey: psk,
-            clientName: "Unconfigured Phone"
+            clientName: "Rejected Phone"
         )
-        Issue.record("Expected LocalAPI unavailability rejection")
-    } catch {
-        #expect(error == .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI is unavailable"))
     }
+    await client.close()
 }
 
 private func installPingEchoHandler(
