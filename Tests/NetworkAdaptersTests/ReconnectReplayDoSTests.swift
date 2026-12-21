@@ -2,9 +2,82 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import Network
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
+
+private final class PeerDisconnectLatch: Sendable {
+    private struct State {
+        var disconnectedKeys: Set<NoisePublicKey> = []
+        var waiters: [UUID: (key: NoisePublicKey, continuation: CheckedContinuation<Bool, Never>)] = [:]
+        var endedWaiterIDs: Set<UUID> = []
+    }
+
+    private enum Registration {
+        case alreadyDisconnected
+        case ended
+        case waiting
+    }
+
+    private let state = Mutex(State())
+
+    func recordDisconnect(of peerKey: NoisePublicKey) {
+        let matched = state.withLock { box -> [CheckedContinuation<Bool, Never>] in
+            box.disconnectedKeys.insert(peerKey)
+            let ids = box.waiters.compactMap { $0.value.key == peerKey ? $0.key : nil }
+            return ids.compactMap { box.waiters.removeValue(forKey: $0)?.continuation }
+        }
+        for continuation in matched {
+            continuation.resume(returning: true)
+        }
+    }
+
+    func waitForDisconnect(of peerKey: NoisePublicKey, timeout: Duration) async -> Bool {
+        let waiterID = UUID()
+        let timeoutTask = Task {
+            try? await Task.sleep(for: timeout)
+            self.finishWaiter(waiterID, matched: false)
+        }
+        defer { timeoutTask.cancel() }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let registration = state.withLock { box -> Registration in
+                    if box.disconnectedKeys.contains(peerKey) {
+                        box.endedWaiterIDs.remove(waiterID)
+                        return .alreadyDisconnected
+                    }
+                    if Task.isCancelled || box.endedWaiterIDs.remove(waiterID) != nil {
+                        return .ended
+                    }
+                    box.waiters[waiterID] = (peerKey, continuation)
+                    return .waiting
+                }
+                switch registration {
+                case .alreadyDisconnected:
+                    continuation.resume(returning: true)
+                case .ended:
+                    continuation.resume(returning: false)
+                case .waiting:
+                    break
+                }
+            }
+        } onCancel: {
+            self.finishWaiter(waiterID, matched: false)
+        }
+    }
+
+    private func finishWaiter(_ waiterID: UUID, matched: Bool) {
+        let continuation = state.withLock { box -> CheckedContinuation<Bool, Never>? in
+            if let entry = box.waiters.removeValue(forKey: waiterID) {
+                return entry.continuation
+            }
+            box.endedWaiterIDs.insert(waiterID)
+            return nil
+        }
+        continuation?.resume(returning: matched)
+    }
+}
 
 @Suite("Reconnect Message 1 Replay DoS Protection", .loopbackNetwork, .serialized, .timeLimit(.minutes(1)))
 struct ReconnectReplayDoSTests {
@@ -21,6 +94,12 @@ struct ReconnectReplayDoSTests {
             PairedPeer(id: "cB", name: "iPad B", publicKey: clientBKey.publicKey, pairedAtUnixSeconds: 101)
         ])
         let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let disconnectLatch = PeerDisconnectLatch()
+        await server.setSessionEventHandler { event in
+            if case let .disconnected(_, peerPublicKey, _) = event {
+                disconnectLatch.recordDisconnect(of: peerPublicKey)
+            }
+        }
         await installPingEcho(on: server)
         let port = try await server.listen(port: 0)
         defer { Task { await server.stop() } }
@@ -37,6 +116,9 @@ struct ReconnectReplayDoSTests {
         let pong = try await clientB.receiveFrame()
         #expect(try ControlMessage.decode(pong.payload) == .pong(timestampMs: 4201))
         await clientB.close()
+        let disconnectedB = await disconnectLatch.waitForDisconnect(of: clientBKey.publicKey, timeout: .seconds(2))
+        #expect(disconnectedB)
+        #expect(await server.activePeerPublicKey == nil)
 
         let heldBeforePairing = try await openHeldQuicReconnect(port: port, wireMessage1: replayedMsg1)
         defer { Task { await heldBeforePairing.channel.close() } }
