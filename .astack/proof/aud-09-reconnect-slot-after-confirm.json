@@ -1,0 +1,219 @@
+{
+  "version": 1,
+  "change": "aud-09-reconnect-slot-after-confirm",
+  "base": "9b40ce60323a768cecb078201fc599a9316bbc73",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/ReconnectReplayDoSTests.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "formal/HostSession.tla",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "formal/HostSession.cfg",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "B01-AUTH-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "symbol": "HostSessionArbiter"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Only a cryptographically confirmed handshake reserves the exclusive pending handshake slot.",
+        "modelRef": "PendingSlotRequiresConfirmation"
+      },
+      {
+        "name": "At most one peer holds the confirmed pending handshake slot at any time.",
+        "modelRef": "AtMostOnePendingHandshakeSlot"
+      },
+      {
+        "name": "Revoking a peer removes any pending handshake slot and blocks later confirmation.",
+        "modelRef": "PendingPeersAreAuthorized"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "B01-AUTH-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "HandshakeSlotPolicyState",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+          "symbol": "HandshakeSlotPolicyState"
+        }
+      },
+      {
+        "name": "AdmissionDecision",
+        "link": {
+          "path": "Sources/NetworkAdapters/NetworkAdapterError.swift",
+          "symbol": "NetworkAdapterError"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "evaluateAdmission",
+        "from": "HandshakeSlotPolicyState",
+        "to": "AdmissionDecision",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+          "symbol": "evaluateAdmission"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Pure value equality on Result<Void, NetworkAdapterError>: evaluateAdmission checks listener epoch and update gate first, revocation second, confirmed pending slots third, and active peer contention last with zero side effects.",
+    "laws": [],
+    "typedWitness": "Tests/NetworkAdaptersTests/ReconnectReplayDoSTests.swift"
+  },
+  "abstraction": {
+    "hides": "Read-only pre-confirmation availability checks via HandshakeSlotPolicyState and post-confirmation exclusive slot reservation via withConfirmedHandshakeSlot inside HostSessionArbiter.",
+    "callersKnow": [
+      "Unconfirmed Noise_IK reconnect message 1 replays and unconfirmed pairing message 1 attempts never insert into pendingHandshakes or trigger hostBusy for other peers.",
+      "Once a peer proves live key possession via verified AEAD HandshakeConfirmation, withConfirmedHandshakeSlot checks revocation and reserves the exclusive slot atomically.",
+      "A second distinct peer confirming after another peer won the confirmed slot or active Session receives an authenticated hostBusy rejection."
+    ],
+    "deletionTest": "Calling reserveHandshakeSlot before verifyClientHandshakeConfirmationBytes lets an attacker replaying a captured Noise_IK message 1 block all other paired Clients and pairings with hostBusy for the full handshake timeout (#131).",
+    "alternatives": [
+      {
+        "name": "Keep a replay cache of Noise_IK message 1 ciphertexts",
+        "rejectedBecause": "A replay cache still allows an attacker with a fresh unconfirmed message 1 or bounded cache eviction to reserve the exclusive slot before client confirmation, whereas deferring slot reservation until after confirmation eliminates the pre-confirmation lock completely."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+          "symbol": "ensureHandshakeSlotAvailable"
+        },
+        "modelAction": "ReceiveReconnectMsg1"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+          "symbol": "reserveHandshakeSlot"
+        },
+        "modelAction": "ConfirmReconnect"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift",
+          "symbol": "authenticateReconnectPeer"
+        },
+        "modelAction": "FinishReconnect"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift",
+          "symbol": "authenticatePairingPeer"
+        },
+        "modelAction": "PairClient"
+      }
+    ],
+    "omitted": [
+      "HostSession.tla models Clients = {\"c1\", \"c2\"} and TicketIds = {1, 2} without Noise AEAD wire framing; live QUIC and Dual-WSS replay, unconfirmed pairing, concurrent confirmation, and revocation paths are verified by ReconnectReplayDoSTests."
+    ]
+  },
+  "model": {
+    "module": "formal/HostSession.tla",
+    "config": "formal/HostSession.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Clients = {\"c1\", \"c2\"}, TicketIds = {1, 2}, hosting in BOOLEAN, pairingVisible in BOOLEAN, separate unconfirmedReconnects and confirmedReconnects sets, single confirmed pendingReconnects slot, and fairness on ExpireTicket."
+    ],
+    "fairness": [
+      "WF_vars(ExpireTicket)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "ActivePeerIsAuthorized",
+      "PendingPeersAreAuthorized",
+      "PendingSlotRequiresConfirmation",
+      "AtMostOnePendingHandshakeSlot",
+      "NoHoldWithoutActiveSession",
+      "SingleUsePairingTicket",
+      "AtMostOneActiveTicket",
+      "NoActiveTicketWhenStopped",
+      "NoActiveTicketWhenDismissed"
+    ],
+    "properties": [
+      "TicketEventuallyEnds"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/HostSession.tla",
+      "action": "ReceiveReconnectMsg1",
+      "original": "    /\\ unconfirmedReconnects' = unconfirmedReconnects \\cup {c}\n    /\\ pendingReconnects' = pendingReconnects",
+      "replacement": "    /\\ unconfirmedReconnects' = unconfirmedReconnects \\cup {c}\n    /\\ pendingReconnects' = pendingReconnects \\cup {c}",
+      "defect": "Reserve the exclusive pending handshake slot on unconfirmed Noise_IK message 1 before client confirmation.",
+      "expect": {
+        "kind": "invariant",
+        "name": "PendingSlotRequiresConfirmation"
+      }
+    },
+    {
+      "file": "formal/HostSession.tla",
+      "action": "ConfirmReconnect",
+      "original": "    /\\ c \\in unconfirmedReconnects\n    /\\ c \\notin revokedPeers\n    /\\ c \\in pairedPeers\n    /\\ (activePeer = \"none\" \\/ activePeer = c)\n    /\\ pendingReconnects \\subseteq {c}",
+      "replacement": "    /\\ c \\in unconfirmedReconnects\n    /\\ c \\notin revokedPeers\n    /\\ c \\in pairedPeers\n    /\\ (activePeer = \"none\" \\/ activePeer = c)",
+      "defect": "Allow a second distinct confirmed peer to enter pendingReconnects concurrently.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AtMostOnePendingHandshakeSlot"
+      }
+    },
+    {
+      "file": "formal/HostSession.tla",
+      "action": "RevokePeer",
+      "original": "    /\\ unconfirmedReconnects' = unconfirmedReconnects \\ {c}\n    /\\ confirmedReconnects' = confirmedReconnects \\ {c}\n    /\\ pendingReconnects' = pendingReconnects \\ {c}",
+      "replacement": "    /\\ unconfirmedReconnects' = unconfirmedReconnects \\ {c}\n    /\\ confirmedReconnects' = confirmedReconnects \\ {c}\n    /\\ pendingReconnects' = pendingReconnects",
+      "defect": "Leave a revoked peer holding the confirmed pending handshake slot.",
+      "expect": {
+        "kind": "invariant",
+        "name": "PendingPeersAreAuthorized"
+      }
+    }
+  ],
+  "limits": [
+    "ReconnectReplayDoSTests verifies live loopback QUIC and Dual-WSS unconfirmed reconnect and pairing holds, concurrent confirmation contention, and revocation during unconfirmed reconnect. Cross-network packet capture timing is outside unit tests."
+  ]
+}

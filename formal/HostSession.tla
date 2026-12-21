@@ -14,13 +14,15 @@ VARIABLES
     consumedTickets,
     pairedPeers,
     revokedPeers,
+    unconfirmedReconnects,
+    confirmedReconnects,
     pendingReconnects,
     activePeer,
     sessionHold,
     inputEnabled,
     lastError
 
-vars == <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
+vars == <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
 
 Init ==
     /\ hosting = TRUE
@@ -31,6 +33,8 @@ Init ==
     /\ consumedTickets = {}
     /\ pairedPeers = {}
     /\ revokedPeers = {}
+    /\ unconfirmedReconnects = {}
+    /\ confirmedReconnects = {}
     /\ pendingReconnects = {}
     /\ activePeer = "none"
     /\ sessionHold = "none"
@@ -45,7 +49,7 @@ IssueTicket ==
         /\ issuedTickets' = issuedTickets \cup {t}
         /\ invalidatedTickets' = invalidatedTickets \cup activeTickets
         /\ activeTickets' = {t}
-        /\ UNCHANGED <<hosting, consumedTickets, pairedPeers, revokedPeers, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
+        /\ UNCHANGED <<hosting, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
 
 DismissPairing ==
     /\ hosting = TRUE
@@ -53,14 +57,14 @@ DismissPairing ==
     /\ pairingVisible' = FALSE
     /\ invalidatedTickets' = invalidatedTickets \cup activeTickets
     /\ activeTickets' = {}
-    /\ UNCHANGED <<hosting, issuedTickets, consumedTickets, pairedPeers, revokedPeers, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
+    /\ UNCHANGED <<hosting, issuedTickets, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
 
 ExpireTicket ==
     /\ activeTickets # {}
     /\ invalidatedTickets' = invalidatedTickets \cup activeTickets
     /\ activeTickets' = {}
     /\ lastError' = "expired"
-    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, consumedTickets, pairedPeers, revokedPeers, pendingReconnects, activePeer, sessionHold, inputEnabled>>
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled>>
 
 PairClient(c) ==
     /\ hosting = TRUE
@@ -77,7 +81,7 @@ PairClient(c) ==
         /\ activePeer' = c
         /\ sessionHold' = c
         /\ lastError' = "none"
-        /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, invalidatedTickets, revokedPeers, pendingReconnects, inputEnabled>>
+        /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, invalidatedTickets, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, inputEnabled>>
 
 PairClientSaveFails(c) ==
     /\ hosting = TRUE
@@ -87,15 +91,34 @@ PairClientSaveFails(c) ==
         /\ consumedTickets' = consumedTickets \cup {t}
         /\ activeTickets' = activeTickets \ {t}
         /\ lastError' = "saveFailed"
-        /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, invalidatedTickets, pairedPeers, revokedPeers, pendingReconnects, activePeer, sessionHold, inputEnabled>>
+        /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, invalidatedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled>>
 
-StartReconnect(c) ==
+ReceiveReconnectMsg1(c) ==
     /\ hosting = TRUE
     /\ c \in Clients
     /\ c \notin revokedPeers
     /\ c \in pairedPeers
     /\ (activePeer = "none" \/ activePeer = c)
     /\ pendingReconnects \subseteq {c}
+    /\ unconfirmedReconnects' = unconfirmedReconnects \cup {c}
+    /\ pendingReconnects' = pendingReconnects
+    /\ lastError' = "none"
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, confirmedReconnects, activePeer, sessionHold, inputEnabled>>
+
+DropUnconfirmedReconnect(c) ==
+    /\ c \in unconfirmedReconnects
+    /\ unconfirmedReconnects' = unconfirmedReconnects \ {c}
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
+
+ConfirmReconnect(c) ==
+    /\ hosting = TRUE
+    /\ c \in unconfirmedReconnects
+    /\ c \notin revokedPeers
+    /\ c \in pairedPeers
+    /\ (activePeer = "none" \/ activePeer = c)
+    /\ pendingReconnects \subseteq {c}
+    /\ unconfirmedReconnects' = unconfirmedReconnects \ {c}
+    /\ confirmedReconnects' = confirmedReconnects \cup {c}
     /\ pendingReconnects' = pendingReconnects \cup {c}
     /\ lastError' = "none"
     /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, activePeer, sessionHold, inputEnabled>>
@@ -106,41 +129,43 @@ FinishReconnect(c) ==
     /\ (activePeer = "none" \/ activePeer = c)
     /\ activePeer' = c
     /\ sessionHold' = c
+    /\ confirmedReconnects' = confirmedReconnects \ {c}
     /\ pendingReconnects' = pendingReconnects \ {c}
     /\ lastError' = "none"
-    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, inputEnabled>>
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, inputEnabled>>
 
 RejectBusyClient(c) ==
     /\ hosting = TRUE
     /\ c \in Clients
     /\ c \notin revokedPeers
     /\ c \in pairedPeers
-    /\ activePeer # "none"
-    /\ activePeer # c
+    /\ ((activePeer # "none" /\ activePeer # c) \/ (pendingReconnects # {} /\ pendingReconnects # {c}))
     /\ lastError' = "hostBusy"
-    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, pendingReconnects, activePeer, sessionHold, inputEnabled>>
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled>>
 
 ToggleViewOnly ==
     /\ inputEnabled' = ~inputEnabled
-    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, pendingReconnects, activePeer, sessionHold, lastError>>
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, lastError>>
 
 ReceiveInput ==
     /\ hosting = TRUE
     /\ activePeer # "none"
     /\ inputEnabled = TRUE
     /\ lastError' = "none"
-    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, pendingReconnects, activePeer, sessionHold, inputEnabled>>
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled>>
 
 RejectViewOnlyInput ==
     /\ hosting = TRUE
     /\ activePeer # "none"
     /\ inputEnabled = FALSE
     /\ lastError' = "inputDisabled"
-    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, pendingReconnects, activePeer, sessionHold, inputEnabled>>
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled>>
 
 RevokePeer(c) ==
     /\ c \in Clients
     /\ revokedPeers' = revokedPeers \cup {c}
+    /\ unconfirmedReconnects' = unconfirmedReconnects \ {c}
+    /\ confirmedReconnects' = confirmedReconnects \ {c}
     /\ pendingReconnects' = pendingReconnects \ {c}
     /\ activePeer' = IF activePeer = c THEN "none" ELSE activePeer
     /\ sessionHold' = IF activePeer = c THEN "none" ELSE sessionHold
@@ -150,19 +175,19 @@ RevokePeer(c) ==
 DeletePeer(c) ==
     /\ c \in revokedPeers
     /\ pairedPeers' = pairedPeers \ {c}
-    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, revokedPeers, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
 
 ClearMark(c) ==
     /\ c \in revokedPeers
     /\ c \notin pairedPeers
     /\ revokedPeers' = revokedPeers \ {c}
-    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
 
 DisconnectActive ==
     /\ activePeer # "none"
     /\ activePeer' = "none"
     /\ sessionHold' = "none"
-    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, pendingReconnects, inputEnabled, lastError>>
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, inputEnabled, lastError>>
 
 SleepActive ==
     /\ activePeer # "none"
@@ -170,7 +195,7 @@ SleepActive ==
     /\ activePeer' = "none"
     /\ sessionHold' = "none"
     /\ lastError' = "sleeping"
-    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, pendingReconnects, inputEnabled>>
+    /\ UNCHANGED <<hosting, pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, inputEnabled>>
 
 StopHosting ==
     /\ hosting = TRUE
@@ -178,6 +203,8 @@ StopHosting ==
     /\ pairingVisible' = FALSE
     /\ invalidatedTickets' = invalidatedTickets \cup activeTickets
     /\ activeTickets' = {}
+    /\ unconfirmedReconnects' = {}
+    /\ confirmedReconnects' = {}
     /\ pendingReconnects' = {}
     /\ activePeer' = "none"
     /\ sessionHold' = "none"
@@ -186,7 +213,7 @@ StopHosting ==
 StartHosting ==
     /\ hosting = FALSE
     /\ hosting' = TRUE
-    /\ UNCHANGED <<pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
+    /\ UNCHANGED <<pairingVisible, issuedTickets, activeTickets, invalidatedTickets, consumedTickets, pairedPeers, revokedPeers, unconfirmedReconnects, confirmedReconnects, pendingReconnects, activePeer, sessionHold, inputEnabled, lastError>>
 
 Next ==
     \/ IssueTicket
@@ -194,7 +221,9 @@ Next ==
     \/ ExpireTicket
     \/ \E c \in Clients : PairClient(c)
     \/ \E c \in Clients : PairClientSaveFails(c)
-    \/ \E c \in Clients : StartReconnect(c)
+    \/ \E c \in Clients : ReceiveReconnectMsg1(c)
+    \/ \E c \in Clients : DropUnconfirmedReconnect(c)
+    \/ \E c \in Clients : ConfirmReconnect(c)
     \/ \E c \in Clients : FinishReconnect(c)
     \/ \E c \in Clients : RejectBusyClient(c)
     \/ ToggleViewOnly
@@ -219,6 +248,8 @@ TypeOK ==
     /\ consumedTickets \subseteq issuedTickets
     /\ pairedPeers \subseteq Clients
     /\ revokedPeers \subseteq Clients
+    /\ unconfirmedReconnects \subseteq Clients
+    /\ confirmedReconnects \subseteq Clients
     /\ pendingReconnects \subseteq Clients
     /\ activePeer \in ActiveValues
     /\ sessionHold \in ActiveValues
@@ -230,6 +261,12 @@ ActivePeerIsAuthorized ==
 
 PendingPeersAreAuthorized ==
     pendingReconnects \subseteq (pairedPeers \ revokedPeers)
+
+PendingSlotRequiresConfirmation ==
+    pendingReconnects \subseteq confirmedReconnects
+
+AtMostOnePendingHandshakeSlot ==
+    Cardinality(pendingReconnects) <= 1
 
 NoHoldWithoutActiveSession ==
     /\ (activePeer = "none" => sessionHold = "none")

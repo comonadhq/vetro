@@ -2,6 +2,38 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 
+struct ConfirmedHandshakeContext: Sendable {
+    let remoteKey: NoisePublicKey
+    let routeContext: PeerRouteContext
+    let expectedRevocationGeneration: UInt64
+    let channel: any HostSessionWireChannel
+}
+
+struct HandshakeSlotPolicyState: Equatable, Sendable {
+    let isListenerEpochValid: Bool
+    let isRejectingNewSessionsForUpdate: Bool
+    let isPeerRevoking: Bool
+    let isPeerRevoked: Bool
+    let confirmedPendingPeerKeys: Set<NoisePublicKey>
+    let activePeerKey: NoisePublicKey?
+
+    func evaluateAdmission(for remoteKey: NoisePublicKey) -> Result<Void, NetworkAdapterError> {
+        guard isListenerEpochValid, !isRejectingNewSessionsForUpdate else {
+            return .failure(.connectionClosed)
+        }
+        guard !isPeerRevoking, !isPeerRevoked else {
+            return .failure(.unauthorizedPeer)
+        }
+        if confirmedPendingPeerKeys.contains(where: { $0 != remoteKey }) {
+            return .failure(.hostBusy)
+        }
+        if let activePeerKey, activePeerKey != remoteKey {
+            return .failure(.hostBusy)
+        }
+        return .success(())
+    }
+}
+
 extension HostSessionArbiter {
     func trackAcceptedChannel(
         _ channel: any HostSessionWireChannel,
@@ -38,21 +70,86 @@ extension HostSessionArbiter {
         }
     }
 
-    func ensurePeerNotRevoking(_ publicKey: NoisePublicKey) throws(NetworkAdapterError) {
+    func isPeerActivelyRevoking(_ publicKey: NoisePublicKey) -> Bool {
         let hasRevokedSavePendingCleanup = pendingHandshakes.values.contains { attempt in
             attempt.peerPublicKey == publicKey
                 && attempt.isPersistingPeer
                 && (attempt.isInvalidated || isPeerRevoked(publicKey, since: attempt.revocationGeneration))
         }
-        guard (activeRevocations[publicKey] ?? 0) == 0,
-              unsavedRevokeMarks.contains(publicKey) == false,
-              hasRevokedSavePendingCleanup == false else {
+        return (activeRevocations[publicKey] ?? 0) > 0
+            || unsavedRevokeMarks.contains(publicKey)
+            || hasRevokedSavePendingCleanup
+    }
+
+    func ensurePeerNotRevoking(_ publicKey: NoisePublicKey) throws(NetworkAdapterError) {
+        guard !isPeerActivelyRevoking(publicKey) else {
             throw .unauthorizedPeer
         }
     }
 
     func isPeerRevoked(_ publicKey: NoisePublicKey, since generation: UInt64) -> Bool {
         (activeRevocations[publicKey] ?? 0) > 0 || (revocationGenerations[publicKey] ?? 0) != generation
+    }
+
+    func handshakeSlotPolicyState(
+        for remoteKey: NoisePublicKey,
+        listenerID: UUID,
+        acceptedEpoch: UInt64,
+        expectedRevocationGeneration: UInt64
+    ) -> HandshakeSlotPolicyState {
+        let confirmedPendingPeerKeys = Set(
+            pendingHandshakes.values
+                .filter { !$0.isInvalidated }
+                .map(\.peerPublicKey)
+        )
+        return HandshakeSlotPolicyState(
+            isListenerEpochValid: isListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch),
+            isRejectingNewSessionsForUpdate: isRejectingNewSessionsForUpdate,
+            isPeerRevoking: isPeerActivelyRevoking(remoteKey),
+            isPeerRevoked: isPeerRevoked(remoteKey, since: expectedRevocationGeneration),
+            confirmedPendingPeerKeys: confirmedPendingPeerKeys,
+            activePeerKey: activeConnection?.peerPublicKey
+        )
+    }
+
+    func ensureHandshakeSlotAvailable(
+        for remoteKey: NoisePublicKey,
+        listenerID: UUID,
+        acceptedEpoch: UInt64,
+        expectedRevocationGeneration: UInt64
+    ) throws(NetworkAdapterError) {
+        let policy = handshakeSlotPolicyState(
+            for: remoteKey,
+            listenerID: listenerID,
+            acceptedEpoch: acceptedEpoch,
+            expectedRevocationGeneration: expectedRevocationGeneration
+        )
+        try policy.evaluateAdmission(for: remoteKey).get()
+    }
+
+    func withConfirmedHandshakeSlot<T: Sendable>(
+        _ context: ConfirmedHandshakeContext,
+        transport: inout TransportSession,
+        body: (UUID, inout TransportSession) async throws(NetworkAdapterError) -> T
+    ) async throws(NetworkAdapterError) -> T {
+        do throws(NetworkAdapterError) {
+            try await requireUnmarkedPeer(context.remoteKey)
+            let attemptID = try reserveHandshakeSlot(
+                for: context.remoteKey,
+                on: context.channel,
+                listenerID: context.routeContext.listenerID,
+                acceptedEpoch: context.routeContext.acceptedEpoch,
+                expectedRevocationGeneration: context.expectedRevocationGeneration
+            )
+            defer { releaseHandshakeSlot(attemptID) }
+            try ensurePendingAttemptValid(attemptID)
+            return try await body(attemptID, &transport)
+        } catch {
+            if error == .unauthorizedPeer || error == .hostBusy {
+                await sendAuthenticatedFinalRejection(error.rejectionCode, transport: &transport, on: context.channel)
+            }
+            throw error
+        }
     }
 
     func reserveHandshakeSlot(
@@ -62,20 +159,12 @@ extension HostSessionArbiter {
         acceptedEpoch: UInt64,
         expectedRevocationGeneration: UInt64
     ) throws(NetworkAdapterError) -> UUID {
-        try ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
-        guard !isRejectingNewSessionsForUpdate else {
-            throw .connectionClosed
-        }
-        try ensurePeerNotRevoking(remoteKey)
-        guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
-            throw .unauthorizedPeer
-        }
-        for pending in pendingHandshakes.values where !pending.isInvalidated && pending.peerPublicKey != remoteKey {
-            throw .hostBusy
-        }
-        if let existing = activeConnection, existing.peerPublicKey != remoteKey {
-            throw .hostBusy
-        }
+        try ensureHandshakeSlotAvailable(
+            for: remoteKey,
+            listenerID: listenerID,
+            acceptedEpoch: acceptedEpoch,
+            expectedRevocationGeneration: expectedRevocationGeneration
+        )
         let attemptID = UUID()
         pendingHandshakes[attemptID] = PendingHandshake(
             peerPublicKey: remoteKey,
