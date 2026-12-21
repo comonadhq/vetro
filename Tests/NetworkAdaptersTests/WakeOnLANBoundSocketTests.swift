@@ -319,7 +319,7 @@ extension WakeOnLANBoundSocketTests {
         #expect(sends.withLock { $0 } == 0)
     }
 
-    @Test("Cancelling during hasLocalNetwork or target resolution sends 0 broadcasts")
+    @Test("Cancelling during target resolution sends 0 broadcasts")
     func cancellationBeforeSendSendsZeroBroadcasts() async throws {
         let mac = try MACAddress(parsing: "02:11:22:33:44:55")
         let hostKey = NoisePrivateKey().publicKey
