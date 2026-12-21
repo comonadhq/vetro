@@ -148,6 +148,14 @@ extension HostSessionArbiter {
         routeContext: PeerRouteContext,
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) {
+        defer {
+            if activePairingOfferID == ticket.offerID {
+                activePairingOfferID = nil
+            }
+        }
+        guard activePairingOfferID == ticket.offerID else {
+            throw supersededOfferRejectionError(ticket: ticket, routeContext: routeContext)
+        }
         let sas = responderResult.transport.shortAuthenticationString
         if ticket.mode.requiresManualSASConfirmation {
             let confirmed = await awaitManualSASConfirmation(
@@ -175,6 +183,19 @@ extension HostSessionArbiter {
             }
             try ensurePendingAttemptValid(attemptID)
         }
+    }
+
+    private func supersededOfferRejectionError(
+        ticket: PairingTicket,
+        routeContext: PeerRouteContext
+    ) -> NetworkAdapterError {
+        if ticket.mode.requiresManualSASConfirmation {
+            return .manualVerificationDenied
+        }
+        if routeContext.requiresQuickTunnelApproval {
+            return .quickTunnelApprovalDenied
+        }
+        return .pairingNotActive
     }
 
     private func persistAndInstallPairedPeer(

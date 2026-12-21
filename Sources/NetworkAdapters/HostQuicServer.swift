@@ -213,6 +213,10 @@ public actor HostQuicServer {
         await arbiter.beginPairing(mode: mode, ttlSeconds: ttlSeconds, preSharedKey: preSharedKey)
     }
 
+    public func endPairing() async {
+        await arbiter.endPairing()
+    }
+
     public func setInputEnabled(_ enabled: Bool, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
         try await arbiter.setInputEnabled(enabled, forSession: sessionID)
     }

@@ -1,0 +1,178 @@
+import AppKit
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import SwiftUI
+import Testing
+@testable import VetroHost
+
+@Suite("Host pairing ticket invalidation")
+@MainActor
+struct HostPairingTicketInvalidationTests {
+    @Test(
+        "Closing Pair Device invalidates its active QR ticket [control:host-pair-sheet-dismiss-invalidates]"
+    )
+    func closingPairDeviceInvalidatesActiveQRTicket() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        let port = try #require(controller.listeningPort)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+
+        let sheet = NSHostingView(rootView: PairDeviceSheet(controller: controller))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 420),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = sheet
+        window.orderFront(nil)
+
+        try await waitUntilMain { controller.activePairingOffer?.mode == .qrCode }
+        let shownOffer = try #require(controller.activePairingOffer)
+
+        window.contentView = nil
+        window.orderOut(nil)
+        try await waitUntilMain {
+            controller.activePairingOffer == nil && controller.pendingPairingInvalidationTask == nil
+        }
+
+        let client = ClientQuicTransport()
+        defer { Task { await client.close() } }
+        await #expect(throws: NetworkAdapterError.pairingTokenExpired) {
+            _ = try await client.pair(
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: hostPublicKey,
+                preSharedKey: shownOffer.ticket.preSharedKey,
+                clientName: "Post-Dismiss Client"
+            )
+        }
+        await #expect(throws: NetworkAdapterError.pairingNotActive) {
+            _ = try await controller.pairingRegistry.consume(
+                ticketID: shownOffer.ticket.ticketID,
+                nowUnixSeconds: shownOffer.ticket.expiresAtUnixSeconds - 1
+            )
+        }
+        #expect(controller.pairedPeers.isEmpty)
+    }
+
+    @Test(
+        "Stopping hosting invalidates earlier QR tickets across restart [control:host-stop-hosting-invalidates-qr]"
+    )
+    func stoppingHostingInvalidatesEarlierQRTicket() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        let hostPublicKey = try #require(controller.hostPublicKey)
+
+        let qrOffer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let manualOffer = try await controller.beginPairing(mode: .manualDetails, advertisedHost: "127.0.0.1")
+        let port = try #require(controller.listeningPort)
+
+        let staleQRClient = ClientQuicTransport()
+        defer { Task { await staleQRClient.close() } }
+        await #expect(throws: NetworkAdapterError.pairingTokenExpired) {
+            _ = try await staleQRClient.pair(
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: hostPublicKey,
+                preSharedKey: qrOffer.ticket.preSharedKey,
+                clientName: "Switched-To-Manual Client"
+            )
+        }
+        #expect(manualOffer.mode == .manualDetails)
+
+        let preStopOffer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        await controller.stopHosting()
+        try await controller.startHosting(port: 0)
+        let restartedPort = try #require(controller.listeningPort)
+
+        let postStopClient = ClientQuicTransport()
+        defer { Task { await postStopClient.close() } }
+        await #expect(throws: NetworkAdapterError.pairingTokenExpired) {
+            _ = try await postStopClient.pair(
+                host: "127.0.0.1",
+                port: restartedPort,
+                hostPublicKey: hostPublicKey,
+                preSharedKey: preStopOffer.ticket.preSharedKey,
+                clientName: "Restarted-Host Client"
+            )
+        }
+        #expect(controller.pairedPeers.isEmpty)
+    }
+
+    @Test("Dismissing Pair Device immediately before reopening drains invalidation before the new ticket issues")
+    func dismissThenImmediateBeginPairingKeepsNewTicketActive() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        let port = try #require(controller.listeningPort)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+
+        let dismissedOffer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        controller.dismissPairingOffer()
+        let freshOffer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+
+        let staleClient = ClientQuicTransport()
+        defer { Task { await staleClient.close() } }
+        await #expect(throws: NetworkAdapterError.pairingTokenExpired) {
+            _ = try await staleClient.pair(
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: hostPublicKey,
+                preSharedKey: dismissedOffer.ticket.preSharedKey,
+                clientName: "Old Offer Client"
+            )
+        }
+
+        let freshClient = ClientQuicTransport()
+        defer { Task { await freshClient.close() } }
+        let sas = try await freshClient.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostPublicKey,
+            preSharedKey: freshOffer.ticket.preSharedKey,
+            clientName: "Fresh Offer Client"
+        )
+        #expect(sas.count == 6)
+    }
+
+    @Test("Dismissing Pair Device denies an active Quick Tunnel approval prompt and invalidates its offer")
+    func dismissPairingOfferDeniesActiveQuickTunnelApproval() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: ["INF https://amber-fox-42.trycloudflare.com"])
+        let controller = try makeHostCFController(runner: runner)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        _ = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        let loopbackPort = try #require(controller.cloudflareState.loopbackPort)
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: loopbackPort, isQuickTunnel: true)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+
+        let offer = try await controller.beginPairing(mode: .qrCode)
+        let client = ClientDualWebSocketTransport(clientStaticKey: NoisePrivateKey())
+        defer { Task { await client.close() } }
+        let pairTask = Task {
+            try await client.pair(
+                endpoint: endpoint,
+                hostPublicKey: hostPublicKey,
+                ticketID: offer.ticket.ticketID,
+                preSharedKey: offer.ticket.preSharedKey,
+                clientName: "Quick Dismiss Client"
+            )
+        }
+        try await waitUntilQuickApprovalVisible(on: controller)
+        let attemptID = try #require(controller.cloudflareState.pendingQuickTunnelApproval?.attemptID)
+
+        await controller.endPairing()
+        controller.approveQuickTunnelPairing(attemptID: attemptID)
+
+        await #expect(throws: NetworkAdapterError.quickTunnelApprovalDenied) {
+            _ = try await pairTask.value
+        }
+        #expect(controller.cloudflareState.pendingQuickTunnelApproval == nil)
+        #expect(controller.pairedPeers.isEmpty)
+    }
+}

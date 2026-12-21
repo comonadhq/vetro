@@ -28,7 +28,9 @@ struct PairDeviceSheet: View {
             do {
                 try await controller.keepPairingOfferFresh()
             } catch {
-                pairingFailure = Self.failureLine(for: error)
+                if !Task.isCancelled {
+                    pairingFailure = Self.failureLine(for: error)
+                }
             }
             if !Task.isCancelled {
                 isRenewingOffer = false
@@ -36,6 +38,9 @@ struct PairDeviceSheet: View {
         }
         .onChange(of: controller.activePairingOffer?.ticket.offerID) {
             pairingFailure = nil
+        }
+        .onDisappear {
+            controller.dismissPairingOffer()
         }
     }
 
@@ -194,6 +199,7 @@ struct PairDeviceSheet: View {
             }
             Spacer()
             Button("Done") {
+                controller.dismissPairingOffer()
                 dismiss()
             }
             .buttonStyle(.kit(.prominent))

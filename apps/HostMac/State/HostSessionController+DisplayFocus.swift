@@ -91,12 +91,14 @@ extension HostSessionController {
         stopAccessibilityObservation()
         hostingEpoch &+= 1
         inputPolicyEpoch &+= 1
+        pairingOfferEpoch &+= 1
         let retiringSessionID = activeSessionID
         isHosting = false
         listeningPort = nil
         clearTailnetAdvert(summary: "Stopped")
         activePairingOffer = nil
         resolvePendingManualSAS(false)
+        resolvePendingQuickTunnelApproval(false)
         let grant = clearActiveSessionState()
         return StoppedHostingSnapshot(epoch: hostingEpoch, sessionID: retiringSessionID, grant: grant)
     }
@@ -121,6 +123,7 @@ extension HostSessionController {
         deadline: ContinuousClock.Instant,
         boundFullShutdown: Bool
     ) async {
+        await endPairingOnArbiter()
         stopTunnelCongestionSampler()
         stopDisplayReconfigurationObserver()
         stopAccessibilityObservation()

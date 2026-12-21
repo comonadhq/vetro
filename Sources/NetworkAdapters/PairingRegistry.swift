@@ -60,6 +60,11 @@ public struct PairingTicket: Equatable, Sendable {
     }
 }
 
+struct PairingTicketOwnerGeneration: Sendable {
+    let ownerID: UUID
+    let generation: UInt64
+}
+
 public actor PairingRegistry {
     private enum TicketRecord {
         case active(PairingTicket)
@@ -67,6 +72,7 @@ public actor PairingRegistry {
     }
 
     private var records: [Data: TicketRecord] = [:]
+    private var latestOwnerGenerations: [UUID: UInt64] = [:]
 
     public init() {}
 
@@ -82,8 +88,54 @@ public actor PairingRegistry {
             expiresAtUnixSeconds: nowUnixSeconds + clampedTTL,
             mode: mode
         )
+        removeAllActiveTickets()
         records[ticket.ticketID] = .active(ticket)
         return ticket
+    }
+
+    func issueTicket(
+        mode: PairingChannelMode,
+        nowUnixSeconds: Int64,
+        ttlSeconds: Int64 = PairingTicket.defaultTTLSeconds,
+        preSharedKey: NoisePreSharedKey = .generate(),
+        owner: PairingTicketOwnerGeneration
+    ) -> PairingTicket {
+        let clampedTTL = max(1, min(ttlSeconds, PairingTicket.defaultTTLSeconds))
+        let ticket = PairingTicket(
+            preSharedKey: preSharedKey,
+            expiresAtUnixSeconds: nowUnixSeconds + clampedTTL,
+            mode: mode
+        )
+        guard owner.generation >= (latestOwnerGenerations[owner.ownerID] ?? 0) else {
+            return ticket
+        }
+        latestOwnerGenerations[owner.ownerID] = owner.generation
+        removeAllActiveTickets()
+        records[ticket.ticketID] = .active(ticket)
+        return ticket
+    }
+
+    public func invalidateActiveTickets() {
+        removeAllActiveTickets()
+    }
+
+    func invalidateActiveTickets(owner: PairingTicketOwnerGeneration) {
+        guard owner.generation >= (latestOwnerGenerations[owner.ownerID] ?? 0) else {
+            return
+        }
+        latestOwnerGenerations[owner.ownerID] = owner.generation
+        removeAllActiveTickets()
+    }
+
+    func invalidateActiveTicket(matchingOfferID offerID: UUID) {
+        records = records.filter { _, record in
+            switch record {
+            case .consumed:
+                true
+            case let .active(ticket):
+                ticket.offerID != offerID
+            }
+        }
     }
 
     public func consume(ticketID: Data, nowUnixSeconds: Int64) throws(NetworkAdapterError) -> PairingTicket {
@@ -112,6 +164,17 @@ public actor PairingRegistry {
                 true
             case let .active(ticket):
                 nowUnixSeconds < ticket.expiresAtUnixSeconds
+            }
+        }
+    }
+
+    private func removeAllActiveTickets() {
+        records = records.filter { _, record in
+            switch record {
+            case .consumed:
+                true
+            case .active:
+                false
             }
         }
     }
