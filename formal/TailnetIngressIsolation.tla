@@ -14,6 +14,7 @@ VARIABLES
     flowDecision,
     flowStage,
     whoisQueried,
+    whoisApproved,
     attributedNodeID
 
 vars == <<
@@ -23,6 +24,7 @@ vars == <<
     flowDecision,
     flowStage,
     whoisQueried,
+    whoisApproved,
     attributedNodeID
 >>
 
@@ -33,11 +35,12 @@ Init ==
     /\ flowDecision = "unclassified"
     /\ flowStage = "idle"
     /\ whoisQueried = FALSE
+    /\ whoisApproved = FALSE
     /\ attributedNodeID = "none"
 
 ToggleEmbeddedTailnet ==
     /\ embeddedTailnetRunning' = ~embeddedTailnetRunning
-    /\ UNCHANGED <<flowListener, sourceIPClass, flowDecision, flowStage, whoisQueried, attributedNodeID>>
+    /\ UNCHANGED <<flowListener, sourceIPClass, flowDecision, flowStage, whoisQueried, whoisApproved, attributedNodeID>>
 
 AcceptIncoming(listener, ipClass) ==
     /\ flowStage = "idle"
@@ -48,6 +51,7 @@ AcceptIncoming(listener, ipClass) ==
     /\ flowDecision' = "unclassified"
     /\ flowStage' = "accepted"
     /\ whoisQueried' = FALSE
+    /\ whoisApproved' = FALSE
     /\ attributedNodeID' = "none"
     /\ UNCHANGED embeddedTailnetRunning
 
@@ -65,13 +69,14 @@ ClassifyIngress ==
         IF flowDecision' = "rejectTailnetPeer"
         THEN "rejected"
         ELSE "classified"
-    /\ UNCHANGED <<embeddedTailnetRunning, flowListener, sourceIPClass, whoisQueried, attributedNodeID>>
+    /\ UNCHANGED <<embeddedTailnetRunning, flowListener, sourceIPClass, whoisQueried, whoisApproved, attributedNodeID>>
 
 RunEmbeddedWhois(allowed) ==
     /\ flowStage = "classified"
     /\ flowDecision = "verifyEmbeddedTailnetPeer"
     /\ embeddedTailnetRunning
     /\ whoisQueried' = TRUE
+    /\ whoisApproved' = allowed
     /\ flowStage' = IF allowed THEN "whois_passed" ELSE "rejected"
     /\ UNCHANGED <<embeddedTailnetRunning, flowListener, sourceIPClass, flowDecision, attributedNodeID>>
 
@@ -80,20 +85,20 @@ FailWhoisUnavailable ==
     /\ flowDecision = "verifyEmbeddedTailnetPeer"
     /\ ~embeddedTailnetRunning
     /\ flowStage' = "rejected"
-    /\ UNCHANGED <<embeddedTailnetRunning, flowListener, sourceIPClass, flowDecision, whoisQueried, attributedNodeID>>
+    /\ UNCHANGED <<embeddedTailnetRunning, flowListener, sourceIPClass, flowDecision, whoisQueried, whoisApproved, attributedNodeID>>
 
 EnterLocalNetworkNoise ==
     /\ flowStage = "classified"
     /\ flowDecision = "localNetwork"
     /\ flowStage' = "noise"
-    /\ UNCHANGED <<embeddedTailnetRunning, flowListener, sourceIPClass, flowDecision, whoisQueried, attributedNodeID>>
+    /\ UNCHANGED <<embeddedTailnetRunning, flowListener, sourceIPClass, flowDecision, whoisQueried, whoisApproved, attributedNodeID>>
 
 EnterTailnetNoiseAndAttributePeer ==
     /\ flowStage = "whois_passed"
     /\ flowDecision = "verifyEmbeddedTailnetPeer"
     /\ flowStage' = "noise"
     /\ attributedNodeID' = "embeddedPeer"
-    /\ UNCHANGED <<embeddedTailnetRunning, flowListener, sourceIPClass, flowDecision, whoisQueried>>
+    /\ UNCHANGED <<embeddedTailnetRunning, flowListener, sourceIPClass, flowDecision, whoisQueried, whoisApproved>>
 
 ResetFlow ==
     /\ flowStage \in {"noise", "rejected"}
@@ -102,6 +107,7 @@ ResetFlow ==
     /\ flowDecision' = "unclassified"
     /\ flowStage' = "idle"
     /\ whoisQueried' = FALSE
+    /\ whoisApproved' = FALSE
     /\ attributedNodeID' = "none"
     /\ UNCHANGED embeddedTailnetRunning
 
@@ -124,10 +130,11 @@ TypeOK ==
     /\ flowDecision \in Decisions
     /\ flowStage \in Stages
     /\ whoisQueried \in BOOLEAN
+    /\ whoisApproved \in BOOLEAN
     /\ attributedNodeID \in NodeIDs
 
 OnlyRelayQueriesEmbeddedWhois ==
-    (flowDecision = "verifyEmbeddedTailnetPeer" \/ whoisQueried) =>
+    (flowDecision = "verifyEmbeddedTailnetPeer" \/ whoisQueried \/ whoisApproved) =>
         (flowListener = "tailnetRelay" /\ sourceIPClass = "tailscale")
 
 NetworkListenerNeverAllowsTailscaleAsLAN ==
@@ -141,9 +148,10 @@ NetworkTailscaleNeverReachesNoise ==
 RelayIngressNeverTakesLocalNetwork ==
     flowListener = "tailnetRelay" =>
         /\ flowDecision # "localNetwork"
-        /\ (flowStage = "noise" => (sourceIPClass = "tailscale" /\ whoisQueried))
+        /\ (flowStage = "noise" => (sourceIPClass = "tailscale" /\ whoisQueried /\ whoisApproved))
 
 NodeIDAttributionRequiresRelayWhois ==
-    attributedNodeID # "none" => (flowListener = "tailnetRelay" /\ sourceIPClass = "tailscale" /\ whoisQueried)
+    attributedNodeID # "none" =>
+        (flowListener = "tailnetRelay" /\ sourceIPClass = "tailscale" /\ whoisQueried /\ whoisApproved)
 
 ====
