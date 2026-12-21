@@ -172,7 +172,7 @@ extension HostSessionController {
         let gates = UnlockRuntimeGates(
             isViewOnly: isViewOnly || isForcedViewOnly,
             isAccessibilityTrusted: accessibilityTrusted,
-            isScreenLocked: power.powerControlPort.isScreenLocked(),
+            unlockSessionState: power.powerControlPort.unlockSessionState(),
             isPeerPaired: isPaired
         )
         let outcome = await unlockCoordinator.issueChallenge(
@@ -211,8 +211,8 @@ extension HostSessionController {
             isAccessibilityTrusted: { [weak self] in
                 self?.accessibilityChecker.isAccessibilityTrusted() ?? false
             },
-            isScreenLocked: { [weak self] in
-                self?.power.powerControlPort.isScreenLocked() ?? false
+            unlockSessionState: { [weak self] in
+                self?.power.powerControlPort.unlockSessionState() ?? .blocked
             },
             isPeerPaired: { [weak self] in
                 guard let self else { return false }
@@ -226,9 +226,14 @@ extension HostSessionController {
             },
             typePassword: { [weak self] password, isStillAuthorized in
                 guard let self else { return false }
-                return HostUnlockPasswordTyper.typeLoginPassword(
+                return await HostUnlockPasswordTyper.typeLoginPassword(
                     password,
                     using: self.unlockPasswordInjector,
+                    preReturnSettleDelay: self.unlockCoordinator.preReturnSettleDelay,
+                    settle: { [weak self] duration in
+                        guard let self else { return }
+                        try? await sleepPowerClock(on: self.unlockCoordinator.unlockClock, duration: duration)
+                    },
                     isStillAuthorized: isStillAuthorized
                 )
             }

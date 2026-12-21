@@ -37,11 +37,34 @@ final class HostSleepGate: Sendable {
     }
 }
 
+struct HostUnlockSessionState: Equatable, Sendable {
+    static let blocked = Self(
+        isScreenLocked: false,
+        isOnConsole: false,
+        isLoginDone: false,
+        isSecureEventInputEnabled: false
+    )
+
+    let isScreenLocked: Bool
+    let isOnConsole: Bool
+    let isLoginDone: Bool
+    let isSecureEventInputEnabled: Bool
+
+    var isEligibleForRemoteUnlock: Bool {
+        isScreenLocked && isOnConsole && isLoginDone && isSecureEventInputEnabled
+    }
+
+    var isUnlockedOnActiveConsole: Bool {
+        !isScreenLocked && isOnConsole && isLoginDone
+    }
+}
+
 protocol HostPowerControlPort: Sendable {
     func lockScreen() -> Bool
     func isScreenLocked() -> Bool
     func isScreenLockedForInput() -> Bool
     func isSecureEventInputEnabled() -> Bool
+    func unlockSessionState() -> HostUnlockSessionState
     func wakeDisplayForUnlock() -> Bool
     func canSleepSystem() -> Bool
     func sleepSystem() -> Bool
@@ -54,6 +77,15 @@ extension HostPowerControlPort {
 
     func isSecureEventInputEnabled() -> Bool {
         false
+    }
+
+    func unlockSessionState() -> HostUnlockSessionState {
+        HostUnlockSessionState(
+            isScreenLocked: isScreenLocked(),
+            isOnConsole: false,
+            isLoginDone: false,
+            isSecureEventInputEnabled: isSecureEventInputEnabled()
+        )
     }
 
     func wakeDisplayForUnlock() -> Bool {
@@ -131,6 +163,28 @@ struct SystemHostPowerControlPort: HostPowerControlPort {
 
     func isSecureEventInputEnabled() -> Bool {
         IsSecureEventInputEnabled()
+    }
+
+    static func unlockSessionState(
+        sessionDictionary: [String: Any]?,
+        secureEventInputEnabled: Bool
+    ) -> HostUnlockSessionState {
+        guard let dictionary = sessionDictionary else {
+            return .blocked
+        }
+        return HostUnlockSessionState(
+            isScreenLocked: (dictionary["CGSSessionScreenIsLocked"] as? Bool) == true,
+            isOnConsole: (dictionary[kCGSessionOnConsoleKey] as? Bool) == true,
+            isLoginDone: (dictionary[kCGSessionLoginDoneKey] as? Bool) == true,
+            isSecureEventInputEnabled: secureEventInputEnabled
+        )
+    }
+
+    func unlockSessionState() -> HostUnlockSessionState {
+        Self.unlockSessionState(
+            sessionDictionary: CGSessionCopyCurrentDictionary() as? [String: Any],
+            secureEventInputEnabled: IsSecureEventInputEnabled()
+        )
     }
 
     func wakeDisplayForUnlock() -> Bool {

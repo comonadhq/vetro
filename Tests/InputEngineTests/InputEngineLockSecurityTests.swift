@@ -3,6 +3,9 @@ import Foundation
 import InputEngine
 import Synchronization
 import Testing
+#if os(macOS)
+    import CoreGraphics
+#endif
 
 @Suite("InputEngine Lock Screen, Secure Event Input, and Gate Laws")
 struct InputEngineLockSecurityTests {
@@ -122,6 +125,36 @@ struct InputEngineLockSecurityTests {
             #expect(rightAssoc == leftAssoc)
         }
     }
+
+    #if os(macOS)
+        @Test(
+            "Unicode CGEvents use isolated state and zeroed flags [control:input-engine-isolated-unicode]"
+        )
+        func unicodeEventsUseIsolatedPrivateStateAndZeroedFlags() throws {
+            let text = "Pass!🚀123"
+            let pairs = try CGEventInjector.makeIsolatedUnicodeEvents(for: text)
+            #expect(pairs.isEmpty == false)
+            var decodedUnits: [UniChar] = []
+            for pair in pairs {
+                for event in [pair.keyDown, pair.keyUp] {
+                    let source = try #require(CGEventSource(event: event))
+                    #expect(source.sourceStateID != .hidSystemState)
+                    #expect(source.sourceStateID != .combinedSessionState)
+                    #expect(event.flags.isEmpty)
+                    #expect(event.flags.rawValue == 0)
+                }
+                var actualLength = 0
+                var buffer = [UniChar](repeating: 0, count: 20)
+                pair.keyDown.keyboardGetUnicodeString(
+                    maxStringLength: buffer.count,
+                    actualStringLength: &actualLength,
+                    unicodeString: &buffer
+                )
+                decodedUnits.append(contentsOf: buffer.prefix(actualLength))
+            }
+            #expect(String(decoding: decodedUnits, as: UTF16.self) == text)
+        }
+    #endif
 
     private func makeReadyEngineRig() async throws -> LockSecurityEngineRig {
         let injector = LockTestHIDInjector()

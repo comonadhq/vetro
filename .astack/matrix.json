@@ -217,6 +217,7 @@
     "Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift",
     "apps/HostMacTests/HostBiometricUnlockTests.swift",
     "apps/HostMacTests/HostBiometricUnlockTests+Security.swift",
+    "apps/HostMacTests/HostBiometricUnlockConsoleGuardTests.swift",
     "apps/ClientAppleTests/ClientBiometricUnlockTests.swift"
   ],
   "links": [
@@ -1481,7 +1482,10 @@
       "criterion": "UNLOCK-4",
       "controls": [
         "biometric-unlock-protocol",
-        "host-biometric-unlock"
+        "host-biometric-unlock",
+        "host-unlock-console-guard",
+        "host-unlock-prereturn-guard",
+        "input-engine-isolated-unicode"
       ]
     },
     {

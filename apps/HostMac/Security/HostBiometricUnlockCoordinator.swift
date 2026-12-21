@@ -9,6 +9,7 @@ struct HostUnlockServices {
     let screenLockObserver: (any HostScreenLockObserving)?
     let nonceGenerator: (@Sendable () -> Data)?
     let wakeSettleDelay: Duration
+    let preReturnSettleDelay: Duration
     let unlockPollInterval: Duration
     let unlockPollAttempts: Int
     let unlockClock: any Clock<Duration>
@@ -19,6 +20,7 @@ struct HostUnlockServices {
         screenLockObserver: (any HostScreenLockObserving)? = nil,
         nonceGenerator: (@Sendable () -> Data)? = nil,
         wakeSettleDelay: Duration = .milliseconds(150),
+        preReturnSettleDelay: Duration = .milliseconds(50),
         unlockPollInterval: Duration = .milliseconds(150),
         unlockPollAttempts: Int = 20,
         unlockClock: any Clock<Duration> = ContinuousClock()
@@ -28,6 +30,7 @@ struct HostUnlockServices {
         self.screenLockObserver = screenLockObserver
         self.nonceGenerator = nonceGenerator
         self.wakeSettleDelay = wakeSettleDelay
+        self.preReturnSettleDelay = preReturnSettleDelay
         self.unlockPollInterval = unlockPollInterval
         self.unlockPollAttempts = unlockPollAttempts
         self.unlockClock = unlockClock
@@ -47,7 +50,7 @@ struct UnlockPeerContext: Sendable {
 struct UnlockRuntimeGates: Sendable {
     let isViewOnly: Bool
     let isAccessibilityTrusted: Bool
-    let isScreenLocked: Bool
+    let unlockSessionState: HostUnlockSessionState
     let isPeerPaired: Bool
 }
 
@@ -58,13 +61,13 @@ enum UnlockChallengeIssueOutcome: Equatable, Sendable {
 
 @MainActor
 struct UnlockExecutionHooks {
-    let isViewOnly: () -> Bool
-    let isAccessibilityTrusted: () -> Bool
-    let isScreenLocked: () -> Bool
-    let isPeerPaired: () async -> Bool
-    let wakeDisplay: () -> Bool
-    let releaseAllInputs: () async -> Void
-    let typePassword: (String, () -> Bool) -> Bool
+    let isViewOnly: @MainActor () -> Bool
+    let isAccessibilityTrusted: @MainActor () -> Bool
+    let unlockSessionState: @MainActor () -> HostUnlockSessionState
+    let isPeerPaired: @MainActor () async -> Bool
+    let wakeDisplay: @MainActor () -> Bool
+    let releaseAllInputs: @MainActor () async -> Void
+    let typePassword: @MainActor (String, @MainActor () -> Bool) async -> Bool
 }
 
 struct UnlockAuditSubject {
@@ -97,6 +100,7 @@ final class HostBiometricUnlockCoordinator {
     let settings: HostRemoteUnlockSettings
     let screenLockObserver: any HostScreenLockObserving
     let wakeSettleDelay: Duration
+    let preReturnSettleDelay: Duration
     let unlockPollInterval: Duration
     let unlockPollAttempts: Int
     let unlockClock: any Clock<Duration>
@@ -124,6 +128,7 @@ final class HostBiometricUnlockCoordinator {
         screenLockObserver = services.screenLockObserver
             ?? (enableBonjour ? SystemScreenLockObserver() : InertScreenLockObserver())
         wakeSettleDelay = services.wakeSettleDelay
+        preReturnSettleDelay = services.preReturnSettleDelay
         unlockPollInterval = services.unlockPollInterval
         unlockPollAttempts = max(1, services.unlockPollAttempts)
         unlockClock = services.unlockClock
