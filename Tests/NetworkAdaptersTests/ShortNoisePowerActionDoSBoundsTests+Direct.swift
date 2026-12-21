@@ -8,40 +8,68 @@ import TransportCore
 @testable import NetworkAdapters
 
 private typealias ConfirmationOutcome = Result<Data, NetworkAdapterError>
-private typealias ConfirmationOutcomeBox = (
-    result: ConfirmationOutcome?,
-    waiter: CheckedContinuation<ConfirmationOutcome, Never>?
-)
 
-private final class AcceptedConnSlot: Sendable {
-    private let state = Mutex<(conn: NWConnection?, waiter: CheckedContinuation<NWConnection, Never>?)>((nil, nil))
-
-    func deliver(_ connection: NWConnection) {
-        let waiter: CheckedContinuation<NWConnection, Never>? = state.withLock { box in
-            if let cont = box.waiter {
-                box.waiter = nil
-                return cont
-            }
-            box.conn = connection
-            return nil
-        }
-        waiter?.resume(returning: connection)
+private final class BoundedAsyncSlot<Value: Sendable>: Sendable {
+    private struct State {
+        var queue: [Value] = []
+        var waiters: [(id: UUID, continuation: CheckedContinuation<Value, any Error>)] = []
     }
 
-    func nextConnection() async -> NWConnection {
-        await withCheckedContinuation { (cont: CheckedContinuation<NWConnection, Never>) in
-            let existing: NWConnection? = state.withLock { box in
-                if let conn = box.conn {
-                    box.conn = nil
-                    return conn
+    private let state = Mutex(State())
+
+    var hasWaiter: Bool {
+        state.withLock { !$0.waiters.isEmpty }
+    }
+
+    func deliver(_ value: Value) {
+        let waiter: CheckedContinuation<Value, any Error>? = state.withLock { box in
+            if !box.waiters.isEmpty {
+                return box.waiters.removeFirst().continuation
+            }
+            box.queue.append(value)
+            return nil
+        }
+        waiter?.resume(returning: value)
+    }
+
+    func nextValue(timeoutSeconds: TimeInterval = 2.0) async throws(NetworkAdapterError) -> Value {
+        let lifetime = CompositeSocketLifetime()
+        return try await withSocketDeadline(
+            deadlineFromNow(seconds: timeoutSeconds),
+            lifetime: lifetime
+        ) {
+            try await self.awaitNextValue(lifetime: lifetime)
+        }
+    }
+
+    private func awaitNextValue(lifetime: CompositeSocketLifetime) async throws -> Value {
+        let waiterID = UUID()
+        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Value, any Error>) in
+            let existing: Value? = state.withLock { box in
+                if !box.queue.isEmpty {
+                    return box.queue.removeFirst()
                 }
-                box.waiter = cont
+                box.waiters.append((id: waiterID, continuation: cont))
                 return nil
             }
             if let existing {
                 cont.resume(returning: existing)
+                return
             }
+            lifetime.register(abort: {
+                self.abortWaiter(id: waiterID)
+            })
         }
+    }
+
+    private func abortWaiter(id: UUID) {
+        let pending: CheckedContinuation<Value, any Error>? = state.withLock { box in
+            guard let index = box.waiters.firstIndex(where: { $0.id == id }) else {
+                return nil
+            }
+            return box.waiters.remove(at: index).continuation
+        }
+        pending?.resume(throwing: CancellationError())
     }
 }
 
@@ -50,19 +78,11 @@ extension ShortNoisePowerActionDoSBoundsTests {
         let queue = DispatchQueue(label: "uk.co.comonad.vetro.test.dos.confirm129.quic")
         let params = try makeHostQuicParameters()
         let quicListener = try NWListener(using: params, on: .any)
-        let outcomeMutex = Mutex<ConfirmationOutcomeBox>((nil, nil))
+        let outcomeSlot = BoundedAsyncSlot<ConfirmationOutcome>()
         quicListener.newConnectionHandler = { connection in
             Task {
                 let outcome = await Self.readSingleQuicConfirmation(connection: connection, queue: queue)
-                let waiter: CheckedContinuation<ConfirmationOutcome, Never>? = outcomeMutex.withLock { state in
-                    if let cont = state.waiter {
-                        state.waiter = nil
-                        return cont
-                    }
-                    state.result = outcome
-                    return nil
-                }
-                waiter?.resume(returning: outcome)
+                outcomeSlot.deliver(outcome)
             }
         }
         let quicPort = try await startListenerAndAwaitPort(quicListener, queue: queue)
@@ -78,19 +98,7 @@ extension ShortNoisePowerActionDoSBoundsTests {
         defer { Task { await clientChannel.close() } }
         try await clientChannel.sendLengthPrefixedCiphertext(Data(repeating: 0xCC, count: 129))
 
-        let serverResult = await withCheckedContinuation { (cont: CheckedContinuation<ConfirmationOutcome, Never>) in
-            let existing: ConfirmationOutcome? = outcomeMutex.withLock { state in
-                if let stored = state.result {
-                    state.result = nil
-                    return stored
-                }
-                state.waiter = cont
-                return nil
-            }
-            if let existing {
-                cont.resume(returning: existing)
-            }
-        }
+        let serverResult = try await outcomeSlot.nextValue(timeoutSeconds: 2.0)
         #expect(serverResult == .failure(.messageTooLarge(maxBytes: 128, actual: 129)))
     }
 
@@ -101,7 +109,7 @@ extension ShortNoisePowerActionDoSBoundsTests {
         let tcpParams = NWParameters(tls: nil, tcp: tcpOptions)
         tcpParams.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         let tcpListener = try NWListener(using: tcpParams)
-        let tcpSlot = AcceptedConnSlot()
+        let tcpSlot = BoundedAsyncSlot<NWConnection>()
         tcpListener.newConnectionHandler = { conn in
             tcpSlot.deliver(conn)
         }
@@ -179,14 +187,14 @@ extension ShortNoisePowerActionDoSBoundsTests {
         let tcpParams = NWParameters(tls: nil, tcp: tcpOptions)
         tcpParams.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         let tcpListener = try NWListener(using: tcpParams)
-        let tcpSlot = AcceptedConnSlot()
+        let tcpSlot = BoundedAsyncSlot<NWConnection>()
         tcpListener.newConnectionHandler = { conn in tcpSlot.deliver(conn) }
         let tcpPort = try await startListenerAndAwaitPort(tcpListener, queue: queue)
         defer { tcpListener.cancel() }
 
         let clientTCP = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
         defer { clientTCP.cancel() }
-        let serverTCP = await tcpSlot.nextConnection()
+        let serverTCP = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
         try await waitUntilConnectionReady(serverTCP, queue: queue)
         defer { serverTCP.cancel() }
 
@@ -208,7 +216,7 @@ extension ShortNoisePowerActionDoSBoundsTests {
 
         let uncancelledClient = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
         defer { uncancelledClient.cancel() }
-        let uncancelledServer = await tcpSlot.nextConnection()
+        let uncancelledServer = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
         defer { uncancelledServer.forceCancel() }
         let falselyReportedCancelled = await ShortPowerDoSTestHelpers.verifyRejectedConnectionWasCancelledUnstarted(
             uncancelledServer
@@ -217,12 +225,37 @@ extension ShortNoisePowerActionDoSBoundsTests {
 
         let cancelledClient = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
         defer { cancelledClient.cancel() }
-        let cancelledServer = await tcpSlot.nextConnection()
+        let cancelledServer = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
         cancelledServer.forceCancel()
         let reportedCancelled = await ShortPowerDoSTestHelpers.verifyRejectedConnectionWasCancelledUnstarted(
             cancelledServer
         )
         #expect(reportedCancelled == true)
+        try await assertBoundedSlotRespectsTimeoutAndCancellation()
+    }
+
+    private func assertBoundedSlotRespectsTimeoutAndCancellation() async throws {
+        let emptySlot = BoundedAsyncSlot<Int>()
+        await #expect(throws: NetworkAdapterError.requestTimedOut) {
+            _ = try await emptySlot.nextValue(timeoutSeconds: 0.05)
+        }
+        #expect(emptySlot.hasWaiter == false)
+
+        let cancelSlot = BoundedAsyncSlot<Int>()
+        let waitTask = Task {
+            try await cancelSlot.nextValue(timeoutSeconds: 5.0)
+        }
+        let registered = await ShortPowerDoSTestHelpers.waitUntil(timeoutSeconds: 1.0) {
+            cancelSlot.hasWaiter
+        }
+        #expect(registered)
+        let cancelStart = ContinuousClock.now
+        waitTask.cancel()
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            _ = try await waitTask.value
+        }
+        #expect(ContinuousClock.now - cancelStart < .seconds(1.0))
+        #expect(cancelSlot.hasWaiter == false)
     }
 
     func assertQuicOversizedConfirmationRejectedFast(
@@ -393,12 +426,12 @@ extension ShortNoisePowerActionDoSBoundsTests {
     private func assertDualWSSFrameRejected129(
         _ wireBytes: Data,
         port: UInt16,
-        slot: AcceptedConnSlot,
+        slot: BoundedAsyncSlot<NWConnection>,
         queue: DispatchQueue
     ) async throws {
         let clientTCP = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: port)
         defer { clientTCP.cancel() }
-        let serverTCP = await slot.nextConnection()
+        let serverTCP = try await slot.nextValue(timeoutSeconds: 2.0)
         try await waitUntilConnectionReady(serverTCP, queue: queue)
         let serverStream = LoopbackWebSocketStream(connection: serverTCP, queue: queue)
         let serverControlChannel = DualWebSocketControlChannel(stream: serverStream)
