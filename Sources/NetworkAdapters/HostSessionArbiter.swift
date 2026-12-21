@@ -236,6 +236,9 @@ public actor HostSessionArbiter {
     static let defaultMaxPendingFrameActions = 256
 
     var maxPendingFrameActions = defaultMaxPendingFrameActions
+    var maxConcurrentPowerActions = defaultMaxConcurrentPowerActions
+    var activePowerActionCount = 0
+    private(set) var noiseHandshakeAttemptCount = 0
     var frameDispatchContinuations: [UUID: AsyncStream<SessionAction>.Continuation] = [:]
     var frameDispatchTasks: [UUID: Task<Void, Never>] = [:]
     var acceptedChannels: [UUID: TrackedAcceptedChannel] = [:]
@@ -353,8 +356,8 @@ public actor HostSessionArbiter {
         sessionEventHandler = handler
     }
 
-    func setMaxPendingFrameActionsForTesting(_ limit: Int) {
-        maxPendingFrameActions = max(1, limit)
+    func recordNoiseHandshakeAttempt() {
+        noiseHandshakeAttemptCount += 1
     }
 
     func setReadyDeliverySender(

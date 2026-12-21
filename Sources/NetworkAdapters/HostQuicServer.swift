@@ -7,22 +7,26 @@ import TransportCore
 public struct HostQuicConfiguration: Sendable {
     public static let alpn = "vetro-v1"
     public static let protocolPrologue = Data("vetro-quic-v1".utf8)
+    public static let defaultMaxUnauthenticatedConnections = 32
 
     public let hostName: String
     public let defaultInputEnabled: Bool
     public let enableBonjour: Bool
     public let handshakeTimeoutSeconds: TimeInterval
+    public let maxUnauthenticatedConnections: Int
 
     public init(
         hostName: String = "Vetro for Mac",
         defaultInputEnabled: Bool = true,
         enableBonjour: Bool = false,
-        handshakeTimeoutSeconds: TimeInterval = 5.0
+        handshakeTimeoutSeconds: TimeInterval = 5.0,
+        maxUnauthenticatedConnections: Int = HostQuicConfiguration.defaultMaxUnauthenticatedConnections
     ) {
         self.hostName = hostName
         self.defaultInputEnabled = defaultInputEnabled
         self.enableBonjour = enableBonjour
         self.handshakeTimeoutSeconds = max(0.05, handshakeTimeoutSeconds)
+        self.maxUnauthenticatedConnections = max(1, maxUnauthenticatedConnections)
     }
 }
 
@@ -45,13 +49,18 @@ public actor HostQuicServer {
     private let ownsArbiter: Bool
     private var listener: NWListener?
     private var listeningPort: UInt16?
-    private var isStopped = false
-    private var serverEpoch: UInt64 = 0
+    var isStopped = false
+    var serverEpoch: UInt64 = 0
     private var nextServerEpoch: UInt64 = 0
     private var stopCount: UInt64 = 0
-    private var startingListeners: [UInt64: NWListener] = [:]
-    private var pendingStartConnections: [UInt64: [NWConnection]] = [:]
-    private var connectingConnections: [UUID: NWConnection] = [:]
+    var maxUnauthenticatedConnections: Int
+    var unauthenticatedConnectionIDs: Set<UUID> = []
+    var rejectedUnauthenticatedConnectionCount = 0
+    var startedIncomingConnectionCount = 0
+    var excessConnectionRejectedHook: (@Sendable (NWConnection) -> Void)?
+    var startingListeners: [UInt64: NWListener] = [:]
+    var pendingStartConnections: [UInt64: [PendingStartConnection]] = [:]
+    var connectingConnections: [UUID: NWConnection] = [:]
 
     public init(
         hostStaticKey: NoisePrivateKey,
@@ -83,6 +92,7 @@ public actor HostQuicServer {
         ownsArbiter = true
         self.hostStaticKey = hostStaticKey
         self.configuration = configuration
+        maxUnauthenticatedConnections = configuration.maxUnauthenticatedConnections
         ingress = .network(remoteAddress: remoteAddressExtractor)
         queue = DispatchQueue(label: "uk.co.comonad.vetro.host.quic")
     }
@@ -105,6 +115,7 @@ public actor HostQuicServer {
         ownsArbiter = false
         hostStaticKey = arbiter.hostStaticKey
         self.configuration = configuration
+        maxUnauthenticatedConnections = configuration.maxUnauthenticatedConnections
         self.ingress = ingress
         queue = DispatchQueue(label: "uk.co.comonad.vetro.host.quic")
     }
@@ -263,9 +274,20 @@ public actor HostQuicServer {
         serverEpoch = listenEpoch
         isStopped = false
         await arbiter.registerListenerEpoch(listenEpoch, for: listenerID)
-        for queuedConnection in queuedConnections {
+        guard !isStopped, serverEpoch == listenEpoch else {
+            for entry in queuedConnections {
+                unauthenticatedConnectionIDs.remove(entry.id)
+                abortUnstartedConnection(entry.connection)
+            }
+            throw .connectionClosed
+        }
+        for entry in queuedConnections {
             Task {
-                await self.handleIncomingConnection(queuedConnection, acceptedEpoch: listenEpoch)
+                await self.handleAdmittedConnection(
+                    entry.connection,
+                    connectionID: entry.id,
+                    acceptedEpoch: listenEpoch
+                )
             }
         }
         return readyPort
@@ -276,6 +298,7 @@ public actor HostQuicServer {
         isStopped = true
         nextServerEpoch &+= 1
         serverEpoch = nextServerEpoch
+        unauthenticatedConnectionIDs.removeAll()
         let pendingListeners = Array(startingListeners.values)
         startingListeners.removeAll()
         let queuedStartConnections = Array(pendingStartConnections.values.joined())
@@ -289,8 +312,8 @@ public actor HostQuicServer {
         for pendingListener in pendingListeners {
             pendingListener.cancel()
         }
-        for queuedConnection in queuedStartConnections {
-            abortUnstartedConnection(queuedConnection)
+        for entry in queuedStartConnections {
+            abortUnstartedConnection(entry.connection)
         }
         for pendingConnection in pendingConnections {
             pendingConnection.cancel()
@@ -315,10 +338,34 @@ public actor HostQuicServer {
     }
 }
 
-private extension HostQuicServer {
-    func handleIncomingConnection(_ connection: NWConnection, acceptedEpoch: UInt64) async {
-        guard let channel = await prepareIncomingChannel(connection, acceptedEpoch: acceptedEpoch) else {
+extension HostQuicServer {
+    func handleAdmittedConnection(
+        _ connection: NWConnection,
+        connectionID: UUID,
+        acceptedEpoch: UInt64
+    ) async {
+        guard let authenticated = await authenticateAdmittedConnection(
+            connection,
+            connectionID: connectionID,
+            acceptedEpoch: acceptedEpoch
+        ) else {
             return
+        }
+        await arbiter.runActiveSessionLoop(session: authenticated.session, on: authenticated.channel)
+    }
+
+    private func authenticateAdmittedConnection(
+        _ connection: NWConnection,
+        connectionID: UUID,
+        acceptedEpoch: UInt64
+    ) async -> (channel: QuicStreamChannel, session: AuthenticatedPeerSession)? {
+        defer { unauthenticatedConnectionIDs.remove(connectionID) }
+        guard let channel = await prepareIncomingChannel(
+            connection,
+            connectionID: connectionID,
+            acceptedEpoch: acceptedEpoch
+        ) else {
+            return nil
         }
         guard let session = await authenticateOrRejectIncoming(
             connection,
@@ -326,45 +373,12 @@ private extension HostQuicServer {
             acceptedEpoch: acceptedEpoch
         ) else {
             await channel.close()
-            return
+            return nil
         }
-        await arbiter.runActiveSessionLoop(session: session, on: channel)
+        return (channel, session)
     }
 
-    func prepareIncomingChannel(
-        _ connection: NWConnection,
-        acceptedEpoch: UInt64
-    ) async -> QuicStreamChannel? {
-        guard !isStopped, acceptedEpoch == serverEpoch else {
-            abortUnstartedConnection(connection)
-            return nil
-        }
-        let connectionID = UUID()
-        connectingConnections[connectionID] = connection
-        let targetQueue = queue
-        let lifetime = CompositeSocketLifetime()
-        lifetime.register(abort: { connection.cancel() })
-        do {
-            try await withSocketDeadline(
-                deadlineFromNow(seconds: configuration.handshakeTimeoutSeconds),
-                lifetime: lifetime
-            ) {
-                try await waitUntilConnectionReady(connection, queue: targetQueue)
-            }
-        } catch {
-            connectingConnections.removeValue(forKey: connectionID)
-            connection.cancel()
-            return nil
-        }
-        connectingConnections.removeValue(forKey: connectionID)
-        guard !isStopped, acceptedEpoch == serverEpoch else {
-            connection.cancel()
-            return nil
-        }
-        return QuicStreamChannel(connection: connection)
-    }
-
-    func authenticateOrRejectIncoming(
+    private func authenticateOrRejectIncoming(
         _ connection: NWConnection,
         on channel: QuicStreamChannel,
         acceptedEpoch: UInt64
@@ -386,7 +400,7 @@ private extension HostQuicServer {
         }
     }
 
-    func authenticatePeer(
+    private func authenticatePeer(
         on channel: QuicStreamChannel,
         remoteAddress: String?,
         acceptedEpoch: UInt64
@@ -407,7 +421,7 @@ private extension HostQuicServer {
         }
     }
 
-    func admitAndAuthenticatePeer(
+    private func admitAndAuthenticatePeer(
         on channel: QuicStreamChannel,
         remoteAddress: String?,
         acceptedEpoch: UInt64,
@@ -449,52 +463,25 @@ private extension HostQuicServer {
     }
 
     func acceptIncomingConnection(_ connection: NWConnection, acceptedEpoch: UInt64) async {
-        if startingListeners[acceptedEpoch] != nil {
-            pendingStartConnections[acceptedEpoch, default: []].append(connection)
+        let isStartingEpoch = startingListeners[acceptedEpoch] != nil
+        guard isStartingEpoch || (!isStopped && acceptedEpoch == serverEpoch) else {
+            abortUnstartedConnection(connection)
             return
         }
-        await handleIncomingConnection(connection, acceptedEpoch: acceptedEpoch)
-    }
-
-    func discardStartingListener(for listenEpoch: UInt64, listener nwListener: NWListener) {
-        startingListeners.removeValue(forKey: listenEpoch)
-        let queuedConnections = pendingStartConnections.removeValue(forKey: listenEpoch) ?? []
-        for queuedConnection in queuedConnections {
-            abortUnstartedConnection(queuedConnection)
-        }
-        nwListener.cancel()
-    }
-
-    func abortUnstartedConnection(_ connection: NWConnection) {
-        connection.stateUpdateHandler = { state in
-            switch state {
-            case .ready:
-                connection.stateUpdateHandler = nil
-                connection.forceCancel()
-            case .failed, .cancelled:
-                connection.stateUpdateHandler = nil
-            case .setup, .waiting, .preparing:
-                break
-            @unknown default:
-                break
-            }
-        }
-        connection.start(queue: queue)
-    }
-
-    func configureBonjourService(on nwListener: NWListener, port: UInt16) {
-        guard configuration.enableBonjour else {
+        guard unauthenticatedConnectionIDs.count < maxUnauthenticatedConnections else {
+            rejectedUnauthenticatedConnectionCount += 1
+            connection.forceCancel()
+            excessConnectionRejectedHook?(connection)
             return
         }
-        let advertisement = BonjourHostAdvertisement(
-            hostName: configuration.hostName,
-            hostPublicKey: hostStaticKey.publicKey,
-            port: port
-        )
-        nwListener.service = NWListener.Service(
-            name: advertisement.hostName,
-            type: BonjourHostAdvertisement.serviceType,
-            txtRecord: advertisement.makeTXTRecord()
-        )
+        let connectionID = UUID()
+        unauthenticatedConnectionIDs.insert(connectionID)
+        if isStartingEpoch {
+            pendingStartConnections[acceptedEpoch, default: []].append(
+                PendingStartConnection(id: connectionID, connection: connection)
+            )
+            return
+        }
+        await handleAdmittedConnection(connection, connectionID: connectionID, acceptedEpoch: acceptedEpoch)
     }
 }

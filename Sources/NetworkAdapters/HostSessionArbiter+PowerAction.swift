@@ -37,9 +37,34 @@ extension HostSessionWireChannel {
 extension HostSessionArbiter {
     public static let maxPowerActionPlaintextBytes = 1024
     public static let maxPowerActionCiphertextBytes = maxPowerActionPlaintextBytes + CipherState.tagByteCount
+    public static let defaultMaxConcurrentPowerActions = 8
 
     public func setPowerActionHandler(_ handler: PowerActionHandler?) {
         powerActionHandler = handler
+    }
+
+    func setMaxPendingFrameActionsForTesting(_ limit: Int) {
+        maxPendingFrameActions = max(1, limit)
+    }
+
+    func setMaxConcurrentPowerActionsForTesting(_ limit: Int) {
+        maxConcurrentPowerActions = max(1, limit)
+    }
+
+    func runArbiterNoiseHandshake(
+        pattern: NoisePattern,
+        preSharedKey: NoisePreSharedKey?,
+        noiseMessage1: Data,
+        deriveMediaSubsession: Bool = false
+    ) throws(NetworkAdapterError) -> ResponderHandshakeOutput {
+        recordNoiseHandshakeAttempt()
+        return try runResponderNoiseHandshake(
+            hostStaticKey: hostStaticKey,
+            pattern: pattern,
+            preSharedKey: preSharedKey,
+            noiseMessage1: noiseMessage1,
+            deriveMediaSubsession: deriveMediaSubsession
+        )
     }
 
     func authenticatePowerActionPeer(
@@ -50,8 +75,19 @@ extension HostSessionArbiter {
         guard localProtocolFeatures.contains(.shortNoisePowerAction) else {
             throw .invalidHandshakeHeader
         }
-        let responderResult = try runResponderNoiseHandshake(
-            hostStaticKey: hostStaticKey,
+        guard noiseMessage1.count <= HandshakeClientMessage.maxPowerActionNoiseMessage1Bytes else {
+            throw .messageTooLarge(
+                maxBytes: HandshakeClientMessage.maxPowerActionNoiseMessage1Bytes,
+                actual: noiseMessage1.count
+            )
+        }
+        guard activePowerActionCount < maxConcurrentPowerActions else {
+            throw .hostBusy
+        }
+        activePowerActionCount += 1
+        defer { activePowerActionCount -= 1 }
+
+        let responderResult = try runArbiterNoiseHandshake(
             pattern: .ik,
             preSharedKey: nil,
             noiseMessage1: noiseMessage1,

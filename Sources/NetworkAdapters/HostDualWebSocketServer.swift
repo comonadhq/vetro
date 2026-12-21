@@ -15,6 +15,7 @@ public actor HostDualWebSocketServer {
     public static let authCallbackPath = "/v1/auth/callback"
     public static let allowedAuthCallbackRedirect = "vetro://cf-access-callback"
     public static let defaultLoopbackPort: UInt16 = 41779
+    public static let defaultMaxUnauthenticatedConnections = 32
     static let mediaBindTTLSeconds: Int64 = 15
     static let probeBindTTLSeconds: Int64 = 10
     static let maxPendingProbes = 16
@@ -33,12 +34,15 @@ public actor HostDualWebSocketServer {
     var routeMode: HostDualWebSocketRouteMode
     private var listener: NWListener?
     private var listeningPort: UInt16?
-    private var isStopped = false
-    private var listenEpoch: UInt64 = 0
+    var isStopped = false
+    var listenEpoch: UInt64 = 0
     var serverEpoch: UInt64 = 0
     var nextServerEpoch: UInt64 = 0
     private var stopCount: UInt64 = 0
     private var latestRouteModeGeneration: UInt64 = 0
+    var maxUnauthenticatedConnections: Int
+    var unauthenticatedConnectionIDs: Set<UUID> = []
+    var rejectedUnauthenticatedConnectionCount = 0
     private var connectingConnections: [UUID: NWConnection] = [:]
     var inFlightStreams: [UUID: LoopbackWebSocketStream] = [:]
     private var inFlightTasks: [UUID: Task<Void, Never>] = [:]
@@ -87,7 +91,8 @@ public actor HostDualWebSocketServer {
         mediaBindTimeoutSeconds: TimeInterval = 10.0,
         handshakeTimeoutSeconds: TimeInterval = 10.0,
         probeBindTTL: Duration = .seconds(10),
-        probeBindClock: any Clock<Duration> = ContinuousClock()
+        probeBindClock: any Clock<Duration> = ContinuousClock(),
+        maxUnauthenticatedConnections: Int = HostDualWebSocketServer.defaultMaxUnauthenticatedConnections
     ) {
         self.arbiter = arbiter
         ownsArbiter = false
@@ -97,6 +102,7 @@ public actor HostDualWebSocketServer {
         self.handshakeTimeoutSeconds = max(0.1, handshakeTimeoutSeconds)
         self.probeBindTTL = probeBindTTL > .zero ? probeBindTTL : .milliseconds(50)
         self.probeBindClock = probeBindClock
+        self.maxUnauthenticatedConnections = max(1, maxUnauthenticatedConnections)
         if case let .quickTunnel(_, startedAt) = routeMode {
             quickTunnelLastActivityUnixSeconds = startedAt
         }
@@ -114,7 +120,8 @@ public actor HostDualWebSocketServer {
         quickTunnelApprovalVerifier: @escaping HostSessionArbiter.QuickTunnelApprovalVerifier = { _ in false },
         mediaBindTimeoutSeconds: TimeInterval = 10.0,
         handshakeTimeoutSeconds: TimeInterval = 10.0,
-        probeBindTTL: Duration = .seconds(10)
+        probeBindTTL: Duration = .seconds(10),
+        maxUnauthenticatedConnections: Int = HostDualWebSocketServer.defaultMaxUnauthenticatedConnections
     ) {
         arbiter = HostSessionArbiter(
             hostStaticKey: hostStaticKey,
@@ -133,6 +140,7 @@ public actor HostDualWebSocketServer {
         self.handshakeTimeoutSeconds = max(0.1, handshakeTimeoutSeconds)
         self.probeBindTTL = probeBindTTL > .zero ? probeBindTTL : .milliseconds(50)
         probeBindClock = ContinuousClock()
+        self.maxUnauthenticatedConnections = max(1, maxUnauthenticatedConnections)
         if case let .quickTunnel(_, startedAt) = routeMode {
             quickTunnelLastActivityUnixSeconds = startedAt
         }
@@ -239,6 +247,7 @@ public actor HostDualWebSocketServer {
         nextServerEpoch &+= 1
         listenEpoch = nextServerEpoch
         serverEpoch = nextServerEpoch
+        unauthenticatedConnectionIDs.removeAll()
         listener?.cancel()
         listener = nil
         listeningPort = nil
@@ -289,6 +298,12 @@ private extension HostDualWebSocketServer {
             connection.cancel()
             return
         }
+        guard unauthenticatedConnectionIDs.count < maxUnauthenticatedConnections else {
+            rejectedUnauthenticatedConnectionCount += 1
+            connection.forceCancel()
+            return
+        }
+        unauthenticatedConnectionIDs.insert(connectionID)
         inFlightTasks[connectionID] = Task {
             await self.handleIncomingTCPConnection(
                 connection,
@@ -300,6 +315,7 @@ private extension HostDualWebSocketServer {
     }
 
     func finishInFlightTask(_ connectionID: UUID) {
+        unauthenticatedConnectionIDs.remove(connectionID)
         inFlightTasks.removeValue(forKey: connectionID)
     }
 
@@ -308,6 +324,7 @@ private extension HostDualWebSocketServer {
         connectionID: UUID,
         acceptedListenEpoch: UInt64
     ) async {
+        defer { unauthenticatedConnectionIDs.remove(connectionID) }
         guard !isStopped, acceptedListenEpoch == listenEpoch else {
             connection.cancel()
             return
@@ -360,72 +377,6 @@ private extension HostDualWebSocketServer {
             acceptedListenEpoch: acceptedListenEpoch
         )
     }
-
-    func completeWebSocketUpgrade(
-        request: WebSocketHTTPRequest,
-        on stream: LoopbackWebSocketStream,
-        connectionID: UUID,
-        acceptedListenEpoch: UInt64
-    ) async {
-        guard request.path == Self.controlPath || request.path == Self.mediaPath else {
-            inFlightStreams.removeValue(forKey: connectionID)
-            await stream.sendFinalRawBytesAndClose(
-                WebSocketHTTPCodec.errorResponse(statusCode: 404, reason: "Not Found")
-            )
-            return
-        }
-        do throws(NetworkAdapterError) {
-            try WebSocketHTTPCodec.validateUpgradeHeaders(request.headers)
-        } catch {
-            inFlightStreams.removeValue(forKey: connectionID)
-            await stream.sendFinalRawBytesAndClose(
-                WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request")
-            )
-            return
-        }
-        let authEpoch = serverEpoch
-        let routeContext: PeerRouteContext
-        do throws(NetworkAdapterError) {
-            routeContext = try await authorizeUpgrade(headers: request.headers, acceptedEpoch: authEpoch)
-        } catch {
-            inFlightStreams.removeValue(forKey: connectionID)
-            await sendUpgradeRejectionAndClose(error, on: stream)
-            return
-        }
-        guard !isStopped, acceptedListenEpoch == listenEpoch, authEpoch == serverEpoch else {
-            inFlightStreams.removeValue(forKey: connectionID)
-            await stream.close()
-            return
-        }
-        guard let wsKey = request.webSocketKey else {
-            inFlightStreams.removeValue(forKey: connectionID)
-            await stream.sendFinalRawBytesAndClose(
-                WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request")
-            )
-            return
-        }
-        do throws(NetworkAdapterError) {
-            let acceptBytes = WebSocketHTTPCodec.acceptResponse(forKey: wsKey)
-            try await runWithTimeout(seconds: handshakeTimeoutSeconds) {
-                try await stream.sendRawBytes(acceptBytes)
-            }
-        } catch {
-            inFlightStreams.removeValue(forKey: connectionID)
-            await stream.close()
-            return
-        }
-        guard !isStopped, acceptedListenEpoch == listenEpoch, authEpoch == serverEpoch else {
-            inFlightStreams.removeValue(forKey: connectionID)
-            await stream.close()
-            return
-        }
-
-        if request.path == Self.controlPath {
-            await handleControlWebSocket(stream: stream, connectionID: connectionID, routeContext: routeContext)
-        } else {
-            await handleMediaWebSocket(stream: stream, connectionID: connectionID)
-        }
-    }
 }
 
 extension HostDualWebSocketServer {
@@ -453,27 +404,14 @@ extension HostDualWebSocketServer {
         let session: AuthenticatedPeerSession?
         do throws(NetworkAdapterError) {
             let firstBytes = try await runWithTimeout(seconds: handshakeTimeoutSeconds) {
-                try await stream.readBinaryMessage()
+                try await stream.readBinaryMessage(maxBytes: HandshakeClientMessage.maxEncodedBytes)
             }
             guard !isStopped, routeContext.acceptedEpoch == serverEpoch else {
                 throw .connectionClosed
             }
             let clientMessage = try HandshakeClientMessage.decode(firstBytes)
             noiseHandshakeAttemptCount += 1
-            let hooks = MediaRegistrationHooks(
-                sessionRegistrar: { [weak self] sessionID, subsession throws(NetworkAdapterError) in
-                    guard let self else {
-                        throw .connectionClosed
-                    }
-                    return await self.registerMediaSubsession(sessionID: sessionID, subsession: subsession)
-                },
-                probeRegistrar: { [weak self] subsession throws(NetworkAdapterError) in
-                    guard let self else {
-                        throw .connectionClosed
-                    }
-                    await self.registerProbeSubsession(subsession: subsession)
-                }
-            )
+            let hooks = makeMediaRegistrationHooks(for: connectionID)
             session = try await arbiter.authenticateClientMessage(
                 clientMessage,
                 routeContext: routeContext,
@@ -494,6 +432,7 @@ extension HostDualWebSocketServer {
             await controlChannel.close()
             return
         }
+        unauthenticatedConnectionIDs.remove(connectionID)
         await arbiter.runActiveSessionLoop(session: session, on: controlChannel)
         await cleanupSessionMedia(sessionID: session.sessionID)
     }

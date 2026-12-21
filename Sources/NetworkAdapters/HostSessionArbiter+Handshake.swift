@@ -76,8 +76,7 @@ extension HostSessionArbiter {
         mediaRegistrar: MediaSubsessionRegistrar?
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         let ticket = try await pairingRegistry.consume(ticketID: ticketID, nowUnixSeconds: clock())
-        let responderResult = try runResponderNoiseHandshake(
-            hostStaticKey: hostStaticKey,
+        let responderResult = try runArbiterNoiseHandshake(
             pattern: .ikPSK2,
             preSharedKey: ticket.preSharedKey,
             noiseMessage1: noiseMessage1,
@@ -264,8 +263,7 @@ extension HostSessionArbiter {
         on channel: any HostSessionWireChannel,
         mediaRegistrar: MediaSubsessionRegistrar?
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
-        let responderResult = try runResponderNoiseHandshake(
-            hostStaticKey: hostStaticKey,
+        let responderResult = try runArbiterNoiseHandshake(
             pattern: .ik,
             preSharedKey: nil,
             noiseMessage1: noiseMessage1,
@@ -361,8 +359,7 @@ extension HostSessionArbiter {
         on channel: any HostSessionWireChannel,
         mediaProbeRegistrar: MediaProbeRegistrar?
     ) async throws(NetworkAdapterError) {
-        let responderResult = try runResponderNoiseHandshake(
-            hostStaticKey: hostStaticKey,
+        let responderResult = try runArbiterNoiseHandshake(
             pattern: .ik,
             preSharedKey: nil,
             noiseMessage1: noiseMessage1,
@@ -425,12 +422,19 @@ extension HostSessionArbiter {
             abort: { Task { await channel.close() } },
             waitForClosure: { await channel.close() }
         )
-        return try await withSocketDeadline(
+        let confirmation = try await withSocketDeadline(
             deadlineFromNow(seconds: handshakeTimeoutSeconds),
             lifetime: lifetime
         ) {
             try await channel.readHandshakeConfirmation()
         }
+        guard confirmation.count <= HandshakeConfirmation.maxConfirmationCiphertextBytes else {
+            throw .messageTooLarge(
+                maxBytes: HandshakeConfirmation.maxConfirmationCiphertextBytes,
+                actual: confirmation.count
+            )
+        }
+        return confirmation
     }
 
     func sendAuthenticatedPreConfirmRejection(
