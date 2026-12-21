@@ -75,11 +75,11 @@
         "modelRef": "DefaultServerPolicyFailsClosed"
       },
       {
-        "name": "When allowing other Tailnet peers is turned off, active opt-in peer policy is nil.",
+        "name": "When allowing other Tailnet peers is turned off, desired opt-in peer policy is nil.",
         "modelRef": "OptOutAlwaysFailClosed"
       },
       {
-        "name": "Any active opt-in Tailnet peer policy matches the mode selected in the Host policy picker.",
+        "name": "Desired opt-in policy always matches the picker mode, and settled confirmed policy matches the picker mode.",
         "modelRef": "ActivePolicyMatchesPickerMode"
       },
       {
@@ -87,8 +87,12 @@
         "modelRef": "OtherPeerRequiresActiveOptIn"
       },
       {
-        "name": "Once serialized arbiter delivery completes, the live arbiter policy matches the UI active policy.",
-        "modelRef": "SyncedArbiterMatchesUI"
+        "name": "The Host UI confirmed policy matches the live arbiter policy in every state, including while updates or slow whois revalidations are in flight.",
+        "modelRef": "ConfirmedPolicyMatchesArbiter"
+      },
+      {
+        "name": "Once the serialized policy install queue drains, both arbiter policy and confirmed policy match desired policy.",
+        "modelRef": "SyncedArbiterMatchesDesired"
       }
     ],
     "adrs": [
@@ -138,22 +142,26 @@
       }
     ],
     "composites": [],
-    "equality": "Pure value equality on TailscalePolicyEditorState: reduceTailscalePolicyEditor maps TailscalePolicyTransition (prior state plus toggle, picker mode selection, draft apply, or external policy sync) deterministically to the next fail-closed editor state with zero side effects.",
+    "equality": "Pure value equality on TailscalePolicyEditorState: reduceTailscalePolicyEditor maps TailscalePolicyTransition (prior desired state plus toggle, picker mode selection, draft apply, or external policy sync) deterministically to the next fail-closed editor state with zero side effects.",
     "laws": [],
     "typedWitness": "apps/HostMacTests/HostTailscalePolicyFailClosedTests.swift"
   },
   "abstraction": {
-    "hides": "Pure reducer reduceTailscalePolicyEditor, status line formatter tailscalePolicyStatusSummary, and serialized arbiter sync tailscalePolicySyncTask inside HostSessionController+Tailscale.",
+    "hides": "Pure reducer reduceTailscalePolicyEditor, status line formatter tailscalePolicyStatusSummary, FIFO install serialization tailscalePolicyInstallTask, and split arbiter installTailscalePeerPolicy/revalidateTailscaleConnections.",
     "callersKnow": [
       "HostQuicServer convenience init defaults tailscalePeerPolicy to nil so only the untagged Host signer is allowed unless the owner explicitly opts in.",
-      "Switching the Host Remote Access picker away from Any Tailnet Peer to Allowed Logins or Allowed Tags revokes .anyOnlineTailnetPeer to nil immediately and disconnects active non-signer Tailnet Sessions.",
-      "RemoteAccessPane displays the active Tailnet peer policy and indicates when unapplied filter edits require clicking Apply."
+      "Switching the Host Remote Access picker away from Any Tailnet Peer to Allowed Logins or Allowed Tags revokes .anyOnlineTailnetPeer to nil and evicts active non-signer Tailnet Sessions without blocking on earlier slow whois revalidations.",
+      "RemoteAccessPane displays the confirmed arbiter policy until installation completes and preserves queued revocations before a subsequent Apply."
     ],
-    "deletionTest": "Leaving selectTailscalePolicyMode without revoking .anyOnlineTailnetPeer keeps arbitrary Tailnet peers permitted while the UI displays Allowed Logins or Allowed Tags (#133), and defaulting HostQuicServer to .anyOnlineTailnetPeer fails open.",
+    "deletionTest": "Leaving selectTailscalePolicyMode without revoking .anyOnlineTailnetPeer, serializing slow whois inside the install queue, or updating confirmed UI state before arbiter installation permits arbitrary Tailnet peers while the UI reports Allowed Logins or account-only access (#133).",
     "alternatives": [
       {
         "name": "Keep .anyOnlineTailnetPeer active while displaying a warning banner until Apply",
         "rejectedBecause": "Keeping any-peer access active after the owner selects Allowed Logins or Allowed Tags fails open and violates #133 acceptance criterion 1."
+      },
+      {
+        "name": "Chain slow whois revalidation inside the controller serialization task and update confirmed UI state optimistically",
+        "rejectedBecause": "A slow whois check from an earlier update blocks subsequent revocations while the UI prematurely reports account-only access."
       }
     ],
     "relation": [
@@ -187,14 +195,21 @@
       },
       {
         "concrete": {
-          "path": "apps/HostMac/State/HostSessionController+Tailscale.swift",
-          "symbol": "syncTailscalePolicyToArbiter"
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "installTailscalePeerPolicy"
         },
-        "modelAction": "DeliverPolicyToArbiter"
+        "modelAction": "InstallNextPolicy"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "revalidateTailscaleConnections"
+        },
+        "modelAction": "FinishSlowWhois"
       }
     ],
     "omitted": [
-      "TailnetPolicyPickerSafety.tla abstracts individual login emails and tag strings into mode categories; comma-separated draft parsing and RemoteAccessPane text rendering are verified by HostTailscalePolicyFailClosedTests and HostTailscaleTests."
+      "TailnetPolicyPickerSafety.tla bounds installQueue at depth 2 and abstracts individual login emails and tag strings into mode categories; comma-separated draft parsing, slow whois non-blocking revocation, queued Apply preservation, and RemoteAccessPane rendering are verified by HostTailscalePolicyFailClosedTests and HostTailscaleTests."
     ]
   },
   "model": {
@@ -202,7 +217,7 @@
     "config": "formal/TailnetPolicyPickerSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "serverDefaultPolicy in {\"uninitialized\", \"none\", \"anyPeer\"}, allowsOtherPeers in BOOLEAN, pickerMode in Modes, activePolicy and arbiterPolicy in Policies, pendingSync in BOOLEAN, and activeSessionPeer in SessionPeers."
+      "serverDefaultPolicy in {\"uninitialized\", \"none\", \"anyPeer\"}, allowsOtherPeers in BOOLEAN, pickerMode in Modes, desiredPolicy, confirmedPolicy and arbiterPolicy in Policies, installQueue in Seq(Policies) with Len(installQueue) <= 2, activeSessionPeer in SessionPeers, and whoisInFlight and whoisStale in BOOLEAN."
     ],
     "fairness": [],
     "invariants": [
@@ -211,7 +226,8 @@
       "OptOutAlwaysFailClosed",
       "ActivePolicyMatchesPickerMode",
       "OtherPeerRequiresActiveOptIn",
-      "SyncedArbiterMatchesUI"
+      "ConfirmedPolicyMatchesArbiter",
+      "SyncedArbiterMatchesDesired"
     ],
     "properties": []
   },
@@ -219,8 +235,8 @@
     {
       "file": "formal/TailnetPolicyPickerSafety.tla",
       "action": "SelectPickerMode",
-      "original": "        ELSE IF activePolicy = nextMode\n             THEN activePolicy\n             ELSE \"none\"",
-      "replacement": "        ELSE activePolicy",
+      "original": "             ELSE IF desiredPolicy = nextMode\n                  THEN desiredPolicy\n                  ELSE \"none\"",
+      "replacement": "             ELSE desiredPolicy",
       "defect": "Leave anyPeer active after switching the Host policy picker to allowedLogins or allowedTags (#133 bug).",
       "expect": {
         "kind": "invariant",
@@ -230,8 +246,8 @@
     {
       "file": "formal/TailnetPolicyPickerSafety.tla",
       "action": "InitializeDefaultServer",
-      "original": "    /\\ serverDefaultPolicy' = \"none\"\n    /\\ arbiterPolicy' = \"none\"",
-      "replacement": "    /\\ serverDefaultPolicy' = \"anyPeer\"\n    /\\ arbiterPolicy' = \"anyPeer\"",
+      "original": "    /\\ serverDefaultPolicy' = \"none\"\n    /\\ arbiterPolicy' = \"none\"\n    /\\ confirmedPolicy' = \"none\"",
+      "replacement": "    /\\ serverDefaultPolicy' = \"anyPeer\"\n    /\\ arbiterPolicy' = \"anyPeer\"\n    /\\ confirmedPolicy' = \"anyPeer\"",
       "defect": "Default HostQuicServer convenience initializer to permissive anyOnlineTailnetPeer (#133 bug).",
       "expect": {
         "kind": "invariant",
@@ -240,17 +256,29 @@
     },
     {
       "file": "formal/TailnetPolicyPickerSafety.tla",
-      "action": "DeliverPolicyToArbiter",
-      "original": "    /\\ activeSessionPeer' =\n        IF activeSessionPeer = \"other\" /\\ activePolicy = \"none\"\n        THEN \"none\"\n        ELSE activeSessionPeer",
-      "replacement": "    /\\ activeSessionPeer' = activeSessionPeer",
-      "defect": "Keep an active non-signer Tailnet Session alive after revoking opt-in policy to none.",
+      "action": "InstallNextPolicy",
+      "original": "           nextPeer ==\n             IF activeSessionPeer = \"other\" /\\ target = \"none\"\n             THEN \"none\"\n             ELSE activeSessionPeer",
+      "replacement": "           nextPeer == activeSessionPeer",
+      "defect": "Keep an active non-signer Tailnet Session alive after installing a none policy.",
       "expect": {
         "kind": "invariant",
         "name": "OtherPeerRequiresActiveOptIn"
       }
+    },
+    {
+      "file": "formal/TailnetPolicyPickerSafety.tla",
+      "action": "SelectPickerMode",
+      "original": "          /\\ confirmedPolicy' = confirmedPolicy",
+      "replacement": "          /\\ confirmedPolicy' = nextDesired",
+      "defect": "Report account-only confirmed status in the UI before the arbiter installs the queued policy.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ConfirmedPolicyMatchesArbiter"
+      }
     }
   ],
   "limits": [
-    "HostTailscalePolicyFailClosedTests exercises HostSessionController and RemoteAccessPane with HostFakeTailnetDriver over loopback QUIC rather than a live Tailscale control plane."
+    "HostTailscalePolicyFailClosedTests exercises HostSessionController and RemoteAccessPane with HostFakeTailnetDriver over loopback QUIC rather than a live Tailscale control plane.",
+    "The cross-actor return hop between HostSessionArbiter.installTailscalePeerPolicy completing and HostSessionController updating confirmed tailscalePeerPolicy on MainActor is modeled as a single InstallNextPolicy step in TailnetPolicyPickerSafety.tla; during narrowing revocations, the arbiter revokes before the UI confirms."
   ]
 }
