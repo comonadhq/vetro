@@ -78,9 +78,7 @@ public enum WakeOnLANBroadcastTargets {
             guard var addresses = addressesByIndex[index], !addresses.isEmpty else {
                 return nil
             }
-            if seenByIndex[index]?.insert(limitedBroadcastAddress).inserted == true {
-                addresses.append(limitedBroadcastAddress)
-            }
+            addresses.append(limitedBroadcastAddress)
             return WakeOnLANInterfaceTarget(interfaceIndex: index, broadcastAddresses: addresses)
         }
     }
