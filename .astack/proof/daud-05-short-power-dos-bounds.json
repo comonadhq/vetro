@@ -180,10 +180,24 @@
       },
       {
         "concrete": {
+          "path": "Sources/NetworkAdapters/HostDualWebSocketServer.swift",
+          "symbol": "acceptIncomingTCPConnection"
+        },
+        "modelAction": "AdmitUnauthChannel"
+      },
+      {
+        "concrete": {
           "path": "Sources/NetworkAdapters/HostSessionArbiter+PowerAction.swift",
           "symbol": "authenticatePowerActionPeer"
         },
         "modelAction": "StartPowerHandshake"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+PowerAction.swift",
+          "symbol": "executePowerActionHandler"
+        },
+        "modelAction": "HostProcessPowerActionFrame"
       }
     ],
     "omitted": [
@@ -244,6 +258,17 @@
       "original": "    /\\ activePowerExecutions < MaxConcurrentPower\n    /\\ confirmWithinLimit",
       "replacement": "    /\\ activePowerExecutions < MaxConcurrentPower\n    /\\ TRUE",
       "defect": "Accept a handshake confirmation ciphertext larger than 128 bytes.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPowerCallWhenBlocked"
+      }
+    },
+    {
+      "file": "formal/ShortNoisePowerAction.tla",
+      "action": "HostProcessPowerActionFrame",
+      "original": "           /\\ unauthChannels > 0\n           /\\ activePowerExecutions > 0",
+      "replacement": "           /\\ TRUE\n           /\\ TRUE",
+      "defect": "Execute a Host power action without an admitted unauthenticated channel and confirmed 0x04 handshake slot.",
       "expect": {
         "kind": "invariant",
         "name": "NoPowerCallWhenBlocked"

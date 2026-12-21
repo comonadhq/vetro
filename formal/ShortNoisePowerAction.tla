@@ -30,6 +30,7 @@ VARIABLES
     oversizedConfirmationAccepted,
     unauthCapExceeded,
     powerCapExceeded,
+    powerExecutedWithoutSlot,
     renderedDesktopFrames,
     mediaLanesOpened
 
@@ -42,6 +43,7 @@ vars == <<
     clientSentWhileBlocked, hostExecutedWhileBlocked,
     lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
     oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+    powerExecutedWithoutSlot,
     renderedDesktopFrames, mediaLanesOpened
 >>
 
@@ -84,6 +86,7 @@ TypeOK ==
     /\ oversizedConfirmationAccepted \in BOOLEAN
     /\ unauthCapExceeded \in BOOLEAN
     /\ powerCapExceeded \in BOOLEAN
+    /\ powerExecutedWithoutSlot \in BOOLEAN
     /\ renderedDesktopFrames \in 0..1
     /\ mediaLanesOpened \in 0..1
 
@@ -114,6 +117,7 @@ Init ==
     /\ oversizedConfirmationAccepted = FALSE
     /\ unauthCapExceeded = FALSE
     /\ powerCapExceeded = FALSE
+    /\ powerExecutedWithoutSlot = FALSE
     /\ renderedDesktopFrames = 0
     /\ mediaLanesOpened = 0
 
@@ -127,6 +131,7 @@ ToggleDeviceLock ==
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -142,6 +147,7 @@ UnlockAppWithFaceID ==
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -157,6 +163,7 @@ BackgroundApp ==
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -170,6 +177,7 @@ ToggleKeychainLock ==
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -183,6 +191,7 @@ ToggleHostViewOnly ==
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -196,6 +205,7 @@ ToggleAccessibility ==
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -210,6 +220,7 @@ RevokePeer ==
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -228,11 +239,12 @@ AdmitUnauthChannel ==
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
 ReleaseUnauthChannel ==
-    /\ unauthChannels > 0
+    /\ unauthChannels > activePowerExecutions
     /\ unauthChannels' = unauthChannels - 1
     /\ UNCHANGED <<
         deviceLocked, faceIDLockEnabled, appLocked, keychainLocked,
@@ -242,12 +254,14 @@ ReleaseUnauthChannel ==
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
 StartPowerHandshake(msg1WithinLimit, confirmWithinLimit) ==
     /\ msg1WithinLimit \in BOOLEAN
     /\ confirmWithinLimit \in BOOLEAN
+    /\ unauthChannels > activePowerExecutions
     /\ msg1WithinLimit
     /\ activePowerExecutions < MaxConcurrentPower
     /\ confirmWithinLimit
@@ -265,7 +279,7 @@ StartPowerHandshake(msg1WithinLimit, confirmWithinLimit) ==
         hostPowerCalls, unauthChannels,
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
-        unauthCapExceeded, renderedDesktopFrames, mediaLanesOpened
+        unauthCapExceeded, powerExecutedWithoutSlot, renderedDesktopFrames, mediaLanesOpened
         >>
 
 FinishPowerHandshake ==
@@ -279,6 +293,7 @@ FinishPowerHandshake ==
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -300,6 +315,7 @@ RunBackgroundPowerIntent(act) ==
         hostExecutedWhileBlocked, lockPreemptedSession, sleepLeftSessionConnected,
         pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -318,6 +334,7 @@ TriggerControlCenterPower(act) ==
                clientSentWhileBlocked, hostExecutedWhileBlocked,
                lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale,
                oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+               powerExecutedWithoutSlot,
                renderedDesktopFrames, mediaLanesOpened
                >>
        ELSE
@@ -335,6 +352,7 @@ TriggerControlCenterPower(act) ==
                hostExecutedWhileBlocked, lockPreemptedSession, sleepLeftSessionConnected,
                pendingControlStale,
                oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+               powerExecutedWithoutSlot,
                renderedDesktopFrames, mediaLanesOpened
                >>
 
@@ -356,6 +374,7 @@ DrainControlCenterPower ==
         hostExecutedWhileBlocked, lockPreemptedSession, sleepLeftSessionConnected,
         pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -371,6 +390,7 @@ SendForbiddenFrameOnPowerMode ==
         clientSentWhileBlocked, hostExecutedWhileBlocked,
         lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
         oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+        powerExecutedWithoutSlot,
         renderedDesktopFrames, mediaLanesOpened
         >>
 
@@ -388,11 +408,18 @@ HostProcessPowerActionFrame ==
                clientSentWhileBlocked, hostExecutedWhileBlocked,
                lockPreemptedSession, sleepLeftSessionConnected, pendingControlStale, queuedWhileDeviceLocked,
                oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
+               powerExecutedWithoutSlot,
                renderedDesktopFrames, mediaLanesOpened
                >>
        ELSE
+           /\ unauthChannels > 0
+           /\ activePowerExecutions > 0
            /\ hostPowerCalls < MaxPowerCalls
            /\ hostPowerCalls' = hostPowerCalls + 1
+           /\ activePowerExecutions' = IF activePowerExecutions > 0 THEN activePowerExecutions - 1 ELSE 0
+           /\ unauthChannels' = IF unauthChannels > 0 THEN unauthChannels - 1 ELSE 0
+           /\ powerExecutedWithoutSlot' =
+                (powerExecutedWithoutSlot \/ unauthChannels = 0 \/ activePowerExecutions = 0)
            /\ hostExecutedWhileBlocked' =
                 (hostExecutedWhileBlocked \/ HostBlocked \/ (inFlightFrame \notin PowerActions))
            /\ displayHoldActive' = FALSE
@@ -407,7 +434,7 @@ HostProcessPowerActionFrame ==
            /\ UNCHANGED <<
                deviceLocked, faceIDLockEnabled, appLocked, keychainLocked,
                clientViewOnly, hostViewOnly, accessibilityTrusted, peerRevoked,
-               pendingControlAction, unauthChannels, activePowerExecutions,
+               pendingControlAction,
                clientSentWhileBlocked,
                pendingControlStale, queuedWhileDeviceLocked,
                oversizedMsg1Decrypted, oversizedConfirmationAccepted, unauthCapExceeded, powerCapExceeded,
@@ -445,6 +472,8 @@ NoPowerCallWhenBlocked ==
     /\ ~oversizedConfirmationAccepted
     /\ ~unauthCapExceeded
     /\ ~powerCapExceeded
+    /\ ~powerExecutedWithoutSlot
+    /\ activePowerExecutions <= unauthChannels
     /\ renderedDesktopFrames = 0
     /\ mediaLanesOpened = 0
 
