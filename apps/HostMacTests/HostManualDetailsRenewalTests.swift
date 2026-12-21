@@ -30,7 +30,7 @@ struct HostManualDetailsRenewalTests {
         let deniedAttempt = try #require(controller.activePairingOffer?.pendingManualCode?.attemptID)
         controller.denyManualSAS(attemptID: deniedAttempt)
         let renewal = Task { try await controller.keepPairingOfferFresh() }
-        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != denied.ticket.ticketID }
+        try await waitUntilMain { hasReplacedPairingOffer(denied, on: controller) }
         renewal.cancel()
         try await renewal.value
 
@@ -69,7 +69,7 @@ struct HostManualDetailsRenewalTests {
 
         controller.resolve(quickTunnelRow, approved: false)
         let renewal = Task { try await controller.keepPairingOfferFresh() }
-        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != used.ticket.ticketID }
+        try await waitUntilMain { hasReplacedPairingOffer(used, on: controller) }
         renewal.cancel()
         try await renewal.value
 
@@ -89,7 +89,7 @@ struct HostManualDetailsRenewalTests {
         now.withLock { $0 += PairingTicket.defaultTTLSeconds }
 
         let renewal = Task { try await controller.keepPairingOfferFresh() }
-        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != expired.ticket.ticketID }
+        try await waitUntilMain { hasReplacedPairingOffer(expired, on: controller) }
         renewal.cancel()
         try await renewal.value
 

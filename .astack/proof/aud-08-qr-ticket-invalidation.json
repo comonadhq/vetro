@@ -64,6 +64,18 @@
       "obligation": "B01-AUTH-1"
     },
     {
+      "path": "apps/HostMacTests/HostManualDetailsRenewalTests.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostRemoteSetupTests.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostTailscaleTests.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
       "path": "formal/HostSession.tla",
       "obligation": "B01-AUTH-1"
     },

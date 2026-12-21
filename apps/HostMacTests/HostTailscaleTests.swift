@@ -135,7 +135,7 @@ struct HostTailscaleTests {
         try await driver.setStatus(.success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
 
         await controller.performRemoteSetupAction(.signIn)
-        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != lanOnlyOffer.ticket.ticketID }
+        try await waitUntilMain { hasReplacedPairingOffer(lanOnlyOffer, on: controller) }
 
         let offer = try #require(controller.activePairingOffer)
         let payload = try PairingPayload.decodeURI(offer.qrURI, nowUnixSeconds: Int64(Date().timeIntervalSince1970))
