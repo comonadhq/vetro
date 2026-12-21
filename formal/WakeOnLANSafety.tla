@@ -12,6 +12,8 @@ VARIABLES
     multicastEntitled,
     hasStoredMAC,
     onLocalNetwork,
+    hasPrivateLANTarget,
+    socketBoundWithTTL1,
     hostAwake,
     wakeState,
     broadcastsSent,
@@ -24,7 +26,7 @@ VARIABLES
 
 vars == <<
     deviceLocked, faceIDLockEnabled, appLocked, keychainLocked, isPairing,
-    multicastEntitled, hasStoredMAC, onLocalNetwork, hostAwake,
+    multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
     wakeState, broadcastsSent, widgetPowerState,
     appGroupHasMAC, storedMacPassword,
     broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
@@ -42,6 +44,8 @@ ClientWakeBlocked ==
         \/ ~multicastEntitled
         \/ ~hasStoredMAC
         \/ ~onLocalNetwork
+        \/ ~hasPrivateLANTarget
+        \/ ~socketBoundWithTTL1
 
 TypeOK ==
     /\ deviceLocked \in BOOLEAN
@@ -52,6 +56,8 @@ TypeOK ==
     /\ multicastEntitled \in BOOLEAN
     /\ hasStoredMAC \in BOOLEAN
     /\ onLocalNetwork \in BOOLEAN
+    /\ hasPrivateLANTarget \in BOOLEAN
+    /\ socketBoundWithTTL1 \in BOOLEAN
     /\ hostAwake \in BOOLEAN
     /\ wakeState \in WakeStates
     /\ broadcastsSent \in 0..MaxBroadcasts
@@ -71,6 +77,8 @@ Init ==
     /\ multicastEntitled \in BOOLEAN
     /\ hasStoredMAC \in BOOLEAN
     /\ onLocalNetwork \in BOOLEAN
+    /\ hasPrivateLANTarget \in BOOLEAN
+    /\ socketBoundWithTTL1 \in BOOLEAN
     /\ hostAwake = FALSE
     /\ wakeState = "idle"
     /\ broadcastsSent = 0
@@ -89,7 +97,7 @@ ToggleDeviceLock ==
         ELSE wakeState
     /\ UNCHANGED <<
         faceIDLockEnabled, appLocked, keychainLocked, isPairing,
-        multicastEntitled, hasStoredMAC, onLocalNetwork, hostAwake,
+        multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
         broadcastsSent, widgetPowerState, appGroupHasMAC, storedMacPassword,
         broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
         renderedFramesDuringIntent
@@ -101,7 +109,7 @@ UnlockAppWithFaceID ==
     /\ appLocked' = FALSE
     /\ UNCHANGED <<
         deviceLocked, faceIDLockEnabled, keychainLocked, isPairing,
-        multicastEntitled, hasStoredMAC, onLocalNetwork, hostAwake,
+        multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
         wakeState, broadcastsSent, widgetPowerState, appGroupHasMAC, storedMacPassword,
         broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
         renderedFramesDuringIntent
@@ -117,7 +125,7 @@ LockApp ==
         ELSE wakeState
     /\ UNCHANGED <<
         deviceLocked, faceIDLockEnabled, keychainLocked, isPairing,
-        multicastEntitled, hasStoredMAC, onLocalNetwork, hostAwake,
+        multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
         broadcastsSent, widgetPowerState, appGroupHasMAC, storedMacPassword,
         broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
         renderedFramesDuringIntent
@@ -127,7 +135,7 @@ ToggleKeychainLock ==
     /\ keychainLocked' = ~keychainLocked
     /\ UNCHANGED <<
         deviceLocked, faceIDLockEnabled, appLocked, isPairing,
-        multicastEntitled, hasStoredMAC, onLocalNetwork, hostAwake,
+        multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
         wakeState, broadcastsSent, widgetPowerState, appGroupHasMAC, storedMacPassword,
         broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
         renderedFramesDuringIntent
@@ -137,7 +145,27 @@ ToggleLocalNetwork ==
     /\ onLocalNetwork' = ~onLocalNetwork
     /\ UNCHANGED <<
         deviceLocked, faceIDLockEnabled, appLocked, keychainLocked, isPairing,
-        multicastEntitled, hasStoredMAC, hostAwake,
+        multicastEntitled, hasStoredMAC, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
+        wakeState, broadcastsSent, widgetPowerState, appGroupHasMAC, storedMacPassword,
+        broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
+        renderedFramesDuringIntent
+        >>
+
+TogglePrivateLANTarget ==
+    /\ hasPrivateLANTarget' = ~hasPrivateLANTarget
+    /\ UNCHANGED <<
+        deviceLocked, faceIDLockEnabled, appLocked, keychainLocked, isPairing,
+        multicastEntitled, hasStoredMAC, onLocalNetwork, socketBoundWithTTL1, hostAwake,
+        wakeState, broadcastsSent, widgetPowerState, appGroupHasMAC, storedMacPassword,
+        broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
+        renderedFramesDuringIntent
+        >>
+
+ToggleSocketBinding ==
+    /\ socketBoundWithTTL1' = ~socketBoundWithTTL1
+    /\ UNCHANGED <<
+        deviceLocked, faceIDLockEnabled, appLocked, keychainLocked, isPairing,
+        multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, hostAwake,
         wakeState, broadcastsSent, widgetPowerState, appGroupHasMAC, storedMacPassword,
         broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
         renderedFramesDuringIntent
@@ -147,7 +175,7 @@ TogglePairing ==
     /\ isPairing' = ~isPairing
     /\ UNCHANGED <<
         deviceLocked, faceIDLockEnabled, appLocked, keychainLocked,
-        multicastEntitled, hasStoredMAC, onLocalNetwork, hostAwake,
+        multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
         wakeState, broadcastsSent, widgetPowerState, appGroupHasMAC, storedMacPassword,
         broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
         renderedFramesDuringIntent
@@ -159,7 +187,7 @@ HostWakesAfterBroadcast ==
     /\ hostAwake' = TRUE
     /\ UNCHANGED <<
         deviceLocked, faceIDLockEnabled, appLocked, keychainLocked, isPairing,
-        multicastEntitled, hasStoredMAC, onLocalNetwork,
+        multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1,
         wakeState, broadcastsSent, widgetPowerState, appGroupHasMAC, storedMacPassword,
         broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
         renderedFramesDuringIntent
@@ -175,12 +203,14 @@ RunWakeIntent ==
     /\ multicastEntitled
     /\ hasStoredMAC
     /\ onLocalNetwork
+    /\ hasPrivateLANTarget
+    /\ socketBoundWithTTL1
     /\ broadcastsSent' = broadcastsSent + 1
     /\ wakeState' = "probing"
     /\ broadcastWhileBlocked' = (broadcastWhileBlocked \/ ClientWakeBlocked)
     /\ UNCHANGED <<
         deviceLocked, faceIDLockEnabled, appLocked, keychainLocked, isPairing,
-        multicastEntitled, hasStoredMAC, onLocalNetwork, hostAwake,
+        multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
         widgetPowerState, appGroupHasMAC, storedMacPassword,
         reportedReadyWhileAsleepOrBlocked, renderedFramesDuringIntent
         >>
@@ -195,12 +225,14 @@ SendMagicPacket ==
     /\ multicastEntitled
     /\ hasStoredMAC
     /\ onLocalNetwork
+    /\ hasPrivateLANTarget
+    /\ socketBoundWithTTL1
     /\ broadcastsSent' = broadcastsSent + 1
     /\ wakeState' = "probing"
     /\ broadcastWhileBlocked' = (broadcastWhileBlocked \/ ClientWakeBlocked)
     /\ UNCHANGED <<
         deviceLocked, faceIDLockEnabled, appLocked, keychainLocked, isPairing,
-        multicastEntitled, hasStoredMAC, onLocalNetwork, hostAwake,
+        multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
         widgetPowerState, appGroupHasMAC, storedMacPassword,
         reportedReadyWhileAsleepOrBlocked, renderedFramesDuringIntent
         >>
@@ -219,7 +251,7 @@ ProbeHostReadiness ==
                 (reportedReadyWhileAsleepOrBlocked \/ ~hostAwake \/ deviceLocked \/ appLocked \/ keychainLocked \/ isPairing)
            /\ UNCHANGED <<
                deviceLocked, faceIDLockEnabled, appLocked, keychainLocked, isPairing,
-               multicastEntitled, hasStoredMAC, onLocalNetwork, hostAwake,
+               multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
                broadcastsSent, appGroupHasMAC, storedMacPassword,
                broadcastWhileBlocked, renderedFramesDuringIntent
                >>
@@ -227,7 +259,7 @@ ProbeHostReadiness ==
            /\ wakeState' = IF broadcastsSent < MaxBroadcasts THEN "broadcasting" ELSE "timedOut"
            /\ UNCHANGED <<
                deviceLocked, faceIDLockEnabled, appLocked, keychainLocked, isPairing,
-               multicastEntitled, hasStoredMAC, onLocalNetwork, hostAwake,
+               multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
                broadcastsSent, widgetPowerState, appGroupHasMAC, storedMacPassword,
                broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
                renderedFramesDuringIntent
@@ -238,7 +270,7 @@ CancelWake ==
     /\ wakeState' = "cancelled"
     /\ UNCHANGED <<
         deviceLocked, faceIDLockEnabled, appLocked, keychainLocked, isPairing,
-        multicastEntitled, hasStoredMAC, onLocalNetwork, hostAwake,
+        multicastEntitled, hasStoredMAC, onLocalNetwork, hasPrivateLANTarget, socketBoundWithTTL1, hostAwake,
         broadcastsSent, widgetPowerState, appGroupHasMAC, storedMacPassword,
         broadcastWhileBlocked, reportedReadyWhileAsleepOrBlocked,
         renderedFramesDuringIntent
@@ -250,6 +282,8 @@ Next ==
     \/ LockApp
     \/ ToggleKeychainLock
     \/ ToggleLocalNetwork
+    \/ TogglePrivateLANTarget
+    \/ ToggleSocketBinding
     \/ TogglePairing
     \/ HostWakesAfterBroadcast
     \/ RunWakeIntent
