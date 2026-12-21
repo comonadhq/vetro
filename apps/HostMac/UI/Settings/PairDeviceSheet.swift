@@ -9,6 +9,8 @@ struct PairDeviceSheet: View {
     let controller: HostSessionController
     @State private var isRenewingOffer = true
     @State private var pairingFailure: String?
+    @State private var requestedMode: PairingChannelMode?
+    @State private var renewalRequestNonce: UInt64 = 0
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -26,7 +28,7 @@ struct PairDeviceSheet: View {
         .task(id: offerRenewalKey) {
             isRenewingOffer = true
             do {
-                try await controller.keepPairingOfferFresh()
+                try await controller.keepPairingOfferFresh(preferredMode: requestedMode)
             } catch {
                 if !Task.isCancelled {
                     pairingFailure = Self.failureLine(for: error)
@@ -37,7 +39,9 @@ struct PairDeviceSheet: View {
             }
         }
         .onChange(of: controller.activePairingOffer?.ticket.offerID) {
-            pairingFailure = nil
+            if controller.activePairingOffer != nil {
+                pairingFailure = nil
+            }
         }
         .onDisappear {
             controller.dismissPairingOffer()
@@ -212,21 +216,17 @@ struct PairDeviceSheet: View {
     private var offerRenewalKey: String {
         [
             "\(controller.isHosting)",
-            controller.activePairingOffer?.ticket.offerID.uuidString ?? "none",
+            requestedMode.map(String.init(describing:)) ?? "initial",
+            "\(renewalRequestNonce)",
             controller.activePairingOffer?.manualCodeCheck == .denied ? "denied" : "open",
             controller.cloudflareState.activeRoute?.canonicalString ?? "no-tunnel"
         ].joined(separator: "-")
     }
 
     private func showOffer(_ mode: PairingChannelMode) {
-        Task {
-            do {
-                try await controller.beginPairing(mode: mode)
-                pairingFailure = nil
-            } catch {
-                pairingFailure = Self.failureLine(for: error)
-            }
-        }
+        requestedMode = mode
+        renewalRequestNonce &+= 1
+        pairingFailure = nil
     }
 
     private static func failureLine(for error: any Error) -> String {

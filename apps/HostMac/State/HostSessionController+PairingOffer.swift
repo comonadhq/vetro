@@ -59,7 +59,17 @@ extension HostSessionController {
         let startEpoch = hostingEpoch
         pairingOfferEpoch &+= 1
         let startPairingEpoch = pairingOfferEpoch
+        activePairingOffer = nil
+        resolvePendingManualSAS(false)
+        if quickTunnelApprovalWaiter != nil {
+            resolvePendingQuickTunnelApproval(false)
+        }
+        pairingRegistry.invalidateActiveTicketsImmediately()
         await pendingPairingInvalidationTask?.value
+        guard isHosting, hostingEpoch == startEpoch, pairingOfferEpoch == startPairingEpoch else {
+            throw NetworkAdapterError.connectionClosed
+        }
+        await sessionArbiter?.endPairing()
         guard isHosting, hostingEpoch == startEpoch, pairingOfferEpoch == startPairingEpoch else {
             throw NetworkAdapterError.connectionClosed
         }
@@ -73,10 +83,6 @@ extension HostSessionController {
         let advert = tailnetAdvert
         guard let primaryAddress = manualAddress(from: routes, fallback: advertisedHost) else {
             throw TransportError.noAvailableRoutes
-        }
-        resolvePendingManualSAS(false)
-        if quickTunnelApprovalWaiter != nil {
-            resolvePendingQuickTunnelApproval(false)
         }
         let ticket = await activeServer.beginPairing(mode: mode)
         await pairingRegistry.purgeExpired(nowUnixSeconds: clock())

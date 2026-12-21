@@ -5,6 +5,7 @@ import NetworkAdapters
 import SwiftUI
 import Synchronization
 import Testing
+import TransportCore
 @testable import VetroHost
 
 private final class PairingInvalidationHoldGate: Sendable {
@@ -229,5 +230,99 @@ struct HostPairingTicketInvalidationTests {
         #expect(controller.pairedPeers.isEmpty)
         holdGate.release()
         await controller.pendingPairingInvalidationTask?.value
+    }
+
+    @Test("Switching to Manual Details revokes the previous QR ticket before delayed route lookup finishes")
+    func switchingToManualDetailsRevokesQRTicketBeforeDelayedRouteLookup() async throws {
+        let driver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
+        let controller = makeRemoteSetupHost(hostTailnet: makeFakeHostTailnet(driver: driver))
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        let port = try #require(controller.listeningPort)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+
+        let qrOffer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let routeGate = HostTestPauseGate()
+        defer { Task { await routeGate.release() } }
+        await driver.pauseNextStatusRead(on: routeGate)
+
+        let switchTask = Task { try await controller.beginPairing(mode: .manualDetails) }
+        await withTaskCancellationHandler {
+            await routeGate.waitUntilPaused()
+        } onCancel: {
+            Task { await routeGate.release() }
+        }
+
+        #expect(controller.activePairingOffer == nil)
+        let client = ClientQuicTransport()
+        defer { Task { await client.close() } }
+        await #expect(throws: NetworkAdapterError.pairingTokenExpired) {
+            _ = try await client.pair(
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: hostPublicKey,
+                preSharedKey: qrOffer.ticket.preSharedKey,
+                clientName: "Delayed Switch Client"
+            )
+        }
+        await #expect(throws: NetworkAdapterError.pairingNotActive) {
+            _ = try await controller.pairingRegistry.consume(
+                ticketID: qrOffer.ticket.ticketID,
+                nowUnixSeconds: qrOffer.ticket.expiresAtUnixSeconds - 1
+            )
+        }
+
+        await routeGate.release()
+        let manualOffer = try await switchTask.value
+        #expect(manualOffer.mode == .manualDetails)
+        #expect(controller.activePairingOffer?.ticket.offerID == manualOffer.ticket.offerID)
+        #expect(controller.pairedPeers.isEmpty)
+    }
+
+    @Test("Switching to Manual Details revokes the previous QR ticket even when route lookup fails")
+    func failedManualDetailsRouteLookupStillRevokesPreviousQRTicket() async throws {
+        let lanHost = Mutex<String?>("192.168.1.42")
+        let controller = try HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            lanAddressResolver: { lanHost.withLock { $0 } },
+            hostTailnet: nil,
+            tailnetSettings: makeIsolatedHostTailnetSettings()
+        )
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        let port = try #require(controller.listeningPort)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+
+        let qrOffer = try await controller.beginPairing(mode: .qrCode)
+        lanHost.withLock { $0 = nil }
+
+        await #expect(throws: TransportError.noAvailableRoutes) {
+            _ = try await controller.beginPairing(mode: .manualDetails)
+        }
+        #expect(controller.activePairingOffer == nil)
+
+        let client = ClientQuicTransport()
+        defer { Task { await client.close() } }
+        await #expect(throws: NetworkAdapterError.pairingTokenExpired) {
+            _ = try await client.pair(
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: hostPublicKey,
+                preSharedKey: qrOffer.ticket.preSharedKey,
+                clientName: "Failed Switch Client"
+            )
+        }
+        await #expect(throws: NetworkAdapterError.pairingNotActive) {
+            _ = try await controller.pairingRegistry.consume(
+                ticketID: qrOffer.ticket.ticketID,
+                nowUnixSeconds: qrOffer.ticket.expiresAtUnixSeconds - 1
+            )
+        }
+        #expect(controller.pairedPeers.isEmpty)
     }
 }
