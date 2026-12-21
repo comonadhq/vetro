@@ -134,6 +134,7 @@ final class HostSessionController {
     var activeShortAuthenticationString: String?
     var pairedPeers: [PairedPeer] = []
     var activePairingOffer: ActivePairingOffer?
+    var sessionClearedPairingOfferCount: UInt64 = 0
     var lastError: HostErrorNotice?
 
     init(

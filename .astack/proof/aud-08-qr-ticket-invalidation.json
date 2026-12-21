@@ -44,6 +44,10 @@
       "obligation": "B01-AUTH-1"
     },
     {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
       "path": "apps/HostMac/UI/Settings/PairDeviceSheet.swift",
       "obligation": "B01-AUTH-1"
     },

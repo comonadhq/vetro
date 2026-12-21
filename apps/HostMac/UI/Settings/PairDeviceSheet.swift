@@ -216,6 +216,7 @@ struct PairDeviceSheet: View {
     private var offerRenewalKey: String {
         [
             "\(controller.isHosting)",
+            "\(controller.sessionClearedPairingOfferCount)",
             requestedMode.map(String.init(describing:)) ?? "initial",
             "\(renewalRequestNonce)",
             controller.activePairingOffer?.manualCodeCheck == .denied ? "denied" : "open",

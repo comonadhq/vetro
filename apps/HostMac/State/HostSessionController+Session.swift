@@ -389,7 +389,10 @@ extension HostSessionController {
         surfaceState.resetForNewSession()
         activePeerPublicKey = session.peerPublicKey
         activeShortAuthenticationString = session.shortAuthenticationString
-        activePairingOffer = nil
+        if activePairingOffer != nil {
+            activePairingOffer = nil
+            sessionClearedPairingOfferCount &+= 1
+        }
         return (previousSessionID, previousGrant)
     }
 
