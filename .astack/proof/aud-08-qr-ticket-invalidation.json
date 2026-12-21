@@ -32,6 +32,10 @@
       "obligation": "B01-AUTH-1"
     },
     {
+      "path": "apps/HostMac/State/HostSessionController+RemoteSetup.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
       "path": "apps/HostMac/State/HostSessionController+Cloudflare.swift",
       "obligation": "B01-AUTH-1"
     },
@@ -90,8 +94,12 @@
         "modelRef": "AtMostOneActiveTicket"
       },
       {
-        "name": "Stopping hosting or dismissing Pair Device invalidates every active pairing ticket immediately.",
+        "name": "Stopping hosting invalidates every active pairing ticket immediately.",
         "modelRef": "NoActiveTicketWhenStopped"
+      },
+      {
+        "name": "Dismissing Pair Device invalidates every active pairing ticket immediately.",
+        "modelRef": "NoActiveTicketWhenDismissed"
       },
       {
         "name": "Invalidated or superseded pairing tickets cannot be consumed or approved through Manual Details or Quick Tunnel approval paths.",
@@ -201,7 +209,7 @@
     "config": "formal/HostSession.cfg",
     "dependencies": [],
     "bounds": [
-      "Clients = {\"c1\", \"c2\"}, TicketIds = {1, 2}, hosting in BOOLEAN, single active pairing ticket set, explicit invalidatedTickets and consumedTickets disjointness, and fairness on ExpireTicket."
+      "Clients = {\"c1\", \"c2\"}, TicketIds = {1, 2}, hosting in BOOLEAN, pairingVisible in BOOLEAN, single active pairing ticket set, explicit invalidatedTickets and consumedTickets disjointness, and fairness on ExpireTicket."
     ],
     "fairness": [
       "WF_vars(ExpireTicket)"
@@ -213,7 +221,8 @@
       "NoHoldWithoutActiveSession",
       "SingleUsePairingTicket",
       "AtMostOneActiveTicket",
-      "NoActiveTicketWhenStopped"
+      "NoActiveTicketWhenStopped",
+      "NoActiveTicketWhenDismissed"
     ],
     "properties": [
       "TicketEventuallyEnds"
@@ -234,8 +243,8 @@
     {
       "file": "formal/HostSession.tla",
       "action": "StopHosting",
-      "original": "    /\\ invalidatedTickets' = invalidatedTickets \\cup activeTickets\n    /\\ activeTickets' = {}",
-      "replacement": "    /\\ invalidatedTickets' = invalidatedTickets\n    /\\ activeTickets' = activeTickets",
+      "original": "    /\\ hosting' = FALSE\n    /\\ pairingVisible' = FALSE\n    /\\ invalidatedTickets' = invalidatedTickets \\cup activeTickets\n    /\\ activeTickets' = {}",
+      "replacement": "    /\\ hosting' = FALSE\n    /\\ pairingVisible' = FALSE\n    /\\ invalidatedTickets' = invalidatedTickets\n    /\\ activeTickets' = activeTickets",
       "defect": "Leave an active pairing ticket redeemable after StopHosting runs.",
       "expect": {
         "kind": "invariant",
@@ -245,12 +254,12 @@
     {
       "file": "formal/HostSession.tla",
       "action": "DismissPairing",
-      "original": "    /\\ invalidatedTickets' = invalidatedTickets \\cup activeTickets\n    /\\ activeTickets' = {}",
-      "replacement": "    /\\ invalidatedTickets' = invalidatedTickets \\cup activeTickets\n    /\\ activeTickets' = activeTickets",
-      "defect": "Leave a dismissed pairing ticket active alongside its invalidation record.",
+      "original": "    /\\ pairingVisible = TRUE\n    /\\ pairingVisible' = FALSE\n    /\\ invalidatedTickets' = invalidatedTickets \\cup activeTickets\n    /\\ activeTickets' = {}",
+      "replacement": "    /\\ pairingVisible = TRUE\n    /\\ pairingVisible' = FALSE\n    /\\ invalidatedTickets' = invalidatedTickets\n    /\\ activeTickets' = activeTickets",
+      "defect": "Leave an active pairing ticket redeemable when DismissPairing closes the pairing surface without mutating ticket sets.",
       "expect": {
         "kind": "invariant",
-        "name": "SingleUsePairingTicket"
+        "name": "NoActiveTicketWhenDismissed"
       }
     }
   ],
