@@ -214,6 +214,15 @@ extension ShortNoisePowerActionDoSBoundsTests {
             uncancelledServer
         )
         #expect(falselyReportedCancelled == false)
+
+        let cancelledClient = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
+        defer { cancelledClient.cancel() }
+        let cancelledServer = await tcpSlot.nextConnection()
+        cancelledServer.forceCancel()
+        let reportedCancelled = await ShortPowerDoSTestHelpers.verifyRejectedConnectionWasCancelledUnstarted(
+            cancelledServer
+        )
+        #expect(reportedCancelled == true)
     }
 
     func assertQuicOversizedConfirmationRejectedFast(

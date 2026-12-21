@@ -357,13 +357,12 @@ enum ShortPowerDoSTestHelpers {
         }
         let probeQueue = DispatchQueue(label: "uk.co.comonad.vetro.test.dos.cancelprobe")
         let lifetime = CompositeSocketLifetime()
-        lifetime.register(abort: { connection.forceCancel() })
         do {
             return try await withSocketDeadline(
                 deadlineFromNow(seconds: timeoutSeconds),
                 lifetime: lifetime
             ) {
-                await awaitDirectCancelledTransition(on: connection, queue: probeQueue)
+                await awaitDirectCancelledTransition(on: connection, queue: probeQueue, lifetime: lifetime)
             }
         } catch {
             return false
@@ -372,7 +371,8 @@ enum ShortPowerDoSTestHelpers {
 
     private static func awaitDirectCancelledTransition(
         on connection: NWConnection,
-        queue: DispatchQueue
+        queue: DispatchQueue,
+        lifetime: CompositeSocketLifetime
     ) async -> Bool {
         await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             let resumed = Mutex(false)
@@ -386,13 +386,20 @@ enum ShortPowerDoSTestHelpers {
                 connection.stateUpdateHandler = nil
                 continuation.resume(returning: value)
             }
+            lifetime.register(abort: {
+                finish(false)
+                connection.forceCancel()
+            })
+            guard !resumed.withLock({ $0 }) else {
+                return
+            }
             connection.stateUpdateHandler = { state in
                 switch state {
                 case .cancelled:
                     finish(true)
                 case .preparing, .ready:
-                    connection.forceCancel()
                     finish(false)
+                    connection.forceCancel()
                 case .failed:
                     finish(false)
                 case .setup, .waiting:
@@ -401,6 +408,14 @@ enum ShortPowerDoSTestHelpers {
                     break
                 }
             }
+            connection.send(content: Data(), completion: .contentProcessed { error in
+                if case .posix(.ECANCELED) = error {
+                    finish(true)
+                } else {
+                    finish(false)
+                    connection.forceCancel()
+                }
+            })
             connection.start(queue: queue)
         }
     }

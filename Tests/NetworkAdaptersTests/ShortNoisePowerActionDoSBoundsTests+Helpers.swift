@@ -290,16 +290,14 @@ extension ShortNoisePowerActionDoSBoundsTests {
         let startedBeforeExcess = await quicServer.startedIncomingConnectionCount
         let noiseBeforeExcess = await arbiter.noiseHandshakeAttemptCount
         let rejectedConnection = Mutex<NWConnection?>(nil)
-        let excessRejectedLatch = EntryCounterLatch()
-        defer { excessRejectedLatch.release() }
         await quicServer.setExcessConnectionRejectedHookForTesting { connection in
             rejectedConnection.withLock { existing in
                 if existing == nil {
                     existing = connection
                 }
             }
-            excessRejectedLatch.recordEntryOnly()
         }
+        defer { Task { await quicServer.setExcessConnectionRejectedHookForTesting(nil) } }
         let excessStart = ContinuousClock.now
         let excessClientTask = Task {
             let client = ClientQuicTransport(clientStaticKey: powerKey)
@@ -312,7 +310,10 @@ extension ShortNoisePowerActionDoSBoundsTests {
             )
         }
         defer { excessClientTask.cancel() }
-        await excessRejectedLatch.waitForEntries(1)
+        let rejectedInTime = await ShortPowerDoSTestHelpers.waitUntil(timeoutSeconds: 1.5) {
+            rejectedConnection.withLock { $0 != nil }
+        }
+        #expect(rejectedInTime)
         #expect(ContinuousClock.now - excessStart < .seconds(1.5))
         let cancelledConnection = try #require(rejectedConnection.withLock { $0 })
         let cancelledBeforeReturn = await ShortPowerDoSTestHelpers.verifyRejectedConnectionWasCancelledUnstarted(
