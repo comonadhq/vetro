@@ -9,6 +9,29 @@ extension HostDualWebSocketServer {
         maxUnauthenticatedConnections = max(1, limit)
     }
 
+    func releaseUnauthenticatedConnection(_ connectionID: UUID) {
+        unauthenticatedConnectionIDs.remove(connectionID)
+    }
+
+    func makeMediaRegistrationHooks(for connectionID: UUID) -> MediaRegistrationHooks {
+        MediaRegistrationHooks(
+            sessionRegistrar: { [weak self] sessionID, subsession throws(NetworkAdapterError) in
+                guard let self else {
+                    throw .connectionClosed
+                }
+                await self.releaseUnauthenticatedConnection(connectionID)
+                return await self.registerMediaSubsession(sessionID: sessionID, subsession: subsession)
+            },
+            probeRegistrar: { [weak self] subsession throws(NetworkAdapterError) in
+                guard let self else {
+                    throw .connectionClosed
+                }
+                await self.releaseUnauthenticatedConnection(connectionID)
+                await self.registerProbeSubsession(subsession: subsession)
+            }
+        )
+    }
+
     func completeWebSocketUpgrade(
         request: WebSocketHTTPRequest,
         on stream: LoopbackWebSocketStream,

@@ -262,4 +262,39 @@ struct ShortNoisePowerActionDoSBoundsTests {
             powerKey: powerKey
         )
     }
+
+    @Test("Dual-WSS completes Session and probe with maxUnauthenticatedConnections of 1")
+    func dualWSSSessionAndProbeSucceedWithLimitOfOne() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let arbiter = makeArbiter(hostKey: hostKey, peers: [clientKey.publicKey], handshakeTimeoutSeconds: 5.0)
+        let wssServer = HostDualWebSocketServer(
+            arbiter: arbiter,
+            mediaBindTimeoutSeconds: 1.5,
+            handshakeTimeoutSeconds: 2.0,
+            maxUnauthenticatedConnections: 1
+        )
+        let wssPort = try await wssServer.listen(port: 0)
+        defer { Task { await wssServer.stop() } }
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
+
+        let probeClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        _ = try await probeClient.probe(endpoint: endpoint, hostPublicKey: hostKey.publicKey, timeoutSeconds: 2.0)
+
+        let sessionClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        _ = try await sessionClient.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey, timeoutSeconds: 2.0)
+        defer { Task { await sessionClient.close() } }
+        _ = try await negotiateTestSession(
+            on: arbiter,
+            send: sessionClient.sendFrame,
+            receive: sessionClient.receiveFrame
+        )
+        let ping = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 99).encode())
+        try await sessionClient.sendFrame(ping)
+        let drained = await ShortPowerDoSTestHelpers.waitUntil(timeoutSeconds: 2.0) {
+            await wssServer.activeUnauthenticatedConnectionCount == 0
+        }
+        #expect(drained)
+        #expect(await wssServer.rejectedUnauthenticatedConnectionCount == 0)
+    }
 }
