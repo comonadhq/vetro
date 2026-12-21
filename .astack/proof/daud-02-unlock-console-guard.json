@@ -70,7 +70,7 @@
         "modelRef": "UnlockSafety"
       },
       {
-        "name": "If any unlock gate clears during typing or the pre-Return settle window, the Host aborts before posting Return.",
+        "name": "If any unlock gate is false when checked before typing, before each character, or after the pre-Return settle window, the Host aborts before posting Return.",
         "modelRef": "UnlockSafety"
       }
     ],
