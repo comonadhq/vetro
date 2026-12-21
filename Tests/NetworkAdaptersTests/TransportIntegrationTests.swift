@@ -342,8 +342,10 @@ struct TransportIntegrationTestGateBoundsTests {
         let timeoutTask = Task { await timedOut.waitUntilWhoisEntered(timeout: .seconds(5), clock: timeoutClock) }
         try await timeoutClock.waitUntilPendingSleepCount(atLeast: 1)
         timeoutClock.advance(by: .seconds(4))
+        #expect(timeoutClock.pendingSleepCount == 1)
         #expect(timedOut.enteredWaiterCount == 1)
         timeoutClock.advance(by: .seconds(1))
+        #expect(timeoutClock.pendingSleepCount == 0)
         #expect(await timeoutTask.value == .timedOut)
     }
 
@@ -379,8 +381,10 @@ struct TransportIntegrationTestGateBoundsTests {
         let timeoutTask = Task { await timedOut.waitUntilEntered(timeout: .seconds(5), clock: timeoutClock) }
         try await timeoutClock.waitUntilPendingSleepCount(atLeast: 1)
         timeoutClock.advance(by: .seconds(4))
+        #expect(timeoutClock.pendingSleepCount == 1)
         #expect(timedOut.enteredWaiterCount == 1)
         timeoutClock.advance(by: .seconds(1))
+        #expect(timeoutClock.pendingSleepCount == 0)
         #expect(await timeoutTask.value == .timedOut)
     }
 
