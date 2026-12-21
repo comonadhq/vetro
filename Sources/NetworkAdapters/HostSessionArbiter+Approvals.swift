@@ -129,11 +129,11 @@ extension HostSessionArbiter {
         try policy.evaluateAdmission().get()
     }
 
-    func withConfirmedHandshakeSlot<T: Sendable>(
+    func withConfirmedHandshakeSlot(
         _ context: ConfirmedHandshakeContext,
         transport: inout TransportSession,
-        body: (UUID, inout TransportSession) async throws(NetworkAdapterError) -> T
-    ) async throws(NetworkAdapterError) -> T {
+        body: (UUID, inout TransportSession) async throws(NetworkAdapterError) -> AuthenticatedPeerSession
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         do throws(NetworkAdapterError) {
             try await requireUnmarkedPeer(context.remoteKey)
             let attemptID = try reserveHandshakeSlot(
