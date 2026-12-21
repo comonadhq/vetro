@@ -168,10 +168,10 @@ final class GateEntryLatch: Sendable {
         state.withLock { $0.waiters.count }
     }
 
-    func wait<C: Clock>(
+    func wait(
         timeout: Duration = .seconds(5),
-        clock: C = ContinuousClock()
-    ) async -> GateWaitOutcome where C.Duration == Duration {
+        clock: any Clock<Duration> = ContinuousClock()
+    ) async -> GateWaitOutcome {
         guard !Task.isCancelled else {
             return .cancelled
         }
@@ -276,10 +276,10 @@ final class GatedWhoisPeerVerifier: TailnetPeerVerifier, Sendable {
         entryLatch.waiterCount
     }
 
-    func waitUntilWhoisEntered<C: Clock>(
+    func waitUntilWhoisEntered(
         timeout: Duration = .seconds(5),
-        clock: C = ContinuousClock()
-    ) async -> GateWaitOutcome where C.Duration == Duration {
+        clock: any Clock<Duration> = ContinuousClock()
+    ) async -> GateWaitOutcome {
         await entryLatch.wait(timeout: timeout, clock: clock)
     }
 
@@ -382,10 +382,10 @@ final class ManualApprovalGate: Sendable {
         }
     }
 
-    func waitUntilEntered<C: Clock>(
+    func waitUntilEntered(
         timeout: Duration = .seconds(5),
-        clock: C = ContinuousClock()
-    ) async -> GateWaitOutcome where C.Duration == Duration {
+        clock: any Clock<Duration> = ContinuousClock()
+    ) async -> GateWaitOutcome {
         await entryLatch.wait(timeout: timeout, clock: clock)
     }
 
