@@ -207,11 +207,11 @@ extension HostSessionController {
         }
     }
 
-    func keepPairingOfferFresh() async throws {
+    func keepPairingOfferFresh(preferredMode: PairingChannelMode? = nil) async throws {
         while !Task.isCancelled, isHosting {
-            let mode = activePairingOffer?.mode ?? .qrCode
+            let mode = preferredMode ?? activePairingOffer?.mode ?? .qrCode
             let current = try activePairingOffer.flatMap { offer in
-                try isPairingOfferCurrent(offer) ? offer : nil
+                try offer.mode == mode && isPairingOfferCurrent(offer) ? offer : nil
             }
             let shown = if let current {
                 current

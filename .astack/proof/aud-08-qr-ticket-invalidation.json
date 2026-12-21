@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "change": "aud-08-qr-ticket-invalidation",
+  "base": "04eacba9bb8779a6f415518eef923349e2465e46",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+PairingOffer.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+RemoteSetup.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Cloudflare.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+DisplayFocus.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/PairDeviceSheet.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/HostSettingsView.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/ManualSASLifecycleTests.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostPairingTicketInvalidationTests.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostManualDetailsRenewalTests.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostRemoteSetupTests.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostTailscaleTests.swift",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "formal/HostSession.tla",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": "formal/HostSession.cfg",
+      "obligation": "B01-AUTH-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "B01-AUTH-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+      "symbol": "PairingRegistry"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "PairingRegistry holds at most one active pairing ticket at any time while preserving consumed replay records.",
+        "modelRef": "AtMostOneActiveTicket"
+      },
+      {
+        "name": "Stopping hosting invalidates every active pairing ticket immediately.",
+        "modelRef": "NoActiveTicketWhenStopped"
+      },
+      {
+        "name": "Dismissing Pair Device invalidates every active pairing ticket immediately.",
+        "modelRef": "NoActiveTicketWhenDismissed"
+      },
+      {
+        "name": "Invalidated or superseded pairing tickets cannot be consumed or approved through Manual Details or Quick Tunnel approval paths.",
+        "modelRef": "SingleUsePairingTicket"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "B01-AUTH-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "PairingRegistryState",
+        "link": {
+          "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+          "symbol": "PairingRegistryState"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "issuing",
+        "from": "PairingRegistryState",
+        "to": "PairingRegistryState",
+        "link": {
+          "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+          "symbol": "issuing"
+        },
+        "effects": []
+      },
+      {
+        "name": "invalidatingActiveTickets",
+        "from": "PairingRegistryState",
+        "to": "PairingRegistryState",
+        "link": {
+          "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+          "symbol": "invalidatingActiveTickets"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Pure value equality on PairingRegistryState: issuing replaces any prior active ticket with the new ticket while keeping consumed replay records; invalidatingActiveTickets removes all active tickets and clears activeOfferID while keeping consumed replay records.",
+    "laws": [],
+    "typedWitness": "Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift"
+  },
+  "abstraction": {
+    "hides": "Mutex-backed PairingRegistryState storage and per-owner monotonic generation fencing inside PairingRegistry, synchronous dismissal and pre-lookup revocation in HostSessionController, and offer-ID approval gating in HostSessionArbiter.",
+    "callersKnow": [
+      "PairingRegistry.issueTicket replaces any earlier active ticket while keeping consumed replay records intact.",
+      "PairingRegistry.invalidateActiveTicketsImmediately revokes active tickets and clears activeOfferID synchronously before dismissal or route lookup returns.",
+      "HostSessionArbiter.endPairing and stopAll cancel pending approval prompts and invalidate active tickets through the current offer generation.",
+      "Dismissing PairDeviceSheet, switching pairing modes before route lookup, or calling HostSessionController.stopHosting clears activePairingOffer and rejects superseded or dismissed tickets."
+    ],
+    "deletionTest": "Removing active ticket invalidation on issueTicket, endPairing, PairDeviceSheet dismissal, or stopHosting allows an earlier QR ticket to pair silently for up to 120 seconds (#130).",
+    "alternatives": [
+      {
+        "name": "Filter only inside HostSessionController UI approval callbacks",
+        "rejectedBecause": "QR code tickets over LAN and Tailscale do not prompt for UI approval, so leaving them active in PairingRegistry lets them pair silently."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+          "symbol": "issueTicket"
+        },
+        "modelAction": "IssueTicket"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+          "symbol": "endPairing"
+        },
+        "modelAction": "DismissPairing"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+          "symbol": "stopAll"
+        },
+        "modelAction": "StopHosting"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift",
+          "symbol": "authenticatePairingPeer"
+        },
+        "modelAction": "PairClient"
+      }
+    ],
+    "omitted": [
+      "HostSession.tla models TicketIds = {1, 2} and Clients = {\"c1\", \"c2\"} without transport wire framing or SwiftUI sheet rendering; live QUIC, Dual-WSS Quick Tunnel, Manual SAS, and PairDeviceSheet dismissal flows are verified by PairingTicketInvalidationTests and HostPairingTicketInvalidationTests."
+    ]
+  },
+  "model": {
+    "module": "formal/HostSession.tla",
+    "config": "formal/HostSession.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Clients = {\"c1\", \"c2\"}, TicketIds = {1, 2}, hosting in BOOLEAN, pairingVisible in BOOLEAN, single active pairing ticket set, explicit invalidatedTickets and consumedTickets disjointness, and fairness on ExpireTicket."
+    ],
+    "fairness": [
+      "WF_vars(ExpireTicket)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "ActivePeerIsAuthorized",
+      "PendingPeersAreAuthorized",
+      "NoHoldWithoutActiveSession",
+      "SingleUsePairingTicket",
+      "AtMostOneActiveTicket",
+      "NoActiveTicketWhenStopped",
+      "NoActiveTicketWhenDismissed"
+    ],
+    "properties": [
+      "TicketEventuallyEnds"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/HostSession.tla",
+      "action": "IssueTicket",
+      "original": "        /\\ invalidatedTickets' = invalidatedTickets \\cup activeTickets\n        /\\ activeTickets' = {t}",
+      "replacement": "        /\\ invalidatedTickets' = invalidatedTickets\n        /\\ activeTickets' = activeTickets \\cup {t}",
+      "defect": "Keep an earlier unexpired pairing ticket active when a new pairing offer is issued.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AtMostOneActiveTicket"
+      }
+    },
+    {
+      "file": "formal/HostSession.tla",
+      "action": "StopHosting",
+      "original": "    /\\ hosting' = FALSE\n    /\\ pairingVisible' = FALSE\n    /\\ invalidatedTickets' = invalidatedTickets \\cup activeTickets\n    /\\ activeTickets' = {}",
+      "replacement": "    /\\ hosting' = FALSE\n    /\\ pairingVisible' = FALSE\n    /\\ invalidatedTickets' = invalidatedTickets\n    /\\ activeTickets' = activeTickets",
+      "defect": "Leave an active pairing ticket redeemable after StopHosting runs.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoActiveTicketWhenStopped"
+      }
+    },
+    {
+      "file": "formal/HostSession.tla",
+      "action": "DismissPairing",
+      "original": "    /\\ pairingVisible = TRUE\n    /\\ pairingVisible' = FALSE\n    /\\ invalidatedTickets' = invalidatedTickets \\cup activeTickets\n    /\\ activeTickets' = {}",
+      "replacement": "    /\\ pairingVisible = TRUE\n    /\\ pairingVisible' = FALSE\n    /\\ invalidatedTickets' = invalidatedTickets\n    /\\ activeTickets' = activeTickets",
+      "defect": "Leave an active pairing ticket redeemable when DismissPairing closes the pairing surface without mutating ticket sets.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoActiveTicketWhenDismissed"
+      }
+    }
+  ],
+  "limits": [
+    "PairingTicketInvalidationTests and HostPairingTicketInvalidationTests verify PairingRegistry, HostSessionArbiter, HostQuicServer, HostDualWebSocketServer, HostSessionController, and PairDeviceSheet dismissal in macOS loopback and NSHostingView tests. Physical macOS window-server dismissal animations are outside automated unit tests."
+  ]
+}

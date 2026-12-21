@@ -221,7 +221,9 @@
     "apps/HostMacTests/HostBiometricUnlockTests+Security.swift",
     "apps/HostMacTests/HostBiometricUnlockConsoleGuardTests.swift",
     "apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift",
-    "apps/ClientAppleTests/ClientBiometricUnlockTests.swift"
+    "apps/ClientAppleTests/ClientBiometricUnlockTests.swift",
+    "Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift",
+    "apps/HostMacTests/HostPairingTicketInvalidationTests.swift"
   ],
   "links": [
     {
@@ -240,6 +242,10 @@
       "criterion": "B01-AUTH-1",
       "controls": [
         "pairing-ttl-replay",
+        "pairing-supersede-invalidation",
+        "pairing-approval-supersede-fence",
+        "host-pair-sheet-dismiss-invalidates",
+        "host-stop-hosting-invalidates-qr",
         "quic-auth-rejections",
         "quic-contention",
         "quic-view-only-guard"

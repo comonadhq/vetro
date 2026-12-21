@@ -9,6 +9,7 @@ struct PendingQuickTunnelApprovalPrompt: Equatable, Sendable {
 }
 
 struct PendingQuickTunnelApprovalWaiter {
+    let ticketID: Data
     let attemptID: UUID
     let continuation: CheckedContinuation<Bool, Never>
 }
@@ -334,10 +335,10 @@ extension HostSessionController {
     }
 
     func approveQuickTunnelPairing(attemptID: UUID) {
-        guard quickTunnelApprovalWaiter?.attemptID == attemptID else {
+        guard let waiter = quickTunnelApprovalWaiter, waiter.attemptID == attemptID else {
             return
         }
-        resolvePendingQuickTunnelApproval(true)
+        resolvePendingQuickTunnelApproval(waiter.ticketID == activePairingOffer?.ticket.ticketID)
     }
 
     func denyQuickTunnelPairing(attemptID: UUID) {
@@ -351,13 +352,15 @@ extension HostSessionController {
         defer {
             cancelledQuickTunnelApprovalAttempts.remove(request.attemptID)
         }
-        guard !Task.isCancelled else {
+        guard activePairingOffer?.ticket.ticketID == request.ticketID, !Task.isCancelled else {
             return false
         }
         resolvePendingQuickTunnelApproval(false)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                if cancelledQuickTunnelApprovalAttempts.remove(request.attemptID) != nil || Task.isCancelled {
+                if cancelledQuickTunnelApprovalAttempts.remove(request.attemptID) != nil
+                    || Task.isCancelled
+                    || activePairingOffer?.ticket.ticketID != request.ticketID {
                     continuation.resume(returning: false)
                     return
                 }
@@ -367,6 +370,7 @@ extension HostSessionController {
                     shortAuthenticationString: request.shortAuthenticationString
                 )
                 quickTunnelApprovalWaiter = PendingQuickTunnelApprovalWaiter(
+                    ticketID: request.ticketID,
                     attemptID: request.attemptID,
                     continuation: continuation
                 )
@@ -386,7 +390,7 @@ extension HostSessionController {
         }
     }
 
-    private func resolvePendingQuickTunnelApproval(_ approved: Bool) {
+    func resolvePendingQuickTunnelApproval(_ approved: Bool) {
         cloudflareState.pendingQuickTunnelApproval = nil
         if let waiter = quickTunnelApprovalWaiter {
             quickTunnelApprovalWaiter = nil

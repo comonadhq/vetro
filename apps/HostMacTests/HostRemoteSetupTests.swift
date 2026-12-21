@@ -204,7 +204,7 @@ struct HostRemoteSetupTests {
         }
 
         let renewal = Task { try await controller.keepPairingOfferFresh() }
-        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != expired.ticket.ticketID }
+        try await waitUntilMain { hasReplacedPairingOffer(expired, on: controller) }
         renewal.cancel()
         try await renewal.value
 
@@ -224,7 +224,7 @@ struct HostRemoteSetupTests {
         controller.cloudflareState.activeRoute = tunnel
 
         let renewal = Task { try await controller.keepPairingOfferFresh() }
-        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != withoutTunnel.ticket.ticketID }
+        try await waitUntilMain { hasReplacedPairingOffer(withoutTunnel, on: controller) }
         renewal.cancel()
         try await renewal.value
 
@@ -383,6 +383,14 @@ extension HostRemoteSetupTests {
         #expect(made.bitCount == 256)
         #expect(readBack == made)
     }
+}
+
+@MainActor
+func hasReplacedPairingOffer(_ previous: ActivePairingOffer, on controller: HostSessionController) -> Bool {
+    guard let current = controller.activePairingOffer else {
+        return false
+    }
+    return current.ticket.ticketID != previous.ticket.ticketID
 }
 
 @MainActor

@@ -147,6 +147,48 @@ extension HostSessionArbiter {
         return channels
     }
 
+    public func endPairing() async {
+        pairingOfferGeneration &+= 1
+        let owner = PairingTicketOwnerGeneration(ownerID: arbiterID, generation: pairingOfferGeneration)
+        activePairingOfferID = nil
+        cancelAllApprovalTasks()
+        await pairingRegistry.invalidateActiveTickets(owner: owner)
+    }
+
+    func issuePairingOffer(
+        mode: PairingChannelMode,
+        ttlSeconds: Int64,
+        preSharedKey: NoisePreSharedKey
+    ) async -> PairingTicket {
+        pairingOfferGeneration &+= 1
+        let offerGeneration = pairingOfferGeneration
+        let owner = PairingTicketOwnerGeneration(ownerID: arbiterID, generation: offerGeneration)
+        activePairingOfferID = nil
+        cancelAllApprovalTasks()
+        let ticket = await pairingRegistry.issueTicket(
+            mode: mode,
+            nowUnixSeconds: clock(),
+            ttlSeconds: ttlSeconds,
+            preSharedKey: preSharedKey,
+            owner: owner
+        )
+        if pairingOfferGeneration == offerGeneration {
+            activePairingOfferID = ticket.offerID
+        } else {
+            await pairingRegistry.invalidateActiveTicket(matchingOfferID: ticket.offerID)
+        }
+        return ticket
+    }
+
+    public func invalidatePairingOffer(offerID: UUID) async {
+        if activePairingOfferID == offerID {
+            pairingOfferGeneration &+= 1
+            activePairingOfferID = nil
+            cancelAllApprovalTasks()
+        }
+        await pairingRegistry.invalidateActiveTicket(matchingOfferID: offerID)
+    }
+
     func cancelAllApprovalTasks() {
         let tasks = Array(activeApprovalTasks.values)
         activeApprovalTasks.removeAll()
@@ -162,7 +204,9 @@ extension HostSessionArbiter {
         on channel: any HostSessionWireChannel
     ) async -> Bool {
         let remainingSeconds = ticket.expiresAtUnixSeconds - clock()
-        guard remainingSeconds > 0, activeManualOfferID == ticket.offerID else {
+        guard remainingSeconds > 0,
+              activePairingOfferID == ticket.offerID,
+              pairingRegistry.isOfferCurrent(ticket.offerID) else {
             return false
         }
         let request = ManualSASRequest(
@@ -179,10 +223,9 @@ extension HostSessionArbiter {
         ) {
             await verifier(request)
         }
-        if activeManualOfferID == ticket.offerID {
-            activeManualOfferID = nil
-        }
-        return approved && pairingOfferGeneration == expectedOfferGeneration
+        return approved
+            && pairingOfferGeneration == expectedOfferGeneration
+            && pairingRegistry.isOfferCurrent(ticket.offerID)
     }
 
     func awaitQuickTunnelApproval(
@@ -193,22 +236,29 @@ extension HostSessionArbiter {
         on channel: any HostSessionWireChannel
     ) async -> Bool {
         let remainingSeconds = ticket.expiresAtUnixSeconds - clock()
-        guard remainingSeconds > 0 else {
+        guard remainingSeconds > 0,
+              activePairingOfferID == ticket.offerID,
+              pairingRegistry.isOfferCurrent(ticket.offerID) else {
             return false
         }
         let request = QuickTunnelApprovalRequest(
+            ticketID: ticket.ticketID,
             attemptID: attemptID,
             peerName: peerName,
             shortAuthenticationString: sas
         )
+        let expectedOfferGeneration = pairingOfferGeneration
         let verifier = quickTunnelApprovalVerifier
-        return await runTimedApprovalTask(
+        let approved = await runTimedApprovalTask(
             attemptID: attemptID,
             remainingSeconds: remainingSeconds,
             on: channel
         ) {
             await verifier(request)
         }
+        return approved
+            && pairingOfferGeneration == expectedOfferGeneration
+            && pairingRegistry.isOfferCurrent(ticket.offerID)
     }
 
     func releaseHandshakeSlot(_ attemptID: UUID) {
