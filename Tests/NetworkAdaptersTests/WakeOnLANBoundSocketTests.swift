@@ -278,6 +278,88 @@ struct WakeOnLANBoundSocketTests {
     }
 }
 
+extension WakeOnLANBoundSocketTests {
+    @Test("Locking during hasLocalNetwork recheck sends 0 broadcasts")
+    func authorizationLossDuringLocalNetworkCheckSendsZeroBroadcasts() async throws {
+        let mac = try MACAddress(parsing: "02:11:22:33:44:55")
+        let hostKey = NoisePrivateKey().publicKey
+        let lanRoute = TransportRoute.localNetwork(host: "192.168.1.20", port: 51234)
+        let en0Target = WakeOnLANInterfaceTarget(
+            interfaceIndex: 4,
+            broadcastAddresses: ["192.168.1.255", "255.255.255.255"]
+        )
+        let allowed = Mutex(true)
+        let lanChecks = Mutex(0)
+        let sends = Mutex(0)
+        let client = WakeOnLANClient(
+            broadcastTargets: { [en0Target] },
+            sendBroadcast: { _, _, _ in sends.withLock { $0 += 1 } },
+            hostAddressResolver: { _ in ["192.168.1.20"] },
+            probeHost: { _, _, _, _ in },
+            sleep: { _ in }
+        )
+        let lockOutcome = await client.wakeHost(WakeOnLANRequest(
+            macAddresses: [mac],
+            lanRoute: lanRoute,
+            hostPublicKey: hostKey,
+            hasLocalNetwork: {
+                let count = lanChecks.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                if count == 2 {
+                    allowed.withLock { $0 = false }
+                }
+                return true
+            },
+            entitlementStatus: .granted,
+            canProceed: { allowed.withLock { $0 } }
+        ))
+        #expect(lockOutcome == .failure(.cancelled))
+        #expect(sends.withLock { $0 } == 0)
+    }
+
+    @Test("Cancelling during hasLocalNetwork or target resolution sends 0 broadcasts")
+    func cancellationBeforeSendSendsZeroBroadcasts() async throws {
+        let mac = try MACAddress(parsing: "02:11:22:33:44:55")
+        let hostKey = NoisePrivateKey().publicKey
+        let lanRoute = TransportRoute.localNetwork(host: "192.168.1.20", port: 51234)
+        let en0Target = WakeOnLANInterfaceTarget(
+            interfaceIndex: 4,
+            broadcastAddresses: ["192.168.1.255", "255.255.255.255"]
+        )
+        let targetCalls = Mutex(0)
+        let sends = Mutex(0)
+        let client = WakeOnLANClient(
+            broadcastTargets: {
+                let count = targetCalls.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                if count == 2 {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                }
+                return [en0Target]
+            },
+            sendBroadcast: { _, _, _ in sends.withLock { $0 += 1 } },
+            hostAddressResolver: { _ in ["192.168.1.20"] },
+            probeHost: { _, _, _, _ in },
+            sleep: { _ in }
+        )
+        let task = Task {
+            await client.wakeHost(WakeOnLANRequest(
+                macAddresses: [mac],
+                lanRoute: lanRoute,
+                hostPublicKey: hostKey,
+                hasLocalNetwork: { true },
+                entitlementStatus: .granted
+            ))
+        }
+        #expect(await task.value == .failure(.cancelled))
+        #expect(sends.withLock { $0 } == 0)
+    }
+}
+
 private enum RecordedSocketEvent: Equatable, Sendable {
     case open(fd: Int32, domain: Int32, type: Int32, proto: Int32)
     case optionInt32(fd: Int32, level: Int32, name: Int32, value: Int32)

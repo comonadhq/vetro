@@ -289,9 +289,15 @@ private extension WakeOnLANClient {
             guard await hasLocalNetwork() else {
                 return .failure(.notOnLocalNetwork)
             }
+            guard !Task.isCancelled, await canProceed() else {
+                return .failure(.cancelled)
+            }
             let liveTargets = broadcastTargets()
             guard !liveTargets.isEmpty else {
                 return .failure(.notOnLocalNetwork)
+            }
+            guard !Task.isCancelled else {
+                return .failure(.cancelled)
             }
             let packet = WakeOnLANPacket.buildMagicPacket(for: mac)
             do {
