@@ -54,7 +54,8 @@ struct WorkspaceVideoRegionView: View {
                         store.cursorState.keepPointer(
                             in: next.band,
                             videoSize: next.videoSize,
-                            containerSize: next.size
+                            containerSize: next.size,
+                            startsFresh: !hasOnlyMoved
                         )
                     }
                 }

@@ -60,6 +60,17 @@ struct PictureLiftTests {
         #expect(cursor.pictureLift == 0)
     }
 
+    @Test("A rotation gives the smallest move that the new keys need [control:picture-lift-rotation]")
+    func rotationDoesNotKeepTheOldMove() {
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 1))
+        let landscape = CGSize(width: 1194, height: 834)
+        cursor.keepPointer(in: 48 ... 497, videoSize: Self.mac, containerSize: landscape)
+        #expect(cursor.pictureLift == 293.125)
+        let portrait = CGSize(width: 834, height: 1194)
+        cursor.keepPointer(in: 48 ... 857, videoSize: Self.mac, containerSize: portrait, startsFresh: true)
+        #expect(cursor.pictureLift == 0.625)
+    }
+
     @Test("A pointer outside the enlarged part does not move the picture")
     func hiddenPointerDoesNotMoveThePicture() {
         var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.9))
@@ -149,6 +160,9 @@ struct PictureLiftTests {
             #expect(await region.settles(at: 149))
             FixturePicture.present(on: renderer, size: CGSize(width: 2560, height: 1600))
             #expect(region.shownY > 149)
+            #expect(await region.settles(at: 149))
+            FixturePicture.present(on: renderer, size: CGSize(width: 3440, height: 1000))
+            #expect(region.shownY == 90)
             #expect(await region.settles(at: 149))
         }
     }

@@ -143,7 +143,15 @@ struct PredictedCursorState: Equatable, Sendable {
         Self.fittedVideoRect(videoSize: videoSize, in: containerSize).offsetBy(dx: 0, dy: -pictureLift)
     }
 
-    mutating func keepPointer(in band: ClosedRange<CGFloat>?, videoSize: CGSize, containerSize: CGSize) {
+    mutating func keepPointer(
+        in band: ClosedRange<CGFloat>?,
+        videoSize: CGSize,
+        containerSize: CGSize,
+        startsFresh: Bool = false
+    ) {
+        if startsFresh {
+            pictureLift = 0
+        }
         guard let band, !isMousePointer else {
             pictureLift = 0
             return
