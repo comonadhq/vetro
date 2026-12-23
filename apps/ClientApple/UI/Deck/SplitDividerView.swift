@@ -15,7 +15,6 @@ struct SplitDividerDrag: Equatable {
 }
 
 struct SplitDividerView: View {
-    static let height: CGFloat = 28
     private static let step = 0.05
 
     @Binding var share: Double

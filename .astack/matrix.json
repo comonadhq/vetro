@@ -1561,7 +1561,8 @@
         "split-divider-stays",
         "full-in-phone-landscape",
         "split-divider-start",
-        "split-divider-cancel"
+        "split-divider-cancel",
+        "split-divider-area"
       ]
     },
     {

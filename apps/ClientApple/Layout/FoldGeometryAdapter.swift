@@ -109,6 +109,13 @@ struct WorkspaceLayoutRects: Equatable, Sendable {
         pose == .full ? containerSize : videoFrame.size
     }
 
+    var dividerFrame: CGRect? {
+        guard canResizePicture, let trackpadFrame else {
+            return nil
+        }
+        return CGRect(x: trackpadFrame.midX - 60, y: trackpadFrame.minY, width: 120, height: 28)
+    }
+
     func reachedShare(of stored: Double, in containerSize: CGSize) -> Double {
         min(stored, videoFrame.height / max(containerSize.height, 1))
     }

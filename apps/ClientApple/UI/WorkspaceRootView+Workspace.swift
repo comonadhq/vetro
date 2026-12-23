@@ -109,14 +109,13 @@ extension WorkspaceRootView {
                 .placed(in: layout.videoFrame)
                 if !isPrivacyLocked {
                     controls(layout: layout)
-                    if layout.canResizePicture, let trackpad = layout.trackpadFrame {
+                    if let divider = layout.dividerFrame {
                         SplitDividerView(
                             share: $pictureShare,
                             reachedShare: layout.reachedShare(of: pictureShare, in: snapshot.containerSize),
                             containerHeight: snapshot.containerSize.height
                         )
-                        .frame(width: trackpad.width, height: SplitDividerView.height)
-                        .offset(x: trackpad.minX, y: layout.videoFrame.maxY - SplitDividerView.height / 2)
+                        .placed(in: divider)
                     }
                     bannerRegion(layout: layout, snapshot: snapshot)
                 }

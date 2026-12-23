@@ -18,7 +18,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - `FoldGeometryAdapter.computeLayout(for:)` gives each region in screen points, with no padding and no gap (`apps/ClientApple/Layout/FoldGeometryAdapter.swift`).
 - Full gives the picture the whole screen, also behind the status bar and the home indicator.
 - Split on an iPhone gives the picture its natural height at full width. A tall Mac screen gets less height, so that the trackpad stays. The trackpad touches the picture, and the keys are at the bottom.
-- Split on an iPad in landscape starts with 60 percent for the picture. A divider moves it from 45 to 73 percent, but the keys stay 28 points high or more.
+- Split on an iPad in landscape starts with 60 percent for the picture. A divider at the top edge of the trackpad moves it from 45 to 73 percent, but the keys stay 28 points high or more.
 - A control area of 1000 points or more puts the keys in two halves at the sides. The trackpad is in the exact centre between them.
 - With the keyboard open in Full, the two halves sit at the lower corners when 100 points stay free between them. A narrower screen shows the same keys as Split, and the picture moves above them.
 - An iPhone in landscape is always Full, because a split picture is too small there.
@@ -103,7 +103,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-RELEASE-1 | `fullscreen-trackpad-mode-switch-cancel` | `apps/ClientAppleTests/FullScreenTrackpadModeTests.swift` |
 | SM-SETUP-1 | `screen-setup-per-mac`, `screen-hardware-input`, `screen-hardware-keeps-choice` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-LAYOUT-1 | `split-phone-no-bands`, `full-edge-to-edge`, `split-ipad-share` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
-| SM-LAYOUT-1 | `full-keyboard-place`, `full-keyboard-fits`, `shortcut-bar-place`, `split-keeps-trackpad`, `split-divider-stays`, `full-in-phone-landscape`, `split-divider-start`, `split-divider-cancel` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
+| SM-LAYOUT-1 | `full-keyboard-place`, `full-keyboard-fits`, `shortcut-bar-place`, `split-keeps-trackpad`, `split-divider-stays`, `full-in-phone-landscape`, `split-divider-start`, `split-divider-cancel`, `split-divider-area` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-TOOL-1 | `tool-list-fits`, `tool-fan-short-window` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |

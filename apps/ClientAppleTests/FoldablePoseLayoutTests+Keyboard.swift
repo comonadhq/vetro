@@ -72,6 +72,26 @@ extension FoldablePoseLayoutTests {
         #expect(abs(drag.share(from: 0.5, movedBy: -2, in: 1000) - 0.498) < 0.0001)
     }
 
+    @Test("The divider takes no touch from the Mac picture or the Shortcut Bar [control:split-divider-area]")
+    func dividerStaysOnTheTrackpad() throws {
+        for size in Self.iPads + [CGSize(width: 1024, height: 402)] {
+            for (isKeyboardShown, showsShortcutBar) in [(false, false), (true, false), (true, true)] {
+                let snapshot = FoldGeometrySnapshot(
+                    containerSize: size,
+                    safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0),
+                    isKeyboardShown: isKeyboardShown,
+                    isPad: true,
+                    showsShortcutBar: showsShortcutBar
+                )
+                let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
+                let divider = try #require(layout.dividerFrame)
+                #expect(try #require(layout.trackpadFrame).contains(divider), "\(size)")
+                let button = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
+                #expect(divider.maxX < button.x - FoldGeometryAdapter.toolButtonSize / 2, "\(size)")
+            }
+        }
+    }
+
     @Test("The list of tools stays inside each window and clear of the button [control:tool-list-fits]")
     func toolListStaysInsideTheWindow() {
         let sizes = Self.phones.map(\.size) + Self.phones.map { CGSize(width: $0.size.height, height: $0.size.width) }
