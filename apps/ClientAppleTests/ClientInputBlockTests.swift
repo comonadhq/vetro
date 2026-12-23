@@ -32,6 +32,20 @@ struct ClientInputBlockTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("A tap on Command during View-Only does not wait for the next letter [control:client-view-only-modifier]")
+    func viewOnlyKeepsNoTappedModifier() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        store.toggleOnScreenModifier(.command)
+        #expect(store.keyboardForwarder.onScreenModifiers == [.command])
+        store.toggleOnScreenModifier(.command)
+
+        try await ClientCareTestSupport.enqueueControl(.setInputEnabled(false), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition { store.inputBlockReason == .viewOnly }
+        store.toggleOnScreenModifier(.command)
+        #expect(store.keyboardForwarder.onScreenModifiers.isEmpty)
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("A Host that gives no reason still names View-Only and a locked screen")
     func hostWithoutReasonsStillNamesTheState() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()

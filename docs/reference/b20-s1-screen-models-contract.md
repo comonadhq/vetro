@@ -124,4 +124,4 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-LIFT-1 | `picture-lift-follows-pointer`, `picture-lift-tap`, `picture-lift-mouse`, `picture-lift-zoom`, `picture-lift-pinch-cancel`, `picture-lift-resting-finger`, `picture-lift-new-display`, `picture-lift-rotation`, `picture-lift-stops-for-finger`, `picture-lift-pencil`, `picture-lift-stops-for-pencil` | `apps/ClientAppleTests/PictureLiftTests.swift` |
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
-| SM-BLOCK-1 | `client-input-block-notice` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
+| SM-BLOCK-1 | `client-input-block-notice`, `client-view-only-modifier` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |

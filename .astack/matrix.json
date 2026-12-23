@@ -1662,7 +1662,8 @@
       "controls": [
         "input-block-wire",
         "host-input-block-reasons",
-        "client-input-block-notice"
+        "client-input-block-notice",
+        "client-view-only-modifier"
       ]
     }
   ],

@@ -60,6 +60,9 @@ extension WorkspaceStore {
     }
 
     func toggleOnScreenModifier(_ modifier: KeyModifiers) {
+        guard canUseOnScreenKeys else {
+            return
+        }
         keyboardForwarder.toggleOnScreenModifier(modifier)
     }
 
