@@ -100,6 +100,10 @@ actor BlockedFirstStatusTailnetDriver: TailnetNodeDriver {
 
     func waitUntilBlocked() async {
         await firstStatusGate.waitUntilEntered()
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            await firstStatusGate.release()
+        }
     }
 
     func release() async {
