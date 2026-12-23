@@ -60,6 +60,23 @@ struct PointerSpeedTests {
         #expect(abs(cursor.normalizedPosition.x - (0.5 + 12.0 / 400)) < 0.0001)
     }
 
+    @Test("A finger that rests on the other surface does not change the drag speed [control:pointer-speed-own-finger]")
+    func restingFingerDoesNotChangeTheDragSpeed() {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState()
+        let surface = PointerSurface(bounds: CGRect(x: 0, y: 0, width: 400, height: 200), pictureSize: Self.picture)
+        let sample = { (id: Int, x: CGFloat) in [TrackpadTouchSample(id: id, location: CGPoint(x: x, y: 100))] }
+        _ = engine.touchesBegan(sample(1, 50), at: 0, cursor: &cursor)
+        #expect(engine.evaluateHoldTimer(at: 1, cursor: &cursor).haptic == .dragCueArmed)
+        _ = engine.touchesBegan(sample(2, 100), at: 2, cursor: &cursor)
+        _ = engine.touchesMoved(sample(2, 120), at: 3, surface: surface, cursor: &cursor)
+        #expect(engine.isDragging)
+        let start = cursor.normalizedPosition.x
+        _ = engine.touchesMoved(sample(1, 50.1), at: 4, surface: surface, cursor: &cursor)
+        _ = engine.touchesMoved(sample(2, 140), at: 4, surface: surface, cursor: &cursor)
+        #expect(abs(cursor.normalizedPosition.x - start - 12.0 / 400) < 0.0001)
+    }
+
     @Test("One finger path gives one pointer path on each surface shape [control:pointer-speed-one-path]")
     func onePathForEachSurface() {
         let points = [CGPoint(x: 100, y: 60), CGPoint(x: 120, y: 80), CGPoint(x: 126, y: 86)]

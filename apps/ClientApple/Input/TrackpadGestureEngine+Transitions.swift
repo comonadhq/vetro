@@ -8,7 +8,7 @@ extension TrackpadGestureEngine {
         let timestamp: TimeInterval
         let previousTouches: [Int: CGPoint]
         let previousCentroid: CGPoint
-        let elapsed: TimeInterval
+        let previousTimes: [Int: TimeInterval]
         let surface: PointerSurface
     }
 
@@ -180,7 +180,7 @@ extension TrackpadGestureEngine {
         let delta = PointerSurface.pointerDelta(
             dx: current.x - previous.x,
             dy: current.y - previous.y,
-            seconds: context.elapsed
+            seconds: context.timestamp - (context.previousTimes[touchID] ?? context.timestamp)
         )
         let next = cursor.movePointer(by: delta, pictureSize: context.surface.pictureSize)
         return TrackpadGestureOutput(

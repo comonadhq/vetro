@@ -1586,7 +1586,8 @@
         "pointer-stops-at-edge",
         "pointer-survives-second-touch",
         "pointer-one-finger-counter",
-        "pointer-old-finger"
+        "pointer-old-finger",
+        "pointer-speed-own-finger"
       ]
     },
     {

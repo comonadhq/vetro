@@ -90,7 +90,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     var activeTouches: [Int: CGPoint] = [:]
     var mode: Mode = .idle
     var scrollVelocityTracker = ScrollVelocityTracker()
-    private var lastTouchTime: TimeInterval?
+    private var lastTouchTimes: [Int: TimeInterval] = [:]
     private(set) var isKeyHoldingButton = false
     private var hasTypedDuringTouch = false
 
@@ -170,8 +170,8 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         }
         for sample in samples {
             activeTouches[sample.id] = sample.location
+            lastTouchTimes[sample.id] = timestamp
         }
-        lastTouchTime = timestamp
         let output = updateModeOnTouchDown(samples: samples, at: timestamp, cursor: &cursor)
         cursor.isHoldCueActive = isHoldCueArmed
         cursor.isDragging = isDragging || isKeyHoldingButton
@@ -209,9 +209,10 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         }
         let previousTouches = activeTouches
         let previousCentroid = currentCentroid()
-        defer { lastTouchTime = timestamp }
+        let previousTimes = lastTouchTimes
         for sample in samples {
             activeTouches[sample.id] = sample.location
+            lastTouchTimes[sample.id] = timestamp
         }
         return handleMoveForCurrentMode(
             MoveContext(
@@ -219,7 +220,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
                 timestamp: timestamp,
                 previousTouches: previousTouches,
                 previousCentroid: previousCentroid,
-                elapsed: timestamp - (lastTouchTime ?? timestamp),
+                previousTimes: previousTimes,
                 surface: surface
             ),
             cursor: &cursor
@@ -233,6 +234,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     ) -> TrackpadGestureOutput {
         for sample in samples {
             activeTouches.removeValue(forKey: sample.id)
+            lastTouchTimes.removeValue(forKey: sample.id)
         }
         let output = finishTouches(endedSamples: samples, at: timestamp, cursor: &cursor)
         cursor.isDragging = isDragging || isKeyHoldingButton
@@ -246,6 +248,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         let wasDragging = isDragging || isKeyHoldingButton
         let wasScrolling = mode == .twoFingerScroll
         activeTouches.removeAll()
+        lastTouchTimes.removeAll()
         mode = .idle
         isKeyHoldingButton = false
         scrollVelocityTracker.reset()
