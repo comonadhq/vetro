@@ -4,6 +4,7 @@ import UIKit
 extension TrackpadControlUIView {
     func installIndirectPointerGestures() {
         let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleIndirectHover(_:)))
+        hover.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
         addGestureRecognizer(hover)
         let scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleIndirectScroll(_:)))
         scrollPan.allowedScrollTypesMask = .all
