@@ -167,6 +167,12 @@ jobs:
       - name: Build the self-build VetroHost and run its tests
         run: xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHostSelfHosted -destination 'platform=macOS' -parallel-testing-enabled NO -only-testing:VetroHostTests/VetroHostSmokeTests
 
+      - name: Install Go for the notice check
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: Packages/VetroTailnet/go/go.mod
+          cache: false
+
       - name: Verify VetroHost Release settings and unsigned DMG packaging
         run: ./scripts/verify-host-dmg-packaging.sh
 

@@ -15,6 +15,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - `.github/actions/tailnet-xcframework` restores the library from the store of GitHub. The key holds the Xcode build, the Go sources without their tests, the headers, the build script and the committed checksum.
 - With no stored library, each job builds it. The `package` job builds it two times, at two paths, to prove a reproducible build.
 - Only the `package` job stores the library, and only after that proof. So a library in the store always has the proof.
+- The `host` job installs Go by itself, because the notice check of the disk image reads the Go modules.
 - `scripts/build-tailnet-xcframework.sh --check` compares the library with the committed checksum before each use. A different or missing library stops the job.
 - `formal/TailnetLibraryStore.tla` models the store, and a stored library can change at any time in it.
 
