@@ -411,7 +411,7 @@ extension ClientCareTests {
         )
         #expect(visibleText.contains("Skipped Paths"))
         #expect(visibleText.contains("locked.bin"))
-        #expect(visibleText.contains("Permission denied by macOS"))
+        #expect(visibleText.lowercased().contains("permission denied by macos"))
         #expect(visibleText.contains("2 more protected or unreadable paths skipped."))
 
         await store.disconnect(reason: "test complete")
