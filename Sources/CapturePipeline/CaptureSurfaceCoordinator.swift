@@ -284,6 +284,9 @@
             context: WindowStreamContext,
             onGeometryChanged: @escaping @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
         ) async {
+            guard isCapturing, captureEpoch == context.epoch, isNewestCapture(frame.timestampUs) else {
+                return
+            }
             var next: WindowFrameEvent? = frame
             while let current = next {
                 next = nil
@@ -342,7 +345,7 @@
                 }
                 lastWindowGeometry = geometry
             }
-            await handleCapturedFrame(frame.buffer, timestampUs: frame.timestampUs, epoch: context.epoch)
+            await storeAndSend(frame.buffer, timestampUs: frame.timestampUs, epoch: context.epoch)
         }
 
         private func commitInitialWindowGeometry(

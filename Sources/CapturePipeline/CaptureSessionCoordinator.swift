@@ -30,6 +30,7 @@
         var isUpdatingWindowGeometry = false
         var latestFrame: LatestCapturedFrame?
         var lastEncodedTimestampUs: UInt64 = 0
+        var newestCaptureTimestampUs: UInt64 = 0
         var heldWindowFrame: WindowFrameEvent?
         var lastInactiveReason: InactiveStreamRecord?
 
@@ -223,6 +224,7 @@
             isUpdatingWindowGeometry = false
             latestFrame = nil
             lastEncodedTimestampUs = 0
+            newestCaptureTimestampUs = 0
             heldWindowFrame = nil
             dropUntilKeyframe = false
             pendingForceKeyframe = true

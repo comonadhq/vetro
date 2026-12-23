@@ -83,6 +83,22 @@
             #expect(rig.sent.map(\.isKeyframe) == [true, true])
         }
 
+        @Test("The Host tries a picture 3 times when the encoder drops it [control:host-encoder-drop]")
+        func hostTriesAPictureThreeTimes() async throws {
+            let rig = try await StillScreenRig()
+            await rig.encoder.dropNext(2)
+            try await rig.source.emit(makeStillBuffer(), timestampUs: 1000)
+            try await waitUntil { rig.sent.count == 1 }
+            #expect(await rig.encoder.callCount == 3)
+
+            await rig.encoder.dropNext(100)
+            #expect(await rig.coordinator.requestKeyframe(ownerID: rig.ownerID) == .requested)
+            try await waitUntil { await rig.encoder.callCount == 6 }
+            try await Task.sleep(for: .milliseconds(60))
+            #expect(await rig.encoder.callCount == 6)
+            #expect(rig.sent.count == 1)
+        }
+
         @Test(
             "A new capture and a new surface send no picture from before [control:host-no-old-picture]",
             arguments: [true, false]
@@ -145,16 +161,18 @@
             await gate.waitUntilEntered()
             try await source.emitWindow(makeStillBuffer(), timestampUs: 3000, geometry: makeStillGeometry(width: 900))
             try await waitUntil { await coordinator.droppedFrameCount == 1 }
+            try await source.emitWindow(makeStillBuffer(), timestampUs: 2500, geometry: makeStillGeometry(width: 850))
+            try await waitUntil { await coordinator.droppedFrameCount == 2 }
 
             await gate.open()
             try await waitUntil { sent.map(\.timestampUs).last == 3000 }
-            #expect(sent.map(\.timestampUs) == [1000, 2000, 3000])
-            #expect(sent.map(\.surfaceRevision).suffix(2) == [800, 900])
+            #expect(sent.map(\.surfaceRevision).last == 900)
         }
     }
 
     private struct StillScreenRig {
         let source = StillScreenSource()
+        let encoder = StillScreenEncoder()
         let coordinator: CaptureSessionCoordinator
         let ownerID = UUID()
         let gate = SendGate()
@@ -163,7 +181,7 @@
         init() async throws {
             coordinator = CaptureSessionCoordinator(
                 captureSource: source,
-                encoderFactory: { _ in StillScreenEncoder() }
+                encoderFactory: { [encoder] _ in encoder }
             )
             try await start(surfaceRevision: 1)
         }
@@ -234,6 +252,7 @@
     private actor StillScreenSource: DisplayCaptureSource, WindowCaptureSource {
         private var onDisplayFrame: (@Sendable (CapturedPixelBuffer, UInt64) -> Void)?
         private var onWindowFrame: (@Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void)?
+        private var onWindowInactive: (@Sendable () -> Void)?
 
         func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
             [DisplayDescriptor(id: 1, name: "Main", width: 640, height: 360, scaleFactor: 2)]
@@ -259,9 +278,14 @@
             identity _: WindowIdentity,
             configuration _: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
-            onInactive _: @escaping @Sendable () -> Void
+            onInactive: @escaping @Sendable () -> Void
         ) async throws(CaptureError) {
             onWindowFrame = onFrame
+            onWindowInactive = onInactive
+        }
+
+        func closeWindow() {
+            onWindowInactive?()
         }
 
         func emit(_ buffer: CapturedPixelBuffer, timestampUs: UInt64) {
@@ -275,12 +299,23 @@
 
     private actor StillScreenEncoder: VideoFrameEncoder {
         private var sequence: UInt64 = 0
+        private var dropsLeft = 0
+        private(set) var callCount = 0
+
+        func dropNext(_ count: Int) {
+            dropsLeft = count
+        }
 
         func encodeFrame(
             pixelBuffer _: CapturedPixelBuffer,
             presentationTimestampUs: UInt64,
             forceKeyframe: Bool
         ) async throws(CaptureError) -> VideoFramePacket {
+            callCount += 1
+            guard dropsLeft == 0 else {
+                dropsLeft -= 1
+                throw .encodingFailed(-1)
+            }
             sequence += 1
             do {
                 return try VideoFramePacket(

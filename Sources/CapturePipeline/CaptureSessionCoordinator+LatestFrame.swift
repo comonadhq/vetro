@@ -9,13 +9,22 @@
 
     extension CaptureSessionCoordinator {
         func handleCapturedFrame(_ buffer: CapturedPixelBuffer, timestampUs: UInt64, epoch: UInt64) async {
-            guard isCapturing, captureEpoch == epoch else {
+            guard isCapturing, captureEpoch == epoch, isNewestCapture(timestampUs) else {
                 return
             }
-            if let latestFrame, latestFrame.timestampUs > timestampUs {
+            await storeAndSend(buffer, timestampUs: timestampUs, epoch: epoch)
+        }
+
+        func isNewestCapture(_ timestampUs: UInt64) -> Bool {
+            guard timestampUs >= newestCaptureTimestampUs else {
                 droppedFrameCount &+= 1
-                return
+                return false
             }
+            newestCaptureTimestampUs = timestampUs
+            return true
+        }
+
+        func storeAndSend(_ buffer: CapturedPixelBuffer, timestampUs: UInt64, epoch: UInt64) async {
             latestFrame = LatestCapturedFrame(buffer: buffer, timestampUs: timestampUs)
             if isEncodingFrame || (dropUntilKeyframe && !pendingForceKeyframe) {
                 droppedFrameCount &+= 1
@@ -25,10 +34,14 @@
         }
 
         func sendLatestFrame(epoch: UInt64) async {
-            while isCapturing, captureEpoch == epoch, !isEncodingFrame, let frame = latestFrame,
+            var triesLeft = 3
+            while triesLeft > 0, isCapturing, captureEpoch == epoch, !isEncodingFrame, let frame = latestFrame,
                   pendingForceKeyframe || !(frame.isSent || dropUntilKeyframe) {
-                guard await encodeAndSend(frame, epoch: epoch) else {
-                    return
+                if await encodeAndSend(frame, epoch: epoch) {
+                    triesLeft = 3
+                } else if latestFrame?.timestampUs == frame.timestampUs {
+                    triesLeft -= 1
+                    try? await Task.sleep(for: .milliseconds(20))
                 }
             }
         }
@@ -59,7 +72,7 @@
                 droppedFrameCount &+= 1
                 return false
             }
-            guard isCapturing, captureEpoch == epoch,
+            guard isCapturing, captureEpoch == epoch, activeSurfaceRevision == frameSurfaceRevision,
                   let packet = tagPacketRevision(rawPacket, revision: frameSurfaceRevision)
             else {
                 droppedFrameCount &+= 1
