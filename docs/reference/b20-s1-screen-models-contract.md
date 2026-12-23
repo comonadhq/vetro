@@ -121,7 +121,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-SPACE-1 | `space-click-and-drag`, `space-types-else`, `space-button-release`, `space-with-modifier`, `space-owns-the-button`, `space-one-finger`, `space-assistive` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-POINTER-1 | `pointer-old-finger` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-LIFT-1 | `picture-lift-typing` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
-| SM-LIFT-1 | `picture-lift-follows-pointer`, `picture-lift-tap`, `picture-lift-mouse`, `picture-lift-zoom`, `picture-lift-pinch-cancel` | `apps/ClientAppleTests/PictureLiftTests.swift` |
+| SM-LIFT-1 | `picture-lift-follows-pointer`, `picture-lift-tap`, `picture-lift-mouse`, `picture-lift-zoom`, `picture-lift-pinch-cancel`, `picture-lift-resting-finger` | `apps/ClientAppleTests/PictureLiftTests.swift` |
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-BLOCK-1 | `client-input-block-notice` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |

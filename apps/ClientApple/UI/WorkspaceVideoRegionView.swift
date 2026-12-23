@@ -12,7 +12,14 @@ struct WorkspaceVideoRegionView: View {
         let settledZoomCount: Int
         let band: ClosedRange<CGFloat>?
         let size: CGSize
+        let isTouched: Bool
+
+        func hasOnlyMoved(since other: Self) -> Bool {
+            settledZoomCount == other.settledZoomCount && band == other.band && size == other.size
+        }
     }
+
+    @State private var appliedView: PictureView?
 
     private func pictureView(in size: CGSize) -> PictureView {
         let followsPointer = store.screenSetup.routing(on: .picture) == .movesPointer
@@ -20,24 +27,25 @@ struct WorkspaceVideoRegionView: View {
             position: store.cursorState.normalizedPosition,
             settledZoomCount: store.cursorState.settledZoomCount,
             band: followsPointer || store.screenState.typingView != .idle ? uncoveredBand : nil,
-            size: size
+            size: size,
+            isTouched: !store.pictureTouchEngine.activeTouches.isEmpty
         )
-    }
-
-    private var isTouched: Bool {
-        !store.pictureTouchEngine.activeTouches.isEmpty
     }
 
     var body: some View {
         GeometryReader { proxy in
             picture
                 .onChange(of: pictureView(in: proxy.size), initial: true) { previous, next in
-                    guard !isTouched else {
+                    guard !next.isTouched else {
                         return
                     }
-                    let followsAMove = previous.band == next.band
-                        && previous.settledZoomCount == next.settledZoomCount
-                    withAnimation(followsAMove ? nil : .easeOut(duration: 0.25)) {
+                    let hasOnlyMoved = appliedView.map { next.hasOnlyMoved(since: $0) } ?? false
+                    guard !(previous.isTouched && hasOnlyMoved) else {
+                        return
+                    }
+                    let isAnimated = appliedView != nil && !hasOnlyMoved
+                    appliedView = next
+                    withAnimation(isAnimated ? .easeOut(duration: 0.25) : nil) {
                         store.cursorState.keepPointer(
                             in: next.band,
                             videoSize: store.videoRenderer.videoSize,

@@ -69,16 +69,49 @@ struct PictureLiftTests {
     }
 
     @MainActor
-    @Test("A zoom from the Mac panel keeps the pointer above the keys [control:picture-lift-zoom]")
-    func panelZoomKeepsThePointerAboveTheKeys() async throws {
+    private struct Region {
+        let store: WorkspaceStore
+        let window: UIWindow
+
+        var shownY: CGFloat {
+            store.cursorState.cursorPoint(
+                in: PictureLiftTests.screen,
+                videoSize: store.videoRenderer.videoSize
+            ).y.rounded()
+        }
+
+        func settles(at y: CGFloat) async -> Bool {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while shownY != y, ContinuousClock.now < deadline {
+                window.layoutIfNeeded()
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return shownY == y
+        }
+
+        func staysAway(from y: CGFloat) async -> Bool {
+            for _ in 0 ..< 10 {
+                window.layoutIfNeeded()
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return shownY != y
+        }
+    }
+
+    @MainActor
+    private func withRegion(
+        model: ScreenModel,
+        cursor: PredictedCursorState,
+        _ body: @MainActor (Region) async throws -> Void
+    ) async throws {
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             enableBonjour: false
         )
-        store.applyScreenSetup(ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true))
-        store.cursorState = PredictedCursorState(normalizedPosition: CGPoint(x: 0.1, y: 0.8), zoomScale: 2)
+        store.applyScreenSetup(ScreenSetup(model: model, view: .full, isKeyboardShown: true))
+        store.cursorState = cursor
         try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: Self.screen)) { window in
             let host = UIHostingController(rootView: WorkspaceVideoRegionView(
                 store: store,
@@ -90,22 +123,32 @@ struct PictureLiftTests {
             host.safeAreaRegions = []
             window.rootViewController = host
             window.makeKeyAndVisible()
-            let shownY = {
-                store.cursorState.cursorPoint(in: Self.screen, videoSize: store.videoRenderer.videoSize).y.rounded()
-            }
-            let settle = {
-                let deadline = ContinuousClock.now + .seconds(3)
-                while shownY() != 149, ContinuousClock.now < deadline {
-                    window.layoutIfNeeded()
-                    try await Task.sleep(for: .milliseconds(10))
-                }
-            }
-            try await settle()
-            #expect(shownY() == 149)
-            store.setZoomScale(1, centeredAt: nil)
-            #expect(shownY() == 229)
-            try await settle()
-            #expect(shownY() == 149)
+            try await body(Region(store: store, window: window))
+        }
+    }
+
+    @MainActor
+    @Test("A zoom from the Mac panel keeps the pointer above the keys [control:picture-lift-zoom]")
+    func panelZoomKeepsThePointerAboveTheKeys() async throws {
+        let start = PredictedCursorState(normalizedPosition: CGPoint(x: 0.1, y: 0.8), zoomScale: 2)
+        try await withRegion(model: .pointer, cursor: start) { region in
+            #expect(await region.settles(at: 149))
+            region.store.setZoomScale(1, centeredAt: nil)
+            #expect(region.shownY == 229)
+            #expect(await region.settles(at: 149))
+        }
+    }
+
+    @MainActor
+    @Test("The picture moves for the first letter when a resting finger lifts [control:picture-lift-resting-finger]")
+    func liftWaitsForTheRestingFinger() async throws {
+        let start = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.9))
+        try await withRegion(model: .touch, cursor: start) { region in
+            region.store.pictureTouchEngine.activeTouches = [1: CGPoint(x: 400, y: 100)]
+            region.store.screenState.typingView = .typing
+            #expect(await region.staysAway(from: 149))
+            region.store.pictureTouchEngine.activeTouches = [:]
+            #expect(await region.settles(at: 149))
         }
     }
 
