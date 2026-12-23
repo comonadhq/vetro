@@ -80,7 +80,7 @@ struct ToolFanView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
-    @ScaledMetric(relativeTo: .body) private var listTextWidth: CGFloat = 144
+    @ScaledMetric(relativeTo: .body) private var listTextWidth: CGFloat = 160
     @State private var isResting = false
 
     private static let restDelay: Duration = .seconds(3)
@@ -233,12 +233,18 @@ struct ToolFanView: View {
                 Button {
                     select(tool)
                 } label: {
-                    Label {
-                        Text(tool.title)
-                    } icon: {
+                    HStack(spacing: 10) {
                         Image(systemName: tool.systemImage)
                             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                             .frame(width: 44)
+                        Text(tool.title)
+                        Spacer(minLength: 0)
+                        if setup.isActive(tool) {
+                            Image(systemName: "checkmark")
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                                .foregroundStyle(palette.textAction.color)
+                                .accessibilityHidden(true)
+                        }
                     }
                     .font(.body.weight(.semibold))
                     .foregroundStyle(palette.textPrimary.color)
@@ -247,6 +253,7 @@ struct ToolFanView: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(tool.title))
                 .accessibilityHint(Text(tool.hint))
                 .accessibilityAddTraits(setup.isActive(tool) ? [.isSelected] : [])
                 .accessibilityIdentifier("workspace.tool.\(tool.rawValue)")
