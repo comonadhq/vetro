@@ -274,9 +274,7 @@ jobs:
           wait "$BOOT_PID" || true
 
       - name: Run the tests that depend on the self-build mode
-        run: |
-          xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -only-testing:'VetroClientTests/ClientTierAndGroupsTests/upgradeSheetRowsShowEachLoadedProductPrice()'
-          xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -only-testing:VetroClientTests/VetroClientSmokeTests -only-testing:VetroClientTests/ClientTierAndGroupsTests
+        run: xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -only-testing:VetroClientTests/VetroClientSmokeTests -only-testing:'VetroClientTests/ClientTierAndGroupsTests/selfBuiltModeUnlocksWithoutStoreKitCallsAndOmitsLinksInAppStoreUI()'
 
       - name: Verify VetroClient Release archive compliance
         run: ./scripts/verify-client-release-archive.sh

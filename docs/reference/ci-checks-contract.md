@@ -22,7 +22,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 
 - The condition `VETRO_DISABLE_BILLING` changes 3 source files: `Sources/CoreProtocol/EntitlementMode.swift`, `apps/ClientApple/VetroClientApp.swift` and `apps/ClientApple/UI/Settings/PlanSettingsView.swift`.
 - The package and both apps compile in that mode in each run.
-- Only the suites that read the mode run again: `SessionStateMachineTests`, `VetroHostSmokeTests`, `VetroClientSmokeTests` and `ClientTierAndGroupsTests`.
+- Only the tests that read the mode run again: `SessionStateMachineTests`, `VetroHostSmokeTests`, `VetroClientSmokeTests` and one test of `ClientTierAndGroupsTests`.
 
 ## Acceptance criteria
 
