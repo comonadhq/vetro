@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "change": "ci-faster-checks",
+  "base": "8bec51daab92e1a600488e58c663b71984680dee",
+  "scope": [
+    {
+      "path": ".github/**",
+      "obligation": "CI-LIBRARY-1"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "CI-LIBRARY-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "CI-LIBRARY-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "CI-LIBRARY-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "CI-LIBRARY-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/**",
+      "obligation": "CI-LIBRARY-1"
+    },
+    {
+      "path": "README.md",
+      "obligation": "CI-LIBRARY-1"
+    },
+    {
+      "path": "AGENTS.md",
+      "obligation": "CI-LIBRARY-1"
+    },
+    {
+      "path": ".swiftlint.yml",
+      "obligation": "HOST-KEYCHAIN-1"
+    },
+    {
+      "path": "Sources/**",
+      "obligation": "WIRE-1"
+    },
+    {
+      "path": "Tests/**",
+      "obligation": "WIRE-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "HOST-KEYCHAIN-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "HOST-KEYCHAIN-1"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "SM-LIFT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "SM-LIFT-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "SM-TOOL-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "scripts/build-tailnet-xcframework.sh",
+      "symbol": "tree_hash"
+    },
+    "terms": [
+      "Host",
+      "Client"
+    ],
+    "invariants": [
+      {
+        "name": "A job uses the Go library only when its content is the committed content.",
+        "modelRef": "UsesOnlyTheCommittedLibrary"
+      },
+      {
+        "name": "A job that stops at the check had a library with other content.",
+        "modelRef": "AFailedJobHasNoCommittedLibrary"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D4"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CI-LIBRARY-1",
+        "HOST-KEYCHAIN-1",
+        "WIRE-1",
+        "SM-LIFT-1",
+        "SM-TOOL-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The library that a job links has the checksum in Packages/VetroTailnet/VetroTailnetGo.xcframework.sha256."
+    },
+    "objects": [
+      {
+        "name": "StoredLibrary",
+        "link": {
+          "path": ".github/actions/tailnet-xcframework/action.yml",
+          "symbol": "store"
+        }
+      },
+      {
+        "name": "CheckedLibrary",
+        "link": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "committed_field"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "checkLibrary",
+        "from": "StoredLibrary",
+        "to": "CheckedLibrary",
+        "link": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "tree_hash"
+        },
+        "effects": [
+          "fs-read",
+          "spawn"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two libraries are equal when the SHA-256 of their sorted file list and file contents is equal.",
+    "laws": [],
+    "typedWitness": "scripts/build-tailnet-xcframework.test.sh"
+  },
+  "abstraction": {
+    "hides": "The shared step hides if the library came from the store or from a build.",
+    "callersKnow": [
+      "After the step, the library has the committed checksum, or the job stopped.",
+      "The store is only a faster source. A job works with an empty store."
+    ],
+    "deletionTest": "Without the shared step, each job builds the library again for about 5 minutes, or each job repeats the restore and the check.",
+    "alternatives": [
+      {
+        "name": "One job builds the library and gives it to the other jobs",
+        "rejectedBecause": "Each other job then waits for that job, and a run with no free Mac runner stops all of them."
+      },
+      {
+        "name": "Trust the key of the store and skip the check",
+        "rejectedBecause": "A changed library in the store would reach a build with no error."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": ".github/actions/tailnet-xcframework/action.yml",
+          "symbol": "store"
+        },
+        "modelAction": "RestoreLibrary"
+      },
+      {
+        "concrete": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "build_xcframework"
+        },
+        "modelAction": "BuildLibrary"
+      },
+      {
+        "concrete": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "committed_field"
+        },
+        "modelAction": "CheckLibrary"
+      },
+      {
+        "concrete": {
+          "path": ".github/actions/tailnet-xcframework/action.yml",
+          "symbol": "store"
+        },
+        "modelAction": "SaveLibrary"
+      }
+    ],
+    "omitted": [
+      "The model has one job and one stored library. The key, the reproducible build and the time of each job are in the action, in the verify mode of the script and in the runs of the pull request.",
+      "The test cleanup has no model. Its proof is a run with 21 planted faults, and the pull request lists it."
+    ]
+  },
+  "model": {
+    "module": "formal/TailnetLibraryStore.tla",
+    "config": "formal/TailnetLibraryStore.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One job after another, one stored library, and three kinds of content: none, committed and other."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "UsesOnlyTheCommittedLibrary",
+      "AFailedJobHasNoCommittedLibrary"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/TailnetLibraryStore.tla",
+      "action": "CheckLibrary",
+      "original": "    /\\ stage' = IF library = \"committed\" THEN \"checked\" ELSE \"failed\"",
+      "replacement": "    /\\ stage' = \"checked\"",
+      "defect": "The check accepts each library, so a changed library in the store reaches a build.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UsesOnlyTheCommittedLibrary"
+      }
+    },
+    {
+      "file": "formal/TailnetLibraryStore.tla",
+      "action": "RestoreLibrary",
+      "original": "    /\\ stage' = \"fetched\"",
+      "replacement": "    /\\ stage' = \"checked\"",
+      "defect": "A restored library skips the check.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UsesOnlyTheCommittedLibrary"
+      }
+    }
+  ],
+  "limits": [
+    "The store of GitHub runs only on GitHub. The first runs of the pull request show a build and then a restore.",
+    "The planted faults cover the most important moved checks, not each of the 52."
+  ]
+}

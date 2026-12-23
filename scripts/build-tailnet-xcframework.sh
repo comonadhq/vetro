@@ -23,7 +23,7 @@ readonly SLICES=(
 readonly PLATFORMS=(ios ios-simulator macos)
 
 usage() {
-  echo "usage: $0 [--verify | --write-checksum]" >&2
+  echo "usage: $0 [--verify | --check | --write-checksum]" >&2
   exit 2
 }
 
@@ -37,9 +37,32 @@ if [ "$#" -gt 1 ]; then usage; fi
 case "${1:-}" in
   "") ;;
   --verify) MODE=verify ;;
+  --check) MODE=check ;;
   --write-checksum) MODE=write-checksum ;;
   *) usage ;;
 esac
+
+tree_manifest() {
+  (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256)
+}
+
+tree_hash() {
+  tree_manifest "$1" | shasum -a 256 | cut -d ' ' -f 1
+}
+
+committed_field() {
+  [ -f "$CHECKSUM_FILE" ] || fail "$CHECKSUM_FILE is missing; run $0 --write-checksum"
+  sed -n "s/^$1 //p" "$CHECKSUM_FILE"
+}
+
+if [ "$MODE" = check ]; then
+  [ -d "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework" ] || fail "$OUTPUT_DIR has no $FRAMEWORK_NAME.xcframework"
+  actual=$(tree_hash "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework")
+  expected=$(committed_field sha256)
+  [ "$actual" = "$expected" ] || fail "$FRAMEWORK_NAME.xcframework has sha256 $actual, but $CHECKSUM_FILE has $expected"
+  echo "checked: $FRAMEWORK_NAME.xcframework sha256 $actual"
+  exit 0
+fi
 
 GO_BIN=$(command -v go) || fail "go is not on PATH"
 GO_DIRECTIVE=$(sed -n 's/^go //p' "$PACKAGE_DIR/go/go.mod")
@@ -168,14 +191,6 @@ with open(sys.argv[1], "wb") as target:
 ' "$1"
 }
 
-tree_manifest() {
-  (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256)
-}
-
-tree_hash() {
-  tree_manifest "$1" | shasum -a 256 | cut -d ' ' -f 1
-}
-
 write_checksum_file() {
   {
     printf 'xcode-build %s\nsha256 %s\n' "$XCODE_BUILD" "$2"
@@ -189,10 +204,6 @@ install_output() {
   mv "$1/$FRAMEWORK_NAME.xcframework" "$OUTPUT_DIR/"
 }
 
-committed_field() {
-  [ -f "$CHECKSUM_FILE" ] || fail "$CHECKSUM_FILE is missing; run $0 --write-checksum"
-  sed -n "s/^$1 //p" "$CHECKSUM_FILE"
-}
 
 GOROOT_DIR=$(run_fixed_env go env GOROOT)
 XCODE_BUILD=$(run_fixed_env xcodebuild -version | sed -n 's/^Build version //p')

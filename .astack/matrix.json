@@ -41,7 +41,8 @@
     "docs/reference/b20-s1-screen-models-contract.md",
     "docs/reference/host-dmg-release.md",
     "docs/reference/testflight-xcode-cloud.md",
-    "docs/reference/website-mac-build-contract.md"
+    "docs/reference/website-mac-build-contract.md",
+    "docs/reference/ci-checks-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -237,7 +238,8 @@
     "apps/ClientAppleTests/SpaceMouseButtonTests.swift",
     "apps/ClientAppleTests/PictureLiftTests.swift",
     "apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift",
-    "apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift"
+    "apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift",
+    "scripts/build-tailnet-xcframework.test.sh"
   ],
   "links": [
     {
@@ -1667,6 +1669,12 @@
         "host-input-block-reasons",
         "client-input-block-notice",
         "client-view-only-modifier"
+      ]
+    },
+    {
+      "criterion": "CI-LIBRARY-1",
+      "controls": [
+        "ci-library-check"
       ]
     }
   ],

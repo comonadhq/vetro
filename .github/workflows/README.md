@@ -9,6 +9,20 @@
 
 Nothing is scheduled.
 
+## CI jobs
+
+| Job | Holds |
+| --- | --- |
+| Package, Go Relay, and Lint | Format, lint, package tests, fuzz smoke, Go tests, and the proof of the Go library |
+| VetroHost and DMG | Xcode Cloud setup, Host tests, and the DMG |
+| VetroClient iOS Tests | All unit tests and UI tests of the Client |
+| VetroClient Archive and Self-Build | The Release archive, and the Client in the self-build mode |
+
+Each job reports by itself, so one failure does not hide another.
+
+- `.github/actions/tailnet-xcframework` restores the Go library when its sources did not change. Each job checks it against the committed checksum before use.
+- The self-build mode changes 3 source files. Each app builds in that mode, but only the suites that read the mode run a second time.
+
 ## Website-only diff
 
 Every changed path is one of:
