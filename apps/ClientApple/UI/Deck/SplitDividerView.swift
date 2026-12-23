@@ -5,6 +5,7 @@ struct SplitDividerView: View {
     private static let step = 0.05
 
     @Binding var share: Double
+    let reachedShare: Double
     let containerHeight: CGFloat
 
     @State private var shareAtStart: Double?
@@ -19,9 +20,9 @@ struct SplitDividerView: View {
             .gesture(
                 DragGesture(minimumDistance: 2, coordinateSpace: .global)
                     .onChanged { value in
-                        let start = shareAtStart ?? share
+                        let start = shareAtStart ?? reachedShare
                         shareAtStart = start
-                        share = SplitPictureShare.clamped(start + value.translation.height / max(containerHeight, 1))
+                        share = SplitPictureShare.moved(from: start, by: value.translation.height, in: containerHeight)
                     }
                     .onEnded { _ in shareAtStart = nil }
             )
@@ -29,11 +30,11 @@ struct SplitDividerView: View {
             .hoverEffect(.highlight)
             .accessibilityElement()
             .accessibilityLabel("Mac Picture Size")
-            .accessibilityValue(Text(share, format: .percent.precision(.fractionLength(0))))
+            .accessibilityValue(Text(reachedShare, format: .percent.precision(.fractionLength(0))))
             .accessibilityAdjustableAction { direction in
                 switch direction {
-                case .increment: share = SplitPictureShare.clamped(share + Self.step)
-                case .decrement: share = SplitPictureShare.clamped(share - Self.step)
+                case .increment: share = SplitPictureShare.clamped(reachedShare + Self.step)
+                case .decrement: share = SplitPictureShare.clamped(reachedShare - Self.step)
                 @unknown default: break
                 }
             }

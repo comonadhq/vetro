@@ -1559,7 +1559,8 @@
         "shortcut-bar-place",
         "split-keeps-trackpad",
         "split-divider-stays",
-        "full-in-phone-landscape"
+        "full-in-phone-landscape",
+        "split-divider-start"
       ]
     },
     {

@@ -66,6 +66,10 @@ enum SplitPictureShare {
     static func clamped(_ share: Double) -> Double {
         min(max(share, range.lowerBound), range.upperBound)
     }
+
+    static func moved(from start: Double, by points: CGFloat, in height: CGFloat) -> Double {
+        clamped(start + points / max(height, 1))
+    }
 }
 
 enum WorkspacePose: Equatable, Sendable {
@@ -103,6 +107,10 @@ struct WorkspaceLayoutRects: Equatable, Sendable {
 
     func displaySize(on containerSize: CGSize) -> CGSize {
         pose == .full ? containerSize : videoFrame.size
+    }
+
+    func reachedShare(of stored: Double, in containerSize: CGSize) -> Double {
+        min(stored, videoFrame.height / max(containerSize.height, 1))
     }
 
     func showsPointer(for setup: ScreenSetup) -> Bool {

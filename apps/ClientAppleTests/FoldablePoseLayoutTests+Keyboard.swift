@@ -46,6 +46,23 @@ extension FoldablePoseLayoutTests {
         }
     }
 
+    @Test("The divider follows the finger from the place where the picture stopped [control:split-divider-start]")
+    func dividerStartsFromTheShownPicture() {
+        let size = CGSize(width: 1133, height: 744)
+        let layout = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
+            containerSize: size,
+            safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0),
+            isPad: true,
+            pictureShare: 0.73,
+            showsShortcutBar: true
+        ))
+        #expect(layout.videoFrame.height == 480)
+        let start = layout.reachedShare(of: 0.73, in: size)
+        #expect(abs(start - 0.6452) < 0.0001)
+        #expect(abs(SplitPictureShare.moved(from: start, by: -74.4, in: 744) - 0.5452) < 0.0001)
+        #expect(layout.reachedShare(of: 0.5, in: size) == 0.5)
+    }
+
     @Test("The list of tools stays inside each window and clear of the button [control:tool-list-fits]")
     func toolListStaysInsideTheWindow() {
         let sizes = Self.phones.map(\.size) + Self.phones.map { CGSize(width: $0.size.height, height: $0.size.width) }
