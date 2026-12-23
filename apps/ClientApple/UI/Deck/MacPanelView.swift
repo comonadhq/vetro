@@ -127,6 +127,7 @@ struct MacPanelView: View {
             "Clipboard Sync",
             systemImage: "arrow.triangle.2.circlepath",
             isOn: isOn,
+            isChecked: isOn,
             closesPanel: false
         ) {
             await store.setClipboardSyncEnabled(!isOn)
@@ -165,6 +166,7 @@ struct MacPanelView: View {
             "Shortcut Bar",
             systemImage: "command",
             isOn: store.isShortcutBarVisible,
+            isChecked: store.isShortcutBarVisible,
             closesPanel: false
         ) {
             store.toggleShortcutBar()
@@ -219,6 +221,7 @@ struct MacPanelView: View {
         _ title: LocalizedStringResource,
         systemImage: String,
         isOn: Bool = false,
+        isChecked: Bool = false,
         isEnabled: Bool = true,
         closesPanel: Bool = true,
         action: @escaping @MainActor () async -> Void
@@ -231,6 +234,15 @@ struct MacPanelView: View {
             }
         } label: {
             tileLabel(title, systemImage: systemImage, isOn: isOn)
+                .overlay(alignment: .topTrailing) {
+                    if isChecked {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(8)
+                            .accessibilityHidden(true)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
