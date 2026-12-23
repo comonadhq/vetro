@@ -42,7 +42,8 @@
     "docs/reference/host-dmg-release.md",
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/website-mac-build-contract.md",
-    "docs/reference/ci-checks-contract.md"
+    "docs/reference/ci-checks-contract.md",
+    "docs/reference/version-27-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -324,7 +325,10 @@
     {
       "criterion": "CLI-REC-1",
       "controls": [
-        "client-video-failed-recovery"
+        "client-video-failed-recovery",
+        "client-video-broken-still-frame",
+        "client-video-refused-keyframe",
+        "client-video-return-request"
       ]
     },
     {
@@ -1670,6 +1674,12 @@
       "criterion": "CI-LIBRARY-1",
       "controls": [
         "ci-library-check"
+      ]
+    },
+    {
+      "criterion": "VERSION-27-1",
+      "controls": [
+        "host-release-version-27"
       ]
     }
   ],

@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "change": "require-version-27",
+  "base": "02294d34f1370cb39771f21f4ad6bf1f6dfc753e",
+  "scope": [
+    {
+      "path": "Package.swift",
+      "obligation": "VERSION-27-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/Package.swift",
+      "obligation": "VERSION-27-1"
+    },
+    {
+      "path": "README.md",
+      "obligation": "VERSION-27-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "VERSION-27-1"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "VERSION-27-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "VERSION-27-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "VERSION-27-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "CLI-REC-1"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "CLI-REC-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "CLI-REC-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+      "symbol": "HardwareVideoRenderer"
+    },
+    "terms": [
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "A broken picture always has a waiting report or an answer that comes.",
+        "modelRef": "BrokenPictureHasASignal"
+      },
+      {
+        "name": "A covered screen shows no picture.",
+        "modelRef": "ACoveredScreenShowsNoPicture"
+      },
+      {
+        "name": "A visible screen streams or gets an answer to its request.",
+        "modelRef": "AVisibleScreenStreamsOrGetsAnAnswer"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0015-require-version-27.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "VERSION-27-1",
+        "CLI-REC-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "HardwareVideoRenderer.decodeFrame gives one VideoDecodeOutcome for each packet, and the sink gives the later errors as events."
+    },
+    "objects": [
+      {
+        "name": "EncodedPacket",
+        "link": {
+          "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+          "symbol": "decodeFrame"
+        }
+      },
+      {
+        "name": "ReadySample",
+        "link": {
+          "path": "apps/ClientApple/Video/AnnexBToSampleBufferConverter.swift",
+          "symbol": "ReadyVideoSample"
+        }
+      },
+      {
+        "name": "ShownPicture",
+        "link": {
+          "path": "apps/ClientApple/Video/AVSampleBufferDisplaySink.swift",
+          "symbol": "layerStatus"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "convertPacket",
+        "from": "EncodedPacket",
+        "to": "ReadySample",
+        "link": {
+          "path": "apps/ClientApple/Video/AnnexBToSampleBufferConverter.swift",
+          "symbol": "convert"
+        },
+        "effects": []
+      },
+      {
+        "name": "showSample",
+        "from": "ReadySample",
+        "to": "ShownPicture",
+        "link": {
+          "path": "apps/ClientApple/Video/AVSampleBufferDisplaySink.swift",
+          "symbol": "enqueue"
+        },
+        "effects": [
+          "clock"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two outcomes are equal when their case, sequence and keyframe flag are equal.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/HardwareVideoRendererTests.swift"
+  },
+  "abstraction": {
+    "hides": "The sink hides the layer, the synchronizer, the receiver and the event list of version 27.",
+    "callersKnow": [
+      "After enqueue, layerStatus says if the renderer took the sample.",
+      "onStatusDidFail comes one time for each later error, also with no next frame."
+    ],
+    "deletionTest": "Without the sink, the renderer handles AVFoundation events and layer replacement itself, and each test needs a real decoder.",
+    "alternatives": [
+      {
+        "name": "Keep the interfaces of version 26 and silence the warnings",
+        "rejectedBecause": "The project silences 0 warnings, and the old interface needs 15 ms for a picture in the simulator."
+      },
+      {
+        "name": "Decode with VideoToolbox and draw with Metal",
+        "rejectedBecause": "It replaces a system part with our own code for the picture, the colors and the timing."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Video/AVSampleBufferDisplaySink.swift",
+          "symbol": "enqueueImmediately"
+        },
+        "modelAction": "RendererFails"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+          "symbol": "decodeFrame"
+        },
+        "modelAction": "LoseFrame"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+          "symbol": "enqueueDecodedSample"
+        },
+        "modelAction": "ReceiveKeyframe"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+          "symbol": "handleDisplayLayerFailure"
+        },
+        "modelAction": "ReportFailure"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+          "symbol": "blankForPrivacy"
+        },
+        "modelAction": "CoverForPrivacy"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+          "symbol": "renderVideoPacket"
+        },
+        "modelAction": "DropAnswerWhileCovered"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+          "symbol": "handleSceneDidBecomeActive"
+        },
+        "modelAction": "Uncover"
+      }
+    ],
+    "omitted": [
+      "The model has one picture. Sequence numbers and surface revisions are in the tests of HardwareVideoRenderer.",
+      "The versions in the build settings, the feed and the cask have no model. The packaging script compares them with 27.0."
+    ]
+  },
+  "model": {
+    "module": "formal/VideoSinkRecovery.tla",
+    "config": "formal/VideoSinkRecovery.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One picture, one unreported error, one request and one privacy cover. The cover also stands for the app in the background."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "BrokenPictureHasASignal",
+      "ACoveredScreenShowsNoPicture",
+      "AVisibleScreenStreamsOrGetsAnAnswer"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/VideoSinkRecovery.tla",
+      "action": "ReportFailure",
+      "original": "    /\\ unreportedFailure' = FALSE\n    /\\ streaming' = FALSE\n    /\\ RequestOnce",
+      "replacement": "    /\\ unreportedFailure' = FALSE\n    /\\ streaming' = streaming\n    /\\ UNCHANGED <<clientWaits, answerComes>>",
+      "defect": "The Client reads the event and does nothing, so a broken picture stays on a still screen.",
+      "expect": {
+        "kind": "invariant",
+        "name": "BrokenPictureHasASignal"
+      }
+    },
+    {
+      "file": "formal/VideoSinkRecovery.tla",
+      "action": "ReceiveKeyframe",
+      "original": "    /\\ streaming' = TRUE",
+      "replacement": "    /\\ streaming' = ~unreportedFailure",
+      "defect": "The renderer refuses the requested picture, and the Client does not send it again.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AVisibleScreenStreamsOrGetsAnAnswer"
+      }
+    },
+    {
+      "file": "formal/VideoSinkRecovery.tla",
+      "action": "Uncover",
+      "original": "    /\\ clientWaits' = TRUE\n    /\\ answerComes' = TRUE\n    /\\ UNCHANGED <<picture",
+      "replacement": "    /\\ RequestOnce\n    /\\ UNCHANGED <<picture",
+      "defect": "The Client still waits for an answer that was lost in the background, so it does not ask again.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AVisibleScreenStreamsOrGetsAnAnswer"
+      }
+    },
+    {
+      "file": "formal/VideoSinkRecovery.tla",
+      "action": "CoverForPrivacy",
+      "original": "    /\\ picture' = \"none\"\n    /\\ unreportedFailure' = FALSE\n    /\\ streaming' = FALSE\n    /\\ UNCHANGED",
+      "replacement": "    /\\ picture' = picture\n    /\\ unreportedFailure' = FALSE\n    /\\ streaming' = FALSE\n    /\\ UNCHANGED",
+      "defect": "The privacy cover keeps the old layer, so the last picture stays in memory.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ACoveredScreenShowsNoPicture"
+      }
+    }
+  ],
+  "limits": [
+    "The model has no lost network message. A renderer that refuses the same picture two times waits for the next full picture of the Host.",
+    "The delay of 3 ms comes from the simulator. A real iPhone must confirm it.",
+    "No test makes AVFoundation send the events failed and requiresFlushToResumeDecoding. The code follows the text of Apple for them."
+  ]
+}
