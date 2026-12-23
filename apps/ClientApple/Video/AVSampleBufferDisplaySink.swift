@@ -63,18 +63,11 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
 
     func enqueue(_ sample: ReadyVideoSample) {
         enqueuedSinceLastFlush = true
-        switch receiver.enqueueImmediately(sample) {
-        case .enqueued:
-            layerStatus = .rendering
-        case .cancelledDueToFlush:
-            return
-        case .enqueuedWithDecodeFailures, .cancelledDueToFlushRequiredToResume, .cancelledDueToError:
-            layerStatus = .failed
-            return
-        @unknown default:
+        guard case .enqueued = receiver.enqueueImmediately(sample) else {
             layerStatus = .failed
             return
         }
+        layerStatus = .rendering
         if isReadyForDisplay {
             onReadyForDisplayChanged?(true)
         } else if displayLayer.superlayer == nil {
