@@ -103,7 +103,7 @@ fi
   if [ -n "$CONFLICTS_LINE" ]; then
     printf '%s\n' "$CONFLICTS_LINE"
   fi
-  printf '  depends_on macos: ">= :tahoe"\n\n'
+  printf '  depends_on macos: ">= :golden_gate"\n\n'
   printf '  app "VetroHost.app"\n\n'
   printf '  zap trash: [\n'
   printf '    "~/Library/Application Support/VetroHost",\n'

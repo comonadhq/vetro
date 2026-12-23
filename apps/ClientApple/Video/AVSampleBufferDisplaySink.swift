@@ -18,12 +18,15 @@ private final class NotificationObserverToken: @unchecked Sendable {
 @MainActor
 final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     private(set) var displayLayer: AVSampleBufferDisplayLayer
+    private(set) var layerStatus = DisplayLayerStatus.unknown
     var onStatusDidFail: (() -> Void)?
     var onReadyForDisplayChanged: ((Bool) -> Void)?
     var onPresentationEvent: ((DisplayPresentationEvent) -> Void)?
     var onDisplayLayerChanged: (() -> Void)?
+    private var synchronizer: AVSampleBufferRenderSynchronizer
+    private var receiver: AVSampleBufferVideoRenderer.Receiver
+    private var renderingEvents: Task<Void, Never>?
     private var presentationObserver: DisplayPresentationObserver?
-    private var observerToken: NotificationObserverToken?
     private var readyObserverToken: NotificationObserverToken?
     private var isPresentationTrackingEnabled = false
     private var enqueuedSinceLastFlush = false
@@ -31,6 +34,8 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
 
     init(displayLayer: AVSampleBufferDisplayLayer = AVSampleBufferDisplayLayer()) {
         self.displayLayer = displayLayer
+        synchronizer = AVSampleBufferRenderSynchronizer()
+        receiver = synchronizer.sampleBufferReceiver(adding: displayLayer.sampleBufferRenderer)
         displayLayer.videoGravity = .resizeAspect
         bindDisplayLayer(displayLayer)
     }
@@ -41,21 +46,9 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     }
 
     isolated deinit {
+        renderingEvents?.cancel()
         offscreenReadinessTask?.cancel()
         presentationObserver?.setEnabled(false)
-    }
-
-    var layerStatus: DisplayLayerStatus {
-        switch displayLayer.sampleBufferRenderer.status {
-        case .unknown:
-            .unknown
-        case .rendering:
-            .rendering
-        case .failed:
-            .failed
-        @unknown default:
-            .failed
-        }
     }
 
     var isReadyForDisplay: Bool {
@@ -68,9 +61,20 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
         return displayLayer.superlayer == nil && displayLayer.sampleBufferRenderer.displayedPixelBuffer() != nil
     }
 
-    func enqueue(_ sampleBuffer: CMSampleBuffer) {
+    func enqueue(_ sample: ReadyVideoSample) {
         enqueuedSinceLastFlush = true
-        displayLayer.sampleBufferRenderer.enqueue(sampleBuffer)
+        switch receiver.enqueueImmediately(sample) {
+        case .enqueued:
+            layerStatus = .rendering
+        case .cancelledDueToFlush:
+            return
+        case .enqueuedWithDecodeFailures, .cancelledDueToFlushRequiredToResume, .cancelledDueToError:
+            layerStatus = .failed
+            return
+        @unknown default:
+            layerStatus = .failed
+            return
+        }
         if isReadyForDisplay {
             onReadyForDisplayChanged?(true)
         } else if displayLayer.superlayer == nil {
@@ -82,7 +86,8 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
         offscreenReadinessTask?.cancel()
         offscreenReadinessTask = nil
         enqueuedSinceLastFlush = false
-        displayLayer.sampleBufferRenderer.flush()
+        receiver.flush()
+        layerStatus = .unknown
         presentationObserver?.syncBaselineOnFlush()
         onReadyForDisplayChanged?(false)
     }
@@ -96,17 +101,7 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     }
 
     private func bindDisplayLayer(_ layer: AVSampleBufferDisplayLayer) {
-        let renderer = layer.sampleBufferRenderer
-        let observer = NotificationCenter.default.addObserver(
-            forName: AVSampleBufferVideoRenderer.didFailToDecodeNotification,
-            object: renderer,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.onStatusDidFail?()
-            }
-        }
-        observerToken = NotificationObserverToken(observer)
+        observeRenderingEvents()
         let readyObserver = NotificationCenter.default.addObserver(
             forName: .AVSampleBufferDisplayLayerReadyForDisplayDidChange,
             object: layer,
@@ -118,11 +113,27 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
             }
         }
         readyObserverToken = NotificationObserverToken(readyObserver)
-        let presentation = DisplayPresentationObserver(renderer: renderer) { [weak self] event in
+        let presentation = DisplayPresentationObserver(renderer: layer.sampleBufferRenderer) { [weak self] event in
             self?.onPresentationEvent?(event)
         }
         presentation.setEnabled(isPresentationTrackingEnabled)
         presentationObserver = presentation
+    }
+
+    private func observeRenderingEvents() {
+        let events = receiver.renderingEventsAfterFinishedEnqueuing
+        renderingEvents = Task { [weak self] in
+            for await event in events where !Task.isCancelled {
+                switch event {
+                case .didFailToDecode, .failed:
+                    self?.onStatusDidFail?()
+                case .requiresFlushToResumeDecoding:
+                    self?.layerStatus = .failed
+                @unknown default:
+                    self?.layerStatus = .failed
+                }
+            }
+        }
     }
 
     /// iOS 27 retains CVPixelBuffer on a flushed AVSampleBufferDisplayLayer until deallocation.
@@ -135,10 +146,10 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
 
         presentationObserver?.setEnabled(false)
         presentationObserver = nil
-        observerToken = nil
+        renderingEvents?.cancel()
         readyObserverToken = nil
 
-        previousLayer.sampleBufferRenderer.flush(removingDisplayedImage: true)
+        receiver.flush()
 
         let replacement = AVSampleBufferDisplayLayer()
         replacement.videoGravity = previousVideoGravity
@@ -156,6 +167,9 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
         CATransaction.commit()
 
         displayLayer = replacement
+        synchronizer = AVSampleBufferRenderSynchronizer()
+        receiver = synchronizer.sampleBufferReceiver(adding: replacement.sampleBufferRenderer)
+        layerStatus = .unknown
         bindDisplayLayer(replacement)
         onDisplayLayerChanged?()
     }

@@ -31,7 +31,7 @@ protocol VideoSampleDisplaySink: AnyObject {
     var onReadyForDisplayChanged: ((Bool) -> Void)? { get set }
     var onPresentationEvent: ((DisplayPresentationEvent) -> Void)? { get set }
     func setPresentationTrackingEnabled(_ enabled: Bool)
-    func enqueue(_ sampleBuffer: CMSampleBuffer)
+    func enqueue(_ sample: ReadyVideoSample)
     func flushAndReset()
     func flushAndRemoveDisplayedImage()
 }
@@ -275,9 +275,9 @@ final class HardwareVideoRenderer {
 
     private func enqueueDecodedSample(_ packet: VideoFramePacket) -> VideoDecodeOutcome {
         do {
-            let sampleBuffer = try converter.convert(packet)
+            let sample = try converter.convert(packet)
             pendingSurfaceRevision = packet.surfaceRevision
-            sink.enqueue(sampleBuffer)
+            sink.enqueue(sample)
             if sink.layerStatus == .failed {
                 handleDisplayLayerFailure()
                 return .droppedAwaitingKeyframe
@@ -342,10 +342,10 @@ final class HardwareVideoRenderer {
 
 #if DEBUG
     extension HardwareVideoRenderer {
-        func presentFixturePicture(_ sampleBuffer: CMSampleBuffer, size: CGSize) {
+        func presentFixturePicture(_ sample: ReadyVideoSample, size: CGSize) {
             videoSize = size
             hasRenderedFrame = true
-            sink.enqueue(sampleBuffer)
+            sink.enqueue(sample)
         }
     }
 #endif

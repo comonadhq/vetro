@@ -403,7 +403,7 @@ extension ClientDisplayAndFocusTests {
         renderer.handleDisplayLayerFailure()
         #expect(renderer.keyframeRequestCount == requestsBeforeUnavailableFailure)
 
-        let enqueuedBeforeDelayed = sink.enqueuedBuffers.count
+        let enqueuedBeforeDelayed = sink.enqueuedSamples.count
         let delayedRev2Key = try makeH264Packet(
             rev: 2,
             seq: 0,
@@ -412,7 +412,7 @@ extension ClientDisplayAndFocusTests {
             payload: payloads.keyframe
         )
         #expect(renderer.decodeFrame(delayedRev2Key) == .droppedAwaitingKeyframe)
-        #expect(sink.enqueuedBuffers.count == enqueuedBeforeDelayed)
+        #expect(sink.enqueuedSamples.count == enqueuedBeforeDelayed)
         #expect(renderer.presentedSurfaceRevision == nil)
 
         let requestsBeforeRecovery = renderer.keyframeRequestCount

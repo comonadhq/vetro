@@ -41,6 +41,7 @@ extension FaceIDLockTests {
             }
 
             weak let previousLayer = sink.displayLayer
+            weak let previousRenderer = sink.displayLayer.sampleBufferRenderer
             let previousRevision = renderer.displayLayerRevision
             let scene = try #require(window.windowScene)
 
@@ -52,7 +53,7 @@ extension FaceIDLockTests {
             #expect(replacementLayer !== previousLayer)
             #expect(replacementLayer.superlayer != nil)
             #expect(replacementLayer.sampleBufferRenderer.displayedPixelBuffer() == nil)
-            try await waitUntilPrivacyCondition { previousLayer == nil }
+            try await waitUntilPrivacyCondition { previousLayer == nil && previousRenderer == nil }
 
             window.rootViewController = host
             window.layoutIfNeeded()

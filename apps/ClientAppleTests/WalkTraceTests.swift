@@ -34,7 +34,7 @@ final class TraceTestDisplaySink: VideoSampleDisplaySink {
         presentationTrackingEnabled = enabled
     }
 
-    func enqueue(_: CMSampleBuffer) {
+    func enqueue(_: ReadyVideoSample) {
         enqueuedCount += 1
         let behavior = nextEnqueueBehavior
         nextEnqueueBehavior = .presentImmediately

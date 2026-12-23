@@ -59,10 +59,43 @@ struct HardwareVideoRendererKeyframeTests {
         #expect(renderer.keyframeRequestCount == 3)
     }
 
+    @Test(
+        "A broken frame on a still Mac screen asks for one new picture [control:client-video-broken-still-frame]"
+    )
+    func brokenFrameWithNoNextFrameRequestsOneKeyframe() async throws {
+        let encoded = try TestVideoEncoderHelper.encodeStreamPackets(codec: .h264, frameCount: 3)
+        let sink = AVSampleBufferDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+        #expect(renderer.decodeFrame(encoded[0]) == .rendered(sequence: 0, isKeyframe: true))
+
+        var damaged = encoded[1].payload
+        for offset in 6 ..< damaged.count {
+            damaged[offset] = UInt8(truncatingIfNeeded: offset &* 37)
+        }
+        let broken = try packet(from: encoded[1], sequence: 1, surfaceRevision: 1, payload: damaged)
+        #expect(renderer.decodeFrame(broken) == .rendered(sequence: 1, isKeyframe: false))
+        #expect(renderer.keyframeRequestCount == 0)
+
+        let deadline = ContinuousClock.now + .seconds(2)
+        while renderer.keyframeRequestCount == 0, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        #expect(renderer.keyframeRequestCount == 1)
+        #expect(renderer.recoveryState == .recoveringAfterFailure)
+
+        let recovery = try packet(from: encoded[0], sequence: 2, surfaceRevision: 1)
+        #expect(renderer.decodeFrame(recovery) == .rendered(sequence: 2, isKeyframe: true))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(renderer.recoveryState == .streaming)
+        #expect(sink.layerStatus == .rendering)
+        #expect(renderer.keyframeRequestCount == 1)
+    }
+
     private func packet(
         from template: VideoFramePacket,
         sequence: UInt64,
-        surfaceRevision: UInt64
+        surfaceRevision: UInt64,
+        payload: Data? = nil
     ) throws -> VideoFramePacket {
         try VideoFramePacket(
             surfaceRevision: surfaceRevision,
@@ -72,7 +105,7 @@ struct HardwareVideoRendererKeyframeTests {
             isKeyframe: template.isKeyframe,
             width: template.width,
             height: template.height,
-            payload: template.payload
+            payload: payload ?? template.payload
         )
     }
 }
