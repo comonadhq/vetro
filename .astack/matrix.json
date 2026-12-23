@@ -43,7 +43,8 @@
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/website-mac-build-contract.md",
     "docs/reference/ci-checks-contract.md",
-    "docs/reference/version-27-contract.md"
+    "docs/reference/version-27-contract.md",
+    "docs/reference/still-screen-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -67,6 +68,7 @@
     "Tests/NetworkAdaptersTests/HostTailnetExpiryTests.swift",
     "Tests/CapturePipelineTests/CapturePipelineTests.swift",
     "Tests/CapturePipelineTests/CaptureCongestionFencingTests.swift",
+    "Tests/CapturePipelineTests/CaptureStillScreenTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceCoordinatorTests.swift",
     "Tests/InputEngineTests/InputEngineTests.swift",
     "Tests/InputEngineTests/InputEngineLockSecurityTests.swift",
@@ -1680,6 +1682,16 @@
       "criterion": "VERSION-27-1",
       "controls": [
         "host-release-version-27"
+      ]
+    },
+    {
+      "criterion": "HOST-STILL-1",
+      "controls": [
+        "host-still-screen-request",
+        "host-last-change-arrives",
+        "host-still-screen-recovery",
+        "host-no-old-picture",
+        "host-last-window-size"
       ]
     }
   ],

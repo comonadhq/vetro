@@ -36,6 +36,14 @@
       "obligation": "CLI-REC-1"
     },
     {
+      "path": "Sources/CapturePipeline/**",
+      "obligation": "HOST-STILL-1"
+    },
+    {
+      "path": "Tests/CapturePipelineTests/**",
+      "obligation": "HOST-STILL-1"
+    },
+    {
       "path": "apps/ClientApple/**",
       "obligation": "CLI-REC-1"
     },
@@ -53,6 +61,7 @@
     },
     "terms": [
       "Client",
+      "Host",
       "Session"
     ],
     "invariants": [
@@ -67,6 +76,10 @@
       {
         "name": "A visible screen streams or gets an answer to its request.",
         "modelRef": "AVisibleScreenStreamsOrGetsAnAnswer"
+      },
+      {
+        "name": "A new capture starts with no stored picture.",
+        "modelRef": "ANewCaptureHasNoOldPicture"
       }
     ],
     "adrs": [
@@ -79,7 +92,8 @@
       "matrix": ".astack/matrix.json",
       "criteria": [
         "VERSION-27-1",
-        "CLI-REC-1"
+        "CLI-REC-1",
+        "HOST-STILL-1"
       ]
     }
   },
@@ -206,10 +220,25 @@
           "symbol": "handleSceneDidBecomeActive"
         },
         "modelAction": "Uncover"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CapturePipeline/CaptureSessionCoordinator.swift",
+          "symbol": "installActivePipeline"
+        },
+        "modelAction": "StartCapture"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CapturePipeline/CaptureSessionCoordinator+LatestFrame.swift",
+          "symbol": "handleCapturedFrame"
+        },
+        "modelAction": "CaptureFirstFrame"
       }
     ],
     "omitted": [
       "The model has one picture. Sequence numbers and surface revisions are in the tests of HardwareVideoRenderer.",
+      "A change that arrives during a send, a slow connection and a size change of a window are in CaptureStillScreenTests.",
       "The versions in the build settings, the feed and the cask have no model. The packaging script compares them with 27.0."
     ]
   },
@@ -218,18 +247,41 @@
     "config": "formal/VideoSinkRecovery.cfg",
     "dependencies": [],
     "bounds": [
-      "One picture, one unreported error, one request and one privacy cover. The cover also stands for the app in the background."
+      "One picture, one unreported error, one request, one stored picture of the Host and one privacy cover. The cover also stands for the app in the background."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
       "BrokenPictureHasASignal",
       "ACoveredScreenShowsNoPicture",
-      "AVisibleScreenStreamsOrGetsAnAnswer"
+      "AVisibleScreenStreamsOrGetsAnAnswer",
+      "ANewCaptureHasNoOldPicture"
     ],
     "properties": []
   },
   "negative": [
+    {
+      "file": "formal/VideoSinkRecovery.tla",
+      "action": "CaptureFirstFrame",
+      "original": "    /\\ hostKeepsPicture' = TRUE",
+      "replacement": "    /\\ hostKeepsPicture' = FALSE",
+      "defect": "The Host keeps no picture, so a request on a still Mac screen gets no answer.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AVisibleScreenStreamsOrGetsAnAnswer"
+      }
+    },
+    {
+      "file": "formal/VideoSinkRecovery.tla",
+      "action": "StartCapture",
+      "original": "    /\\ hostKeepsPicture' = FALSE\n    /\\ streaming' = FALSE",
+      "replacement": "    /\\ hostKeepsPicture' = hostKeepsPicture\n    /\\ streaming' = FALSE",
+      "defect": "A new capture keeps the picture from before.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ANewCaptureHasNoOldPicture"
+      }
+    },
     {
       "file": "formal/VideoSinkRecovery.tla",
       "action": "ReportFailure",
@@ -255,7 +307,7 @@
     {
       "file": "formal/VideoSinkRecovery.tla",
       "action": "Uncover",
-      "original": "    /\\ clientWaits' = TRUE\n    /\\ answerComes' = TRUE\n    /\\ UNCHANGED <<picture",
+      "original": "    /\\ clientWaits' = TRUE\n    /\\ answerComes' = hostKeepsPicture\n    /\\ UNCHANGED <<picture",
       "replacement": "    /\\ RequestOnce\n    /\\ UNCHANGED <<picture",
       "defect": "The Client still waits for an answer that was lost in the background, so it does not ask again.",
       "expect": {
@@ -279,6 +331,6 @@
     "The model has no lost network message. A renderer that refuses the same picture two times waits for the next full picture of the Host.",
     "The delay of 3 ms comes from the simulator. A real iPhone must confirm it.",
     "No test makes AVFoundation send the events failed and requiresFlushToResumeDecoding. The code follows the text of Apple for them.",
-    "The model lets each answer come. Today the Host sends it with the next change on the Mac screen, and issue 272 makes it immediate."
+    "The capture queue of 3 pictures has no automatic test, because a real capture needs the Screen Recording permission. A person must watch a moving Mac screen before the release."
   ]
 }
