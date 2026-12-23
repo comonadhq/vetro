@@ -96,6 +96,24 @@ extension SpaceMouseButtonTests {
         #expect(await keyDowns(rig) == [down(0x60)])
     }
 
+    @Test("A thumb that lands during a drag does not click after Space lifts [control:space-no-late-click]")
+    func thumbFromADragDoesNotClick() async throws {
+        let rig = try await makeRig()
+        defer { Task { await rig.store.disconnect(reason: "test complete") } }
+        let first = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
+        rig.trackpad.touchesBegan([first], with: SyntheticTouchEvent(at: 1))
+        rig.move(first, to: 120, at: 1.1)
+        let space = rig.key("space")
+        rig.keyboard.touchesBegan([space], with: nil)
+        rig.trackpad.touchesEnded([first], with: SyntheticTouchEvent(at: 1.2))
+        let next = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
+        rig.trackpad.touchesBegan([next], with: SyntheticTouchEvent(at: 1.3))
+        rig.keyboard.touchesEnded([space], with: nil)
+        rig.trackpad.touchesEnded([next], with: SyntheticTouchEvent(at: 1.4))
+        #expect(await rig.sent().filter { isButton($0, isDown: true) }.count == 1)
+        #expect(await rig.sent().filter { isButton($0, isDown: false) }.count == 1)
+    }
+
     @Test("A pinch does not start while Space holds the button [control:space-blocks-pinch]")
     func pinchDoesNotEndTheDrag() async throws {
         let rig = try await makeRig()

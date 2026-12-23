@@ -127,6 +127,9 @@ struct TrackpadGestureEngine: Equatable, Sendable {
             return .empty
         }
         isKeyHoldingButton = false
+        if case .singleFingerCandidate = mode {
+            mode = .singleFingerMove
+        }
         cursor.isDragging = isDragging
         return buttonOutput(isDown: false, cursor: cursor)
     }

@@ -23,6 +23,29 @@ extension FoldablePoseLayoutTests {
         }
     }
 
+    @Test("The largest picture keeps the keys and the divider in each wide window [control:split-divider-stays]")
+    func largestPictureKeepsTheControls() throws {
+        for size in Self.iPads + [CGSize(width: 1024, height: 402), CGSize(width: 1024, height: 600)] {
+            for showsShortcutBar in [false, true] {
+                let layout = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
+                    containerSize: size,
+                    safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0),
+                    isPad: true,
+                    pictureShare: SplitPictureShare.range.upperBound,
+                    showsShortcutBar: showsShortcutBar
+                ))
+                #expect(layout.canResizePicture)
+                #expect(try #require(layout.trackpadFrame).height >= 120, "\(size)")
+                let plan = try KeyboardPlan(
+                    placement: #require(layout.keyboard),
+                    layer: .base,
+                    toolbar: .default
+                )
+                #expect(plan.keys.allSatisfy { $0.frame.height >= 27.5 }, "\(size)")
+            }
+        }
+    }
+
     @Test("Keys sit at the thumbs in landscape, and a phone in portrait keeps one block [control:full-keyboard-place]")
     func keyboardPlaceInFull() throws {
         let landscape = FoldGeometrySnapshot(

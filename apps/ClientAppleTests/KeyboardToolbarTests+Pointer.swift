@@ -45,6 +45,25 @@ extension KeyboardToolbarTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test(
+        "A key that repeats keeps its own modifiers when another key goes down [control:keyboard-repeat-own-modifiers]"
+    )
+    func repeatKeepsItsOwnModifiers() {
+        let sent = { (events: [InputEvent]) -> KeyModifiers? in
+            if case let .key(_, isDown: true, modifiers) = events.first { modifiers } else { nil }
+        }
+        var forwarder = PhysicalKeyboardForwarder()
+        _ = forwarder.tapOnScreenKey(scancode: MacKeycodeMap.deleteBackward)
+        forwarder.toggleOnScreenModifier(.option)
+        #expect(sent(forwarder.tapOnScreenKey(scancode: MacKeycodeMap.keyA)) == [.option])
+        #expect(sent(forwarder.tapOnScreenKey(scancode: MacKeycodeMap.deleteBackward, isRepeat: true))?.isEmpty == true)
+
+        forwarder.toggleOnScreenModifier(.shift)
+        _ = forwarder.tapOnScreenKey(scancode: MacKeycodeMap.rightArrow)
+        _ = forwarder.tapOnScreenKey(scancode: MacKeycodeMap.keyA)
+        #expect(sent(forwarder.tapOnScreenKey(scancode: MacKeycodeMap.rightArrow, isRepeat: true)) == [.shift])
+    }
+
     @Test("A finger on Option and a drag with a tapped Option do not release each other [control:modifier-holders]")
     func dragAndFingerHoldOneModifier() {
         let up = InputEvent.key(scancode: MacKeycodeMap.option, isDown: false, modifiers: [])

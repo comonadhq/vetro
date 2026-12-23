@@ -1556,7 +1556,8 @@
         "full-keyboard-place",
         "full-keyboard-fits",
         "shortcut-bar-place",
-        "split-keeps-trackpad"
+        "split-keeps-trackpad",
+        "split-divider-stays"
       ]
     },
     {
@@ -1588,7 +1589,8 @@
         "host-click-count",
         "modifier-holders",
         "modifier-quick-click",
-        "picture-double-tap"
+        "picture-double-tap",
+        "keyboard-repeat-own-modifiers"
       ]
     },
     {
@@ -1617,7 +1619,8 @@
         "space-owns-the-button",
         "space-assistive",
         "space-one-finger",
-        "space-blocks-pinch"
+        "space-blocks-pinch",
+        "space-no-late-click"
       ]
     },
     {

@@ -11,6 +11,7 @@ extension FoldGeometryAdapter {
     private static let shortcutBarHeight: CGFloat = 48
     private static let toolButtonLane: CGFloat = 100
     private static let shortestRow: CGFloat = 38
+    private static let shortestHalfRow: CGFloat = 34
     private static let keyboardTopInset: CGFloat = 2
 
     private struct SplitRegions {
@@ -19,10 +20,18 @@ extension FoldGeometryAdapter {
         let canResize: Bool
     }
 
+    private static func canResize(_ bounds: CGRect) -> Bool {
+        bounds.width >= resizableWidth && bounds.width > bounds.height
+    }
+
     private static func neededControls(in bounds: CGRect, snapshot: FoldGeometrySnapshot) -> CGFloat {
         let bar = snapshot.showsShortcutBar ? shortcutBarHeight : 0
         guard snapshot.isKeyboardShown else {
             return minimumTrackpadHeight + bar
+        }
+        if canResize(bounds) {
+            let halves = 5 * shortestHalfRow + keyboardTopInset + snapshot.safeArea.bottom
+            return max(halves, minimumTrackpadHeight) + bar
         }
         let rows: CGFloat = bounds.width >= wideKeyboardWidth ? 5 : 6
         return rows * shortestRow + keyboardTopInset + snapshot.safeArea.bottom + minimumTrackpadHeight + bar
@@ -33,15 +42,12 @@ extension FoldGeometryAdapter {
         crease: CGRect?,
         snapshot: FoldGeometrySnapshot
     ) -> SplitRegions {
-        let canResize = crease == nil && bounds.width >= resizableWidth && bounds.width > bounds.height
-        let natural = bounds.width / max(snapshot.pictureAspect, 0.1)
-        let height = canResize
+        let canResize = crease == nil && canResize(bounds)
+        let wanted = canResize
             ? snapshot.containerSize.height * SplitPictureShare.clamped(snapshot.pictureShare)
-            : min(
-                natural,
-                bounds.height / 2,
-                max(bounds.height - neededControls(in: bounds, snapshot: snapshot), bounds.height / 3)
-            )
+            : min(bounds.width / max(snapshot.pictureAspect, 0.1), bounds.height / 2)
+        let free = max(bounds.height - neededControls(in: bounds, snapshot: snapshot), bounds.height / 3)
+        let height = min(wanted, free)
         let (picture, controls) = bounds.divided(atDistance: floor(height), from: .minYEdge)
         return SplitRegions(picture: picture, controls: controls, canResize: canResize)
     }

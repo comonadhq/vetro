@@ -34,7 +34,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
     private(set) var onScreenModifiers: KeyModifiers = []
     private(set) var heldOnScreenModifiers: [UInt16: KeyModifiers] = [:]
     private var modifierHolders: [ToolbarModifierKey: Set<ModifierHolder>] = [:]
-    private var lastTapModifiers: KeyModifiers = []
+    private var tapModifiers: [UInt16: KeyModifiers] = [:]
     private(set) var pointerButtonDownCount = 0
     private(set) var isForwardingPaused = false
     private(set) var lastPauseReason: KeyboardPauseReason?
@@ -249,10 +249,10 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         isRepeat: Bool = false
     ) -> [InputEvent] {
         if !isRepeat {
-            lastTapModifiers = onScreenModifiers
+            tapModifiers[scancode] = onScreenModifiers
         }
         let persistentMods = activeModifiers
-        let modifiers = persistentMods.union(lastTapModifiers).union(extraModifiers)
+        let modifiers = persistentMods.union(tapModifiers[scancode, default: []]).union(extraModifiers)
         onScreenModifiers = []
         counters.keysPressedCount += 1
         counters.keysReleasedCount += 1
