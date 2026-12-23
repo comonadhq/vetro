@@ -200,19 +200,29 @@ extension HostSessionController {
         guard hasReadySurface, !isViewOnly, !isForcedViewOnly else {
             return
         }
-        if let blockReason = regularInputBlockReason() {
-            await inputEngine.releaseHeldInputsIfNeeded(reason: blockReason)
+        if await refusesRegularInput(sessionID: sessionID, on: host) {
             return
+        }
+        if surfaceState.lastSentInputBlock != nil {
+            await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         }
         guard let phase = await host.sessionPhase(for: sessionID),
               isHosting, activeSessionID == sessionID, hasReadySurface, !isViewOnly, !isForcedViewOnly else {
             return
         }
-        if let blockReason = regularInputBlockReason() {
-            await inputEngine.releaseHeldInputsIfNeeded(reason: blockReason)
+        if await refusesRegularInput(sessionID: sessionID, on: host) {
             return
         }
         await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
+    }
+
+    private func refusesRegularInput(sessionID: UUID, on host: HostSessionArbiter) async -> Bool {
+        guard let blockReason = regularInputBlockReason() else {
+            return false
+        }
+        await inputEngine.releaseHeldInputsIfNeeded(reason: blockReason)
+        await publishInputBlockIfChanged(sessionID: sessionID, on: host)
+        return true
     }
 
     private func regularInputBlockReason() -> InputReleaseReason? {
@@ -254,6 +264,7 @@ extension HostSessionController {
                activeSessionWelcomeSent,
                let arbiter = sessionArbiter {
                 await sendHostLockStateIfNegotiated(sessionID: sessionID, on: arbiter)
+                await publishInputBlockIfChanged(sessionID: sessionID, on: arbiter)
             }
             return
         }
@@ -274,6 +285,7 @@ extension HostSessionController {
             }
         }
         await sendHostLockStateIfNegotiated(sessionID: sessionID, on: arbiter)
+        await publishInputBlockIfChanged(sessionID: sessionID, on: arbiter)
     }
 
     private func reconcileCaptureAfterUnlock(sessionID: UUID, on arbiter: HostSessionArbiter) async {

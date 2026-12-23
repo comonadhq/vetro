@@ -3,8 +3,8 @@ EXTENDS Integers, FiniteSets
 
 (*
  * Finite safety model for Vetro B15/S3:
- * 1) Toolbar hold-key lifecycle (ToolbarKeyHoldEngine + PhysicalKeyboardForwarder +
- *    WorkspaceStore+Toolbar):
+ * 1) Toolbar hold-key lifecycle (KeyTouchEngine + PhysicalKeyboardForwarder +
+ *    WorkspaceStore+Keyboard):
  *    - Blocked sessions (disconnected, View-Only, unfocused, Privacy Locked, or
  *      not ready SurfaceToken) emit zero hold events (neither held modifiers nor
  *      single-fire actions/shortcuts) and leave zero stuck modifiers.

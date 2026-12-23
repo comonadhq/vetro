@@ -29,19 +29,22 @@ public struct MouseButtonInjection: Equatable, Sendable {
     public let x: Double
     public let y: Double
     public let modifiers: KeyModifiers
+    public let clickCount: Int
 
     public init(
         button: MouseButton,
         isDown: Bool,
         x: Double,
         y: Double,
-        modifiers: KeyModifiers = []
+        modifiers: KeyModifiers = [],
+        clickCount: Int = 1
     ) {
         self.button = button
         self.isDown = isDown
         self.x = x
         self.y = y
         self.modifiers = modifiers
+        self.clickCount = clickCount
     }
 }
 
@@ -62,10 +65,18 @@ public enum InjectedHIDAction: Equatable, Sendable {
         isDown: Bool,
         x: Double,
         y: Double,
-        modifiers: KeyModifiers = []
+        modifiers: KeyModifiers = [],
+        clickCount: Int = 1
     ) -> Self {
         .mouseButton(
-            MouseButtonInjection(button: button, isDown: isDown, x: x, y: y, modifiers: modifiers)
+            MouseButtonInjection(
+                button: button,
+                isDown: isDown,
+                x: x,
+                y: y,
+                modifiers: modifiers,
+                clickCount: clickCount
+            )
         )
     }
 }
@@ -108,7 +119,8 @@ public protocol HIDEventInjector: Sendable {
                     type: eventType,
                     button: click.button,
                     point: GlobalPointerPoint(x: click.x, y: click.y),
-                    modifiers: click.modifiers
+                    modifiers: click.modifiers,
+                    clickCount: click.clickCount
                 )
             case let .scroll(scroll):
                 try postScrollEvent(source: requireEventSource(), scroll: scroll)
@@ -183,7 +195,8 @@ public protocol HIDEventInjector: Sendable {
             type: CGEventType,
             button: MouseButton,
             point: GlobalPointerPoint,
-            modifiers: KeyModifiers = []
+            modifiers: KeyModifiers = [],
+            clickCount: Int? = nil
         ) -> CGEvent? {
             guard let event = CGEvent(
                 mouseEventSource: source,
@@ -196,6 +209,9 @@ public protocol HIDEventInjector: Sendable {
             if !modifiers.isEmpty {
                 event.flags = Self.cgEventFlags(for: modifiers)
             }
+            if let clickCount {
+                event.setIntegerValueField(.mouseEventClickState, value: Int64(clickCount))
+            }
             return event
         }
 
@@ -204,14 +220,16 @@ public protocol HIDEventInjector: Sendable {
             type: CGEventType,
             button: MouseButton,
             point: GlobalPointerPoint,
-            modifiers: KeyModifiers
+            modifiers: KeyModifiers,
+            clickCount: Int? = nil
         ) throws(InputEngineError) {
             guard let event = Self.makeMouseEvent(
                 source: source,
                 type: type,
                 button: button,
                 point: point,
-                modifiers: modifiers
+                modifiers: modifiers,
+                clickCount: clickCount
             ) else {
                 throw .eventCreationFailed("failed to construct mouse CGEvent")
             }

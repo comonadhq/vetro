@@ -32,6 +32,7 @@ extension WorkspaceStore {
     }
 
     func triggerShortcut(_ binding: ShortcutBinding) async {
+        showInputBlockNotice()
         guard isWorkspaceFocused, isEffectiveInputEnabled, readyInputSurfaceRevision != nil else {
             return
         }

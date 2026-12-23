@@ -1,0 +1,99 @@
+import Foundation
+
+enum ScreenModel: String, CaseIterable, Sendable {
+    case pointer
+    case touch
+}
+
+enum ScreenView: String, CaseIterable, Sendable {
+    case full
+    case split
+}
+
+enum ScreenSurface: CaseIterable, Sendable {
+    case picture
+    case trackpad
+}
+
+enum FingerRouting: Equatable, Sendable {
+    case movesPointer
+    case touchesPicture
+}
+
+enum ScreenTool: String, CaseIterable, Identifiable, Sendable {
+    case pointer
+    case touch
+    case split
+    case keyboard
+    case windows
+    case mac
+
+    var id: Self {
+        self
+    }
+}
+
+struct ScreenSetup: Equatable, Sendable {
+    var model: ScreenModel
+    var view: ScreenView
+    var isKeyboardShown: Bool
+
+    static func firstUse(isPad: Bool) -> Self {
+        isPad
+            ? Self(model: .touch, view: .full, isKeyboardShown: false)
+            : Self(model: .pointer, view: .split, isKeyboardShown: true)
+    }
+
+    func routing(on surface: ScreenSurface) -> FingerRouting {
+        switch (surface, model) {
+        case (.picture, .touch): .touchesPicture
+        case (.picture, .pointer), (.trackpad, .pointer), (.trackpad, .touch): .movesPointer
+        }
+    }
+
+    func selecting(_ tool: ScreenTool) -> Self {
+        var next = self
+        switch tool {
+        case .pointer: next.model = .pointer
+        case .touch: next.model = .touch
+        case .split: next.view = view == .split ? .full : .split
+        case .keyboard: next.isKeyboardShown.toggle()
+        case .windows, .mac: break
+        }
+        return next
+    }
+
+    func isActive(_ tool: ScreenTool) -> Bool {
+        switch tool {
+        case .pointer: model == .pointer
+        case .touch: model == .touch
+        case .split: view == .split
+        case .keyboard: isKeyboardShown
+        case .windows, .mac: false
+        }
+    }
+
+    var forHardwareInput: Self {
+        Self(model: model, view: .full, isKeyboardShown: false)
+    }
+}
+
+enum ScreenSetupPreference {
+    private static let keyPrefix = "uk.co.comonad.vetro.client.screenSetup."
+
+    static func load(hostKey: String, from defaults: UserDefaults?) -> ScreenSetup? {
+        let parts = defaults?.string(forKey: keyPrefix + hostKey)?.split(separator: ".").map(String.init) ?? []
+        guard parts.count == 3,
+              let model = ScreenModel(rawValue: parts[0]),
+              let view = ScreenView(rawValue: parts[1])
+        else {
+            return nil
+        }
+        return ScreenSetup(model: model, view: view, isKeyboardShown: parts[2] == "keyboard")
+    }
+
+    static func save(_ setup: ScreenSetup, hostKey: String, to defaults: UserDefaults?) {
+        let keyboard = setup.isKeyboardShown ? "keyboard" : "none"
+        defaults?.set("\(setup.model.rawValue).\(setup.view.rawValue).\(keyboard)", forKey: keyPrefix + hostKey)
+    }
+}

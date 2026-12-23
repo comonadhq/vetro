@@ -422,7 +422,7 @@ extension HostSessionArbiter {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult:
+             .submitUnlockApproval, .unlockResult, .inputBlock:
             false
         }
     }

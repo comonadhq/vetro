@@ -43,13 +43,15 @@ enum PhysicalPointerClassifier {
     static func pointerMoveEvent(
         location: CGPoint,
         in bounds: CGSize,
-        cursor: inout PredictedCursorState
+        cursor: inout PredictedCursorState,
+        isFromMouse: Bool = true
     ) -> InputEvent {
         let width = max(bounds.width, 1)
         let height = max(bounds.height, 1)
         let next = cursor.applyAbsolutePosition(
             normalizedX: location.x / width,
-            normalizedY: location.y / height
+            normalizedY: location.y / height,
+            isFromMouse: isFromMouse
         )
         return .pointerMove(normalizedX: Float(next.x), normalizedY: Float(next.y))
     }

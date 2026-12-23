@@ -29,6 +29,7 @@ struct HostDisplaySurfaceState {
     var inactiveFollowUpLockCycleUsed: UInt64?
     var isCaptureSuppressedByUserStop = false
     var lastAdvertisedInputEnabled: Bool?
+    var lastSentInputBlock: InputBlockReason?
 
     mutating func resetForNewSession() {
         self = HostDisplaySurfaceState(
@@ -484,6 +485,7 @@ extension HostSessionController {
             return
         }
         await publishAdvertisedInputPolicyIfChanged(forSession: sessionID, on: host)
+        await publishInputBlockIfChanged(sessionID: sessionID, on: host)
     }
 
     func sendControl(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {

@@ -7,12 +7,36 @@ private let palette = KitPalette.standard
 extension WorkspaceRootView {
     static let workspaceCoordinateSpace = "WorkspaceLayoutSpace"
 
-    func connectedWorkspace(
-        hostName: String,
-        hostInputEnabled: Bool
-    ) -> some View {
+    static func layoutAnimation(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .spring(duration: 0.38, bounce: 0.12)
+    }
+
+    private var slideFromBottom: AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .bottom)
+    }
+
+    func connectedWorkspace(hostName: String) -> some View {
         GeometryReader { proxy in
-            workspaceGeometryContent(proxy: proxy, hostName: hostName, hostInputEnabled: hostInputEnabled)
+            let snapshot = layoutSnapshot(proxy: proxy)
+            let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
+            workspaceRegions(
+                layout: layout,
+                snapshot: snapshot,
+                hostName: hostName
+            )
+            .frame(width: snapshot.containerSize.width, height: snapshot.containerSize.height, alignment: .topLeading)
+            .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
+            .background((layout.pose == .full ? .black : palette.canvas.color).ignoresSafeArea())
+            .persistentSystemOverlays(layout.pose == .full ? .hidden : .automatic)
+            .statusBarHidden(layout.pose == .full)
+            .onAppear {
+                store.pictureRegionChanged(to: layout.videoFrame.size)
+                store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
+            }
+            .onChange(of: layout.videoFrame.size) { _, size in
+                store.pictureRegionChanged(to: size)
+                store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
+            }
         }
         .modifier(
             HingeStateObserverModifier { posture, angle in
@@ -22,11 +46,11 @@ extension WorkspaceRootView {
         )
         .modifier(
             HardwareInputObserverModifier { hasHardwareInput in
-                observedHardwareInput = hasHardwareInput
-                deckVisibility = deckVisibility.afterHardwareInputChange(hasHardwareInput: hasHardwareInput)
+                if isPadIdiom, observesHardwareInput {
+                    store.hardwareInputChanged(isConnected: hasHardwareInput)
+                }
             }
         )
-        .background(palette.canvas.color)
         .background(
             PhysicalKeyboardCaptureView(
                 store: store,
@@ -36,237 +60,198 @@ extension WorkspaceRootView {
             )
             .frame(width: 0, height: 0)
         )
+        .onChange(of: store.inputBlockReason, initial: true) {
+            store.showInputBlockNotice()
+        }
         .defersSystemGestures(on: .all)
+    }
+
+    private var isReadOnlyMac: Bool {
+        store.activeHostAccessLevel == .readOnlyDueToTierLimit
     }
 
     private var isPadIdiom: Bool {
         isPadOverride ?? (UIDevice.current.userInterfaceIdiom == .pad)
     }
 
-    private var hasHardwareInput: Bool {
-        hardwareInputOverride ?? observedHardwareInput
-    }
-
-    private func workspaceGeometryContent(
-        proxy: GeometryProxy,
-        hostName: String,
-        hostInputEnabled: Bool
-    ) -> some View {
-        let activeVisibility = deckVisibilityOverride ?? deckVisibility
-        let liveObservation = FoldObservation(
+    private func layoutSnapshot(proxy: GeometryProxy) -> FoldGeometrySnapshot {
+        let insets = proxy.safeAreaInsets
+        let videoSize = store.videoRenderer.videoSize
+        let live = FoldObservation(
             hingePosture: observedHingePosture,
             hingeAngleDegrees: observedHingeAngleDegrees,
             divisionRegion: FoldGeometryAdapter.activeDivisionRegion(in: proxy)
         )
-        let snapshot = FoldGeometrySnapshot(
-            containerSize: proxy.size,
-            observation: foldObservationOverride ?? liveObservation,
-            horizontalSizeClass: horizontalSizeClass,
+        return FoldGeometrySnapshot(
+            containerSize: CGSize(
+                width: proxy.size.width + insets.leading + insets.trailing,
+                height: proxy.size.height + insets.top + insets.bottom
+            ),
+            safeArea: insets,
+            observation: (foldObservationOverride ?? live).inScreenSpace(insets),
+            view: store.screenSetup.view,
+            isKeyboardShown: store.screenSetup.isKeyboardShown,
             isPad: isPadIdiom,
-            hasHardwareInput: hasHardwareInput && activeVisibility != .shown,
-            prefersFullScreen: activeVisibility == .hidden
+            pictureAspect: videoSize.height > 0 ? videoSize.width / videoSize.height : 16.0 / 10.0,
+            pictureShare: pictureShare,
+            showsShortcutBar: store.isShortcutBarVisible
         )
-        let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
-        return workspaceRegions(
-            layout: layout,
-            containerSize: proxy.size,
-            hostName: hostName,
-            hostInputEnabled: hostInputEnabled
-        )
-        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-        .onAppear {
-            store.updateViewportPixels(size: proxy.size, scale: displayScale)
-        }
-        .onChange(of: proxy.size) { _, newSize in
-            store.updateViewportPixels(size: newSize, scale: displayScale)
-        }
     }
 
     func workspaceRegions(
         layout: WorkspaceLayoutRects,
-        containerSize: CGSize,
-        hostName: String,
-        hostInputEnabled: Bool
+        snapshot: FoldGeometrySnapshot,
+        hostName: String
     ) -> some View {
         ZStack(alignment: .topLeading) {
-            WorkspaceVideoRegionView(
-                store: store,
-                hostName: hostName,
-                isFullScreen: layout.pose == .fullScreen,
-                cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius,
-                isPrivacyLocked: isPrivacyLocked
-            )
-            .contentShape(Rectangle())
-            .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
-            .frame(width: layout.videoFrame.width, height: layout.videoFrame.height)
-            .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY)
-            .zIndex(0)
-
-            if !isPrivacyLocked {
-                if layout.pose == .fullScreen {
-                    floatingFullScreenBar(
-                        hostName: hostName,
-                        hostInputEnabled: hostInputEnabled,
-                        containerWidth: containerSize.width
-                    )
-                    .frame(width: containerSize.width, height: containerSize.height, alignment: .top)
-                    .zIndex(2)
-                } else {
-                    WorkspaceTopStripView(
-                        store: store,
-                        hostName: hostName,
-                        route: store.activeTransportRoute,
-                        badge: accessBadge(hostInputEnabled: hostInputEnabled),
-                        height: layout.utilityStripFrame.height,
-                        onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                        onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
-                    )
-                    .background(measureRegionFrame { WorkspaceMeasuredFrames(utilityStripFrame: $0) })
-                    .frame(width: layout.utilityStripFrame.width, height: layout.utilityStripFrame.height)
-                    .offset(x: layout.utilityStripFrame.minX, y: layout.utilityStripFrame.minY)
-                    .zIndex(2)
-
-                    WorkspaceDeckView(
-                        store: store,
-                        pose: DeckPose(
-                            workspacePose: layout.pose,
-                            containerSize: containerSize,
-                            isRegularInBothAxes: horizontalSizeClass == .regular && verticalSizeClass == .regular
-                        ),
-                        onOpenInputCheck: { showingInputCheck = true },
-                        onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                        onHideDeck: hideDeck,
-                        onOpenFileImporter: { showingFileImporter = true }
-                    )
-                    .background(measureRegionFrame { WorkspaceMeasuredFrames(controlsFrame: $0) })
-                    .frame(width: layout.controlsFrame.width, height: layout.controlsFrame.height)
-                    .offset(x: layout.controlsFrame.minX, y: layout.controlsFrame.minY)
-                    .zIndex(1)
-                }
-
-                let bannerFrame = Self.statusBannerContainerFrame(for: layout, containerSize: containerSize)
-                WorkspaceStatusBannersOverlay(store: store)
-                    .frame(width: bannerFrame.width, height: bannerFrame.height, alignment: .top)
-                    .offset(x: bannerFrame.minX, y: bannerFrame.minY)
-                    .zIndex(5)
-            }
-        }
-    }
-
-    private static func statusBannerContainerFrame(
-        for layout: WorkspaceLayoutRects,
-        containerSize: CGSize
-    ) -> CGRect {
-        switch layout.pose {
-        case .fullScreen:
-            return CGRect(x: 0, y: 48, width: containerSize.width, height: max(0, containerSize.height - 48))
-        case .standard, .compact:
-            let top = layout.utilityStripFrame.height > 0 ? layout.utilityStripFrame.maxY : 0
-            return CGRect(x: 0, y: top, width: containerSize.width, height: max(0, containerSize.height - top))
-        case .vertical, .tabletop:
-            return layout.videoFrame
-        }
-    }
-
-    func floatingFullScreenBar(
-        hostName: String,
-        hostInputEnabled: Bool,
-        containerWidth: CGFloat
-    ) -> some View {
-        let badge = accessBadge(hostInputEnabled: hostInputEnabled)
-        let showsKeyboardAction = store.inputMode == .macKeyboard || (isPadIdiom && hasHardwareInput)
-        let openConnectionCheck = activeHost.map { host in { connectionCheckHost = host } }
-        let menuActions: [DeckAction] = [
-            .displayFocus,
-            .inputCheck,
-            .connectionCheck
-        ]
-            + (store.workspaceSignInAction != nil ? [.signIn] : [])
-        let trailingClusterWidth: CGFloat = 36 * 3 + 6 * 2
-        let leadingSlotWidth: CGFloat? = containerWidth >= 360 ? trailingClusterWidth : nil
-
-        return HStack(spacing: 6) {
-            WorkspaceDisconnectButton(size: 36) {
-                Task { await WorkspaceTopStripActions.disconnectImmediately(store: store) }
-            }
-            .frame(width: leadingSlotWidth, alignment: .leading)
-            Spacer(minLength: 0)
-            WorkspaceStatusPill(
-                hostName: hostName,
-                route: store.activeTransportRoute,
-                badge: badge,
-                height: 36,
-                onTap: openConnectionCheck,
-                onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
-            )
-            .background(measureRegionFrame { WorkspaceMeasuredFrames(fullScreenStatusPillFrame: $0) })
-            .layoutPriority(-1)
-            Spacer(minLength: 0)
-            HStack(spacing: 6) {
-                WorkspaceFullScreenTrackpadButton(store: store, size: 36)
-                showDeckButton(showsKeyboardAction: showsKeyboardAction)
-                TailnetActionScope(
+            Group {
+                WorkspaceVideoRegionView(
                     store: store,
-                    retryHost: nil,
-                    onUpgrade: { store.upgradePromptReason = $0 },
-                    onOpenSignIn: { store.tailnetSignInSheet = $0 },
-                    content: { perform in
-                        DeckMoreMenuButton(
-                            mode: .fullScreen,
-                            actions: menuActions,
-                            store: store,
-                            buttonSize: 36,
-                            onOpenInputCheck: { showingInputCheck = true },
-                            onOpenConnectionCheck: openConnectionCheck,
-                            onHideDeck: hideDeck,
-                            performTailnetAction: perform,
-                            onOpenFileImporter: { showingFileImporter = true }
+                    hostName: hostName,
+                    isPrivacyLocked: isPrivacyLocked,
+                    showsPointer: layout.showsPointer(for: store.screenSetup),
+                    uncoveredBand: layout.uncoveredBand
+                )
+                .contentShape(Rectangle())
+                .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
+                .placed(in: layout.videoFrame)
+                if !isPrivacyLocked {
+                    controls(layout: layout)
+                    if let divider = layout.dividerFrame {
+                        SplitDividerView(
+                            share: $pictureShare,
+                            reachedShare: layout.reachedShare(of: pictureShare, in: snapshot.containerSize),
+                            containerHeight: snapshot.containerSize.height
                         )
+                        .placed(in: divider)
                     }
+                    bannerRegion(layout: layout, snapshot: snapshot)
+                }
+            }
+            .accessibilityHidden(isToolFanOpen)
+            if !isPrivacyLocked {
+                toolLayer(
+                    layout: layout,
+                    snapshot: snapshot,
+                    hostName: hostName
                 )
             }
         }
-        .frame(maxWidth: .infinity)
-        .background(measureRegionFrame { WorkspaceMeasuredFrames(floatingBarFrame: $0) })
-        .environment(\.colorScheme, .dark)
-        .padding(.horizontal, 12)
-        .padding(.top, 12)
+        .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: layout)
     }
 
-    private func hideDeck() {
-        deckVisibility = WorkspaceDeckVisibility.hideDeck(
-            isPad: isPadIdiom,
-            hasHardwareInput: hasHardwareInput
-        )
-    }
-
-    private func showDeckButton(showsKeyboardAction: Bool) -> some View {
-        Button {
-            deckVisibility = WorkspaceDeckVisibility.showDeck(
-                for: store,
-                isPad: isPadIdiom,
-                hasHardwareInput: hasHardwareInput
+    @ViewBuilder
+    private func controls(layout: WorkspaceLayoutRects) -> some View {
+        let isFloating = layout.keyboard?.arrangement == .halves && layout.pose == .full
+        if let trackpad = layout.trackpadFrame {
+            TrackpadSurfaceView(
+                store: store,
+                isInputEnabled: store.isEffectiveInputEnabled,
+                isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames
             )
-        } label: {
-            Image(systemName: showsKeyboardAction ? "keyboard" : "arrow.down.right.and.arrow.up.left")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(palette.textBarGlyph.color)
-                .frame(width: 36, height: 36)
-                .contentShape(.circle)
+            .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
+            .placed(in: trackpad)
+            .transition(slideFromBottom)
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
-        .accessibilityLabel(showsKeyboardAction ? "Show Keyboard" : "Show Trackpad")
-        .accessibilityIdentifier("workspace.showDeckButton")
+        if let bar = layout.shortcutBarFrame {
+            ShortcutBarView(store: store, height: 36)
+                .padding(6)
+                .background(layout.pose == .full ? .clear : DeckPalette.keyboardPanel.color)
+                .placed(in: bar)
+                .transition(.opacity)
+        }
+        if let keyboard = layout.keyboard {
+            MacKeyboardView(store: store, placement: keyboard, isFloating: isFloating)
+                .background(measureRegionFrame { WorkspaceMeasuredFrames(keyboardFrame: $0) })
+                .placed(in: keyboard.frame)
+                .transition(slideFromBottom.combined(with: .opacity))
+        }
     }
 
-    func accessBadge(hostInputEnabled: Bool) -> WorkspaceAccessBadge? {
-        if store.activeHostAccessLevel == .readOnlyDueToTierLimit {
-            .readOnly
-        } else if !hostInputEnabled {
-            .viewOnly
-        } else {
-            nil
+    private func bannerRegion(layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> some View {
+        let top = layout.pose == .full ? max(snapshot.safeArea.top, 8) : 0
+        return WorkspaceStatusBannersOverlay(store: store)
+            .frame(maxWidth: 560)
+            .frame(width: layout.videoFrame.width, height: max(0, layout.videoFrame.height - top), alignment: .top)
+            .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY + top)
+    }
+
+    @ViewBuilder
+    private func toolLayer(
+        layout: WorkspaceLayoutRects,
+        snapshot: FoldGeometrySnapshot,
+        hostName: String
+    ) -> some View {
+        if isToolFanOpen {
+            Color.black.opacity(0.28)
+                .frame(width: snapshot.containerSize.width, height: snapshot.containerSize.height)
+                .contentShape(.rect)
+                .onTapGesture { isToolFanOpen = false }
+                .accessibilityHidden(true)
+                .transition(.opacity)
+        }
+        let buttonCenter = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
+        ToolFanView(
+            setup: store.screenSetup,
+            isOverPicture: layout.pose == .full,
+            canSplit: FoldGeometryAdapter.canSplit(snapshot),
+            blockedReason: isReadOnlyMac ? "This Mac is read-only." : store.inputBlockReason?.title,
+            fanFits: FoldGeometryAdapter.fanFits(above: buttonCenter, snapshot: snapshot),
+            listFrame: FoldGeometryAdapter.toolListFrame(for: buttonCenter, snapshot: snapshot)
+                .offsetBy(dx: -buttonCenter.x, dy: -buttonCenter.y),
+            isOpen: $isToolFanOpen,
+            onSelect: selectTool
+        )
+        .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
+        .position(buttonCenter)
+        .sheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {
+            TailnetActionScope(
+                store: store,
+                retryHost: nil,
+                onUpgrade: { store.upgradePromptReason = $0 },
+                onOpenSignIn: { store.tailnetSignInSheet = $0 },
+                content: { perform in
+                    MacPanelView(
+                        store: store,
+                        hostName: hostName,
+                        isReadOnlyMac: isReadOnlyMac,
+                        actions: MacPanelActions(
+                            openFileImporter: { showingFileImporter = true },
+                            openInputCheck: { showingInputCheck = true },
+                            openConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
+                            openReadOnlyOptions: {
+                                store.upgradePromptReason = .readOnlyHost(hostName: hostName)
+                            },
+                            performTailnetAction: perform
+                        ),
+                        closeThen: { action in
+                            afterMacPanel = action
+                            isMacPanelPresented = false
+                        }
+                    )
+                }
+            )
+        }
+    }
+
+    private func runAfterMacPanel() {
+        let action = afterMacPanel
+        afterMacPanel = nil
+        if !isPrivacyLocked {
+            action?()
+        }
+    }
+
+    private func selectTool(_ tool: ScreenTool) {
+        switch tool {
+        case .mac:
+            isMacPanelPresented = true
+        case .windows:
+            store.displayFocusState.isDisplayFocusSheetPresented = true
+        case .pointer, .touch, .split, .keyboard:
+            withAnimation(Self.layoutAnimation(reduceMotion: reduceMotion)) {
+                store.selectScreenTool(tool)
+            }
         }
     }
 
@@ -282,28 +267,10 @@ extension WorkspaceRootView {
     }
 }
 
-private struct WorkspaceVideoRegionView: View {
-    let store: WorkspaceStore
-    let hostName: String
-    let isFullScreen: Bool
-    let cornerRadius: CGFloat
-    let isPrivacyLocked: Bool
-
-    var body: some View {
-        VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
-            .overlay {
-                if !isPrivacyLocked {
-                    IndirectPointerCaptureView(
-                        store: store,
-                        hostName: hostName,
-                        isRelativeTrackpadModeActive: isFullScreen && store.isFullScreenTrackpadMode,
-                        isInputEnabled: store.isEffectiveInputEnabled,
-                        hasRenderedFrame: store.videoRenderer.hasRenderedFrame,
-                        isPrivacyLocked: false
-                    )
-                }
-            }
-            .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
+private extension View {
+    func placed(in frame: CGRect) -> some View {
+        self.frame(width: frame.width, height: frame.height)
+            .offset(x: frame.minX, y: frame.minY)
     }
 }
 
@@ -328,6 +295,8 @@ struct WorkspaceStatusBannersOverlay: View {
             }
         } else if store.macUnlockBannerPresentation == .prompt {
             bannerSlot { WorkspaceMacUnlockBannerView(store: store) }
+        } else if let inputBlock = store.visibleInputBlock {
+            bannerSlot { InputBlockBannerView(reason: inputBlock) { store.dismissInputBlockNotice() } }
         } else if let transferText = store.fileTransferProgress.summaryText,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot { fileTransferBanner(transferText) }

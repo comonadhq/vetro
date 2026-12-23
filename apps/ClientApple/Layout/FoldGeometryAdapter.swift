@@ -32,200 +32,234 @@ struct FoldObservation: Equatable, Sendable {
         hingeAngleDegrees: nil,
         divisionRegion: nil
     )
+
+    func inScreenSpace(_ safeArea: EdgeInsets) -> Self {
+        Self(
+            hingePosture: hingePosture,
+            hingeAngleDegrees: hingeAngleDegrees,
+            divisionRegion: divisionRegion.map { region in
+                FoldDivisionRegion(
+                    frame: region.frame.offsetBy(dx: safeArea.leading, dy: safeArea.top),
+                    isActive: region.isActive
+                )
+            }
+        )
+    }
 }
 
 struct FoldGeometrySnapshot: Equatable, Sendable {
     let containerSize: CGSize
-    let hingePosture: DeviceHingePosture
-    let hingeAngleDegrees: Double?
-    let divisionRegion: FoldDivisionRegion?
-    let isCompactWidth: Bool
-    let isPad: Bool
-    let hasHardwareInput: Bool
-    let prefersFullScreen: Bool
+    var safeArea = EdgeInsets()
+    var observation = FoldObservation.unavailable
+    var view = ScreenView.split
+    var isKeyboardShown = true
+    var isPad = false
+    var pictureAspect: CGFloat = 16.0 / 10.0
+    var pictureShare = SplitPictureShare.standard
+    var showsShortcutBar = false
+}
 
-    init(
-        containerSize: CGSize,
-        hingePosture: DeviceHingePosture,
-        hingeAngleDegrees: Double?,
-        divisionRegion: FoldDivisionRegion?,
-        isCompactWidth: Bool,
-        isPad: Bool = false,
-        hasHardwareInput: Bool = false,
-        prefersFullScreen: Bool = false
-    ) {
-        self.containerSize = containerSize
-        self.hingePosture = hingePosture
-        self.hingeAngleDegrees = hingeAngleDegrees
-        self.divisionRegion = divisionRegion
-        self.isCompactWidth = isCompactWidth
-        self.isPad = isPad
-        self.hasHardwareInput = hasHardwareInput
-        self.prefersFullScreen = prefersFullScreen
+enum SplitPictureShare {
+    static let standard = 0.6
+    static let range = 0.45 ... 0.73
+
+    static func clamped(_ share: Double) -> Double {
+        min(max(share, range.lowerBound), range.upperBound)
     }
 
-    init(
-        containerSize: CGSize,
-        observation: FoldObservation,
-        horizontalSizeClass: UserInterfaceSizeClass?,
-        isPad: Bool = false,
-        hasHardwareInput: Bool = false,
-        prefersFullScreen: Bool = false
-    ) {
-        self.containerSize = containerSize
-        hingePosture = observation.hingePosture
-        hingeAngleDegrees = observation.hingeAngleDegrees
-        divisionRegion = observation.divisionRegion
-        isCompactWidth = horizontalSizeClass == .compact || containerSize.width <= 375
-        self.isPad = isPad
-        self.hasHardwareInput = hasHardwareInput
-        self.prefersFullScreen = prefersFullScreen
+    static func moved(from start: Double, by points: CGFloat, in height: CGFloat) -> Double {
+        clamped(start + points / max(height, 1))
     }
 }
 
 enum WorkspacePose: Equatable, Sendable {
-    case standard
+    case full
+    case split
     case tabletop(creaseFrame: CGRect)
-    case compact
     case vertical(creaseFrame: CGRect)
-    case fullScreen
-
-    var isCompactControls: Bool {
-        switch self {
-        case .compact, .tabletop, .vertical:
-            true
-        case .standard, .fullScreen:
-            false
-        }
-    }
 }
 
 struct WorkspaceLayoutRects: Equatable, Sendable {
     let pose: WorkspacePose
-    let utilityStripFrame: CGRect
     let videoFrame: CGRect
-    let controlsFrame: CGRect
-    let creaseFrame: CGRect?
+    var keyboard: KeyboardPlacement?
+    var trackpadFrame: CGRect?
+    var shortcutBarFrame: CGRect?
+    var creaseFrame: CGRect?
+    var canResizePicture = false
 
-    private var activeContentRects: [CGRect] {
-        pose == .fullScreen ? [videoFrame] : [utilityStripFrame, videoFrame, controlsFrame]
+    var controlFrames: [CGRect] {
+        (keyboard?.panels ?? []) + [trackpadFrame].compactMap(\.self)
     }
 
     var hasZeroOverlap: Bool {
-        if pose == .fullScreen, utilityStripFrame != .zero || controlsFrame != .zero {
-            return false
-        }
-        let contentRects = activeContentRects
-        for index in contentRects.indices {
-            let current = contentRects[index]
-            guard current.width > 0, current.height > 0 else {
+        let regions = pose == .full ? [videoFrame] : [videoFrame] + controlFrames
+        for (index, region) in regions.enumerated() {
+            if regions[(index + 1)...].contains(where: { $0.intersects(region) }) {
                 return false
             }
-            for otherIndex in contentRects.indices where otherIndex > index {
-                if current.intersects(contentRects[otherIndex]) {
-                    return false
-                }
-            }
-            if let creaseFrame, current.intersects(creaseFrame) {
+            if let creaseFrame, region.intersects(creaseFrame) {
                 return false
             }
         }
         return true
     }
 
+    func displaySize(on containerSize: CGSize) -> CGSize {
+        pose == .full ? containerSize : videoFrame.size
+    }
+
+    var dividerFrame: CGRect? {
+        guard canResizePicture, let trackpadFrame else {
+            return nil
+        }
+        return CGRect(x: trackpadFrame.midX - 60, y: trackpadFrame.minY, width: 120, height: 28)
+    }
+
+    func reachedShare(of stored: Double, in containerSize: CGSize) -> Double {
+        min(stored, videoFrame.height / max(containerSize.height, 1))
+    }
+
+    func showsPointer(for setup: ScreenSetup) -> Bool {
+        pose != .full || setup.routing(on: .picture) == .movesPointer
+    }
+
+    var uncoveredBand: ClosedRange<CGFloat>? {
+        guard pose == .full, let keyboard, keyboard.frame.minY < videoFrame.maxY else {
+            return nil
+        }
+        return 48 ... max(48, keyboard.frame.minY - 30)
+    }
+
     func fitsInside(_ containerSize: CGSize) -> Bool {
         let bounds = CGRect(origin: .zero, size: containerSize).insetBy(dx: -0.5, dy: -0.5)
-        return activeContentRects.allSatisfy { rect in
-            rect.width > 0 && rect.height > 0 && bounds.contains(rect)
+        return ([videoFrame] + controlFrames).allSatisfy { region in
+            region.width > 0 && region.height > 0 && bounds.contains(region)
         }
     }
 }
 
 enum FoldGeometryAdapter {
-    private struct StackedLayoutMetrics {
-        let horizontalPadding: CGFloat
-        let verticalPadding: CGFloat
-        let spacing: CGFloat
-        let stripHeight: CGFloat
-    }
-
-    private static let standardMetrics = StackedLayoutMetrics(
-        horizontalPadding: 10,
-        verticalPadding: 6,
-        spacing: 8,
-        stripHeight: 40
-    )
-
-    private static let compactMetrics = StackedLayoutMetrics(
-        horizontalPadding: 6,
-        verticalPadding: 4,
-        spacing: 6,
-        stripHeight: 34
-    )
+    static let toolButtonSize: CGFloat = 52
+    static let toolButtonInset: CGFloat = 12
+    static let toolListGap: CGFloat = 8
+    private static let shortestToolList: CGFloat = 160
 
     private static let creaseClearance: CGFloat = 6
-    private static let minimumTabletopUpperHeight: CGFloat = 90
-    private static let minimumTabletopLowerHeight: CGFloat = 130
-    private static let minimumVerticalPaneWidth: CGFloat = 170
 
     static func resolvePose(from snapshot: FoldGeometrySnapshot) -> WorkspacePose {
-        if snapshot.prefersFullScreen {
-            return .fullScreen
+        let size = snapshot.containerSize
+        guard snapshot.view == .split, canSplit(snapshot) else {
+            return .full
         }
+        guard let crease = activeClippedCrease(from: snapshot) else {
+            return .split
+        }
+        switch crease.orientation {
+        case .horizontal where isTabletopPosture(snapshot.observation) && canFitTabletop(crease.frame, in: size):
+            return .tabletop(creaseFrame: crease.frame)
+        case .vertical where isVerticalSplitPosture(snapshot.observation) && canFitVertical(crease.frame, in: size):
+            return .vertical(creaseFrame: crease.frame)
+        case .horizontal, .vertical:
+            return .split
+        }
+    }
 
-        if let active = activeClippedCrease(from: snapshot) {
-            switch active.orientation {
-            case .horizontal:
-                if isTabletopPosture(snapshot),
-                   canFitTabletop(crease: active.frame, in: snapshot.containerSize) {
-                    return .tabletop(creaseFrame: active.frame)
-                }
-            case .vertical:
-                if isVerticalSplitPosture(snapshot),
-                   canFitVertical(crease: active.frame, in: snapshot.containerSize) {
-                    return .vertical(creaseFrame: active.frame)
-                }
-            }
-        }
-
-        if snapshot.isPad, snapshot.hasHardwareInput {
-            return .fullScreen
-        }
-
-        if snapshot.hingePosture == .closed || (snapshot.isCompactWidth && snapshot.containerSize.width < 360) {
-            return .compact
-        }
-        return .standard
+    static func canSplit(_ snapshot: FoldGeometrySnapshot) -> Bool {
+        let size = snapshot.containerSize
+        return snapshot.isPad || size.height >= size.width || snapshot.observation.divisionRegion != nil
     }
 
     static func computeLayout(for snapshot: FoldGeometrySnapshot) -> WorkspaceLayoutRects {
-        let pose = resolvePose(from: snapshot)
-        switch pose {
-        case .standard:
-            return computeStackedFallback(
-                pose: .standard,
-                snapshot: snapshot,
-                defaultMetrics: standardMetrics
+        let screen = CGRect(origin: .zero, size: snapshot.containerSize)
+        switch resolvePose(from: snapshot) {
+        case .full:
+            return fullLayout(in: screen, snapshot: snapshot)
+        case .split:
+            let crease = activeClippedCrease(from: snapshot)?.frame
+            let bounds = crease.map { largestCreaseFreeRegion(for: $0, in: screen) } ?? belowTopInset(snapshot)
+            return splitLayout(in: bounds, crease: crease, snapshot: snapshot)
+        case let .tabletop(crease):
+            let top = min(snapshot.safeArea.top, crease.minY - creaseClearance - 1)
+            let controls = CGRect(
+                x: 0,
+                y: ceil(crease.maxY + creaseClearance),
+                width: screen.width,
+                height: screen.maxY - ceil(crease.maxY + creaseClearance)
             )
-        case .compact:
-            return computeStackedFallback(
-                pose: .compact,
+            return withControls(
+                in: controls,
                 snapshot: snapshot,
-                defaultMetrics: compactMetrics
+                layout: WorkspaceLayoutRects(
+                    pose: .tabletop(creaseFrame: crease),
+                    videoFrame: CGRect(
+                        x: 0,
+                        y: top,
+                        width: screen.width,
+                        height: floor(crease.minY - creaseClearance) - top
+                    ),
+                    creaseFrame: crease
+                )
             )
-        case let .tabletop(creaseFrame):
-            return computeTabletopLayout(creaseFrame: creaseFrame, size: snapshot.containerSize)
-        case let .vertical(creaseFrame):
-            return computeVerticalLayout(creaseFrame: creaseFrame, size: snapshot.containerSize)
-        case .fullScreen:
-            return WorkspaceLayoutRects(
-                pose: .fullScreen,
-                utilityStripFrame: .zero,
-                videoFrame: CGRect(origin: .zero, size: snapshot.containerSize),
-                controlsFrame: .zero,
-                creaseFrame: nil
+        case let .vertical(crease):
+            let top = snapshot.safeArea.top
+            let trailing = ceil(crease.maxX + creaseClearance)
+            return withControls(
+                in: CGRect(x: trailing, y: top, width: screen.maxX - trailing, height: screen.maxY - top),
+                snapshot: snapshot,
+                layout: WorkspaceLayoutRects(
+                    pose: .vertical(creaseFrame: crease),
+                    videoFrame: CGRect(
+                        x: 0,
+                        y: top,
+                        width: floor(crease.minX - creaseClearance),
+                        height: screen.maxY - top
+                    ),
+                    creaseFrame: crease
+                )
             )
         }
+    }
+
+    static func toolButtonCenter(for layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGPoint {
+        let reach = toolButtonSize / 2 + toolButtonInset
+        let size = snapshot.containerSize
+        let lowest = size.height - snapshot.safeArea.bottom - reach
+        let hasHalves = layout.keyboard?.arrangement == .halves
+        if layout.pose != .full, let trackpad = layout.trackpadFrame {
+            return CGPoint(
+                x: trackpad.maxX - reach,
+                y: hasHalves ? trackpad.minY + reach : min(trackpad.maxY - reach, lowest)
+            )
+        }
+        if hasHalves {
+            return CGPoint(x: size.width / 2, y: lowest)
+        }
+        let isFull = layout.pose == .full
+        return CGPoint(
+            x: layout.videoFrame.maxX - reach - (isFull ? snapshot.safeArea.trailing : 0),
+            y: min(layout.videoFrame.maxY - reach, lowest)
+        )
+    }
+
+    static func fanFits(above button: CGPoint, snapshot: FoldGeometrySnapshot) -> Bool {
+        button.y - snapshot.safeArea.top >= ToolFanGeometry.reach(for: ScreenTool.offered(canSplit: canSplit(snapshot)))
+    }
+
+    static func toolListFrame(for button: CGPoint, snapshot: FoldGeometrySnapshot) -> CGRect {
+        let radius = toolButtonSize / 2
+        let left = snapshot.safeArea.leading + toolButtonInset
+        let top = snapshot.safeArea.top + toolListGap
+        let heightAbove = button.y - radius - toolListGap - top
+        guard heightAbove < shortestToolList else {
+            return CGRect(x: left, y: top, width: button.x + radius - left, height: heightAbove)
+        }
+        return CGRect(
+            x: left,
+            y: top,
+            width: button.x - radius - toolListGap - left,
+            height: snapshot.containerSize.height - snapshot.safeArea.bottom - toolListGap - top
+        )
     }
 
     static func activeDivisionRegion(in proxy: GeometryProxy) -> FoldDivisionRegion? {
@@ -241,214 +275,59 @@ enum FoldGeometryAdapter {
         return nil
     }
 
-    private static func isTabletopPosture(_ snapshot: FoldGeometrySnapshot) -> Bool {
-        if snapshot.hingePosture == .partiallyOpen {
-            return true
-        }
-        if let angle = snapshot.hingeAngleDegrees {
-            return (45.0 ... 155.0).contains(angle)
-        }
-        return false
+    static func belowTopInset(_ snapshot: FoldGeometrySnapshot) -> CGRect {
+        let top = min(snapshot.safeArea.top, snapshot.containerSize.height / 2)
+        return CGRect(
+            x: 0,
+            y: top,
+            width: snapshot.containerSize.width,
+            height: snapshot.containerSize.height - top
+        )
     }
 
-    private static func isVerticalSplitPosture(_ snapshot: FoldGeometrySnapshot) -> Bool {
-        snapshot.hingePosture == .partiallyOpen || snapshot.hingePosture == .fullyOpen
+    private static func isTabletopPosture(_ observation: FoldObservation) -> Bool {
+        observation.hingePosture == .partiallyOpen
+            || observation.hingeAngleDegrees.map { (45.0 ... 155.0).contains($0) } == true
     }
 
-    private static func canFitTabletop(crease: CGRect, in size: CGSize) -> Bool {
-        let upperAvailable = crease.minY - compactMetrics.verticalPadding - creaseClearance
-        let lowerAvailable = size.height - crease.maxY - compactMetrics.verticalPadding - creaseClearance
-        return upperAvailable >= minimumTabletopUpperHeight
-            && lowerAvailable >= minimumTabletopLowerHeight
+    private static func isVerticalSplitPosture(_ observation: FoldObservation) -> Bool {
+        observation.hingePosture == .partiallyOpen || observation.hingePosture == .fullyOpen
+    }
+
+    private static func canFitTabletop(_ crease: CGRect, in size: CGSize) -> Bool {
+        crease.minY - creaseClearance >= 90
+            && size.height - crease.maxY - creaseClearance >= 130
             && size.width >= 240
     }
 
-    private static func canFitVertical(crease: CGRect, in size: CGSize) -> Bool {
-        let leadingAvailable = crease.minX - compactMetrics.horizontalPadding - creaseClearance
-        let trailingAvailable = size.width - crease.maxX - compactMetrics.horizontalPadding - creaseClearance
-        return leadingAvailable >= minimumVerticalPaneWidth
-            && trailingAvailable >= minimumVerticalPaneWidth
+    private static func canFitVertical(_ crease: CGRect, in size: CGSize) -> Bool {
+        crease.minX - creaseClearance >= 170
+            && size.width - crease.maxX - creaseClearance >= 170
             && size.height >= 240
     }
 
     private static func activeClippedCrease(from snapshot: FoldGeometrySnapshot) -> FoldDivisionRegion? {
-        let bounds = CGRect(origin: .zero, size: snapshot.containerSize)
-        guard let division = snapshot.divisionRegion,
-              division.isActive,
-              !division.frame.isEmpty
-        else {
+        guard let division = snapshot.observation.divisionRegion, division.isActive, !division.frame.isEmpty else {
             return nil
         }
-        let clipped = division.frame.intersection(bounds)
+        let clipped = division.frame.intersection(CGRect(origin: .zero, size: snapshot.containerSize))
         guard !clipped.isNull, !clipped.isEmpty else {
             return nil
         }
         return FoldDivisionRegion(frame: clipped, isActive: true)
     }
 
-    private static func computeStackedFallback(
-        pose: WorkspacePose,
-        snapshot: FoldGeometrySnapshot,
-        defaultMetrics: StackedLayoutMetrics
-    ) -> WorkspaceLayoutRects {
-        let fullBounds = CGRect(origin: .zero, size: snapshot.containerSize)
-        if let active = activeClippedCrease(from: snapshot) {
-            let safeRegion = largestCreaseFreeRegion(for: active, in: snapshot.containerSize)
-            if safeRegion.width > 0, safeRegion.height > 0 {
-                return computeStackedLayout(
-                    pose: pose,
-                    bounds: safeRegion,
-                    metrics: compactMetrics,
-                    creaseFrame: active.frame
-                )
-            }
-            return WorkspaceLayoutRects(
-                pose: pose,
-                utilityStripFrame: .zero,
-                videoFrame: .zero,
-                controlsFrame: .zero,
-                creaseFrame: active.frame
-            )
+    private static func largestCreaseFreeRegion(for crease: CGRect, in screen: CGRect) -> CGRect {
+        let regions = [creaseClearance, 0].map { clearance in
+            let kept = crease.insetBy(dx: -clearance, dy: -clearance)
+            let candidates = [
+                CGRect(x: 0, y: 0, width: floor(kept.minX), height: screen.height),
+                CGRect(x: ceil(kept.maxX), y: 0, width: screen.width - ceil(kept.maxX), height: screen.height),
+                CGRect(x: 0, y: 0, width: screen.width, height: floor(kept.minY)),
+                CGRect(x: 0, y: ceil(kept.maxY), width: screen.width, height: screen.height - ceil(kept.maxY))
+            ].filter { $0.size.width > 0 && $0.size.height > 0 }
+            return candidates.max { $0.width * $0.height < $1.width * $1.height }
         }
-        return computeStackedLayout(
-            pose: pose,
-            bounds: fullBounds,
-            metrics: defaultMetrics,
-            creaseFrame: nil
-        )
-    }
-
-    private static func largestCreaseFreeRegion(for crease: FoldDivisionRegion, in size: CGSize) -> CGRect {
-        let padded = creaseFreeRegion(for: crease, in: size, clearance: creaseClearance)
-        if padded.width > 0, padded.height > 0 {
-            return padded
-        }
-        return creaseFreeRegion(for: crease, in: size, clearance: 0)
-    }
-
-    private static func creaseFreeRegion(
-        for crease: FoldDivisionRegion,
-        in size: CGSize,
-        clearance: CGFloat
-    ) -> CGRect {
-        let leadingWidth = max(0, clearance > 0 ? floor(crease.frame.minX - clearance) : crease.frame.minX)
-        let trailingX = clearance > 0 ? ceil(crease.frame.maxX + clearance) : crease.frame.maxX
-        let trailingWidth = max(0, size.width - trailingX)
-        let upperHeight = max(0, clearance > 0 ? floor(crease.frame.minY - clearance) : crease.frame.minY)
-        let lowerY = clearance > 0 ? ceil(crease.frame.maxY + clearance) : crease.frame.maxY
-        let lowerHeight = max(0, size.height - lowerY)
-
-        let candidates = [
-            CGRect(x: 0, y: 0, width: leadingWidth, height: size.height),
-            CGRect(x: trailingX, y: 0, width: trailingWidth, height: size.height),
-            CGRect(x: 0, y: 0, width: size.width, height: upperHeight),
-            CGRect(x: 0, y: lowerY, width: size.width, height: lowerHeight)
-        ]
-        return candidates.max { lhs, rhs in
-            (lhs.width * lhs.height) < (rhs.width * rhs.height)
-        } ?? .zero
-    }
-
-    private static func computeStackedLayout(
-        pose: WorkspacePose,
-        bounds: CGRect,
-        metrics: StackedLayoutMetrics,
-        creaseFrame: CGRect?
-    ) -> WorkspaceLayoutRects {
-        let padX = min(metrics.horizontalPadding, floor(max(0, bounds.width - 1) / 2))
-        let contentX = bounds.minX + padX
-        let contentWidth = max(0, bounds.width - padX * 2)
-
-        if bounds.height < 3 {
-            let slice = bounds.height / 3
-            return WorkspaceLayoutRects(
-                pose: pose,
-                utilityStripFrame: CGRect(x: contentX, y: bounds.minY, width: contentWidth, height: slice),
-                videoFrame: CGRect(x: contentX, y: bounds.minY + slice, width: contentWidth, height: slice),
-                controlsFrame: CGRect(x: contentX, y: bounds.minY + slice * 2, width: contentWidth, height: slice),
-                creaseFrame: creaseFrame
-            )
-        }
-
-        let padY = min(metrics.verticalPadding, floor(max(0, bounds.height - 3) / 4))
-        let innerHeight = bounds.height - padY * 2
-        let spacing = min(metrics.spacing, floor(max(0, innerHeight - 3) / 4))
-        let effectiveStripHeight = min(metrics.stripHeight, max(1, floor(innerHeight * 0.2)))
-        let remainingHeight = max(2, innerHeight - effectiveStripHeight - spacing * 2)
-        let videoHeight = max(1, floor(remainingHeight * 0.5))
-        let controlsHeight = max(1, remainingHeight - videoHeight)
-
-        let stripY = bounds.minY + padY
-        let videoY = stripY + effectiveStripHeight + spacing
-        let controlsY = videoY + videoHeight + spacing
-
-        return WorkspaceLayoutRects(
-            pose: pose,
-            utilityStripFrame: CGRect(
-                x: contentX,
-                y: stripY,
-                width: contentWidth,
-                height: effectiveStripHeight
-            ),
-            videoFrame: CGRect(
-                x: contentX,
-                y: videoY,
-                width: contentWidth,
-                height: videoHeight
-            ),
-            controlsFrame: CGRect(
-                x: contentX,
-                y: controlsY,
-                width: contentWidth,
-                height: controlsHeight
-            ),
-            creaseFrame: creaseFrame
-        )
-    }
-
-    private static func computeTabletopLayout(creaseFrame: CGRect, size: CGSize) -> WorkspaceLayoutRects {
-        let paddingX = compactMetrics.horizontalPadding
-        let paddingY = compactMetrics.verticalPadding
-        let contentWidth = max(1, size.width - paddingX * 2)
-
-        let videoTop = paddingY
-        let videoHeight = max(1, floor(creaseFrame.minY - creaseClearance - videoTop))
-
-        let lowerTop = ceil(creaseFrame.maxY + creaseClearance)
-        let lowerHeight = max(2, size.height - paddingY - lowerTop)
-        let stripHeight = min(compactMetrics.stripHeight, max(1, floor(lowerHeight * 0.25)))
-        let controlsTop = lowerTop + stripHeight + compactMetrics.spacing
-        let controlsHeight = max(1, size.height - paddingY - controlsTop)
-
-        return WorkspaceLayoutRects(
-            pose: .tabletop(creaseFrame: creaseFrame),
-            utilityStripFrame: CGRect(x: paddingX, y: lowerTop, width: contentWidth, height: stripHeight),
-            videoFrame: CGRect(x: paddingX, y: videoTop, width: contentWidth, height: videoHeight),
-            controlsFrame: CGRect(x: paddingX, y: controlsTop, width: contentWidth, height: controlsHeight),
-            creaseFrame: creaseFrame
-        )
-    }
-
-    private static func computeVerticalLayout(creaseFrame: CGRect, size: CGSize) -> WorkspaceLayoutRects {
-        let paddingX = compactMetrics.horizontalPadding
-        let paddingY = compactMetrics.verticalPadding
-        let contentHeight = max(2, size.height - paddingY * 2)
-
-        let videoX = paddingX
-        let videoWidth = max(1, floor(creaseFrame.minX - creaseClearance - videoX))
-
-        let trailingX = ceil(creaseFrame.maxX + creaseClearance)
-        let trailingWidth = max(1, size.width - paddingX - trailingX)
-        let stripHeight = min(compactMetrics.stripHeight, max(1, floor(contentHeight * 0.2)))
-        let controlsTop = paddingY + stripHeight + compactMetrics.spacing
-        let controlsHeight = max(1, size.height - paddingY - controlsTop)
-
-        return WorkspaceLayoutRects(
-            pose: .vertical(creaseFrame: creaseFrame),
-            utilityStripFrame: CGRect(x: trailingX, y: paddingY, width: trailingWidth, height: stripHeight),
-            videoFrame: CGRect(x: videoX, y: paddingY, width: videoWidth, height: contentHeight),
-            controlsFrame: CGRect(x: trailingX, y: controlsTop, width: trailingWidth, height: controlsHeight),
-            creaseFrame: creaseFrame
-        )
+        return regions.compactMap(\.self).first ?? .zero
     }
 }

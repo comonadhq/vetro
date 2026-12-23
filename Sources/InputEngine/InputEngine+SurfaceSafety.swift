@@ -113,11 +113,7 @@ public extension InputEngine {
             try injectContentZoom(phase: phase, magnificationDelta: Double(magnificationDelta))
             return
         }
-        let actions = try translateForSurface(input.event, geometry: geometry)
-        for action in actions {
-            try injector.inject(action)
-            injectedActionCount += 1
-        }
+        try inject(translateForSurface(input.event, geometry: geometry))
     }
 
     private func translateForSurface(

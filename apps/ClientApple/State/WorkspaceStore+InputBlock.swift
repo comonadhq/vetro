@@ -1,0 +1,33 @@
+import CoreProtocol
+import Foundation
+
+extension WorkspaceStore {
+    var inputBlockReason: InputBlockReason? {
+        guard connectionState.isConnected else {
+            return nil
+        }
+        if macUnlockState.hostLockState?.isScreenLocked == true {
+            return .screenLocked
+        }
+        return screenState.reportedBlock ?? (connectionState.isHostInputEnabled ? nil : .viewOnly)
+    }
+
+    var visibleInputBlock: InputBlockReason? {
+        screenState.isBlockNoticeVisible && !faceIDLockController.shouldBlockVideoFrames ? inputBlockReason : nil
+    }
+
+    func handleIncomingInputBlock(_ reason: InputBlockReason?) {
+        screenState.reportedBlock = reason
+    }
+
+    func showInputBlockNotice() {
+        guard inputBlockReason != nil, !screenState.isBlockNoticeVisible else {
+            return
+        }
+        screenState.isBlockNoticeVisible = true
+    }
+
+    func dismissInputBlockNotice() {
+        screenState.isBlockNoticeVisible = false
+    }
+}

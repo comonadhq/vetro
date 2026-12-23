@@ -5,11 +5,12 @@ import UIKit
 struct VideoDisplaySurfaceView: View {
     let renderer: HardwareVideoRenderer
     let cursorState: PredictedCursorState
+    var showsPointer = true
 
     var body: some View {
         GeometryReader { geometry in
             let containerSize = geometry.size
-            let fittedRect = PredictedCursorState.fittedVideoRect(videoSize: renderer.videoSize, in: containerSize)
+            let fittedRect = cursorState.shownPictureRect(videoSize: renderer.videoSize, in: containerSize)
             let zoomScale = cursorState.zoomScale
             let translateX = -cursorState.viewportOffset.x * fittedRect.width * zoomScale
             let translateY = -cursorState.viewportOffset.y * fittedRect.height * zoomScale
@@ -42,7 +43,7 @@ struct VideoDisplaySurfaceView: View {
                     .accessibilityElement(children: .combine)
                     .frame(width: containerSize.width, height: containerSize.height)
                 }
-                if cursorState.isCursorVisibleInViewport {
+                if showsPointer, cursorState.isCursorVisibleInViewport {
                     PredictedCursorOverlayView(
                         position: cursorState.cursorPoint(in: containerSize, videoSize: renderer.videoSize),
                         isHoldCueActive: cursorState.isHoldCueActive,

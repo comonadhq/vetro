@@ -263,7 +263,7 @@ extension HostSessionController {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult:
+             .submitUnlockApproval, .unlockResult, .inputBlock:
             break
         }
     }
@@ -371,6 +371,7 @@ extension HostSessionController {
         await finalizeHelloAuthorityAndInputPolicy(sessionID: sessionID, welcomeGate: welcomeGate, on: host)
         await sendHostWakeInfoIfNegotiated(sessionID: sessionID, on: host)
         await sendInitialHostLockStateIfNegotiated(sessionID: sessionID, on: host)
+        await publishInputBlockIfChanged(sessionID: sessionID, on: host)
     }
 
     private func activateIncomingSessionState(

@@ -62,6 +62,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-20: `B18/S4` (`#63`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 12 (`biometricLockScreenUnlock`) inside `v1Baseline`. `ControlMessage` allocates tags 46 to 50 (`hostLockState`, `requestUnlockChallenge`, `unlockChallenge`, `submitUnlockApproval`, `unlockResult`) inside `ControlMessage+UnlockCodec.swift` with 0 password bytes. `SessionStateMachine` enforces direction, post-`hello` or `welcome` negotiation, and negotiated `.biometricLockScreenUnlock` on tags 46 to 50. ADR 0013 records the opt-in security boundary and threat model.
 
+> Amended 2026-12-23: `B20/S1` (`#237`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 13 (`inputBlockReasons`) inside `v1Baseline`. `ControlMessage` allocates tag 51 (`inputBlock(InputBlockReason?)`) with 1 reason byte. Byte 0 means that the Host accepts input. Bytes 1 to 5 are `viewOnly`, `accessibilityMissing`, `screenRecordingMissing`, `screenLocked` and `passwordField`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` enforces Host-to-Client direction, post-`welcome` negotiation, and negotiated `.inputBlockReasons`. The Host sends the message only when the reason changes, so an open password field costs 1 message and 0 polls.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

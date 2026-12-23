@@ -11,11 +11,11 @@ import UIKit
 struct MacKeyboardLayoutTests {
     private struct NamedLayout {
         let name: String
-        let page: MacKeyboardView.Page
-        let rows: [MacKeyboardView.Row]
+        let arrangement: MacKeyboardView.Arrangement
+        let layer: MacKeyboardView.Layer
 
         var keys: [MacKeyboardView.Key] {
-            rows.flatMap(\.keys)
+            MacKeyboardView.layout(arrangement, layer: layer).flatMap(\.rows).flatMap(\.self)
         }
 
         var caps: [MacKeyboardView.KeyCap] {
@@ -27,7 +27,8 @@ struct MacKeyboardLayoutTests {
         var usages: [String: UInt16] = [
             "0": 0x27, "-": 0x2D, "=": 0x2E, "[": 0x2F, "]": 0x30, "\\": 0x31, ";": 0x33, "'": 0x34,
             "`": 0x35, ",": 0x36, ".": 0x37, "/": 0x38, "Esc": 0x29, "⏎": 0x28, "⌫": 0x2A, "⇥": 0x2B,
-            "Space": 0x2C, "→": 0x4F, "←": 0x50, "↓": 0x51, "↑": 0x52
+            "Space": 0x2C, "→": 0x4F, "←": 0x50, "↓": 0x51, "↑": 0x52, "↖": 0x4A, "⇞": 0x4B, "⌦": 0x4C,
+            "↘": 0x4D, "⇟": 0x4E
         ]
         for (offset, letter) in "ABCDEFGHIJKLMNOPQRSTUVWXYZ".enumerated() {
             usages[String(letter)] = 0x04 + UInt16(offset)
@@ -48,208 +49,154 @@ struct MacKeyboardLayoutTests {
     ]
 
     private static var everyLayout: [NamedLayout] {
-        MacKeyboardView.Page.allCases.flatMap { page in
-            MacKeyboardView.FunctionRow.allCases.flatMap { functionRow in
-                MacKeyboardView.WidthClass.allCases.map { width in
-                    NamedLayout(
-                        name: "\(page) page, \(functionRow) row, \(width) width",
-                        page: page,
-                        rows: MacKeyboardView.layout(page: page, functionRow: functionRow, width: width)
-                    )
-                }
+        MacKeyboardView.Arrangement.allCases.flatMap { arrangement in
+            MacKeyboardView.Layer.allCases.map { layer in
+                NamedLayout(name: "\(arrangement), \(layer)", arrangement: arrangement, layer: layer)
             }
         }
     }
 
-    @Test(
-        "No two keys on a page share a keycode, outside the paired modifiers [control:keyboard-unique-keycodes]"
-    )
-    func keysOnEachPageSendDistinctKeycodes() {
+    @Test("Only the two Space keys of the halves send the same key [control:keyboard-unique-keycodes]")
+    func keysOnEachLayerSendDistinctKeys() {
         for layout in Self.everyLayout {
-            let sharedKeycodes = Dictionary(grouping: layout.caps, by: \.scancode).filter { $0.value.count > 1 }
-            #expect(sharedKeycodes.isEmpty, "\(layout.name) shares \(sharedKeycodes.values.map { $0.map(\.label) })")
-
-            let modifierKeys = layout.keys.compactMap(\.modifierKey)
-            let repeatedModifierSides = Dictionary(grouping: modifierKeys) { "\($0.modifier.rawValue)-\($0.side)" }
-                .filter { $0.value.count > 1 }
-            #expect(repeatedModifierSides.isEmpty, "\(layout.name) repeats a modifier on one side")
-
-            let systemActions = layout.keys.compactMap(\.systemAction)
-            #expect(Set(systemActions).count == systemActions.count, "\(layout.name) repeats a system action")
-
-            if layout.page == .letters {
-                let labels = Set(layout.caps.map(\.label))
-                #expect(
-                    labels.isSuperset(of: "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890".map(String.init)),
-                    "\(layout.name)"
-                )
-            }
+            let ids = layout.keys.map(\.id)
+            #expect(Set(ids).count == ids.count, "\(layout.name)")
+            let spaces = layout.caps.filter { $0.label == "Space" }
+            #expect(spaces.count == (layout.arrangement == .halves ? 2 : 1), "\(layout.name)")
+            let labels = layout.caps.map(\.label).filter { $0 != "Space" }
+            #expect(Set(labels).count == labels.count, "\(layout.name)")
         }
     }
 
-    @Test("The four arrow keys send 0x7B to 0x7E on each page and width [control:keyboard-arrow-keycodes]")
-    func arrowKeysSendMacArrowKeycodes() {
+    @Test("The arrows move the cursor, and with fn they move by page [control:keyboard-arrow-keycodes]")
+    func arrowKeysSendMacKeycodes() {
         for layout in Self.everyLayout {
-            let arrows = layout.caps.filter { ["←", "→", "↓", "↑"].contains($0.label) }
-            let keycodes = Dictionary(uniqueKeysWithValues: arrows.map { ($0.label, $0.scancode) })
-            #expect(keycodes == ["←": 0x7B, "→": 0x7C, "↓": 0x7D, "↑": 0x7E], "\(layout.name)")
-            #expect(arrows.allSatisfy { $0.extraModifiers.isEmpty }, "\(layout.name)")
+            let expected: [String: UInt16] = layout.layer == .base
+                ? ["←": 0x7B, "→": 0x7C, "↓": 0x7D, "↑": 0x7E]
+                : ["↖": 0x73, "↘": 0x77, "⇟": 0x79, "⇞": 0x74]
+            let sent = layout.caps.filter { expected[$0.label] != nil }.map { ($0.label, $0.scancode) }
+            #expect(Dictionary(uniqueKeysWithValues: sent) == expected, "\(layout.name)")
         }
     }
 
-    @Test("Each character key sends the keycode that a hardware keyboard sends for the same character")
+    @Test("Each key sends the keycode of a hardware keyboard, and each character has a key")
     func characterKeysMatchHardwareKeyboardKeycodes() throws {
-        var coveredLabels: Set<String> = []
-        for layout in Self.everyLayout {
-            for cap in layout.caps {
-                coveredLabels.insert(cap.label)
-                if let usage = Self.hardwareUsageByLabel[cap.label] {
+        for arrangement in MacKeyboardView.Arrangement.allCases {
+            var reachable: Set<String> = []
+            for layout in Self.everyLayout where layout.arrangement == arrangement {
+                for cap in layout.caps {
+                    reachable.insert(cap.label)
+                    let base = Self.shiftedBaseByLabel[cap.label] ?? cap.label
+                    let usage = try #require(Self.hardwareUsageByLabel[base], "\(cap.label) has no hardware key")
                     #expect(cap.scancode == MacKeycodeMap.macVirtualKey(forHIDUsage: usage), "\(cap.label)")
-                    #expect(cap.extraModifiers.isEmpty, "\(cap.label)")
-                } else {
-                    let base = try #require(Self.shiftedBaseByLabel[cap.label], "\(cap.label) has no hardware key")
-                    let usage = try #require(Self.hardwareUsageByLabel[base])
-                    #expect(cap.scancode == MacKeycodeMap.macVirtualKey(forHIDUsage: usage), "\(cap.label)")
-                    #expect(cap.extraModifiers == [.shift], "\(cap.label)")
+                    #expect(cap.extraModifiers == (base == cap.label ? [] : [.shift]), "\(cap.label)")
+                    if let shifted = MacKeyboardView.KeyCap.shiftedLabels[cap.label] {
+                        reachable.insert(shifted)
+                        #expect(Self.shiftedBaseByLabel[shifted] == cap.label)
+                    }
                 }
             }
-        }
-        let expectedLabels = Set(Self.hardwareUsageByLabel.keys).union(Self.shiftedBaseByLabel.keys)
-        #expect(
-            expectedLabels.subtracting(coveredLabels).isEmpty,
-            "missing \(expectedLabels.subtracting(coveredLabels))"
-        )
-    }
-
-    @Test("After a page change, a latched Shift and Command reach the next key, also an arrow on a symbol page")
-    func pageChangeKeepsTheLatchedShiftForAnArrow() throws {
-        struct PageCase {
-            let page: MacKeyboardView.Page
-            let label: String
-            let sent: KeyModifiers
-        }
-        let cases = [
-            PageCase(page: .symbols, label: "→", sent: [.shift, .command]),
-            PageCase(page: .shiftedSymbols, label: "→", sent: [.shift, .command]),
-            PageCase(page: .letters, label: "A", sent: [.shift, .command])
-        ]
-        for width in MacKeyboardView.WidthClass.allCases {
-            for pageCase in cases {
-                var forwarder = PhysicalKeyboardForwarder()
-                forwarder.toggleOnScreenModifier(.shift)
-                forwarder.toggleOnScreenModifier(.command)
-                forwarder.limitOnScreenModifiers(
-                    to: MacKeyboardView.shownModifiers(page: pageCase.page, functionRow: .systemActions, width: width)
-                )
-                let rows = MacKeyboardView.layout(page: pageCase.page, functionRow: .systemActions, width: width)
-                let cap = try #require(rows.flatMap(\.keys).compactMap(\.cap).first { $0.label == pageCase.label })
-                let events = forwarder.tapOnScreenKey(scancode: cap.scancode, extraModifiers: cap.extraModifiers)
-                #expect(
-                    events.first == .key(scancode: cap.scancode, isDown: true, modifiers: pageCase.sent),
-                    "\(pageCase.label) on the \(pageCase.page) page, \(width) width"
-                )
-            }
+            let missing = Set(Self.hardwareUsageByLabel.keys).union(Self.shiftedBaseByLabel.keys).subtracting(reachable)
+            #expect(missing.isEmpty, "\(arrangement) has no \(missing)")
         }
     }
 
     @Test(
-        "Function row cycles system actions, media controls, and F1 to F12 [control:keyboard-media-row-layout]"
+        "Letters, digits, comma and period need no second layer, and fn holds every action [control:keyboard-fn-layer]"
     )
-    func functionRowSwitchesBetweenSystemActionsAndFunctionKeys() throws {
-        #expect(MacKeyboardView.FunctionRow.allCases == [.systemActions, .mediaControls, .functionKeys])
-        #expect(MacKeyboardView.FunctionRow.systemActions.toggled == .mediaControls)
-        #expect(MacKeyboardView.FunctionRow.mediaControls.toggled == .functionKeys)
-        #expect(MacKeyboardView.FunctionRow.functionKeys.toggled == .systemActions)
-
-        for width in MacKeyboardView.WidthClass.allCases {
-            let systemRow = try #require(
-                MacKeyboardView.layout(page: .letters, functionRow: .systemActions, width: width).first
-            )
-            #expect(systemRow.keys.first?.role == .functionRowToggle)
-            #expect(systemRow.keys.compactMap(\.cap).map(\.label) == ["Esc"])
-            #expect(
-                systemRow.keys.compactMap(\.systemAction)
-                    == [.spotlight, .missionControl, .spaceLeft, .spaceRight, .appSwitcher]
-            )
-
-            let mediaRow = try #require(
-                MacKeyboardView.layout(page: .letters, functionRow: .mediaControls, width: width).first
-            )
-            #expect(mediaRow.keys.first?.role == .functionRowToggle)
-            #expect(mediaRow.keys.compactMap(\.cap).map(\.label) == ["Esc"])
-            #expect(
-                mediaRow.keys.compactMap(\.systemAction)
-                    == [
-                        .brightnessDown,
-                        .brightnessUp,
-                        .mediaPrevious,
-                        .mediaPlayPause,
-                        .mediaNext,
-                        .volumeMute,
-                        .volumeDown,
-                        .volumeUp
-                    ]
-            )
-
-            let functionKeyRow = try #require(
-                MacKeyboardView.layout(page: .letters, functionRow: .functionKeys, width: width).first
-            )
-            #expect(functionKeyRow.keys.first?.role == .functionRowToggle)
-            #expect(functionKeyRow.keys.compactMap(\.cap).map(\.label) == ["Esc"] + (1 ... 12).map { "F\($0)" })
-            #expect(functionKeyRow.keys.compactMap(\.systemAction).isEmpty)
+    func baseLayerIsForWritingAndFunctionLayerForTheRest() {
+        for arrangement in MacKeyboardView.Arrangement.allCases {
+            let keys = { (layer: MacKeyboardView.Layer) in
+                MacKeyboardView.layout(arrangement, layer: layer).flatMap(\.rows).flatMap(\.self)
+            }
+            let base = Set(keys(.base).compactMap(\.cap?.label))
+            #expect(base.isSuperset(of: "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890,.".map(String.init)))
+            #expect(keys(.base).contains { $0.role == .dictation })
+            let function = keys(.function)
+            #expect(Set(function.compactMap(\.systemAction)) == [
+                .spotlight, .missionControl, .spaceLeft, .spaceRight, .appSwitcher, .brightnessDown, .brightnessUp,
+                .mediaPrevious, .mediaPlayPause, .mediaNext, .volumeMute, .volumeDown, .volumeUp
+            ])
+            #expect(Set(function.compactMap(\.cap?.label)).isSuperset(of: (1 ... 12).map { "F\($0)" }))
+            for layer in MacKeyboardView.Layer.allCases {
+                #expect(Set(keys(layer).compactMap(\.modifier?.rawValue)) == [1, 2, 4, 8])
+            }
         }
     }
 
-    @MainActor
-    @Test("Media controls row fits 320 pt portrait width with non-overlapping key frames")
-    func mediaControlsRowFitsNarrowPortraitWidth() async throws {
-        let keychain = InMemoryClientKeychainBackend()
-        let store = WorkspaceStore(
-            hostStore: PairedHostStore(backend: keychain),
-            identityStore: ClientIdentityStore(backend: keychain),
-            enableBonjour: false
-        )
-        let suiteName = "vetro.test.keyboard.media.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        defaults.set(MacKeyboardView.FunctionRow.mediaControls.rawValue, forKey: MacKeyboardView.functionRowStorageKey)
+    @Test("Command is on the right half, so one thumb holds it and the other presses Tab or C")
+    func commandIsOppositeToTheShortcutLetters() {
+        let halves = MacKeyboardView.layout(.halves, layer: .base).map { $0.rows.flatMap(\.self) }
+        #expect(halves[1].contains { $0.modifier == .command })
+        #expect(!halves[0].contains { $0.modifier == .command })
+        let left = Set(halves[0].compactMap(\.cap?.label))
+        #expect(left.isSuperset(of: ["⇥", "C", "V", "X", "Z", "A", "S", "W", "Q", "F", "T"]))
+    }
 
-        let mediaNames = [
-            "Brightness Down", "Brightness Up",
-            "Previous Track", "Play or Pause", "Next Track",
-            "Mute", "Volume Down", "Volume Up"
+    @Test("Shift shows the second mark of each key")
+    func shiftShowsTheSecondMark() {
+        let shown = MacKeyboardView.layout(.halves, layer: .base)
+            .flatMap(\.rows).flatMap(\.self)
+            .filter { $0.cap.map { ["1", "/", "'", "Q"].contains($0.label) } == true }
+            .map { MacKeyboardKeyFace(role: $0.role, isShifted: true).text }
+        #expect(Set(shown) == ["!", "?", "\"", "Q"])
+    }
+
+    @Test(
+        "Each row fills its panel, no key overlaps, and a touch in a gap finds a key [control:keyboard-nearest-key]",
+        arguments: [
+            KeyboardPlacement(
+                arrangement: .block,
+                panels: [CGRect(x: 0, y: 514, width: 402, height: 360)],
+                bottomInset: 34
+            ),
+            KeyboardPlacement(
+                arrangement: .joined,
+                panels: [CGRect(x: 0, y: 898, width: 834, height: 312)],
+                bottomInset: 20
+            ),
+            KeyboardPlacement(
+                arrangement: .halves,
+                panels: [
+                    CGRect(x: 62, y: 179, width: 270, height: 202),
+                    CGRect(x: 542, y: 179, width: 270, height: 202)
+                ]
+            )
         ]
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 320)) { window in
-            var observedFrames: [String: CGRect] = [:]
-            let measured = MacKeyboardView(store: store)
-                .defaultAppStorage(defaults)
-                .onPreferenceChange(MacKeyboardKeyFramesKey.self) { frames in
-                    observedFrames = frames
-                }
-            let host = UIHostingController(rootView: measured)
-            host.safeAreaRegions = []
-            window.rootViewController = host
-            window.makeKeyAndVisible()
-            window.layoutIfNeeded()
-
-            let deadline = ContinuousClock.now + .seconds(2)
-            while !mediaNames.allSatisfy({ observedFrames[$0] != nil }), ContinuousClock.now < deadline {
-                window.layoutIfNeeded()
-                try await Task.sleep(for: .milliseconds(10))
-            }
-
-            let mediaFrames = try mediaNames.map { name -> CGRect in
-                let frame = try #require(observedFrames[name], "Missing frame for \(name)")
-                #expect(frame.width >= 22)
-                #expect(frame.height >= 24)
-                #expect(frame.minX >= -1)
-                #expect(frame.maxX <= 321)
-                return frame
-            }
-            for pair in zip(mediaFrames, mediaFrames.dropFirst()) {
-                #expect(pair.0.maxX <= pair.1.minX + 0.5)
-            }
+    )
+    func planPlacesEachKey(placement: KeyboardPlacement) throws {
+        let plan = KeyboardPlan(placement: placement, layer: .base, toolbar: .default)
+        let frames = plan.keys.map(\.frame)
+        for (index, frame) in frames.enumerated() {
+            #expect(plan.panels.contains { $0.contains(frame) })
+            #expect(frame.width >= 35)
+            #expect(frame.height >= 34)
+            #expect(!frames[(index + 1)...].contains { $0.intersects(frame) })
         }
+        let q = try #require(plan.keys.first { $0.id == "q" })
+        let w = try #require(plan.keys.first { $0.id == "w" })
+        #expect(plan.key(at: CGPoint(x: q.frame.maxX + 1, y: q.frame.midY)) == q)
+        #expect(plan.key(at: CGPoint(x: w.frame.minX - 1, y: q.frame.midY)) == w)
+        #expect(plan.key(at: CGPoint(x: q.frame.midX, y: q.frame.minY - 200)) == nil)
+    }
+
+    @Test("The iPhone keyboard keeps the measured key size of the design")
+    func blockKeySize() throws {
+        let plan = KeyboardPlan(
+            placement: KeyboardPlacement(
+                arrangement: .block,
+                panels: [CGRect(x: 0, y: 514, width: 402, height: 360)],
+                bottomInset: 34
+            ),
+            layer: .base,
+            toolbar: .default
+        )
+        let a = try #require(plan.keys.first { $0.id == "a" }).frame
+        let space = try #require(plan.keys.first { $0.id == "space" }).frame
+        #expect(abs(a.width - 35.8) < 0.01)
+        #expect(a.height == 48)
+        #expect(514 + a.midY == 651)
+        #expect(space.width > 115)
     }
 
     @MainActor
@@ -282,9 +229,9 @@ struct MacKeyboardLayoutTests {
         }
         #expect(store.readyInputSurfaceRevision != nil)
 
-        await store.triggerSystemAction(.mediaPlayPause)
-        await store.triggerSystemAction(.brightnessUp)
-        await store.triggerSystemAction(.volumeDown)
+        await store.triggerSystemAction(.mediaPlayPause)?.value
+        await store.triggerSystemAction(.brightnessUp)?.value
+        await store.triggerSystemAction(.volumeDown)?.value
         let sent = await transport.sentInputEvents
         #expect(
             sent == [
@@ -296,7 +243,7 @@ struct MacKeyboardLayoutTests {
 
         let display = DisplayDescriptor(id: 1, name: "Main", width: 1920, height: 1080, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: false)
-        await store.triggerSystemAction(.volumeUp)
+        await store.triggerSystemAction(.volumeUp)?.value
         #expect(await transport.sentInputEvents == sent)
         await store.disconnect(reason: "test complete")
     }

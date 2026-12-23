@@ -426,6 +426,7 @@ extension WorkspaceStore {
         activeTransportRoute = session.route
         activeShortAuthenticationString = session.sas
         activeDisplayID = session.welcome.displays.first?.id
+        screenState.reportedBlock = nil
         dispatchedHeldScancodes.removeAll()
         dispatchedHeldButtons.removeAll()
         lastDispatchedSurfaceRevision = nil

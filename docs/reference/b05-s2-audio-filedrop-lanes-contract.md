@@ -28,7 +28,7 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 - `ClientAudioPlaybackEngine` decodes Opus packets through `AudioToolboxOpusDecoder` and mutes synchronously on background or Privacy Lock (`apps/ClientApple/Audio/ClientAudioPlaybackEngine.swift`).
 - `ClientFileDropSender` streams 16 KiB chunks inside Host credit limits and cancels transfers on credit timeout (`apps/ClientApple/FileDrop/ClientFileDropSender.swift`).
 - `apps/ClientApple/Resources/Info.plist` ships zero `UIBackgroundModes: audio` entries.
-- `WorkspaceRootView` dismisses the file picker on Privacy Lock, and `DeckMoreMenuButton` adds audio and file controls while core Deck actions stay unchanged (`apps/ClientApple/UI/WorkspaceRootView+Workspace.swift`, `apps/ClientApple/UI/Deck/DeckBarView.swift`).
+- `WorkspaceRootView` dismisses the file picker on Privacy Lock, and `MacPanelView` holds the audio and file controls (`apps/ClientApple/UI/WorkspaceRootView+Workspace.swift`, `apps/ClientApple/UI/Deck/MacPanelView.swift`).
 
 ## Acceptance criteria
 

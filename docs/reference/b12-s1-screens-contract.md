@@ -25,17 +25,18 @@ The references are input only. This document uses a neutral key for each referen
 
 ## Screen map
 
-`scripts/export-screens.sh all` writes a light and a dark PNG of each of these 44 screens under `.build/screens/<app>/`.
+`scripts/export-screens.sh all` writes a light and a dark PNG of each of these 45 screens under `.build/screens/<app>/`.
 
 | App | Screen | Reference | Target |
 |---|---|---|---|
-| Client | `workspace-trackpad` | W2 | The status pill on top. The deck bar above a dark trackpad panel with a reactive dot matrix under each touch. |
-| Client | `workspace-keyboard` | W1 | The deck bar above the full Mac keyboard with the system action row. |
-| Client | `workspace-media-keys` | W1 | The same keyboard with the 8 brightness, media and volume keys row. |
-| Client | `workspace-function-keys` | W1 | The same keyboard with the F1 to F12 row. |
+| Client | `workspace-split` | W2 | The Mac picture at full width, the Mac keyboard and a dark trackpad with a reactive dot matrix under each touch. |
+| Client | `workspace-split-trackpad` | W1 | The Mac picture and a large trackpad, with the keyboard hidden. |
+| Client | `workspace-function-keys` | W1 | The same keyboard with the `fn` layer: F1 to F12, marks, system and media keys. |
+| Client | `workspace-space-click` | W1 | One finger moves the pointer, and the Space key is orange and shows Click. |
 | Client | `workspace-tabletop` | W3 | The keyboard in the bottom half, and the bar at the bottom edge. |
-| Client | `workspace-fullscreen` | W4 | The full-screen Mac view after hiding the deck, with direct touch and a one-tap Show Keyboard button. |
+| Client | `workspace-full-touch` | W4 | The Mac picture on the whole screen with direct touch and one floating button. |
 | Client | `surface-notice` | W1 | The surface notice as a glass capsule with a glyph, one line and one action. |
+| Client | `workspace-blocked` | W1 | The banner names an open password field and the next step, and the button has an orange mark. |
 | Client | `pair-mac` | P5, M1 | The scanner fills the sheet, with a rounded viewfinder and "Enter Details Instead". |
 | Client | `pair-mac-manual` | P5 | The manual page with grouped fields and footnotes. |
 | Client | `tailnet-sign-in` | P5 | A name card, the approval reach card, a progress line and one primary button. |
@@ -86,15 +87,12 @@ The references are input only. This document uses a neutral key for each referen
 
 ## Workspace deck and keyboard
 
-- `deckBarItems(for:)` gives the bar items and the More items for one pose, width and sign-in offer (`apps/ClientApple/UI/Deck/DeckBar.swift`). It is a pure function.
+- `docs/reference/b20-s1-screen-models-contract.md` gives the facts of the Session screen. It replaces the deck bar and the status pill of this contract.
 - The bar keeps its first slot for the shortcut bar. Each offered action shows one time, in the bar or in More.
 - At a width of 700 pt or more, Input Check, Connection Check and the sign-in action join the bar. Below that width, they stay in More with Disconnect.
 - When the bar is too narrow, Hide Keyboard or Hide Trackpad moves to More first, then Display and Focus, then the input switch. Zoom moves last, because only its bar control zooms with a drag.
 - In the tabletop pose, the bar sits below the input. In each other pose, it sits above the input.
-- `WorkspaceStatusPill` shows the Mac name, the route word and a View-Only or Read-Only badge (`apps/ClientApple/UI/Deck/WorkspaceStatusPill.swift`).
-- `MacKeyboardView.layout(page:functionRow:width:)` gives the function row, the number row, 3 character rows and a modifier row with the 4 arrow keys (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).
-- The function row switches between Esc with the 5 baseline actions, Esc with the 8 brightness, media and volume keys, and F1 to F12.
-- Each page shows a Shift key. The 2 symbol pages show it after "/", as a Mac keyboard does. Thus Shift with an arrow works on each page.
+- `docs/reference/b20-s1-screen-models-contract.md` gives the keys, the `fn` layer and the arrangements of the keyboard. It replaces the function rows and the symbol pages of this contract.
 - `TrackpadSurfaceView` renders a reactive dot matrix on a dark rounded panel through `TrackpadDotField` and `TrackpadDotFieldRenderer` (`apps/ClientApple/UI/TrackpadSurfaceView.swift`).
 
 ## Client sheets and banners
@@ -147,7 +145,6 @@ The references are input only. This document uses a neutral key for each referen
 
 - Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. A text token set to its card color fails [criterion:KIT-1].
 - An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" lists General only, and "zzz" lists 0 panes and one empty line. A first launch with no remote route opens Remote Access [criterion:PANES-1].
-- The deck has 4 poses and 3 widths: 320, 393 and 1024 pt. In each, Disconnect, the input switch and Display and Focus show one time, in the bar or in More [criterion:DECK-1].
 - 0 keys share a keycode outside the paired modifiers, and the 4 arrows send 0x7B to 0x7E [criterion:KEYS-1].
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
 - In Settings, "face" keeps App Lock only, "" keeps each row, and "zzz" keeps 0 rows. About holds 0 web addresses [criterion:SETTINGS-1].
@@ -162,10 +159,8 @@ The references are input only. This document uses a neutral key for each referen
 | KIT-1 | `kit-contrast-negative` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "A text token set to its card color fails on the card in light and in dark" |
 | PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane whose title or keyword holds the query, in order" |
 | PANES-1 | `settings-first-launch` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "A first launch opens Remote Access only when no remote route is saved" |
-| DECK-1 | `deck-keeps-core-actions` | `apps/ClientAppleTests/DeckBarTests.swift` | "The bar keeps Disconnect, input switch and Display and Focus on screen" |
-| DECK-1 | `deck-shows-each-action-once` | `apps/ClientAppleTests/DeckBarTests.swift` | "Each offered deck action shows one time, in the bar or in More" |
-| KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "No two keys on a page share a keycode, outside the paired modifiers" |
-| KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The four arrow keys send 0x7B to 0x7E on each page and width" |
+| KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Only the two Space keys of the halves send the same key" |
+| KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |
 | QR-1 | `pair-qr-decodes` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A QR detector reads the pairing URI back from the tile with the Vetro mark" |
 | QR-1 | `pair-qr-blank-tile` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A blank tile with the Vetro mark decodes to nothing" |
 | SETTINGS-1 | `settings-search-filters-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Search keeps matching rows and maps face to App Lock only" |

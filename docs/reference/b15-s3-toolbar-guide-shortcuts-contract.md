@@ -28,16 +28,17 @@ This session changes 0 wire messages and keeps `ControlMessage.currentProtocolVe
 ## Client toolbar editor and hold-key actions
 
 - `KeyboardToolbarConfiguration` and `KeyboardToolbarCatalog` store per-device order for the system, media, F1 to F12, and modifier rows plus per-key `ToolbarHoldAction` values (`apps/ClientApple/Input/KeyboardToolbarConfiguration.swift`, `apps/ClientApple/Input/KeyboardToolbarCatalog.swift`).
-- `KeyboardToolbarConfiguration.normalized()` is idempotent, removes unknown or duplicate key IDs, restores missing canonical keys, and leaves `DeckBar` fixed under B15 D20.
-- `ToolbarKeyHoldEngine` tracks hold thresholds at `0.28` seconds and emits `.beginHeldModifier` and `.endHeldModifier` across single or multi-key holds. It triggers system actions and shortcuts once per hold, and falls back to `.performTap` on short taps (`apps/ClientApple/Input/ToolbarKeyHoldEngine.swift`).
+- `KeyboardToolbarConfiguration.normalized()` is idempotent, removes unknown or duplicate key IDs, and restores missing canonical keys.
+- `KeyTouchEngine` tracks hold thresholds at `0.28` seconds and emits `.hold` and `.release` across single or multi-key holds. It triggers system actions and shortcuts once per hold, and emits `.press` on short taps (`apps/ClientApple/Input/KeyTouchEngine.swift`).
+- The function, system and media keys are on the `fn` layer. `esc`, `tab` and `shift` have a fixed place, and each one can have a hold action.
 - `PhysicalKeyboardForwarder` emits real `InputEvent.key` down and up events for held on-screen modifiers. It preserves held modifiers across tapped keys and shortcuts, and clears them in `releaseAllHeldKeysWithoutPausing()` (`apps/ClientApple/Input/PhysicalKeyboardForwarder.swift`).
-- `WorkspaceStore+Toolbar` gates hold actions on connected, focused, interactive, and ready `SurfaceToken` state and allows cleanup key-up dispatch (`apps/ClientApple/State/WorkspaceStore+Toolbar.swift`).
-- `MacKeyboardView` renders customized rows, runs hold gestures, and speaks both tap and hold actions for VoiceOver. It cancels holds on disappear, blur, view-only, surface reset, or config change (`apps/ClientApple/UI/MacKeyboardView.swift`, `apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).
-- `ToolbarEditorSheetView` lets the user reorder rows, assign hold actions, and reset defaults from the deck menu and Settings (`apps/ClientApple/UI/ToolbarEditorSheetView.swift`, `apps/ClientApple/UI/Deck/DeckBarView.swift`, `apps/ClientApple/UI/Settings/KeyboardTrackpadSettingsView.swift`).
+- `WorkspaceStore+Keyboard` gates hold actions on connected, focused, interactive, and ready `SurfaceToken` state and allows cleanup key-up dispatch (`apps/ClientApple/State/WorkspaceStore+Keyboard.swift`).
+- `MacKeyboardView` renders customized key orders, runs hold gestures, and speaks both tap and hold actions for VoiceOver. It cancels holds on disappear, blur, view-only, surface reset, or config change (`apps/ClientApple/UI/MacKeyboardView.swift`, `apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).
+- `ToolbarEditorSheetView` lets the user reorder rows, assign hold actions, and reset defaults from This Mac and Settings (`apps/ClientApple/UI/ToolbarEditorSheetView.swift`, `apps/ClientApple/UI/Deck/MacPanelView.swift`, `apps/ClientApple/UI/Settings/KeyboardTrackpadSettingsView.swift`).
 
 ## Acceptance criteria
 
-- Reordered function or modifier row keys and changed hold actions persist per device while `DeckBar` stays fixed. Held modifiers emit real key-down and key-up phases, held actions fire once, and short taps type tap actions. View-only emits 0 events, and VoiceOver speaks tap and hold actions [criterion:TOOLBAR-1].
+- Reordered function or modifier row keys and changed hold actions persist per device. Held modifiers emit real key-down and key-up phases, held actions fire once, and short taps type tap actions. View-only emits 0 events, and VoiceOver speaks tap and hold actions [criterion:TOOLBAR-1].
 - The first connected Session opens the gesture guide, and dismissal persists across later Sessions. The deck and Settings open the gesture list, and the catalog matches the Client engine [criterion:GUIDE-1].
 - Off, remapped, or unreadable macOS gesture shortcuts produce Host warnings or failure notices on Settings open and Session start. Matching shortcuts produce 0 warnings, and dismissed warnings reopen from the Host UI [criterion:SHORTCUT-WARN-1].
 
@@ -55,7 +56,8 @@ This session changes 0 wire messages and keeps `ControlMessage.currentProtocolVe
 
 These tests also guard the criteria, with no marker:
 
-- `TOOLBAR-1`: "Hold engine emits modifier down/up, runs held action once, and short tap runs tap action", "VoiceOver accessibility label speaks both the tap action and the hold action", "Cancelling an active key hold releases held modifier without firing a tap", "Wide keyboard honors saved Tab order and exposes right Option and Command hold settings", and "Hardware keystrokes preserve held toolbar modifiers and combine with physical modifiers" in `apps/ClientAppleTests/KeyboardToolbarTests.swift`.
+- `TOOLBAR-1`: "VoiceOver accessibility label speaks both the tap action and the hold action" and "Hardware keystrokes preserve held toolbar modifiers and combine with physical modifiers" in `apps/ClientAppleTests/KeyboardToolbarTests.swift`.
+- `TOOLBAR-1`: "A modifier tap latches it, and a hold sends the real key down and up", "Two keys that hold one modifier release it when the last finger lifts", and "A key with its own hold action runs the action one time, and a tap types the key" in `apps/ClientAppleTests/KeyTouchEngineTests.swift`.
 - `TOOLBAR-1`: "Held Command modifier attaches to clicks and clears on key-up or releaseAllInputs" and "Held modifier flags propagate to mouse CGEvents and modifier keys emit flagsChanged" in `Tests/InputEngineTests/InputEngineTests.swift`.
 - `SHORTCUT-WARN-1`: "Unreadable or empty com.apple.symbolichotkeys reports a failed check" and "Starting a Session runs the shortcut check and shows read failures in the menu bar" in `apps/HostMacTests/HostGestureShortcutTests.swift`.
 - `SHORTCUT-WARN-1`: "Gesture shortcut table exposes the five checked macOS shortcuts and readable labels" in `Tests/InputEngineTests/SystemShortcutTests.swift`.

@@ -78,8 +78,7 @@ extension IndirectPointerCaptureUIView {
             if let existing = directTouchIdentifiers[key] {
                 identifier = existing
             } else {
-                identifier = nextDirectTouchID
-                nextDirectTouchID += 1
+                identifier = store.makeTouchID()
                 directTouchIdentifiers[key] = identifier
             }
             return TrackpadTouchSample(id: identifier, location: touch.location(in: self))
@@ -91,6 +90,9 @@ extension IndirectPointerCaptureUIView {
             directTouchIdentifiers.removeValue(forKey: ObjectIdentifier(touch))
         }
         if directTouchIdentifiers.isEmpty {
+            if suppressedDirectTouches.isEmpty {
+                store.pictureTouchEnded()
+            }
             isDragPriorityTouchSequence = false
             activeDirectTouchSurfaceRevision = nil
         }
@@ -163,7 +165,6 @@ extension IndirectPointerCaptureUIView {
         let output = store.trackpadEngine.touchesBegan(
             samples,
             at: timestamp,
-            surfaceSize: bounds.size,
             cursor: &store.cursorState
         )
         if wasDragging, !store.trackpadEngine.isDragging {
@@ -201,7 +202,7 @@ extension IndirectPointerCaptureUIView {
         let output = store.trackpadEngine.touchesMoved(
             samples,
             at: timestamp,
-            surfaceSize: bounds.size,
+            surface: PointerSurface(bounds: bounds, pictureSize: store.shownPictureSize),
             cursor: &store.cursorState
         )
         if !wasDragging, store.trackpadEngine.isDragging {
@@ -234,7 +235,6 @@ extension IndirectPointerCaptureUIView {
         let output = store.trackpadEngine.touchesEnded(
             samples,
             at: timestamp,
-            surfaceSize: bounds.size,
             cursor: &store.cursorState
         )
         if !store.trackpadEngine.isDragging {

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly IOS_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-26-5
-readonly IPHONE_TYPE_NAME="iPhone 17 Pro"
+readonly IOS_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-3
+readonly IPHONE_TYPE_NAME="iPhone 18 Pro"
 readonly MIN_PNG_BYTES=1024
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -54,7 +54,7 @@ simulator_type() {
 }
 
 create_simulator() {
-  [ -n "$2" ] || fail "the iOS 26.5 runtime has no simulator type for $1"
+  [ -n "$2" ] || fail "the iOS 27.3 runtime has no simulator type for $1"
   CURRENT_SIMULATOR=$(xcrun simctl create "Vetro Screens $1" "$2" "$IOS_RUNTIME")
 }
 

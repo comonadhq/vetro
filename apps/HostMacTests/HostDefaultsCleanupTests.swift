@@ -12,7 +12,6 @@ struct HostDefaultsCleanupTests {
         "vetro-host-tailnet-tests-",
         "remote-setup-",
         "settings-launch-",
-        "uk.co.comonad.vetro.host.test-host",
         "vetro-screen-"
     ]
 

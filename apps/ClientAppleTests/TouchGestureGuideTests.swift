@@ -14,6 +14,7 @@ struct TouchGestureGuideTests {
         let entries = TouchGestureCatalog.allEntries
         #expect(entries.contains { $0.capability == .twoFingerScrollWithMomentum })
         #expect(entries.contains { $0.capability == .pinchMacContent })
+        #expect(entries.contains { $0.capability == .spaceMouseButton })
         #expect(entries.contains { $0.capability == .pinchLocalZoom })
 
         struct CatalogSwipe {

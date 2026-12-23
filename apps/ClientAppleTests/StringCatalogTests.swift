@@ -135,16 +135,16 @@ struct StringCatalogTests {
     @Test("British English fallback resolves development string for unsupported locale and translates French")
     func britishEnglishFallbackResolvesForUnsupportedLocale() {
         let english = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "en-GB"), bundle: .main)
+            localized: LocalizedStringResource("End Session", locale: Locale(identifier: "en-GB"), bundle: .main)
         )
         let french = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "fr"), bundle: .main)
+            localized: LocalizedStringResource("End Session", locale: Locale(identifier: "fr"), bundle: .main)
         )
         let fallback = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "nl"), bundle: .main)
+            localized: LocalizedStringResource("End Session", locale: Locale(identifier: "nl"), bundle: .main)
         )
-        #expect(english == "Disconnect")
-        #expect(french == "Déconnecter")
+        #expect(english == "End Session")
+        #expect(french == "Terminer la session")
         #expect(fallback == english)
     }
 
@@ -254,17 +254,22 @@ struct StringCatalogTests {
             WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: true).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: false).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
-            WorkspaceAccessibilityCopy.fullScreenTrackpadHint(isInputEnabled: true).key,
-            MacKeyboardKeyFace(role: .page(.letters)).spokenName.key,
-            MacKeyboardKeyFace(role: .page(.symbols)).spokenName.key,
-            MacKeyboardKeyFace(role: .page(.shiftedSymbols)).spokenName.key,
-            MacKeyboardKeyFace(role: .functionRowToggle).spokenName.key,
+            MacKeyboardKeyFace(role: .function).spokenName.key,
+            MacKeyboardKeyFace(role: .dictation).spokenName.key,
             DisplayFocusSheetView.virtualDisplayFooter(canMutate: true).key,
             DisplayFocusSheetView.virtualDisplayFooter(canMutate: false).key,
             ClientLegalLinks.sectionTitle.key
         ])
         keys.append(contentsOf: ClientLegalLinks.upgradeSheetLinks.map(\.title.key))
         keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
+        keys.append(
+            contentsOf: MacKeyboardView.Layer.allCases
+                .flatMap { MacKeyboardView.layout(.block, layer: $0) }
+                .flatMap(\.rows).flatMap(\.self)
+                .map { MacKeyboardKeyFace(role: $0.role) }
+                .filter { $0.systemImage != nil }
+                .map(\.spokenName.key)
+        )
 
         for key in keys {
             #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings entry for model key: \(key)")

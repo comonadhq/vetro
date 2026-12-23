@@ -229,6 +229,9 @@ extension HostSessionController {
             surfaceState.lastAdvertisedInputEnabled = false
             try? await sessionArbiter?.sendFrame(frame, forSession: notification.sessionID)
         }
+        if let sessionArbiter {
+            await publishInputBlockIfChanged(sessionID: notification.sessionID, on: sessionArbiter)
+        }
     }
 
     func applyExplicitPermissionCheck(releaseHeldInputsOnLoss: Bool) async {

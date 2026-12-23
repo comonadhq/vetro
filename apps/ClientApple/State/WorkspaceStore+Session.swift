@@ -305,7 +305,6 @@ extension WorkspaceStore {
     }
 
     private func clearConnectedSessionMetadata() {
-        resetFullScreenTrackpadModeForSessionEnd()
         activeDisplayID = nil
         activeShortAuthenticationString = nil
         activeConnectedHostPublicKeyHex = nil

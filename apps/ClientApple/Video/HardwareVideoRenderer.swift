@@ -339,3 +339,13 @@ final class HardwareVideoRenderer {
         onRequestKeyframe?()
     }
 }
+
+#if DEBUG
+    extension HardwareVideoRenderer {
+        func presentFixturePicture(_ sampleBuffer: CMSampleBuffer, size: CGSize) {
+            videoSize = size
+            hasRenderedFrame = true
+            sink.enqueue(sampleBuffer)
+        }
+    }
+#endif

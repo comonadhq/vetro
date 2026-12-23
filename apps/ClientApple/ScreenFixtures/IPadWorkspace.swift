@@ -28,11 +28,14 @@
             let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
             store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
+            store.applyScreenSetup(ScreenSetup(model: .touch, view: .split, isKeyboardShown: true))
+            store.hardwareInputChanged(isConnected: true)
+            FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2420, height: 1668))
             _store = State(initialValue: store)
         }
 
         var body: some View {
-            WorkspaceRootView(store: store, hardwareInputOverride: true)
+            WorkspaceRootView(store: store)
         }
     }
 #endif

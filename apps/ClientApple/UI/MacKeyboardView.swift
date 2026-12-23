@@ -1,8 +1,6 @@
 import CoreProtocol
 import SwiftUI
 
-private let palette = KitPalette.standard
-
 struct MacKeyboardKeyFramesKey: PreferenceKey {
     static let defaultValue: [String: CGRect] = [:]
 
@@ -11,15 +9,23 @@ struct MacKeyboardKeyFramesKey: PreferenceKey {
     }
 }
 
-struct MacKeyboardView: View {
-    static let coordinateSpaceName = "MacKeyboardView"
-    static let functionRowStorageKey = "workspace.keyboard.functionRow"
+extension EnvironmentValues {
+    @Entry var keyboardPreviewLayer: MacKeyboardView.Layer?
+}
 
+struct MacKeyboardView: View {
     let store: WorkspaceStore
-    @State private var page: Page = .letters
-    @AppStorage(MacKeyboardView.functionRowStorageKey) private var functionRow: FunctionRow = .systemActions
-    @State private var holdEngine = ToolbarKeyHoldEngine()
-    @State private var holdTasks: [String: Task<Void, Never>] = [:]
+    let placement: KeyboardPlacement
+    var isFloating = false
+    @State private var touches: KeyboardTouchController
+    @Environment(\.keyboardPreviewLayer) private var previewLayer
+
+    init(store: WorkspaceStore, placement: KeyboardPlacement, isFloating: Bool = false) {
+        self.store = store
+        self.placement = placement
+        self.isFloating = isFloating
+        _touches = State(initialValue: KeyboardTouchController(store: store))
+    }
 
     nonisolated static func accessibilityLabel(
         tapName: LocalizedStringResource,
@@ -32,328 +38,112 @@ struct MacKeyboardView: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let metrics = KeyboardMetrics(size: proxy.size)
-            let rows = Self.layout(
-                page: page,
-                functionRow: functionRow,
-                width: metrics.widthClass,
-                toolbar: store.toolbarConfiguration
-            )
-            let panel = RoundedRectangle(cornerRadius: DeckMetrics.panelRadius, style: .continuous)
-            Group {
-                if metrics.needsVerticalScroll {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        keyboardRows(rows, metrics: metrics)
-                    }
-                    .frame(width: proxy.size.width, height: proxy.size.height)
-                    .background(DeckPalette.keyboardPanel.color, in: panel)
-                    .clipShape(panel)
-                } else {
-                    keyboardRows(rows, metrics: metrics)
-                        .background(DeckPalette.keyboardPanel.color, in: panel)
-                        .frame(width: proxy.size.width, height: proxy.size.height)
+        let layer = previewLayer ?? touches.engine.layer
+        let plan = KeyboardPlan(placement: placement, layer: layer, toolbar: store.toolbarConfiguration)
+        ZStack(alignment: .topLeading) {
+            if !isFloating {
+                ForEach(plan.panels, id: \.minX) { panel in
+                    DeckPalette.keyboardPanel.color
+                        .frame(width: panel.width, height: panel.height)
+                        .offset(x: panel.minX, y: panel.minY)
                 }
             }
-            .coordinateSpace(name: Self.coordinateSpaceName)
+            KeyboardTouchView(controller: touches, placement: placement)
+            ForEach(plan.keys) { placed in
+                keyView(placed.key, size: placed.frame.size, layer: layer)
+                    .offset(x: placed.frame.minX, y: placed.frame.minY)
+            }
+            .allowsHitTesting(false)
         }
+        .frame(width: placement.frame.width, height: placement.frame.height, alignment: .topLeading)
+        .preference(
+            key: MacKeyboardKeyFramesKey.self,
+            value: Dictionary(uniqueKeysWithValues: plan.keys.map { ($0.id, $0.frame) })
+        )
         .onDisappear {
-            cancelAllActiveHolds()
+            touches.cancelAll()
         }
-        .onChange(of: store.isEffectiveInputEnabled) { _, enabled in
-            if !enabled {
-                cancelAllActiveHolds()
+        .onChange(of: canType) { _, canType in
+            if !canType {
+                touches.cancelAll()
             }
         }
-        .onChange(of: store.isWorkspaceFocused) { _, focused in
-            if !focused {
-                cancelAllActiveHolds()
-            }
+        .onChange(of: store.toolbarConfiguration) {
+            touches.cancelAll()
         }
-        .onChange(of: store.readyInputSurfaceRevision) { _, revision in
-            if revision == nil {
-                cancelAllActiveHolds()
-            }
-        }
-        .onChange(of: store.toolbarConfiguration) { _, _ in
-            cancelAllActiveHolds()
+        .onChange(of: placement.arrangement) {
+            touches.cancelAll()
         }
     }
 
-    private func keyboardRows(_ rows: [Row], metrics: KeyboardMetrics) -> some View {
-        VStack(spacing: metrics.rowSpacing) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                keyRow(row, metrics: metrics, height: index == 0 ? metrics.functionRowHeight : metrics.keyHeight)
-            }
-        }
-        .padding(metrics.padding)
+    private var canType: Bool {
+        store.isEffectiveInputEnabled && store.isWorkspaceFocused && store.readyInputSurfaceRevision != nil
     }
 
-    private func keyRow(_ row: Row, metrics: KeyboardMetrics, height: CGFloat) -> some View {
-        HStack(spacing: metrics.keySpacing) {
-            ForEach(Array(zip(row.keys, metrics.widths(for: row))), id: \.0.id) { key, width in
-                keyButton(key, widthClass: metrics.widthClass, width: width, height: height)
-            }
-        }
-        .frame(width: metrics.keyboardWidth)
-    }
-
-    @ViewBuilder
-    private func keyButton(_ key: Key, widthClass: WidthClass, width: CGFloat, height: CGFloat) -> some View {
-        let face = MacKeyboardKeyFace(role: key.role)
-        let active = isActive(key.role)
+    private func keyView(_ key: Key, size: CGSize, layer: Layer) -> some View {
         let holdAction = store.toolbarConfiguration.holdAction(forKeyID: key.id)
-        let spokenLabel = Self.accessibilityLabel(tapName: face.spokenName, holdAction: holdAction)
-        let unavailableHint = sendsRemoteInput(key.role)
-            ? WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
-            : nil
-        if holdAction == .none {
-            Button {
-                press(key.role, widthClass: widthClass)
-            } label: {
-                MacKeyboardKeyCapLabel(face: face, width: width, height: height)
+        let isActive = isActive(key.role, layer: layer)
+        let isClick = key.cap?.scancode == MacKeycodeMap.space && store.isSpaceTheMouseButton
+        let face = MacKeyboardKeyFace(role: key.role, isShifted: store.shownKeyModifiers.contains(.shift))
+        return MacKeyboardKeyCapView(
+            face: isClick ? .click : face,
+            size: size,
+            isActive: isActive,
+            isPressed: touches.engine.pressedKeyIDs.contains(key.id),
+            isFloating: isFloating
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+        .accessibilityLabel(Text(Self.accessibilityLabel(
+            tapName: key.role == .dictation && isActive ? "Stop Dictation" : face.spokenName,
+            holdAction: holdAction
+        )))
+        .accessibilityHint(hint(for: key.role).map { Text($0) } ?? Text(""))
+        .accessibilityAction {
+            touches.activate(key)
+        }
+        .accessibilityActions {
+            if holdAction != .none {
+                Button {
+                    performAccessibleHold(holdAction)
+                } label: {
+                    Text(holdAction.accessibilityActionTitle)
+                }
             }
-            .buttonStyle(MacKeyboardKeyCapButtonStyle(isSpecial: face.isSpecial, isActive: active))
-            .background(keyFrameReporter(for: face.frameName))
-            .accessibilityLabel(Text(spokenLabel))
-            .accessibilityValue(Text(accessibilityValue(for: key.role)))
-            .accessibilityHint(unavailableHint.map { Text($0) } ?? Text(""))
-            .accessibilityAddTraits(active ? .isSelected : [])
-        } else {
-            HoldableKeyboardKeyView(
-                face: face,
-                width: width,
-                height: height,
-                isActive: active,
-                spokenLabel: spokenLabel,
-                accessibilityValue: accessibilityValue(for: key.role),
-                accessibilityHint: unavailableHint,
-                holdActionTitle: holdAction.accessibilityActionTitle,
-                frameReporter: keyFrameReporter(for: face.frameName),
-                onTouchDown: { handleHoldTouchDown(keyID: key.id, holdAction: holdAction) },
-                onTouchUp: { insideBounds in
-                    handleHoldTouchUp(
-                        keyID: key.id,
-                        role: key.role,
-                        widthClass: widthClass,
-                        insideBounds: insideBounds
-                    )
-                },
-                onCancel: { handleHoldCancel(keyID: key.id) },
-                onAccessibleTap: { press(key.role, widthClass: widthClass) },
-                onAccessibleHold: { performAccessibleHold(holdAction) }
-            )
+        }
+        .accessibilityIdentifier("workspace.key.\(key.id)")
+        .disabled(key.role == .dictation && !store.isEffectiveInputEnabled && !isActive)
+    }
+
+    private func isActive(_ role: Role, layer: Layer) -> Bool {
+        switch role {
+        case let .modifier(modifier): store.shownKeyModifiers.contains(modifier)
+        case .dictation: store.isDictationActive
+        case .function: layer == .function
+        case .type, .system: false
         }
     }
 
-    private func sendsRemoteInput(_ role: Role) -> Bool {
+    private func hint(for role: Role) -> LocalizedStringResource? {
         switch role {
         case .type, .modifier, .system:
-            true
-        case .page, .functionRowToggle:
-            false
-        }
-    }
-
-    private func accessibilityValue(for role: Role) -> LocalizedStringResource {
-        role == .functionRowToggle ? functionRow.accessibilityTitle : ""
-    }
-
-    private func isActive(_ role: Role) -> Bool {
-        switch role {
-        case let .modifier(key):
-            store.keyboardForwarder.effectiveOnScreenModifiers.contains(key.modifier)
-        case .functionRowToggle:
-            functionRow != .systemActions
-        case .type, .system, .page:
-            false
-        }
-    }
-
-    private func handleHoldTouchDown(keyID: String, holdAction: ToolbarHoldAction) {
-        holdTasks[keyID]?.cancel()
-        let clock = ContinuousClock()
-        let start = clock.now
-        let deadline = start.advanced(by: ToolbarKeyHoldEngine.holdThreshold)
-        _ = holdEngine.touchDown(keyID: keyID, holdAction: holdAction, at: start)
-        holdTasks[keyID] = Task { @MainActor in
-            try? await clock.sleep(until: deadline)
-            guard !Task.isCancelled else {
-                return
-            }
-            let effect = holdEngine.evaluateHold(for: keyID, at: clock.now)
-            await applyHoldEffect(effect)
-        }
-    }
-
-    private func handleHoldTouchUp(keyID: String, role: Role, widthClass: WidthClass, insideBounds: Bool) {
-        holdTasks[keyID]?.cancel()
-        holdTasks.removeValue(forKey: keyID)
-        let effect = holdEngine.touchUp(keyID: keyID, insideBounds: insideBounds)
-        if effect == .performTap {
-            press(role, widthClass: widthClass)
-            return
-        }
-        Task { @MainActor in
-            await applyHoldEffect(effect)
-        }
-    }
-
-    private func applyHoldEffect(_ effect: ToolbarKeyHoldEffect) async {
-        switch effect {
-        case .none, .performTap:
-            break
-        case let .beginHeldModifier(modifier):
-            await store.beginHeldOnScreenModifier(modifier)
-        case let .endHeldModifier(modifier):
-            await store.endHeldOnScreenModifier(modifier)
-        case let .triggerSystemAction(action):
-            await store.triggerSystemAction(action)
-        case let .triggerShortcut(preset):
-            await store.triggerToolbarShortcut(preset)
+            WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
+        case .dictation:
+            WorkspaceAccessibilityCopy.dictationHint(
+                isInputEnabled: store.isEffectiveInputEnabled,
+                isActive: store.isDictationActive
+            )
+        case .function:
+            nil
         }
     }
 
     private func performAccessibleHold(_ holdAction: ToolbarHoldAction) {
-        switch holdAction {
-        case .none:
-            break
-        case let .modifier(modifier):
+        store.showInputBlockNotice()
+        if case let .modifier(modifier) = holdAction {
             store.toggleOnScreenModifier(modifier.keyModifier)
-        case let .systemAction(action):
-            Task { await store.triggerSystemAction(action) }
-        case let .shortcut(preset):
-            Task { await store.triggerToolbarShortcut(preset) }
+        } else {
+            store.hold(holdAction)
         }
-    }
-
-    private func handleHoldCancel(keyID: String) {
-        holdTasks[keyID]?.cancel()
-        holdTasks.removeValue(forKey: keyID)
-        let effect = holdEngine.cancel(keyID: keyID)
-        guard effect != .none else {
-            return
-        }
-        Task { @MainActor in
-            await applyHoldEffect(effect)
-        }
-    }
-
-    private func cancelAllActiveHolds() {
-        for task in holdTasks.values {
-            task.cancel()
-        }
-        holdTasks.removeAll()
-        let releasedModifiers = holdEngine.cancelAll()
-        for modifier in releasedModifiers {
-            Task { @MainActor in
-                await store.endHeldOnScreenModifier(modifier)
-            }
-        }
-    }
-
-    private func press(_ role: Role, widthClass: WidthClass) {
-        switch role {
-        case let .type(cap):
-            Task { await store.tapOnScreenKey(scancode: cap.scancode, extraModifiers: cap.extraModifiers) }
-        case let .modifier(key):
-            store.toggleOnScreenModifier(key.modifier)
-        case let .system(action):
-            Task { await store.triggerSystemAction(action) }
-        case let .page(target):
-            page = target
-            store.keyboardForwarder.limitOnScreenModifiers(
-                to: Self.shownModifiers(
-                    page: target,
-                    functionRow: functionRow,
-                    width: widthClass,
-                    toolbar: store.toolbarConfiguration
-                )
-            )
-        case .functionRowToggle:
-            functionRow = functionRow.toggled
-        }
-    }
-
-    private func keyFrameReporter(for name: String) -> some View {
-        GeometryReader { proxy in
-            Color.clear.preference(
-                key: MacKeyboardKeyFramesKey.self,
-                value: [name: proxy.frame(in: .named(Self.coordinateSpaceName))]
-            )
-        }
-    }
-}
-
-private struct KeyboardMetrics {
-    private static let minimumKeyHeight: CGFloat = 24
-    private static let functionRowScale: CGFloat = 0.8
-
-    let widthClass: MacKeyboardView.WidthClass
-    let padding: CGFloat
-    let rowSpacing: CGFloat
-    let keySpacing: CGFloat
-    let unit: CGFloat
-    let keyboardWidth: CGFloat
-    let keyHeight: CGFloat
-    let functionRowHeight: CGFloat
-    let needsVerticalScroll: Bool
-
-    init(size: CGSize) {
-        let width = size.width > 0 ? size.width : 320
-        let height = size.height > 0 ? size.height : 320
-        widthClass = MacKeyboardView.WidthClass(width: width)
-        let isWide = widthClass == .wide
-        switch widthClass {
-        case .narrow:
-            padding = 3
-            rowSpacing = 4
-            keySpacing = 2
-        case .compact:
-            padding = 4
-            rowSpacing = 6
-            keySpacing = 4
-        case .wide:
-            padding = 10
-            rowSpacing = 8
-            keySpacing = 6
-        }
-        let innerWidth = max(1, width - padding * 2)
-        let rows = MacKeyboardView.layout(page: .letters, functionRow: .systemActions, width: widthClass)
-        let unitRows = rows.filter { $0.sizing == .units }
-        let spacing = keySpacing
-        let fittedUnit = unitRows
-            .map { (innerWidth - Self.gaps(in: $0, spacing: spacing)) / Self.span(of: $0) }
-            .min() ?? innerWidth / 10
-        let resolvedUnit = min(isWide ? 64 : 48, fittedUnit)
-        unit = resolvedUnit
-        keyboardWidth = min(
-            innerWidth,
-            unitRows.map { Self.span(of: $0) * resolvedUnit + Self.gaps(in: $0, spacing: spacing) }.max() ?? innerWidth
-        )
-        let available = height - padding * 2 - rowSpacing * CGFloat(rows.count - 1)
-        let fittedHeight = floor(available / (CGFloat(rows.count - 1) + Self.functionRowScale))
-        keyHeight = min(isWide ? 56 : 46, max(Self.minimumKeyHeight, fittedHeight))
-        functionRowHeight = floor(keyHeight * Self.functionRowScale)
-        needsVerticalScroll = fittedHeight < Self.minimumKeyHeight
-    }
-
-    func widths(for row: MacKeyboardView.Row) -> [CGFloat] {
-        switch row.sizing {
-        case .units:
-            return row.keys.map { $0.span * unit }
-        case .weights:
-            let free = keyboardWidth - Self.gaps(in: row, spacing: keySpacing)
-            let total = Self.span(of: row)
-            return row.keys.map { free * $0.span / total }
-        }
-    }
-
-    private static func span(of row: MacKeyboardView.Row) -> CGFloat {
-        row.keys.reduce(0) { $0 + $1.span }
-    }
-
-    private static func gaps(in row: MacKeyboardView.Row, spacing: CGFloat) -> CGFloat {
-        spacing * CGFloat(max(0, row.keys.count - 1))
     }
 }

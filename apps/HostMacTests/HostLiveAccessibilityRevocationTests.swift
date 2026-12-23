@@ -214,7 +214,7 @@ private extension HostLiveAccessibilityRevocationTests {
         let snapR = await capturePolicySnapshot(rigR, sessionID: sidR, decision: directDec)
         #expect(snapL == snapR && snapL.decision == .refusedViewOnly)
         #expect(snapL.isForcedViewOnly && !snapL.careGateArmed && !snapL.fileGateActive)
-        #expect(snapL.frames == [.setInputEnabled(false)])
+        #expect(snapL.frames == [.setInputEnabled(false), .inputBlock(.accessibilityMissing)])
         #expect(await rigL.controller.ensureAccessibilityTrustedOrForceViewOnly() == false)
 
         let rigRight = try await LiveAccessibilityRig.makeConnected()
@@ -260,7 +260,7 @@ private extension HostLiveAccessibilityRevocationTests {
         let snapR = await capturePolicySnapshot(rigR, sessionID: sidR, decision: decR)
         #expect(snapL == snapR && snapL.decision == .refusedViewOnly)
         #expect(snapL.isForcedViewOnly && !snapL.careGateArmed && !snapL.fileGateActive)
-        #expect(snapL.frames == [.setInputEnabled(false)])
+        #expect(snapL.frames == [.setInputEnabled(false), .inputBlock(.accessibilityMissing)])
     }
 
     func capturePolicySnapshot(

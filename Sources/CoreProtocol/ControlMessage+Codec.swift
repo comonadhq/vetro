@@ -38,6 +38,9 @@ extension ControlMessage {
         case let .setInputEnabled(enabled):
             writer.writeUInt8(Tag.setInputEnabled.rawValue)
             writer.writeBool(enabled)
+        case let .inputBlock(reason):
+            writer.writeUInt8(Tag.inputBlock.rawValue)
+            writer.writeUInt8(reason?.rawValue ?? Self.noInputBlock)
         case .requestKeyframe:
             writer.writeUInt8(Tag.requestKeyframe.rawValue)
         case let .ping(timestampMs):
@@ -112,7 +115,7 @@ extension ControlMessage {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult:
+             .submitUnlockApproval, .unlockResult, .inputBlock:
             break
         }
     }
@@ -145,6 +148,21 @@ extension ControlMessage {
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
 
+    private static let noInputBlock: UInt8 = 0
+
+    private static func decodeInputBlockReason(
+        _ reader: inout BinaryReader
+    ) throws(ProtocolError) -> InputBlockReason? {
+        let raw = try reader.readUInt8()
+        guard raw != noInputBlock else {
+            return nil
+        }
+        guard let reason = InputBlockReason(rawValue: raw) else {
+            throw .valueOutOfRange("unknown input block reason \(raw)")
+        }
+        return reason
+    }
+
     private static func decodeCoreBody(tag: Tag, reader: inout BinaryReader) throws(ProtocolError) -> Self? {
         switch tag {
         case .hello:
@@ -153,6 +171,8 @@ extension ControlMessage {
             return try decodeWelcome(&reader)
         case .setInputEnabled:
             return try .setInputEnabled(reader.readBool())
+        case .inputBlock:
+            return try .inputBlock(decodeInputBlockReason(&reader))
         case .requestKeyframe:
             return .requestKeyframe
         case .ping:
@@ -210,7 +230,7 @@ extension ControlMessage {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult:
+             .submitUnlockApproval, .unlockResult, .inputBlock:
             throw .unknownMessageTag(tag.rawValue)
         }
     }
