@@ -20,16 +20,17 @@ A device from this grant always reports `HIDVirtualDevice` and the transport `Vi
 | Function | `CGEvent` today | Virtual HID | Verdict |
 |---|---|---|---|
 | Type at the Lock Screen | Works in signed `VetroHost.app` (PR `#202`) | Expected to work | No gain |
-| Type in a Mac password prompt (`SecurityAgent`, `#200`) | Not measured, and reports conflict | Expected to work | Probe decides |
+| Type in a Mac password prompt (`SecurityAgent`, `#200`) | Not measured, and reports conflict | One third-party report with a different device type | Probe decides |
 | Type in a password field of a normal app | The Host gate of PR `#227` stops it | The same gate stops it | Policy, not technology |
 | Globe key alone and Globe window shortcuts | Partial in third-party reports | Works in third-party reports | Candidate |
+| Direct touch on the Mac picture from iPhone or iPad | Not possible | One third-party report on macOS 27, with a private property | Research only |
 | Keyboard and relative mouse for games that read raw devices | Probably not seen | Expected to work | Candidate |
-| Gamepad | Not possible | Works on macOS 27.3 only with the device IDs that macOS permits | Candidate with a legal check |
+| Gamepad | Not possible | Third-party reports show it on macOS 27 with permitted device IDs only. Apple gives no guarantee | Candidate with a legal check |
 | Caps Lock state from the Mac | Not available | The Mac sends the LED state to the device | Small gain |
 | Unicode text, emoji and dictation | Works | Not possible, because reports hold key positions | Keep `CGEvent` |
 | Absolute pointer, scroll phases and momentum | Works | Worse, because pointer acceleration changes the position | Keep `CGEvent` |
 | Mouse buttons 4 and 5 (`#164`) | `CGEvent` accepts them | No gain | Keep `CGEvent` |
-| Apple Pencil pressure and tilt (`#165`) | The fields reach `NSEvent` | Pressure is probably lost | Keep `CGEvent` |
+| Apple Pencil pressure and tilt (`#165`) | The fields reach `NSEvent` | Not proven | Keep `CGEvent` |
 | Media, volume and brightness keys | Works | Works | Keep `CGEvent` |
 | Native trackpad gestures | Works for the current gestures | Not proven, and needs the Apple vendor ID | Out |
 | iOS Simulator touch (`#163`) | Option and drag | Not suitable | Out |
@@ -39,6 +40,8 @@ A device from this grant always reports `HIDVirtualDevice` and the transport `Vi
 
 The owner runs `scripts/probe-virtual-hid.sh` on macOS 27.3 with the signed probe app.
 Each row sends one harmless key through `CGEventPost` and one through the virtual keyboard, with 0 passwords and 0 Return keys.
+The run is valid only when row 1 types 1 character through virtual HID. If it does not, record the entitlement and permission state and stop.
+Rows 2, 3 and 5 also record the active keyboard layout, `CGSSessionScreenIsLocked` and `IsSecureEventInputEnabled()`.
 
 | Row | Target | `CGEventPost` | Virtual HID |
 |---|---|---|---|
@@ -53,7 +56,7 @@ Each row sends one harmless key through `CGEventPost` and one through the virtua
 | 9 | Process stopped while a key is down | not measured | not measured |
 | 10 | Dark display while the Mac is awake | not measured | not measured |
 
-The report also records if Keyboard Setup Assistant opens, and if macOS shows a new permission prompt.
+The report also records device creation, removal after close, Keyboard Setup Assistant, and each new permission prompt.
 
 ## Sources
 
@@ -63,4 +66,5 @@ The report also records if Keyboard Setup Assistant opens, and if macOS shows a 
 - Accessibility grant for a virtual keyboard. `https://developer.apple.com/forums/thread/822647`.
 - Kernel behaviour. `https://github.com/apple-oss-distributions/IOHIDFamily`, tag `IOHIDFamily-2238.120.5`. The macOS 27.3 code can differ.
 - Gamepad IDs. `/System/Library/Extensions/AppleGameControllerPersonality.kext/Contents/Info.plist` on macOS 27.3, keys with `GCIOMatchVirtual`.
+- Permission split in macOS 27.3. `https://developer.apple.com/news/?id=oqng0zjk`.
 - Lock Screen baseline. `docs/reference/b18-s2-lock-screen-probe.md`.
