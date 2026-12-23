@@ -129,12 +129,12 @@ struct KeyTouchEngine: Equatable, Sendable {
         }
         let typed = touches[index].key.changesOtherKeys ? typeWaitingKeys() : []
         let touch = touches.remove(at: index)
-        let isTap = isOnKey && !touch.isUsed && !didUsePointer
+        let isShort = time - touch.start < Self.holdDelay
+        let isTap = isOnKey && !touch.isUsed && !didUsePointer && (touch.key.role != .function || isShort)
         switch touch.phase {
         case .waiting:
             return typed + (isTap || (isOnKey && !touch.key.changesOtherKeys) ? press(touch.key) : [])
         case .held:
-            let isShort = time - touch.start < Self.holdDelay
             let holdsItself = touch.heldModifier?.keyModifier == touch.key.modifier
             let latches = touch.key.changesOtherKeys && isTap && isShort && !(touch.context.isLatched && holdsItself)
             return typed + release(touch) + (latches ? [.press(touch.key.role)] : [])

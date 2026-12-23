@@ -170,6 +170,15 @@ struct KeyTouchEngineTests {
         #expect(engine.layer == .base)
     }
 
+    @Test("A long look at the fn keys leaves the letters in place after the finger lifts [control:keyboard-fn-look]")
+    func longHoldOnFunctionDoesNotLatch() {
+        var engine = KeyTouchEngine()
+        _ = down(Self.function, id: 1, in: &engine)
+        #expect(engine.layer == .function)
+        #expect(lift(1, in: &engine, at: 2).isEmpty)
+        #expect(engine.layer == .base)
+    }
+
     @Test("An assistive tool locks the fn layer, and a tap on fn closes it [control:keyboard-fn-lock]")
     func assistiveToolLocksTheLayer() {
         var engine = KeyTouchEngine()

@@ -1609,7 +1609,8 @@
         "keyboard-fast-rolls",
         "keyboard-repeat-modifier",
         "keyboard-chord-one-event",
-        "keyboard-modifier-frees"
+        "keyboard-modifier-frees",
+        "keyboard-fn-look"
       ]
     },
     {
