@@ -173,6 +173,7 @@ extension TrackpadGestureEngine {
     ) -> TrackpadGestureOutput {
         guard let current = activeTouches[touchID],
               let previous = context.previousTouches[touchID],
+              context.surface.bounds.contains(previous),
               context.surface.bounds.contains(current)
         else {
             return .empty

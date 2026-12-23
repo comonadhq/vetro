@@ -119,7 +119,8 @@ struct PointerSpeedTests {
         #expect(heights[0] < 125)
         #expect(heights[1] == heights[0])
         #expect(heights[2] == heights[0])
-        #expect(heights[4] > heights[3])
+        #expect(heights[3] == heights[0])
+        #expect(heights[4] == heights[0] + 12)
         #expect(cursor.normalizedPosition.x == 0.5)
     }
 
