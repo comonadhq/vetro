@@ -1621,7 +1621,8 @@
         "keyboard-modifier-frees",
         "keyboard-fn-look",
         "keyboard-fn-hold-action",
-        "keyboard-chord-hold-action"
+        "keyboard-chord-hold-action",
+        "keyboard-fn-slow-close"
       ]
     },
     {

@@ -190,6 +190,23 @@ struct KeyTouchEngineTests {
         #expect(engine.layer == .base)
     }
 
+    @Test("A slow press on fn closes the fn keys that a tap or a lock opened [control:keyboard-fn-slow-close]")
+    func slowPressClosesFunction() {
+        for isLocked in [true, false] {
+            var engine = KeyTouchEngine()
+            if isLocked {
+                engine.toggleFunctionLock()
+            } else {
+                _ = down(Self.function, id: 1, in: &engine)
+                _ = lift(1, in: &engine)
+            }
+            #expect(engine.layer == .function)
+            _ = down(Self.function, id: 2, in: &engine, at: 1)
+            #expect(lift(2, in: &engine, at: 1.35).isEmpty)
+            #expect(engine.layer == .base)
+        }
+    }
+
     @Test("A hold action uses up a tapped fn, and a held modifier does not [control:keyboard-fn-hold-action]")
     func holdActionUsesUpFunction() {
         for (hold, layer) in [
