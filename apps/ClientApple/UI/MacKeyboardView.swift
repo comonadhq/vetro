@@ -139,6 +139,7 @@ struct MacKeyboardView: View {
     }
 
     private func performAccessibleHold(_ holdAction: ToolbarHoldAction) {
+        store.showInputBlockNotice()
         if case let .modifier(modifier) = holdAction {
             store.toggleOnScreenModifier(modifier.keyModifier)
         } else {
