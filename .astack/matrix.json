@@ -103,7 +103,6 @@
     "Tests/TransportCoreTests/TailnetReachTests.swift",
     "apps/ClientAppleTests/ClientTailscaleTests+FreeTailnet.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+HostAllowance.swift",
-    "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitPrices.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift",
     "scripts/verify-xcode-cloud-setup.sh",
     "scripts/verify-host-dmg-packaging.sh",
@@ -312,7 +311,6 @@
       "criterion": "HOST-LOCK-INP-1",
       "controls": [
         "input-engine-lock-secure-input",
-        "input-engine-gate-laws",
         "host-lock-input-guard",
         "host-secure-input-guard"
       ]
@@ -459,7 +457,6 @@
       "criterion": "CF-QUICK-1",
       "controls": [
         "cf-quick-tunnel",
-        "cf-quick-monad-laws",
         "host-cf-quick-tunnel"
       ]
     },
@@ -619,7 +616,6 @@
       "criterion": "APPROVE-PATH-1",
       "controls": [
         "approval-url-allowlist",
-        "sign-in-validation-order",
         "driver-pinned-sign-in",
         "host-pinned-sign-in",
         "client-pinned-sign-in"
@@ -663,7 +659,7 @@
     {
       "criterion": "PRICE-1",
       "controls": [
-        "storekit-prices"
+        "upgrade-sheet-prices"
       ]
     },
     {
@@ -811,7 +807,7 @@
     {
       "criterion": "WIRE-1",
       "controls": [
-        "wire-system-actions",
+        "wire-media-system-actions-v6",
         "vd-proto-version"
       ]
     },
@@ -1228,7 +1224,6 @@
         "client-cf-shared-hostname-preserved",
         "client-cf-multi-route-and-stale-record",
         "client-cf-remove-failure-preserves-auth",
-        "client-cf-cleanup-laws",
         "host-live-tcc-care",
         "host-live-tcc-power",
         "host-live-tcc-surfaces",

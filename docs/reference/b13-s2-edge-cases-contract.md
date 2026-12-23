@@ -79,7 +79,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 These tests also guard the criteria, with no marker:
 
 - RELAY-CAP-1: `TestFlowCapReplacesHeaviestNodeFlowForANewPeer` and `TestGlobalLimitEvictsHeaviestNodeAndKeepsSingleFlowNode` in `Packages/VetroTailnet/go/relay/relay_test.go`.
-- REVOKE-1: "A Host restart after a stop at each revoke or save write leaves zero records of the revoked Client" in `Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift` and "HostRevokeMarks persists marks across instances and HostSessionController applies them on start" in `apps/HostMacTests/KeychainPeerStoreTests.swift`.
+- REVOKE-1: "A Host restart after a stop at each revoke or save write leaves zero records of the revoked Client" in `Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift` and "HostSessionController default revoke store reuses KeychainPeerStore backend when revokeMarkStore is nil" in `apps/HostMacTests/KeychainPeerStoreTests.swift`.
 - WALK-TRACE-1: "With the walk trace off, the renderer records zero present times and zero inputs", "A ready sink that delays or drops frames records only actual presentation times", and "DisplayPresentationObserver uses refresh timestamps and quarantines delayed batched metrics" in `apps/ClientAppleTests/WalkTraceTests.swift`.
 - HOST-PLIST-1: "Two private Host tailnet settings instances never share values" and "Zero HostMacTests source files touch the standard defaults suite" in `apps/HostMacTests/HostDefaultsCleanupTests.swift`.
 

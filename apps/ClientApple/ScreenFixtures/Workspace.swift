@@ -92,7 +92,7 @@
                     isMacPanelPresented: fixture == .macPanel
                 )
             }
-            .overlay(alignment: .bottomTrailing) {
+            .overlay(alignment: .topTrailing) {
                 if flags.showsUnlabeledButtonControl {
                     Button(
                         action: {},

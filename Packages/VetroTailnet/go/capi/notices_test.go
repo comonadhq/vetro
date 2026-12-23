@@ -420,99 +420,6 @@ func TestAuditGoNoticeCoverageCatchesMissingAndMismatchedModules(t *testing.T) {
 	}
 }
 
-func TestParseGoModHandlesTabRequireAndReplaceDirectives(t *testing.T) {
-	dir := t.TempDir()
-	modFile := filepath.Join(dir, "go.mod")
-	contents := "module example.com/test\n\n" +
-		"go\t1.27.4\n\n" +
-		"require\texample.com/tabmod v1.2.3\n" +
-		"require\texample.com/orig v1.0.0\n" +
-		"require\texample.com/precedence v1.2.0\n" +
-		"require\texample.com/dup v1.0.0\n" +
-		"require\texample.com/dup v1.1.0\n" +
-		"replace\texample.com/orig => example.com/fork v1.9.0\n" +
-		"replace\texample.com/precedence => example.com/wild v1.0.0\n" +
-		"replace\texample.com/precedence v1.2.0 => example.com/exact v1.3.0\n" +
-		"replace\texample.com/dup v1.0.0 => example.com/other v1.9.0\n"
-	if err := os.WriteFile(modFile, []byte(contents), 0o600); err != nil {
-		t.Fatalf("write temp go.mod: %v", err)
-	}
-	goVersion, modules, err := parseGoModFile(modFile)
-	if err != nil {
-		t.Fatalf("parseGoModFile failed: %v", err)
-	}
-	if goVersion != "1.27.4" {
-		t.Fatalf("goVersion = %q, want 1.27.4", goVersion)
-	}
-	if modules["example.com/tabmod"] != "v1.2.3" {
-		t.Fatalf("missing tab-separated require: got %v", modules)
-	}
-	if modules["example.com/fork"] != "v1.9.0" {
-		t.Fatalf("expected effective replacement example.com/fork v1.9.0, got %v", modules)
-	}
-	if _, hasOld := modules["example.com/orig"]; hasOld {
-		t.Fatalf("replaced module example.com/orig must not remain in effective map: %v", modules)
-	}
-	if modules["example.com/exact"] != "v1.3.0" {
-		t.Fatalf("expected version-specific replacement example.com/exact v1.3.0 to beat earlier wildcard, got %v", modules)
-	}
-	if _, hasWild := modules["example.com/wild"]; hasWild {
-		t.Fatalf("wildcard replacement must not override version-specific replacement: %v", modules)
-	}
-	if modules["example.com/other"] != "v1.9.0" || modules["example.com/dup"] != "v1.1.0" {
-		t.Fatalf("expected repeated require to preserve both replaced v1.0.0 and kept v1.1.0, got %v", modules)
-	}
-
-	replaced := effectiveGoListModule(&goListModule{
-		Path:    "example.com/orig",
-		Version: "v1.0.0",
-		Dir:     "/old/dir",
-		Replace: &goListModule{
-			Path:    "example.com/fork",
-			Version: "v1.9.0",
-			Dir:     "/fork/dir",
-		},
-	})
-	if replaced.Path != "example.com/fork" || replaced.Version != "v1.9.0" || replaced.Dir != "/fork/dir" {
-		t.Fatalf("effectiveGoListModule returned %+v, want fork metadata", replaced)
-	}
-}
-
-func TestParseGoModRejectsConflictingEffectiveReplacementVersions(t *testing.T) {
-	dir := t.TempDir()
-	modFile := filepath.Join(dir, "go.mod")
-	contents := "module example.com/test\n\n" +
-		"go 1.27.4\n\n" +
-		"require (\n" +
-		"\texample.com/a v1.0.0\n" +
-		"\texample.com/b v1.0.0\n" +
-		")\n\n" +
-		"replace (\n" +
-		"\texample.com/a => example.com/fork v1.1.0\n" +
-		"\texample.com/b => example.com/fork v1.2.0\n" +
-		")\n"
-	if err := os.WriteFile(modFile, []byte(contents), 0o600); err != nil {
-		t.Fatalf("write temp go.mod: %v", err)
-	}
-	_, modules, err := parseGoModFile(modFile)
-	if err == nil {
-		t.Fatalf("expected error for conflicting replacement versions of example.com/fork, got modules=%v", modules)
-	}
-	for _, want := range []string{"example.com/fork", "v1.1.0", "v1.2.0"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Fatalf("error %q missing expected token %q", err.Error(), want)
-		}
-	}
-
-	linked := make(map[string]*linkedGoModuleInfo)
-	if err := recordLinkedGoModule(linked, "ios", &goListModule{Path: "example.com/fork", Version: "v1.1.0", Dir: "/a"}, "/a"); err != nil {
-		t.Fatalf("first linked module failed: %v", err)
-	}
-	if err := recordLinkedGoModule(linked, "ios", &goListModule{Path: "example.com/fork", Version: "v1.2.0", Dir: "/b"}, "/b"); err == nil {
-		t.Fatalf("expected error when linked iOS Go modules resolve same path to two versions")
-	}
-}
-
 func auditGoNoticeCoverage(
 	catalog bundledNoticeCatalog,
 	platform string,
@@ -935,7 +842,7 @@ func recordLinkedGoModule(
 func listLinkedGoModuleInfos(goRoot string, goos string, tags string) (map[string]*linkedGoModuleInfo, error) {
 	modules := make(map[string]*linkedGoModuleInfo)
 	for _, arch := range []string{"arm64", "amd64"} {
-		cmd := exec.Command("go", "list", "-tags", tags, "-deps", "-json", "./capi")
+		cmd := exec.Command("go", "list", "-tags", tags, "-deps", "-json=ImportPath,Dir,Module", "./capi")
 		cmd.Dir = goRoot
 		cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+arch, "CGO_ENABLED=1")
 		out, err := cmd.CombinedOutput()

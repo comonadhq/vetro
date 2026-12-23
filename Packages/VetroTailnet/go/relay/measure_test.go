@@ -1,7 +1,8 @@
+//go:build relayperf
+
 package relay_test
 
 import (
-	"bytes"
 	"context"
 	"net"
 	"net/http/httptest"
@@ -75,10 +76,10 @@ func listenTailnetRelay(t *testing.T, host *tsnet.Server) []net.PacketConn {
 	return listeners
 }
 
-func dialTailnetRelay(t *testing.T, ctx context.Context, host, client *tsnet.Server, listeners []net.PacketConn) (*relay.Relay, *loopbackTarget, net.Conn) {
+func dialTailnetRelay(t *testing.T, ctx context.Context, host, client *tsnet.Server, listeners []net.PacketConn) net.Conn {
 	t.Helper()
 	target := startTarget(t, true)
-	r := startRelay(t, relay.Config{
+	startRelay(t, relay.Config{
 		Listeners:       listeners,
 		LoopbackPort:    target.port(),
 		IdleTimeout:     time.Minute,
@@ -92,37 +93,5 @@ func dialTailnetRelay(t *testing.T, ctx context.Context, host, client *tsnet.Ser
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	return r, target, conn
-}
-
-func TestRelayOverATailnetCarriesADatagramBothWaysAndNamesItsClientNode(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), tailnetStartWaitLimit)
-	defer cancel()
-	host, client := startTestTailnet(t, ctx)
-	clientIP4, _ := client.TailscaleIPs()
-	r, target, conn := dialTailnetRelay(t, ctx, host, client, listenTailnetRelay(t, host))
-
-	payload := []byte("vetro relay datagram")
-	if _, err := conn.Write(payload); err != nil {
-		t.Fatal(err)
-	}
-
-	reached := target.next(t)
-	if !bytes.Equal(reached.payload, payload) {
-		t.Errorf("loopback target got %q; want %q", reached.payload, payload)
-	}
-	if peer, ok := r.PeerForLoopbackPort(reached.addr.Port()); !ok || peer.Addr() != clientIP4 {
-		t.Errorf("PeerForLoopbackPort(%d) = %v, %v; want the client tailnet address %v", reached.addr.Port(), peer, ok, clientIP4)
-	}
-	if err := conn.SetReadDeadline(time.Now().Add(waitLimit)); err != nil {
-		t.Fatal(err)
-	}
-	echo := make([]byte, 2*len(payload))
-	n, err := conn.Read(echo)
-	if err != nil {
-		t.Fatalf("read the echo through the relay: %v", err)
-	}
-	if !bytes.Equal(echo[:n], payload) {
-		t.Errorf("client got %q back through the relay; want %q", echo[:n], payload)
-	}
+	return conn
 }

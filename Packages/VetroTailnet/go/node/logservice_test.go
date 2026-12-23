@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"fmt"
 	"io/fs"
+	"log"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -50,20 +52,43 @@ func (p *proxyRecorder) take() []string {
 	return requests
 }
 
-func productionBuildTags(t *testing.T) string {
-	t.Helper()
-	tags, err := os.ReadFile(filepath.Join("..", "build-tags"))
+var (
+	logNodeDir        string
+	productionLogNode = sync.OnceValues(buildProductionLogNode)
+	untaggedLogNode   = sync.OnceValues(func() (string, error) { return buildLogNode("untagged", "") })
+)
+
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "vetro-lognode-")
 	if err != nil {
-		t.Fatal(err)
+		log.Fatal(err)
 	}
-	return strings.TrimSpace(string(tags))
+	logNodeDir = dir
+	m.Run()
+	os.RemoveAll(dir)
 }
 
-func buildLogNode(t *testing.T, tags string) string {
-	t.Helper()
-	bin := filepath.Join(t.TempDir(), "lognode")
+func buildProductionLogNode() (string, error) {
+	tags, err := os.ReadFile(filepath.Join("..", "build-tags"))
+	if err != nil {
+		return "", err
+	}
+	return buildLogNode("production", strings.TrimSpace(string(tags)))
+}
+
+func buildLogNode(name, tags string) (string, error) {
+	bin := filepath.Join(logNodeDir, name)
 	if out, err := exec.Command("go", "build", "-tags", tags, "-o", bin, "./testdata/lognode").CombinedOutput(); err != nil {
-		t.Fatalf("build the log node with tags %q: %v\n%s", tags, err, out)
+		return "", fmt.Errorf("build the log node with tags %q: %w\n%s", tags, err, out)
+	}
+	return bin, nil
+}
+
+func logNode(t *testing.T, build func() (string, error)) string {
+	t.Helper()
+	bin, err := build()
+	if err != nil {
+		t.Fatal(err)
 	}
 	return bin
 }
@@ -100,30 +125,20 @@ func logServiceRequests(t *testing.T, bin, mode string, control *testcontrol.Ser
 	return slices.DeleteFunc(requests, func(r string) bool { return !strings.Contains(r, logtail.DefaultHost) })
 }
 
-func TestNodeSendsNoRequestToTheLogService(t *testing.T) {
+func TestNodeSendsNoLogsAndTellsTheControlPlane(t *testing.T) {
 	control := startControl(t, nil)
 	proxy := &proxyRecorder{}
 	proxyServer := httptest.NewServer(proxy)
 	t.Cleanup(proxyServer.Close)
 
-	vetro := buildLogNode(t, productionBuildTags(t))
+	vetro := logNode(t, productionLogNode)
 	if requests := logServiceRequests(t, vetro, "vetro", control, proxyServer.URL, proxy); len(requests) != 0 {
 		t.Errorf("a Vetro node sent %q to the log service; want 0 requests", requests)
 	}
-	stock := buildLogNode(t, "")
+	stock := logNode(t, untaggedLogNode)
 	if requests := logServiceRequests(t, stock, "stock", control, proxyServer.URL, proxy); len(requests) == 0 {
 		t.Errorf("positive control: a stock tsnet node sent no request to %s through the proxy", logtail.DefaultHost)
 	}
-}
-
-func TestNodeTellsTheControlPlaneItSendsNoLogs(t *testing.T) {
-	control := startControl(t, nil)
-	proxyServer := httptest.NewServer(&proxyRecorder{})
-	t.Cleanup(proxyServer.Close)
-
-	bin := buildLogNode(t, productionBuildTags(t))
-	runLogNode(t, bin, "vetro", control.BaseURL(), proxyServer.URL)
-	runLogNode(t, bin, "stock", control.BaseURL(), proxyServer.URL)
 
 	got := map[string]bool{}
 	for _, n := range control.AllNodes() {
@@ -237,7 +252,7 @@ func TestNodeStateDirectoryHoldsOnlyTheSealedStateFileAndPublicTailnetLockData(t
 	})
 	lockTailnet(t, startNode(t, control, peerName))
 
-	bin := buildLogNode(t, productionBuildTags(t))
+	bin := logNode(t, productionLogNode)
 	withPeer, exited := scanWithPeerAndAfterExit(t, bin, "vetro", control.BaseURL(), "lognode-vetro", peerName)
 	for phase, scan := range map[string]stateDirectoryScan{"with a peer in the netmap": withPeer, "after the node exits": exited} {
 		otherFiles := slices.DeleteFunc(slices.Clone(scan.files), isTailnetLockFile)
@@ -249,7 +264,7 @@ func TestNodeStateDirectoryHoldsOnlyTheSealedStateFileAndPublicTailnetLockData(t
 		}
 	}
 
-	stock, _ := scanWithPeerAndAfterExit(t, buildLogNode(t, ""), "stock", control.BaseURL(), "lognode-stock", peerName)
+	stock, _ := scanWithPeerAndAfterExit(t, logNode(t, untaggedLogNode), "stock", control.BaseURL(), "lognode-stock", peerName)
 	if !slices.ContainsFunc(stock.plaintext, func(hit string) bool { return strings.HasSuffix(hit, " holds the node name "+peerName) }) {
 		t.Errorf("positive control: the state directory of a stock node with a peer holds %q with plaintext %q; want the peer name %s", stock.files, stock.plaintext, peerName)
 	}

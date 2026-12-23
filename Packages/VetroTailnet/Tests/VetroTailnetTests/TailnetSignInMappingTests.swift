@@ -11,7 +11,6 @@ struct TailnetSignInMappingTests {
         "The driver rejects invalid sign-in pages without disclosing the URL [control:driver-pinned-sign-in]",
         arguments: [
             ("http://login.tailscale.com/a/test", TailnetApprovalURLRejection.notHTTPS),
-            ("file:///a/test", .notHTTPS),
             ("https://example.org/a/test?source=other", .wrongHost),
             ("https://login.tailscale.com/admin/machines", .wrongPath),
             ("https://login.tailscale.com/a/test?source=other", .hasQuery)

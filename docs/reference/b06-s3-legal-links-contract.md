@@ -33,10 +33,10 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| CLIENT-LEGAL-LINKS-1 | `client-upgrade-legal-links` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Upgrade sheet renders Terms and Privacy links in light and dark" |
+| CLIENT-LEGAL-LINKS-1 | `client-upgrade-legal-links` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Upgrade sheet renders Terms and Privacy links with and without prices" |
 | CLIENT-LEGAL-LINKS-1 | `client-settings-privacy-link` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Security and Plan settings render Privacy Policy and Terms links" |
 | CLIENT-LEGAL-LINKS-1 | `client-legal-links-laws` | `apps/ClientAppleTests/ClientLegalLinksTests.swift` | "Legal links stay unconditional in Release builds and obey resolver laws" |
-| CLIENT-LEGAL-LINKS-1 | `client-legal-links-ui` | `apps/ClientAppleUITests/LegalLinksUITests.swift` | "testUpgradeSheetOpensTermsOfUseAndPrivacyPolicyInLightAndDark" |
+| CLIENT-LEGAL-LINKS-1 | `client-legal-links-ui` | `apps/ClientAppleUITests/LegalLinksUITests.swift` | "testUpgradeSheetOpensTermsOfUseAndPrivacyPolicy" |
 | SITE-PRIVACY-POLICY-1 | `site-privacy-policy` | `apps/website/src/lib/copy-contract.test.tsx` | "the website exposes the privacy policy in sitemap, footer, and llms" |
 
 ## Formal model

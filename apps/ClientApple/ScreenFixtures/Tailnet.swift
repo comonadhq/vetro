@@ -149,12 +149,11 @@
                 settings.setNodeName(nodeName)
             }
 
-            let shouldFailUpgrade = ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-upgrade-offline")
             let adapter = switch fixture {
             case .upgrade, .connectionCheck:
                 StoreKitEntitlementAdapter(
                     entitlementMode: .storeKitManaged,
-                    billingClient: FixtureStoreKitBillingClient(shouldFail: shouldFailUpgrade)
+                    billingClient: FixtureStoreKitBillingClient()
                 )
             case .page, .joinCard:
                 StoreKitEntitlementAdapter(entitlementMode: .selfBuilt)
@@ -228,13 +227,8 @@
     }
 
     private struct FixtureStoreKitBillingClient: StoreKitBillingClient {
-        let shouldFail: Bool
-
         func loadProducts(ids _: [String]) async throws -> [StoreKitProductInfo] {
-            if shouldFail {
-                throw URLError(.notConnectedToInternet)
-            }
-            return [
+            [
                 StoreKitProductInfo(
                     id: StoreKitProductID.personalYearly.rawValue,
                     displayName: "Vetro Personal Yearly",

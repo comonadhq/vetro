@@ -55,7 +55,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 ## Relay latency budget
 
-- `go test` with the build tags runs a functional relay check over a test tailnet, and no p50 or loss budget (`Packages/VetroTailnet/go/relay/measure_test.go`).
+- `go test` with the build tags runs a functional relay check over a test tailnet, and no p50 or loss budget (`TestClientPacketPathCarriesDatagramsThroughTheHostRelay` in `Packages/VetroTailnet/go/node/live_test.go`).
 - The budget test runs only with the `relayperf` build tag (`Packages/VetroTailnet/go/relay/measure_perf_test.go`).
 - `.github/workflows/relay-perf.yml` runs the budget test on each push to main.
 - It also runs the budget test on each PR that changes `Packages/VetroTailnet/go/relay/`, `go.mod`, `go.sum` or `build-tags` in `Packages/VetroTailnet/go/`.
@@ -107,10 +107,10 @@ These tests also guard the criteria, with no marker:
 - QUIC-NAME-1: "A probe dials beside an active Session when the Host listens on a port that an earlier Client used" in `QuicTransportTests.swift`.
 - DWSS-STOP-1: "Handshake deadline closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets automatically" in `DualWebSocketHardeningTests.swift`.
 - FAILOVER-WAIT-1: each test of `ClientFailoverEdgeRegressionTests.swift` that calls `waitUntilFailoverCondition`.
-- HEARTBEAT-1: "Production default heartbeat policy tears down a silent control drop and stalled control writes" in `DualWebSocketReliabilityTests.swift`.
+- HEARTBEAT-1: "Heartbeat policy tears down stalled control writes" in `DualWebSocketReliabilityTests.swift`.
 - HEARTBEAT-1: "Default heartbeat tick cadence expires within 2.5 seconds even after boundary misses" in `DualWebSocketTeardownAndHeartbeatTests.swift`.
-- RELAY-PERF-1: `TestRelayOverATailnetCarriesADatagramBothWaysAndNamesItsClientNode` in `measure_test.go`.
-- HOST-DEFAULTS-1: "A pending sign-in URL opens in the browser once, and only while the window shows" in `HostRemoteSetupTests.swift`.
+- RELAY-PERF-1: `TestClientPacketPathCarriesDatagramsThroughTheHostRelay` in `Packages/VetroTailnet/go/node/live_test.go`.
+- HOST-DEFAULTS-1: "With the window closed, the menu bar says Not signed in until Vetro opens the sign-in page" in `HostRemoteSetupTests.swift`.
 
 ## Formal model
 
