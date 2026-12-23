@@ -1647,7 +1647,8 @@
         "picture-lift-typing",
         "picture-lift-zoom",
         "picture-lift-pinch-cancel",
-        "picture-lift-resting-finger"
+        "picture-lift-resting-finger",
+        "picture-lift-new-display"
       ]
     },
     {

@@ -12,10 +12,14 @@ struct WorkspaceVideoRegionView: View {
         let settledZoomCount: Int
         let band: ClosedRange<CGFloat>?
         let size: CGSize
+        let videoSize: CGSize
         let isTouched: Bool
 
         func hasOnlyMoved(since other: Self) -> Bool {
-            settledZoomCount == other.settledZoomCount && band == other.band && size == other.size
+            settledZoomCount == other.settledZoomCount
+                && band == other.band
+                && size == other.size
+                && videoSize == other.videoSize
         }
     }
 
@@ -28,6 +32,7 @@ struct WorkspaceVideoRegionView: View {
             settledZoomCount: store.cursorState.settledZoomCount,
             band: followsPointer || store.screenState.typingView != .idle ? uncoveredBand : nil,
             size: size,
+            videoSize: store.videoRenderer.videoSize,
             isTouched: !store.pictureTouchEngine.activeTouches.isEmpty
         )
     }
@@ -48,7 +53,7 @@ struct WorkspaceVideoRegionView: View {
                     withAnimation(isAnimated ? .easeOut(duration: 0.25) : nil) {
                         store.cursorState.keepPointer(
                             in: next.band,
-                            videoSize: store.videoRenderer.videoSize,
+                            videoSize: next.videoSize,
                             containerSize: next.size
                         )
                     }

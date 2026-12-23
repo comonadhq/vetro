@@ -140,6 +140,20 @@ struct PictureLiftTests {
     }
 
     @MainActor
+    @Test("A new Mac display keeps the pointer above the keys [control:picture-lift-new-display]")
+    func newDisplayKeepsThePointerAboveTheKeys() async throws {
+        let start = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.9))
+        try await withRegion(model: .pointer, cursor: start) { region in
+            let renderer = region.store.videoRenderer
+            FixturePicture.present(on: renderer, size: CGSize(width: 3440, height: 1000))
+            #expect(await region.settles(at: 149))
+            FixturePicture.present(on: renderer, size: CGSize(width: 2560, height: 1600))
+            #expect(region.shownY > 149)
+            #expect(await region.settles(at: 149))
+        }
+    }
+
+    @MainActor
     @Test("The picture moves for the first letter when a resting finger lifts [control:picture-lift-resting-finger]")
     func liftWaitsForTheRestingFinger() async throws {
         let start = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.9))
