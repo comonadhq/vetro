@@ -17,7 +17,7 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: Packages/VetroTailnet/build/VetroTailnetGo.xcframework
-        key: tailnet-xcframework-${{ steps.xcode.outputs.build }}-${{ hashFiles('Packages/VetroTailnet/go/**', 'Packages/VetroTailnet/headers/**', 'Packages/VetroTailnet/VetroTailnetGo.xcframework.sha256', 'scripts/build-tailnet-xcframework.sh') }}
+        key: tailnet-xcframework-${{ steps.xcode.outputs.build }}-${{ hashFiles('Packages/VetroTailnet/go/**', '!Packages/VetroTailnet/go/**/*_test.go', 'Packages/VetroTailnet/headers/**', 'Packages/VetroTailnet/VetroTailnetGo.xcframework.sha256', 'scripts/build-tailnet-xcframework.sh') }}
 
     - name: Install Go
       if: steps.store.outputs.cache-hit != 'true'
