@@ -170,8 +170,7 @@ if check_legal_links == "1":
         "--vetro-ui-test-privacy-snapshot",
         "--vetro-ui-test-lock-disabled",
         "--vetro-ui-test-cold-launch-locked",
-        "--vetro-ui-test-screen",
-        "ui-test-screen/",
+        "ui-test-screen",
     )
     for marker in forbidden_debug_markers:
         if marker in binary_and_symbol_corpus:
