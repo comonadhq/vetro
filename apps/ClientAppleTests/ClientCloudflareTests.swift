@@ -311,9 +311,7 @@ private func verifyCloudflareConnectionCheckAndConnect(
     try await store.clearCloudflareAuth(forHostname: "mac.example.com")
     await store.runConnectionCheck(for: paired, timeoutSeconds: 2.0)
     #expect(store.diagnosticResults.count == 1)
-    if case .authFailed = store.diagnosticResults[0].status {} else {
-        Issue.record("Expected authFailed without CF Access JWT, got \(store.diagnosticResults[0].status)")
-    }
+    #expect(store.diagnosticResults[0].status == .authFailed(.cloudflareAccessSignInRequired))
 
     try await store.saveCloudflareAccessJWT(validJWT, forHostname: "mac.example.com")
     await store.runConnectionCheck(for: paired, timeoutSeconds: 2.0)

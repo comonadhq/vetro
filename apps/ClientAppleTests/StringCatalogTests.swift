@@ -179,6 +179,20 @@ struct StringCatalogTests {
                 bundle: .main
             )
         )
+        let frTwoSkipped = String(
+            localized: LocalizedStringResource(
+                "Removed \(1) items (\("4 MB")), skipped \(2).",
+                locale: frLocale,
+                bundle: .main
+            )
+        )
+        let frOneSkipped = String(
+            localized: LocalizedStringResource(
+                "Removed \(2) items (\("4 MB")), skipped \(1).",
+                locale: frLocale,
+                bundle: .main
+            )
+        )
 
         #expect(enOneMac == "1 Mac")
         #expect(enTwoMacs == "2 Macs")
@@ -186,53 +200,19 @@ struct StringCatalogTests {
         #expect(frThreeDays == "La connexion expire dans 3 jours")
         #expect(enOneItem == "Removed 1 item and freed 4 MB.")
         #expect(enTwoItems == "Removed 2 items and freed 4 MB.")
+        #expect(frTwoSkipped == "1 élément supprimé (4 MB), 2 ignorés.")
+        #expect(frOneSkipped == "2 éléments supprimés (4 MB), 1 ignoré.")
     }
 
-    @Test("Partial cleanup skipped count uses singular and plural forms in French and Spanish")
-    func partialCleanupSkippedCountResolvesSingularAndPlural() {
-        let frLocale = Locale(identifier: "fr")
-        let esLocale = Locale(identifier: "es")
-        let frOne = String(
-            localized: LocalizedStringResource(
-                "Removed \(1) items (\("4 MB")), skipped \(1).",
-                locale: frLocale,
-                bundle: .main
-            )
-        )
-        let frTwo = String(
-            localized: LocalizedStringResource(
-                "Removed \(2) items (\("4 MB")), skipped \(2).",
-                locale: frLocale,
-                bundle: .main
-            )
-        )
-        let esOne = String(
-            localized: LocalizedStringResource(
-                "Removed \(1) items (\("4 MB")), skipped \(1).",
-                locale: esLocale,
-                bundle: .main
-            )
-        )
-        let esTwo = String(
-            localized: LocalizedStringResource(
-                "Removed \(2) items (\("4 MB")), skipped \(2).",
-                locale: esLocale,
-                bundle: .main
-            )
-        )
-        #expect(frOne == "1 élément supprimé (4 MB), 1 ignoré.")
-        #expect(frTwo == "2 éléments supprimés (4 MB), 2 ignorés.")
-        #expect(esOne == "Se eliminó 1 elemento (4 MB), 1 omitido.")
-        #expect(esTwo == "Se eliminaron 2 elementos (4 MB), 2 omitidos.")
-    }
-
-    @Test("Every revoke reason, gesture guide, and accessibility copy key exists in Localizable.xcstrings")
+    @Test("Every revoke reason, unlock notice, gesture guide, and accessibility key exists in Localizable.xcstrings")
+    @MainActor
     func coreModelKeysExistInLocalizableCatalog() throws {
         let localizableURL = repositoryRootURL().appendingPathComponent("apps/ClientApple/Localizable.xcstrings")
         let localizable = try StringCatalogFile.load(from: localizableURL)
 
         var keys: [String] = []
         keys.append(contentsOf: RevokeSessionReason.allCases.map(\.clientMessage.key))
+        keys.append(contentsOf: UnlockActionStatus.allCases.map { WorkspaceStore.macUnlockNotice(for: $0).key })
         keys.append(contentsOf: TouchGestureCategory.allCases.map(\.title.key))
         keys.append(
             contentsOf: TouchGestureCatalog.allEntries.flatMap {

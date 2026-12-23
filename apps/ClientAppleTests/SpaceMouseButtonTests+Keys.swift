@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreProtocol
 import Foundation
+import QuartzCore
 import Testing
 @testable import VetroClient
 
@@ -73,12 +74,13 @@ extension SpaceMouseButtonTests {
         defer { Task { await rig.store.disconnect(reason: "test complete") } }
         rig.store.toggleOnScreenModifier(.shift)
         let arrow = rig.key("right")
-        rig.keyboard.touchesBegan([arrow], with: nil)
+        let start = CACurrentMediaTime() - KeyTouchEngine.repeatDelay
+        _ = rig.controller.began(id: 1, at: arrow.location, on: rig.placement, at: start)
         let deadline = ContinuousClock.now + .seconds(5)
         while await keyDowns(rig).count < 3, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }
-        rig.keyboard.touchesEnded([arrow], with: nil)
+        rig.controller.ended(id: 1, isOnKey: true, at: CACurrentMediaTime())
         #expect(await keyDowns(rig)
             .prefix(3) == Array(repeating: down(MacKeycodeMap.rightArrow, [.shift]), count: 3)[...])
     }
@@ -150,6 +152,7 @@ extension SpaceMouseButtonTests {
         let rig = try await makeRig()
         defer { Task { await rig.store.disconnect(reason: "test complete") } }
         rig.store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: true))
+        rig.store.screenState.pictureReturnDelay = .zero
         let picture = IndirectPointerCaptureUIView(store: rig.store, isRelativeTrackpadModeActive: false)
         picture.frame = CGRect(x: 0, y: 0, width: 874, height: 402)
         rig.tap(rig.key("a"))
@@ -157,10 +160,10 @@ extension SpaceMouseButtonTests {
         picture.touchesBegan(Set(fingers), with: SyntheticTouchEvent(at: 1))
         picture.handlePinch(state: .began, scale: 1.2, location: CGPoint(x: 360, y: 100), touchCount: 2)
         picture.touchesEnded([fingers[0]], with: SyntheticTouchEvent(at: 1.2))
-        try await Task.sleep(for: .milliseconds(700))
+        await rig.store.screenState.pictureReturn?.value
         #expect(rig.store.screenState.typingView == .touchedAfterTyping)
         picture.touchesEnded([fingers[1]], with: SyntheticTouchEvent(at: 2))
-        try await Task.sleep(for: .milliseconds(700))
+        await rig.store.screenState.pictureReturn?.value
         #expect(rig.store.screenState.typingView == .idle)
     }
 }

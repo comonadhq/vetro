@@ -310,6 +310,7 @@ extension DirectPictureTouchTests {
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            videoRenderer: HardwareVideoRenderer(sink: TrackingDisplaySink()),
             faceIDLockController: faceIDLockController,
             enableBonjour: false,
             transportFactory: { _ in transport }
@@ -330,7 +331,7 @@ extension DirectPictureTouchTests {
             if ContinuousClock.now >= deadline {
                 throw ProtocolError.invalidState(expected: "readyInputSurfaceRevision", actual: "nil")
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(1))
         }
         return (store, transport)
     }

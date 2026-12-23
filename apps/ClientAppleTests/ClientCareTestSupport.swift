@@ -135,6 +135,16 @@ enum ClientCareTestSupport {
         #expect(await predicate())
     }
 
+    static func waitUntilEarlierFramesHandled(
+        on transport: RecordingCareControlTransport,
+        pingTimestamp: UInt64
+    ) async throws {
+        try await enqueueControl(.ping(timestampMs: pingTimestamp), on: transport)
+        try await waitUntilCareCondition {
+            await transport.sentControlMessages.contains(.pong(timestampMs: pingTimestamp))
+        }
+    }
+
     static func openCleanupAndQueueConfirm(
         store: WorkspaceStore,
         transport: RecordingCareControlTransport,

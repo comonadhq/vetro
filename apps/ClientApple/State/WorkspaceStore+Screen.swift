@@ -16,15 +16,15 @@ struct ClientScreenState {
     var isBlockNoticeVisible = false
     var typingView = TypingView.idle
     var pictureReturn: Task<Void, Never>?
+    var pictureReturnDelay = Duration.seconds(DirectPictureTouchEngine.secondTapMaxIntervalSeconds)
     var pictureMotion: Task<Void, Never>?
+    var pictureMotionSeconds: TimeInterval = 0.25
     var pictureTarget: CGFloat?
     var isPencilNear = false
     var pictureRegionSize = CGSize(width: 320, height: 200)
 }
 
 extension WorkspaceStore {
-    private static let pictureMotionSeconds: TimeInterval = 0.25
-
     var screenSetup: ScreenSetup {
         screenState.setup
     }
@@ -48,8 +48,9 @@ extension WorkspaceStore {
         guard screenState.typingView == .touchedAfterTyping else {
             return
         }
+        let delay = screenState.pictureReturnDelay
         screenState.pictureReturn = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(DirectPictureTouchEngine.secondTapMaxIntervalSeconds))
+            try? await Task.sleep(for: delay)
             guard let self, !Task.isCancelled, screenState.typingView == .touchedAfterTyping else {
                 return
             }
@@ -104,7 +105,7 @@ extension WorkspaceStore {
         let start = CACurrentMediaTime()
         screenState.pictureMotion = Task { [weak self] in
             while let self, !Task.isCancelled, let target = screenState.pictureTarget {
-                let progress = (CACurrentMediaTime() - start) / Self.pictureMotionSeconds
+                let progress = (CACurrentMediaTime() - start) / screenState.pictureMotionSeconds
                 guard progress < 1 else {
                     movePicture(toLift: target, isAnimated: false)
                     return

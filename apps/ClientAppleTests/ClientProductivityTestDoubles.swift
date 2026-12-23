@@ -352,6 +352,11 @@ actor ProductivityTransportDouble: ClientTransportSession {
         }
     }
 
+    func deliverPing(timestampMs: UInt64) throws {
+        let ping = ControlMessage.ping(timestampMs: timestampMs)
+        try deliverInbound(WireFrame(channel: .control, payload: ping.encode()))
+    }
+
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
         if isClosed {
             throw .connectionClosed

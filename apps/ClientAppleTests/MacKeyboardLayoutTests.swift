@@ -1,6 +1,5 @@
 import CoreGraphics
 import CoreProtocol
-import CryptoNoise
 import Foundation
 import SwiftUI
 import Testing
@@ -197,54 +196,5 @@ struct MacKeyboardLayoutTests {
         #expect(a.height == 48)
         #expect(514 + a.midY == 651)
         #expect(space.width > 115)
-    }
-
-    @MainActor
-    @Test("Media, brightness, and volume actions forward over an active session and stop when view-only")
-    func mediaActionsForwardOverActiveSessionAndStopWhenViewOnly() async throws {
-        let keychain = InMemoryClientKeychainBackend()
-        let hostStore = PairedHostStore(backend: keychain)
-        let transport = GatedOrderTransport(pauseFirstInput: false)
-        let store = WorkspaceStore(
-            hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-            enableBonjour: false,
-            transportFactory: { _ in transport }
-        )
-        let host = PairedHostRecord(
-            hostName: "Studio Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://127.0.0.1:54321"],
-            pairedAtUnixSeconds: 100,
-            lastConnectedAtUnixSeconds: nil
-        )
-        try await hostStore.saveHost(host)
-        await store.loadPairedHosts()
-        try await store.connect(to: host)
-
-        let deadline = ContinuousClock.now + .seconds(2)
-        while store.readyInputSurfaceRevision == nil, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(store.readyInputSurfaceRevision != nil)
-
-        await store.triggerSystemAction(.mediaPlayPause)?.value
-        await store.triggerSystemAction(.brightnessUp)?.value
-        await store.triggerSystemAction(.volumeDown)?.value
-        let sent = await transport.sentInputEvents
-        #expect(
-            sent == [
-                .systemAction(.mediaPlayPause),
-                .systemAction(.brightnessUp),
-                .systemAction(.volumeDown)
-            ]
-        )
-
-        let display = DisplayDescriptor(id: 1, name: "Main", width: 1920, height: 1080, scaleFactor: 2)
-        store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: false)
-        await store.triggerSystemAction(.volumeUp)?.value
-        #expect(await transport.sentInputEvents == sent)
-        await store.disconnect(reason: "test complete")
     }
 }

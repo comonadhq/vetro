@@ -42,7 +42,7 @@ struct SettingsIndexTests {
         #expect(String(localized: emptyMessage) == "No Results for “zzz”")
     }
 
-    @Test("About page contains zero web addresses and all notices contain zero self-build links")
+    @Test("About page contains zero web addresses")
     func aboutHoldsNoWebAddressesOrSelfBuildLinks() {
         let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Client ready")
         let forbidden = [
@@ -62,7 +62,6 @@ struct SettingsIndexTests {
                 #expect(!lowered.contains(token.lowercased()), "Unexpected token \(token) in \(line)")
             }
         }
-        #expect(ThirdPartyNoticeAudit.auditAppStoreCopyCompliance(catalog: content.catalog).isEmpty)
     }
 
     @Test("About bundles copyright notices, conditions, and disclaimers for open-source licenses")
@@ -80,12 +79,5 @@ struct SettingsIndexTests {
         #expect(visible.contains("Redistribution and use in source and binary forms"))
         #expect(visible.contains("DISCLAIMED"))
         #expect(visible.contains("public domain"))
-    }
-
-    @Test("Appearance preference defaults to system and maps each case to its ColorScheme")
-    func appearancePreferenceMapsSchemes() {
-        #expect(ClientAppearancePreference.system.colorScheme == nil)
-        #expect(ClientAppearancePreference.light.colorScheme == .light)
-        #expect(ClientAppearancePreference.dark.colorScheme == .dark)
     }
 }

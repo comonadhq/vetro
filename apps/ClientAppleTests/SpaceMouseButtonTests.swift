@@ -13,6 +13,7 @@ struct SpaceMouseButtonTests {
         let store: WorkspaceStore
         let transport: GatedOrderTransport
         let trackpad: TrackpadControlUIView
+        let controller: KeyboardTouchController
         let keyboard: KeyboardTouchUIView
         let placement: KeyboardPlacement
 
@@ -51,7 +52,14 @@ struct SpaceMouseButtonTests {
         let controller = KeyboardTouchController(store: store)
         let keyboard = KeyboardTouchUIView(controller: controller, placement: placement)
         keyboard.frame = CGRect(x: 0, y: 0, width: 402, height: 360)
-        return Rig(store: store, transport: transport, trackpad: trackpad, keyboard: keyboard, placement: placement)
+        return Rig(
+            store: store,
+            transport: transport,
+            trackpad: trackpad,
+            controller: controller,
+            keyboard: keyboard,
+            placement: placement
+        )
     }
 
     func isButton(_ event: InputEvent, isDown: Bool) -> Bool {
@@ -241,6 +249,7 @@ struct SpaceMouseButtonTests {
         let rig = try await makeRig()
         defer { Task { await rig.store.disconnect(reason: "test complete") } }
         rig.store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: true))
+        rig.store.screenState.pictureReturnDelay = .zero
         let picture = IndirectPointerCaptureUIView(store: rig.store, isRelativeTrackpadModeActive: false)
         picture.frame = CGRect(x: 0, y: 0, width: 874, height: 402)
         let tapPicture = {
@@ -248,18 +257,17 @@ struct SpaceMouseButtonTests {
             picture.touchesBegan([finger], with: SyntheticTouchEvent(at: 1))
             picture.touchesEnded([finger], with: SyntheticTouchEvent(at: 1.05))
         }
-        let settle = { try await Task.sleep(for: .milliseconds(700)) }
         tapPicture()
         rig.tap(rig.key("a"))
-        try await settle()
+        await rig.store.screenState.pictureReturn?.value
         #expect(rig.store.screenState.typingView == .typing)
         tapPicture()
         rig.tap(rig.key("a"))
-        try await settle()
+        await rig.store.screenState.pictureReturn?.value
         #expect(rig.store.screenState.typingView == .typing)
         tapPicture()
         #expect(rig.store.screenState.typingView == .touchedAfterTyping)
-        try await settle()
+        await rig.store.screenState.pictureReturn?.value
         #expect(rig.store.screenState.typingView == .idle)
 
         rig.tap(rig.key("a"))

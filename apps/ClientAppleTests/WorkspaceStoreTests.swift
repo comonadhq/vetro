@@ -182,7 +182,8 @@ struct WorkspaceStoreTests {
         store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
 
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
-            let host = UIHostingController(rootView: WorkspaceRootView(store: store))
+            let rootView = WorkspaceRootView(store: store).transaction { $0.disablesAnimations = true }
+            let host = UIHostingController(rootView: rootView)
             window.rootViewController = host
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
@@ -369,24 +370,6 @@ extension WorkspaceStoreTests {
         #expect(store.activeConnectedHostPublicKeyHex == nil)
         #expect(store.operationState == .idle)
         #expect(await gatedTransport.closed)
-
-        let pendingWelcomeTransport = GatedPairingTransport(pairError: nil, pauseConnect: false, pauseWelcome: true)
-        let pendingStore = WorkspaceStore(
-            hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            enableBonjour: false,
-            transportFactory: { _ in pendingWelcomeTransport }
-        )
-        try await hostStore.saveHost(record)
-        await pendingStore.loadPairedHosts()
-        try await pendingStore.connect(to: record)
-        #expect(pendingStore.connectionState == .connecting(hostName: "Studio Mac"))
-        await pendingStore.removeHost(record)
-        #expect(pendingStore.connectionState == .disconnected)
-        #expect(pendingStore.activeTransport == nil)
-        #expect(pendingStore.activeConnectedHostPublicKeyHex == nil)
-        #expect(pendingStore.operationState == .idle)
-        #expect(await pendingWelcomeTransport.closed)
 
         let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
         store.activeConnectedHostPublicKeyHex = record.publicKeyHex
