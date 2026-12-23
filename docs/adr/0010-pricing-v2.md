@@ -1,6 +1,6 @@
 # 0010. Pricing v2 gives Free one Mac over Tailscale and replaces Cloud Pro with a Tunnels plan
 
-Status: Accepted
+Status: Superseded by 0014
 Date: 2026-12-05
 Supersedes: none
 Amends: 0005 D1, 0005 D2, 0008 D1
