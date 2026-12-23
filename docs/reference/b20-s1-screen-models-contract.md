@@ -30,7 +30,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 - `ToolFanView` shows one button. In Split it stays on the trackpad. In Full it floats at the lower right corner, or between the two key halves, and it fades after 3 seconds (`apps/ClientApple/UI/Deck/ToolFanView.swift`).
 - The fan shows Pointer, Touch, Split View, Keyboard, Windows and This Mac, each with a name and a symbol. A white edge marks each active tool.
-- With VoiceOver or an accessibility text size, a list replaces the fan.
+- With VoiceOver or an accessibility text size, a list replaces the fan. The list sits above the button, inside the window, and it scrolls when the space is small.
 - An open fan is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it, and a closed fan has no hidden tools.
 - `MacPanelView` holds sound, clipboard, files, zoom, resources, power, care, help and End Session (`apps/ClientApple/UI/Deck/MacPanelView.swift`). It replaces the top strip, the deck bar and both More menus.
 - The panel opens as high as its content, so End Session is visible without a scroll at the default text size.
@@ -106,6 +106,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-LAYOUT-1 | `full-keyboard-place`, `full-keyboard-fits`, `shortcut-bar-place`, `split-keeps-trackpad`, `split-divider-stays` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
+| SM-TOOL-1 | `tool-list-fits` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-POINTER-1 | `pointer-speed-curve`, `pointer-speed-one-path`, `pointer-speed-zoom`, `pointer-stops-at-edge`, `pointer-survives-second-touch`, `pointer-one-finger-counter` | `apps/ClientAppleTests/PointerSpeedTests.swift` |
 | SM-CLICK-1 | `tapped-modifier-click`, `tapped-modifier-drag`, `modifier-holders`, `keyboard-repeat-own-modifiers` | `apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift` |

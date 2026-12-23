@@ -66,15 +66,18 @@ struct ToolFanView: View {
     let setup: ScreenSetup
     let canSplit: Bool
     let blockedReason: LocalizedStringResource?
+    let listRoom: CGSize
     @Binding var isOpen: Bool
     let onSelect: (ScreenTool) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+    @ScaledMetric(relativeTo: .body) private var listTextWidth: CGFloat = 144
     @State private var isResting = false
 
     private static let restDelay: Duration = .seconds(3)
+    private static let narrowestList: CGFloat = 240
 
     private var tools: [ScreenTool] {
         ScreenTool.offered(canSplit: canSplit)
@@ -202,6 +205,22 @@ struct ToolFanView: View {
     }
 
     private var list: some View {
+        ViewThatFits(in: .vertical) {
+            listRows
+            ScrollView {
+                listRows
+            }
+            .scrollIndicatorsFlash(onAppear: true)
+        }
+        .frame(width: min(listRoom.width, max(Self.narrowestList, listTextWidth)))
+        .background(palette.card.color)
+        .clipShape(.rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+        .shadow(color: .black.opacity(0.3), radius: 20, y: 8)
+        .frame(height: listRoom.height, alignment: .bottom)
+        .offset(y: -(listRoom.height + FoldGeometryAdapter.toolButtonSize) / 2 - FoldGeometryAdapter.toolListGap)
+    }
+
+    private var listRows: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(tools) { tool in
                 Button {
@@ -211,7 +230,8 @@ struct ToolFanView: View {
                         Text(tool.title)
                     } icon: {
                         Image(systemName: tool.systemImage)
-                            .frame(width: 32)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                            .frame(width: 44)
                     }
                     .font(.body.weight(.semibold))
                     .foregroundStyle(palette.textPrimary.color)
@@ -226,11 +246,6 @@ struct ToolFanView: View {
             }
         }
         .padding(.vertical, 8)
-        .frame(width: 280)
-        .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
-        .shadow(color: .black.opacity(0.3), radius: 20, y: 8)
-        .fixedSize()
-        .offset(y: -190)
     }
 
     private func animation(at index: Int) -> Animation {

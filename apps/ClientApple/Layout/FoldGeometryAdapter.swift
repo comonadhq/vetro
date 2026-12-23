@@ -123,6 +123,7 @@ struct WorkspaceLayoutRects: Equatable, Sendable {
 enum FoldGeometryAdapter {
     static let toolButtonSize: CGFloat = 52
     static let toolButtonInset: CGFloat = 12
+    static let toolListGap: CGFloat = 8
 
     private static let creaseClearance: CGFloat = 6
 
@@ -218,6 +219,13 @@ enum FoldGeometryAdapter {
         return CGPoint(
             x: layout.videoFrame.maxX - reach - (isFull ? snapshot.safeArea.trailing : 0),
             y: min(layout.videoFrame.maxY - reach, lowest)
+        )
+    }
+
+    static func toolListRoom(above button: CGPoint, snapshot: FoldGeometrySnapshot) -> CGSize {
+        CGSize(
+            width: max(0, button.x + toolButtonSize / 2 - toolButtonInset - snapshot.safeArea.leading),
+            height: max(0, button.y - toolButtonSize / 2 - toolListGap * 2 - snapshot.safeArea.top)
         )
     }
 

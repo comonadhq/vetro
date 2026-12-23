@@ -46,6 +46,31 @@ extension FoldablePoseLayoutTests {
         }
     }
 
+    @Test("The list of tools for large text stays inside each window [control:tool-list-fits]")
+    func toolListStaysInsideTheWindow() {
+        let sizes = Self.phones.map(\.size) + Self.phones.map { CGSize(width: $0.size.height, height: $0.size.width) }
+            + Self.iPads + [CGSize(width: 1024, height: 402)]
+        for size in sizes {
+            for view in ScreenView.allCases {
+                let snapshot = FoldGeometrySnapshot(
+                    containerSize: size,
+                    safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0),
+                    view: view,
+                    isPad: size.width >= 1000
+                )
+                let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
+                let button = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
+                let room = FoldGeometryAdapter.toolListRoom(above: button, snapshot: snapshot)
+                let bottom = button.y - FoldGeometryAdapter.toolButtonSize / 2 - FoldGeometryAdapter.toolListGap
+                let right = button.x + FoldGeometryAdapter.toolButtonSize / 2
+                #expect(room.height >= 104, "\(size) \(view)")
+                #expect(room.width >= 280, "\(size) \(view)")
+                #expect(bottom - room.height >= snapshot.safeArea.top, "\(size) \(view)")
+                #expect(right - room.width >= snapshot.safeArea.leading, "\(size) \(view)")
+            }
+        }
+    }
+
     @Test("Keys sit at the thumbs in landscape, and a phone in portrait keeps one block [control:full-keyboard-place]")
     func keyboardPlaceInFull() throws {
         let landscape = FoldGeometrySnapshot(

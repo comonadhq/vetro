@@ -178,15 +178,17 @@ extension WorkspaceRootView {
                 .accessibilityHidden(true)
                 .transition(.opacity)
         }
+        let buttonCenter = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
         ToolFanView(
             setup: store.screenSetup,
             canSplit: FoldGeometryAdapter.canSplit(snapshot),
             blockedReason: isReadOnlyMac ? "This Mac is read-only." : store.inputBlockReason?.title,
+            listRoom: FoldGeometryAdapter.toolListRoom(above: buttonCenter, snapshot: snapshot),
             isOpen: $isToolFanOpen,
             onSelect: selectTool
         )
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
-        .position(FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot))
+        .position(buttonCenter)
         .sheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {
             TailnetActionScope(
                 store: store,
