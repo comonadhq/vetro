@@ -24,6 +24,7 @@ struct WorkspaceRootView: View {
         var showPrivacySnapshotSentinel = false
     #endif
     @Environment(\.displayScale) var displayScale
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @State var showingSettingsSheet = false
     @State var detailsHost: PairedHostRecord?
     @State var pendingSheet: PendingRootSheet?

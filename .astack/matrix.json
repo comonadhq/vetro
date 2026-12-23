@@ -1562,7 +1562,8 @@
         "full-in-phone-landscape",
         "split-divider-start",
         "split-divider-cancel",
-        "split-divider-area"
+        "split-divider-area",
+        "layout-reduce-motion"
       ]
     },
     {

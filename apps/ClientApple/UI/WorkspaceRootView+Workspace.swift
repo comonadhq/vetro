@@ -7,6 +7,14 @@ private let palette = KitPalette.standard
 extension WorkspaceRootView {
     static let workspaceCoordinateSpace = "WorkspaceLayoutSpace"
 
+    static func layoutAnimation(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .spring(duration: 0.38, bounce: 0.12)
+    }
+
+    private var slideFromBottom: AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .bottom)
+    }
+
     func connectedWorkspace(hostName: String) -> some View {
         GeometryReader { proxy in
             let snapshot = layoutSnapshot(proxy: proxy)
@@ -129,7 +137,7 @@ extension WorkspaceRootView {
                 )
             }
         }
-        .animation(.spring(duration: 0.38, bounce: 0.12), value: layout)
+        .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: layout)
     }
 
     @ViewBuilder
@@ -143,7 +151,7 @@ extension WorkspaceRootView {
             )
             .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
             .placed(in: trackpad)
-            .transition(.move(edge: .bottom))
+            .transition(slideFromBottom)
         }
         if let bar = layout.shortcutBarFrame {
             ShortcutBarView(store: store, height: 36)
@@ -156,7 +164,7 @@ extension WorkspaceRootView {
             MacKeyboardView(store: store, placement: keyboard, isFloating: isFloating)
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(keyboardFrame: $0) })
                 .placed(in: keyboard.frame)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(slideFromBottom.combined(with: .opacity))
         }
     }
 
@@ -241,7 +249,7 @@ extension WorkspaceRootView {
         case .windows:
             store.displayFocusState.isDisplayFocusSheetPresented = true
         case .pointer, .touch, .split, .keyboard:
-            withAnimation(.spring(duration: 0.38, bounce: 0.12)) {
+            withAnimation(Self.layoutAnimation(reduceMotion: reduceMotion)) {
                 store.selectScreenTool(tool)
             }
         }
