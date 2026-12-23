@@ -40,7 +40,7 @@ A device from this grant always reports `HIDVirtualDevice` and the transport `Vi
 
 The owner runs `scripts/probe-virtual-hid.sh` on macOS 27.3 with the signed probe app.
 Each row sends one harmless key through `CGEventPost` and one through the virtual keyboard, with 0 passwords and 0 Return keys.
-The run is valid only when row 1 types 1 character through virtual HID. If it does not, record the entitlement and permission state and stop.
+The run is valid only when row 1 types 1 character through each path. If it does not, record the entitlement and permission state and stop.
 Rows 2, 3 and 5 also record the active keyboard layout, `CGSSessionScreenIsLocked` and `IsSecureEventInputEnabled()`.
 
 | Row | Target | `CGEventPost` | Virtual HID |
