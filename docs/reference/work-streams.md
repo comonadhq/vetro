@@ -15,13 +15,13 @@ Each row is one pull request. Work goes from the top row to the bottom row in a 
 
 | Stream | Pull requests in order | Main files |
 |---|---|---|
-| `interface` | 1. `#237` `#238` `#239`. 2. `#240` `#241` `#242`. 3. `#159` `#160` `#161` `#166` `#253` `#254`. 4. `#252` | `apps/ClientApple/UI`, `Layout`, `State` |
+| `interface` | 1. `#237` `#238` `#239`. 2. `#242` `#260`. 3. `#240` `#241` `#262`. 4. `#159` `#160` `#161` `#166` `#253` `#254`. 5. `#252` | `apps/ClientApple/UI`, `Layout`, `State` |
 | `security` | 1. `#135` `#136` `#137`. 2. `#134` `#144`. 3. `#214` `#215` `#224`. 4. `#212` `#213` `#222` `#223`. 5. `#211` `#217` `#219` `#220` `#221` `#225`. 6. `#146` `#210` `#218`. 7. `#139` `#143` `#209`. 8. `#140` `#141` `#149` | `Sources/NetworkAdapters`, `Sources/CryptoNoise`, `Security` and `Intents` folders |
-| `mac tools` | 1. `#216`. 2. `#145` `#147` `#244`. 3. `#243`. 4. `#250` `#251`. 5. `#162` `#255`. 6. `#167` `#168` `#249` | `apps/HostMac/Care`, `Power`, `Productivity` |
+| `mac tools` | 1. `#216` `#261`. 2. `#145` `#147` `#244`. 3. `#243`. 4. `#250` `#251`. 5. `#162` `#255`. 6. `#167` `#168` `#249` | `apps/HostMac/Care`, `Power`, `Productivity` |
 | `devices` | 1. `#106`. 2. `#247`. 3. `#142`. 4. `#163` `#164` `#165`. 5. `#248` | `scripts`, `Sources/InputEngine`, release workflow |
 | `alerts` | 1. `#199`. 2. `#257`. 3. `#245`. 4. `#246`. 5. `#200` | New alert code in the Host and the Client |
 
-The five streams hold 64 tickets in 28 pull requests.
+The five streams hold 67 tickets in 29 pull requests.
 
 ## Work for the owner
 
@@ -29,7 +29,7 @@ The five streams hold 64 tickets in 28 pull requests.
 - `owner walk` after `#237`. `#19`, `#53`, `#54`, `#56`, `#61` and `#169`, because the new interface changes these screens.
 - `#103` waits for an Apple grant.
 - `release`. `#16`, `#17`, `#196`, `#197`, `#198`, `#258` and `#259`.
-- `later`. `#18`, `#20`, `#62`, `#170`, `#171`, `#172`, `#173` and `#256`.
+- `later`. `#18`, `#20`, `#62`, `#170`, `#171`, `#172`, `#173`, `#256` and `#263`.
 
 ## Rules between streams
 
