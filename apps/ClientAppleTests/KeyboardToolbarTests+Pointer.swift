@@ -68,6 +68,27 @@ extension KeyboardToolbarTests {
         #expect(sent(forwarder.tapOnScreenKey(scancode: MacKeycodeMap.keyA)) == [.command])
     }
 
+    @Test("Delete repeats with no Command while the other thumb is on Command [control:keyboard-repeat-late-modifier]")
+    func repeatIgnoresAModifierThatLandsLater() {
+        let delete = MacKeycodeMap.deleteBackward
+        var forwarder = PhysicalKeyboardForwarder()
+        _ = forwarder.tapOnScreenKey(scancode: delete)
+        _ = forwarder.beginHeldOnScreenModifier(.command)
+        #expect(forwarder.tapOnScreenKey(scancode: delete, isRepeat: true) == [
+            .key(scancode: delete, isDown: true, modifiers: []),
+            .key(scancode: delete, isDown: false, modifiers: [.command])
+        ])
+        #expect(forwarder.tapOnScreenKey(scancode: delete) == [
+            .key(scancode: delete, isDown: true, modifiers: [.command]),
+            .key(scancode: delete, isDown: false, modifiers: [.command])
+        ])
+        _ = forwarder.endHeldOnScreenModifier(.command)
+        #expect(forwarder.tapOnScreenKey(scancode: delete, isRepeat: true) == [
+            .key(scancode: delete, isDown: true, modifiers: []),
+            .key(scancode: delete, isDown: false, modifiers: [])
+        ])
+    }
+
     @Test("A finger on Option and a drag with a tapped Option do not release each other [control:modifier-holders]")
     func dragAndFingerHoldOneModifier() {
         let up = InputEvent.key(scancode: MacKeycodeMap.option, isDown: false, modifiers: [])

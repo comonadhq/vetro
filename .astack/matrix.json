@@ -1591,7 +1591,8 @@
         "modifier-holders",
         "modifier-quick-click",
         "picture-double-tap",
-        "keyboard-repeat-own-modifiers"
+        "keyboard-repeat-own-modifiers",
+        "keyboard-repeat-late-modifier"
       ]
     },
     {
