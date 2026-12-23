@@ -389,6 +389,8 @@
             else {
                 return
             }
+            latestFrame = nil
+            heldWindowFrame = nil
             if reason == .userStopped {
                 captureEpoch &+= 1
                 let previous = detachActiveResources()
