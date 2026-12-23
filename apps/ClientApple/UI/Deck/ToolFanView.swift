@@ -10,6 +10,11 @@ enum ToolFanGeometry {
     static func angle(at index: Int) -> Angle {
         .degrees(Double(index) * stepDegrees)
     }
+
+    static func reach(for tools: [ScreenTool]) -> CGFloat {
+        let steepest = angle(at: tools.count - 1).radians
+        return bladeSize.width * sin(steepest) + bladeSize.height / 2 * cos(steepest)
+    }
 }
 
 extension ScreenTool {
@@ -67,7 +72,8 @@ struct ToolFanView: View {
     let isOverPicture: Bool
     let canSplit: Bool
     let blockedReason: LocalizedStringResource?
-    let listRoom: CGSize
+    let fanFits: Bool
+    let listFrame: CGRect
     @Binding var isOpen: Bool
     let onSelect: (ScreenTool) -> Void
 
@@ -85,7 +91,7 @@ struct ToolFanView: View {
     }
 
     private var showsList: Bool {
-        dynamicTypeSize.isAccessibilitySize || isVoiceOverOn
+        dynamicTypeSize.isAccessibilitySize || isVoiceOverOn || !fanFits
     }
 
     var body: some View {
@@ -213,12 +219,12 @@ struct ToolFanView: View {
             }
             .scrollIndicatorsFlash(onAppear: true)
         }
-        .frame(width: min(listRoom.width, max(Self.narrowestList, listTextWidth)))
+        .frame(width: min(listFrame.width, max(Self.narrowestList, listTextWidth)))
         .background(palette.card.color)
         .clipShape(.rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
         .shadow(color: .black.opacity(0.3), radius: 20, y: 8)
-        .frame(height: listRoom.height, alignment: .bottom)
-        .offset(y: -(listRoom.height + FoldGeometryAdapter.toolButtonSize) / 2 - FoldGeometryAdapter.toolListGap)
+        .frame(width: listFrame.width, height: listFrame.height, alignment: .bottomTrailing)
+        .offset(x: listFrame.maxX - FoldGeometryAdapter.toolButtonSize / 2, y: listFrame.midY)
     }
 
     private var listRows: some View {

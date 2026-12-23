@@ -185,7 +185,9 @@ extension WorkspaceRootView {
             isOverPicture: layout.pose == .full,
             canSplit: FoldGeometryAdapter.canSplit(snapshot),
             blockedReason: isReadOnlyMac ? "This Mac is read-only." : store.inputBlockReason?.title,
-            listRoom: FoldGeometryAdapter.toolListRoom(above: buttonCenter, snapshot: snapshot),
+            fanFits: FoldGeometryAdapter.fanFits(above: buttonCenter, snapshot: snapshot),
+            listFrame: FoldGeometryAdapter.toolListFrame(for: buttonCenter, snapshot: snapshot)
+                .offsetBy(dx: -buttonCenter.x, dy: -buttonCenter.y),
             isOpen: $isToolFanOpen,
             onSelect: selectTool
         )

@@ -46,29 +46,56 @@ extension FoldablePoseLayoutTests {
         }
     }
 
-    @Test("The list of tools for large text stays inside each window [control:tool-list-fits]")
+    @Test("The list of tools stays inside each window and clear of the button [control:tool-list-fits]")
     func toolListStaysInsideTheWindow() {
         let sizes = Self.phones.map(\.size) + Self.phones.map { CGSize(width: $0.size.height, height: $0.size.width) }
-            + Self.iPads + [CGSize(width: 1024, height: 402)]
+            + Self.iPads + [(320, 480), (507, 800), (597, 417), (1024, 402)].map { CGSize(width: $0, height: $1) }
         for size in sizes {
             for view in ScreenView.allCases {
-                let snapshot = FoldGeometrySnapshot(
-                    containerSize: size,
-                    safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0),
+                let (snapshot, button) = toolButton(
+                    in: size,
                     view: view,
-                    isPad: size.width >= 1000
+                    isPad: size.width >= 1000 || size.height < 500
                 )
-                let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
-                let button = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
-                let room = FoldGeometryAdapter.toolListRoom(above: button, snapshot: snapshot)
-                let bottom = button.y - FoldGeometryAdapter.toolButtonSize / 2 - FoldGeometryAdapter.toolListGap
-                let right = button.x + FoldGeometryAdapter.toolButtonSize / 2
-                #expect(room.height >= 104, "\(size) \(view)")
-                #expect(room.width >= 280, "\(size) \(view)")
-                #expect(bottom - room.height >= snapshot.safeArea.top, "\(size) \(view)")
-                #expect(right - room.width >= snapshot.safeArea.leading, "\(size) \(view)")
+                let list = FoldGeometryAdapter.toolListFrame(for: button, snapshot: snapshot)
+                let radius = FoldGeometryAdapter.toolButtonSize / 2
+                let circle = CGRect(x: button.x - radius, y: button.y - radius, width: radius * 2, height: radius * 2)
+                let safe = CGRect(x: 0, y: 24, width: size.width, height: size.height - 44)
+                #expect(safe.contains(list), "\(size) \(view)")
+                #expect(!list.intersects(circle), "\(size) \(view)")
+                #expect(list.height >= 160 && list.width >= 230, "\(size) \(view)")
             }
         }
+    }
+
+    @Test("A short window shows the list, because the fan goes out of its top [control:tool-fan-short-window]")
+    func shortWindowShowsTheList() {
+        let (short, low) = toolButton(in: CGSize(width: 597, height: 417), view: .split, isPad: true)
+        #expect(low == CGPoint(x: 559, y: 117))
+        #expect(!FoldGeometryAdapter.fanFits(above: low, snapshot: short))
+        #expect(FoldGeometryAdapter.toolListFrame(for: low, snapshot: short)
+            == CGRect(x: 12, y: 32, width: 513, height: 357))
+        for size in Self.phones.map(\.size) + Self.iPads {
+            for view in ScreenView.allCases {
+                let (snapshot, button) = toolButton(in: size, view: view, isPad: size.width >= 700)
+                #expect(FoldGeometryAdapter.fanFits(above: button, snapshot: snapshot), "\(size) \(view)")
+            }
+        }
+    }
+
+    private func toolButton(
+        in size: CGSize,
+        view: ScreenView,
+        isPad: Bool
+    ) -> (snapshot: FoldGeometrySnapshot, center: CGPoint) {
+        let snapshot = FoldGeometrySnapshot(
+            containerSize: size,
+            safeArea: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0),
+            view: view,
+            isPad: isPad
+        )
+        let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
+        return (snapshot, FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot))
     }
 
     @Test("An iPhone that turns to landscape in Split gets the picture of Full [control:full-in-phone-landscape]")

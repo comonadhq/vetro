@@ -128,6 +128,7 @@ enum FoldGeometryAdapter {
     static let toolButtonSize: CGFloat = 52
     static let toolButtonInset: CGFloat = 12
     static let toolListGap: CGFloat = 8
+    private static let shortestToolList: CGFloat = 160
 
     private static let creaseClearance: CGFloat = 6
 
@@ -226,10 +227,23 @@ enum FoldGeometryAdapter {
         )
     }
 
-    static func toolListRoom(above button: CGPoint, snapshot: FoldGeometrySnapshot) -> CGSize {
-        CGSize(
-            width: max(0, button.x + toolButtonSize / 2 - toolButtonInset - snapshot.safeArea.leading),
-            height: max(0, button.y - toolButtonSize / 2 - toolListGap * 2 - snapshot.safeArea.top)
+    static func fanFits(above button: CGPoint, snapshot: FoldGeometrySnapshot) -> Bool {
+        button.y - snapshot.safeArea.top >= ToolFanGeometry.reach(for: ScreenTool.offered(canSplit: canSplit(snapshot)))
+    }
+
+    static func toolListFrame(for button: CGPoint, snapshot: FoldGeometrySnapshot) -> CGRect {
+        let radius = toolButtonSize / 2
+        let left = snapshot.safeArea.leading + toolButtonInset
+        let top = snapshot.safeArea.top + toolListGap
+        let heightAbove = button.y - radius - toolListGap - top
+        guard heightAbove < shortestToolList else {
+            return CGRect(x: left, y: top, width: button.x + radius - left, height: heightAbove)
+        }
+        return CGRect(
+            x: left,
+            y: top,
+            width: button.x - radius - toolListGap - left,
+            height: snapshot.containerSize.height - snapshot.safeArea.bottom - toolListGap - top
         )
     }
 
