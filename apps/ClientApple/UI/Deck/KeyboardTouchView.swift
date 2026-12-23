@@ -47,6 +47,7 @@ final class KeyboardTouchController {
     }
 
     private func began(id: Int, key: MacKeyboardView.Key, canBeMouseButton: Bool, at time: TimeInterval) {
+        store.showInputBlockNotice()
         buttonDownsAtStart[id] = store.keyboardForwarder.pointerButtonDownCount
         apply(engine.began(
             id: id,

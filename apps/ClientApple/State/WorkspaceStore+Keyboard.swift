@@ -69,7 +69,6 @@ extension WorkspaceStore {
         extraModifiers: KeyModifiers = [],
         isRepeat: Bool = false
     ) -> Task<Void, Never>? {
-        showInputBlockNotice()
         guard canUseOnScreenKeys else {
             return nil
         }
