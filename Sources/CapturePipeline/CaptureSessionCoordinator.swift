@@ -28,6 +28,9 @@
         var activeWindowIdentity: WindowIdentity?
         var lastWindowGeometry: CapturedWindowFrameGeometry?
         var isUpdatingWindowGeometry = false
+        var latestFrame: LatestCapturedFrame?
+        var lastEncodedTimestampUs: UInt64 = 0
+        var heldWindowFrame: WindowFrameEvent?
         var lastInactiveReason: InactiveStreamRecord?
 
         public internal(set) var activeDisplay: DisplayDescriptor?
@@ -152,6 +155,7 @@
                 pendingForceKeyframe = true
                 await activeEncoder.requestNextKeyframe()
                 if captureEpoch == expectedEpoch, isCapturing {
+                    Task { await sendLatestFrame(epoch: expectedEpoch) }
                     return .requested
                 }
             }
@@ -217,6 +221,9 @@
             activeWindowIdentity = setup.windowIdentity
             lastWindowGeometry = nil
             isUpdatingWindowGeometry = false
+            latestFrame = nil
+            lastEncodedTimestampUs = 0
+            heldWindowFrame = nil
             dropUntilKeyframe = false
             pendingForceKeyframe = true
             isEncodingFrame = false
@@ -230,6 +237,8 @@
             activeWindowIdentity = nil
             lastWindowGeometry = nil
             isUpdatingWindowGeometry = false
+            latestFrame = nil
+            heldWindowFrame = nil
             packetHandler = nil
             rateController = nil
             activeOwnerID = nil
@@ -414,65 +423,8 @@
                     dropUntilKeyframe = false
                 }
             }
+            Task { await sendLatestFrame(epoch: startedEpoch) }
             return decision
-        }
-
-        func handleCapturedFrame(_ buffer: CapturedPixelBuffer, timestampUs: UInt64, epoch: UInt64) async {
-            guard isCapturing, captureEpoch == epoch,
-                  let activeEncoder = encoder, let handler = packetHandler
-            else { return }
-            if isEncodingFrame || (dropUntilKeyframe && !pendingForceKeyframe) {
-                droppedFrameCount &+= 1
-                return
-            }
-            isEncodingFrame = true
-            let shouldForceKeyframe = pendingForceKeyframe
-            pendingForceKeyframe = false
-            let frameSurfaceRevision = activeSurfaceRevision
-            defer {
-                if captureEpoch == epoch {
-                    isEncodingFrame = false
-                }
-            }
-            guard let rawPacket = try? await activeEncoder.encodeFrame(
-                pixelBuffer: buffer,
-                presentationTimestampUs: timestampUs,
-                forceKeyframe: shouldForceKeyframe
-            ) else {
-                if shouldForceKeyframe, captureEpoch == epoch {
-                    pendingForceKeyframe = true
-                }
-                droppedFrameCount &+= 1
-                return
-            }
-            guard isCapturing, captureEpoch == epoch,
-                  let packet = tagPacketRevision(rawPacket, revision: frameSurfaceRevision)
-            else {
-                droppedFrameCount &+= 1
-                return
-            }
-            if packet.isKeyframe {
-                dropUntilKeyframe = false
-            }
-            await handler(packet)
-            guard isCapturing, captureEpoch == epoch else { return }
-            encodedFrameCount &+= 1
-        }
-
-        private func tagPacketRevision(_ packet: VideoFramePacket, revision: UInt64) -> VideoFramePacket? {
-            if packet.surfaceRevision == revision {
-                return packet
-            }
-            return try? VideoFramePacket(
-                surfaceRevision: revision,
-                sequence: packet.sequence,
-                timestampUs: packet.timestampUs,
-                codec: packet.codec,
-                isKeyframe: packet.isKeyframe,
-                width: packet.width,
-                height: packet.height,
-                payload: packet.payload
-            )
         }
     }
 #endif
