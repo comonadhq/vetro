@@ -8445,61 +8445,61 @@
         }
       }
     },
-    "Click. Tap with one finger on the Trackpad or directly on the Mac picture." : {
+    "Click. Tap to click at the pointer. In Touch, tap the Mac picture to click there." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klicken. Tippe mit einem Finger auf das Trackpad oder direkt auf das Mac-Bild."
+            "value" : "Klicken. Tippe, um am Zeiger zu klicken. Tippe in „Touch“ auf das Mac-Bild, um dort zu klicken."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Click. Tap with one finger on the Trackpad or directly on the Mac picture."
+            "value" : "Click. Tap to click at the pointer. In Touch, tap the Mac picture to click there."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clic. Toca con un dedo en el trackpad o directamente en la imagen del Mac."
+            "value" : "Clic. Toca para hacer clic en el puntero. En Toque, toca la imagen del Mac para hacer clic allí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cliquer. Touchez d’un doigt le trackpad ou directement l’écran du Mac."
+            "value" : "Cliquer. Touchez pour cliquer à l’endroit du pointeur. En mode Tactile, touchez l’image du Mac pour cliquer à cet endroit."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clic. Tocca con un dito sul trackpad o direttamente sull’immagine del Mac."
+            "value" : "Clic. Tocca per fare clic sul puntatore. In Tocco, tocca l’immagine del Mac per fare clic in quel punto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "クリック。トラックパッドまたはMacの画面を1本指でタップします。"
+            "value" : "クリック。タップするとポインタの位置をクリックします。「タッチ」では、Macの画面をタップした位置をクリックします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "클릭. 트랙패드나 Mac 화면을 한 손가락으로 탭하세요."
+            "value" : "클릭. 탭하면 포인터 위치를 클릭합니다. ‘터치’에서는 Mac 화면을 탭한 위치를 클릭합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clique. Toque com um dedo no trackpad ou diretamente na imagem do Mac."
+            "value" : "Clique. Toque para clicar no cursor. Em Toque, toque na imagem do Mac para clicar ali."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点按。用单指轻点触控板，或直接轻点 Mac 画面。"
+            "value" : "点按。轻点即可在指针处点按。在“触控”中，轻点 Mac 画面即可点按该处。"
           }
         }
       }
@@ -17118,61 +17118,61 @@
         }
       }
     },
-    "Drag directly on the Mac picture, or hold briefly on the Trackpad then drag with a second finger." : {
+    "Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ziehe direkt auf dem Mac-Bild oder halte kurz auf dem Trackpad und ziehe dann mit einem zweiten Finger."
+            "value" : "Halte kurz und ziehe dann mit einem zweiten Finger. Ziehe in „Touch“ auf dem Mac-Bild."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drag directly on the Mac picture, or hold briefly on the Trackpad then drag with a second finger."
+            "value" : "Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrastra directamente sobre la imagen del Mac, o mantén pulsado brevemente el trackpad y arrastra con un segundo dedo."
+            "value" : "Mantén pulsado un momento y arrastra con un segundo dedo. En Toque, arrastra sobre la imagen del Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glissez directement sur l’image du Mac, ou maintenez brièvement sur le trackpad puis glissez avec un second doigt."
+            "value" : "Maintenez brièvement, puis faites glisser un second doigt. En mode Tactile, faites glisser sur l’image du Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trascina direttamente sull’immagine del Mac, oppure tieni premuto brevemente sul Trackpad e trascina con un secondo dito."
+            "value" : "Tieni premuto brevemente, poi trascina con un secondo dito. In Tocco, trascina sull’immagine del Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac の画面上を直接ドラッグするか、トラックパッドを少し長押ししてから2本目の指でドラッグします。"
+            "value" : "少し長押ししてから、2本目の指でドラッグします。「タッチ」では、Macの画面上をドラッグします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 화면에서 직접 드래그하거나 트랙패드를 잠시 길게 누른 뒤 두 번째 손가락으로 드래그하세요."
+            "value" : "잠시 길게 누른 뒤 두 번째 손가락으로 드래그하세요. ‘터치’에서는 Mac 화면에서 드래그하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arraste diretamente na imagem do Mac, ou mantenha pressionado brevemente no Trackpad e arraste com um segundo dedo."
+            "value" : "Mantenha pressionado brevemente e arraste com um segundo dedo. Em Toque, arraste na imagem do Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "直接在 Mac 画面上拖移，或在触控板上短暂按住后再用另一根手指拖移。"
+            "value" : "短暂按住，然后用另一根手指拖移。在“触控”中，直接在 Mac 画面上拖移。"
           }
         }
       }
@@ -17236,61 +17236,61 @@
         }
       }
     },
-    "Drag. Touch and drag directly on the Mac picture, or hold on the Trackpad and drag." : {
+    "Drag. Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ziehen. Direkt auf dem Mac-Bild berühren und ziehen oder auf dem Trackpad halten und ziehen."
+            "value" : "Ziehen. Halte kurz und ziehe dann mit einem zweiten Finger. Ziehe in „Touch“ auf dem Mac-Bild."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drag. Touch and drag directly on the Mac picture, or hold on the Trackpad and drag."
+            "value" : "Drag. Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrastrar. Toca y arrastra directamente en la imagen del Mac, o mantén pulsado en el Trackpad y arrastra."
+            "value" : "Arrastrar. Mantén pulsado un momento y arrastra con un segundo dedo. En Toque, arrastra sobre la imagen del Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glisser. Touchez et glissez directement sur l’image du Mac, ou maintenez sur le Trackpad puis glissez."
+            "value" : "Glisser. Maintenez brièvement, puis faites glisser un second doigt. En mode Tactile, faites glisser sur l’image du Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trascina. Tocca e trascina direttamente sull’immagine del Mac, oppure tieni premuto sul Trackpad e trascina."
+            "value" : "Trascina. Tieni premuto brevemente, poi trascina con un secondo dito. In Tocco, trascina sull’immagine del Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ドラッグ。Mac画面上で直接タッチしてドラッグするか、トラックパッドを長押ししてドラッグします。"
+            "value" : "ドラッグ。少し長押ししてから、2本目の指でドラッグします。「タッチ」では、Macの画面上をドラッグします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "드래그. Mac 화면에서 직접 터치해 드래그하거나 트랙패드를 길게 누른 뒤 드래그합니다."
+            "value" : "드래그. 잠시 길게 누른 뒤 두 번째 손가락으로 드래그하세요. ‘터치’에서는 Mac 화면에서 드래그하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrastar. Toque e arraste diretamente na imagem do Mac, ou pressione no Trackpad e arraste."
+            "value" : "Arrastar. Mantenha pressionado brevemente e arraste com um segundo dedo. Em Toque, arraste na imagem do Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拖移。直接在 Mac 画面上按住并拖移，或在触控板上长按后拖移。"
+            "value" : "拖移。短暂按住，然后用另一根手指拖移。在“触控”中，直接在 Mac 画面上拖移。"
           }
         }
       }
@@ -49131,61 +49131,61 @@
         }
       }
     },
-    "Tap the Trackpad to click at the cursor, or tap directly on the Mac picture." : {
+    "Tap to click at the pointer. In Touch, tap the Mac picture to click there." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tippe auf das Trackpad, um am Zeiger zu klicken, oder tippe direkt auf das Mac-Bild."
+            "value" : "Tippe, um am Zeiger zu klicken. Tippe in „Touch“ auf das Mac-Bild, um dort zu klicken."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap the Trackpad to click at the cursor, or tap directly on the Mac picture."
+            "value" : "Tap to click at the pointer. In Touch, tap the Mac picture to click there."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toca el trackpad para hacer clic en el cursor o toca directamente en la imagen del Mac."
+            "value" : "Toca para hacer clic en el puntero. En Toque, toca la imagen del Mac para hacer clic allí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touchez le trackpad pour cliquer au niveau du curseur, ou touchez directement l’image du Mac."
+            "value" : "Touchez pour cliquer à l’endroit du pointeur. En mode Tactile, touchez l’image du Mac pour cliquer à cet endroit."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tocca il trackpad per fare clic sul cursore, oppure tocca direttamente sull’immagine del Mac."
+            "value" : "Tocca per fare clic sul puntatore. In Tocco, tocca l’immagine del Mac per fare clic in quel punto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トラックパッドをタップしてカーソル位置をクリックするか、Macの画面を直接タップします。"
+            "value" : "タップするとポインタの位置をクリックします。「タッチ」では、Macの画面をタップした位置をクリックします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "트랙패드를 탭하여 커서 위치를 클릭하거나 Mac 화면을 직접 탭합니다."
+            "value" : "탭하면 포인터 위치를 클릭합니다. ‘터치’에서는 Mac 화면을 탭한 위치를 클릭합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toque no trackpad para clicar no cursor ou toque diretamente na imagem do Mac."
+            "value" : "Toque para clicar no cursor. Em Toque, toque na imagem do Mac para clicar ali."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "轻点触控板在光标处点按，或直接轻点 Mac 画面。"
+            "value" : "轻点即可在指针处点按。在“触控”中，轻点 Mac 画面即可点按该处。"
           }
         }
       }

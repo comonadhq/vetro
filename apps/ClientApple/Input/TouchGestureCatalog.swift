@@ -76,8 +76,8 @@ enum TouchGestureCatalog {
             capability: .directTapClick(button: .left, fingerCount: 1),
             title: "Click",
             gesture: "Tap with one finger",
-            detail: "Tap the Trackpad to click at the cursor, or tap directly on the Mac picture.",
-            spokenLabel: "Click. Tap with one finger on the Trackpad or directly on the Mac picture.",
+            detail: "Tap to click at the pointer. In Touch, tap the Mac picture to click there.",
+            spokenLabel: "Click. Tap to click at the pointer. In Touch, tap the Mac picture to click there.",
             systemImage: "hand.tap",
             tint: .blue
         ),
@@ -100,8 +100,8 @@ enum TouchGestureCatalog {
             capability: .directAndTrackpadDrag,
             title: "Drag",
             gesture: "Touch and drag, or hold then drag",
-            detail: "Drag directly on the Mac picture, or hold briefly on the Trackpad then drag with a second finger.",
-            spokenLabel: "Drag. Touch and drag directly on the Mac picture, or hold on the Trackpad and drag.",
+            detail: "Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture.",
+            spokenLabel: "Drag. Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture.",
             systemImage: "arrow.up.and.down.and.arrow.left.and.right",
             tint: .teal
         ),
