@@ -270,6 +270,32 @@ struct PictureLiftTests {
 
 @MainActor
 extension PictureLiftTests {
+    @Test("A mouse click on a raised picture goes down and up at one place [control:picture-lift-mouse-click]")
+    func mouseClickHoldsThePicture() async throws {
+        let start = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.9))
+        try await withRegion(model: .touch, cursor: start) { region in
+            let store = region.store
+            region.window.layoutIfNeeded()
+            store.screenState.typingView = .typing
+            #expect(await region.settles(at: 149))
+            let raised = store.cursorState.pictureLift
+            _ = store.physicalPointerTracker.handleIndirectPointerBegan(
+                location: CGPoint(x: 0.5, y: 0.7),
+                in: CGSize(width: 1, height: 1),
+                buttons: [.left],
+                cursor: &store.cursorState
+            )
+            _ = await region.staysAway(from: 0)
+            #expect(store.cursorState.isMousePointer)
+            #expect(store.cursorState.pictureLift == raised)
+            _ = store.physicalPointerTracker.releaseAllHeldButtons(cursor: store.cursorState)
+            _ = await region.staysAway(from: 0)
+            #expect(store.cursorState.pictureLift == raised)
+            store.cursorState.applyAbsolutePosition(normalizedX: 0.5, normalizedY: 0.71)
+            #expect(await region.settles(at: 285))
+        }
+    }
+
     @Test(
         "A pointer that moves during the motion gets the place of the new layout [control:picture-lift-moving-pointer]"
     )

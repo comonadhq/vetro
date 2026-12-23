@@ -361,6 +361,7 @@ extension WorkspaceStore {
         guard isWorkspaceFocused, isEffectiveInputEnabled else {
             return nil
         }
+        pausePictureMotion()
         cancelScrollMomentum(emitEndedIfDispatched: true)
         let events = physicalPointerTracker.handleIndirectPointerBegan(
             location: location,

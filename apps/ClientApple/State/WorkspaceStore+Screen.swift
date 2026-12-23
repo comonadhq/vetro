@@ -57,6 +57,12 @@ extension WorkspaceStore {
         }
     }
 
+    var isPictureHeld: Bool {
+        screenState.isPencilNear
+            || !pictureTouchEngine.activeTouches.isEmpty
+            || !physicalPointerTracker.heldButtons.isEmpty
+    }
+
     var isPicturePaused: Bool {
         screenState.pictureTarget != nil && screenState.pictureMotion == nil
     }

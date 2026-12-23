@@ -13,7 +13,7 @@ struct WorkspaceVideoRegionView: View {
         let band: ClosedRange<CGFloat>?
         let size: CGSize
         let videoSize: CGSize
-        let isTouched: Bool
+        let isHeld: Bool
 
         func hasOnlyMoved(since other: Self) -> Bool {
             settledZoomCount == other.settledZoomCount
@@ -34,7 +34,7 @@ struct WorkspaceVideoRegionView: View {
             band: followsPointer || store.screenState.typingView != .idle ? uncoveredBand : nil,
             size: size,
             videoSize: store.videoRenderer.videoSize,
-            isTouched: store.screenState.isPencilNear || !store.pictureTouchEngine.activeTouches.isEmpty
+            isHeld: store.isPictureHeld
         )
     }
 
@@ -42,11 +42,11 @@ struct WorkspaceVideoRegionView: View {
         GeometryReader { proxy in
             picture
                 .onChange(of: pictureView(in: proxy.size), initial: true) { previous, next in
-                    guard !next.isTouched else {
+                    guard !next.isHeld else {
                         return
                     }
                     let hasOnlyMoved = appliedView.map { next.hasOnlyMoved(since: $0) } ?? false
-                    guard !(previous.isTouched && hasOnlyMoved) || store.isPicturePaused else {
+                    guard !(previous.isHeld && hasOnlyMoved) || store.isPicturePaused else {
                         return
                     }
                     let isAnimated = appliedView != nil && (!hasOnlyMoved || store.isPicturePaused)
