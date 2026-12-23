@@ -244,6 +244,26 @@ final class SyntheticDirectTouch: UITouch {
     }
 }
 
+final class SyntheticTouchEvent: UIEvent {
+    private let seconds: TimeInterval
+
+    init(at seconds: TimeInterval) {
+        self.seconds = seconds
+        super.init()
+    }
+
+    override var timestamp: TimeInterval {
+        seconds
+    }
+}
+
+extension PointerSurface {
+    init(width: CGFloat, height: CGFloat) {
+        let size = CGSize(width: width, height: height)
+        self.init(bounds: CGRect(origin: .zero, size: size), pictureSize: size)
+    }
+}
+
 private struct AlwaysValidPictureBiometricPort: BiometricAuthPort {
     func canEvaluateBiometrics() -> Bool {
         true

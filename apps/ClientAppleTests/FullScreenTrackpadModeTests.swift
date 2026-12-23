@@ -45,10 +45,10 @@ struct FullScreenTrackpadModeTests {
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
 
         let swipe = SyntheticDirectTouch(location: CGPoint(x: 280, y: 140))
-        view.touchesBegan([swipe], with: nil)
+        view.touchesBegan([swipe], with: SyntheticTouchEvent(at: 1.0))
         swipe.location = CGPoint(x: 260, y: 140)
-        view.touchesMoved([swipe], with: nil)
-        view.touchesEnded([swipe], with: nil)
+        view.touchesMoved([swipe], with: SyntheticTouchEvent(at: 1.01))
+        view.touchesEnded([swipe], with: SyntheticTouchEvent(at: 1.02))
 
         let tap = SyntheticDirectTouch(location: CGPoint(x: 300, y: 170))
         view.touchesBegan([tap], with: nil)
@@ -61,8 +61,7 @@ struct FullScreenTrackpadModeTests {
             Issue.record("Expected relative pointerMove, got \(events)")
             return
         }
-        let expectedX = Float(0.25 + (-20.0 * 1.15) / 320.0)
-        #expect(abs(movedX - expectedX) < 0.002)
+        #expect(abs(movedX - 0.1) < 0.002)
         #expect(abs(movedY - 0.25) < 0.002)
         #expect(events[1] == .pointerButton(button: .left, isDown: true, normalizedX: movedX, normalizedY: movedY))
         #expect(events[2] == .pointerButton(button: .left, isDown: false, normalizedX: movedX, normalizedY: movedY))

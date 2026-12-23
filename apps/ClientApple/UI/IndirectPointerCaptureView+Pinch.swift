@@ -223,8 +223,7 @@ extension IndirectPointerCaptureUIView {
         var samples: [TrackpadTouchSample] = []
         for (key, point) in retained where !incomingKeys.contains(key) {
             suppressedDirectTouches.remove(key)
-            let identifier = nextDirectTouchID
-            nextDirectTouchID += 1
+            let identifier = store.makeTouchID()
             directTouchIdentifiers[key] = identifier
             samples.append(TrackpadTouchSample(id: identifier, location: point))
         }
@@ -236,7 +235,6 @@ extension IndirectPointerCaptureUIView {
             let output = store.trackpadEngine.touchesBegan(
                 samples,
                 at: timestamp,
-                surfaceSize: bounds.size,
                 cursor: &store.cursorState
             )
             syncRelativeDragPinchPriority()

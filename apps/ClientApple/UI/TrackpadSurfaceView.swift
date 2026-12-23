@@ -24,7 +24,6 @@ final class TrackpadControlUIView: UIView {
         action: #selector(handleTrackpadPinch(_:))
     )
     let dotRenderer = TrackpadDotFieldRenderer()
-    var nextTouchID = 1
     var holdTimer: Timer?
     let holdFeedback = UIImpactFeedbackGenerator(style: .medium)
     let releaseFeedback = UIImpactFeedbackGenerator(style: .light)
@@ -96,7 +95,6 @@ final class TrackpadControlUIView: UIView {
         let output = store.trackpadEngine.touchesBegan(
             samples,
             at: timestamp,
-            surfaceSize: bounds.size,
             cursor: &store.cursorState
         )
         syncDragPinchPriority()
@@ -147,7 +145,7 @@ final class TrackpadControlUIView: UIView {
         let output = store.trackpadEngine.touchesMoved(
             samples,
             at: timestamp,
-            surfaceSize: bounds.size,
+            surface: PointerSurface(bounds: bounds, pictureSize: store.shownPictureSize),
             cursor: &store.cursorState
         )
         syncDragPinchPriority()
@@ -194,7 +192,6 @@ final class TrackpadControlUIView: UIView {
         let output = store.trackpadEngine.touchesEnded(
             samples,
             at: timestamp,
-            surfaceSize: bounds.size,
             cursor: &store.cursorState
         )
         handleOutput(output)

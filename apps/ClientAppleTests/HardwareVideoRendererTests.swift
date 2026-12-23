@@ -98,11 +98,9 @@ struct HardwareVideoRendererTests {
             #expect(keyframeRequestCount == 0)
 
             cursor.setZoomScale(2.0)
-            let moved = cursor.applyRelativeDelta(
-                dx: 160,
-                dy: 90,
-                surfaceSize: CGSize(width: 320, height: 180),
-                sensitivity: 1.0
+            let moved = cursor.movePointer(
+                by: CGVector(dx: 320, dy: 180),
+                pictureSize: CGSize(width: 320, height: 180)
             )
             #expect(moved == CGPoint(x: 1.0, y: 1.0))
             #expect(cursor.viewportOffset == CGPoint(x: 0.5, y: 0.5))

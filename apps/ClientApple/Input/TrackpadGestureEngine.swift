@@ -90,6 +90,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     var activeTouches: [Int: CGPoint] = [:]
     var mode: Mode = .idle
     var scrollVelocityTracker = ScrollVelocityTracker()
+    private var lastTouchTime: TimeInterval?
 
     var isDragging: Bool {
         if case .dragging = mode {
@@ -117,12 +118,12 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     mutating func touchesBegan(
         _ samples: [TrackpadTouchSample],
         at timestamp: TimeInterval,
-        surfaceSize _: CGSize,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         for sample in samples {
             activeTouches[sample.id] = sample.location
         }
+        lastTouchTime = timestamp
         let output = updateModeOnTouchDown(samples: samples, at: timestamp, cursor: &cursor)
         cursor.isHoldCueActive = isHoldCueArmed
         cursor.isDragging = isDragging
@@ -150,11 +151,12 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     mutating func touchesMoved(
         _ samples: [TrackpadTouchSample],
         at timestamp: TimeInterval,
-        surfaceSize: CGSize,
+        surface: PointerSurface,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         let previousTouches = activeTouches
         let previousCentroid = currentCentroid()
+        defer { lastTouchTime = timestamp }
         for sample in samples {
             activeTouches[sample.id] = sample.location
         }
@@ -164,7 +166,8 @@ struct TrackpadGestureEngine: Equatable, Sendable {
                 timestamp: timestamp,
                 previousTouches: previousTouches,
                 previousCentroid: previousCentroid,
-                surfaceSize: surfaceSize
+                elapsed: timestamp - (lastTouchTime ?? timestamp),
+                surface: surface
             ),
             cursor: &cursor
         )
@@ -173,7 +176,6 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     mutating func touchesEnded(
         _ samples: [TrackpadTouchSample],
         at timestamp: TimeInterval,
-        surfaceSize _: CGSize,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         for sample in samples {

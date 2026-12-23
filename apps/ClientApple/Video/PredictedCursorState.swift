@@ -26,21 +26,11 @@ struct PredictedCursorState: Equatable, Sendable {
     }
 
     @discardableResult
-    mutating func applyRelativeDelta(
-        dx: CGFloat,
-        dy: CGFloat,
-        surfaceSize: CGSize,
-        sensitivity: CGFloat = 1.15
-    ) -> CGPoint {
-        let width = max(surfaceSize.width, 1)
-        let height = max(surfaceSize.height, 1)
-        let scaledDeltaX = (dx * sensitivity) / width
-        let scaledDeltaY = (dy * sensitivity) / height
-        let nextPoint = CGPoint(
-            x: normalizedPosition.x + scaledDeltaX,
-            y: normalizedPosition.y + scaledDeltaY
-        )
-        normalizedPosition = Self.clampedUnitPoint(nextPoint)
+    mutating func movePointer(by delta: CGVector, pictureSize: CGSize) -> CGPoint {
+        normalizedPosition = Self.clampedUnitPoint(CGPoint(
+            x: normalizedPosition.x + delta.dx / (max(pictureSize.width, 1) * zoomScale),
+            y: normalizedPosition.y + delta.dy / (max(pictureSize.height, 1) * zoomScale)
+        ))
         followPointerWithinViewport()
         return normalizedPosition
     }

@@ -6,11 +6,24 @@ struct ClientScreenState {
     var setupBeforeHardwareInput: ScreenSetup?
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
+    var pictureRegionSize = CGSize(width: 320, height: 200)
 }
 
 extension WorkspaceStore {
     var screenSetup: ScreenSetup {
         screenState.setup
+    }
+
+    var shownPictureSize: CGSize {
+        PredictedCursorState.fittedVideoRect(
+            videoSize: videoRenderer.videoSize,
+            in: screenState.pictureRegionSize
+        ).size
+    }
+
+    func makeTouchID() -> Int {
+        lastTouchID += 1
+        return lastTouchID
     }
 
     func selectScreenTool(_ tool: ScreenTool) {

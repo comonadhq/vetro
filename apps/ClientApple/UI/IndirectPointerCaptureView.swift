@@ -33,7 +33,6 @@ final class IndirectPointerCaptureUIView: UIView {
     var pinchSuppressedLocations: [ObjectIdentifier: CGPoint] = [:]
     var pendingPinchSwipePromotion = false
     var activePinchSurfaceRevision: UInt64?
-    var nextDirectTouchID = 1
     var activeDirectTouchSurfaceRevision: UInt64?
     var activeDragSurfaceRevision: UInt64?
     var isDragPriorityTouchSequence = false
