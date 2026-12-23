@@ -158,6 +158,9 @@ struct KeyTouchEngine: Equatable, Sendable {
         let isAlreadyHeld = touches.contains { $0.heldModifier != nil && $0.context.holdAction == action }
         touches[index].phase = .held
         touches[index].deadline = nil
+        if touches[index].heldModifier == nil {
+            isFunctionLatched = false
+        }
         return isAlreadyHeld ? [] : [.hold(action)]
     }
 

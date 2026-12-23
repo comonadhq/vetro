@@ -179,6 +179,21 @@ struct KeyTouchEngineTests {
         #expect(engine.layer == .base)
     }
 
+    @Test("A hold action uses up a tapped fn, and a held modifier does not [control:keyboard-fn-hold-action]")
+    func holdActionUsesUpFunction() {
+        for (hold, layer) in [
+            (ToolbarHoldAction.shortcut(.copy), MacKeyboardView.Layer.base),
+            (.modifier(.control), .function)
+        ] {
+            var engine = KeyTouchEngine()
+            _ = down(Self.function, id: 1, in: &engine)
+            _ = lift(1, in: &engine)
+            _ = down(Self.escape, id: 2, in: &engine, at: 1, hold: hold)
+            #expect(engine.advance(to: 1.3) == [.hold(hold)])
+            #expect(engine.layer == layer)
+        }
+    }
+
     @Test("An assistive tool locks the fn layer, and a tap on fn closes it [control:keyboard-fn-lock]")
     func assistiveToolLocksTheLayer() {
         var engine = KeyTouchEngine()

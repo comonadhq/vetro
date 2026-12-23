@@ -1610,7 +1610,8 @@
         "keyboard-repeat-modifier",
         "keyboard-chord-one-event",
         "keyboard-modifier-frees",
-        "keyboard-fn-look"
+        "keyboard-fn-look",
+        "keyboard-fn-hold-action"
       ]
     },
     {
