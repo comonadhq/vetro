@@ -278,6 +278,10 @@ final class HardwareVideoRenderer {
             let sample = try converter.convert(packet)
             pendingSurfaceRevision = packet.surfaceRevision
             sink.enqueue(sample)
+            if packet.isKeyframe, sink.layerStatus == .failed {
+                sink.flushAndReset()
+                sink.enqueue(sample)
+            }
             if sink.layerStatus == .failed {
                 handleDisplayLayerFailure()
                 return .droppedAwaitingKeyframe

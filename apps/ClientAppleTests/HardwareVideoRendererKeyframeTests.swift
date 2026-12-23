@@ -91,6 +91,29 @@ struct HardwareVideoRendererKeyframeTests {
         #expect(renderer.keyframeRequestCount == 1)
     }
 
+    @Test(
+        "A renderer that refuses the requested picture gets it one more time [control:client-video-refused-keyframe]"
+    )
+    func refusedKeyframeIsShownWithNoSecondRequest() throws {
+        let encoded = try TestVideoEncoderHelper.encodeStreamPackets(codec: .h264, frameCount: 2)
+        let sink = SpyVideoDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+        renderer.handleSceneDidBecomeActive()
+        #expect(renderer.keyframeRequestCount == 1)
+
+        sink.refusesNextSample = true
+        #expect(renderer.decodeFrame(encoded[0]) == .rendered(sequence: 0, isKeyframe: true))
+        #expect(renderer.recoveryState == .streaming)
+        #expect(sink.enqueuedSamples.count == 1)
+        #expect(sink.flushAndResetCount == 1)
+        #expect(renderer.keyframeRequestCount == 1)
+
+        sink.refusesNextSample = true
+        #expect(renderer.decodeFrame(encoded[1]) == .droppedAwaitingKeyframe)
+        #expect(sink.enqueuedSamples.count == 1)
+        #expect(renderer.keyframeRequestCount == 2)
+    }
+
     private func packet(
         from template: VideoFramePacket,
         sequence: UInt64,

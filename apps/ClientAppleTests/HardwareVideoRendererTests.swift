@@ -18,8 +18,14 @@ final class SpyVideoDisplaySink: VideoSampleDisplaySink {
     private(set) var enqueuedSamples: [ReadyVideoSample] = []
     private(set) var flushAndResetCount = 0
     private(set) var flushAndRemoveCount = 0
+    var refusesNextSample = false
 
     func enqueue(_ sample: ReadyVideoSample) {
+        guard !refusesNextSample else {
+            refusesNextSample = false
+            layerStatus = .failed
+            return
+        }
         enqueuedSamples.append(sample)
     }
 
