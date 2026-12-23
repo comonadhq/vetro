@@ -10,6 +10,7 @@ struct PredictedCursorState: Equatable, Sendable {
     private(set) var viewportOffset: CGPoint
     private(set) var pictureLift: CGFloat = 0
     private(set) var isMousePointer = false
+    private(set) var settledZoomCount = 0
     var isHoldCueActive: Bool
     var isDragging: Bool
 
@@ -70,6 +71,7 @@ struct PredictedCursorState: Equatable, Sendable {
     mutating func setZoomScale(_ scale: CGFloat, centeredAt center: CGPoint) {
         zoomScale = Self.clampedZoomScale(scale)
         recenterViewport(around: center)
+        settleZoom()
     }
 
     mutating func setZoomScale(
@@ -111,6 +113,10 @@ struct PredictedCursorState: Equatable, Sendable {
             x: Self.clamp(offset.x, min: 0, max: maxOffset),
             y: Self.clamp(offset.y, min: 0, max: maxOffset)
         )
+    }
+
+    mutating func settleZoom() {
+        settledZoomCount += 1
     }
 
     mutating func resetCueAndDrag() {

@@ -8,6 +8,7 @@ struct WorkspaceVideoRegionView: View {
 
     private struct PictureView: Equatable {
         let position: CGPoint
+        let settledZoomCount: Int
         let band: ClosedRange<CGFloat>?
         let size: CGSize
     }
@@ -16,6 +17,7 @@ struct WorkspaceVideoRegionView: View {
         let followsPointer = store.screenSetup.routing(on: .picture) == .movesPointer
         return PictureView(
             position: store.cursorState.normalizedPosition,
+            settledZoomCount: store.cursorState.settledZoomCount,
             band: followsPointer || store.screenState.typingView != .idle ? uncoveredBand : nil,
             size: size
         )
@@ -32,7 +34,9 @@ struct WorkspaceVideoRegionView: View {
                     guard !isTouched else {
                         return
                     }
-                    withAnimation(previous.band == next.band ? nil : .easeOut(duration: 0.25)) {
+                    let followsAMove = previous.band == next.band
+                        && previous.settledZoomCount == next.settledZoomCount
+                    withAnimation(followsAMove ? nil : .easeOut(duration: 0.25)) {
                         store.cursorState.keepPointer(
                             in: next.band,
                             videoSize: store.videoRenderer.videoSize,

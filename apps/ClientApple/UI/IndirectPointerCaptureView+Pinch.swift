@@ -59,6 +59,7 @@ extension IndirectPointerCaptureUIView {
                     location: touchCount >= 2 ? location : active.lastValidLocation,
                     settle: true
                 )
+                store.cursorState.settleZoom()
             }
             pinchPhase = .idle
             clearPinchPromotionState()

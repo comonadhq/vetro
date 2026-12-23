@@ -1,6 +1,7 @@
 import CoreGraphics
 import SwiftUI
 import Testing
+import UIKit
 @testable import VetroClient
 
 @Suite("The picture moves so that the keys do not cover the pointer")
@@ -65,6 +66,46 @@ struct PictureLiftTests {
         cursor.setZoomScale(4, centeredAt: CGPoint(x: 0.5, y: 0.1))
         cursor.keepPointer(in: Self.band, videoSize: Self.mac, containerSize: Self.screen)
         #expect(cursor.pictureLift == 0)
+    }
+
+    @MainActor
+    @Test("A zoom from the Mac panel keeps the pointer above the keys [control:picture-lift-zoom]")
+    func panelZoomKeepsThePointerAboveTheKeys() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+        store.applyScreenSetup(ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true))
+        store.cursorState = PredictedCursorState(normalizedPosition: CGPoint(x: 0.1, y: 0.8), zoomScale: 2)
+        try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: Self.screen)) { window in
+            let host = UIHostingController(rootView: WorkspaceVideoRegionView(
+                store: store,
+                hostName: "Studio Mac",
+                isPrivacyLocked: false,
+                uncoveredBand: Self.band
+            ).frame(width: Self.screen.width, height: Self.screen.height))
+            host.safeAreaRegions = []
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            let shownY = {
+                store.cursorState.cursorPoint(in: Self.screen, videoSize: store.videoRenderer.videoSize).y.rounded()
+            }
+            let settle = {
+                let deadline = ContinuousClock.now + .seconds(3)
+                while shownY() != 149, ContinuousClock.now < deadline {
+                    window.layoutIfNeeded()
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+            }
+            try await settle()
+            #expect(shownY() == 149)
+            store.setZoomScale(1, centeredAt: nil)
+            #expect(shownY() == 229)
+            try await settle()
+            #expect(shownY() == 149)
+        }
     }
 
     @Test("Only floating keys give an uncovered band")
