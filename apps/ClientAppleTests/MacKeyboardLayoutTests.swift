@@ -175,8 +175,8 @@ struct MacKeyboardLayoutTests {
         }
         let q = try #require(plan.keys.first { $0.id == "q" })
         let w = try #require(plan.keys.first { $0.id == "w" })
-        #expect(plan.key(at: CGPoint(x: q.frame.maxX + 1, y: q.frame.midY)) == q.key)
-        #expect(plan.key(at: CGPoint(x: w.frame.minX - 1, y: q.frame.midY)) == w.key)
+        #expect(plan.key(at: CGPoint(x: q.frame.maxX + 1, y: q.frame.midY)) == q)
+        #expect(plan.key(at: CGPoint(x: w.frame.minX - 1, y: q.frame.midY)) == w)
         #expect(plan.key(at: CGPoint(x: q.frame.midX, y: q.frame.minY - 200)) == nil)
     }
 

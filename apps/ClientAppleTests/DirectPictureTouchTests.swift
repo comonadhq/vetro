@@ -227,6 +227,29 @@ struct DirectPictureTouchTests {
     }
 }
 
+@Suite("Double tap on the Mac picture")
+struct PictureDoubleTapTests {
+    @Test(
+        "A second tap near the first hits the same Mac point [control:picture-double-tap]",
+        arguments: [(0.3, 12.0, true), (0.6, 12.0, false), (0.3, 30.0, false)]
+    )
+    func secondTapHitsTheFirstPoint(delay: TimeInterval, distance: CGFloat, isSamePoint: Bool) {
+        var engine = DirectPictureTouchEngine()
+        var cursor = PredictedCursorState()
+        let size = CGSize(width: 400, height: 250)
+        let tap = { (x: CGFloat, id: Int, time: TimeInterval) -> [InputEvent] in
+            let sample = [TrackpadTouchSample(id: id, location: CGPoint(x: x, y: 100))]
+            _ = engine.touchesBegan(sample, at: time, containerSize: size, cursor: &cursor)
+            return engine.touchesEnded(sample, at: time + 0.05, containerSize: size, videoSize: size, cursor: &cursor)
+                .events
+        }
+        let first = tap(100, 1, 0)
+        let second = tap(100 + distance, 2, delay)
+        #expect(first.count == 3)
+        #expect((first == second) == isSamePoint)
+    }
+}
+
 final class SyntheticDirectTouch: UITouch {
     var location: CGPoint
 

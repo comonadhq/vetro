@@ -235,7 +235,8 @@
     "Tests/InputEngineTests/DoubleClickTests.swift",
     "apps/ClientAppleTests/KeyTouchEngineTests.swift",
     "apps/ClientAppleTests/SpaceMouseButtonTests.swift",
-    "apps/ClientAppleTests/PictureLiftTests.swift"
+    "apps/ClientAppleTests/PictureLiftTests.swift",
+    "apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift"
   ],
   "links": [
     {
@@ -1551,7 +1552,9 @@
         "split-phone-no-bands",
         "full-edge-to-edge",
         "split-ipad-share",
-        "full-keyboard-place"
+        "full-keyboard-place",
+        "full-keyboard-fits",
+        "shortcut-bar-place"
       ]
     },
     {
@@ -1579,7 +1582,10 @@
       "controls": [
         "tapped-modifier-click",
         "tapped-modifier-drag",
-        "host-click-count"
+        "host-click-count",
+        "modifier-holders",
+        "modifier-quick-click",
+        "picture-double-tap"
       ]
     },
     {
@@ -1590,7 +1596,11 @@
         "keyboard-chord",
         "keyboard-fn-tap-and-hold",
         "keyboard-cancel",
-        "keyboard-nearest-key"
+        "keyboard-nearest-key",
+        "keyboard-fn-lifts-first",
+        "keyboard-fn-lock",
+        "keyboard-fast-rolls",
+        "keyboard-repeat-modifier"
       ]
     },
     {
@@ -1607,7 +1617,8 @@
       "criterion": "SM-LIFT-1",
       "controls": [
         "picture-lift-follows-pointer",
-        "picture-lift-tap"
+        "picture-lift-tap",
+        "picture-lift-mouse"
       ]
     },
     {

@@ -38,16 +38,16 @@ struct KeyboardPlan: Equatable, Sendable {
             }
     }
 
-    func key(at point: CGPoint) -> MacKeyboardView.Key? {
+    func key(at point: CGPoint) -> PlacedKey? {
         keys
-            .map { (key: $0.key, distance: Self.distance(from: point, to: $0.frame)) }
+            .map { (placed: $0, distance: Self.distance(from: point, to: $0.frame)) }
             .filter { $0.distance <= Self.reach }
             .min { $0.distance < $1.distance }?
-            .key
+            .placed
     }
 
-    func isPoint(_ point: CGPoint, on key: MacKeyboardView.Key) -> Bool {
-        keys.contains { $0.key == key && Self.distance(from: point, to: $0.frame) <= Self.reach * 2 }
+    static func isPoint(_ point: CGPoint, on frame: CGRect) -> Bool {
+        distance(from: point, to: frame) <= reach * 2
     }
 
     private static func place(

@@ -8,21 +8,21 @@ import UIKit
 @MainActor
 @Suite("Foldable Pose Geometry and Mounted Layout", .timeLimit(.minutes(1)))
 struct FoldablePoseLayoutTests {
-    private struct Phone {
+    struct Phone {
         let size: CGSize
         let top: CGFloat
         let bottom: CGFloat
         let trackpad: CGFloat
     }
 
-    private static let phones = [
+    static let phones = [
         Phone(size: CGSize(width: 375, height: 667), top: 20, bottom: 0, trackpad: 183),
         Phone(size: CGSize(width: 390, height: 844), top: 47, bottom: 34, trackpad: 200),
         Phone(size: CGSize(width: 393, height: 852), top: 59, bottom: 34, trackpad: 200),
         Phone(size: CGSize(width: 402, height: 874), top: 62, bottom: 34, trackpad: 201),
         Phone(size: CGSize(width: 440, height: 956), top: 62, bottom: 34, trackpad: 259)
     ]
-    private static let iPads = [
+    static let iPads = [
         CGSize(width: 1133, height: 744),
         CGSize(width: 1210, height: 834),
         CGSize(width: 1376, height: 1032)
@@ -100,40 +100,6 @@ struct FoldablePoseLayoutTests {
                 #expect(plan.keys.allSatisfy { $0.frame.height >= 28 })
             }
         }
-    }
-
-    @Test("Keys sit at the thumbs in landscape, and a phone in portrait keeps one block [control:full-keyboard-place]")
-    func keyboardPlaceInFull() throws {
-        let landscape = FoldGeometrySnapshot(
-            containerSize: CGSize(width: 874, height: 402),
-            safeArea: EdgeInsets(top: 0, leading: 62, bottom: 21, trailing: 62),
-            view: .full
-        )
-        let wide = FoldGeometryAdapter.computeLayout(for: landscape)
-        let halves = try #require(wide.keyboard)
-        #expect(halves.arrangement == .halves)
-        #expect(halves.panels == [
-            CGRect(x: 62, y: 179, width: 270, height: 202),
-            CGRect(x: 542, y: 179, width: 270, height: 202)
-        ])
-        #expect(wide.videoFrame == CGRect(x: 0, y: 0, width: 874, height: 402))
-        #expect(FoldGeometryAdapter.toolButtonCenter(for: wide, snapshot: landscape) == CGPoint(x: 437, y: 343))
-
-        let portrait = FoldGeometrySnapshot(
-            containerSize: CGSize(width: 402, height: 874),
-            safeArea: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0),
-            view: .full
-        )
-        let tall = FoldGeometryAdapter.computeLayout(for: portrait)
-        #expect(tall.keyboard?.frame == CGRect(x: 0, y: 514, width: 402, height: 360))
-        #expect(tall.videoFrame == CGRect(x: 0, y: 0, width: 402, height: 514))
-        #expect(tall.displaySize(on: portrait.containerSize) == CGSize(width: 402, height: 874))
-
-        let pad = FoldGeometrySnapshot(containerSize: CGSize(width: 834, height: 1210), isPad: true)
-        let joined = FoldGeometryAdapter.computeLayout(for: pad)
-        #expect(joined.keyboard?.arrangement == .joined)
-        #expect(joined.trackpadFrame?.minY == joined.videoFrame.maxY)
-        #expect(joined.keyboard?.frame.minY == joined.trackpadFrame?.maxY)
     }
 
     @Test("A fold keeps the picture and the controls clear of the crease [control:client-foldable-poses]")

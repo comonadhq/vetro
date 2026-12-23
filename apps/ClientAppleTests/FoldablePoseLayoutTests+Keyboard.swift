@@ -1,0 +1,81 @@
+import CoreGraphics
+import SwiftUI
+import Testing
+@testable import VetroClient
+
+extension FoldablePoseLayoutTests {
+    @Test("Keys sit at the thumbs in landscape, and a phone in portrait keeps one block [control:full-keyboard-place]")
+    func keyboardPlaceInFull() throws {
+        let landscape = FoldGeometrySnapshot(
+            containerSize: CGSize(width: 874, height: 402),
+            safeArea: EdgeInsets(top: 0, leading: 62, bottom: 21, trailing: 62),
+            view: .full
+        )
+        let wide = FoldGeometryAdapter.computeLayout(for: landscape)
+        let halves = try #require(wide.keyboard)
+        #expect(halves.arrangement == .halves)
+        #expect(halves.panels == [
+            CGRect(x: 62, y: 179, width: 270, height: 202),
+            CGRect(x: 542, y: 179, width: 270, height: 202)
+        ])
+        #expect(wide.videoFrame == CGRect(x: 0, y: 0, width: 874, height: 402))
+        #expect(FoldGeometryAdapter.toolButtonCenter(for: wide, snapshot: landscape) == CGPoint(x: 437, y: 343))
+
+        let portrait = FoldGeometrySnapshot(
+            containerSize: CGSize(width: 402, height: 874),
+            safeArea: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0),
+            view: .full
+        )
+        let tall = FoldGeometryAdapter.computeLayout(for: portrait)
+        #expect(tall.keyboard?.frame == CGRect(x: 0, y: 514, width: 402, height: 360))
+        #expect(tall.videoFrame == CGRect(x: 0, y: 0, width: 402, height: 514))
+        #expect(tall.displaySize(on: portrait.containerSize) == CGSize(width: 402, height: 874))
+
+        let pad = FoldGeometrySnapshot(containerSize: CGSize(width: 834, height: 1210), isPad: true)
+        let joined = FoldGeometryAdapter.computeLayout(for: pad)
+        #expect(joined.keyboard?.arrangement == .joined)
+        #expect(joined.trackpadFrame?.minY == joined.videoFrame.maxY)
+        #expect(joined.keyboard?.frame.minY == joined.trackpadFrame?.maxY)
+    }
+
+    @Test("Keys never overlap in Full, also in a small iPad window [control:full-keyboard-fits]")
+    func fullKeyboardFitsEachWindow() throws {
+        for width in stride(from: CGFloat(320), through: 1376, by: 11) {
+            for (height, isPad) in [(CGFloat(402), false), (834, true)] {
+                let snapshot = FoldGeometrySnapshot(
+                    containerSize: CGSize(width: width, height: height),
+                    view: .full,
+                    isPad: isPad,
+                    showsShortcutBar: true
+                )
+                let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
+                let panels = try #require(layout.keyboard?.panels)
+                let bar = try #require(layout.shortcutBarFrame)
+                let radius = FoldGeometryAdapter.toolButtonSize / 2
+                let center = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
+                let button = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+                let screen = CGRect(origin: .zero, size: snapshot.containerSize)
+                #expect(panels.count == 1 || !panels[0].intersects(panels[1]), "\(width)")
+                #expect(!panels.contains { $0.intersects(button) || $0.intersects(bar) }, "\(width)")
+                #expect(!bar.intersects(button), "\(width)")
+                #expect(screen.contains(button) && screen.contains(bar), "\(width)")
+            }
+        }
+    }
+
+    @Test("The Shortcut Bar takes its height from the trackpad and never from the keys [control:shortcut-bar-place]")
+    func shortcutBarPlace() throws {
+        for size in Self.phones.map(\.size) + Self.iPads {
+            var snapshot = FoldGeometrySnapshot(containerSize: size, isPad: size.width > 500)
+            let plain = FoldGeometryAdapter.computeLayout(for: snapshot)
+            snapshot.showsShortcutBar = true
+            let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
+            let bar = try #require(layout.shortcutBarFrame)
+            let trackpad = try #require(layout.trackpadFrame)
+            #expect(layout.keyboard == plain.keyboard)
+            #expect(bar.maxY == trackpad.minY)
+            #expect(bar.minY == plain.trackpadFrame?.minY)
+            #expect(trackpad.contains(FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)))
+        }
+    }
+}

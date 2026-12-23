@@ -128,7 +128,7 @@ extension DirectPictureTouchEngine {
         else {
             return .empty
         }
-        let mapped = mapAndApply(candidate.startPoint, viewport: viewport, cursor: &cursor)
+        let mapped = tapPosition(for: candidate, viewport: viewport, cursor: &cursor)
         let x = Float(mapped.x)
         let y = Float(mapped.y)
         return TrackpadGestureOutput(
@@ -139,6 +139,26 @@ extension DirectPictureTouchEngine {
             ],
             haptic: nil
         )
+    }
+
+    private mutating func tapPosition(
+        for candidate: SingleFingerCandidateState,
+        viewport: Viewport,
+        cursor: inout PredictedCursorState
+    ) -> CGPoint {
+        if let lastTap,
+           candidate.startTime - lastTap.time <= Self.secondTapMaxIntervalSeconds,
+           Self.distance(from: lastTap.point, to: candidate.startPoint) <= Self.secondTapReachPoints {
+            self.lastTap = Tap(point: lastTap.point, time: candidate.startTime, position: lastTap.position)
+            return cursor.applyAbsolutePosition(
+                normalizedX: lastTap.position.x,
+                normalizedY: lastTap.position.y,
+                isFromMouse: false
+            )
+        }
+        let position = mapAndApply(candidate.startPoint, viewport: viewport, cursor: &cursor)
+        lastTap = Tap(point: candidate.startPoint, time: candidate.startTime, position: position)
+        return position
     }
 
     mutating func finishDragging(
@@ -215,7 +235,7 @@ extension DirectPictureTouchEngine {
             in: viewport.containerSize,
             videoSize: viewport.videoSize
         )
-        return cursor.applyAbsolutePosition(normalizedX: mapped.x, normalizedY: mapped.y, followViewport: false)
+        return cursor.applyAbsolutePosition(normalizedX: mapped.x, normalizedY: mapped.y, isFromMouse: false)
     }
 
     func exceededTwoFingerDrift(touches: [Int: CGPoint], startPoints: [Int: CGPoint]) -> Bool {

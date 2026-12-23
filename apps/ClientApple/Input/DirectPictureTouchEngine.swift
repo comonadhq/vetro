@@ -44,7 +44,17 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         }
     }
 
+    struct Tap: Equatable, Sendable {
+        let point: CGPoint
+        let time: TimeInterval
+        let position: CGPoint
+    }
+
+    static let secondTapReachPoints: CGFloat = 24
+    static let secondTapMaxIntervalSeconds: TimeInterval = 0.5
+
     var activeTouches: [Int: CGPoint] = [:]
+    var lastTap: Tap?
     var mode: Mode = .idle
     var scrollVelocityTracker = ScrollVelocityTracker()
 

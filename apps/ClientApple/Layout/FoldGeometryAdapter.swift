@@ -56,6 +56,7 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
     var isPad = false
     var pictureAspect: CGFloat = 16.0 / 10.0
     var pictureShare = SplitPictureShare.standard
+    var showsShortcutBar = false
 }
 
 enum SplitPictureShare {
@@ -79,6 +80,7 @@ struct WorkspaceLayoutRects: Equatable, Sendable {
     let videoFrame: CGRect
     var keyboard: KeyboardPlacement?
     var trackpadFrame: CGRect?
+    var shortcutBarFrame: CGRect?
     var creaseFrame: CGRect?
     var canResizePicture = false
 
@@ -121,16 +123,8 @@ struct WorkspaceLayoutRects: Equatable, Sendable {
 enum FoldGeometryAdapter {
     static let toolButtonSize: CGFloat = 52
     static let toolButtonInset: CGFloat = 12
-    static let toolButtonReach = toolButtonSize + toolButtonInset * 2
 
     private static let creaseClearance: CGFloat = 6
-    private static let minimumTrackpadHeight: CGFloat = 120
-    private static let halvesAspect: CGFloat = 1.3
-    private static let wideKeyboardWidth: CGFloat = 600
-    private static let resizableWidth: CGFloat = 1000
-    private static let halfShare: CGFloat = 0.31
-    private static let widestHalf: CGFloat = 420
-    private static let floatingMargin: CGFloat = 8
 
     static func resolvePose(from snapshot: FoldGeometrySnapshot) -> WorkspacePose {
         let size = snapshot.containerSize
@@ -240,7 +234,7 @@ enum FoldGeometryAdapter {
         return nil
     }
 
-    private static func belowTopInset(_ snapshot: FoldGeometrySnapshot) -> CGRect {
+    static func belowTopInset(_ snapshot: FoldGeometrySnapshot) -> CGRect {
         let top = min(snapshot.safeArea.top, snapshot.containerSize.height / 2)
         return CGRect(
             x: 0,
@@ -248,129 +242,6 @@ enum FoldGeometryAdapter {
             width: snapshot.containerSize.width,
             height: snapshot.containerSize.height - top
         )
-    }
-
-    private struct SplitRegions {
-        let picture: CGRect
-        let controls: CGRect
-        let canResize: Bool
-    }
-
-    private static func splitRegions(
-        in bounds: CGRect,
-        crease: CGRect?,
-        snapshot: FoldGeometrySnapshot
-    ) -> SplitRegions {
-        let canResize = crease == nil && bounds.width >= resizableWidth && bounds.width > bounds.height
-        let natural = bounds.width / max(snapshot.pictureAspect, 0.1)
-        let height = canResize
-            ? snapshot.containerSize.height * SplitPictureShare.clamped(snapshot.pictureShare)
-            : min(natural, bounds.height / 2)
-        let (picture, controls) = bounds.divided(atDistance: floor(height), from: .minYEdge)
-        return SplitRegions(picture: picture, controls: controls, canResize: canResize)
-    }
-
-    private static func splitLayout(
-        in bounds: CGRect,
-        crease: CGRect?,
-        snapshot: FoldGeometrySnapshot
-    ) -> WorkspaceLayoutRects {
-        let regions = splitRegions(in: bounds, crease: crease, snapshot: snapshot)
-        guard regions.controls.height >= minimumTrackpadHeight, regions.controls.width >= minimumTrackpadHeight else {
-            return WorkspaceLayoutRects(pose: .split, videoFrame: bounds, creaseFrame: crease)
-        }
-        return withControls(
-            in: regions.controls,
-            snapshot: snapshot,
-            layout: WorkspaceLayoutRects(
-                pose: .split,
-                videoFrame: regions.picture,
-                creaseFrame: crease,
-                canResizePicture: regions.canResize
-            )
-        )
-    }
-
-    private static func withControls(
-        in controls: CGRect,
-        snapshot: FoldGeometrySnapshot,
-        layout: WorkspaceLayoutRects
-    ) -> WorkspaceLayoutRects {
-        var result = layout
-        guard snapshot.isKeyboardShown else {
-            result.trackpadFrame = controls
-            return result
-        }
-        if controls.width >= resizableWidth, controls.width > controls.height * halvesAspect {
-            let half = halfWidth(for: snapshot)
-            let (left, rest) = controls.divided(atDistance: half, from: .minXEdge)
-            let (right, trackpad) = rest.divided(atDistance: half, from: .maxXEdge)
-            result.keyboard = KeyboardPlacement(
-                arrangement: .halves,
-                panels: [left, right],
-                bottomInset: snapshot.safeArea.bottom
-            )
-            result.trackpadFrame = trackpad
-            return result
-        }
-        let keyboard = stackedKeyboard(in: controls, snapshot: snapshot)
-        guard controls.height - keyboard.frame.height >= minimumTrackpadHeight else {
-            result.keyboard = KeyboardPlacement(
-                arrangement: keyboard.arrangement,
-                panels: [controls],
-                bottomInset: keyboard.bottomInset
-            )
-            return result
-        }
-        result.keyboard = keyboard
-        result.trackpadFrame = controls.divided(atDistance: keyboard.frame.height, from: .maxYEdge).remainder
-        return result
-    }
-
-    private static func stackedKeyboard(in controls: CGRect, snapshot: FoldGeometrySnapshot) -> KeyboardPlacement {
-        let isWide = controls.width >= wideKeyboardWidth
-        let rows: CGFloat = isWide ? 5 : 6
-        let trackpadHeight: CGFloat = isWide ? 180 : 202
-        let inset = controls.maxY >= snapshot.containerSize.height ? snapshot.safeArea.bottom : 0
-        let pitch = floor((controls.height - inset - trackpadHeight) / rows)
-        let height = min(max(pitch, 38), isWide ? 58 : 54) * rows + 2 + inset
-        return KeyboardPlacement(
-            arrangement: isWide ? .joined : .block,
-            panels: [controls.divided(atDistance: height, from: .maxYEdge).slice],
-            bottomInset: inset
-        )
-    }
-
-    private static func fullLayout(in screen: CGRect, snapshot: FoldGeometrySnapshot) -> WorkspaceLayoutRects {
-        var result = WorkspaceLayoutRects(pose: .full, videoFrame: screen)
-        guard snapshot.isKeyboardShown else {
-            return result
-        }
-        guard screen.width >= wideKeyboardWidth else {
-            let controls = splitRegions(in: belowTopInset(snapshot), crease: nil, snapshot: snapshot).controls
-            let keyboard = stackedKeyboard(in: controls, snapshot: snapshot)
-            result.keyboard = keyboard
-            return WorkspaceLayoutRects(
-                pose: .full,
-                videoFrame: CGRect(x: 0, y: 0, width: screen.width, height: keyboard.frame.minY),
-                keyboard: keyboard
-            )
-        }
-        let half = halfWidth(for: snapshot)
-        let height = min(max(floor(screen.height / 10), 34), 57) * 5 + 2
-        let top = screen.maxY - max(snapshot.safeArea.bottom, floatingMargin) - height
-        let leading = max(snapshot.safeArea.leading, floatingMargin)
-        let trailing = screen.maxX - max(snapshot.safeArea.trailing, floatingMargin) - half
-        result.keyboard = KeyboardPlacement(
-            arrangement: .halves,
-            panels: [leading, trailing].map { CGRect(x: $0, y: top, width: half, height: height) }
-        )
-        return result
-    }
-
-    private static func halfWidth(for snapshot: FoldGeometrySnapshot) -> CGFloat {
-        let narrowest: CGFloat = snapshot.isPad ? 312 : 264
-        return floor(min(max(snapshot.containerSize.width * halfShare, narrowest), widestHalf))
     }
 
     private static func isTabletopPosture(_ observation: FoldObservation) -> Bool {

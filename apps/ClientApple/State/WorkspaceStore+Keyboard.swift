@@ -25,6 +25,9 @@ extension WorkspaceStore {
         switch role {
         case let .type(cap):
             trackpadEngine.keyTyped()
+            if !screenState.isTypingOnMac {
+                screenState.isTypingOnMac = true
+            }
             tapOnScreenKey(scancode: cap.scancode, extraModifiers: cap.extraModifiers)
         case let .modifier(modifier):
             toggleOnScreenModifier(modifier)
@@ -34,6 +37,12 @@ extension WorkspaceStore {
             Task { await toggleDictation() }
         case .function:
             break
+        }
+    }
+
+    func repeatPress(_ role: MacKeyboardView.Role) {
+        if case let .type(cap) = role {
+            tapOnScreenKey(scancode: cap.scancode, extraModifiers: cap.extraModifiers, isRepeat: true)
         }
     }
 
@@ -55,12 +64,20 @@ extension WorkspaceStore {
     }
 
     @discardableResult
-    func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) -> Task<Void, Never>? {
+    func tapOnScreenKey(
+        scancode: UInt16,
+        extraModifiers: KeyModifiers = [],
+        isRepeat: Bool = false
+    ) -> Task<Void, Never>? {
         showInputBlockNotice()
         guard canUseOnScreenKeys else {
             return nil
         }
-        let events = keyboardForwarder.tapOnScreenKey(scancode: scancode, extraModifiers: extraModifiers)
+        let events = keyboardForwarder.tapOnScreenKey(
+            scancode: scancode,
+            extraModifiers: extraModifiers,
+            isRepeat: isRepeat
+        )
         return enqueueInputEvents(events, allowKeyUpCleanup: true)
     }
 

@@ -143,8 +143,8 @@ nonisolated extension MacKeyboardView {
                 top = functions.suffix(2) + typing(isBlock ? blockMarks : wideMarks)
                 middle = Self.actions(toolbar.systemActionsRow, from: functionLayerSystemActions)
                     + typing(isBlock ? blockExtraMarks : wideExtraMarks)
-                    + media.suffix(1)
-                bottom = Array(media.prefix(7))
+                    + [media[5]]
+                bottom = media.prefix(5) + media.suffix(2)
                 delete = Key(role: .type(deleteForward))
                 arrows = typing(pageKeys)
             }
@@ -223,9 +223,9 @@ nonisolated extension MacKeyboardView {
         .mediaPrevious,
         .mediaPlayPause,
         .mediaNext,
+        .volumeMute,
         .volumeDown,
-        .volumeUp,
-        .volumeMute
+        .volumeUp
     ]
 
     private static let repeatingScancodes = Set(

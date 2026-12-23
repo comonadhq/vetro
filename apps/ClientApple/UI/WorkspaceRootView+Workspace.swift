@@ -85,7 +85,8 @@ extension WorkspaceRootView {
             isKeyboardShown: store.screenSetup.isKeyboardShown,
             isPad: isPadIdiom,
             pictureAspect: videoSize.height > 0 ? videoSize.width / videoSize.height : 16.0 / 10.0,
-            pictureShare: pictureShare
+            pictureShare: pictureShare,
+            showsShortcutBar: store.isShortcutBarVisible
         )
     }
 
@@ -107,10 +108,10 @@ extension WorkspaceRootView {
                 .placed(in: layout.videoFrame)
                 if !isPrivacyLocked {
                     controls(layout: layout)
-                    if layout.canResizePicture {
+                    if layout.canResizePicture, let trackpad = layout.trackpadFrame {
                         SplitDividerView(share: $pictureShare, containerHeight: snapshot.containerSize.height)
-                            .frame(width: snapshot.containerSize.width, height: SplitDividerView.height)
-                            .offset(y: layout.videoFrame.maxY - SplitDividerView.height / 2)
+                            .frame(width: trackpad.width, height: SplitDividerView.height)
+                            .offset(x: trackpad.minX, y: layout.videoFrame.maxY - SplitDividerView.height / 2)
                     }
                     bannerRegion(layout: layout, snapshot: snapshot)
                 }
@@ -131,41 +132,28 @@ extension WorkspaceRootView {
     private func controls(layout: WorkspaceLayoutRects) -> some View {
         let isFloating = layout.keyboard?.arrangement == .halves && layout.pose == .full
         if let trackpad = layout.trackpadFrame {
-            VStack(spacing: 0) {
-                if store.isShortcutBarVisible {
-                    shortcutBar
-                        .background(DeckPalette.keyboardPanel.color)
-                }
-                TrackpadSurfaceView(
-                    store: store,
-                    isInputEnabled: store.isEffectiveInputEnabled,
-                    isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames
-                )
-                .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
-            }
+            TrackpadSurfaceView(
+                store: store,
+                isInputEnabled: store.isEffectiveInputEnabled,
+                isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames
+            )
+            .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
             .placed(in: trackpad)
             .transition(.move(edge: .bottom))
         }
+        if let bar = layout.shortcutBarFrame {
+            ShortcutBarView(store: store, height: 36)
+                .padding(6)
+                .background(layout.pose == .full ? .clear : DeckPalette.keyboardPanel.color)
+                .placed(in: bar)
+                .transition(.opacity)
+        }
         if let keyboard = layout.keyboard {
-            if layout.trackpadFrame == nil, !isFloating, store.isShortcutBarVisible {
-                shortcutBar
-                    .frame(width: max(0, layout.videoFrame.width - FoldGeometryAdapter.toolButtonReach))
-                    .offset(x: layout.videoFrame.minX, y: keyboard.frame.minY - Self.shortcutBarHeight)
-            }
             MacKeyboardView(store: store, placement: keyboard, isFloating: isFloating)
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(keyboardFrame: $0) })
                 .placed(in: keyboard.frame)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         }
-    }
-
-    private static var shortcutBarHeight: CGFloat {
-        48
-    }
-
-    private var shortcutBar: some View {
-        ShortcutBarView(store: store, height: 36)
-            .padding(6)
     }
 
     private func bannerRegion(layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> some View {

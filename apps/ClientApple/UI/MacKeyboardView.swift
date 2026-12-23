@@ -48,7 +48,7 @@ struct MacKeyboardView: View {
                         .offset(x: panel.minX, y: panel.minY)
                 }
             }
-            KeyboardTouchView(controller: touches, plan: plan)
+            KeyboardTouchView(controller: touches, placement: placement)
             ForEach(plan.keys) { placed in
                 keyView(placed.key, size: placed.frame.size, layer: layer)
                     .offset(x: placed.frame.minX, y: placed.frame.minY)
@@ -84,7 +84,7 @@ struct MacKeyboardView: View {
         let holdAction = store.toolbarConfiguration.holdAction(forKeyID: key.id)
         let isActive = isActive(key.role, layer: layer)
         let isClick = key.cap?.scancode == MacKeycodeMap.space && store.isSpaceTheMouseButton
-        let face = MacKeyboardKeyFace(role: key.role, isShifted: shownModifiers.contains(.shift))
+        let face = MacKeyboardKeyFace(role: key.role, isShifted: store.shownKeyModifiers.contains(.shift))
         return MacKeyboardKeyCapView(
             face: isClick ? .click : face,
             size: size,
@@ -115,13 +115,9 @@ struct MacKeyboardView: View {
         .disabled(key.role == .dictation && !store.isEffectiveInputEnabled && !isActive)
     }
 
-    private var shownModifiers: KeyModifiers {
-        store.keyboardForwarder.effectiveOnScreenModifiers
-    }
-
     private func isActive(_ role: Role, layer: Layer) -> Bool {
         switch role {
-        case let .modifier(modifier): shownModifiers.contains(modifier)
+        case let .modifier(modifier): store.shownKeyModifiers.contains(modifier)
         case .dictation: store.isDictationActive
         case .function: layer == .function
         case .type, .system: false

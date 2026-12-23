@@ -8351,7 +8351,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "스페이스 바로 클릭"
+            "value" : "스페이스 키로 클릭"
           }
         },
         "de" : {
@@ -8410,7 +8410,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "스페이스 바로 클릭. 손가락으로 포인터를 움직이는 동안 스페이스 바로 클릭합니다. 길게 누르면 드래그합니다."
+            "value" : "스페이스 키로 클릭. 손가락으로 포인터를 움직이는 동안 스페이스 키를 누르면 클릭합니다. 길게 누르면 드래그합니다."
           }
         },
         "de" : {
@@ -28247,7 +28247,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "한쪽 엄지로 움직이고 다른 쪽으로 스페이스 바 누르기"
+            "value" : "한쪽 엄지로 움직이고 다른 쪽으로 스페이스 키 누르기"
           }
         },
         "de" : {
@@ -33014,7 +33014,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其他按住操作"
+            "value" : "其他长按操作"
           }
         },
         "ja" : {
@@ -33038,7 +33038,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autres actions de maintien"
+            "value" : "Autres actions d’appui long"
           }
         },
         "es" : {
@@ -33056,7 +33056,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altre azioni di pressione"
+            "value" : "Altre azioni di pressione prolungata"
           }
         }
       }
@@ -60070,7 +60070,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "손가락으로 포인터를 움직이는 동안 스페이스 바로 클릭합니다. 길게 누르면 드래그합니다."
+            "value" : "손가락으로 포인터를 움직이는 동안 스페이스 키를 누르면 클릭합니다. 길게 누르면 드래그합니다."
           }
         },
         "de" : {

@@ -22,7 +22,7 @@ The plan in `docs/plans/vetro-v1/B15.md` and ADR 0011 record the decisions of th
 - `ControlMessage.currentProtocolVersion` is 4 (`Sources/CoreProtocol/ControlMessage.swift`).
 - Live QUIC and Dual-WSS connections verify `currentProtocolVersion` in the Noise readiness tag (`Sources/NetworkAdapters/HandshakeWireCodec.swift`), before `hello` or `welcome`.
 - Host `hello` and Client `welcome` also keep the exact match rule for version numbers, so a version 3 peer fails with `ProtocolError.unsupportedProtocolVersion(3)`.
-- `MacKeyboardLayout` keeps the five baseline actions on the function row (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`). The three new swipe actions add no keys there.
+- `MacKeyboardLayout` keeps the five baseline actions on the `fn` layer (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`). The three new swipe actions add no keys there.
 - ADR 0011 records protocol version 4, raw values 6 to 8, and the wire reservations of M3 and M4 (`docs/adr/0011-protocol-versions-for-v1-features.md`).
 
 ## Client three- and four-finger swipes

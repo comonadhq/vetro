@@ -6,33 +6,33 @@ struct WorkspaceVideoRegionView: View {
     let isPrivacyLocked: Bool
     let uncoveredBand: ClosedRange<CGFloat>?
 
-    private struct PointerView: Equatable {
+    private struct PictureView: Equatable {
         let position: CGPoint
-        let zoomScale: CGFloat
-        let isTouchingPicture: Bool
         let band: ClosedRange<CGFloat>?
         let size: CGSize
     }
 
-    private func pointerView(in size: CGSize) -> PointerView {
-        PointerView(
+    private func pictureView(in size: CGSize) -> PictureView {
+        let followsPointer = store.screenSetup.routing(on: .picture) == .movesPointer
+        return PictureView(
             position: store.cursorState.normalizedPosition,
-            zoomScale: store.cursorState.zoomScale,
-            isTouchingPicture: !store.pictureTouchEngine.activeTouches.isEmpty,
-            band: uncoveredBand,
+            band: followsPointer || store.screenState.isTypingOnMac ? uncoveredBand : nil,
             size: size
         )
+    }
+
+    private var isTouched: Bool {
+        !store.pictureTouchEngine.activeTouches.isEmpty
     }
 
     var body: some View {
         GeometryReader { proxy in
             picture
-                .onChange(of: pointerView(in: proxy.size), initial: true) { previous, next in
-                    guard !next.isTouchingPicture else {
+                .onChange(of: pictureView(in: proxy.size), initial: true) { previous, next in
+                    guard !isTouched else {
                         return
                     }
-                    let isStep = previous.isTouchingPicture || previous.band != next.band
-                    withAnimation(isStep ? .easeOut(duration: 0.25) : nil) {
+                    withAnimation(previous.band == next.band ? nil : .easeOut(duration: 0.25)) {
                         store.cursorState.keepPointer(
                             in: next.band,
                             videoSize: store.videoRenderer.videoSize,
@@ -40,6 +40,15 @@ struct WorkspaceVideoRegionView: View {
                         )
                     }
                 }
+        }
+        .task(id: isTouched) {
+            guard !isTouched else {
+                return
+            }
+            try? await Task.sleep(for: .seconds(DirectPictureTouchEngine.secondTapMaxIntervalSeconds))
+            if !Task.isCancelled {
+                store.screenState.isTypingOnMac = false
+            }
         }
     }
 

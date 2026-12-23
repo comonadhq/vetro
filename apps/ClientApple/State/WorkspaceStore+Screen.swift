@@ -6,6 +6,7 @@ struct ClientScreenState {
     var setupBeforeHardwareInput: ScreenSetup?
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
+    var isTypingOnMac = false
     var pictureRegionSize = CGSize(width: 320, height: 200)
 }
 

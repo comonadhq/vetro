@@ -305,7 +305,7 @@ extension TrackpadGestureEngine {
             let endedMap = Dictionary(uniqueKeysWithValues: endedSamples.map { ($0.id, $0.location) })
             if candidate.tapDisqualified
                 || exceededTwoFingerDrift(touches: endedMap, startPoints: candidate.startPoints) {
-                mode = .idle
+                mode = activeTouches.count == 1 ? .singleFingerMove : .idle
                 return .empty
             }
             guard activeTouches.isEmpty else {

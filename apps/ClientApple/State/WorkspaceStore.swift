@@ -112,7 +112,15 @@ final class WorkspaceStore {
     var pictureTouchEngine = DirectPictureTouchEngine()
     @ObservationIgnored var lastTouchID = 0
     var physicalPointerTracker = PhysicalPointerButtonTracker()
-    var keyboardForwarder = PhysicalKeyboardForwarder()
+    private(set) var shownKeyModifiers: KeyModifiers = []
+    var keyboardForwarder = PhysicalKeyboardForwarder() {
+        didSet {
+            if shownKeyModifiers != keyboardForwarder.effectiveOnScreenModifiers {
+                shownKeyModifiers = keyboardForwarder.effectiveOnScreenModifiers
+            }
+        }
+    }
+
     let videoRenderer: HardwareVideoRenderer
     let faceIDLockController: FaceIDLockController
     let macUnlockAuthenticator: MacUnlockBiometricAuthenticator

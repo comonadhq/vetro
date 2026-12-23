@@ -112,6 +112,11 @@ struct PointerSpeedTests {
         #expect(engine.touchesEnded(second, at: 0.25, cursor: &cursor).events.isEmpty)
         _ = move(140, 0.3)
         #expect(move(160, 0.4).count == 1)
+
+        _ = engine.touchesBegan(second, at: 0.5, cursor: &cursor)
+        _ = move(180, 0.6)
+        _ = engine.touchesEnded(second, at: 0.7, cursor: &cursor)
+        #expect(move(200, 0.8).count == 1)
     }
 
     @Test("A finger on the picture and a finger on the trackpad are two fingers [control:pointer-one-finger-counter]")

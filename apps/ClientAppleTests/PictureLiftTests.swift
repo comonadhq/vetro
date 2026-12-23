@@ -14,7 +14,7 @@ struct PictureLiftTests {
     }
 
     private func show(_ cursor: inout PredictedCursorState, x: CGFloat = 0.5, y: CGFloat) {
-        cursor.applyAbsolutePosition(normalizedX: x, normalizedY: y)
+        cursor.applyAbsolutePosition(normalizedX: x, normalizedY: y, isFromMouse: false)
         cursor.keepPointer(in: Self.band, videoSize: Self.mac, containerSize: Self.screen)
     }
 
@@ -38,13 +38,33 @@ struct PictureLiftTests {
         arguments: [CGFloat(1), 1.5, 4]
     )
     func tapHitsTheDrawnPoint(zoom: CGFloat) {
-        var cursor = PredictedCursorState(zoomScale: zoom)
-        show(&cursor, x: 0.7, y: 0.95)
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.7, y: 0.95), zoomScale: zoom)
+        cursor.keepPointer(in: Self.band, videoSize: Self.mac, containerSize: Self.screen)
         let drawn = cursor.cursorPoint(in: Self.screen, videoSize: Self.mac)
         let hit = cursor.normalizedPoint(for: drawn, in: Self.screen, videoSize: Self.mac)
         #expect(abs(hit.x - 0.7) * Self.mac.width < 1)
         #expect(abs(hit.y - 0.95) * Self.mac.height < 1)
         #expect(drawn.y <= 149.5)
+    }
+
+    @Test(
+        "A hardware mouse stays on its point, because the picture does not move under it [control:picture-lift-mouse]"
+    )
+    func mouseDoesNotMoveThePicture() {
+        var cursor = PredictedCursorState()
+        show(&cursor, y: 0.9)
+        #expect(cursor.pictureLift > 0)
+        cursor.applyAbsolutePosition(normalizedX: 0.5, normalizedY: 0.8)
+        cursor.keepPointer(in: Self.band, videoSize: Self.mac, containerSize: Self.screen)
+        #expect(cursor.pictureLift == 0)
+    }
+
+    @Test("A pointer outside the enlarged part does not move the picture")
+    func hiddenPointerDoesNotMoveThePicture() {
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.9))
+        cursor.setZoomScale(4, centeredAt: CGPoint(x: 0.5, y: 0.1))
+        cursor.keepPointer(in: Self.band, videoSize: Self.mac, containerSize: Self.screen)
+        #expect(cursor.pictureLift == 0)
     }
 
     @Test("Only floating keys give an uncovered band")

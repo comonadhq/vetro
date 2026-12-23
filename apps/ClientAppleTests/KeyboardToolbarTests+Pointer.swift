@@ -45,6 +45,23 @@ extension KeyboardToolbarTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("A finger on Option and a drag with a tapped Option do not release each other [control:modifier-holders]")
+    func dragAndFingerHoldOneModifier() {
+        let up = InputEvent.key(scancode: MacKeycodeMap.option, isDown: false, modifiers: [])
+        var forwarder = PhysicalKeyboardForwarder()
+        forwarder.toggleOnScreenModifier(.option)
+        _ = forwarder.applyingTappedModifiers(to: [button(isDown: true)])
+        #expect(forwarder.beginHeldOnScreenModifier(.option).isEmpty)
+        #expect(forwarder.endHeldOnScreenModifier(.option).isEmpty)
+        #expect(forwarder.applyingTappedModifiers(to: [button(isDown: false)]) == [button(isDown: false), up])
+
+        forwarder.toggleOnScreenModifier(.option)
+        _ = forwarder.applyingTappedModifiers(to: [button(isDown: true)])
+        _ = forwarder.beginHeldOnScreenModifier(.option)
+        #expect(forwarder.applyingTappedModifiers(to: [button(isDown: false)]) == [button(isDown: false)])
+        #expect(forwarder.endHeldOnScreenModifier(.option) == [up])
+    }
+
     @MainActor
     private func makeStore() async throws -> (WorkspaceStore, GatedOrderTransport) {
         let suiteName = "vetro.test.toolbar.pointer.\(UUID().uuidString)"

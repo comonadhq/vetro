@@ -25,9 +25,25 @@ struct KeyTouchEngineTests {
         in engine: inout KeyTouchEngine,
         at time: TimeInterval = 0,
         hold: ToolbarHoldAction = .none,
+        isLatched: Bool = false,
         isMouseButton: Bool = false
     ) -> [KeyTouchEngine.Effect] {
-        engine.began(id: id, key: key, holdAction: hold, isMouseButton: isMouseButton, at: time)
+        engine.began(
+            id: id,
+            key: key,
+            context: KeyTouchEngine.Context(holdAction: hold, isLatched: isLatched, isMouseButton: isMouseButton),
+            at: time
+        )
+    }
+
+    private func lift(
+        _ id: Int,
+        in engine: inout KeyTouchEngine,
+        at time: TimeInterval = 0.1,
+        isOnKey: Bool = true,
+        didUsePointer: Bool = false
+    ) -> [KeyTouchEngine.Effect] {
+        engine.ended(id: id, isOnKey: isOnKey, didUsePointer: didUsePointer, at: time)
     }
 
     @Test("A letter goes out when the finger lifts on it, and a finger that slides away types nothing")
@@ -35,10 +51,10 @@ struct KeyTouchEngineTests {
         var engine = KeyTouchEngine()
         #expect(down(Self.letterA, id: 1, in: &engine).isEmpty)
         #expect(engine.pressedKeyIDs == ["a"])
-        #expect(engine.ended(id: 1, isOnKey: true) == [.press(Self.letterA.role)])
+        #expect(lift(1, in: &engine) == [.press(Self.letterA.role)])
         #expect(engine.pressedKeyIDs.isEmpty)
         _ = down(Self.letterA, id: 2, in: &engine)
-        #expect(engine.ended(id: 2, isOnKey: false).isEmpty)
+        #expect(lift(2, in: &engine, isOnKey: false).isEmpty)
     }
 
     @Test("Two fast thumbs keep the order of the letters [control:keyboard-letter-order]")
@@ -46,57 +62,64 @@ struct KeyTouchEngineTests {
         var engine = KeyTouchEngine()
         _ = down(Self.letterA, id: 1, in: &engine)
         #expect(down(Self.letterB, id: 2, in: &engine) == [.press(Self.letterA.role)])
-        #expect(engine.ended(id: 2, isOnKey: true) == [.press(Self.letterB.role)])
-        #expect(engine.ended(id: 1, isOnKey: true).isEmpty)
+        #expect(lift(2, in: &engine) == [.press(Self.letterB.role)])
+        #expect(lift(1, in: &engine).isEmpty)
     }
 
     @Test("Delete repeats while the finger stays on it [control:keyboard-key-repeat]")
     func deleteRepeats() {
         var engine = KeyTouchEngine()
         let press = [KeyTouchEngine.Effect.press(Self.delete.role)]
+        let again = [KeyTouchEngine.Effect.repeatPress(Self.delete.role)]
         #expect(down(Self.delete, id: 1, in: &engine, at: 10) == press)
         #expect(engine.advance(to: 10.39).isEmpty)
-        #expect(engine.advance(to: 10.4) == press)
+        #expect(engine.advance(to: 10.4) == again)
         #expect(engine.advance(to: 10.45).isEmpty)
-        #expect(engine.advance(to: 10.461) == press)
-        #expect(engine.ended(id: 1, isOnKey: true).isEmpty)
+        #expect(engine.advance(to: 10.461) == again)
+        #expect(lift(1, in: &engine).isEmpty)
         #expect(engine.nextDeadline == nil)
     }
 
-    @Test(
-        "A modifier under one thumb holds for the key under the other thumb, also with no wait [control:keyboard-chord]"
-    )
+    @Test("A modifier under one thumb holds for the other thumb, also when it lifts first [control:keyboard-chord]")
     func modifierHoldsForTheOtherThumb() {
-        var engine = KeyTouchEngine()
-        let hold = ToolbarHoldAction.modifier(.command)
-        #expect(down(Self.command, id: 1, in: &engine, at: 0, hold: hold).isEmpty)
-        #expect(down(Self.letterA, id: 2, in: &engine, at: 0.05) == [.hold(hold)])
-        #expect(engine.ended(id: 2, isOnKey: true) == [.press(Self.letterA.role)])
-        #expect(engine.ended(id: 1, isOnKey: true) == [.release(.command)])
+        for modifierLiftsFirst in [true, false] {
+            var engine = KeyTouchEngine()
+            let hold = ToolbarHoldAction.modifier(.command)
+            #expect(down(Self.command, id: 1, in: &engine, at: 0, hold: hold) == [.hold(hold)])
+            #expect(down(Self.letterA, id: 2, in: &engine, at: 0.05).isEmpty)
+            if modifierLiftsFirst {
+                #expect(lift(1, in: &engine) == [.press(Self.letterA.role), .release(.command)])
+                #expect(lift(2, in: &engine).isEmpty)
+            } else {
+                #expect(lift(2, in: &engine) == [.press(Self.letterA.role)])
+                #expect(lift(1, in: &engine) == [.release(.command)])
+            }
+        }
     }
 
-    @Test("A modifier tap latches it, and a hold sends the real key down and up")
+    @Test("A short modifier tap latches it, a second tap frees it, and a hold or a click does not latch it")
     func modifierTapAndHold() {
         var engine = KeyTouchEngine()
         let hold = ToolbarHoldAction.modifier(.command)
         _ = down(Self.command, id: 1, in: &engine, at: 0, hold: hold)
-        #expect(engine.ended(id: 1, isOnKey: true) == [.press(Self.command.role)])
-        _ = down(Self.command, id: 2, in: &engine, at: 1, hold: hold)
-        #expect(engine.advance(to: 1.27).isEmpty)
-        #expect(engine.advance(to: 1.28) == [.hold(hold)])
-        #expect(engine.ended(id: 2, isOnKey: false) == [.release(.command)])
+        #expect(lift(1, in: &engine) == [.release(.command), .press(Self.command.role)])
+        _ = down(Self.command, id: 2, in: &engine, at: 1, hold: hold, isLatched: true)
+        #expect(lift(2, in: &engine, at: 1.1) == [.release(.command)])
+        _ = down(Self.command, id: 3, in: &engine, at: 2, hold: hold)
+        #expect(lift(3, in: &engine, at: 2.3) == [.release(.command)])
+        _ = down(Self.command, id: 4, in: &engine, at: 3, hold: hold)
+        #expect(lift(4, in: &engine, at: 3.1, didUsePointer: true) == [.release(.command)])
     }
 
     @Test("Two keys that hold one modifier release it when the last finger lifts")
     func sharedModifierReleasesOnce() {
         var engine = KeyTouchEngine()
         let hold = ToolbarHoldAction.modifier(.command)
-        _ = down(Self.command, id: 1, in: &engine, at: 0, hold: hold)
-        #expect(engine.advance(to: 0.3) == [.hold(hold)])
+        #expect(down(Self.command, id: 1, in: &engine, at: 0, hold: hold) == [.hold(hold)])
         _ = down(Self.escape, id: 2, in: &engine, at: 0.4, hold: hold)
         #expect(engine.advance(to: 0.7).isEmpty)
-        #expect(engine.ended(id: 1, isOnKey: true).isEmpty)
-        #expect(engine.ended(id: 2, isOnKey: true) == [.release(.command)])
+        #expect(lift(1, in: &engine).isEmpty)
+        #expect(lift(2, in: &engine) == [.release(.command)])
     }
 
     @Test("A key with its own hold action runs the action one time, and a tap types the key")
@@ -106,9 +129,9 @@ struct KeyTouchEngineTests {
         _ = down(Self.escape, id: 1, in: &engine, at: 0, hold: hold)
         #expect(engine.advance(to: 0.28) == [.hold(hold)])
         #expect(engine.advance(to: 0.9).isEmpty)
-        #expect(engine.ended(id: 1, isOnKey: true).isEmpty)
+        #expect(lift(1, in: &engine).isEmpty)
         _ = down(Self.escape, id: 2, in: &engine, at: 2, hold: hold)
-        #expect(engine.ended(id: 2, isOnKey: true) == [.press(Self.escape.role)])
+        #expect(lift(2, in: &engine) == [.press(Self.escape.role)])
     }
 
     @Test(
@@ -118,23 +141,47 @@ struct KeyTouchEngineTests {
         var engine = KeyTouchEngine()
         _ = down(Self.function, id: 1, in: &engine)
         #expect(engine.layer == .function)
-        _ = engine.ended(id: 1, isOnKey: true)
+        _ = lift(1, in: &engine)
         #expect(engine.layer == .function)
         _ = down(Self.command, id: 2, in: &engine)
-        _ = engine.ended(id: 2, isOnKey: true)
+        _ = lift(2, in: &engine)
         #expect(engine.layer == .function)
         _ = down(Self.letterA, id: 3, in: &engine)
-        _ = engine.ended(id: 3, isOnKey: true)
+        _ = lift(3, in: &engine)
         #expect(engine.layer == .base)
 
         _ = down(Self.function, id: 4, in: &engine)
         for id in [5, 6] {
             _ = down(Self.letterA, id: id, in: &engine)
-            #expect(engine.ended(id: id, isOnKey: true) == [.press(Self.letterA.role)])
+            #expect(lift(id, in: &engine) == [.press(Self.letterA.role)])
             #expect(engine.layer == .function)
         }
-        _ = engine.ended(id: 4, isOnKey: true)
+        _ = lift(4, in: &engine)
         #expect(engine.layer == .base)
+    }
+
+    @Test("An assistive tool locks the fn layer, and a tap on fn closes it [control:keyboard-fn-lock]")
+    func assistiveToolLocksTheLayer() {
+        var engine = KeyTouchEngine()
+        engine.toggleFunctionLock()
+        for id in [1, 2] {
+            _ = down(Self.letterA, id: id, in: &engine)
+            _ = lift(id, in: &engine)
+            #expect(engine.layer == .function)
+        }
+        _ = down(Self.function, id: 3, in: &engine)
+        _ = lift(3, in: &engine)
+        #expect(engine.layer == .base)
+    }
+
+    @Test("A second Space during a drag does nothing")
+    func secondSpaceDoesNotEndTheDrag() {
+        var engine = KeyTouchEngine()
+        let right = MacKeyboardView.Key(role: Self.space.role, idSuffix: "-right")
+        #expect(down(Self.space, id: 1, in: &engine, isMouseButton: true) == [.mouseButton(isDown: true)])
+        #expect(down(right, id: 2, in: &engine, isMouseButton: true).isEmpty)
+        #expect(lift(2, in: &engine).isEmpty)
+        #expect(lift(1, in: &engine) == [.mouseButton(isDown: false)])
     }
 
     @Test("Space holds the mouse button while the finger is down, and it types nothing [control:keyboard-space-button]")
@@ -142,9 +189,9 @@ struct KeyTouchEngineTests {
         var engine = KeyTouchEngine()
         #expect(down(Self.space, id: 1, in: &engine, isMouseButton: true) == [.mouseButton(isDown: true)])
         #expect(engine.advance(to: 5).isEmpty)
-        #expect(engine.ended(id: 1, isOnKey: false) == [.mouseButton(isDown: false)])
+        #expect(lift(1, in: &engine, isOnKey: false) == [.mouseButton(isDown: false)])
         _ = down(Self.space, id: 2, in: &engine)
-        #expect(engine.ended(id: 2, isOnKey: true) == [.press(Self.space.role)])
+        #expect(lift(2, in: &engine) == [.press(Self.space.role)])
     }
 
     @Test("A cancel releases the mouse button and each held modifier, and types nothing [control:keyboard-cancel]")
@@ -158,6 +205,6 @@ struct KeyTouchEngineTests {
         #expect(engine.cancelAll() == [.mouseButton(isDown: false), .release(.command)])
         #expect(engine.pressedKeyIDs.isEmpty)
         #expect(engine.nextDeadline == nil)
-        #expect(engine.ended(id: 3, isOnKey: true).isEmpty)
+        #expect(lift(3, in: &engine).isEmpty)
     }
 }

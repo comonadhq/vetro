@@ -20,10 +20,11 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Split on an iPhone gives the picture its natural height at full width. The trackpad touches the picture, and the keys are at the bottom.
 - Split on an iPad in landscape starts with 60 percent for the picture. A divider moves it from 45 to 73 percent.
 - A control area of 1000 points or more puts the keys in two halves at the sides. The trackpad is in the exact centre between them.
-- With the keyboard open in Full, a screen of 600 points or more shows the two halves at the lower corners. A narrow screen shows the same block of keys as Split, and the picture moves above it.
+- With the keyboard open in Full, the two halves sit at the lower corners when 100 points stay free between them. A narrower screen shows the same keys as Split, and the picture moves above them.
 - An iPhone in landscape is always Full, because a split picture is too small there.
 - A half-open fold puts the picture above the crease and the controls below it. An open fold with a vertical crease puts them side by side.
-- The Client reports the size of the picture region, not of the screen, for the shape of the Vetro Display.
+- The Client reports the size of the picture region in Split, and of the whole screen in Full, for the shape of the Vetro Display.
+- The Shortcut Bar takes its height from the trackpad, or from the picture when there is no trackpad. Between two key halves in Full, it sits above the button.
 
 ## Controls
 
@@ -42,8 +43,9 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - The pointer stops when the finger leaves the surface where it started. The button of a drag stays down until the finger lifts.
 - A tapped Shift, Control, Option or Command holds for the next key, click or drag (`apps/ClientApple/Input/PhysicalKeyboardForwarder.swift`).
 - The Host counts the presses of one button inside the double-click time of the Mac, so a double click opens a file (`Sources/InputEngine/ClickCounter.swift`).
+- In Touch, a second tap inside 0.5 seconds and 24 points hits the Mac point of the first tap (`apps/ClientApple/Input/DirectPictureTouchEngine.swift`).
 
-- While floating keys cover the Mac, the picture moves up or down so that the pointer stays above them. `PredictedCursorState.shownPictureRect(videoSize:in:)` gives one place to the picture, the pointer and each tap (`apps/ClientApple/Video/PredictedCursorState.swift`). In Touch, the picture waits until the finger lifts.
+- While floating keys cover the Mac, the picture moves up or down so that the pointer stays above them. `PredictedCursorState.shownPictureRect(videoSize:in:)` gives one place to the picture, the pointer and each tap (`apps/ClientApple/Video/PredictedCursorState.swift`). In Touch, the picture moves when the person types, and it comes back 0.5 seconds after the next touch on the Mac. A hardware mouse does not move the picture.
 
 ## Keyboard
 
@@ -51,7 +53,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - `KeyboardPlan` gives the frame of each key from the panel size. A touch in a gap goes to the nearest key inside 12 points (`apps/ClientApple/Layout/KeyboardPlan.swift`).
 - The base layer has letters, digits, comma, period, Esc, Tab, dictation, the modifiers and the arrows. No key moves in a pose.
 - The `fn` layer has F1 to F12, the other marks, and the system, media, brightness and volume keys. The arrows change to Home, End, Page Up and Page Down, and Delete changes to Forward Delete.
-- A tap on `fn` or a modifier is for one key. A hold keeps it, and a second thumb can use it with no wait.
+- A tap on `fn` or a modifier is for one key. A hold keeps it, and a second thumb can use it with no wait, for a key or for a click. An assistive tool locks `fn` until it selects `fn` again.
 - Command is on the right half, because the left half has Tab and the letters of the common shortcuts.
 - `KeyTouchEngine` changes touches into key presses (`apps/ClientApple/Input/KeyTouchEngine.swift`). A letter goes out when the finger lifts, or when the next finger lands. Delete and the arrows repeat after 0.4 seconds.
 - Space is the mouse button while exactly one finger moves the pointer and no key was typed after it landed. The key shows Click. A press clicks, and a hold drags.
@@ -99,18 +101,22 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-RELEASE-1 | `screen-model-release` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-RELEASE-1 | `fullscreen-trackpad-mode-switch-cancel` | `apps/ClientAppleTests/FullScreenTrackpadModeTests.swift` |
 | SM-SETUP-1 | `screen-setup-per-mac`, `screen-hardware-input` | `apps/ClientAppleTests/ScreenModelTests.swift` |
-| SM-LAYOUT-1 | `split-phone-no-bands`, `full-edge-to-edge`, `split-ipad-share`, `full-keyboard-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
+| SM-LAYOUT-1 | `split-phone-no-bands`, `full-edge-to-edge`, `split-ipad-share` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
+| SM-LAYOUT-1 | `full-keyboard-place`, `full-keyboard-fits`, `shortcut-bar-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-POINTER-1 | `pointer-speed-curve`, `pointer-speed-one-path`, `pointer-speed-zoom`, `pointer-stops-at-edge`, `pointer-survives-second-touch`, `pointer-one-finger-counter` | `apps/ClientAppleTests/PointerSpeedTests.swift` |
-| SM-CLICK-1 | `tapped-modifier-click`, `tapped-modifier-drag` | `apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift` |
+| SM-CLICK-1 | `tapped-modifier-click`, `tapped-modifier-drag`, `modifier-holders` | `apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift` |
+| SM-CLICK-1 | `modifier-quick-click` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
+| SM-CLICK-1 | `picture-double-tap` | `apps/ClientAppleTests/DirectPictureTouchTests.swift` |
 | SM-CLICK-1 | `host-click-count` | `Tests/InputEngineTests/DoubleClickTests.swift` |
-| SM-KEYS-1 | `keyboard-letter-order`, `keyboard-key-repeat`, `keyboard-chord`, `keyboard-fn-tap-and-hold`, `keyboard-cancel` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
+| SM-KEYS-1 | `keyboard-letter-order`, `keyboard-key-repeat`, `keyboard-chord`, `keyboard-fn-tap-and-hold`, `keyboard-fn-lock`, `keyboard-cancel` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
 | SM-KEYS-1 | `keyboard-nearest-key` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` |
+| SM-KEYS-1 | `keyboard-fn-lifts-first`, `keyboard-fast-rolls`, `keyboard-repeat-modifier` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-SPACE-1 | `keyboard-space-button` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
 | SM-SPACE-1 | `space-click-and-drag`, `space-types-else`, `space-button-release`, `space-with-modifier` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
-| SM-LIFT-1 | `picture-lift-follows-pointer`, `picture-lift-tap` | `apps/ClientAppleTests/PictureLiftTests.swift` |
+| SM-LIFT-1 | `picture-lift-follows-pointer`, `picture-lift-tap`, `picture-lift-mouse` | `apps/ClientAppleTests/PictureLiftTests.swift` |
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-BLOCK-1 | `client-input-block-notice` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |

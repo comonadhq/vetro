@@ -9,6 +9,7 @@ struct PredictedCursorState: Equatable, Sendable {
     private(set) var zoomScale: CGFloat
     private(set) var viewportOffset: CGPoint
     private(set) var pictureLift: CGFloat = 0
+    private(set) var isMousePointer = false
     var isHoldCueActive: Bool
     var isDragging: Bool
 
@@ -32,6 +33,7 @@ struct PredictedCursorState: Equatable, Sendable {
             x: normalizedPosition.x + delta.dx / (max(pictureSize.width, 1) * zoomScale),
             y: normalizedPosition.y + delta.dy / (max(pictureSize.height, 1) * zoomScale)
         ))
+        isMousePointer = false
         followPointerWithinViewport()
         return normalizedPosition
     }
@@ -40,10 +42,11 @@ struct PredictedCursorState: Equatable, Sendable {
     mutating func applyAbsolutePosition(
         normalizedX: CGFloat,
         normalizedY: CGFloat,
-        followViewport: Bool = true
+        isFromMouse: Bool = true
     ) -> CGPoint {
         normalizedPosition = Self.clampedUnitPoint(CGPoint(x: normalizedX, y: normalizedY))
-        if followViewport {
+        isMousePointer = isFromMouse
+        if isFromMouse {
             followPointerWithinViewport()
         }
         return normalizedPosition
@@ -135,8 +138,11 @@ struct PredictedCursorState: Equatable, Sendable {
     }
 
     mutating func keepPointer(in band: ClosedRange<CGFloat>?, videoSize: CGSize, containerSize: CGSize) {
-        guard let band else {
+        guard let band, !isMousePointer else {
             pictureLift = 0
+            return
+        }
+        guard isCursorVisibleInViewport else {
             return
         }
         let pointerY = cursorPoint(in: containerSize, videoSize: videoSize).y

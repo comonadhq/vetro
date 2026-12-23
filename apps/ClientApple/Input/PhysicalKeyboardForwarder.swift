@@ -23,12 +23,19 @@ enum OutboundPhysicalKeyDown: Equatable, Sendable {
     case repeatPress(token: UInt64)
 }
 
+enum ModifierHolder: Sendable {
+    case finger
+    case pointer
+}
+
 struct PhysicalKeyboardForwarder: Equatable, Sendable {
     private(set) var physicalHeldScancodes: Set<UInt16> = []
     private(set) var physicalModifiers: KeyModifiers = []
     private(set) var onScreenModifiers: KeyModifiers = []
     private(set) var heldOnScreenModifiers: [UInt16: KeyModifiers] = [:]
-    private var modifiersHeldForPointer: [ToolbarModifierKey] = []
+    private var modifierHolders: [ToolbarModifierKey: Set<ModifierHolder>] = [:]
+    private var lastTapModifiers: KeyModifiers = []
+    private(set) var pointerButtonDownCount = 0
     private(set) var isForwardingPaused = false
     private(set) var lastPauseReason: KeyboardPauseReason?
     private(set) var counters = InputCheckCounters()
@@ -131,7 +138,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         physicalModifiers = []
         onScreenModifiers = []
         heldOnScreenModifiers.removeAll()
-        modifiersHeldForPointer.removeAll()
+        modifierHolders.removeAll()
         if !releasedEvents.isEmpty {
             counters.syntheticReleasesCount += releasedEvents.count
             counters.lastEventSummary = "Synthetic release (\(releasedEvents.count) keys)"
@@ -181,13 +188,20 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         }
     }
 
-    mutating func beginHeldOnScreenModifier(_ modifier: ToolbarModifierKey) -> [InputEvent] {
-        guard !isForwardingPaused, heldOnScreenModifiers[modifier.scancode] == nil else {
+    mutating func beginHeldOnScreenModifier(
+        _ modifier: ToolbarModifierKey,
+        by holder: ModifierHolder = .finger
+    ) -> [InputEvent] {
+        guard !isForwardingPaused else {
+            return []
+        }
+        onScreenModifiers.remove(modifier.keyModifier)
+        modifierHolders[modifier, default: []].insert(holder)
+        guard heldOnScreenModifiers[modifier.scancode] == nil else {
             return []
         }
         let alreadyHeldPhysically = physicalHeldScancodes.contains(modifier.scancode)
         heldOnScreenModifiers[modifier.scancode] = modifier.keyModifier
-        onScreenModifiers.remove(modifier.keyModifier)
         guard !alreadyHeldPhysically else {
             return []
         }
@@ -196,8 +210,13 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         return [.key(scancode: modifier.scancode, isDown: true, modifiers: activeModifiers)]
     }
 
-    mutating func endHeldOnScreenModifier(_ modifier: ToolbarModifierKey) -> [InputEvent] {
-        guard heldOnScreenModifiers.removeValue(forKey: modifier.scancode) != nil,
+    mutating func endHeldOnScreenModifier(
+        _ modifier: ToolbarModifierKey,
+        by holder: ModifierHolder = .finger
+    ) -> [InputEvent] {
+        modifierHolders[modifier]?.remove(holder)
+        guard modifierHolders[modifier]?.isEmpty != false,
+              heldOnScreenModifiers.removeValue(forKey: modifier.scancode) != nil,
               !physicalHeldScancodes.contains(modifier.scancode) else {
             return []
         }
@@ -211,13 +230,12 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         for event in events {
             switch event {
             case .pointerButton(_, isDown: true, _, _):
+                pointerButtonDownCount += 1
                 let tapped = ToolbarModifierKey.allCases.filter { onScreenModifiers.contains($0.keyModifier) }
-                modifiersHeldForPointer += tapped
-                result += tapped.flatMap { beginHeldOnScreenModifier($0) } + [event]
+                result += tapped.flatMap { beginHeldOnScreenModifier($0, by: .pointer) } + [event]
             case .pointerButton(_, isDown: false, _, _):
-                let held = modifiersHeldForPointer
-                modifiersHeldForPointer.removeAll()
-                result += [event] + held.flatMap { endHeldOnScreenModifier($0) }
+                let held = ToolbarModifierKey.allCases.filter { modifierHolders[$0]?.contains(.pointer) == true }
+                result += [event] + held.flatMap { endHeldOnScreenModifier($0, by: .pointer) }
             case .pointerMove, .scroll, .key, .dictatedText, .systemAction, .contentZoom:
                 result.append(event)
             }
@@ -225,9 +243,16 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         return result
     }
 
-    mutating func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) -> [InputEvent] {
+    mutating func tapOnScreenKey(
+        scancode: UInt16,
+        extraModifiers: KeyModifiers = [],
+        isRepeat: Bool = false
+    ) -> [InputEvent] {
+        if !isRepeat {
+            lastTapModifiers = onScreenModifiers
+        }
         let persistentMods = activeModifiers
-        let modifiers = persistentMods.union(onScreenModifiers).union(extraModifiers)
+        let modifiers = persistentMods.union(lastTapModifiers).union(extraModifiers)
         onScreenModifiers = []
         counters.keysPressedCount += 1
         counters.keysReleasedCount += 1

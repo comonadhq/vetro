@@ -7,32 +7,61 @@ final class KeyboardTouchController {
     let store: WorkspaceStore
     private(set) var engine = KeyTouchEngine()
     @ObservationIgnored private var deadlineTask: Task<Void, Never>?
+    @ObservationIgnored private var buttonDownsAtStart: [Int: Int] = [:]
 
     init(store: WorkspaceStore) {
         self.store = store
     }
 
-    func began(id: Int, key: MacKeyboardView.Key, at time: TimeInterval) {
-        apply(engine.began(
+    func plan(for placement: KeyboardPlacement) -> KeyboardPlan {
+        KeyboardPlan(placement: placement, layer: engine.layer, toolbar: store.toolbarConfiguration)
+    }
+
+    func began(id: Int, at point: CGPoint, on placement: KeyboardPlacement, at time: TimeInterval) -> CGRect? {
+        apply(engine.typeWaitingKeys())
+        guard let placed = plan(for: placement).key(at: point) else {
+            return nil
+        }
+        began(id: id, key: placed.key, at: time)
+        return placed.frame
+    }
+
+    func ended(id: Int, isOnKey: Bool, at time: TimeInterval) {
+        let buttonDownsBefore = buttonDownsAtStart.removeValue(forKey: id)
+        apply(engine.ended(
             id: id,
-            key: key,
-            holdAction: store.toolbarConfiguration.holdAction(forKeyID: key.id),
-            isMouseButton: key.cap?.scancode == MacKeycodeMap.space && store.isSpaceTheMouseButton,
+            isOnKey: isOnKey,
+            didUsePointer: buttonDownsBefore != store.keyboardForwarder.pointerButtonDownCount,
             at: time
         ))
     }
 
-    func ended(id: Int, isOnKey: Bool) {
-        apply(engine.ended(id: id, isOnKey: isOnKey))
+    func activate(_ key: MacKeyboardView.Key) {
+        guard key.role != .function else {
+            engine.toggleFunctionLock()
+            return
+        }
+        let id = store.makeTouchID()
+        began(id: id, key: key, at: 0)
+        ended(id: id, isOnKey: true, at: 0)
     }
 
-    func activate(_ key: MacKeyboardView.Key) {
-        let id = store.makeTouchID()
-        apply(engine.began(id: id, key: key, holdAction: .none, isMouseButton: false, at: 0))
-        apply(engine.ended(id: id, isOnKey: true))
+    private func began(id: Int, key: MacKeyboardView.Key, at time: TimeInterval) {
+        buttonDownsAtStart[id] = store.keyboardForwarder.pointerButtonDownCount
+        apply(engine.began(
+            id: id,
+            key: key,
+            context: KeyTouchEngine.Context(
+                holdAction: store.toolbarConfiguration.holdAction(forKeyID: key.id),
+                isLatched: key.modifier.map { store.keyboardForwarder.onScreenModifiers.contains($0) } ?? false,
+                isMouseButton: key.cap?.scancode == MacKeycodeMap.space && store.isSpaceTheMouseButton
+            ),
+            at: time
+        ))
     }
 
     func cancelAll() {
+        buttonDownsAtStart.removeAll()
         apply(engine.cancelAll())
     }
 
@@ -40,6 +69,7 @@ final class KeyboardTouchController {
         for effect in effects {
             switch effect {
             case let .press(role): store.press(role)
+            case let .repeatPress(role): store.repeatPress(role)
             case let .hold(action): store.hold(action)
             case let .release(modifier): store.endHeldOnScreenModifier(modifier)
             case let .mouseButton(isDown): store.setMouseButtonFromKey(isDown: isDown)
@@ -66,25 +96,25 @@ final class KeyboardTouchController {
 
 struct KeyboardTouchView: UIViewRepresentable {
     let controller: KeyboardTouchController
-    let plan: KeyboardPlan
+    let placement: KeyboardPlacement
 
     func makeUIView(context _: Context) -> KeyboardTouchUIView {
-        KeyboardTouchUIView(controller: controller, plan: plan)
+        KeyboardTouchUIView(controller: controller, placement: placement)
     }
 
     func updateUIView(_ view: KeyboardTouchUIView, context _: Context) {
-        view.plan = plan
+        view.placement = placement
     }
 }
 
 final class KeyboardTouchUIView: UIView {
     private let controller: KeyboardTouchController
-    var plan: KeyboardPlan
-    private var activeTouches: [ObjectIdentifier: (id: Int, key: MacKeyboardView.Key)] = [:]
+    var placement: KeyboardPlacement
+    private var activeTouches: [ObjectIdentifier: (id: Int, frame: CGRect)] = [:]
 
-    init(controller: KeyboardTouchController, plan: KeyboardPlan) {
+    init(controller: KeyboardTouchController, placement: KeyboardPlacement) {
         self.controller = controller
-        self.plan = plan
+        self.placement = placement
         super.init(frame: .zero)
         isMultipleTouchEnabled = true
         backgroundColor = .clear
@@ -96,36 +126,35 @@ final class KeyboardTouchUIView: UIView {
     }
 
     override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
-        plan.panels.contains { $0.contains(point) }
+        let origin = placement.frame.origin
+        return placement.panels.contains { $0.contains(CGPoint(x: point.x + origin.x, y: point.y + origin.y)) }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent?) {
         for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
-            guard let key = plan.key(at: touch.location(in: self)) else {
-                continue
-            }
             let id = controller.store.makeTouchID()
-            activeTouches[ObjectIdentifier(touch)] = (id, key)
-            controller.began(id: id, key: key, at: CACurrentMediaTime())
+            let point = touch.location(in: self)
+            if let frame = controller.began(id: id, at: point, on: placement, at: CACurrentMediaTime()) {
+                activeTouches[ObjectIdentifier(touch)] = (id, frame)
+            }
         }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with _: UIEvent?) {
         for touch in touches {
-            end(touch, isOnKey: { self.plan.isPoint(touch.location(in: self), on: $0) })
+            guard let active = activeTouches.removeValue(forKey: ObjectIdentifier(touch)) else {
+                continue
+            }
+            controller.ended(
+                id: active.id,
+                isOnKey: KeyboardPlan.isPoint(touch.location(in: self), on: active.frame),
+                at: CACurrentMediaTime()
+            )
         }
     }
 
-    override func touchesCancelled(_ touches: Set<UITouch>, with _: UIEvent?) {
-        for touch in touches {
-            end(touch, isOnKey: { _ in false })
-        }
-    }
-
-    private func end(_ touch: UITouch, isOnKey: (MacKeyboardView.Key) -> Bool) {
-        guard let active = activeTouches.removeValue(forKey: ObjectIdentifier(touch)) else {
-            return
-        }
-        controller.ended(id: active.id, isOnKey: isOnKey(active.key))
+    override func touchesCancelled(_: Set<UITouch>, with _: UIEvent?) {
+        activeTouches.removeAll()
+        controller.cancelAll()
     }
 }

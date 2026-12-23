@@ -27,9 +27,9 @@ enum KeyboardToolbarCatalog {
         "system-\(SystemAction.mediaPrevious.rawValue)",
         "system-\(SystemAction.mediaPlayPause.rawValue)",
         "system-\(SystemAction.mediaNext.rawValue)",
+        "system-\(SystemAction.volumeMute.rawValue)",
         "system-\(SystemAction.volumeDown.rawValue)",
-        "system-\(SystemAction.volumeUp.rawValue)",
-        "system-\(SystemAction.volumeMute.rawValue)"
+        "system-\(SystemAction.volumeUp.rawValue)"
     ]
 
     static let defaultFunctionKeysRow: [String] = (1 ... 12).map { "f\($0)" }

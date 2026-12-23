@@ -30,7 +30,7 @@ struct KeyboardToolbarTests {
 
         let function = MacKeyboardView.layout(.block, layer: .function, toolbar: reloaded)[0].rows
         #expect(function[2].prefix(5).map(\.id) == reloaded.systemActionsRow)
-        #expect(function[3].dropFirst().first?.id == "system-14")
+        #expect(function[3].dropFirst().first?.id == "system-16")
         let base = MacKeyboardView.layout(.block, layer: .base, toolbar: reloaded)[0].rows
         #expect(base[5].dropFirst().prefix(3).map(\.id) == reloaded.modifierRow)
         #expect(base[5][1].modifier == .command)

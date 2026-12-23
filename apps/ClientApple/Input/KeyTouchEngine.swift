@@ -7,9 +7,16 @@ struct KeyTouchEngine: Equatable, Sendable {
 
     enum Effect: Equatable, Sendable {
         case press(MacKeyboardView.Role)
+        case repeatPress(MacKeyboardView.Role)
         case hold(ToolbarHoldAction)
         case release(ToolbarModifierKey)
         case mouseButton(isDown: Bool)
+    }
+
+    struct Context: Equatable, Sendable {
+        var holdAction = ToolbarHoldAction.none
+        var isLatched = false
+        var isMouseButton = false
     }
 
     private enum Phase: Equatable {
@@ -23,31 +30,30 @@ struct KeyTouchEngine: Equatable, Sendable {
     private struct Touch: Equatable {
         let id: Int
         let key: MacKeyboardView.Key
-        let holdAction: ToolbarHoldAction
-        var phase: Phase
+        let context: Context
+        let start: TimeInterval
+        var phase = Phase.waiting
         var deadline: TimeInterval?
-
-        var holdsModifier: ToolbarModifierKey? {
-            guard phase == .held, case let .modifier(modifier) = holdAction else {
-                return nil
-            }
-            return modifier
-        }
+        var isUsed = false
 
         var isModifierKey: Bool {
             key.modifier != nil || key.role == .function
+        }
+
+        var heldModifier: ToolbarModifierKey? {
+            guard phase == .held, case let .modifier(modifier) = context.holdAction else {
+                return nil
+            }
+            return modifier
         }
     }
 
     private var touches: [Touch] = []
     private var isFunctionLatched = false
-
-    init(layer: MacKeyboardView.Layer = .base) {
-        isFunctionLatched = layer == .function
-    }
+    private(set) var isFunctionLocked = false
 
     var layer: MacKeyboardView.Layer {
-        isFunctionLatched || touches.contains { $0.key.role == .function } ? .function : .base
+        isFunctionLatched || isFunctionLocked || touches.contains { $0.key.role == .function } ? .function : .base
     }
 
     var pressedKeyIDs: Set<String> {
@@ -58,23 +64,47 @@ struct KeyTouchEngine: Equatable, Sendable {
         touches.compactMap(\.deadline).min()
     }
 
+    mutating func toggleFunctionLock() {
+        isFunctionLocked.toggle()
+        isFunctionLatched = false
+    }
+
+    mutating func typeWaitingKeys() -> [Effect] {
+        var effects: [Effect] = []
+        for index in touches.indices where touches[index].phase == .waiting && !touches[index].isModifierKey {
+            touches[index].phase = .finished
+            touches[index].deadline = nil
+            effects += press(touches[index].key)
+        }
+        return effects
+    }
+
     mutating func began(
         id: Int,
         key: MacKeyboardView.Key,
-        holdAction: ToolbarHoldAction,
-        isMouseButton: Bool,
+        context: Context = Context(),
         at time: TimeInterval
     ) -> [Effect] {
-        var effects = settleWaitingTouches(before: key)
-        var touch = Touch(id: id, key: key, holdAction: holdAction, phase: .waiting, deadline: nil)
-        if isMouseButton {
+        var effects = typeWaitingKeys()
+        var touch = Touch(id: id, key: key, context: context, start: time)
+        if !touch.isModifierKey {
+            for index in touches.indices where touches[index].isModifierKey {
+                touches[index].isUsed = true
+            }
+        }
+        if touches.contains(where: { $0.phase == .mouseButton && $0.key.cap == key.cap }) {
+            touch.phase = .finished
+        } else if context.isMouseButton {
             touch.phase = .mouseButton
             effects.append(.mouseButton(isDown: true))
         } else if key.repeatsWhileHeld {
             touch.phase = .repeating
             touch.deadline = time + Self.repeatDelay
             effects += press(key)
-        } else if holdAction != .none {
+        } else if key.modifier != nil, case .modifier = context.holdAction {
+            touches.append(touch)
+            return effects + hold(at: touches.endIndex - 1)
+        } else if context.holdAction != .none {
             touch.deadline = time + Self.holdDelay
         }
         touches.append(touch)
@@ -89,7 +119,7 @@ struct KeyTouchEngine: Equatable, Sendable {
             }
             if touches[index].phase == .repeating {
                 touches[index].deadline = time + Self.repeatInterval
-                effects.append(.press(touches[index].key.role))
+                effects.append(.repeatPress(touches[index].key.role))
             } else {
                 effects += hold(at: index)
             }
@@ -97,61 +127,46 @@ struct KeyTouchEngine: Equatable, Sendable {
         return effects
     }
 
-    mutating func ended(id: Int, isOnKey: Bool) -> [Effect] {
+    mutating func ended(id: Int, isOnKey: Bool, didUsePointer: Bool = false, at time: TimeInterval) -> [Effect] {
         guard let index = touches.firstIndex(where: { $0.id == id }) else {
             return []
         }
+        let typed = touches[index].isModifierKey ? typeWaitingKeys() : []
         let touch = touches.remove(at: index)
+        let isTap = isOnKey && !touch.isUsed && !didUsePointer
         switch touch.phase {
         case .waiting:
-            return isOnKey ? press(touch.key) : []
+            return typed + (isTap || (isOnKey && !touch.isModifierKey) ? press(touch.key) : [])
         case .held:
-            return releaseEffects(for: touch)
+            let isShort = time - touch.start < Self.holdDelay
+            let latches = touch.isModifierKey && isTap && isShort && !touch.context.isLatched
+            return typed + release(touch) + (latches ? [.press(touch.key.role)] : [])
         case .mouseButton:
             return [.mouseButton(isDown: false)]
         case .repeating, .finished:
-            return []
+            return typed
         }
     }
 
     mutating func cancelAll() -> [Effect] {
         var effects: [Effect] = []
         while let touch = touches.popLast() {
-            effects += touch.phase == .mouseButton ? [.mouseButton(isDown: false)] : releaseEffects(for: touch)
-        }
-        return effects
-    }
-
-    private mutating func settleWaitingTouches(before key: MacKeyboardView.Key) -> [Effect] {
-        var effects: [Effect] = []
-        let isModifierKey = key.modifier != nil || key.role == .function
-        for index in touches.indices where touches[index].phase == .waiting {
-            if !touches[index].isModifierKey {
-                touches[index].phase = .finished
-                touches[index].deadline = nil
-                effects += press(touches[index].key)
-            } else if touches[index].key.role == .function {
-                touches[index].phase = .held
-            } else if !isModifierKey, case .modifier = touches[index].holdAction {
-                effects += hold(at: index)
-            }
+            effects += touch.phase == .mouseButton ? [.mouseButton(isDown: false)] : release(touch)
         }
         return effects
     }
 
     private mutating func hold(at index: Int) -> [Effect] {
-        let action = touches[index].holdAction
-        let isRepeatedModifier = touches.contains { touch in
-            touch.holdsModifier != nil && touch.holdAction == action
-        }
+        let action = touches[index].context.holdAction
+        let isAlreadyHeld = touches.contains { $0.heldModifier != nil && $0.context.holdAction == action }
         touches[index].phase = .held
         touches[index].deadline = nil
-        return isRepeatedModifier ? [] : [.hold(action)]
+        return isAlreadyHeld ? [] : [.hold(action)]
     }
 
-    private func releaseEffects(for touch: Touch) -> [Effect] {
-        guard let modifier = touch.holdsModifier,
-              !touches.contains(where: { $0.holdsModifier == modifier })
+    private func release(_ touch: Touch) -> [Effect] {
+        guard let modifier = touch.heldModifier,
+              !touches.contains(where: { $0.heldModifier == modifier })
         else {
             return []
         }
@@ -160,7 +175,8 @@ struct KeyTouchEngine: Equatable, Sendable {
 
     private mutating func press(_ key: MacKeyboardView.Key) -> [Effect] {
         if key.role == .function {
-            isFunctionLatched.toggle()
+            isFunctionLatched = !isFunctionLatched && !isFunctionLocked
+            isFunctionLocked = false
             return []
         }
         if key.modifier == nil {
