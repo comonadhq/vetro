@@ -113,7 +113,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-CLICK-1 | `modifier-quick-click` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |
 | SM-CLICK-1 | `picture-double-tap` | `apps/ClientAppleTests/DirectPictureTouchTests.swift` |
 | SM-CLICK-1 | `host-click-count` | `Tests/InputEngineTests/DoubleClickTests.swift` |
-| SM-KEYS-1 | `keyboard-letter-order`, `keyboard-key-repeat`, `keyboard-chord`, `keyboard-fn-tap-and-hold`, `keyboard-fn-lock`, `keyboard-cancel` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
+| SM-KEYS-1 | `keyboard-letter-order`, `keyboard-key-repeat`, `keyboard-chord`, `keyboard-fn-tap-and-hold`, `keyboard-fn-lock`, `keyboard-cancel`, `keyboard-modifier-frees` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
 | SM-KEYS-1 | `keyboard-nearest-key` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` |
 | SM-SPACE-1 | `space-blocks-pinch`, `space-no-late-click` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |
 | SM-KEYS-1 | `keyboard-fn-lifts-first`, `keyboard-fast-rolls`, `keyboard-repeat-modifier`, `keyboard-chord-one-event` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |

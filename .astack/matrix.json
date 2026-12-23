@@ -1608,7 +1608,8 @@
         "keyboard-fn-lock",
         "keyboard-fast-rolls",
         "keyboard-repeat-modifier",
-        "keyboard-chord-one-event"
+        "keyboard-chord-one-event",
+        "keyboard-modifier-frees"
       ]
     },
     {

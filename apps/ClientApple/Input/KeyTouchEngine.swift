@@ -135,7 +135,8 @@ struct KeyTouchEngine: Equatable, Sendable {
             return typed + (isTap || (isOnKey && !touch.key.changesOtherKeys) ? press(touch.key) : [])
         case .held:
             let isShort = time - touch.start < Self.holdDelay
-            let latches = touch.key.changesOtherKeys && isTap && isShort && !touch.context.isLatched
+            let holdsItself = touch.heldModifier?.keyModifier == touch.key.modifier
+            let latches = touch.key.changesOtherKeys && isTap && isShort && !(touch.context.isLatched && holdsItself)
             return typed + release(touch) + (latches ? [.press(touch.key.role)] : [])
         case .mouseButton:
             return [.mouseButton(isDown: false)]

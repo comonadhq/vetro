@@ -111,6 +111,16 @@ struct KeyTouchEngineTests {
         #expect(lift(4, in: &engine, at: 3.1, didUsePointer: true) == [.release(.command)])
     }
 
+    @Test("A second tap frees Command also when its hold action is Shift [control:keyboard-modifier-frees]")
+    func secondTapFreesAModifierWithAnotherHoldAction() {
+        var engine = KeyTouchEngine()
+        let hold = ToolbarHoldAction.modifier(.shift)
+        for isLatched in [false, true] {
+            #expect(down(Self.command, id: 1, in: &engine, hold: hold, isLatched: isLatched) == [.hold(hold)])
+            #expect(lift(1, in: &engine) == [.release(.shift), .press(Self.command.role)])
+        }
+    }
+
     @Test("Two keys that hold one modifier release it when the last finger lifts")
     func sharedModifierReleasesOnce() {
         var engine = KeyTouchEngine()
