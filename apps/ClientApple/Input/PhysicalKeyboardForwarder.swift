@@ -250,10 +250,10 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
     ) -> [InputEvent] {
         if !isRepeat {
             tapModifiers[scancode] = onScreenModifiers
+            onScreenModifiers = []
         }
         let persistentMods = activeModifiers
         let modifiers = persistentMods.union(tapModifiers[scancode, default: []]).union(extraModifiers)
-        onScreenModifiers = []
         counters.keysPressedCount += 1
         counters.keysReleasedCount += 1
         counters.lastEventSummary = "Mac key 0x\(String(scancode, radix: 16))"

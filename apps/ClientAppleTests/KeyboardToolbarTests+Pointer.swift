@@ -62,6 +62,10 @@ extension KeyboardToolbarTests {
         _ = forwarder.tapOnScreenKey(scancode: MacKeycodeMap.rightArrow)
         _ = forwarder.tapOnScreenKey(scancode: MacKeycodeMap.keyA)
         #expect(sent(forwarder.tapOnScreenKey(scancode: MacKeycodeMap.rightArrow, isRepeat: true)) == [.shift])
+
+        forwarder.toggleOnScreenModifier(.command)
+        _ = forwarder.tapOnScreenKey(scancode: MacKeycodeMap.rightArrow, isRepeat: true)
+        #expect(sent(forwarder.tapOnScreenKey(scancode: MacKeycodeMap.keyA)) == [.command])
     }
 
     @Test("A finger on Option and a drag with a tapped Option do not release each other [control:modifier-holders]")
