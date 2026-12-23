@@ -50,6 +50,7 @@ This page is a reading of the texts. It is not legal advice.
 
 These parts work on macOS 26. The author of the project reports that 51 of 52 full tasks needed the model at least one time.
 So this layer serves commands. It does not serve free sentences.
+The Client already has keys for copy, paste, undo, save, find and tabs. Thus menu search and a click by name come first.
 
 ## Measurements on one Mac
 
@@ -68,6 +69,8 @@ The Mac is an M5 Max with 128 GB and macOS 27.3. Each script only read data, and
 Limits of these numbers:
 
 - The 48 requests are our own. They use 8 sample screens of the studied project, with about 10 to 40 controls each. One person wrote them and saw the misses during the work.
+- 1 wrong answer in 48 can hide a true rate of about 10 percent. The result does not permit a step with no approval.
+- The scripts are not in the repository. `B23/S2` writes the lasting test.
 - The Apple model changes with the chip and the macOS version. An M1 Mac and macOS 26 have a smaller model.
 - The one refusal was an Italian request for bold text. The guardrail of Apple called it unsafe.
 
@@ -78,6 +81,7 @@ Limits of these numbers:
 | Text on the screen gives an order to the model | The model only selects a control. It never writes text, keys or links, and it never approves |
 | A web page copies the words of the request | The phone says that the target is a part of a web page. The controls of the app come first |
 | Another window covers the target | The Host refuses, because the person did not see it |
+| The Host reads only a part of a large window | The Host tells the phone and asks. A name can look unique when it is not |
 | The model selects a wrong control | The phone shows the step, the app and a frame on the target before anything happens |
 | The screen changes after the approval | The Host finds the target again. A difference makes a new question |
 | Somebody takes the open phone, or iPhone Mirroring shows it on the Mac | A fresh Face ID or Touch ID starts a task. The Host cannot prove Face ID, so the never list also holds then |
@@ -108,4 +112,5 @@ Five faults that the studied project found and corrected become tests:
 
 - The approval is on a second device, with Face ID at the start of the task.
 - A person can hold a finger on a thing in the picture and ask about it.
-- It works in each app that has Accessibility names, on macOS 26, and in languages that Siri on the Mac does not have.
+- It accepts free sentences for each app that has Accessibility names. Voice Control on the Mac clicks by name, but it needs exact commands and a voice at the Mac.
+- It works on macOS 26, with no internet, and in languages that Siri on the Mac does not have. The approved model decides the final list of languages.
