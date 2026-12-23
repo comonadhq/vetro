@@ -162,7 +162,7 @@ struct TailnetSignOutTests {
             await signOutEnd.markEnded()
             return failure
         }
-        let endedWhileHeld = await signOutEnd.hasEnded(within: .milliseconds(500))
+        let endedWhileHeld = await signOutEnd.hasEnded(within: .milliseconds(row.signOutEndsWhileHeld ? 500 : 100))
         await store.releaseAndWaitUntilFinished()
         _ = await reconnect.result
 

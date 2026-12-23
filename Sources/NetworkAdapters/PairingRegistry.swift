@@ -221,10 +221,6 @@ public actor PairingRegistry {
         return ticket
     }
 
-    public func invalidateActiveTickets() {
-        invalidateActiveTicketsImmediately()
-    }
-
     func invalidateActiveTickets(owner: PairingTicketOwnerGeneration) {
         state.withLock { current in
             current = current.invalidatingActiveTickets(owner: owner)

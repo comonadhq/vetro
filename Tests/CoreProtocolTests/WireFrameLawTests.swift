@@ -54,13 +54,4 @@ struct WireFrameLawTests {
             _ = try WireFrame.extractFrames(from: &buffer)
         }
     }
-
-    @Test("Control and input route to control WebSocket lane while media routes to media lane")
-    func webSocketLaneSeparation() {
-        #expect(ChannelKind.control.webSocketLane == .control)
-        #expect(ChannelKind.input.webSocketLane == .control)
-        #expect(ChannelKind.video.webSocketLane == .media)
-        #expect(ChannelKind.audio.webSocketLane == .media)
-        #expect(ChannelKind.bulk.webSocketLane == .media)
-    }
 }

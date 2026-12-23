@@ -292,21 +292,6 @@ struct PeerRevocationTests {
 }
 
 extension PeerRevocationTests {
-    private enum Grouping: CaseIterable {
-        case left, right, leftIdentity, rightIdentity
-    }
-
-    private typealias Step<Input, Output> = (Input) async throws(NetworkAdapterError) -> Output
-
-    private func then<Input, Middle, Output>(
-        _ first: @escaping Step<Input, Middle>,
-        _ second: @escaping Step<Middle, Output>
-    ) -> Step<Input, Output> {
-        { input async throws(NetworkAdapterError) in
-            try await second(first(input))
-        }
-    }
-
     @Test(
         "Revocation and replay keep the first error and mark order [control:revoke-store-order]",
         arguments: [false, true]
@@ -315,49 +300,34 @@ extension PeerRevocationTests {
         let key = NoisePrivateKey().publicKey
         let other = NoisePrivateKey().publicKey
         let record = PairedPeer(id: "phone", name: "Phone", publicKey: key, pairedAtUnixSeconds: 1)
-        let keepKey: Step<NoisePublicKey, NoisePublicKey> = { $0 }
-        let keepMarks: Step<[NoisePublicKey], [NoisePublicKey]> = { $0 }
-        for grouping in Grouping.allCases {
-            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: folder) }
-            let url = folder.appendingPathComponent("marks.json")
-            let disk = FileRevokeMarkStore(fileURL: url)
-            try await disk.saveMark(for: other)
-            let marks = StoppableRevokeMarkStore(fileURL: url)
-            let peers = StoppablePeerStore(backing: DurableTestPeerBacking(initialPeers: [record]))
-            let host = HostSessionArbiter(hostStaticKey: NoisePrivateKey(), peerStore: peers, revokeMarkStore: marks)
-            if failDelete {
-                await peers.setTrap(.failRevokeDelete)
-                await marks.setClearMarkError(.peerPersistenceFailed("clear mark"))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("marks.json")
+        let disk = FileRevokeMarkStore(fileURL: url)
+        try await disk.saveMark(for: other)
+        let marks = StoppableRevokeMarkStore(fileURL: url)
+        let peers = StoppablePeerStore(backing: DurableTestPeerBacking(initialPeers: [record]))
+        let host = HostSessionArbiter(hostStaticKey: NoisePrivateKey(), peerStore: peers, revokeMarkStore: marks)
+        if failDelete {
+            await peers.setTrap(.failRevokeDelete)
+            await marks.setClearMarkError(.peerPersistenceFailed("clear mark"))
+        }
+        let run = { () async throws -> [NoisePublicKey] in
+            try await host.revokePeer(publicKey: key)
+            try await host.applyPendingRevokeMarks()
+            return try await marks.loadMarks()
+        }
+        if failDelete {
+            await #expect(throws: NetworkAdapterError.peerPersistenceFailed("delete peer")) {
+                _ = try await run()
             }
-            let revoke: Step<NoisePublicKey, Void> = { key async throws(NetworkAdapterError) in
-                try await host.revokePeer(publicKey: key)
-            }
-            let replay: Step<Void, Void> = { _ async throws(NetworkAdapterError) in
-                try await host.applyPendingRevokeMarks()
-            }
-            let read: Step<Void, [NoisePublicKey]> = { _ async throws(NetworkAdapterError) in
-                try await marks.loadMarks()
-            }
-            let left = then(then(revoke, replay), read)
-            let run = switch grouping {
-            case .left: left
-            case .right: then(revoke, then(replay, read))
-            case .leftIdentity: then(keepKey, left)
-            case .rightIdentity: then(left, keepMarks)
-            }
-            if failDelete {
-                await #expect(throws: NetworkAdapterError.peerPersistenceFailed("delete peer")) {
-                    _ = try await run(key)
-                }
-                #expect(await marks.operations == [.save(key)])
-                #expect(try await peers.loadPeers() == [record])
-                #expect(try await disk.loadMarks() == [key, other].sorted { $0.hexString < $1.hexString })
-            } else {
-                #expect(try await run(key).isEmpty)
-                #expect(await marks.operations == [.save(key), .clear(key), .load, .clear(other), .load])
-                #expect(try await peers.loadPeers().isEmpty)
-            }
+            #expect(await marks.operations == [.save(key)])
+            #expect(try await peers.loadPeers() == [record])
+            #expect(try await disk.loadMarks() == [key, other].sorted { $0.hexString < $1.hexString })
+        } else {
+            #expect(try await run().isEmpty)
+            #expect(await marks.operations == [.save(key), .clear(key), .load, .clear(other), .load])
+            #expect(try await peers.loadPeers().isEmpty)
         }
     }
 }

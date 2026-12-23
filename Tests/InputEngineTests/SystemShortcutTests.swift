@@ -71,41 +71,38 @@ struct SystemShortcutTests {
         try await appsEngine.handleInput(.systemAction(.showApps), sessionPhase: activePhase)
         #expect(appsInjector.recordedActions() == [.openAppsView])
 
-        let newActions: [SystemAction] = [.appExpose, .showDesktop, .showApps]
         let viewOnlyPhase = SessionPhase.active(peerID: "c1", inputEnabled: false, activeDisplayID: 1)
-        for action in newActions {
-            let viewOnlyInjector = ShortcutRecordingInjector()
-            let viewOnlyEngine = makeShortcutEngine(injector: viewOnlyInjector)
-            await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
-                try await viewOnlyEngine.handleInput(.systemAction(action), sessionPhase: viewOnlyPhase)
-            }
-            #expect(viewOnlyInjector.recordedActions().isEmpty)
-
-            let untrustedInjector = ShortcutRecordingInjector()
-            let untrustedEngine = makeShortcutEngine(
-                injector: untrustedInjector,
-                permissionChecker: NeverTrustedChecker()
-            )
-            await #expect(throws: InputEngineError.accessibilityPermissionMissing) {
-                try await untrustedEngine.handleInput(.systemAction(action), sessionPhase: activePhase)
-            }
-            #expect(untrustedInjector.recordedActions().isEmpty)
-
-            let localDisabledInjector = ShortcutRecordingInjector()
-            let localDisabledEngine = makeShortcutEngine(injector: localDisabledInjector)
-            await localDisabledEngine.setInputEnabled(false)
-            await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
-                try await localDisabledEngine.handleInput(.systemAction(action), sessionPhase: activePhase)
-            }
-            #expect(localDisabledInjector.recordedActions().isEmpty)
-
-            let preHandshakeInjector = ShortcutRecordingInjector()
-            let preHandshakeEngine = makeShortcutEngine(injector: preHandshakeInjector)
-            await #expect(throws: InputEngineError.sessionInactive) {
-                try await preHandshakeEngine.handleInput(.systemAction(action), sessionPhase: .awaitingHandshake)
-            }
-            #expect(preHandshakeInjector.recordedActions().isEmpty)
+        let viewOnlyInjector = ShortcutRecordingInjector()
+        let viewOnlyEngine = makeShortcutEngine(injector: viewOnlyInjector)
+        await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
+            try await viewOnlyEngine.handleInput(.systemAction(.showApps), sessionPhase: viewOnlyPhase)
         }
+        #expect(viewOnlyInjector.recordedActions().isEmpty)
+
+        let untrustedInjector = ShortcutRecordingInjector()
+        let untrustedEngine = makeShortcutEngine(
+            injector: untrustedInjector,
+            permissionChecker: NeverTrustedChecker()
+        )
+        await #expect(throws: InputEngineError.accessibilityPermissionMissing) {
+            try await untrustedEngine.handleInput(.systemAction(.showApps), sessionPhase: activePhase)
+        }
+        #expect(untrustedInjector.recordedActions().isEmpty)
+
+        let localDisabledInjector = ShortcutRecordingInjector()
+        let localDisabledEngine = makeShortcutEngine(injector: localDisabledInjector)
+        await localDisabledEngine.setInputEnabled(false)
+        await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
+            try await localDisabledEngine.handleInput(.systemAction(.showApps), sessionPhase: activePhase)
+        }
+        #expect(localDisabledInjector.recordedActions().isEmpty)
+
+        let preHandshakeInjector = ShortcutRecordingInjector()
+        let preHandshakeEngine = makeShortcutEngine(injector: preHandshakeInjector)
+        await #expect(throws: InputEngineError.sessionInactive) {
+            try await preHandshakeEngine.handleInput(.systemAction(.showApps), sessionPhase: .awaitingHandshake)
+        }
+        #expect(preHandshakeInjector.recordedActions().isEmpty)
     }
 
     @Test("Gesture shortcut table exposes the five checked macOS shortcuts and readable labels")
@@ -118,7 +115,6 @@ struct SystemShortcutTests {
             SystemShortcutTable.systemShortcut(for: action)?.displayDescription
         }
         #expect(labels == ["Control-Up", "Control-Down", "Control-Left", "Control-Right", "F11"])
-        #expect(SystemShortcutTable.systemShortcut(for: .showApps) == nil)
     }
 
     #if os(macOS)

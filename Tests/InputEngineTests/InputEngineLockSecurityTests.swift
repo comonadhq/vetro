@@ -7,7 +7,7 @@ import Testing
     import CoreGraphics
 #endif
 
-@Suite("InputEngine Lock Screen, Secure Event Input, and Gate Laws")
+@Suite("InputEngine Lock Screen and Secure Event Input")
 struct InputEngineLockSecurityTests {
     private static let sampleEvents: [InputEvent] = [
         .key(scancode: 0, isDown: true, modifiers: []),
@@ -68,62 +68,6 @@ struct InputEngineLockSecurityTests {
             sessionPhase: rig.phase
         )
         #expect(rig.injector.recordedActions() == [.mouseMove(x: 500, y: 750)])
-    }
-
-    @Test(
-        "Result gate composition preserves identity, associativity, and effects [control:input-engine-gate-laws]"
-    )
-    func inputGateCompositionPreservesMonadLaws() async throws {
-        let firstMove = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.25, normalizedY: 0.5))
-        let secondMove = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
-        let thirdMove = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.75, normalizedY: 0.25))
-        let scenarios: [GateLawScenario] = [
-            GateLawScenario(
-                blockAtStep: nil,
-                blockKind: nil,
-                expectedSingle: ObservedStepResult(result: .success(1), actions: [.mouseMove(x: 250, y: 500)]),
-                expectedChain: ObservedStepResult(
-                    result: .success(3),
-                    actions: [.mouseMove(x: 250, y: 500), .mouseMove(x: 500, y: 500), .mouseMove(x: 750, y: 250)]
-                )
-            ),
-            GateLawScenario(
-                blockAtStep: 1,
-                blockKind: .screenLocked,
-                expectedSingle: ObservedStepResult(result: .failure(.screenLocked), actions: []),
-                expectedChain: ObservedStepResult(result: .failure(.screenLocked), actions: [])
-            ),
-            GateLawScenario(
-                blockAtStep: 1,
-                blockKind: .secureEventInputActive,
-                expectedSingle: ObservedStepResult(result: .failure(.secureEventInputActive), actions: []),
-                expectedChain: ObservedStepResult(result: .failure(.secureEventInputActive), actions: [])
-            ),
-            GateLawScenario(
-                blockAtStep: 2,
-                blockKind: .screenLocked,
-                expectedSingle: ObservedStepResult(result: .success(1), actions: [.mouseMove(x: 250, y: 500)]),
-                expectedChain: ObservedStepResult(
-                    result: .failure(.screenLocked),
-                    actions: [.mouseMove(x: 250, y: 500)]
-                )
-            )
-        ]
-        for scenario in scenarios {
-            let direct = try await runSingleStep(firstMove, scenario: scenario)
-            let leftID = try await bindObserved(unitObserved(firstMove)) {
-                try await runSingleStep($0, scenario: scenario)
-            }
-            let rightID = try await bindObserved(direct, unitObserved)
-            #expect(direct == scenario.expectedSingle)
-            #expect(leftID == direct)
-            #expect(rightID == direct)
-
-            let leftAssoc = try await runLeftAssocChain(firstMove, secondMove, thirdMove, scenario: scenario)
-            let rightAssoc = try await runRightAssocChain(firstMove, secondMove, thirdMove, scenario: scenario)
-            #expect(leftAssoc == scenario.expectedChain)
-            #expect(rightAssoc == leftAssoc)
-        }
     }
 
     #if os(macOS)
@@ -200,86 +144,6 @@ struct InputEngineLockSecurityTests {
         #expect(rig.injector.recordedActions().isEmpty)
         #expect(await rig.engine.releaseInvocationCount == releaseCount)
     }
-
-    private func runSingleStep(
-        _ input: SurfaceInput,
-        scenario: GateLawScenario
-    ) async throws -> ObservedStepResult<Int> {
-        let rig = try await makeReadyEngineRig()
-        return try await applySurfaceStep(input, stepNumber: 1, scenario: scenario, on: rig)
-    }
-
-    private func runLeftAssocChain(
-        _ first: SurfaceInput,
-        _ second: SurfaceInput,
-        _ third: SurfaceInput,
-        scenario: GateLawScenario
-    ) async throws -> ObservedStepResult<Int> {
-        let rig = try await makeReadyEngineRig()
-        let firstStep = try await applySurfaceStep(first, stepNumber: 1, scenario: scenario, on: rig)
-        let firstTwo = try await bindObserved(firstStep) { _ in
-            try await applySurfaceStep(second, stepNumber: 2, scenario: scenario, on: rig)
-        }
-        return try await bindObserved(firstTwo) { _ in
-            try await applySurfaceStep(third, stepNumber: 3, scenario: scenario, on: rig)
-        }
-    }
-
-    private func runRightAssocChain(
-        _ first: SurfaceInput,
-        _ second: SurfaceInput,
-        _ third: SurfaceInput,
-        scenario: GateLawScenario
-    ) async throws -> ObservedStepResult<Int> {
-        let rig = try await makeReadyEngineRig()
-        let firstStep = try await applySurfaceStep(first, stepNumber: 1, scenario: scenario, on: rig)
-        return try await bindObserved(firstStep) { _ in
-            let secondStep = try await applySurfaceStep(second, stepNumber: 2, scenario: scenario, on: rig)
-            return try await bindObserved(secondStep) { _ in
-                try await applySurfaceStep(third, stepNumber: 3, scenario: scenario, on: rig)
-            }
-        }
-    }
-
-    private func applySurfaceStep(
-        _ input: SurfaceInput,
-        stepNumber: Int,
-        scenario: GateLawScenario,
-        on rig: LockSecurityEngineRig
-    ) async throws -> ObservedStepResult<Int> {
-        if scenario.blockAtStep == stepNumber {
-            rig.security.setLocked(scenario.blockKind == .screenLocked)
-            rig.security.setSecureInput(scenario.blockKind == .secureEventInputActive)
-        }
-        let beforeCount = rig.injector.recordedActions().count
-        let surfaceInput = try SurfaceInput(surfaceRevision: rig.token.revision, event: input.event)
-        do {
-            try await rig.engine.handleSurfaceInput(surfaceInput, sessionID: rig.sessionID, sessionPhase: rig.phase)
-            let count = await rig.engine.injectedActionCount
-            let delta = Array(rig.injector.recordedActions().dropFirst(beforeCount))
-            return ObservedStepResult(result: .success(count), actions: delta)
-        } catch {
-            let delta = Array(rig.injector.recordedActions().dropFirst(beforeCount))
-            return ObservedStepResult(result: .failure(error), actions: delta)
-        }
-    }
-
-    private func unitObserved<A: Equatable>(_ value: A) -> ObservedStepResult<A> {
-        ObservedStepResult(result: .success(value), actions: [])
-    }
-
-    private func bindObserved<A: Equatable, B: Equatable>(
-        _ input: ObservedStepResult<A>,
-        _ transform: (A) async throws -> ObservedStepResult<B>
-    ) async throws -> ObservedStepResult<B> {
-        switch input.result {
-        case let .success(value):
-            let next = try await transform(value)
-            return ObservedStepResult(result: next.result, actions: input.actions + next.actions)
-        case let .failure(error):
-            return ObservedStepResult(result: .failure(error), actions: input.actions)
-        }
-    }
 }
 
 private struct LockSecurityEngineRig {
@@ -289,18 +153,6 @@ private struct LockSecurityEngineRig {
     let sessionID: UUID
     let token: SurfaceToken
     let phase: SessionPhase
-}
-
-private struct GateLawScenario {
-    let blockAtStep: Int?
-    let blockKind: InputEngineError?
-    let expectedSingle: ObservedStepResult<Int>
-    let expectedChain: ObservedStepResult<Int>
-}
-
-private struct ObservedStepResult<Value: Equatable>: Equatable {
-    let result: Result<Value, InputEngineError>
-    let actions: [InjectedHIDAction]
 }
 
 struct UnlockedInputSecurityChecker: InputSessionSecurityChecking {

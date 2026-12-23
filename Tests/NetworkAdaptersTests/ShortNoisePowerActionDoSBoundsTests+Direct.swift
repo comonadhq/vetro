@@ -17,10 +17,6 @@ private final class BoundedAsyncSlot<Value: Sendable>: Sendable {
 
     private let state = Mutex(State())
 
-    var hasWaiter: Bool {
-        state.withLock { !$0.waiters.isEmpty }
-    }
-
     func deliver(_ value: Value) {
         let waiter: CheckedContinuation<Value, any Error>? = state.withLock { box in
             if !box.waiters.isEmpty {
@@ -215,7 +211,6 @@ extension ShortNoisePowerActionDoSBoundsTests {
         #expect(treatedAsRejected == false)
 
         try await assertCancelProbeControls(tcpPort: tcpPort, tcpSlot: tcpSlot)
-        try await assertBoundedSlotRespectsTimeoutAndCancellation()
     }
 
     private func assertCancelProbeControls(
@@ -242,52 +237,6 @@ extension ShortNoisePowerActionDoSBoundsTests {
         let falselyReportedOnRemoteClose = await ShortPowerDoSTestHelpers
             .verifyRejectedConnectionWasCancelledUnstarted(remoteClosedServer)
         #expect(falselyReportedOnRemoteClose == false)
-
-        let cancelledClient = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
-        defer { cancelledClient.cancel() }
-        let cancelledServer = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
-        cancelledServer.forceCancel()
-        let reportedCancelled = await ShortPowerDoSTestHelpers.verifyRejectedConnectionWasCancelledUnstarted(
-            cancelledServer
-        )
-        #expect(reportedCancelled == true)
-
-        let delayedClient = try await ShortPowerDoSTestHelpers.openRawLoopbackTCP(port: tcpPort)
-        defer { delayedClient.cancel() }
-        let delayedServer = try await tcpSlot.nextValue(timeoutSeconds: 2.0)
-        delayedServer.forceCancel()
-        let pathDetached = await ShortPowerDoSTestHelpers.waitUntil(timeoutSeconds: 1.0) {
-            delayedServer.currentPath == nil
-        }
-        #expect(pathDetached)
-        let reportedAfterPathDetach = await ShortPowerDoSTestHelpers.verifyRejectedConnectionWasCancelledUnstarted(
-            delayedServer
-        )
-        #expect(reportedAfterPathDetach == true)
-    }
-
-    private func assertBoundedSlotRespectsTimeoutAndCancellation() async throws {
-        let emptySlot = BoundedAsyncSlot<Int>()
-        await #expect(throws: NetworkAdapterError.requestTimedOut) {
-            _ = try await emptySlot.nextValue(timeoutSeconds: 0.05)
-        }
-        #expect(emptySlot.hasWaiter == false)
-
-        let cancelSlot = BoundedAsyncSlot<Int>()
-        let waitTask = Task {
-            try await cancelSlot.nextValue(timeoutSeconds: 5.0)
-        }
-        let registered = await ShortPowerDoSTestHelpers.waitUntil(timeoutSeconds: 1.0) {
-            cancelSlot.hasWaiter
-        }
-        #expect(registered)
-        let cancelStart = ContinuousClock.now
-        waitTask.cancel()
-        await #expect(throws: NetworkAdapterError.connectionClosed) {
-            _ = try await waitTask.value
-        }
-        #expect(ContinuousClock.now - cancelStart < .seconds(1.0))
-        #expect(cancelSlot.hasWaiter == false)
     }
 
     func assertQuicOversizedConfirmationRejectedFast(

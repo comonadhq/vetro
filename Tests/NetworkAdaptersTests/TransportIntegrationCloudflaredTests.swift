@@ -257,7 +257,7 @@ struct TransportIntegrationCloudflaredTests {
         }
         await installPingEcho(on: arbiter)
         let quic = HostQuicServer(arbiter: arbiter)
-        let dualWSS = HostDualWebSocketServer(arbiter: arbiter, mediaBindTimeoutSeconds: 0.25)
+        let dualWSS = HostDualWebSocketServer(arbiter: arbiter, mediaBindTimeoutSeconds: 0.1)
         let quicPort = try await quic.listen(port: 0)
         let wssPort = try await dualWSS.listen(port: 0)
         defer {
@@ -277,7 +277,9 @@ struct TransportIntegrationCloudflaredTests {
             clientKey: clientKey,
             hostPublicKey: hostKey.publicKey
         )
-        try await Task.sleep(for: .milliseconds(350))
+        try await waitForNetworkTestCondition(label: "media bind rollback") {
+            await dualWSS.activeMediaChannels.isEmpty
+        }
 
         #expect(await arbiter.activeSessionID == quicSessionID)
         #expect(await arbiter.activeTransportKind == .localNetwork)

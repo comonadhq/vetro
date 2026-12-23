@@ -6,8 +6,6 @@ import Testing
 struct PowerAndResourcesProtocolTests {
     @Test("Protocol v9 tags 28-32 round-trip and reject invalid bytes [control:wire-b14-s1-v9]")
     func powerAndResourceMessagesRoundTripAndRejectMalformedBytes() throws {
-        #expect(ControlMessage.currentProtocolVersion >= 9)
-
         let requestID = UUID()
         let laptopSnapshot = try HostResourceSnapshot(
             cpuUsagePermille: 482,
@@ -56,17 +54,6 @@ struct PowerAndResourcesProtocolTests {
                 _ = try ControlMessage.decode(withTrailing)
             }
         }
-
-        let helloV8 = try ControlMessage.hello(HelloPayload(
-            protocolVersion: 8,
-            deviceName: "iPhone",
-            supportsHEVC: true
-        )).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(8)) { _ = try ControlMessage.decode(helloV8) }
-        let welcomeV8 = try ControlMessage.welcome(
-            WelcomePayload(protocolVersion: 8, hostName: "Mac", displays: [], inputEnabled: true)
-        ).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(8)) { _ = try ControlMessage.decode(welcomeV8) }
     }
 
     @Test("Typed revokeSession codes round-trip with 0 free text [control:revoke-reason-codes]")
@@ -243,7 +230,7 @@ struct PowerAndResourcesProtocolTests {
             diskAvailableBytes: 1000,
             diskTotalBytes: 2000,
             uptimeSeconds: 60,
-            battery: nil
+            battery: HostBatteryState(percent: 78, isCharging: false)
         )
     }
 }

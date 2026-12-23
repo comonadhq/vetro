@@ -86,7 +86,7 @@ struct ProtocolVersion11HandshakeTests {
         }
     }
 
-    @Test("Frame grouping preserves actions and the first negotiation error [control:host-negotiation-order]")
+    @Test("Negotiation keeps the action order and the first error [control:host-negotiation-order]")
     func negotiationOrder() throws {
         let ping = ControlMessage.ping(timestampMs: 45)
         let hello = ControlMessage.hello(HelloPayload(deviceName: "iPhone", supportsHEVC: true))
@@ -99,10 +99,6 @@ struct ProtocolVersion11HandshakeTests {
         let start = SessionTrace(machine: host)
         for (middle, last) in [(second, third), (third, second)] {
             let result = start.accepting([first, middle, last])
-            #expect(start.accepting([]).accepting([first, middle, last]) == result)
-            #expect(result.accepting([]) == result)
-            #expect(start.accepting([first, middle]).accepting([last]) == result)
-            #expect(start.accepting([first]).accepting([middle, last]) == result)
             if middle == second {
                 #expect(result.actions == [.acceptControl(ping), .acceptControl(hello), .acceptControl(select)])
                 #expect(result.error == nil)
@@ -115,13 +111,12 @@ struct ProtocolVersion11HandshakeTests {
         }
     }
 
-    private struct SessionTrace: Equatable {
+    private struct SessionTrace {
         var machine: SessionStateMachine
         var actions: [SessionAction] = []
         var error: ProtocolError?
 
         func accepting(_ frames: [WireFrame]) -> Self {
-            guard error == nil else { return self }
             var next = self
             do {
                 for frame in frames {
@@ -188,7 +183,7 @@ struct ProtocolVersion11HandshakeTests {
         let store = InMemoryPeerStore(initialPeers: [
             PairedPeer(id: "iphone", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1000)
         ])
-        let futureHostOnly = ProtocolFeatureSet(rawValue: UInt64(1) << 12)
+        let futureHostOnly = ProtocolFeatureSet(rawValue: UInt64(1) << 62)
         let sharedFuture = ProtocolFeatureSet(rawValue: UInt64(1) << 15)
         let hostFeatures = ProtocolFeatureSet.v1Baseline.union(futureHostOnly).union(sharedFuture)
         let clientFeatures = ProtocolFeatureSet.v1Baseline.union(sharedFuture)

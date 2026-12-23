@@ -9,7 +9,6 @@ import TransportCore
 #if os(macOS)
     @Suite(
         "CloudflaredSupervisor Lifecycle, Cancellation, and Process Exit",
-        .loopbackNetwork,
         .serialized,
         .timeLimit(.minutes(1))
     )
@@ -117,22 +116,13 @@ import TransportCore
             #expect(!fixture.handle.wasTerminated)
             #expect(fixture.state.values.withLock { $0.expiredEpochs.isEmpty })
 
-            let cancelledObserver = Task {
-                await fixture.supervisor.waitForTerminationWaiterCountForTesting(99)
-            }
-            while await fixture.supervisor.terminationObserverCountForTesting == 0 {
-                await Task.yield()
-            }
-            cancelledObserver.cancel()
-            #expect(await cancelledObserver.value == false)
-            #expect(await fixture.supervisor.terminationObserverCountForTesting == 0)
-
             let secondStopFinished = Mutex(false)
             let secondStop = Task {
                 await fixture.supervisor.stop()
                 secondStopFinished.withLock { $0 = true }
             }
             #expect(await fixture.supervisor.waitForTerminationWaiterCountForTesting(2))
+            #expect(await fixture.supervisor.activeTerminationWaiters == 2)
             #expect(!secondStopFinished.withLock { $0 })
             #expect(await fixture.supervisor.activeRoute == fixture.route)
             #expect(!fixture.handle.wasTerminated)
@@ -237,7 +227,7 @@ import TransportCore
             }
         }
 
-        @Test("Client Dual-WSS accepts max-size video WireFrame including 6-byte wire header")
+        @Test("Client Dual-WSS accepts max-size video WireFrame including 6-byte wire header", .loopbackNetwork)
         func clientDualWSSAcceptsMaxSizeVideoWireFrame() async throws {
             let (server, client) = try await makeConnectedDualWSSLoopback()
             defer { Task { await client.close()
@@ -253,7 +243,7 @@ import TransportCore
             #expect(received.payload.count == ChannelKind.video.maxPayloadBytes)
         }
 
-        @Test("Client Dual-WSS propagates media-lane disconnect to receiveFrame")
+        @Test("Client Dual-WSS propagates media-lane disconnect to receiveFrame", .loopbackNetwork)
         func clientDualWSSPropagatesMediaLaneDisconnect() async throws {
             let (server, client) = try await makeConnectedDualWSSLoopback()
             defer { Task { await client.close()

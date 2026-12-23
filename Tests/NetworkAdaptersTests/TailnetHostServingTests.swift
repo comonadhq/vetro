@@ -25,6 +25,7 @@ struct TailnetHostServingTests {
         }
         #expect(await whoisAddresses(in: driver.calls).isEmpty)
         #expect(await host.arbiter.activeSessionID == nil)
+        #expect(await host.arbiter.noiseHandshakeAttemptCount == 0)
 
         await client.close()
         await host.tearDown()
@@ -107,7 +108,7 @@ struct TailnetHostServingTests {
     }
 
     @Test(
-        "Only a whois or signer policy reject of the peer closes its relay flow",
+        "Only a whois or signer policy reject of the peer closes its relay flow [control:relay-denied-flow-closes]",
         arguments: [
             (RelayFlowReject.clientHandshakeTimeout, nil, 0),
             (.whoisTimeout, HandshakeRejectionCode.tailscaleLocalAPIUnavailable, 0),
@@ -128,7 +129,7 @@ struct TailnetHostServingTests {
         var handshakeTimeoutSeconds: TimeInterval = 5
         switch reject {
         case .clientHandshakeTimeout:
-            handshakeTimeoutSeconds = 0.5
+            handshakeTimeoutSeconds = 0.2
         case .whoisTimeout:
             await driver.holdNext(.whois)
             whoisTimeoutSeconds = 0.05

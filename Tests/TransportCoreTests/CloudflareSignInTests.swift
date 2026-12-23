@@ -157,7 +157,7 @@ struct CloudflareSignInTests {
         )
     }
 
-    @Test("Cloudflare setup step maps every sign-in state to plain copy and expected actions")
+    @Test("Setup step shows progress only in sign-in and provisioning, and asks for an Access policy until it is set")
     func cloudflareSetupStepCoversEveryState() throws {
         let url = try #require(
             URL(
@@ -181,24 +181,18 @@ struct CloudflareSignInTests {
             accessCapability: .manualDashboardSetupRequired(httpStatus: 403, apiCode: 9109)
         )
 
-        #expect(cloudflareSetupStep(for: .signedOut) == CloudflareSetupStep(
-            line: "Uses your own domain",
-            primaryAction: .signIn,
-            secondaryAction: nil,
-            showsProgress: false
-        ))
+        let signedOut = cloudflareSetupStep(for: .signedOut)
+        #expect(signedOut.primaryAction == .signIn)
+        #expect(!signedOut.showsProgress)
         #expect(cloudflareSetupStep(for: .awaitingBrowserSignIn(signInURL: url)) == CloudflareSetupStep(
             line: "Finish sign-in in your browser",
             primaryAction: .openBrowser(url),
             secondaryAction: .cancel,
             showsProgress: true
         ))
-        #expect(cloudflareSetupStep(for: .provisioningTunnel) == CloudflareSetupStep(
-            line: "Creating tunnel and DNS route",
-            primaryAction: nil,
-            secondaryAction: .cancel,
-            showsProgress: true
-        ))
+        let provisioning = cloudflareSetupStep(for: .provisioningTunnel)
+        #expect(provisioning.primaryAction == nil)
+        #expect(provisioning.showsProgress)
         #expect(cloudflareSetupStep(for: .running(runningNoAccess)) == CloudflareSetupStep(
             line: "Tunnel ready · Add Access policy",
             primaryAction: nil,

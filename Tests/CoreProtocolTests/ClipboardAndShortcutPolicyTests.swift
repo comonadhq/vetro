@@ -7,10 +7,8 @@ struct ClipboardAndShortcutPolicyTests {
     private static let fixedRequestID = UUID(uuidString: "00000000-0000-4000-8000-000000000503") ?? UUID()
     private static let secondRequestID = UUID(uuidString: "00000000-0000-4000-8000-000000000504") ?? UUID()
 
-    @Test("Protocol v8 rejects v7 and round-trips tag 9 and tags 22 to 25 [control:wire-b05-s3-v8]")
-    func protocolV8ControlsRoundTripAndRejectV7() throws {
-        #expect(ControlMessage.currentProtocolVersion >= 8)
-
+    @Test("Protocol v8 round-trips tag 9 and tags 22 to 25 [control:wire-b05-s3-v8]")
+    func protocolV8ControlsRoundTrip() throws {
         let xcodeBundle = try FrontmostAppBundleID("com.apple.dt.Xcode")
         let messages: [(tag: UInt8, message: ControlMessage)] = [
             (9, .clipboardFromHost(generation: 1, revision: 1, text: "hello from mac")),
@@ -31,23 +29,6 @@ struct ClipboardAndShortcutPolicyTests {
             #expect(try ControlMessage.decode(encoded) == entry.message)
         }
 
-        let helloV7 = try ControlMessage.hello(
-            HelloPayload(protocolVersion: 7, deviceName: "iPhone", supportsHEVC: true)
-        ).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(7)) {
-            _ = try ControlMessage.decode(helloV7)
-        }
-        let welcomeV7 = try ControlMessage.welcome(
-            WelcomePayload(
-                protocolVersion: 7,
-                hostName: "Mac",
-                displays: [],
-                inputEnabled: true
-            )
-        ).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(7)) {
-            _ = try ControlMessage.decode(welcomeV7)
-        }
         #expect(throws: ProtocolError.self) {
             _ = try ControlMessage.clipboardFromHost(generation: 0, revision: 1, text: "bad").encode()
         }

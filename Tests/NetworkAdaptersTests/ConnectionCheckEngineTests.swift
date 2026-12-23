@@ -8,7 +8,7 @@ import TransportCore
 @Suite("ConnectionCheckEngine Deadlines, Entitlement, and Staggered Probes")
 struct ConnectionCheckEngineTests {
     @Test("ConnectionCheckEngine bounds stalled DNS resolution to route timeout and honors cancellation")
-    func stalledDNSResolutionRespectsRouteTimeout() async {
+    func stalledDNSResolutionRespectsRouteTimeout() async throws {
         let hostKey = NoisePrivateKey().publicKey
         let dnsLatch = UncancellableReleaseLatch()
         defer { dnsLatch.release() }
@@ -25,7 +25,7 @@ struct ConnectionCheckEngineTests {
             .localNetwork(host: "stalled.local", port: 54321),
             hostPublicKey: hostKey,
             hostAllowance: .personal,
-            timeoutSeconds: 0.1
+            timeoutSeconds: 0.05
         )
         #expect(dnsReturned.withLock { $0 } == false)
         #expect(result.status == .unreachable(.timedOut))
@@ -50,14 +50,11 @@ struct ConnectionCheckEngineTests {
             .localNetwork(host: "slow-then-stall.local", port: 54321),
             hostPublicKey: hostKey,
             hostAllowance: .personal,
-            timeoutSeconds: 0.60
+            timeoutSeconds: 0.30
         )
         #expect(probeReturned.withLock { $0 } == false)
-        let recordedTimeout = observedProbeTimeout.withLock { $0 }
-        #expect(recordedTimeout != nil)
-        if let recordedTimeout {
-            #expect(recordedTimeout < 0.56)
-        }
+        let recordedTimeout = try #require(observedProbeTimeout.withLock { $0 })
+        #expect(recordedTimeout < 0.27)
         #expect(combinedResult.status == .unreachable(.timedOut))
     }
 
@@ -175,7 +172,8 @@ struct ConnectionCheckEngineTests {
                 }
                 secondaryFailedGate.markEntered()
                 throw .connectionFailed("secondary down")
-            }
+            },
+            maxStagger: 0.01
         )
         let slowPrimaryResult = await slowPrimaryEngine.diagnoseRoute(
             .localNetwork(host: "slow-primary.local", port: 54321),
@@ -199,7 +197,8 @@ struct ConnectionCheckEngineTests {
                     return 99
                 }
                 return 3
-            }
+            },
+            maxStagger: 0.01
         )
         let fallbackResult = await blackholedPrimaryEngine.diagnoseRoute(
             .localNetwork(host: "blackhole.local", port: 54321),
@@ -232,7 +231,8 @@ struct ConnectionCheckConcurrencyTests {
                     return 6
                 }
                 throw .connectionFailed("down")
-            }
+            },
+            maxStagger: 0.01
         )
         let successResult = try await successEngine.diagnoseRoute(
             tailnetRoute("slow-auth-vetro"),
@@ -274,7 +274,8 @@ struct ConnectionCheckConcurrencyTests {
                 }
                 secondProbeGate.markEntered()
                 return 3
-            }
+            },
+            maxStagger: 0.01
         )
         let denialResult = try await denialEngine.diagnoseRoute(
             tailnetRoute("denied-vetro"),
@@ -298,7 +299,7 @@ struct ConnectionCheckConcurrencyTests {
         releaseAuthLatch.release()
         let authCompleted = await authCompletedGate.waitUntilEntered(timeoutSeconds: 1.5)
         #expect(authCompleted == true)
-        let startedSecond = await secondProbeGate.waitUntilEntered(timeoutSeconds: 0.15)
+        let startedSecond = await secondProbeGate.waitUntilEntered(timeoutSeconds: 0.03)
         #expect(startedSecond == false)
         #expect(probedHosts.withLock { $0 } == ["100.80.12.5"])
     }
@@ -339,7 +340,8 @@ struct ConnectionCheckConcurrencyTests {
                     throw .connectionClosed
                 }
                 return 3
-            }
+            },
+            maxStagger: 0.01
         )
         let result = try await engine.diagnoseRoute(
             tailnetRoute("parallel-cancel-vetro"),

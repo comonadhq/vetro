@@ -350,14 +350,6 @@ final class ManualApprovalGate: Sendable {
     private let entryLatch = GateEntryLatch()
     private let state = Mutex(State())
 
-    var enteredWaiterCount: Int {
-        entryLatch.waiterCount
-    }
-
-    var decisionWaiterCount: Int {
-        state.withLock { $0.decisionWaiters.count }
-    }
-
     func waitForDecision() async -> Bool {
         entryLatch.signalEntered()
         let waiterID = UUID()
@@ -382,11 +374,8 @@ final class ManualApprovalGate: Sendable {
         }
     }
 
-    func waitUntilEntered(
-        timeout: Duration = .seconds(5),
-        clock: any Clock<Duration> = ContinuousClock()
-    ) async -> GateWaitOutcome {
-        await entryLatch.wait(timeout: timeout, clock: clock)
+    func waitUntilEntered(timeout: Duration = .seconds(5)) async -> GateWaitOutcome {
+        await entryLatch.wait(timeout: timeout)
     }
 
     func abortWait() {

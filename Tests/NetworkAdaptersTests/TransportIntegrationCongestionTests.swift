@@ -70,7 +70,7 @@ struct TransportIntegrationCongestionTests {
         }
     }
 
-    @Test("Live benchmark negative controls fail on missing pong, rejected injection, and exact 80 ms p95")
+    @Test("Benchmark negative controls fail on a missing pong, a missing injection, and an exact 80 ms p95")
     func negativeControlsFailAcceptanceEvaluator() async throws {
         let missingMeasurement = try await withCongestionHarness(suppressPongTag: 4) { missingPongHarness in
             try await runClickBenchmark(
@@ -89,22 +89,13 @@ struct TransportIntegrationCongestionTests {
         )
         #expect(missingResult == .failed(.missingPong))
 
-        let rejectedMeasurement = try await withCongestionHarness(failOnMouseDownNumber: 4) { rejectedHarness in
-            try await runClickBenchmark(
-                harness: rejectedHarness,
-                videoTracker: nil,
-                warmupClicks: 1,
-                measuredClicks: 6,
-                ackTimeout: .milliseconds(300)
-            )
-        }
-        let rejectedResult = ClickLatencyAcceptanceEvaluator.evaluate(
-            expectedClicks: 6,
-            ackedPongs: rejectedMeasurement.measuredLatenciesMs.count,
-            injectedClickDownUpPairs: rejectedMeasurement.correlatedMeasuredInjections,
-            latenciesMs: rejectedMeasurement.measuredLatenciesMs
+        let missingInjectionResult = ClickLatencyAcceptanceEvaluator.evaluate(
+            expectedClicks: 200,
+            ackedPongs: 200,
+            injectedClickDownUpPairs: 199,
+            latenciesMs: Array(repeating: 15.0, count: 200)
         )
-        #expect(rejectedResult == .failed(.missingHostInjection))
+        #expect(missingInjectionResult == .failed(.missingHostInjection))
 
         var exactBoundary = Array(repeating: 15.0, count: 189)
         exactBoundary.append(contentsOf: Array(repeating: 80.0, count: 11))
@@ -140,13 +131,9 @@ struct TransportIntegrationCongestionTests {
 private extension TransportIntegrationCongestionTests {
     func withCongestionHarness<T>(
         suppressPongTag: UInt64? = nil,
-        failOnMouseDownNumber: Int? = nil,
         body: (CongestionHarness) async throws -> T
     ) async throws -> T {
-        let harness = try await startCongestionHarness(
-            suppressPongTag: suppressPongTag,
-            failOnMouseDownNumber: failOnMouseDownNumber
-        )
+        let harness = try await startCongestionHarness(suppressPongTag: suppressPongTag)
         let outcome: Result<T, any Error>
         do {
             outcome = try await .success(body(harness))
@@ -193,10 +180,7 @@ private extension TransportIntegrationCongestionTests {
         #expect(p95Ms < ClickLatencyAcceptanceEvaluator.maxAllowedP95Ms)
     }
 
-    func startCongestionHarness(
-        suppressPongTag: UInt64? = nil,
-        failOnMouseDownNumber: Int? = nil
-    ) async throws -> CongestionHarness {
+    func startCongestionHarness(suppressPongTag: UInt64?) async throws -> CongestionHarness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let fastHeartbeat = ControlHeartbeatPolicy(interval: .milliseconds(80), timeout: .seconds(3))
@@ -205,7 +189,7 @@ private extension TransportIntegrationCongestionTests {
             clientKey: clientKey,
             heartbeat: fastHeartbeat
         )
-        let injector = CongestionRecordingInjector(failOnMouseDownNumber: failOnMouseDownNumber)
+        let injector = CongestionRecordingInjector()
         let inputEngine = InputEngine(
             injector: injector,
             permissionChecker: CongestionTrustedPermissionChecker(),

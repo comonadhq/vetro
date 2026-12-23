@@ -49,7 +49,7 @@ public struct FailoverPlanner: Equatable, Sendable {
         self.maxCycles = max(1, maxCycles)
     }
 
-    public mutating func nextAttempt() throws(TransportError) -> FailoverAttempt {
+    private mutating func nextAttempt() throws(TransportError) -> FailoverAttempt {
         guard completedCycles < maxCycles else {
             throw .retriesExhausted
         }

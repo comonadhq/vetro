@@ -120,7 +120,6 @@ public actor HostDualWebSocketServer {
         quickTunnelApprovalVerifier: @escaping HostSessionArbiter.QuickTunnelApprovalVerifier = { _ in false },
         mediaBindTimeoutSeconds: TimeInterval = 10.0,
         handshakeTimeoutSeconds: TimeInterval = 10.0,
-        probeBindTTL: Duration = .seconds(10),
         maxUnauthenticatedConnections: Int = HostDualWebSocketServer.defaultMaxUnauthenticatedConnections
     ) {
         arbiter = HostSessionArbiter(
@@ -138,7 +137,7 @@ public actor HostDualWebSocketServer {
         self.clock = clock
         self.mediaBindTimeoutSeconds = max(0.1, mediaBindTimeoutSeconds)
         self.handshakeTimeoutSeconds = max(0.1, handshakeTimeoutSeconds)
-        self.probeBindTTL = probeBindTTL > .zero ? probeBindTTL : .milliseconds(50)
+        probeBindTTL = .seconds(10)
         probeBindClock = ContinuousClock()
         self.maxUnauthenticatedConnections = max(1, maxUnauthenticatedConnections)
         if case let .quickTunnel(_, startedAt) = routeMode {

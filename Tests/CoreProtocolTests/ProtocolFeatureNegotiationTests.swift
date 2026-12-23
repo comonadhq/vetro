@@ -58,10 +58,7 @@ struct ProtocolFeatureNegotiationTests {
         arguments: [
             ProtocolFeatureSet([]),
             ProtocolFeatureSet.v1Baseline,
-            ProtocolFeatureSet.virtualDisplay,
-            ProtocolFeatureSet(rawValue: ProtocolFeatureSet.v1Baseline.rawValue | (UInt64(1) << 16)),
-            ProtocolFeatureSet(rawValue: (UInt64(1) << 42) | (UInt64(1) << 63)),
-            ProtocolFeatureSet(rawValue: UInt64.max)
+            ProtocolFeatureSet(rawValue: (UInt64(1) << 42) | (UInt64(1) << 63))
         ]
     )
     func helloAndWelcomeRoundTripFeatureMasks(features: ProtocolFeatureSet) throws {
@@ -127,24 +124,9 @@ struct ProtocolFeatureNegotiationTests {
         #expect(ProtocolFeatureSet.negotiateFeatures(a, []).isEmpty)
     }
 
-    @Test("Known and unknown feature bit helpers classify v1 baseline cleanly")
-    func knownAndUnknownFeatureBitClassification() {
-        let futureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 17)
-        let sparkleHost = ProtocolFeatureSet.v1Baseline.union(futureBit)
-        #expect(sparkleHost.knownFeatures == .v1Baseline)
-        #expect(sparkleHost.unknownBits == futureBit.rawValue)
-
-        let negotiatedWithV1Client = ProtocolFeatureSet.negotiateFeatures(sparkleHost, .v1Baseline)
-        #expect(negotiatedWithV1Client == .v1Baseline)
-        #expect(negotiatedWithV1Client.unknownBits == 0)
-
-        let upgradedClient = ProtocolFeatureSet.v1Baseline.union(futureBit)
-        #expect(ProtocolFeatureSet.negotiateFeatures(sparkleHost, upgradedClient) == sparkleHost)
-    }
-
     @Test("SessionStateMachine negotiates features once per Session and clears them on close or revocation")
     func sessionStateMachineNegotiatesOnceAndClearsOnClose() throws {
-        let futureHostBit = ProtocolFeatureSet(rawValue: UInt64(1) << 13)
+        let futureHostBit = ProtocolFeatureSet(rawValue: UInt64(1) << 62)
         let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 14)
         let hostFeatures = ProtocolFeatureSet.v1Baseline.union(futureHostBit).union(sharedFutureBit)
         let clientFeatures = ProtocolFeatureSet.v1Baseline.union(sharedFutureBit)

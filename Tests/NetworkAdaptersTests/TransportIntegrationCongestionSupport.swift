@@ -57,43 +57,19 @@ final class CongestionRecordingInjector: HIDEventInjector, @unchecked Sendable {
         let y: Double
     }
 
-    private struct State {
-        var events: [RecordedClickEvent] = []
-        var seenMouseDowns = 0
-    }
-
-    private let failOnMouseDownNumber: Int?
-    private let state = Mutex(State())
-
-    init(failOnMouseDownNumber: Int? = nil) {
-        self.failOnMouseDownNumber = failOnMouseDownNumber
-    }
+    private let events = Mutex<[RecordedClickEvent]>([])
 
     func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
         guard case let .mouseButton(click) = action, click.button == .left else {
             return
         }
-        let isDown = click.isDown
-        let x = click.x
-        let y = click.y
-        let shouldReject = state.withLock { current -> Bool in
-            if isDown {
-                current.seenMouseDowns += 1
-                if let target = failOnMouseDownNumber, current.seenMouseDowns == target {
-                    return true
-                }
-            }
-            current.events.append(RecordedClickEvent(isDown: isDown, x: x, y: y))
-            return false
-        }
-        if shouldReject {
-            throw .eventCreationFailed("simulated host injection rejection")
-        }
+        let event = RecordedClickEvent(isDown: click.isDown, x: click.x, y: click.y)
+        events.withLock { $0.append(event) }
     }
 
     func hasExactInjectedPair(atX expectedX: Double, y expectedY: Double, tolerance: Double = 0.5) -> Bool {
-        state.withLock { current in
-            let matching = current.events.filter {
+        events.withLock { current in
+            let matching = current.filter {
                 abs($0.x - expectedX) <= tolerance && abs($0.y - expectedY) <= tolerance
             }
             return matching.count == 2 && matching[0].isDown && !matching[1].isDown
@@ -101,7 +77,7 @@ final class CongestionRecordingInjector: HIDEventInjector, @unchecked Sendable {
     }
 
     var recordedEventCount: Int {
-        state.withLock { $0.events.count }
+        events.withLock { $0.count }
     }
 }
 

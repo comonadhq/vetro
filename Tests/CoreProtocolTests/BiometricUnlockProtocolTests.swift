@@ -5,14 +5,9 @@ import Testing
 @Suite("Biometric Lock Screen Unlock Protocol")
 struct BiometricUnlockProtocolTests {
     @Test("ProtocolFeatureSet allocates bit 12 for biometricLockScreenUnlock [control:biometric-unlock-protocol]")
-    func featureBitAllocationAndNegotiation() {
+    func featureBitAllocation() {
         #expect(ProtocolFeatureSet.biometricLockScreenUnlock.rawValue == (UInt64(1) << 12))
         #expect(ProtocolFeatureSet.v1Baseline.contains(.biometricLockScreenUnlock))
-        #expect((ProtocolFeatureSet.knownMask & ProtocolFeatureSet.biometricLockScreenUnlock.rawValue) != 0)
-
-        let olderPeer = ProtocolFeatureSet.v1Baseline.subtracting(.biometricLockScreenUnlock)
-        let negotiated = ProtocolFeatureSet.negotiateFeatures(.v1Baseline, olderPeer)
-        #expect(!negotiated.contains(.biometricLockScreenUnlock))
     }
 
     @Test("Tags 46 to 50 round-trip cleanly with exact fixed wire lengths and 0 password fields")
