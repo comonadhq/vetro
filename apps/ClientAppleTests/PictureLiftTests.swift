@@ -109,6 +109,22 @@ struct PictureLiftTests {
         }
     }
 
+    @MainActor
+    @Test("A pinch that iOS cancels also moves the picture above the keys [control:picture-lift-pinch-cancel]")
+    func cancelledPinchSettlesTheZoom() async throws {
+        let (store, _) = try await FullScreenTrackpadModeTests().makeConnectedStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: true)
+        view.frame = CGRect(origin: .zero, size: Self.screen)
+        let point = CGPoint(x: 437, y: 40)
+        view.handlePinch(state: .began, scale: 1, location: point, touchCount: 2)
+        view.handlePinch(state: .changed, scale: 1.3, location: point, touchCount: 2)
+        #expect(store.cursorState.zoomScale == 1.3)
+        #expect(store.cursorState.settledZoomCount == 0)
+        view.handlePinch(state: .cancelled, scale: 1.3, location: point, touchCount: 0)
+        #expect(store.cursorState.settledZoomCount == 1)
+    }
+
     @Test("Only floating keys give an uncovered band")
     func bandNeedsFloatingKeys() {
         let landscape = FoldGeometrySnapshot(

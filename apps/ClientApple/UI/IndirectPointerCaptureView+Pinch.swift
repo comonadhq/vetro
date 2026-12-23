@@ -31,8 +31,7 @@ extension IndirectPointerCaptureUIView {
             guard canZoom,
                   case var .active(active) = pinchPhase
             else {
-                pinchPhase = .idle
-                clearPinchPromotionState()
+                abandonPinch()
                 return
             }
             let hasMultiTouch = active.hasMultiTouchContacts || touchCount >= 2
@@ -64,12 +63,18 @@ extension IndirectPointerCaptureUIView {
             pinchPhase = .idle
             clearPinchPromotionState()
         case .cancelled, .failed, .possible:
-            pinchPhase = .idle
-            clearPinchPromotionState()
+            abandonPinch()
         @unknown default:
-            pinchPhase = .idle
-            clearPinchPromotionState()
+            abandonPinch()
         }
+    }
+
+    private func abandonPinch() {
+        if case .active = pinchPhase {
+            store.cursorState.settleZoom()
+        }
+        pinchPhase = .idle
+        clearPinchPromotionState()
     }
 
     func shouldBlockPinch(touchCount: Int) -> Bool {
