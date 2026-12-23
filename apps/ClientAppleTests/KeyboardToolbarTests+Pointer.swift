@@ -106,6 +106,28 @@ extension KeyboardToolbarTests {
         #expect(forwarder.endHeldOnScreenModifier(.option) == [up])
     }
 
+    @Test("A right click during a left drag does not release the Option of the drag [control:modifier-own-button]")
+    func eachButtonHoldsItsOwnModifier() {
+        let command = MacKeycodeMap.command
+        let option = MacKeycodeMap.option
+        var forwarder = PhysicalKeyboardForwarder()
+        forwarder.toggleOnScreenModifier(.option)
+        _ = forwarder.applyingTappedModifiers(to: [button(isDown: true)])
+        forwarder.toggleOnScreenModifier(.command)
+
+        #expect(forwarder
+            .applyingTappedModifiers(to: [button(.right, isDown: true), button(.right, isDown: false)]) == [
+                .key(scancode: command, isDown: true, modifiers: [.option, .command]),
+                button(.right, isDown: true),
+                button(.right, isDown: false),
+                .key(scancode: command, isDown: false, modifiers: [.option])
+            ])
+        #expect(forwarder.applyingTappedModifiers(to: [button(isDown: false)]) == [
+            button(isDown: false),
+            .key(scancode: option, isDown: false, modifiers: [])
+        ])
+    }
+
     @MainActor
     private func makeStore() async throws -> (WorkspaceStore, GatedOrderTransport) {
         let suiteName = "vetro.test.toolbar.pointer.\(UUID().uuidString)"
@@ -114,8 +136,8 @@ extension KeyboardToolbarTests {
         return (fixture.store, fixture.transport)
     }
 
-    private func button(isDown: Bool) -> InputEvent {
-        .pointerButton(button: .left, isDown: isDown, normalizedX: 0.5, normalizedY: 0.5)
+    private func button(_ button: MouseButton = .left, isDown: Bool) -> InputEvent {
+        .pointerButton(button: button, isDown: isDown, normalizedX: 0.5, normalizedY: 0.5)
     }
 
     private func click() -> TrackpadGestureOutput {

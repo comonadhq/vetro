@@ -23,9 +23,9 @@ enum OutboundPhysicalKeyDown: Equatable, Sendable {
     case repeatPress(token: UInt64)
 }
 
-enum ModifierHolder: Sendable {
+enum ModifierHolder: Hashable, Sendable {
     case finger
-    case pointer
+    case pointer(MouseButton)
 }
 
 struct PhysicalKeyboardForwarder: Equatable, Sendable {
@@ -230,13 +230,14 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         var result: [InputEvent] = []
         for event in events {
             switch event {
-            case .pointerButton(_, isDown: true, _, _):
+            case let .pointerButton(button, isDown: true, _, _):
                 pointerButtonDownCount += 1
                 let tapped = ToolbarModifierKey.allCases.filter { onScreenModifiers.contains($0.keyModifier) }
-                result += tapped.flatMap { beginHeldOnScreenModifier($0, by: .pointer) } + [event]
-            case .pointerButton(_, isDown: false, _, _):
-                let held = ToolbarModifierKey.allCases.filter { modifierHolders[$0]?.contains(.pointer) == true }
-                result += [event] + held.flatMap { endHeldOnScreenModifier($0, by: .pointer) }
+                result += tapped.flatMap { beginHeldOnScreenModifier($0, by: .pointer(button)) } + [event]
+            case let .pointerButton(button, isDown: false, _, _):
+                let held = ToolbarModifierKey.allCases
+                    .filter { modifierHolders[$0]?.contains(.pointer(button)) == true }
+                result += [event] + held.flatMap { endHeldOnScreenModifier($0, by: .pointer(button)) }
             case .pointerMove, .scroll, .key, .dictatedText, .systemAction, .contentZoom:
                 result.append(event)
             }

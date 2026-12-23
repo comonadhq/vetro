@@ -1600,7 +1600,8 @@
         "modifier-quick-click",
         "picture-double-tap",
         "keyboard-repeat-own-modifiers",
-        "keyboard-repeat-late-modifier"
+        "keyboard-repeat-late-modifier",
+        "modifier-own-button"
       ]
     },
     {

@@ -109,7 +109,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-TOOL-1 | `tool-list-fits`, `tool-fan-short-window` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-POINTER-1 | `pointer-speed-curve`, `pointer-speed-one-path`, `pointer-speed-zoom`, `pointer-stops-at-edge`, `pointer-survives-second-touch`, `pointer-one-finger-counter`, `pointer-speed-own-finger` | `apps/ClientAppleTests/PointerSpeedTests.swift` |
-| SM-CLICK-1 | `tapped-modifier-click`, `tapped-modifier-drag`, `modifier-holders`, `keyboard-repeat-own-modifiers`, `keyboard-repeat-late-modifier` | `apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift` |
+| SM-CLICK-1 | `tapped-modifier-click`, `tapped-modifier-drag`, `modifier-holders`, `keyboard-repeat-own-modifiers`, `keyboard-repeat-late-modifier`, `modifier-own-button` | `apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift` |
 | SM-CLICK-1 | `modifier-quick-click` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |
 | SM-CLICK-1 | `picture-double-tap` | `apps/ClientAppleTests/DirectPictureTouchTests.swift` |
 | SM-CLICK-1 | `host-click-count` | `Tests/InputEngineTests/DoubleClickTests.swift` |
