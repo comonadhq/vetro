@@ -117,7 +117,7 @@ struct CarePolicyTests {
             ),
             (makeUninstall("/Applications/NoBundleID.app", bundleID: nil), .deny(.notAppBundle)),
             (
-                makeUninstall("/Applications/VetroHost.app", bundleID: "uk.co.comonad.vetro.host"),
+                makeUninstall("/Applications/VetroHost.app", bundleID: "org.example.app"),
                 .deny(.vetroHostProtected)
             ),
             (

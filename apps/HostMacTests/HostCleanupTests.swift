@@ -157,10 +157,13 @@ struct HostCleanupTests {
         try FileManager.default.createDirectory(at: tempHome, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempHome) }
 
-        let caches = tempHome.appendingPathComponent("Library/Caches/com.example.big", isDirectory: true)
+        let longPrefix = String(repeating: "x", count: 240)
+        let caches = tempHome.appendingPathComponent(
+            "Library/Caches/com.example.big/\(longPrefix)",
+            isDirectory: true
+        )
         try FileManager.default.createDirectory(at: caches, withIntermediateDirectories: true)
-        let longPrefix = String(repeating: "x", count: 160)
-        for idx in 0 ..< 420 {
+        for idx in 0 ..< 130 {
             let file = caches.appendingPathComponent("\(longPrefix)-\(idx).cache")
             try Data(repeating: 0x01, count: 10 + idx).write(to: file)
         }

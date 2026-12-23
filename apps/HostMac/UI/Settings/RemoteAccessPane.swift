@@ -129,7 +129,7 @@ private struct HostingCard: View {
     }
 }
 
-private struct AccessGroup: View {
+struct AccessGroup: View {
     @Bindable var controller: HostSessionController
     let loginName: String
 

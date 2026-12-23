@@ -436,6 +436,7 @@ extension HostProductivityHardeningTests {
     func stopHostingBoundsStalledProductivityCleanupAndStopsVideoAndServer() async throws {
         let audioStopGate = StagingPauseGate()
         let rig = try await makeHardeningRig(audioStopGate: audioStopGate, negotiateHello: true)
+        rig.controller.teardownStepCap = .milliseconds(20)
         let releaseLink = DispatchSemaphore(value: 0)
         defer {
             releaseLink.signal()

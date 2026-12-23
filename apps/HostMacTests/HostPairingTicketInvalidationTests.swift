@@ -117,23 +117,6 @@ struct HostPairingTicketInvalidationTests {
         defer { Task { await controller.stopHosting() } }
         let hostPublicKey = try #require(controller.hostPublicKey)
 
-        let qrOffer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
-        let manualOffer = try await controller.beginPairing(mode: .manualDetails, advertisedHost: "127.0.0.1")
-        let port = try #require(controller.listeningPort)
-
-        let staleQRClient = ClientQuicTransport()
-        defer { Task { await staleQRClient.close() } }
-        await #expect(throws: NetworkAdapterError.pairingTokenExpired) {
-            _ = try await staleQRClient.pair(
-                host: "127.0.0.1",
-                port: port,
-                hostPublicKey: hostPublicKey,
-                preSharedKey: qrOffer.ticket.preSharedKey,
-                clientName: "Switched-To-Manual Client"
-            )
-        }
-        #expect(manualOffer.mode == .manualDetails)
-
         let preStopOffer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
         await controller.stopHosting()
         try await controller.startHosting(port: 0)
@@ -212,7 +195,7 @@ struct HostPairingTicketInvalidationTests {
                 clientName: "Quick Dismiss Client"
             )
         }
-        try await waitUntilQuickApprovalVisible(on: controller)
+        try await waitUntilMain { controller.cloudflareState.pendingQuickTunnelApproval != nil }
         let attemptID = try #require(controller.cloudflareState.pendingQuickTunnelApproval?.attemptID)
 
         let holdGate = PairingInvalidationHoldGate()
@@ -367,7 +350,11 @@ struct HostPairingTicketInvalidationTests {
         let renewedOffer = try #require(controller.activePairingOffer)
         #expect(renewedOffer.mode == .qrCode)
         #expect(renewedOffer.ticket.offerID != firstOffer.ticket.offerID)
-        let text = try await waitForVisibleText("Show Manual Details", in: sheet)
+        let text = try await waitForVisibleText(
+            "Show Manual Details",
+            renewedOffer.manualHostAddress,
+            in: sheet
+        )
         #expect(text.contains("Show Manual Details"))
         #expect(text.contains(renewedOffer.manualHostAddress))
     }

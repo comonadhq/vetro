@@ -43,7 +43,8 @@ struct HostPermissionsPaneTests {
         let controller = try makeDeniedHost()
         let text = try visibleText(
             of: PermissionsPane(controller: controller).frame(width: 640, height: 560),
-            size: CGSize(width: 640, height: 560)
+            size: CGSize(width: 640, height: 560),
+            expecting: ["App Management", "Open Privacy & Security"]
         )
         #expect(text.contains("App Management"))
         #expect(text.contains("Open Privacy & Security"))

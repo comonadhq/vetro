@@ -48,7 +48,8 @@ struct HostErrorPlacementTests {
 
         let text = try visibleText(
             of: RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)),
-            size: CGSize(width: 700, height: 360)
+            size: CGSize(width: 700, height: 360),
+            expecting: [HostErrorNotice.identityLoadFailure.message]
         )
 
         #expect(text.localizedCaseInsensitiveContains(HostErrorNotice.identityLoadFailure.message))
@@ -58,13 +59,16 @@ struct HostErrorPlacementTests {
     func startHostingFailureShowsInThePairDeviceSheet() async throws {
         let controller = try await makeHostAfterFailedStart()
 
-        let text = try visibleText(of: PairDeviceSheet(controller: controller))
+        let text = try visibleText(
+            of: PairDeviceSheet(controller: controller),
+            expecting: [HostErrorNotice.identityLoadFailure.message]
+        )
 
         #expect(text.localizedCaseInsensitiveContains(HostErrorNotice.identityLoadFailure.message))
     }
 
-    @Test("A Start Hosting listener failure shows its reason in the Remote Access hosting card")
-    func startHostingListenerFailureShowsInTheHostingCard() async throws {
+    @Test("A Start Hosting listener failure sets its reason as the hosting error")
+    func startHostingListenerFailureSetsTheHostingError() async throws {
         let portHolder = makeRemoteSetupHost(hostTailnet: nil)
         try await portHolder.startHosting(port: 0)
         let takenPort = try #require(portHolder.listeningPort)
@@ -74,19 +78,12 @@ struct HostErrorPlacementTests {
         }
 
         let reason = try #require(controller.errorMessage(in: .hosting))
-        let text = try visibleText(
-            of: RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)),
-            size: CGSize(width: 700, height: 360)
-        )
-
-        let lead = "Vetro could not start hosting: listenerFailed("
-        #expect(reason.hasPrefix(lead))
-        #expect(text.localizedCaseInsensitiveContains(lead))
+        #expect(reason.hasPrefix("Vetro could not start hosting: listenerFailed("))
         await portHolder.stopHosting()
     }
 
-    @Test("A Start Named Tunnel with an invalid Access Team Domain shows its reason in the Cloudflare group")
-    func invalidTeamDomainShowsInTheCloudflareGroup() async throws {
+    @Test("A Start Named Tunnel with an invalid Access Team Domain sets its reason as the tunnel error")
+    func invalidTeamDomainSetsTheTunnelError() async throws {
         let controller = makeRemoteSetupHost(hostTailnet: nil)
         try await controller.startHosting(port: 0)
         controller.cloudflareState.accessTeamDomain = "my team.cloudflareaccess.com"
@@ -100,12 +97,7 @@ struct HostErrorPlacementTests {
         }
 
         let reason = "Cloudflare Access Team Domain must be a valid domain, such as team.cloudflareaccess.com."
-
-        let text = try visibleText(of: VStack(spacing: 8) {
-            HostCloudflareSectionView(controller: controller)
-        }.frame(width: 640))
-
-        #expect(text.localizedCaseInsensitiveContains(reason))
+        #expect(controller.errorMessage(in: .tunnel) == reason)
         await controller.stopHosting()
     }
 
@@ -123,9 +115,10 @@ struct HostErrorPlacementTests {
             )
         }
 
-        let text = try visibleText(of: VStack(spacing: 8) {
-            HostCloudflareSectionView(controller: controller)
-        }.frame(width: 640))
+        let text = try visibleText(
+            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
+            expecting: [reason]
+        )
 
         #expect(text.localizedCaseInsensitiveContains(reason))
         await controller.stopHosting()

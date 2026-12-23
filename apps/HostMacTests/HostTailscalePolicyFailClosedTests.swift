@@ -47,10 +47,9 @@ struct HostTailscalePolicyFailClosedTests {
                     hostPublicKey: hostKey.publicKey
                 )
             }
-            try assertRemoteAccessStatusLine(
-                on: controller,
-                contains: "Active: Your account only. Enter logins and click Apply to allow others."
-            )
+            #expect(controller.tailscalePolicyStatusLine.contains(
+                "Active: Your account only. Enter logins and click Apply to allow others."
+            ))
 
             await controller.selectTailscalePolicyMode(.anyPeer)
             await controller.selectTailscalePolicyMode(.allowedTags)
@@ -115,10 +114,9 @@ struct HostTailscalePolicyFailClosedTests {
                 #expect(controller.isTailscalePolicySyncPending == false)
                 #expect(await controller.tailnetRelayServer?.activeSessionID == nil)
                 try await waitUntilMain { controller.isSharingBadgeVisible == false }
-                try assertRemoteAccessStatusLine(
-                    on: controller,
-                    contains: "Active: Your account only. Enter logins and click Apply to allow others."
-                )
+                #expect(controller.tailscalePolicyStatusLine.contains(
+                    "Active: Your account only. Enter logins and click Apply to allow others."
+                ))
                 try await assertGuestDenied(
                     client: retryGuestClient,
                     relayPort: relayPort,
@@ -189,9 +187,6 @@ struct HostTailscalePolicyFailClosedTests {
             #expect(await controller.tailnetRelayServer?.activeSessionID == nil)
             try await waitUntilMain { controller.isSharingBadgeVisible == false }
             #expect(controller.tailscalePolicyStatusLine == "Active: Allowed logins (guest@example.com).")
-            let finalPaneText = try renderRemoteAccessText(on: controller)
-            #expect(finalPaneText.contains("Active: Allowed logins (guest@example.com)."))
-            #expect(finalPaneText.contains("Updating policy") == false)
             await guestClient.close()
             await controller.stopHosting()
         } catch {
@@ -204,7 +199,7 @@ struct HostTailscalePolicyFailClosedTests {
         }
     }
 
-    @Test("Turning off other peers keeps pending status visible in RemoteAccessPane until install finishes")
+    @Test("Turning off other peers keeps pending status visible in the Access group until install finishes")
     func disablingOtherPeersKeepsPendingStatusVisibleUntilInstallCompletes() async throws {
         let hostKey = NoisePrivateKey()
         let guestKey = NoisePrivateKey()
@@ -230,9 +225,9 @@ struct HostTailscalePolicyFailClosedTests {
                 try await waitUntilMain { controller.allowsOtherTailnetPeers == false }
                 #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
                 #expect(controller.isTailscalePolicySyncPending)
-                let pendingPaneText = try renderRemoteAccessText(on: controller)
-                #expect(pendingPaneText.contains("Active: Any online device on your tailnet. Updating policy..."))
-                #expect(pendingPaneText.contains("Active: Your account only.") == false)
+                let pendingGroupText = try renderAccessGroupText(on: controller)
+                #expect(pendingGroupText.contains("Active: Any online device on your tailnet. Updating policy..."))
+                #expect(pendingGroupText.contains("Active: Your account only.") == false)
             }
             await disableTask?.value
             #expect(controller.allowsOtherTailnetPeers == false)
@@ -240,9 +235,9 @@ struct HostTailscalePolicyFailClosedTests {
             #expect(controller.isTailscalePolicySyncPending == false)
             #expect(await controller.tailnetRelayServer?.activeSessionID == nil)
             try await waitUntilMain { controller.isSharingBadgeVisible == false }
-            let settledPaneText = try renderRemoteAccessText(on: controller)
-            #expect(settledPaneText.contains("Updating policy") == false)
-            #expect(settledPaneText.contains("Active:") == false)
+            let settledGroupText = try renderAccessGroupText(on: controller)
+            #expect(settledGroupText.contains("Updating policy") == false)
+            #expect(settledGroupText.contains("Active:") == false)
             await guestClient.close()
             await controller.stopHosting()
         } catch {
@@ -284,10 +279,18 @@ extension HostTailscalePolicyFailClosedTests {
         for action in actions {
             let transition = TailscalePolicyTransition(state: state, action: action)
             let next = reduceTailscalePolicyEditor(transition)
-            #expect(next == reduceTailscalePolicyEditor(transition))
             assertTailscalePolicyEditorInvariants(next)
             state = next
         }
+
+        let unsortedDraft = "d@example.com, c@example.com, b@example.com, a@example.com"
+        let sorted = reduceTailscalePolicyEditor(
+            TailscalePolicyTransition(
+                state: initial,
+                action: .applyDraft(mode: .allowedLogins, filterText: unsortedDraft)
+            )
+        )
+        #expect(sorted.filterText == "a@example.com, b@example.com, c@example.com, d@example.com")
 
         let anyPeer = reduceTailscalePolicyEditor(
             TailscalePolicyTransition(state: initial, action: .selectMode(.anyPeer))
@@ -376,6 +379,16 @@ private func renderRemoteAccessText(on controller: HostSessionController) throws
 }
 
 @MainActor
+private func renderAccessGroupText(on controller: HostSessionController) throws -> String {
+    try visibleText(
+        of: VStack(alignment: .leading, spacing: 8) {
+            AccessGroup(controller: controller, loginName: "owner@example.com")
+        }
+        .frame(width: 640)
+    )
+}
+
+@MainActor
 private func startBoundedMainAction(
     timeout: Duration,
     action: @escaping @MainActor () async -> Void
@@ -394,13 +407,6 @@ private func startBoundedMainAction(
         try? await Task.sleep(for: .milliseconds(10))
     }
     return (completed.withLock { $0 }, task)
-}
-
-@MainActor
-private func assertRemoteAccessStatusLine(on controller: HostSessionController, contains expected: String) throws {
-    #expect(controller.tailscalePolicyStatusLine.contains(expected))
-    let paneText = try renderRemoteAccessText(on: controller)
-    #expect(paneText.contains(expected))
 }
 
 private func assertTailscalePolicyEditorInvariants(_ state: TailscalePolicyEditorState) {

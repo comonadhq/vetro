@@ -5,7 +5,7 @@ import Testing
 import Vision
 
 @MainActor
-func visibleText(of view: some View, size: CGSize? = nil) throws -> String {
+func visibleText(of view: some View, size: CGSize? = nil, expecting expected: [String] = []) throws -> String {
     let styledView = view.background(Color(nsColor: .windowBackgroundColor))
     let probeView = NSHostingView(rootView: styledView)
     let resolvedSize = size ?? probeView.fittingSize
@@ -14,31 +14,51 @@ func visibleText(of view: some View, size: CGSize? = nil) throws -> String {
         of: styledView.frame(width: resolvedSize.width, height: resolvedSize.height),
         size: resolvedSize
     )
-    let ocrPasses = try [4.0, 2.5].map { scale in
+    return try addRecognizedText(to: pdfText, expecting: expected) { scale in
         try recognizeHostedView(styledView, size: resolvedSize, scale: scale)
     }
-    return ([pdfText] + ocrPasses).filter { !$0.isEmpty }.joined(separator: "\n")
 }
 
 @MainActor
-func waitForVisibleText(_ expected: String, in view: NSView, timeout: Duration = .seconds(2)) async throws -> String {
+func waitForVisibleText(
+    _ expected: String...,
+    in view: NSView,
+    timeout: Duration = .seconds(2)
+) async throws -> String {
     let deadline = ContinuousClock.now + timeout
-    var text = try recognizedText(in: view)
-    while !text.contains(expected), ContinuousClock.now < deadline {
+    var text = try recognizedText(in: view, expecting: expected)
+    while !containsAll(expected, in: text), ContinuousClock.now < deadline {
         try await Task.sleep(for: .milliseconds(20))
-        text = try recognizedText(in: view)
+        text = try recognizedText(in: view, expecting: expected)
     }
     return text
 }
 
 @MainActor
-func recognizedText(in view: NSView) throws -> String {
+private func recognizedText(in view: NSView, expecting expected: [String]) throws -> String {
     let bounds = view.bounds
     try #require(bounds.width >= 1 && bounds.height >= 1, "the view rendered an empty frame")
-    let passes = try [4.0, 2.5].map { scale in
+    return try addRecognizedText(to: "", expecting: expected) { scale in
         try recognizeFastText(in: view, bounds: bounds, scale: scale)
     }
-    return passes.joined(separator: "\n")
+}
+
+@MainActor
+private func addRecognizedText(
+    to initialText: String,
+    expecting expected: [String],
+    recognize: (CGFloat) throws -> String
+) throws -> String {
+    let scales: [CGFloat] = [2.5, 4.0]
+    var text = initialText
+    for scale in scales where expected.isEmpty || !containsAll(expected, in: text) {
+        text = try [text, recognize(scale)].filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+    return text
+}
+
+private func containsAll(_ expected: [String], in text: String) -> Bool {
+    expected.allSatisfy { text.contains($0) }
 }
 
 @MainActor

@@ -363,6 +363,7 @@ struct HostProductivityHardeningTests {
     func preHelloAudioCannotStartCapture() async throws {
         let rig = try await makeHardeningRig(negotiateHello: false)
         defer { Task { await rig.tearDown() } }
+        try await waitUntilMain { rig.controller.activeSessionID != nil }
 
         try await rig.client.sendFrame(
             WireFrame(channel: .control, payload: ControlMessage.clientActivity(.foreground).encode())
@@ -370,7 +371,7 @@ struct HostProductivityHardeningTests {
         try await rig.client.sendFrame(
             WireFrame(channel: .control, payload: ControlMessage.setAudioEnabled(true).encode())
         )
-        try await Task.sleep(for: .milliseconds(100))
+        try await waitUntilMain { rig.controller.activeSessionID == nil }
         #expect(await rig.audioSource.isRunning == false)
         #expect(rig.controller.audioStreamState == .silent(.notRequested))
     }

@@ -13,22 +13,28 @@ struct HostPairingApprovalTests {
         case menuBar
 
         @MainActor
-        func text(of host: HostSessionController) throws -> String {
+        func text(of host: HostSessionController, expecting expected: [String]) throws -> String {
             switch self {
             case .pairDeviceSheet:
-                try visibleText(of: PairDeviceSheet(controller: host))
+                try visibleText(of: PairDeviceSheet(controller: host), expecting: expected)
             case .menuBar:
-                try visibleText(of: HostMenuBarView(
-                    controller: host,
-                    version: "v1.0.0 (42)",
-                    settingsRoute: .constant(.remoteAccess)
-                ))
+                try visibleText(
+                    of: HostMenuBarView(
+                        controller: host,
+                        version: "v1.0.0 (42)",
+                        settingsRoute: .constant(.remoteAccess)
+                    ),
+                    expecting: expected
+                )
             }
         }
     }
 
-    @Test("Each pairing surface shows a pending Quick Tunnel approval with Deny", arguments: Surface.allCases)
-    func surfaceShowsQuickTunnelApproval(surface: Surface) throws {
+    @Test(
+        "Each pairing surface shows a pending Quick Tunnel approval and a pending manual code with Deny",
+        arguments: Surface.allCases
+    )
+    func surfaceShowsPendingApprovals(surface: Surface) throws {
         let host = makeRemoteSetupHost(hostTailnet: nil)
         host.isHosting = true
         host.listeningPort = 47800
@@ -37,41 +43,20 @@ struct HostPairingApprovalTests {
             clientName: "Field Tablet",
             shortAuthenticationString: "731905"
         )
-
-        let text = try surface.text(of: host)
-
-        #expect(text.contains("Approve Quick Tunnel pairing for Field Tablet?"))
-        #expect(text.contains("Deny"))
-    }
-
-    @Test("Each pairing surface shows a pending manual code with Deny", arguments: Surface.allCases)
-    func surfaceShowsPendingManualCode(surface: Surface) throws {
-        let host = makeRemoteSetupHost(hostTailnet: nil)
-        host.isHosting = true
-        host.listeningPort = 47800
         host.activePairingOffer = try PairDeviceFixture.manualDetails.makeOffer(mode: .manualDetails)
+        let approvals = ["Approve Quick Tunnel pairing for Field Tablet?", "Match code 482913?", "Deny"]
 
-        let text = try surface.text(of: host)
+        let text = try surface.text(of: host, expecting: surface == .menuBar ? approvals : [])
 
-        #expect(text.contains("Match code 482913?"))
-        #expect(text.contains("Deny"))
-    }
-
-    @Test("The Quick Tunnel approval names its code Session Code, as the rest of the Host does")
-    func quickTunnelApprovalNamesTheSessionCode() throws {
-        let host = makeRemoteSetupHost(hostTailnet: nil)
-        host.isHosting = true
-        host.listeningPort = 47800
-        host.cloudflareState.pendingQuickTunnelApproval = PendingQuickTunnelApprovalPrompt(
-            attemptID: UUID(),
-            clientName: "Field Tablet",
-            shortAuthenticationString: "731905"
-        )
-
-        let text = try Surface.pairDeviceSheet.text(of: host)
-
-        #expect(text.contains("Session Code: 731905"))
-        #expect(!text.contains("SAS"))
+        for approval in approvals {
+            #expect(text.contains(approval))
+        }
+        if surface == .pairDeviceSheet {
+            #expect(text.contains("Session Code: 731905"))
+            #expect(!text.contains(/\bSAS\b/))
+            #expect(text.localizedCaseInsensitiveContains("Host Key"))
+            #expect(text.localizedCaseInsensitiveContains("Pre-Shared Key"))
+        }
     }
 
     @Test("A click on an old manual code row leaves the newer code pending")
