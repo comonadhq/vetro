@@ -2,7 +2,14 @@ import CoreProtocol
 import Foundation
 import TransportCore
 
+struct QuicLane: Hashable {
+    let sessionID: UUID
+    let channel: ChannelKind
+}
+
 extension HostSessionArbiter {
+    private static let maxQuicVideoFrames = 2
+
     func enqueueQuicMediaFrame(
         _ frame: WireFrame,
         forSession sessionID: UUID
@@ -18,8 +25,13 @@ extension HostSessionArbiter {
             try await enqueueQuicBulkFrame(frame, forSession: sessionID)
             return
         }
-        var queues = quicMediaQueues[sessionID] ?? MediaLaneQueues(videoPolicy: .boundedFIFO(maxFrames: 2))
         let isKeyframe = frame.channel == .video ? Self.isVideoKeyframe(frame) : false
+        if frame.channel == .video, !isKeyframe {
+            while pendingQuicVideoFrames(for: sessionID) >= Self.maxQuicVideoFrames {
+                try await waitForQuicSpace(on: .video, for: sessionID)
+            }
+        }
+        var queues = quicMediaQueues[sessionID] ?? Self.makeQuicMediaQueues()
         let outcome = queues.enqueue(frame, isKeyframe: isKeyframe)
         quicMediaQueues[sessionID] = queues
         if outcome == .frameTooLarge {
@@ -58,17 +70,19 @@ extension HostSessionArbiter {
             return nil
         }
         quicMediaQueues[sessionID] = queues
-        if frame.channel == .bulk {
-            resumeNextQuicBulkWaiter(for: sessionID)
+        if frame.channel == .bulk || frame.channel == .video {
+            resumeNextQuicSpaceWaiter(on: frame.channel, for: sessionID)
         }
         return frame
     }
 
     func clearQuicMediaState(for sessionID: UUID, cause: NetworkAdapterError) {
         quicMediaQueues.removeValue(forKey: sessionID)
-        let waiters = quicBulkSpaceWaiters.removeValue(forKey: sessionID) ?? []
-        for waiter in waiters {
-            waiter.resume(returning: .failure(cause))
+        for channel in [ChannelKind.video, .bulk] {
+            let lane = QuicLane(sessionID: sessionID, channel: channel)
+            for waiter in quicSpaceWaiters.removeValue(forKey: lane) ?? [] {
+                waiter.resume(returning: .failure(cause))
+            }
         }
     }
 
@@ -83,7 +97,7 @@ extension HostSessionArbiter {
             else {
                 throw .connectionClosed
             }
-            var queues = quicMediaQueues[sessionID] ?? MediaLaneQueues(videoPolicy: .boundedFIFO(maxFrames: 2))
+            var queues = quicMediaQueues[sessionID] ?? Self.makeQuicMediaQueues()
             let outcome = queues.enqueue(frame, isKeyframe: false)
             quicMediaQueues[sessionID] = queues
             switch outcome {
@@ -91,7 +105,7 @@ extension HostSessionArbiter {
                 resumeControlSendWaiter(for: sessionID)
                 return
             case .bulkFull:
-                try await waitForQuicBulkSpace(for: sessionID)
+                try await waitForQuicSpace(on: .bulk, for: sessionID)
             case .frameTooLarge:
                 throw .protocolViolation(
                     .payloadTooLarge(
@@ -107,7 +121,18 @@ extension HostSessionArbiter {
         throw .connectionClosed
     }
 
-    private func waitForQuicBulkSpace(for sessionID: UUID) async throws(NetworkAdapterError) {
+    private static func makeQuicMediaQueues() -> MediaLaneQueues {
+        MediaLaneQueues(videoPolicy: .boundedFIFO(maxFrames: maxQuicVideoFrames))
+    }
+
+    private func pendingQuicVideoFrames(for sessionID: UUID) -> Int {
+        quicMediaQueues[sessionID]?.snapshot.pendingVideoFrames ?? 0
+    }
+
+    private func waitForQuicSpace(
+        on channel: ChannelKind,
+        for sessionID: UUID
+    ) async throws(NetworkAdapterError) {
         let result: Result<Void, NetworkAdapterError> = await withCheckedContinuation { continuation in
             guard let active = activeConnection,
                   active.id == sessionID,
@@ -117,17 +142,18 @@ extension HostSessionArbiter {
                 continuation.resume(returning: .failure(.connectionClosed))
                 return
             }
-            quicBulkSpaceWaiters[sessionID, default: []].append(continuation)
+            quicSpaceWaiters[QuicLane(sessionID: sessionID, channel: channel), default: []].append(continuation)
         }
         try result.get()
     }
 
-    private func resumeNextQuicBulkWaiter(for sessionID: UUID) {
-        guard var waiters = quicBulkSpaceWaiters[sessionID], !waiters.isEmpty else {
+    private func resumeNextQuicSpaceWaiter(on channel: ChannelKind, for sessionID: UUID) {
+        let lane = QuicLane(sessionID: sessionID, channel: channel)
+        guard var waiters = quicSpaceWaiters[lane], !waiters.isEmpty else {
             return
         }
         let next = waiters.removeFirst()
-        quicBulkSpaceWaiters[sessionID] = waiters.isEmpty ? nil : waiters
+        quicSpaceWaiters[lane] = waiters.isEmpty ? nil : waiters
         next.resume(returning: .success(()))
     }
 
