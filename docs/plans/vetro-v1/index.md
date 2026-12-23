@@ -124,7 +124,8 @@ Blocks.
 - B07 Build the open-source Go Comonad E2EE relay and sell the $9.99 Tunnels plan of ADR 0010 D3 (#18). Lane. e. Depends on. B06, B11, B18. Brief. B07.md.
 - B17 Add a Safari 26 WebCodecs browser Client over the own Cloudflare Tunnel of the user (#20). Lane. e. Depends on. B10. Brief. stub.
 - B21 Alert the phone when the Mac waits, follow jobs, approve agents and passwords, show health and clean junk (#199, #200, #243 to #246, #257). Lane. b. Depends on. B18, B20. Brief. B21.md.
-- B22 Add gamepad, microphone, closed lid, window moves, menu search, own keys, image clipboard and large text (#247 to #252, #255, #256). Lane. b. Depends on. B18, B20. Brief. stub.
+- B22 Add gamepad, microphone, closed lid, window moves, own keys, image clipboard and large text (#247 to #250, #252, #255, #256). Lane. b. Depends on. B18, B20. Brief. stub.
+- B23 Search each menu command of the front app, then ask for a Mac step in own words and approve it on the phone (#251, #266). Lane. b. Depends on. B20, B21. Brief. B23.md.
 Fog. Android Chrome WebCodecs HEVC fallback matrix and multi-region geo-routed relay scaling. Also Low audit follow-ups (`#139` to `#147`, `#149`, `#217` to `#225`) and post-v1.0 issues (`#159` to `#168`, `#170` to `#173`, `#199`, `#200`).
 
 ## Not yet specified
