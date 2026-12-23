@@ -45,7 +45,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - The Host counts the presses of one button inside the double-click time of the Mac, so a double click opens a file (`Sources/InputEngine/ClickCounter.swift`).
 - In Touch, a second tap inside 0.5 seconds and 24 points hits the Mac point of the first tap (`apps/ClientApple/Input/DirectPictureTouchEngine.swift`).
 
-- While floating keys cover the Mac, the picture moves up or down so that the pointer stays above them. `PredictedCursorState.shownPictureRect(videoSize:in:)` gives one place to the picture, the pointer and each tap (`apps/ClientApple/Video/PredictedCursorState.swift`). In Touch, the picture moves when the person types, and it comes back 0.5 seconds after the next touch on the Mac. A finger that lands while the picture moves stops it, so the tap hits the drawn place. A hardware mouse does not move the picture.
+- While floating keys cover the Mac, the picture moves up or down so that the pointer stays above them. `PredictedCursorState.shownPictureRect(videoSize:in:)` gives one place to the picture, the pointer and each tap (`apps/ClientApple/Video/PredictedCursorState.swift`). In Touch, the picture moves when the person types, and it comes back 0.5 seconds after the next touch on the Mac. A finger that lands while the picture moves stops it, so the tap hits the drawn place. A hardware mouse does not move the picture, and the picture stays still while a Pencil is near.
 
 ## Keyboard
 
@@ -121,7 +121,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-SPACE-1 | `space-click-and-drag`, `space-types-else`, `space-button-release`, `space-with-modifier`, `space-owns-the-button`, `space-one-finger`, `space-assistive` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-POINTER-1 | `pointer-old-finger` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-LIFT-1 | `picture-lift-typing` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
-| SM-LIFT-1 | `picture-lift-follows-pointer`, `picture-lift-tap`, `picture-lift-mouse`, `picture-lift-zoom`, `picture-lift-pinch-cancel`, `picture-lift-resting-finger`, `picture-lift-new-display`, `picture-lift-rotation`, `picture-lift-stops-for-finger` | `apps/ClientAppleTests/PictureLiftTests.swift` |
+| SM-LIFT-1 | `picture-lift-follows-pointer`, `picture-lift-tap`, `picture-lift-mouse`, `picture-lift-zoom`, `picture-lift-pinch-cancel`, `picture-lift-resting-finger`, `picture-lift-new-display`, `picture-lift-rotation`, `picture-lift-stops-for-finger`, `picture-lift-pencil` | `apps/ClientAppleTests/PictureLiftTests.swift` |
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-BLOCK-1 | `client-input-block-notice` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |

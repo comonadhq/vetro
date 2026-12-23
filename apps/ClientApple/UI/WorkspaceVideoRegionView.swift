@@ -34,7 +34,7 @@ struct WorkspaceVideoRegionView: View {
             band: followsPointer || store.screenState.typingView != .idle ? uncoveredBand : nil,
             size: size,
             videoSize: store.videoRenderer.videoSize,
-            isTouched: !store.pictureTouchEngine.activeTouches.isEmpty
+            isTouched: store.screenState.isPencilNear || !store.pictureTouchEngine.activeTouches.isEmpty
         )
     }
 

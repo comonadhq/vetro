@@ -18,6 +18,7 @@ struct ClientScreenState {
     var pictureReturn: Task<Void, Never>?
     var pictureMotion: Task<Void, Never>?
     var isPicturePaused = false
+    var isPencilNear = false
     var pictureRegionSize = CGSize(width: 320, height: 200)
 }
 

@@ -165,7 +165,11 @@ final class IndirectPointerCaptureUIView: UIView {
 
     private func installSurfaceGestures() {
         let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleIndirectHover(_:)))
+        hover.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
         addGestureRecognizer(hover)
+        let pencilHover = UIHoverGestureRecognizer(target: self, action: #selector(handlePencilHover(_:)))
+        pencilHover.allowedTouchTypes = [UITouch.TouchType.pencil.rawValue as NSNumber]
+        addGestureRecognizer(pencilHover)
         let scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleIndirectScroll(_:)))
         scrollPan.allowedScrollTypesMask = .all
         scrollPan.allowedTouchTypes = []
@@ -176,14 +180,27 @@ final class IndirectPointerCaptureUIView: UIView {
     }
 
     @objc private func handleIndirectHover(_ recognizer: UIHoverGestureRecognizer) {
-        guard recognizer.state == .began || recognizer.state == .changed, store.isWorkspaceFocused else {
+        hoverChanged(recognizer.state, at: recognizer.location(in: self), isPencil: false)
+    }
+
+    @objc private func handlePencilHover(_ recognizer: UIHoverGestureRecognizer) {
+        hoverChanged(recognizer.state, at: recognizer.location(in: self), isPencil: true)
+    }
+
+    func hoverChanged(_ state: UIGestureRecognizer.State, at point: CGPoint, isPencil: Bool) {
+        let isHovering = state == .began || state == .changed
+        if isPencil, store.screenState.isPencilNear != isHovering {
+            store.screenState.isPencilNear = isHovering
+        }
+        guard isHovering, store.isWorkspaceFocused else {
             return
         }
-        let (location, size) = mappedPointerCoordinates(for: recognizer.location(in: self))
+        let (location, size) = mappedPointerCoordinates(for: point)
         let event = PhysicalPointerClassifier.pointerMoveEvent(
             location: location,
             in: size,
-            cursor: &store.cursorState
+            cursor: &store.cursorState,
+            isFromMouse: !isPencil
         )
         store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
     }

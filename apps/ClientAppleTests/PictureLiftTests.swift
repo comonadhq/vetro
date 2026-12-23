@@ -199,6 +199,31 @@ struct PictureLiftTests {
     }
 
     @MainActor
+    @Test("The picture stays still while a Pencil comes near [control:picture-lift-pencil]")
+    func pencilHoverDoesNotMoveThePicture() async throws {
+        let start = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.9))
+        try await withRegion(model: .touch, cursor: start) { region in
+            let store = region.store
+            region.window.layoutIfNeeded()
+            store.screenState.typingView = .typing
+            #expect(await region.settles(at: 149))
+            let raised = store.cursorState.pictureLift
+            let picture = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: false)
+            picture.frame = CGRect(origin: .zero, size: Self.screen)
+            for y in [120, 180] as [CGFloat] {
+                picture.hoverChanged(.changed, at: CGPoint(x: 437, y: y), isPencil: true)
+                _ = await region.staysAway(from: 0)
+                #expect(region.shownY == y)
+                #expect(store.cursorState.pictureLift == raised)
+            }
+            picture.hoverChanged(.ended, at: CGPoint(x: 437, y: 180), isPencil: true)
+            _ = await region.staysAway(from: 0)
+            #expect(store.cursorState.pictureLift == raised)
+            #expect(!store.cursorState.isMousePointer)
+        }
+    }
+
+    @MainActor
     @Test("The picture moves for the first letter when a resting finger lifts [control:picture-lift-resting-finger]")
     func liftWaitsForTheRestingFinger() async throws {
         let start = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.9))
