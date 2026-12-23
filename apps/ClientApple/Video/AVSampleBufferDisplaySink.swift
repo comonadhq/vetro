@@ -123,15 +123,8 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     private func observeRenderingEvents() {
         let events = receiver.renderingEventsAfterFinishedEnqueuing
         renderingEvents = Task { [weak self] in
-            for await event in events where !Task.isCancelled {
-                switch event {
-                case .didFailToDecode, .failed:
-                    self?.onStatusDidFail?()
-                case .requiresFlushToResumeDecoding:
-                    self?.layerStatus = .failed
-                @unknown default:
-                    self?.layerStatus = .failed
-                }
+            for await _ in events where !Task.isCancelled {
+                self?.onStatusDidFail?()
             }
         }
     }
