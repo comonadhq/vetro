@@ -69,6 +69,7 @@
     "Tests/CapturePipelineTests/CapturePipelineTests.swift",
     "Tests/CapturePipelineTests/CaptureCongestionFencingTests.swift",
     "Tests/CapturePipelineTests/CaptureStillScreenTests.swift",
+    "Tests/NetworkAdaptersTests/QuicLastPictureTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceCoordinatorTests.swift",
     "Tests/InputEngineTests/InputEngineTests.swift",
     "Tests/InputEngineTests/InputEngineLockSecurityTests.swift",
@@ -1690,8 +1691,17 @@
         "host-still-screen-request",
         "host-last-change-arrives",
         "host-still-screen-recovery",
+        "host-still-screen-no-repeat",
+        "host-encoder-drop",
         "host-no-old-picture",
         "host-last-window-size"
+      ]
+    },
+    {
+      "criterion": "HOST-STILL-2",
+      "controls": [
+        "quic-last-picture-waits",
+        "quic-wait-ends-with-session"
       ]
     }
   ],

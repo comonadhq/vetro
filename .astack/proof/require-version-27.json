@@ -44,6 +44,14 @@
       "obligation": "HOST-STILL-1"
     },
     {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "HOST-STILL-2"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "HOST-STILL-2"
+    },
+    {
       "path": "apps/ClientApple/**",
       "obligation": "CLI-REC-1"
     },
@@ -93,7 +101,8 @@
       "criteria": [
         "VERSION-27-1",
         "CLI-REC-1",
-        "HOST-STILL-1"
+        "HOST-STILL-1",
+        "HOST-STILL-2"
       ]
     }
   },
@@ -238,7 +247,7 @@
     ],
     "omitted": [
       "The model has one picture. Sequence numbers and surface revisions are in the tests of HardwareVideoRenderer.",
-      "A change that arrives during a send, a slow connection and a size change of a window are in CaptureStillScreenTests.",
+      "A change that arrives during a send, a slow connection, an encoder that drops a picture and a size change of a window are in CaptureStillScreenTests. The full send queue is in QuicLastPictureTests.",
       "The versions in the build settings, the feed and the cask have no model. The packaging script compares them with 27.0."
     ]
   },
@@ -331,6 +340,6 @@
     "The model has no lost network message. A renderer that refuses the same picture two times waits for the next full picture of the Host.",
     "The delay of 3 ms comes from the simulator. A real iPhone must confirm it.",
     "No test makes AVFoundation send the events failed and requiresFlushToResumeDecoding. The code follows the text of Apple for them.",
-    "The capture queue of 3 pictures has no automatic test, because a real capture needs the Screen Recording permission. A person must watch a moving Mac screen before the release."
+    "The capture queue of 5 pictures has no automatic test, because a real capture needs the Screen Recording permission. A person must watch a moving Mac screen before the release."
   ]
 }
