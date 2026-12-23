@@ -157,7 +157,7 @@ struct ConnectionCheckEngineTests {
     func staggeredProbesAllowSlowFirstAddressToSucceedWithinSharedDeadline() async {
         let hostKey = NoisePrivateKey().publicKey
         let secondaryFailedGate = ProbeCheckGate()
-        let slowPrimaryEngine = ConnectionCheckEngine(
+        var slowPrimaryEngine = ConnectionCheckEngine(
             hostAddressResolver: { host in
                 host == "slow-primary.local" ? ["192.168.1.99", "192.168.1.44"] : []
             },
@@ -172,9 +172,9 @@ struct ConnectionCheckEngineTests {
                 }
                 secondaryFailedGate.markEntered()
                 throw .connectionFailed("secondary down")
-            },
-            maxStagger: 0.01
+            }
         )
+        slowPrimaryEngine.maxStagger = 0.01
         let slowPrimaryResult = await slowPrimaryEngine.diagnoseRoute(
             .localNetwork(host: "slow-primary.local", port: 54321),
             hostPublicKey: hostKey,
@@ -186,7 +186,7 @@ struct ConnectionCheckEngineTests {
         let blackholeLatch = UncancellableReleaseLatch()
         defer { blackholeLatch.release() }
         let primaryFinished = Mutex(false)
-        let blackholedPrimaryEngine = ConnectionCheckEngine(
+        var blackholedPrimaryEngine = ConnectionCheckEngine(
             hostAddressResolver: { host in
                 host == "blackhole.local" ? ["192.168.1.99", "192.168.1.44"] : []
             },
@@ -197,9 +197,9 @@ struct ConnectionCheckEngineTests {
                     return 99
                 }
                 return 3
-            },
-            maxStagger: 0.01
+            }
         )
+        blackholedPrimaryEngine.maxStagger = 0.01
         let fallbackResult = await blackholedPrimaryEngine.diagnoseRoute(
             .localNetwork(host: "blackhole.local", port: 54321),
             hostPublicKey: hostKey,
@@ -221,7 +221,7 @@ struct ConnectionCheckConcurrencyTests {
         let authReleaseLatch = UncancellableReleaseLatch()
         defer { authReleaseLatch.release() }
         let authReturnedBeforeSuccess = Mutex(false)
-        let successEngine = ConnectionCheckEngine(
+        var successEngine = ConnectionCheckEngine(
             hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6"] },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 if host == "100.80.12.5" {
@@ -231,9 +231,9 @@ struct ConnectionCheckConcurrencyTests {
                     return 6
                 }
                 throw .connectionFailed("down")
-            },
-            maxStagger: 0.01
+            }
         )
+        successEngine.maxStagger = 0.01
         let successResult = try await successEngine.diagnoseRoute(
             tailnetRoute("slow-auth-vetro"),
             hostPublicKey: hostKey,
@@ -262,7 +262,7 @@ struct ConnectionCheckConcurrencyTests {
         defer { releaseAuthLatch.release() }
         let authReturnedBeforeSettle = Mutex(false)
         let probedHosts = Mutex<[String]>([])
-        let denialEngine = ConnectionCheckEngine(
+        var denialEngine = ConnectionCheckEngine(
             hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6"] },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 probedHosts.withLock { $0.append(host) }
@@ -274,9 +274,9 @@ struct ConnectionCheckConcurrencyTests {
                 }
                 secondProbeGate.markEntered()
                 return 3
-            },
-            maxStagger: 0.01
+            }
         )
+        denialEngine.maxStagger = 0.01
         let denialResult = try await denialEngine.diagnoseRoute(
             tailnetRoute("denied-vetro"),
             hostPublicKey: hostKey,
@@ -318,7 +318,7 @@ struct ConnectionCheckConcurrencyTests {
         }
         let firstCancelFinished = Mutex(false)
         let secondCancelledGate = ProbeCheckGate()
-        let engine = ConnectionCheckEngine(
+        var engine = ConnectionCheckEngine(
             hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6", "100.80.12.7"] },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 if host == "100.80.12.5" {
@@ -340,9 +340,9 @@ struct ConnectionCheckConcurrencyTests {
                     throw .connectionClosed
                 }
                 return 3
-            },
-            maxStagger: 0.01
+            }
         )
+        engine.maxStagger = 0.01
         let result = try await engine.diagnoseRoute(
             tailnetRoute("parallel-cancel-vetro"),
             hostPublicKey: hostKey,

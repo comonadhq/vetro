@@ -76,9 +76,7 @@ public struct ConnectionCheckEngine: Sendable {
     private let hostAddressResolver: HostAddressResolver
     private let tailnetDialEndpoint: TailnetDialEndpointResolver
     private let cloudflareAuthProvider: CloudflareAuthProvider
-    private let maxStagger: TimeInterval
-
-    public static let defaultMaxStagger: TimeInterval = 0.25
+    var maxStagger: TimeInterval = 0.25
 
     public init(
         clientStaticKey: NoisePrivateKey,
@@ -91,7 +89,6 @@ public struct ConnectionCheckEngine: Sendable {
         self.hostAddressResolver = hostAddressResolver
         self.tailnetDialEndpoint = tailnetDialEndpoint
         self.cloudflareAuthProvider = cloudflareAuthProvider
-        maxStagger = Self.defaultMaxStagger
         probeQUIC = { host, port, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: clientStaticKey)
             let result = try await transport.probe(
@@ -121,15 +118,13 @@ public struct ConnectionCheckEngine: Sendable {
         tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { QuicDialEndpoint.vetroRelay(of: $0) },
         cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none },
         probeQUIC: @escaping QUICRouteProber,
-        probeDualWSS: DualWSSRouteProber? = nil,
-        maxStagger: TimeInterval = ConnectionCheckEngine.defaultMaxStagger
+        probeDualWSS: DualWSSRouteProber? = nil
     ) {
         self.hostAddressResolver = hostAddressResolver
         self.tailnetDialEndpoint = tailnetDialEndpoint
         self.cloudflareAuthProvider = cloudflareAuthProvider
         self.probeQUIC = probeQUIC
         self.probeDualWSS = probeDualWSS
-        self.maxStagger = maxStagger
     }
 
     public func diagnoseRoutes(
