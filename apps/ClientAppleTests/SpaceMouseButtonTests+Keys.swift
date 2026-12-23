@@ -26,6 +26,21 @@ extension SpaceMouseButtonTests {
         #expect(events[4] == down(MacKeycodeMap.keyW))
     }
 
+    @Test("Command and W that land in one touch event are Command-W [control:keyboard-chord-one-event]")
+    func chordInOneEvent() async throws {
+        let rig = try await makeRig()
+        defer { Task { await rig.store.disconnect(reason: "test complete") } }
+        let pairs = (0 ..< 12).map { _ in (command: rig.key("modifier-8-left"), letter: rig.key("w")) }
+        for (command, letter) in pairs {
+            rig.keyboard.touchesBegan([command, letter], with: nil)
+            rig.keyboard.touchesEnded([letter], with: nil)
+            rig.keyboard.touchesEnded([command], with: nil)
+            #expect(rig.store.keyboardForwarder.effectiveOnScreenModifiers.isEmpty)
+        }
+        let chord = [down(MacKeycodeMap.command, [.command]), down(MacKeycodeMap.keyW, [.command])]
+        #expect(await keyDowns(rig) == Array(repeating: chord, count: 12).flatMap(\.self))
+    }
+
     @Test("Fast thumbs: fn is for one key, and Space after a letter is a space [control:keyboard-fast-rolls]")
     func rolledKeysUseTheNewState() async throws {
         let rig = try await makeRig()

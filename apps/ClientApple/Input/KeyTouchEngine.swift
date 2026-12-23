@@ -36,10 +36,6 @@ struct KeyTouchEngine: Equatable, Sendable {
         var deadline: TimeInterval?
         var isUsed = false
 
-        var isModifierKey: Bool {
-            key.modifier != nil || key.role == .function
-        }
-
         var heldModifier: ToolbarModifierKey? {
             guard phase == .held, case let .modifier(modifier) = context.holdAction else {
                 return nil
@@ -71,7 +67,7 @@ struct KeyTouchEngine: Equatable, Sendable {
 
     mutating func typeWaitingKeys() -> [Effect] {
         var effects: [Effect] = []
-        for index in touches.indices where touches[index].phase == .waiting && !touches[index].isModifierKey {
+        for index in touches.indices where touches[index].phase == .waiting && !touches[index].key.changesOtherKeys {
             touches[index].phase = .finished
             touches[index].deadline = nil
             effects += press(touches[index].key)
@@ -87,8 +83,8 @@ struct KeyTouchEngine: Equatable, Sendable {
     ) -> [Effect] {
         var effects = typeWaitingKeys()
         var touch = Touch(id: id, key: key, context: context, start: time)
-        if !touch.isModifierKey {
-            for index in touches.indices where touches[index].isModifierKey {
+        if !touch.key.changesOtherKeys {
+            for index in touches.indices where touches[index].key.changesOtherKeys {
                 touches[index].isUsed = true
             }
         }
@@ -131,15 +127,15 @@ struct KeyTouchEngine: Equatable, Sendable {
         guard let index = touches.firstIndex(where: { $0.id == id }) else {
             return []
         }
-        let typed = touches[index].isModifierKey ? typeWaitingKeys() : []
+        let typed = touches[index].key.changesOtherKeys ? typeWaitingKeys() : []
         let touch = touches.remove(at: index)
         let isTap = isOnKey && !touch.isUsed && !didUsePointer
         switch touch.phase {
         case .waiting:
-            return typed + (isTap || (isOnKey && !touch.isModifierKey) ? press(touch.key) : [])
+            return typed + (isTap || (isOnKey && !touch.key.changesOtherKeys) ? press(touch.key) : [])
         case .held:
             let isShort = time - touch.start < Self.holdDelay
-            let latches = touch.isModifierKey && isTap && isShort && !touch.context.isLatched
+            let latches = touch.key.changesOtherKeys && isTap && isShort && !touch.context.isLatched
             return typed + release(touch) + (latches ? [.press(touch.key.role)] : [])
         case .mouseButton:
             return [.mouseButton(isDown: false)]

@@ -71,6 +71,10 @@ nonisolated extension MacKeyboardView {
             return modifier
         }
 
+        var changesOtherKeys: Bool {
+            modifier != nil || role == .function
+        }
+
         var systemAction: SystemAction? {
             guard case let .system(action) = role else {
                 return nil

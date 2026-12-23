@@ -133,13 +133,18 @@ final class KeyboardTouchUIView: UIView {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent?) {
-        for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
+        for touch in touches.sorted(by: { landingOrder(of: $0) < landingOrder(of: $1) }) {
             let id = controller.store.makeTouchID()
             let point = touch.location(in: self)
             if let frame = controller.began(id: id, at: point, on: placement, at: CACurrentMediaTime()) {
                 activeTouches[ObjectIdentifier(touch)] = (id, frame)
             }
         }
+    }
+
+    private func landingOrder(of touch: UITouch) -> (time: TimeInterval, rank: Int) {
+        let key = controller.plan(for: placement).key(at: touch.location(in: self))?.key
+        return (touch.timestamp, key?.changesOtherKeys == true ? 0 : 1)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with _: UIEvent?) {

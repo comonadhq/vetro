@@ -1607,7 +1607,8 @@
         "keyboard-fn-lifts-first",
         "keyboard-fn-lock",
         "keyboard-fast-rolls",
-        "keyboard-repeat-modifier"
+        "keyboard-repeat-modifier",
+        "keyboard-chord-one-event"
       ]
     },
     {

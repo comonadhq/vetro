@@ -116,7 +116,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-KEYS-1 | `keyboard-letter-order`, `keyboard-key-repeat`, `keyboard-chord`, `keyboard-fn-tap-and-hold`, `keyboard-fn-lock`, `keyboard-cancel` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
 | SM-KEYS-1 | `keyboard-nearest-key` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` |
 | SM-SPACE-1 | `space-blocks-pinch`, `space-no-late-click` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |
-| SM-KEYS-1 | `keyboard-fn-lifts-first`, `keyboard-fast-rolls`, `keyboard-repeat-modifier` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |
+| SM-KEYS-1 | `keyboard-fn-lifts-first`, `keyboard-fast-rolls`, `keyboard-repeat-modifier`, `keyboard-chord-one-event` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |
 | SM-SPACE-1 | `keyboard-space-button` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
 | SM-SPACE-1 | `space-click-and-drag`, `space-types-else`, `space-button-release`, `space-with-modifier`, `space-owns-the-button`, `space-one-finger`, `space-assistive` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-POINTER-1 | `pointer-old-finger` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
