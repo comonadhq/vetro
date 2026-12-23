@@ -57,11 +57,26 @@ final class CongestionRecordingInjector: HIDEventInjector, @unchecked Sendable {
         let y: Double
     }
 
+    private let refusedMouseDown: Int?
+    private let mouseDowns = Mutex(0)
     private let events = Mutex<[RecordedClickEvent]>([])
+
+    init(refusedMouseDown: Int? = nil) {
+        self.refusedMouseDown = refusedMouseDown
+    }
 
     func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
         guard case let .mouseButton(click) = action, click.button == .left else {
             return
+        }
+        if click.isDown {
+            let number = mouseDowns.withLock { count -> Int in
+                count += 1
+                return count
+            }
+            guard number != refusedMouseDown else {
+                throw .eventCreationFailed("the test refuses this click")
+            }
         }
         let event = RecordedClickEvent(isDown: click.isDown, x: click.x, y: click.y)
         events.withLock { $0.append(event) }
