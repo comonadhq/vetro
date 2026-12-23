@@ -51,7 +51,6 @@ struct ShortcutBarView: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
-        .disabled(!store.isEffectiveInputEnabled)
         .accessibilityLabel(Text("\(localizedTitle) \(binding.keyLegend)"))
         .accessibilityHint(
             WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)

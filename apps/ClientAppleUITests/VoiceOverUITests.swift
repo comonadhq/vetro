@@ -97,6 +97,7 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertEqual(toolButton.value as? String, "View-Only is on.")
         XCTAssertFalse(viewOnly.buttons["workspace.key.dictation"].isEnabled)
         XCTAssertFalse(viewOnly.buttons["workspace.pushClipboardButton"].isEnabled)
+        XCTAssertTrue(viewOnly.buttons["workspace.shortcut.copy"].isEnabled)
         try performStrictAudit(on: viewOnly, screen: "workspace-split-view-only")
 
         let readOnly = launch("workspace-mac-panel", extraArguments: ["--vetro-ui-test-read-only"])
