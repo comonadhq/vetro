@@ -279,15 +279,9 @@ extension TrackpadGestureEngine {
         mode = .dragging(anchorTouchID: cue.anchorTouchID, dragTouchID: moverID, startedAt: context.timestamp)
         cursor.isHoldCueActive = false
         cursor.isDragging = true
-        let start = cursor.normalizedPosition
-        let down = InputEvent.pointerButton(
-            button: .left,
-            isDown: true,
-            normalizedX: Float(start.x),
-            normalizedY: Float(start.y)
-        )
+        let down = buttonOutput(isDown: true, cursor: cursor)
         let move = movePointer(with: moverID, context, cursor: &cursor)
-        return TrackpadGestureOutput(events: [down] + move.events, haptic: nil)
+        return TrackpadGestureOutput(events: down.events + move.events, haptic: nil)
     }
 
     mutating func finishTouches(
@@ -401,6 +395,9 @@ extension TrackpadGestureEngine {
     }
 
     func emitClick(button: MouseButton, cursor: PredictedCursorState) -> TrackpadGestureOutput {
+        guard !isKeyHoldingButton else {
+            return .empty
+        }
         let x = Float(cursor.normalizedPosition.x)
         let y = Float(cursor.normalizedPosition.y)
         return TrackpadGestureOutput(

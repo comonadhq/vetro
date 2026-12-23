@@ -22,13 +22,12 @@ The plan in `docs/plans/vetro-v1/B12.md` and ADR 0011 record the decisions of th
 - `InputEngine` validates every media, brightness, and volume `SystemAction` through `validateInputGate` and uniform Focus Window frontmost checks (`Sources/InputEngine/InputEngine.swift`, `Sources/InputEngine/InputEngine+SurfaceSafety.swift`).
 - View-only, forced view-only, untrusted Accessibility, pre-handshake, and non-frontmost Focus Window states inject 0 events.
 
-## Client keyboard media controls row
+## Client keyboard media keys
 
-- `MacKeyboardView.FunctionRow` cycles `.systemActions`, `.mediaControls`, and `.functionKeys` (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).
-- `.systemActions` keeps `fn`, `Esc`, and the 5 baseline system actions (`spotlight`, `missionControl`, `spaceLeft`, `spaceRight`, `appSwitcher`).
-- `.mediaControls` shows `fn`, `Esc`, and all 8 brightness, media, and volume keys in Mac top-row order.
-- `MacKeyboardView` highlights `fn` when `functionRow` is not `.systemActions`, announces the active row title for VoiceOver, and forwards taps through `WorkspaceStore.triggerSystemAction` (`apps/ClientApple/UI/MacKeyboardView.swift`).
-- `ClientScreen.workspaceMediaKeys` (`workspace-media-keys`) exports light and dark PNGs on iPhone and iPad alongside the 43 other screens (`apps/ClientApple/ScreenFixtures/ClientScreen.swift`, `apps/ClientApple/ScreenFixtures/Workspace.swift`).
+- `docs/reference/b20-s1-screen-models-contract.md` replaces the three function rows of this contract with one `fn` layer.
+- The `fn` layer shows F1 to F12, the 5 baseline system actions (`spotlight`, `missionControl`, `spaceLeft`, `spaceRight`, `appSwitcher`) and all 8 brightness, media, and volume keys (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).
+- `MacKeyboardView` highlights `fn` while its layer is open and forwards taps through `WorkspaceStore.triggerSystemAction` (`apps/ClientApple/UI/MacKeyboardView.swift`).
+- `ClientScreen.workspaceFunctionKeys` (`workspace-function-keys`) exports the layer in light and dark on iPhone and iPad (`apps/ClientApple/ScreenFixtures/ClientScreen.swift`, `apps/ClientApple/ScreenFixtures/Workspace.swift`).
 
 ## Client manual full-screen deck toggle
 
@@ -39,7 +38,7 @@ The plan in `docs/plans/vetro-v1/B12.md` and ADR 0011 record the decisions of th
 
 - All 16 `SystemAction` values round-trip at protocol version 6. Raw values 0 and 17 fail with `valueOutOfRange`, and version 5 fails hello and welcome with `unsupportedProtocolVersion(5)` [criterion:WIRE-MEDIA-1].
 - `SystemMediaKeyTable` maps raw values 9 to 16 to `NX_KEYTYPE_*` values (`3, 2, 18, 16, 17, 7, 1, 0`). `CGEventInjector.makeSystemDefinedKeyEvent` encodes subtype 8 with `0x0A` down and `0x0B` up without live posting. Blocked Host gates inject 0 events [criterion:MEDIA-HOST-1].
-- `MacKeyboardView.FunctionRow` cycles `.systemActions`, `.mediaControls`, and `.functionKeys` across all 3 width classes with 0 duplicate keys. All 8 media, brightness, and volume keys fit 320 pt width and forward over active Sessions [criterion:KEYS-MEDIA-1].
+- The `fn` layer holds F1 to F12, 5 system actions and all 8 media, brightness, and volume keys in each arrangement, with 0 duplicate keys. The 8 keys forward over active Sessions [criterion:KEYS-MEDIA-1].
 - Hiding the deck resolves `.fullScreen` on iPhone, iPad, and foldable poses with direct touch active. The top overlay bar keeps the one-tap restore button inside the window [criterion:FULLSCREEN-1].
 
 ## Controls
@@ -49,7 +48,7 @@ The plan in `docs/plans/vetro-v1/B12.md` and ADR 0011 record the decisions of th
 | WIRE-MEDIA-1 | `wire-media-system-actions-v6` | `Tests/CoreProtocolTests/MessageCodecLawTests.swift` | "All 16 SystemAction values round-trip at v6 and 0 or 17 fail" |
 | WIRE-MEDIA-1 | `vd-proto-version` | `Tests/CoreProtocolTests/SessionStateMachineTests.swift` | "Unsupported protocol version is rejected on hello and welcome" |
 | MEDIA-HOST-1 | `host-media-key-injection` | `Tests/InputEngineTests/SystemMediaKeyTests.swift` | "Media, brightness, and volume map to NX_KEYTYPE down/up" |
-| KEYS-MEDIA-1 | `keyboard-media-row-layout` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Function row cycles system actions, media controls, and F1 to F12" |
+| KEYS-MEDIA-1 | `keyboard-fn-layer` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Letters, digits, comma and period need no second layer, and fn holds every action" |
 | FULLSCREEN-1 | `workspace-manual-fullscreen` | `apps/ClientAppleTests/FoldablePoseLayoutTests+HardwareInput.swift` | "Mounted iPhone manual full-screen keeps direct touch and controls" |
 
 ## Formal model

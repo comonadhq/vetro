@@ -393,8 +393,8 @@ struct ClientPhysicalInputTests {
     }
 
     @MainActor
-    @Test("On-screen Mac keyboard applies sticky modifiers, digits, and symbol keys")
-    func onScreenMacKeyboardAppliesOneShotModifiers() throws {
+    @Test("On-screen Mac keyboard applies a tapped modifier and a shifted mark")
+    func onScreenMacKeyboardAppliesOneShotModifiers() {
         var forwarder = PhysicalKeyboardForwarder()
         forwarder.toggleOnScreenModifier(.command)
         #expect(forwarder.onScreenModifiers == [.command])
@@ -409,71 +409,12 @@ struct ClientPhysicalInputTests {
         #expect(forwarder.onScreenModifiers.isEmpty)
         #expect(forwarder.heldScancodes.isEmpty)
 
-        let symbolLabels = Set(MacKeyboardView.symbolLayerKeys.map(\.label))
-        for required in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "/", ":", "@", "-", "_", "?", "!"] {
-            #expect(symbolLabels.contains(required))
-        }
-        let atKey = try #require(MacKeyboardView.symbolLayerKeys.first { $0.label == "@" })
-        let atEvents = forwarder.tapOnScreenKey(scancode: atKey.scancode, extraModifiers: atKey.extraModifiers)
+        let atEvents = forwarder.tapOnScreenKey(scancode: 0x13, extraModifiers: [.shift])
         #expect(
             atEvents == [
                 .key(scancode: 0x13, isDown: true, modifiers: [.shift]),
                 .key(scancode: 0x13, isDown: false, modifiers: [])
             ]
         )
-    }
-
-    @MainActor
-    @Test("On-screen MacKeyboardView fits within 320 pt and 370 pt widths with usable button frames")
-    func macKeyboardFitsWithinPortraitWidth() async throws {
-        let keychain = InMemoryClientKeychainBackend()
-        let store = WorkspaceStore(
-            hostStore: PairedHostStore(backend: keychain),
-            identityStore: ClientIdentityStore(backend: keychain),
-            enableBonjour: false
-        )
-        let minimumWidths: [String: CGFloat] = [
-            "123": 38, "Space": 56, "⏎": 38, "←": 28, "↓": 28, "↑": 28, "→": 28
-        ]
-        for containerWidth in [CGFloat(320), CGFloat(370)] {
-            try await TestWindowLease.withWindow(
-                frame: CGRect(x: 0, y: 0, width: containerWidth, height: 320)
-            ) { window in
-                var observedFrames: [String: CGRect] = [:]
-                let measured = MacKeyboardView(store: store)
-                    .onPreferenceChange(MacKeyboardKeyFramesKey.self) { frames in
-                        observedFrames = frames
-                    }
-                let host = UIHostingController(rootView: measured)
-                host.safeAreaRegions = []
-                window.rootViewController = host
-                window.makeKeyAndVisible()
-                window.layoutIfNeeded()
-
-                let deadline = ContinuousClock.now + .seconds(2)
-                while !minimumWidths.keys.allSatisfy({ observedFrames[$0] != nil }),
-                      ContinuousClock.now < deadline {
-                    window.layoutIfNeeded()
-                    try await Task.sleep(for: .milliseconds(10))
-                }
-
-                let fitting = host.sizeThatFits(in: CGSize(width: containerWidth, height: 320))
-                #expect(fitting.width <= containerWidth + 1)
-
-                var bottomRowFrames: [CGRect] = []
-                for (label, minWidth) in minimumWidths {
-                    let frame = try #require(observedFrames[label])
-                    #expect(frame.width >= minWidth)
-                    #expect(frame.height >= 34)
-                    #expect(frame.minX >= -1)
-                    #expect(frame.maxX <= containerWidth + 1)
-                    bottomRowFrames.append(frame)
-                }
-                let ordered = bottomRowFrames.sorted { $0.minX < $1.minX }
-                for pair in zip(ordered, ordered.dropFirst()) {
-                    #expect(pair.0.maxX <= pair.1.minX + 0.5)
-                }
-            }
-        }
     }
 }

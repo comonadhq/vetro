@@ -21,6 +21,10 @@ extension WorkspaceStore {
         ).size
     }
 
+    func pictureRegionChanged(to size: CGSize) {
+        screenState.pictureRegionSize = size
+    }
+
     func makeTouchID() -> Int {
         lastTouchID += 1
         return lastTouchID
@@ -63,6 +67,9 @@ extension WorkspaceStore {
             return
         }
         screenState.setup = next
+        if !next.isKeyboardShown {
+            setMouseButtonFromKey(isDown: false)
+        }
         guard previous.model != next.model || previous.view != next.view else {
             return
         }

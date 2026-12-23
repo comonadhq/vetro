@@ -16,7 +16,7 @@ struct ClientInputBlockTests {
         store.dismissInputBlockNotice()
         #expect(store.visibleInputBlock == nil)
 
-        await store.tapOnScreenKey(scancode: 4)
+        await store.tapOnScreenKey(scancode: 4)?.value
         #expect(store.visibleInputBlock == .passwordField)
 
         try await ClientCareTestSupport.enqueueControl(.inputBlock(nil), on: transport)

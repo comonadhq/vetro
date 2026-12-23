@@ -100,7 +100,15 @@ final class WorkspaceStore {
     var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
 
     var cursorState = PredictedCursorState()
-    var trackpadEngine = TrackpadGestureEngine()
+    private(set) var isSpaceTheMouseButton = false
+    var trackpadEngine = TrackpadGestureEngine() {
+        didSet {
+            if isSpaceTheMouseButton != trackpadEngine.isSpaceTheMouseButton {
+                isSpaceTheMouseButton = trackpadEngine.isSpaceTheMouseButton
+            }
+        }
+    }
+
     var pictureTouchEngine = DirectPictureTouchEngine()
     @ObservationIgnored var lastTouchID = 0
     var physicalPointerTracker = PhysicalPointerButtonTracker()
@@ -399,38 +407,6 @@ extension WorkspaceStore {
 
     static func clientDeviceName(in settings: ClientTailnetSettings) -> String {
         settings.deviceName ?? ClientTailnetSettings.deviceModelName()
-    }
-
-    func toggleOnScreenModifier(_ modifier: KeyModifiers) {
-        keyboardForwarder.toggleOnScreenModifier(modifier)
-    }
-
-    func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) async {
-        showInputBlockNotice()
-        guard connectionState.isConnected,
-              activeTransport != nil,
-              isWorkspaceFocused,
-              isEffectiveInputEnabled,
-              readyInputSurfaceRevision != nil
-        else {
-            return
-        }
-        let events = keyboardForwarder.tapOnScreenKey(scancode: scancode, extraModifiers: extraModifiers)
-        await dispatchInputEvents(events, allowKeyUpCleanup: true)
-    }
-
-    func triggerSystemAction(_ action: SystemAction) async {
-        guard connectionState.isConnected,
-              activeTransport != nil,
-              isWorkspaceFocused,
-              isEffectiveInputEnabled,
-              readyInputSurfaceRevision != nil
-        else {
-            return
-        }
-        let events: [InputEvent] = [.systemAction(action)]
-        keyboardForwarder.recordEmittedEvents(events)
-        await dispatchInputEvents(events)
     }
 
     func handlePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) async {

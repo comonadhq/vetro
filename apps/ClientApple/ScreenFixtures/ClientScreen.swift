@@ -4,8 +4,8 @@
     enum ClientScreen: String, CaseIterable, Sendable {
         case workspaceSplit = "workspace-split"
         case workspaceSplitTrackpad = "workspace-split-trackpad"
-        case workspaceMediaKeys = "workspace-media-keys"
         case workspaceFunctionKeys = "workspace-function-keys"
+        case workspaceSpaceClick = "workspace-space-click"
         case workspaceFullTouch = "workspace-full-touch"
         case workspaceFullPointer = "workspace-full-pointer"
         case workspaceFullKeyboard = "workspace-full-keyboard"
@@ -106,8 +106,8 @@
             switch screen {
             case .workspaceSplit: WorkspaceFixture.split
             case .workspaceSplitTrackpad: WorkspaceFixture.splitTrackpad
-            case .workspaceMediaKeys: WorkspaceFixture.mediaKeys
             case .workspaceFunctionKeys: WorkspaceFixture.functionKeys
+            case .workspaceSpaceClick: WorkspaceFixture.spaceClick
             case .workspaceFullTouch: WorkspaceFixture.fullTouch
             case .workspaceFullPointer: WorkspaceFixture.fullPointer
             case .workspaceFullKeyboard: WorkspaceFixture.fullKeyboard

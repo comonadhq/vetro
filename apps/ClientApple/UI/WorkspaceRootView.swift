@@ -39,7 +39,6 @@ struct WorkspaceRootView: View {
     @State var isMacPanelPresented: Bool
     @State var afterMacPanel: (() -> Void)?
     @AppStorage("workspace.split.pictureShare") var pictureShare = SplitPictureShare.standard
-    @AppStorage("workspace.split.isTrackpadLeading") var isTrackpadLeading = false
 
     init(
         store: WorkspaceStore,

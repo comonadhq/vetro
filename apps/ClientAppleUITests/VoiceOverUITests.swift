@@ -31,7 +31,7 @@ final class VoiceOverUITests: XCTestCase {
 
         XCTAssertEqual(app.buttons["workspace.toolButton"].label, "Vetro Controls")
         XCTAssertEqual(app.buttons["workspace.toolButton"].value as? String, "Pointer")
-        XCTAssertEqual(app.buttons["workspace.deckDictationButton"].label, "Start Dictation")
+        XCTAssertEqual(app.buttons["workspace.key.dictation"].label, "Start Dictation")
         XCTAssertTrue(app.buttons["Space"].exists)
         XCTAssertTrue(app.buttons["Return"].exists)
         XCTAssertTrue(app.buttons["Function Keys"].exists)
@@ -95,7 +95,7 @@ final class VoiceOverUITests: XCTestCase {
         let toolButton = viewOnly.buttons["workspace.toolButton"]
         XCTAssertTrue(toolButton.waitForExistence(timeout: 10))
         XCTAssertEqual(toolButton.value as? String, "View-Only is on.")
-        XCTAssertFalse(viewOnly.buttons["workspace.deckDictationButton"].isEnabled)
+        XCTAssertFalse(viewOnly.buttons["workspace.key.dictation"].isEnabled)
         XCTAssertFalse(viewOnly.buttons["workspace.pushClipboardButton"].isEnabled)
         try performStrictAudit(on: viewOnly, screen: "workspace-split-view-only")
 
@@ -132,7 +132,7 @@ final class VoiceOverUITests: XCTestCase {
 
         XCTAssertTrue(app.otherElements["workspace.videoSurface"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.buttons["workspace.toolButton"].label, "Commandes Vetro")
-        XCTAssertEqual(app.buttons["workspace.deckDictationButton"].label, "Lancer la dictée")
+        XCTAssertEqual(app.buttons["workspace.key.dictation"].label, "Lancer la dictée")
 
         try performStrictAudit(on: app, screen: "workspace-split-fr")
     }

@@ -38,6 +38,7 @@ enum TouchGestureCategory: String, CaseIterable, Identifiable, Sendable {
 enum TouchGestureCapability: Equatable, Hashable, Sendable {
     case directTapClick(button: MouseButton, fingerCount: Int)
     case directAndTrackpadDrag
+    case spaceMouseButton
     case twoFingerScrollWithMomentum
     case swipe(fingers: [SwipeFingers], direction: SwipeDirection, action: SystemAction)
     case pinchMacContent
@@ -103,6 +104,18 @@ enum TouchGestureCatalog {
             spokenLabel: "Drag. Touch and drag directly on the Mac picture, or hold on the Trackpad and drag.",
             systemImage: "arrow.up.and.down.and.arrow.left.and.right",
             tint: .teal
+        ),
+        TouchGestureEntry(
+            id: "space-mouse-button",
+            category: .pointerAndScroll,
+            surface: .trackpad,
+            capability: .spaceMouseButton,
+            title: "Click with Space",
+            gesture: "Move with one thumb, press Space with the other",
+            detail: "While a finger moves the pointer, Space clicks. Hold Space to drag.",
+            spokenLabel: "Click with Space. While a finger moves the pointer, Space clicks. Hold Space to drag.",
+            systemImage: "space",
+            tint: .orange
         ),
         TouchGestureEntry(
             id: "two-finger-scroll",

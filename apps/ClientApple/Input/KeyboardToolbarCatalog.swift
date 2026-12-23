@@ -14,7 +14,6 @@ struct ToolbarKeyDescriptor: Identifiable, Equatable, Sendable {
 
 enum KeyboardToolbarCatalog {
     static let defaultSystemActionsRow: [String] = [
-        "esc",
         "system-\(SystemAction.spotlight.rawValue)",
         "system-\(SystemAction.missionControl.rawValue)",
         "system-\(SystemAction.spaceLeft.rawValue)",
@@ -23,41 +22,35 @@ enum KeyboardToolbarCatalog {
     ]
 
     static let defaultMediaControlsRow: [String] = [
-        "esc",
         "system-\(SystemAction.brightnessDown.rawValue)",
         "system-\(SystemAction.brightnessUp.rawValue)",
         "system-\(SystemAction.mediaPrevious.rawValue)",
         "system-\(SystemAction.mediaPlayPause.rawValue)",
         "system-\(SystemAction.mediaNext.rawValue)",
-        "system-\(SystemAction.volumeMute.rawValue)",
         "system-\(SystemAction.volumeDown.rawValue)",
-        "system-\(SystemAction.volumeUp.rawValue)"
+        "system-\(SystemAction.volumeUp.rawValue)",
+        "system-\(SystemAction.volumeMute.rawValue)"
     ]
 
-    static let defaultFunctionKeysRow: [String] = ["esc"] + (1 ... 12).map { "f\($0)" }
+    static let defaultFunctionKeysRow: [String] = (1 ... 12).map { "f\($0)" }
 
     static let defaultModifierRow: [String] = [
-        "tab",
         "modifier-\(KeyModifiers.control.rawValue)-left",
         "modifier-\(KeyModifiers.option.rawValue)-left",
         "modifier-\(KeyModifiers.command.rawValue)-left"
     ]
 
-    static let extraModifierKeyIDs: [String] = [
-        "modifier-\(KeyModifiers.shift.rawValue)-left",
-        "modifier-\(KeyModifiers.shift.rawValue)-right",
-        "modifier-\(KeyModifiers.option.rawValue)-right",
-        "modifier-\(KeyModifiers.command.rawValue)-right"
+    static let fixedKeyIDs: [String] = [
+        "esc",
+        "tab",
+        "modifier-\(KeyModifiers.shift.rawValue)-left"
     ]
 
     static let defaultHoldActions: [String: ToolbarHoldAction] = [
         "modifier-\(KeyModifiers.control.rawValue)-left": .modifier(.control),
         "modifier-\(KeyModifiers.option.rawValue)-left": .modifier(.option),
-        "modifier-\(KeyModifiers.option.rawValue)-right": .modifier(.option),
         "modifier-\(KeyModifiers.command.rawValue)-left": .modifier(.command),
-        "modifier-\(KeyModifiers.command.rawValue)-right": .modifier(.command),
-        "modifier-\(KeyModifiers.shift.rawValue)-left": .modifier(.shift),
-        "modifier-\(KeyModifiers.shift.rawValue)-right": .modifier(.shift)
+        "modifier-\(KeyModifiers.shift.rawValue)-left": .modifier(.shift)
     ]
 
     static let allCustomizableKeyIDs: Set<String> = Set(
@@ -65,7 +58,7 @@ enum KeyboardToolbarCatalog {
             + defaultMediaControlsRow
             + defaultFunctionKeysRow
             + defaultModifierRow
-            + extraModifierKeyIDs
+            + fixedKeyIDs
     )
 
     static func canonicalRowIDs(for row: ToolbarEditableRow) -> [String] {
@@ -116,16 +109,10 @@ enum KeyboardToolbarCatalog {
             ToolbarKeyDescriptor(id: keyID, title: "Control", systemImage: "control", tint: .blue)
         case "modifier-\(KeyModifiers.option.rawValue)-left":
             ToolbarKeyDescriptor(id: keyID, title: "Option", systemImage: "option", tint: .blue)
-        case "modifier-\(KeyModifiers.option.rawValue)-right":
-            ToolbarKeyDescriptor(id: keyID, title: "Right Option", systemImage: "option", tint: .blue)
         case "modifier-\(KeyModifiers.command.rawValue)-left":
             ToolbarKeyDescriptor(id: keyID, title: "Command", systemImage: "command", tint: .blue)
-        case "modifier-\(KeyModifiers.command.rawValue)-right":
-            ToolbarKeyDescriptor(id: keyID, title: "Right Command", systemImage: "command", tint: .blue)
         case "modifier-\(KeyModifiers.shift.rawValue)-left":
-            ToolbarKeyDescriptor(id: keyID, title: "Left Shift", systemImage: "shift", tint: .blue)
-        case "modifier-\(KeyModifiers.shift.rawValue)-right":
-            ToolbarKeyDescriptor(id: keyID, title: "Right Shift", systemImage: "shift", tint: .blue)
+            ToolbarKeyDescriptor(id: keyID, title: "Shift", systemImage: "shift", tint: .blue)
         default:
             nil
         }

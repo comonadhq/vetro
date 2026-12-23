@@ -15,81 +15,45 @@ nonisolated extension MacKeyboardView {
             self.scancode = scancode
             self.extraModifiers = extraModifiers
         }
+
+        static let shiftedLabels: [String: String] = [
+            "1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&", "8": "*", "9": "(", "0": ")",
+            "-": "_", "=": "+", "[": "{", "]": "}", "\\": "|", ";": ":", "'": "\"", "`": "~", ",": "<", ".": ">",
+            "/": "?"
+        ]
     }
 
-    enum Page: CaseIterable, Sendable {
-        case letters
-        case symbols
-        case shiftedSymbols
+    enum Arrangement: CaseIterable, Sendable {
+        case block
+        case joined
+        case halves
     }
 
-    enum FunctionRow: String, CaseIterable, Sendable {
-        case systemActions
-        case mediaControls
-        case functionKeys
-
-        var toggled: Self {
-            switch self {
-            case .systemActions: .mediaControls
-            case .mediaControls: .functionKeys
-            case .functionKeys: .systemActions
-            }
-        }
-
-        var accessibilityTitle: LocalizedStringResource {
-            switch self {
-            case .systemActions: "System Actions"
-            case .mediaControls: "Media Controls"
-            case .functionKeys: "F1 to F12"
-            }
-        }
-    }
-
-    enum WidthClass: CaseIterable, Sendable {
-        case narrow
-        case compact
-        case wide
-
-        init(width: CGFloat) {
-            if width < 304 {
-                self = .narrow
-            } else if width < 600 {
-                self = .compact
-            } else {
-                self = .wide
-            }
-        }
-    }
-
-    enum Side: Sendable {
-        case left
-        case right
-    }
-
-    struct ModifierKey: Equatable, Sendable {
-        let modifier: KeyModifiers
-        let side: Side
+    enum Layer: CaseIterable, Sendable {
+        case base
+        case function
     }
 
     enum Role: Equatable, Sendable {
         case type(KeyCap)
-        case modifier(ModifierKey)
+        case modifier(KeyModifiers)
         case system(SystemAction)
-        case page(Page)
-        case functionRowToggle
+        case dictation
+        case function
     }
 
     struct Key: Identifiable, Equatable, Sendable {
         let role: Role
-        let span: CGFloat
+        var span: CGFloat = 1
+        var idSuffix = ""
 
         var id: String {
             switch role {
-            case let .type(cap): cap.id
-            case let .modifier(key): "modifier-\(key.modifier.rawValue)-\(key.side)"
+            case let .type(cap): cap.id + idSuffix
+            case let .modifier(modifier): "modifier-\(modifier.rawValue)-left"
             case let .system(action): "system-\(action.rawValue)"
-            case let .page(page): "page-\(page)"
-            case .functionRowToggle: "function-row"
+            case .dictation: "dictation"
+            case .function: "fn"
             }
         }
 
@@ -100,11 +64,11 @@ nonisolated extension MacKeyboardView {
             return cap
         }
 
-        var modifierKey: ModifierKey? {
-            guard case let .modifier(key) = role else {
+        var modifier: KeyModifiers? {
+            guard case let .modifier(modifier) = role else {
                 return nil
             }
-            return key
+            return modifier
         }
 
         var systemAction: SystemAction? {
@@ -113,180 +77,139 @@ nonisolated extension MacKeyboardView {
             }
             return action
         }
-    }
 
-    enum RowSizing: Sendable {
-        case units
-        case weights
-    }
-
-    struct Row: Equatable, Sendable {
-        let sizing: RowSizing
-        let keys: [Key]
-    }
-
-    struct CharacterBlock: Sendable {
-        let top: [KeyCap]
-        let middle: [KeyCap]
-        let bottom: [KeyCap]
-        let sizing: RowSizing
-        let bottomLeading: Role
-        let bottomTrailing: [Role]
-
-        var caps: [KeyCap] {
-            top + middle + bottom
+        var repeatsWhileHeld: Bool {
+            guard let cap else {
+                return false
+            }
+            return MacKeyboardView.repeatingScancodes.contains(cap.scancode)
         }
     }
 
+    struct Section: Equatable, Sendable {
+        let columns: CGFloat
+        let rows: [[Key]]
+    }
+
     static func layout(
-        page: Page,
-        functionRow: FunctionRow,
-        width: WidthClass,
+        _ arrangement: Arrangement,
+        layer: Layer,
         toolbar: KeyboardToolbarConfiguration = .default
-    ) -> [Row] {
-        let normalizedToolbar = toolbar.normalized()
-        return [functionKeyRow(functionRow, toolbar: normalizedToolbar), numberRow(page)]
-            + characterRows(page: page, width: width)
-            + bottomRows(page: page, width: width, toolbar: normalizedToolbar)
-    }
-
-    static func shownModifiers(
-        page: Page,
-        functionRow: FunctionRow,
-        width: WidthClass,
-        toolbar: KeyboardToolbarConfiguration = .default
-    ) -> KeyModifiers {
-        layout(page: page, functionRow: functionRow, width: width, toolbar: toolbar)
-            .flatMap(\.keys)
-            .compactMap(\.modifierKey)
-            .reduce(into: []) { $0.insert($1.modifier) }
-    }
-
-    static var symbolLayerKeys: [KeyCap] {
-        digitRow + punctuationBlock.caps + shiftedDigitRow + shiftedPunctuationBlock.caps
+    ) -> [Section] {
+        let slots = LayerSlots(layer: layer, isBlock: arrangement == .block, toolbar: toolbar.normalized())
+        switch arrangement {
+        case .block:
+            return [Section(columns: 10, rows: blockRows(slots))]
+        case .halves:
+            return [
+                Section(columns: 6, rows: leftRows(slots, space: 3)),
+                Section(columns: 6, rows: rightRows(slots, space: 2))
+            ]
+        case .joined:
+            let rows = zip(leftRows(slots, space: 5), rightRows(slots, space: 0)).map { $0 + $1 }
+            return [Section(columns: 12, rows: rows)]
+        }
     }
 }
 
 nonisolated extension MacKeyboardView {
-    private static func typing(_ cap: KeyCap, span: CGFloat = 1) -> Key {
-        Key(role: .type(cap), span: span)
-    }
+    private struct LayerSlots {
+        let digits: [Key]
+        let top: [Key]
+        let middle: [Key]
+        let bottom: [Key]
+        let delete: Key
+        let arrows: [Key]
+        let modifiers: [Key]
 
-    private static func modifier(_ modifier: KeyModifiers, _ side: Side = .left, span: CGFloat) -> Key {
-        Key(role: .modifier(ModifierKey(modifier: modifier, side: side)), span: span)
-    }
-
-    private static func functionKeyRow(_ functionRow: FunctionRow, toolbar: KeyboardToolbarConfiguration) -> Row {
-        let canonicalKeys: [Key] = switch functionRow {
-        case .systemActions:
-            [typing(escape)] + functionRowSystemActions.map { Key(role: .system($0), span: 1) }
-        case .mediaControls:
-            [typing(escape)] + functionRowMediaActions.map { Key(role: .system($0), span: 1) }
-        case .functionKeys:
-            ([escape] + functionKeys).map { typing($0) }
+        init(layer: Layer, isBlock: Bool, toolbar: KeyboardToolbarConfiguration) {
+            modifiers = toolbar.modifierRow.compactMap { id in
+                MacKeyboardView.modifiers.first { $0.id == id }
+            }
+            switch layer {
+            case .base:
+                digits = typing(digitRow)
+                top = typing(topLetters)
+                middle = typing(middleLetters)
+                bottom = typing(bottomLetters)
+                delete = Key(role: .type(deleteBackward))
+                arrows = typing(arrowKeys)
+            case .function:
+                let functions = typing(toolbar.functionKeysRow.compactMap { id in
+                    functionKeys.first { $0.id == id }
+                })
+                let media = Self.actions(toolbar.mediaControlsRow, from: functionLayerMediaActions)
+                digits = Array(functions.prefix(10))
+                top = functions.suffix(2) + typing(isBlock ? blockMarks : wideMarks)
+                middle = Self.actions(toolbar.systemActionsRow, from: functionLayerSystemActions)
+                    + typing(isBlock ? blockExtraMarks : wideExtraMarks)
+                    + media.suffix(1)
+                bottom = Array(media.prefix(7))
+                delete = Key(role: .type(deleteForward))
+                arrows = typing(pageKeys)
+            }
         }
-        let orderedKeys = reorder(canonicalKeys, by: toolbar.keyIDs(for: functionRow))
-        return Row(sizing: .weights, keys: [Key(role: .functionRowToggle, span: 1)] + orderedKeys)
+
+        private static func actions(_ ids: [String], from actions: [SystemAction]) -> [Key] {
+            let keys = actions.map { Key(role: .system($0)) }
+            return ids.compactMap { id in keys.first { $0.id == id } }
+        }
     }
 
-    private static func numberRow(_ page: Page) -> Row {
-        let caps = page == .shiftedSymbols ? shiftedDigitRow : digitRow
-        return Row(sizing: .units, keys: caps.map { typing($0) })
+    private static func typing(_ caps: [KeyCap]) -> [Key] {
+        caps.map { Key(role: .type($0)) }
     }
 
-    private static func characterRows(page: Page, width: WidthClass) -> [Row] {
-        let block = characterBlock(for: page)
-        let edgeSpan: CGFloat = width == .wide ? 2.25 : 1.5
+    private static func typing(_ cap: KeyCap, span: CGFloat = 1, idSuffix: String = "") -> Key {
+        Key(role: .type(cap), span: span, idSuffix: idSuffix)
+    }
+
+    private static func blockRows(_ slots: LayerSlots) -> [[Key]] {
+        let shift = Key(role: .modifier(.shift), span: 1.5)
+        var delete = slots.delete
+        delete.span = 1.5
+        let lastRow = [Key(role: .function)] + slots.modifiers + slots.arrows
         return [
-            Row(sizing: block.sizing, keys: block.top.map { typing($0) }),
-            Row(sizing: block.sizing, keys: block.middle.map { typing($0) }),
-            Row(
-                sizing: block.sizing,
-                keys: [Key(role: block.bottomLeading, span: edgeSpan)]
-                    + block.bottom.map { typing($0) }
-                    + block.bottomTrailing.map { Key(role: $0, span: edgeSpan) }
-                    + [typing(deleteBackward, span: edgeSpan)]
-            )
+            slots.digits,
+            slots.top,
+            slots.middle,
+            [shift] + slots.bottom + [delete],
+            [
+                typing(escape, span: 1.2), typing(tab, span: 1.2), Key(role: .dictation), typing(space, span: 3.1),
+                typing(comma), typing(period), typing(returnKey, span: 1.5)
+            ],
+            lastRow.map { Key(role: $0.role, span: 1.25) }
         ]
     }
 
-    private static func characterBlock(for page: Page) -> CharacterBlock {
-        switch page {
-        case .letters: letterBlock
-        case .symbols: punctuationBlock
-        case .shiftedSymbols: shiftedPunctuationBlock
-        }
+    private static func leftRows(_ slots: LayerSlots, space spaceSpan: CGFloat) -> [[Key]] {
+        [
+            [typing(escape)] + slots.digits.prefix(5),
+            [typing(tab)] + slots.top.prefix(5),
+            [slots.modifiers[0]] + slots.middle.prefix(5),
+            [Key(role: .modifier(.shift))] + slots.bottom.prefix(5),
+            [Key(role: .function), slots.modifiers[1], Key(role: .dictation), typing(space, span: spaceSpan)]
+        ]
     }
 
-    private static func bottomRows(
-        page: Page,
-        width: WidthClass,
-        toolbar: KeyboardToolbarConfiguration
-    ) -> [Row] {
-        let pageTarget: Page = page == .letters ? .symbols : .letters
-        let arrows = arrowKeys.map { typing($0, span: width == .narrow ? 1 : 1.35) }
-        switch width {
-        case .wide:
-            let wideLeftModifiers = reorder(
-                [
-                    typing(tab, span: 1.3),
-                    modifier(.control, span: 1.3),
-                    modifier(.option, span: 1.3),
-                    modifier(.command, span: 1.3)
-                ],
-                by: toolbar.modifierRow
-            )
-            return [Row(sizing: .weights, keys: [
-                Key(role: .page(pageTarget), span: 1.8)
-            ] + wideLeftModifiers + [
-                typing(space, span: 4.2),
-                modifier(.command, .right, span: 1.3),
-                modifier(.option, .right, span: 1.3),
-                typing(returnKey, span: 1.9)
-            ] + arrows)]
-        case .compact:
-            return [
-                Row(sizing: .weights, keys: reorder(modifierStrip, by: toolbar.modifierRow)),
-                Row(sizing: .weights, keys: [
-                    Key(role: .page(pageTarget), span: 1.8),
-                    typing(space, span: 3.4),
-                    typing(returnKey, span: 1.9)
-                ] + arrows)
-            ]
-        case .narrow:
-            return [
-                Row(sizing: .weights, keys: reorder(modifierStrip, by: toolbar.modifierRow)),
-                Row(sizing: .weights, keys: [
-                    Key(role: .page(pageTarget), span: 1),
-                    typing(space, span: 1.6),
-                    typing(returnKey, span: 1)
-                ]),
-                Row(sizing: .weights, keys: arrows)
-            ]
-        }
+    private static func rightRows(_ slots: LayerSlots, space spaceSpan: CGFloat) -> [[Key]] {
+        let secondSpace = spaceSpan > 0 ? [typing(space, span: spaceSpan, idSuffix: "-right")] : []
+        return [
+            slots.digits.suffix(5) + [slots.delete],
+            slots.top.suffix(5) + [typing(minus)],
+            slots.middle.suffix(4) + [typing(apostrophe), typing(returnKey)],
+            slots.bottom.suffix(2) + [typing(comma), typing(period), slots.arrows[2], typing(slash)],
+            secondSpace + [slots.modifiers[2], slots.arrows[0], slots.arrows[1], slots.arrows[3]]
+        ]
     }
 
-    private static func reorder(_ keys: [Key], by preferredIDs: [String]) -> [Key] {
-        let byID = Dictionary(uniqueKeysWithValues: keys.map { ($0.id, $0) })
-        var seen: Set<String> = []
-        var result: [Key] = []
-        result.reserveCapacity(keys.count)
-        for id in preferredIDs where seen.insert(id).inserted {
-            if let key = byID[id] {
-                result.append(key)
-            }
-        }
-        for key in keys where seen.insert(key.id).inserted {
-            result.append(key)
-        }
-        return result
-    }
+    private static let modifiers: [Key] = [
+        Key(role: .modifier(.control)),
+        Key(role: .modifier(.option)),
+        Key(role: .modifier(.command))
+    ]
 
-    private static var modifierStrip: [Key] {
-        [typing(tab), modifier(.control, span: 1), modifier(.option, span: 1), modifier(.command, span: 1)]
-    }
-
-    private static let functionRowSystemActions: [SystemAction] = [
+    private static let functionLayerSystemActions: [SystemAction] = [
         .spotlight,
         .missionControl,
         .spaceLeft,
@@ -294,29 +217,62 @@ nonisolated extension MacKeyboardView {
         .appSwitcher
     ]
 
-    private static let functionRowMediaActions: [SystemAction] = [
+    private static let functionLayerMediaActions: [SystemAction] = [
         .brightnessDown,
         .brightnessUp,
         .mediaPrevious,
         .mediaPlayPause,
         .mediaNext,
-        .volumeMute,
         .volumeDown,
-        .volumeUp
+        .volumeUp,
+        .volumeMute
     ]
+
+    private static let repeatingScancodes = Set(
+        (arrowKeys + pageKeys + [deleteBackward, deleteForward]).map(\.scancode)
+    )
 
     private static let escape = KeyCap(id: "esc", label: "Esc", scancode: MacKeycodeMap.escape)
     private static let tab = KeyCap(id: "tab", label: "⇥", scancode: MacKeycodeMap.tab)
     private static let deleteBackward = KeyCap(id: "delete", label: "⌫", scancode: MacKeycodeMap.deleteBackward)
+    private static let deleteForward = KeyCap(id: "forward-delete", label: "⌦", scancode: MacKeycodeMap.forwardDelete)
     private static let returnKey = KeyCap(id: "return", label: "⏎", scancode: MacKeycodeMap.returnKey)
-    private static let rightShift = Role.modifier(ModifierKey(modifier: .shift, side: .right))
     private static let space = KeyCap(id: "space", label: "Space", scancode: MacKeycodeMap.space)
+
+    private static let comma = KeyCap(id: ",", label: ",", scancode: 0x2B)
+    private static let period = KeyCap(id: ".", label: ".", scancode: 0x2F)
+    private static let slash = KeyCap(id: "/", label: "/", scancode: 0x2C)
+    private static let minus = KeyCap(id: "-", label: "-", scancode: 0x1B)
+    private static let apostrophe = KeyCap(id: "'", label: "'", scancode: 0x27)
+    private static let equals = KeyCap(id: "=", label: "=", scancode: 0x18)
+    private static let leftBracket = KeyCap(id: "[", label: "[", scancode: 0x21)
+    private static let rightBracket = KeyCap(id: "]", label: "]", scancode: 0x1E)
+    private static let backslash = KeyCap(id: "\\", label: "\\", scancode: 0x2A)
+    private static let semicolon = KeyCap(id: ";", label: ";", scancode: 0x29)
+    private static let backtick = KeyCap(id: "`", label: "`", scancode: 0x32)
+    private static let colon = KeyCap(id: ":", label: ":", scancode: 0x29, extraModifiers: [.shift])
+    private static let question = KeyCap(id: "?", label: "?", scancode: 0x2C, extraModifiers: [.shift])
+    private static let quote = KeyCap(id: "\"", label: "\"", scancode: 0x27, extraModifiers: [.shift])
+    private static let leftParenthesis = KeyCap(id: "(", label: "(", scancode: 0x19, extraModifiers: [.shift])
+    private static let rightParenthesis = KeyCap(id: ")", label: ")", scancode: 0x1D, extraModifiers: [.shift])
+
+    private static let blockMarks = [minus, apostrophe, slash, semicolon, equals, leftBracket, rightBracket, backslash]
+    private static let blockExtraMarks = [question, colon, backtick]
+    private static let wideMarks = [equals, leftBracket, rightBracket, backslash, semicolon, colon, question, backtick]
+    private static let wideExtraMarks = [leftParenthesis, rightParenthesis, quote]
 
     private static let arrowKeys: [KeyCap] = [
         KeyCap(id: "left", label: "←", scancode: MacKeycodeMap.leftArrow),
         KeyCap(id: "down", label: "↓", scancode: MacKeycodeMap.downArrow),
         KeyCap(id: "up", label: "↑", scancode: MacKeycodeMap.upArrow),
         KeyCap(id: "right", label: "→", scancode: MacKeycodeMap.rightArrow)
+    ]
+
+    private static let pageKeys: [KeyCap] = [
+        KeyCap(id: "home", label: "↖", scancode: 0x73),
+        KeyCap(id: "page-down", label: "⇟", scancode: 0x79),
+        KeyCap(id: "page-up", label: "⇞", scancode: 0x74),
+        KeyCap(id: "end", label: "↘", scancode: 0x77)
     ]
 
     private static let functionKeys: [KeyCap] = [
@@ -347,100 +303,38 @@ nonisolated extension MacKeyboardView {
         KeyCap(id: "0", label: "0", scancode: 0x1D)
     ]
 
-    private static let shiftedDigitRow: [KeyCap] = [
-        KeyCap(id: "!", label: "!", scancode: 0x12, extraModifiers: [.shift]),
-        KeyCap(id: "@", label: "@", scancode: 0x13, extraModifiers: [.shift]),
-        KeyCap(id: "#", label: "#", scancode: 0x14, extraModifiers: [.shift]),
-        KeyCap(id: "$", label: "$", scancode: 0x15, extraModifiers: [.shift]),
-        KeyCap(id: "%", label: "%", scancode: 0x17, extraModifiers: [.shift]),
-        KeyCap(id: "^", label: "^", scancode: 0x16, extraModifiers: [.shift]),
-        KeyCap(id: "&", label: "&", scancode: 0x1A, extraModifiers: [.shift]),
-        KeyCap(id: "*", label: "*", scancode: 0x1C, extraModifiers: [.shift]),
-        KeyCap(id: "(", label: "(", scancode: 0x19, extraModifiers: [.shift]),
-        KeyCap(id: ")", label: ")", scancode: 0x1D, extraModifiers: [.shift])
+    private static let topLetters: [KeyCap] = [
+        KeyCap(id: "q", label: "Q", scancode: MacKeycodeMap.keyQ),
+        KeyCap(id: "w", label: "W", scancode: MacKeycodeMap.keyW),
+        KeyCap(id: "e", label: "E", scancode: MacKeycodeMap.keyE),
+        KeyCap(id: "r", label: "R", scancode: MacKeycodeMap.keyR),
+        KeyCap(id: "t", label: "T", scancode: MacKeycodeMap.keyT),
+        KeyCap(id: "y", label: "Y", scancode: MacKeycodeMap.keyY),
+        KeyCap(id: "u", label: "U", scancode: 0x20),
+        KeyCap(id: "i", label: "I", scancode: 0x22),
+        KeyCap(id: "o", label: "O", scancode: 0x1F),
+        KeyCap(id: "p", label: "P", scancode: 0x23)
     ]
 
-    private static let letterBlock = CharacterBlock(
-        top: [
-            KeyCap(id: "q", label: "Q", scancode: MacKeycodeMap.keyQ),
-            KeyCap(id: "w", label: "W", scancode: MacKeycodeMap.keyW),
-            KeyCap(id: "e", label: "E", scancode: MacKeycodeMap.keyE),
-            KeyCap(id: "r", label: "R", scancode: MacKeycodeMap.keyR),
-            KeyCap(id: "t", label: "T", scancode: MacKeycodeMap.keyT),
-            KeyCap(id: "y", label: "Y", scancode: MacKeycodeMap.keyY),
-            KeyCap(id: "u", label: "U", scancode: 0x20),
-            KeyCap(id: "i", label: "I", scancode: 0x22),
-            KeyCap(id: "o", label: "O", scancode: 0x1F),
-            KeyCap(id: "p", label: "P", scancode: 0x23)
-        ],
-        middle: [
-            KeyCap(id: "a", label: "A", scancode: MacKeycodeMap.keyA),
-            KeyCap(id: "s", label: "S", scancode: MacKeycodeMap.keyS),
-            KeyCap(id: "d", label: "D", scancode: MacKeycodeMap.keyD),
-            KeyCap(id: "f", label: "F", scancode: MacKeycodeMap.keyF),
-            KeyCap(id: "g", label: "G", scancode: MacKeycodeMap.keyG),
-            KeyCap(id: "h", label: "H", scancode: MacKeycodeMap.keyH),
-            KeyCap(id: "j", label: "J", scancode: 0x26),
-            KeyCap(id: "k", label: "K", scancode: 0x28),
-            KeyCap(id: "l", label: "L", scancode: 0x25)
-        ],
-        bottom: [
-            KeyCap(id: "z", label: "Z", scancode: MacKeycodeMap.keyZ),
-            KeyCap(id: "x", label: "X", scancode: MacKeycodeMap.keyX),
-            KeyCap(id: "c", label: "C", scancode: MacKeycodeMap.keyC),
-            KeyCap(id: "v", label: "V", scancode: MacKeycodeMap.keyV),
-            KeyCap(id: "b", label: "B", scancode: MacKeycodeMap.keyB),
-            KeyCap(id: "n", label: "N", scancode: 0x2D),
-            KeyCap(id: "m", label: "M", scancode: 0x2E)
-        ],
-        sizing: .units,
-        bottomLeading: .modifier(ModifierKey(modifier: .shift, side: .left)),
-        bottomTrailing: []
-    )
+    private static let middleLetters: [KeyCap] = [
+        KeyCap(id: "a", label: "A", scancode: MacKeycodeMap.keyA),
+        KeyCap(id: "s", label: "S", scancode: MacKeycodeMap.keyS),
+        KeyCap(id: "d", label: "D", scancode: MacKeycodeMap.keyD),
+        KeyCap(id: "f", label: "F", scancode: MacKeycodeMap.keyF),
+        KeyCap(id: "g", label: "G", scancode: MacKeycodeMap.keyG),
+        KeyCap(id: "h", label: "H", scancode: MacKeycodeMap.keyH),
+        KeyCap(id: "j", label: "J", scancode: 0x26),
+        KeyCap(id: "k", label: "K", scancode: 0x28),
+        KeyCap(id: "l", label: "L", scancode: 0x25)
+    ]
 
-    private static let punctuationBlock = CharacterBlock(
-        top: [
-            KeyCap(id: "-", label: "-", scancode: 0x1B),
-            KeyCap(id: "=", label: "=", scancode: 0x18),
-            KeyCap(id: "[", label: "[", scancode: 0x21),
-            KeyCap(id: "]", label: "]", scancode: 0x1E)
-        ],
-        middle: [
-            KeyCap(id: "\\", label: "\\", scancode: 0x2A),
-            KeyCap(id: ";", label: ";", scancode: 0x29),
-            KeyCap(id: "'", label: "'", scancode: 0x27),
-            KeyCap(id: "`", label: "`", scancode: 0x32)
-        ],
-        bottom: [
-            KeyCap(id: ",", label: ",", scancode: 0x2B),
-            KeyCap(id: ".", label: ".", scancode: 0x2F),
-            KeyCap(id: "/", label: "/", scancode: 0x2C)
-        ],
-        sizing: .weights,
-        bottomLeading: .page(.shiftedSymbols),
-        bottomTrailing: [rightShift]
-    )
-
-    private static let shiftedPunctuationBlock = CharacterBlock(
-        top: [
-            KeyCap(id: "_", label: "_", scancode: 0x1B, extraModifiers: [.shift]),
-            KeyCap(id: "+", label: "+", scancode: 0x18, extraModifiers: [.shift]),
-            KeyCap(id: "{", label: "{", scancode: 0x21, extraModifiers: [.shift]),
-            KeyCap(id: "}", label: "}", scancode: 0x1E, extraModifiers: [.shift])
-        ],
-        middle: [
-            KeyCap(id: "|", label: "|", scancode: 0x2A, extraModifiers: [.shift]),
-            KeyCap(id: ":", label: ":", scancode: 0x29, extraModifiers: [.shift]),
-            KeyCap(id: "\"", label: "\"", scancode: 0x27, extraModifiers: [.shift]),
-            KeyCap(id: "~", label: "~", scancode: 0x32, extraModifiers: [.shift])
-        ],
-        bottom: [
-            KeyCap(id: "<", label: "<", scancode: 0x2B, extraModifiers: [.shift]),
-            KeyCap(id: ">", label: ">", scancode: 0x2F, extraModifiers: [.shift]),
-            KeyCap(id: "?", label: "?", scancode: 0x2C, extraModifiers: [.shift])
-        ],
-        sizing: .weights,
-        bottomLeading: .page(.symbols),
-        bottomTrailing: [rightShift]
-    )
+    private static let bottomLetters: [KeyCap] = [
+        KeyCap(id: "z", label: "Z", scancode: MacKeycodeMap.keyZ),
+        KeyCap(id: "x", label: "X", scancode: MacKeycodeMap.keyX),
+        KeyCap(id: "c", label: "C", scancode: MacKeycodeMap.keyC),
+        KeyCap(id: "v", label: "V", scancode: MacKeycodeMap.keyV),
+        KeyCap(id: "b", label: "B", scancode: MacKeycodeMap.keyB),
+        KeyCap(id: "n", label: "N", scancode: 0x2D),
+        KeyCap(id: "m", label: "M", scancode: 0x2E)
+    ]
 }

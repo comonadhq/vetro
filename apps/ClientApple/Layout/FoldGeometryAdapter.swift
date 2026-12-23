@@ -56,12 +56,11 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
     var isPad = false
     var pictureAspect: CGFloat = 16.0 / 10.0
     var pictureShare = SplitPictureShare.standard
-    var isTrackpadLeading = false
 }
 
 enum SplitPictureShare {
     static let standard = 0.6
-    static let range = 0.45 ... 0.75
+    static let range = 0.45 ... 0.73
 
     static func clamped(_ share: Double) -> Double {
         min(max(share, range.lowerBound), range.upperBound)
@@ -78,13 +77,13 @@ enum WorkspacePose: Equatable, Sendable {
 struct WorkspaceLayoutRects: Equatable, Sendable {
     let pose: WorkspacePose
     let videoFrame: CGRect
-    var keyboardFrame: CGRect?
+    var keyboard: KeyboardPlacement?
     var trackpadFrame: CGRect?
     var creaseFrame: CGRect?
     var canResizePicture = false
 
     var controlFrames: [CGRect] {
-        [keyboardFrame, trackpadFrame].compactMap(\.self)
+        (keyboard?.panels ?? []) + [trackpadFrame].compactMap(\.self)
     }
 
     var hasZeroOverlap: Bool {
@@ -100,6 +99,17 @@ struct WorkspaceLayoutRects: Equatable, Sendable {
         return true
     }
 
+    func displaySize(on containerSize: CGSize) -> CGSize {
+        pose == .full ? containerSize : videoFrame.size
+    }
+
+    var uncoveredBand: ClosedRange<CGFloat>? {
+        guard pose == .full, let keyboard, keyboard.frame.minY < videoFrame.maxY else {
+            return nil
+        }
+        return 48 ... max(48, keyboard.frame.minY - 30)
+    }
+
     func fitsInside(_ containerSize: CGSize) -> Bool {
         let bounds = CGRect(origin: .zero, size: containerSize).insetBy(dx: -0.5, dy: -0.5)
         return ([videoFrame] + controlFrames).allSatisfy { region in
@@ -111,15 +121,16 @@ struct WorkspaceLayoutRects: Equatable, Sendable {
 enum FoldGeometryAdapter {
     static let toolButtonSize: CGFloat = 52
     static let toolButtonInset: CGFloat = 12
+    static let toolButtonReach = toolButtonSize + toolButtonInset * 2
 
     private static let creaseClearance: CGFloat = 6
     private static let minimumTrackpadHeight: CGFloat = 120
-    private static let keyboardHeights: ClosedRange<CGFloat> = 200 ... 320
-    private static let sideBySideWidth: CGFloat = 700
-    private static let sideBySideAspect: CGFloat = 1.3
+    private static let halvesAspect: CGFloat = 1.3
+    private static let wideKeyboardWidth: CGFloat = 600
     private static let resizableWidth: CGFloat = 1000
-    private static let floatingKeyboardMargin: CGFloat = 12
-    private static let floatingKeyboardMaximumWidth: CGFloat = 720
+    private static let halfShare: CGFloat = 0.31
+    private static let widestHalf: CGFloat = 420
+    private static let floatingMargin: CGFloat = 8
 
     static func resolvePose(from snapshot: FoldGeometrySnapshot) -> WorkspacePose {
         let size = snapshot.containerSize
@@ -148,11 +159,7 @@ enum FoldGeometryAdapter {
         let screen = CGRect(origin: .zero, size: snapshot.containerSize)
         switch resolvePose(from: snapshot) {
         case .full:
-            return WorkspaceLayoutRects(
-                pose: .full,
-                videoFrame: screen,
-                keyboardFrame: snapshot.isKeyboardShown ? floatingKeyboardFrame(for: snapshot) : nil
-            )
+            return fullLayout(in: screen, snapshot: snapshot)
         case .split:
             let crease = activeClippedCrease(from: snapshot)?.frame
             let bounds = crease.map { largestCreaseFreeRegion(for: $0, in: screen) } ?? belowTopInset(snapshot)
@@ -201,17 +208,23 @@ enum FoldGeometryAdapter {
 
     static func toolButtonCenter(for layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGPoint {
         let reach = toolButtonSize / 2 + toolButtonInset
+        let size = snapshot.containerSize
+        let lowest = size.height - snapshot.safeArea.bottom - reach
+        let hasHalves = layout.keyboard?.arrangement == .halves
         if layout.pose != .full, let trackpad = layout.trackpadFrame {
-            return CGPoint(x: trackpad.maxX - reach, y: trackpad.minY + reach)
+            return CGPoint(
+                x: trackpad.maxX - reach,
+                y: hasHalves ? trackpad.minY + reach : min(trackpad.maxY - reach, lowest)
+            )
         }
-        let video = layout.videoFrame
+        if hasHalves {
+            return CGPoint(x: size.width / 2, y: lowest)
+        }
         let isFull = layout.pose == .full
-        let trailing = video.maxX - reach - (isFull ? snapshot.safeArea.trailing : 0)
-        let bottom = video.maxY - reach - (isFull ? snapshot.safeArea.bottom : 0)
-        guard isFull, let keyboard = layout.keyboardFrame, keyboard.maxX > trailing - reach else {
-            return CGPoint(x: trailing, y: bottom)
-        }
-        return CGPoint(x: trailing, y: keyboard.minY - reach)
+        return CGPoint(
+            x: layout.videoFrame.maxX - reach - (isFull ? snapshot.safeArea.trailing : 0),
+            y: min(layout.videoFrame.maxY - reach, lowest)
+        )
     }
 
     static func activeDivisionRegion(in proxy: GeometryProxy) -> FoldDivisionRegion? {
@@ -237,34 +250,43 @@ enum FoldGeometryAdapter {
         )
     }
 
+    private struct SplitRegions {
+        let picture: CGRect
+        let controls: CGRect
+        let canResize: Bool
+    }
+
+    private static func splitRegions(
+        in bounds: CGRect,
+        crease: CGRect?,
+        snapshot: FoldGeometrySnapshot
+    ) -> SplitRegions {
+        let canResize = crease == nil && bounds.width >= resizableWidth && bounds.width > bounds.height
+        let natural = bounds.width / max(snapshot.pictureAspect, 0.1)
+        let height = canResize
+            ? snapshot.containerSize.height * SplitPictureShare.clamped(snapshot.pictureShare)
+            : min(natural, bounds.height / 2)
+        let (picture, controls) = bounds.divided(atDistance: floor(height), from: .minYEdge)
+        return SplitRegions(picture: picture, controls: controls, canResize: canResize)
+    }
+
     private static func splitLayout(
         in bounds: CGRect,
         crease: CGRect?,
         snapshot: FoldGeometrySnapshot
     ) -> WorkspaceLayoutRects {
-        let canResize = crease == nil && bounds.width >= resizableWidth && bounds.width > bounds.height
-        let natural = bounds.width / max(snapshot.pictureAspect, 0.1)
-        let pictureHeight = canResize
-            ? snapshot.containerSize.height * SplitPictureShare.clamped(snapshot.pictureShare)
-            : min(natural, bounds.height / 2)
-        let height = floor(pictureHeight)
-        let controls = CGRect(
-            x: bounds.minX,
-            y: bounds.minY + height,
-            width: bounds.width,
-            height: bounds.height - height
-        )
-        guard controls.height >= minimumTrackpadHeight, controls.width >= minimumTrackpadHeight else {
+        let regions = splitRegions(in: bounds, crease: crease, snapshot: snapshot)
+        guard regions.controls.height >= minimumTrackpadHeight, regions.controls.width >= minimumTrackpadHeight else {
             return WorkspaceLayoutRects(pose: .split, videoFrame: bounds, creaseFrame: crease)
         }
         return withControls(
-            in: controls,
+            in: regions.controls,
             snapshot: snapshot,
             layout: WorkspaceLayoutRects(
                 pose: .split,
-                videoFrame: CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: height),
+                videoFrame: regions.picture,
                 creaseFrame: crease,
-                canResizePicture: canResize
+                canResizePicture: regions.canResize
             )
         )
     }
@@ -279,50 +301,76 @@ enum FoldGeometryAdapter {
             result.trackpadFrame = controls
             return result
         }
-        if controls.width >= sideBySideWidth, controls.width > controls.height * sideBySideAspect {
-            let trackpadWidth = floor(controls.width * 0.36)
-            let keyboardWidth = controls.width - trackpadWidth
-            let isLeading = snapshot.isTrackpadLeading
-            result.trackpadFrame = CGRect(
-                x: isLeading ? controls.minX : controls.minX + keyboardWidth,
-                y: controls.minY,
-                width: trackpadWidth,
-                height: controls.height
+        if controls.width >= resizableWidth, controls.width > controls.height * halvesAspect {
+            let half = halfWidth(for: snapshot)
+            let (left, rest) = controls.divided(atDistance: half, from: .minXEdge)
+            let (right, trackpad) = rest.divided(atDistance: half, from: .maxXEdge)
+            result.keyboard = KeyboardPlacement(
+                arrangement: .halves,
+                panels: [left, right],
+                bottomInset: snapshot.safeArea.bottom
             )
-            result.keyboardFrame = CGRect(
-                x: isLeading ? controls.minX + trackpadWidth : controls.minX,
-                y: controls.minY,
-                width: keyboardWidth,
-                height: controls.height
+            result.trackpadFrame = trackpad
+            return result
+        }
+        let keyboard = stackedKeyboard(in: controls, snapshot: snapshot)
+        guard controls.height - keyboard.frame.height >= minimumTrackpadHeight else {
+            result.keyboard = KeyboardPlacement(
+                arrangement: keyboard.arrangement,
+                panels: [controls],
+                bottomInset: keyboard.bottomInset
             )
             return result
         }
-        let keyboardHeight = floor(min(
-            max(controls.height * 0.55, keyboardHeights.lowerBound),
-            keyboardHeights.upperBound
-        ))
-        guard controls.height - keyboardHeight >= minimumTrackpadHeight else {
-            result.keyboardFrame = controls
-            return result
-        }
-        let (keyboard, trackpad) = controls.divided(atDistance: keyboardHeight, from: .minYEdge)
-        result.keyboardFrame = keyboard
-        result.trackpadFrame = trackpad
+        result.keyboard = keyboard
+        result.trackpadFrame = controls.divided(atDistance: keyboard.frame.height, from: .maxYEdge).remainder
         return result
     }
 
-    private static func floatingKeyboardFrame(for snapshot: FoldGeometrySnapshot) -> CGRect {
-        let size = snapshot.containerSize
-        let horizontalInset = max(snapshot.safeArea.leading, snapshot.safeArea.trailing) + floatingKeyboardMargin
-        let width = min(floatingKeyboardMaximumWidth, max(1, size.width - horizontalInset * 2))
-        let height = min(keyboardHeights.upperBound, max(1, size.height * 0.5))
-        let bottom = max(snapshot.safeArea.bottom, floatingKeyboardMargin)
-        return CGRect(
-            x: ((size.width - width) / 2).rounded(),
-            y: (size.height - bottom - height).rounded(),
-            width: width,
-            height: height
+    private static func stackedKeyboard(in controls: CGRect, snapshot: FoldGeometrySnapshot) -> KeyboardPlacement {
+        let isWide = controls.width >= wideKeyboardWidth
+        let rows: CGFloat = isWide ? 5 : 6
+        let trackpadHeight: CGFloat = isWide ? 180 : 202
+        let inset = controls.maxY >= snapshot.containerSize.height ? snapshot.safeArea.bottom : 0
+        let pitch = floor((controls.height - inset - trackpadHeight) / rows)
+        let height = min(max(pitch, 38), isWide ? 58 : 54) * rows + 2 + inset
+        return KeyboardPlacement(
+            arrangement: isWide ? .joined : .block,
+            panels: [controls.divided(atDistance: height, from: .maxYEdge).slice],
+            bottomInset: inset
         )
+    }
+
+    private static func fullLayout(in screen: CGRect, snapshot: FoldGeometrySnapshot) -> WorkspaceLayoutRects {
+        var result = WorkspaceLayoutRects(pose: .full, videoFrame: screen)
+        guard snapshot.isKeyboardShown else {
+            return result
+        }
+        guard screen.width >= wideKeyboardWidth else {
+            let controls = splitRegions(in: belowTopInset(snapshot), crease: nil, snapshot: snapshot).controls
+            let keyboard = stackedKeyboard(in: controls, snapshot: snapshot)
+            result.keyboard = keyboard
+            return WorkspaceLayoutRects(
+                pose: .full,
+                videoFrame: CGRect(x: 0, y: 0, width: screen.width, height: keyboard.frame.minY),
+                keyboard: keyboard
+            )
+        }
+        let half = halfWidth(for: snapshot)
+        let height = min(max(floor(screen.height / 10), 34), 57) * 5 + 2
+        let top = screen.maxY - max(snapshot.safeArea.bottom, floatingMargin) - height
+        let leading = max(snapshot.safeArea.leading, floatingMargin)
+        let trailing = screen.maxX - max(snapshot.safeArea.trailing, floatingMargin) - half
+        result.keyboard = KeyboardPlacement(
+            arrangement: .halves,
+            panels: [leading, trailing].map { CGRect(x: $0, y: top, width: half, height: height) }
+        )
+        return result
+    }
+
+    private static func halfWidth(for snapshot: FoldGeometrySnapshot) -> CGFloat {
+        let narrowest: CGFloat = snapshot.isPad ? 312 : 264
+        return floor(min(max(snapshot.containerSize.width * halfShare, narrowest), widestHalf))
     }
 
     private static func isTabletopPosture(_ observation: FoldObservation) -> Bool {

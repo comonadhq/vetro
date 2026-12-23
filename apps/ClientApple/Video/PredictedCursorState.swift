@@ -8,6 +8,7 @@ struct PredictedCursorState: Equatable, Sendable {
     private(set) var normalizedPosition: CGPoint
     private(set) var zoomScale: CGFloat
     private(set) var viewportOffset: CGPoint
+    private(set) var pictureLift: CGFloat = 0
     var isHoldCueActive: Bool
     var isDragging: Bool
 
@@ -80,7 +81,7 @@ struct PredictedCursorState: Equatable, Sendable {
             viewportOffset = .zero
             return
         }
-        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        let fitted = shownPictureRect(videoSize: videoSize, in: containerSize)
         guard fitted.width > 0, fitted.height > 0 else {
             recenterViewportForPointer()
             return
@@ -129,6 +130,23 @@ struct PredictedCursorState: Equatable, Sendable {
         return CGRect(x: originX, y: originY, width: fittedWidth, height: fittedHeight)
     }
 
+    func shownPictureRect(videoSize: CGSize, in containerSize: CGSize) -> CGRect {
+        Self.fittedVideoRect(videoSize: videoSize, in: containerSize).offsetBy(dx: 0, dy: -pictureLift)
+    }
+
+    mutating func keepPointer(in band: ClosedRange<CGFloat>?, videoSize: CGSize, containerSize: CGSize) {
+        guard let band else {
+            pictureLift = 0
+            return
+        }
+        let pointerY = cursorPoint(in: containerSize, videoSize: videoSize).y
+        if pointerY > band.upperBound {
+            pictureLift += pointerY - band.upperBound
+        } else if pointerY < band.lowerBound {
+            pictureLift = max(0, pictureLift - (band.lowerBound - pointerY))
+        }
+    }
+
     var isCursorVisibleInViewport: Bool {
         guard zoomScale > Self.minZoomScale else {
             return true
@@ -152,13 +170,13 @@ struct PredictedCursorState: Equatable, Sendable {
     }
 
     func cursorPoint(in containerSize: CGSize, videoSize: CGSize) -> CGPoint {
-        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        let fitted = shownPictureRect(videoSize: videoSize, in: containerSize)
         let localPoint = cursorPoint(in: fitted.size)
         return CGPoint(x: fitted.origin.x + localPoint.x, y: fitted.origin.y + localPoint.y)
     }
 
     func normalizedPoint(for containerPoint: CGPoint, in containerSize: CGSize, videoSize: CGSize) -> CGPoint {
-        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        let fitted = shownPictureRect(videoSize: videoSize, in: containerSize)
         guard fitted.width > 0, fitted.height > 0 else {
             return normalizedPosition
         }

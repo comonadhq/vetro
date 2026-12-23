@@ -35,6 +35,7 @@ extension FoldablePoseLayoutTests {
                 rootView: WorkspaceRootView(
                     store: store,
                     isPadOverride: true,
+                    observesHardwareInput: false,
                     onMeasuredFramesChange: { measured = $0 }
                 )
             )

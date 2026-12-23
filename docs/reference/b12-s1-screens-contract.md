@@ -31,8 +31,7 @@ The references are input only. This document uses a neutral key for each referen
 |---|---|---|---|
 | Client | `workspace-split` | W2 | The Mac picture at full width, the Mac keyboard and a dark trackpad with a reactive dot matrix under each touch. |
 | Client | `workspace-split-trackpad` | W1 | The Mac picture and a large trackpad, with the keyboard hidden. |
-| Client | `workspace-media-keys` | W1 | The same keyboard with the 8 brightness, media and volume keys row. |
-| Client | `workspace-function-keys` | W1 | The same keyboard with the F1 to F12 row. |
+| Client | `workspace-function-keys` | W1 | The same keyboard with the `fn` layer: F1 to F12, marks, system and media keys. |
 | Client | `workspace-tabletop` | W3 | The keyboard in the bottom half, and the bar at the bottom edge. |
 | Client | `workspace-full-touch` | W4 | The Mac picture on the whole screen with direct touch and one floating button. |
 | Client | `surface-notice` | W1 | The surface notice as a glass capsule with a glyph, one line and one action. |
@@ -161,8 +160,8 @@ The references are input only. This document uses a neutral key for each referen
 | KIT-1 | `kit-contrast-negative` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "A text token set to its card color fails on the card in light and in dark" |
 | PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane whose title or keyword holds the query, in order" |
 | PANES-1 | `settings-first-launch` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "A first launch opens Remote Access only when no remote route is saved" |
-| KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "No two keys on a page share a keycode, outside the paired modifiers" |
-| KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The four arrow keys send 0x7B to 0x7E on each page and width" |
+| KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Only the two Space keys of the halves send the same key" |
+| KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |
 | QR-1 | `pair-qr-decodes` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A QR detector reads the pairing URI back from the tile with the Vetro mark" |
 | QR-1 | `pair-qr-blank-tile` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A blank tile with the Vetro mark decodes to nothing" |
 | SETTINGS-1 | `settings-search-filters-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Search keeps matching rows and maps face to App Lock only" |

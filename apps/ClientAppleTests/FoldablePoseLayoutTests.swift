@@ -8,12 +8,19 @@ import UIKit
 @MainActor
 @Suite("Foldable Pose Geometry and Mounted Layout", .timeLimit(.minutes(1)))
 struct FoldablePoseLayoutTests {
-    private static let phones: [(size: CGSize, top: CGFloat)] = [
-        (CGSize(width: 375, height: 667), 20),
-        (CGSize(width: 390, height: 844), 47),
-        (CGSize(width: 393, height: 852), 59),
-        (CGSize(width: 402, height: 874), 62),
-        (CGSize(width: 440, height: 956), 62)
+    private struct Phone {
+        let size: CGSize
+        let top: CGFloat
+        let bottom: CGFloat
+        let trackpad: CGFloat
+    }
+
+    private static let phones = [
+        Phone(size: CGSize(width: 375, height: 667), top: 20, bottom: 0, trackpad: 183),
+        Phone(size: CGSize(width: 390, height: 844), top: 47, bottom: 34, trackpad: 200),
+        Phone(size: CGSize(width: 393, height: 852), top: 59, bottom: 34, trackpad: 200),
+        Phone(size: CGSize(width: 402, height: 874), top: 62, bottom: 34, trackpad: 201),
+        Phone(size: CGSize(width: 440, height: 956), top: 62, bottom: 34, trackpad: 259)
     ]
     private static let iPads = [
         CGSize(width: 1133, height: 744),
@@ -26,17 +33,19 @@ struct FoldablePoseLayoutTests {
         for phone in Self.phones {
             let layout = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
                 containerSize: phone.size,
-                safeArea: EdgeInsets(top: phone.top, leading: 0, bottom: 34, trailing: 0)
+                safeArea: EdgeInsets(top: phone.top, leading: 0, bottom: phone.bottom, trailing: 0)
             ))
-            let keyboard = try #require(layout.keyboardFrame)
+            let keyboard = try #require(layout.keyboard)
             let trackpad = try #require(layout.trackpadFrame)
             #expect(layout.pose == .split)
             #expect(layout.videoFrame.minY == phone.top)
             #expect(layout.videoFrame.width == phone.size.width)
             #expect(abs(layout.videoFrame.width / layout.videoFrame.height - 1.6) < 0.01)
-            #expect(keyboard.height >= 200)
-            #expect(trackpad.height >= 120)
-            #expect(trackpad.maxY == phone.size.height)
+            #expect(keyboard.arrangement == .block)
+            #expect(trackpad.minY == layout.videoFrame.maxY)
+            #expect(trackpad.height >= phone.trackpad)
+            #expect(keyboard.frame.minY == trackpad.maxY)
+            #expect(keyboard.frame.maxY == phone.size.height)
             #expect(layout.hasZeroOverlap)
             #expect(layout.fitsInside(phone.size))
         }
@@ -71,27 +80,60 @@ struct FoldablePoseLayoutTests {
     @Test("Split on an iPad starts at 60 percent and follows the divider [control:split-ipad-share]")
     func splitOnIPadsFollowsTheDivider() throws {
         for size in Self.iPads {
-            for (asked, expected) in [(0.6, 0.6), (0.2, 0.45), (0.9, 0.75)] {
+            for (asked, expected) in [(0.6, 0.6), (0.2, 0.45), (0.9, 0.73)] {
                 let layout = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
                     containerSize: size,
                     isPad: true,
                     pictureShare: asked
                 ))
-                let keyboard = try #require(layout.keyboardFrame)
+                let halves = try #require(layout.keyboard)
                 let trackpad = try #require(layout.trackpadFrame)
                 #expect(abs(layout.videoFrame.height / size.height - expected) < 0.01)
-                #expect(keyboard.minY == trackpad.minY)
-                #expect(keyboard.maxX == trackpad.minX)
+                #expect(halves.arrangement == .halves)
+                #expect(halves.panels[0].maxX == trackpad.minX)
+                #expect(halves.panels[1].minX == trackpad.maxX)
+                #expect(trackpad.midX == size.width / 2)
+                #expect(trackpad.width >= 400)
                 #expect(layout.canResizePicture)
                 #expect(layout.hasZeroOverlap)
+                let plan = KeyboardPlan(placement: halves, layer: .base, toolbar: .default)
+                #expect(plan.keys.allSatisfy { $0.frame.height >= 28 })
             }
-            let swapped = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
-                containerSize: size,
-                isPad: true,
-                isTrackpadLeading: true
-            ))
-            #expect(swapped.trackpadFrame?.minX == 0)
         }
+    }
+
+    @Test("Keys sit at the thumbs in landscape, and a phone in portrait keeps one block [control:full-keyboard-place]")
+    func keyboardPlaceInFull() throws {
+        let landscape = FoldGeometrySnapshot(
+            containerSize: CGSize(width: 874, height: 402),
+            safeArea: EdgeInsets(top: 0, leading: 62, bottom: 21, trailing: 62),
+            view: .full
+        )
+        let wide = FoldGeometryAdapter.computeLayout(for: landscape)
+        let halves = try #require(wide.keyboard)
+        #expect(halves.arrangement == .halves)
+        #expect(halves.panels == [
+            CGRect(x: 62, y: 179, width: 270, height: 202),
+            CGRect(x: 542, y: 179, width: 270, height: 202)
+        ])
+        #expect(wide.videoFrame == CGRect(x: 0, y: 0, width: 874, height: 402))
+        #expect(FoldGeometryAdapter.toolButtonCenter(for: wide, snapshot: landscape) == CGPoint(x: 437, y: 343))
+
+        let portrait = FoldGeometrySnapshot(
+            containerSize: CGSize(width: 402, height: 874),
+            safeArea: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0),
+            view: .full
+        )
+        let tall = FoldGeometryAdapter.computeLayout(for: portrait)
+        #expect(tall.keyboard?.frame == CGRect(x: 0, y: 514, width: 402, height: 360))
+        #expect(tall.videoFrame == CGRect(x: 0, y: 0, width: 402, height: 514))
+        #expect(tall.displaySize(on: portrait.containerSize) == CGSize(width: 402, height: 874))
+
+        let pad = FoldGeometrySnapshot(containerSize: CGSize(width: 834, height: 1210), isPad: true)
+        let joined = FoldGeometryAdapter.computeLayout(for: pad)
+        #expect(joined.keyboard?.arrangement == .joined)
+        #expect(joined.trackpadFrame?.minY == joined.videoFrame.maxY)
+        #expect(joined.keyboard?.frame.minY == joined.trackpadFrame?.maxY)
     }
 
     @Test("A fold keeps the picture and the controls clear of the crease [control:client-foldable-poses]")
@@ -156,7 +198,7 @@ struct FoldablePoseLayoutTests {
                 let button = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
                 #expect(button.minY > 40)
                 #expect(CGRect(origin: .zero, size: size).contains(button))
-                #expect(layout.keyboardFrame?.intersects(button) != true)
+                #expect(layout.keyboard?.panels.contains { $0.intersects(button) } != true)
             }
         }
     }

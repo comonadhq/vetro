@@ -6,8 +6,8 @@
     enum WorkspaceFixture: View {
         case split
         case splitTrackpad
-        case mediaKeys
         case functionKeys
+        case spaceClick
         case fullTouch
         case fullPointer
         case fullKeyboard
@@ -21,24 +21,18 @@
             WorkspaceFixtureScreen(fixture: self)
         }
 
+        fileprivate var previewTouch: UnitPoint? {
+            self == .splitTrackpad || self == .spaceClick ? UnitPoint(x: 0.62, y: 0.44) : nil
+        }
+
         fileprivate var setup: ScreenSetup {
             switch self {
-            case .split, .mediaKeys, .functionKeys, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel:
+            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
             case .fullTouch: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
             case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
-            }
-        }
-
-        fileprivate var functionRow: MacKeyboardView.FunctionRow {
-            switch self {
-            case .mediaKeys: .mediaControls
-            case .functionKeys: .functionKeys
-            case .split, .splitTrackpad, .fullTouch, .fullPointer, .fullKeyboard, .fan, .macPanel, .tabletop,
-                 .surfaceNotice, .blocked:
-                .systemActions
             }
         }
     }
@@ -113,8 +107,8 @@
                     .padding(16)
                 }
             }
-            .environment(\.trackpadPreviewTouch, fixture == .splitTrackpad ? UnitPoint(x: 0.62, y: 0.44) : nil)
-            .defaultAppStorage(keyboardDefaults)
+            .environment(\.trackpadPreviewTouch, fixture.previewTouch)
+            .environment(\.keyboardPreviewLayer, fixture == .functionKeys ? .function : nil)
             .task {
                 if flags.isReadOnly {
                     let primaryHost = PairedHostRecord(
@@ -131,13 +125,6 @@
             }
         }
 
-        private var keyboardDefaults: UserDefaults {
-            let defaults = UserDefaults(suiteName: "vetro.gallery.workspace.\(fixture.functionRow.rawValue)") ??
-                .standard
-            defaults.set(fixture.functionRow.rawValue, forKey: MacKeyboardView.functionRowStorageKey)
-            return defaults
-        }
-
         private func foldObservation(in size: CGSize) -> FoldObservation? {
             guard fixture == .tabletop else {
                 return nil
@@ -147,6 +134,21 @@
                 hingePosture: .partiallyOpen,
                 hingeAngleDegrees: 110,
                 divisionRegion: FoldDivisionRegion(frame: crease, isActive: true)
+            )
+        }
+
+        private static func movePointer(in store: WorkspaceStore) {
+            let points = [CGPoint(x: 100, y: 100), CGPoint(x: 160, y: 90)]
+            let samples = points.map { [TrackpadTouchSample(id: 1, location: $0)] }
+            _ = store.trackpadEngine.touchesBegan(samples[0], at: 0, cursor: &store.cursorState)
+            _ = store.trackpadEngine.touchesMoved(
+                samples[1],
+                at: 0.1,
+                surface: PointerSurface(
+                    bounds: CGRect(x: 0, y: 0, width: 402, height: 201),
+                    pictureSize: store.shownPictureSize
+                ),
+                cursor: &store.cursorState
             )
         }
 
@@ -183,6 +185,9 @@
                 store.setShortcutBarVisible(true)
             }
             store.applyScreenSetup(fixture.setup)
+            if fixture == .spaceClick {
+                movePointer(in: store)
+            }
             if fixture == .blocked {
                 store.handleIncomingInputBlock(.passwordField)
             }

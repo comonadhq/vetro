@@ -8,7 +8,6 @@ struct MacPanelActions {
     let openInputCheck: () -> Void
     let openConnectionCheck: (() -> Void)?
     let openReadOnlyOptions: () -> Void
-    let swapSides: (() -> Void)?
     let performTailnetAction: (TailnetJoinAction) -> Void
 }
 
@@ -33,9 +32,6 @@ struct MacPanelView: View {
                     fileTile
                     zoomTile
                     shortcutTile
-                    if let swapSides = actions.swapSides {
-                        tile("Swap Sides", systemImage: "arrow.left.arrow.right") { swapSides() }
-                    }
                     tile("Mac Resources", systemImage: "gauge.with.dots.needle.33percent") {
                         await store.openResourceSheet()
                     }

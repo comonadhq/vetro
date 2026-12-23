@@ -91,6 +91,8 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     var mode: Mode = .idle
     var scrollVelocityTracker = ScrollVelocityTracker()
     private var lastTouchTime: TimeInterval?
+    private(set) var isKeyHoldingButton = false
+    private var hasTypedDuringTouch = false
 
     var isDragging: Bool {
         if case .dragging = mode {
@@ -104,6 +106,42 @@ struct TrackpadGestureEngine: Equatable, Sendable {
             return true
         }
         return false
+    }
+
+    var isSpaceTheMouseButton: Bool {
+        isKeyHoldingButton || (mode == .singleFingerMove && activeTouches.count == 1 && !hasTypedDuringTouch)
+    }
+
+    mutating func keyTyped() {
+        hasTypedDuringTouch = !activeTouches.isEmpty
+    }
+
+    mutating func pressButton(cursor: inout PredictedCursorState) -> TrackpadGestureOutput {
+        isKeyHoldingButton = true
+        cursor.isDragging = true
+        return buttonOutput(isDown: true, cursor: cursor)
+    }
+
+    mutating func releaseButton(cursor: inout PredictedCursorState) -> TrackpadGestureOutput {
+        guard isKeyHoldingButton else {
+            return .empty
+        }
+        isKeyHoldingButton = false
+        cursor.isDragging = isDragging
+        return buttonOutput(isDown: false, cursor: cursor)
+    }
+
+    func buttonOutput(isDown: Bool, cursor: PredictedCursorState) -> TrackpadGestureOutput {
+        let position = cursor.normalizedPosition
+        return TrackpadGestureOutput(
+            events: [.pointerButton(
+                button: .left,
+                isDown: isDown,
+                normalizedX: Float(position.x),
+                normalizedY: Float(position.y)
+            )],
+            haptic: nil
+        )
     }
 
     var blocksPinch: Bool {
@@ -120,13 +158,16 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         at timestamp: TimeInterval,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
+        if activeTouches.isEmpty {
+            hasTypedDuringTouch = false
+        }
         for sample in samples {
             activeTouches[sample.id] = sample.location
         }
         lastTouchTime = timestamp
         let output = updateModeOnTouchDown(samples: samples, at: timestamp, cursor: &cursor)
         cursor.isHoldCueActive = isHoldCueArmed
-        cursor.isDragging = isDragging
+        cursor.isDragging = isDragging || isKeyHoldingButton
         return output
     }
 
@@ -136,6 +177,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     ) -> TrackpadGestureOutput {
         guard case let .singleFingerCandidate(touchID, startPoint, startTime) = mode,
               activeTouches.count == 1,
+              !isKeyHoldingButton,
               let current = activeTouches[touchID],
               timestamp - startTime >= Self.holdCueDurationSeconds,
               Self.distance(from: startPoint, to: current) <= Self.tapMaxDriftPoints
@@ -181,25 +223,25 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         for sample in samples {
             activeTouches.removeValue(forKey: sample.id)
         }
-        return finishTouches(endedSamples: samples, at: timestamp, cursor: &cursor)
+        let output = finishTouches(endedSamples: samples, at: timestamp, cursor: &cursor)
+        cursor.isDragging = isDragging || isKeyHoldingButton
+        return output
     }
 
     mutating func cancelActiveTouches(
         cursor: inout PredictedCursorState,
         emitScrollCancel: Bool = false
     ) -> TrackpadGestureOutput {
-        let wasDragging = isDragging
+        let wasDragging = isDragging || isKeyHoldingButton
         let wasScrolling = mode == .twoFingerScroll
         activeTouches.removeAll()
         mode = .idle
+        isKeyHoldingButton = false
         scrollVelocityTracker.reset()
         cursor.resetCueAndDrag()
         var events: [InputEvent] = []
         if wasDragging {
-            let pos = cursor.normalizedPosition
-            events.append(
-                .pointerButton(button: .left, isDown: false, normalizedX: Float(pos.x), normalizedY: Float(pos.y))
-            )
+            events += buttonOutput(isDown: false, cursor: cursor).events
         }
         if emitScrollCancel, wasScrolling {
             events.append(.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled)))

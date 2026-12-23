@@ -19,10 +19,12 @@ extension WorkspaceRootView {
             .frame(width: snapshot.containerSize.width, height: snapshot.containerSize.height, alignment: .topLeading)
             .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
             .onAppear {
-                store.updateViewportPixels(size: layout.videoFrame.size, scale: displayScale)
+                store.pictureRegionChanged(to: layout.videoFrame.size)
+                store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
             }
             .onChange(of: layout.videoFrame.size) { _, size in
-                store.updateViewportPixels(size: size, scale: displayScale)
+                store.pictureRegionChanged(to: size)
+                store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
             }
         }
         .modifier(
@@ -83,8 +85,7 @@ extension WorkspaceRootView {
             isKeyboardShown: store.screenSetup.isKeyboardShown,
             isPad: isPadIdiom,
             pictureAspect: videoSize.height > 0 ? videoSize.width / videoSize.height : 16.0 / 10.0,
-            pictureShare: pictureShare,
-            isTrackpadLeading: isTrackpadLeading
+            pictureShare: pictureShare
         )
     }
 
@@ -95,10 +96,15 @@ extension WorkspaceRootView {
     ) -> some View {
         ZStack(alignment: .topLeading) {
             Group {
-                WorkspaceVideoRegionView(store: store, hostName: hostName, isPrivacyLocked: isPrivacyLocked)
-                    .contentShape(Rectangle())
-                    .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
-                    .placed(in: layout.videoFrame)
+                WorkspaceVideoRegionView(
+                    store: store,
+                    hostName: hostName,
+                    isPrivacyLocked: isPrivacyLocked,
+                    uncoveredBand: layout.uncoveredBand
+                )
+                .contentShape(Rectangle())
+                .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
+                .placed(in: layout.videoFrame)
                 if !isPrivacyLocked {
                     controls(layout: layout)
                     if layout.canResizePicture {
@@ -123,43 +129,43 @@ extension WorkspaceRootView {
 
     @ViewBuilder
     private func controls(layout: WorkspaceLayoutRects) -> some View {
-        let isFloating = layout.pose == .full
+        let isFloating = layout.keyboard?.arrangement == .halves && layout.pose == .full
         if let trackpad = layout.trackpadFrame {
-            TrackpadSurfaceView(
-                store: store,
-                isInputEnabled: store.isEffectiveInputEnabled,
-                isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames
-            )
-            .overlay(alignment: .topLeading) {
-                DictationButton(store: store)
-                    .padding(FoldGeometryAdapter.toolButtonInset)
+            VStack(spacing: 0) {
+                if store.isShortcutBarVisible {
+                    shortcutBar
+                        .background(DeckPalette.keyboardPanel.color)
+                }
+                TrackpadSurfaceView(
+                    store: store,
+                    isInputEnabled: store.isEffectiveInputEnabled,
+                    isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames
+                )
+                .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
             }
-            .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
             .placed(in: trackpad)
             .transition(.move(edge: .bottom))
         }
-        if let keyboard = layout.keyboardFrame {
-            VStack(spacing: 6) {
-                if isFloating || layout.trackpadFrame == nil {
-                    HStack(spacing: 8) {
-                        DictationButton(store: store)
-                        if store.isShortcutBarVisible {
-                            ShortcutBarView(store: store, height: 40)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                } else if store.isShortcutBarVisible {
-                    ShortcutBarView(store: store, height: 36)
-                        .padding(.horizontal, 6)
-                        .padding(.top, 6)
-                }
-                MacKeyboardView(store: store, isFloating: isFloating)
+        if let keyboard = layout.keyboard {
+            if layout.trackpadFrame == nil, !isFloating, store.isShortcutBarVisible {
+                shortcutBar
+                    .frame(width: max(0, layout.videoFrame.width - FoldGeometryAdapter.toolButtonReach))
+                    .offset(x: layout.videoFrame.minX, y: keyboard.frame.minY - Self.shortcutBarHeight)
             }
-            .background(isFloating ? .clear : DeckPalette.keyboardPanel.color)
-            .background(measureRegionFrame { WorkspaceMeasuredFrames(keyboardFrame: $0) })
-            .placed(in: keyboard)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            MacKeyboardView(store: store, placement: keyboard, isFloating: isFloating)
+                .background(measureRegionFrame { WorkspaceMeasuredFrames(keyboardFrame: $0) })
+                .placed(in: keyboard.frame)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+
+    private static var shortcutBarHeight: CGFloat {
+        48
+    }
+
+    private var shortcutBar: some View {
+        ShortcutBarView(store: store, height: 36)
+            .padding(6)
     }
 
     private func bannerRegion(layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> some View {
@@ -211,9 +217,6 @@ extension WorkspaceRootView {
                             openReadOnlyOptions: {
                                 store.upgradePromptReason = .readOnlyHost(hostName: hostName)
                             },
-                            swapSides: isPadIdiom && layout.canResizePicture
-                                ? { isTrackpadLeading.toggle() }
-                                : nil,
                             performTailnetAction: perform
                         ),
                         closeThen: { action in
@@ -263,33 +266,6 @@ private extension View {
     func placed(in frame: CGRect) -> some View {
         self.frame(width: frame.width, height: frame.height)
             .offset(x: frame.minX, y: frame.minY)
-    }
-}
-
-private struct WorkspaceVideoRegionView: View {
-    let store: WorkspaceStore
-    let hostName: String
-    let isPrivacyLocked: Bool
-
-    var body: some View {
-        let routing = store.screenSetup.routing(on: .picture)
-        VideoDisplaySurfaceView(
-            renderer: store.videoRenderer,
-            cursorState: store.cursorState,
-            showsPointer: routing == .movesPointer || store.screenSetup.view == .split
-        )
-        .overlay {
-            if !isPrivacyLocked {
-                IndirectPointerCaptureView(
-                    store: store,
-                    hostName: hostName,
-                    isRelativeTrackpadModeActive: routing == .movesPointer,
-                    isInputEnabled: store.isEffectiveInputEnabled,
-                    hasRenderedFrame: store.videoRenderer.hasRenderedFrame,
-                    isPrivacyLocked: false
-                )
-            }
-        }
     }
 }
 

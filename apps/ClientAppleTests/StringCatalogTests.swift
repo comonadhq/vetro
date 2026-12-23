@@ -254,16 +254,22 @@ struct StringCatalogTests {
             WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: true).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: false).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
-            MacKeyboardKeyFace(role: .page(.letters)).spokenName.key,
-            MacKeyboardKeyFace(role: .page(.symbols)).spokenName.key,
-            MacKeyboardKeyFace(role: .page(.shiftedSymbols)).spokenName.key,
-            MacKeyboardKeyFace(role: .functionRowToggle).spokenName.key,
+            MacKeyboardKeyFace(role: .function).spokenName.key,
+            MacKeyboardKeyFace(role: .dictation).spokenName.key,
             DisplayFocusSheetView.virtualDisplayFooter(canMutate: true).key,
             DisplayFocusSheetView.virtualDisplayFooter(canMutate: false).key,
             ClientLegalLinks.sectionTitle.key
         ])
         keys.append(contentsOf: ClientLegalLinks.upgradeSheetLinks.map(\.title.key))
         keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
+        keys.append(
+            contentsOf: MacKeyboardView.Layer.allCases
+                .flatMap { MacKeyboardView.layout(.block, layer: $0) }
+                .flatMap(\.rows).flatMap(\.self)
+                .map { MacKeyboardKeyFace(role: $0.role) }
+                .filter { $0.systemImage != nil }
+                .map(\.spokenName.key)
+        )
 
         for key in keys {
             #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings entry for model key: \(key)")

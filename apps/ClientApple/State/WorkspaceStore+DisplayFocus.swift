@@ -69,7 +69,6 @@ extension WorkspaceStore {
     }
 
     func updateViewportPixels(size: CGSize, scale: CGFloat) {
-        screenState.pictureRegionSize = size
         let safeScale = max(1, scale)
         let rawWidth = Int((size.width * safeScale).rounded())
         let rawHeight = Int((size.height * safeScale).rounded())

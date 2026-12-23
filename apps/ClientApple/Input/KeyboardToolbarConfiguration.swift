@@ -22,9 +22,9 @@ enum ToolbarEditableRow: String, CaseIterable, Identifiable, Equatable, Hashable
 
     var sectionTitle: LocalizedStringResource {
         switch self {
-        case .systemActions: "Function Row — System Actions"
-        case .mediaControls: "Function Row — Media Controls"
-        case .functionKeys: "Function Row — F1 to F12"
+        case .systemActions: "System Actions"
+        case .mediaControls: "Media Controls"
+        case .functionKeys: "F1 to F12"
         case .modifierRow: "Modifier Row"
         }
     }
@@ -257,14 +257,6 @@ struct KeyboardToolbarConfiguration: Codable, Equatable, Sendable {
         case .mediaControls: mediaControlsRow
         case .functionKeys: functionKeysRow
         case .modifierRow: modifierRow
-        }
-    }
-
-    func keyIDs(for functionRow: MacKeyboardView.FunctionRow) -> [String] {
-        switch functionRow {
-        case .systemActions: systemActionsRow
-        case .mediaControls: mediaControlsRow
-        case .functionKeys: functionKeysRow
         }
     }
 

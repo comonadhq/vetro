@@ -229,7 +229,13 @@
     "Tests/CoreProtocolTests/InputBlockReasonTests.swift",
     "apps/HostMacTests/HostInputBlockTests.swift",
     "apps/ClientAppleTests/ClientInputBlockTests.swift",
-    "apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift"
+    "apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift",
+    "apps/ClientAppleTests/PointerSpeedTests.swift",
+    "apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift",
+    "Tests/InputEngineTests/DoubleClickTests.swift",
+    "apps/ClientAppleTests/KeyTouchEngineTests.swift",
+    "apps/ClientAppleTests/SpaceMouseButtonTests.swift",
+    "apps/ClientAppleTests/PictureLiftTests.swift"
   ],
   "links": [
     {
@@ -873,7 +879,7 @@
     {
       "criterion": "KEYS-MEDIA-1",
       "controls": [
-        "keyboard-media-row-layout"
+        "keyboard-fn-layer"
       ]
     },
     {
@@ -1544,7 +1550,8 @@
       "controls": [
         "split-phone-no-bands",
         "full-edge-to-edge",
-        "split-ipad-share"
+        "split-ipad-share",
+        "full-keyboard-place"
       ]
     },
     {
@@ -1554,6 +1561,53 @@
         "tool-button-place",
         "banner-clear-of-controls",
         "banner-clear-of-crease"
+      ]
+    },
+    {
+      "criterion": "SM-POINTER-1",
+      "controls": [
+        "pointer-speed-curve",
+        "pointer-speed-one-path",
+        "pointer-speed-zoom",
+        "pointer-stops-at-edge",
+        "pointer-survives-second-touch",
+        "pointer-one-finger-counter"
+      ]
+    },
+    {
+      "criterion": "SM-CLICK-1",
+      "controls": [
+        "tapped-modifier-click",
+        "tapped-modifier-drag",
+        "host-click-count"
+      ]
+    },
+    {
+      "criterion": "SM-KEYS-1",
+      "controls": [
+        "keyboard-letter-order",
+        "keyboard-key-repeat",
+        "keyboard-chord",
+        "keyboard-fn-tap-and-hold",
+        "keyboard-cancel",
+        "keyboard-nearest-key"
+      ]
+    },
+    {
+      "criterion": "SM-SPACE-1",
+      "controls": [
+        "keyboard-space-button",
+        "space-click-and-drag",
+        "space-types-else",
+        "space-button-release",
+        "space-with-modifier"
+      ]
+    },
+    {
+      "criterion": "SM-LIFT-1",
+      "controls": [
+        "picture-lift-follows-pointer",
+        "picture-lift-tap"
       ]
     },
     {

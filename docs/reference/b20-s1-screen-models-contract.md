@@ -16,22 +16,46 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 ## Layout
 
 - `FoldGeometryAdapter.computeLayout(for:)` gives each region in screen points, with no padding and no gap (`apps/ClientApple/Layout/FoldGeometryAdapter.swift`).
-- Full gives the picture the whole screen, also behind the status bar and the home indicator. The keyboard floats.
-- Split on an iPhone gives the picture its natural height at full width. The keyboard and the trackpad share the rest.
-- Split on an iPad in landscape starts with 60 percent for the picture. A divider moves it from 45 to 75 percent, and Swap Sides changes the trackpad side.
+- Full gives the picture the whole screen, also behind the status bar and the home indicator.
+- Split on an iPhone gives the picture its natural height at full width. The trackpad touches the picture, and the keys are at the bottom.
+- Split on an iPad in landscape starts with 60 percent for the picture. A divider moves it from 45 to 73 percent.
+- A control area of 1000 points or more puts the keys in two halves at the sides. The trackpad is in the exact centre between them.
+- With the keyboard open in Full, a screen of 600 points or more shows the two halves at the lower corners. A narrow screen shows the same block of keys as Split, and the picture moves above it.
 - An iPhone in landscape is always Full, because a split picture is too small there.
 - A half-open fold puts the picture above the crease and the controls below it. An open fold with a vertical crease puts them side by side.
 - The Client reports the size of the picture region, not of the screen, for the shape of the Vetro Display.
 
 ## Controls
 
-- `ToolFanView` shows one button. In Split it stays on the trackpad. In Full it floats at the lower right corner, and it fades after 3 seconds (`apps/ClientApple/UI/Deck/ToolFanView.swift`).
+- `ToolFanView` shows one button. In Split it stays on the trackpad. In Full it floats at the lower right corner, or between the two key halves, and it fades after 3 seconds (`apps/ClientApple/UI/Deck/ToolFanView.swift`).
 - The fan shows Pointer, Touch, Split View, Keyboard, Windows and This Mac, each with a name and a symbol. A white edge marks each active tool.
 - With VoiceOver or an accessibility text size, a list replaces the fan.
 - An open fan is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it, and a closed fan has no hidden tools.
 - `MacPanelView` holds sound, clipboard, files, zoom, resources, power, care, help and End Session (`apps/ClientApple/UI/Deck/MacPanelView.swift`). It replaces the top strip, the deck bar and both More menus.
 - The panel opens as high as its content, so End Session is visible without a scroll at the default text size.
 - End Session needs 2 taps, because the panel opens first.
+
+## Pointer
+
+- The picture and the trackpad use one gesture engine and one finger counter, so a finger on each surface counts as two fingers (`WorkspaceStore.makeTouchID()`).
+- `PointerSurface` gives one pointer speed for each surface. One finger point moves the pointer 0.6 points on the shown picture below 40 points in a second. The factor rises to 2.4 at 600 points in a second (`apps/ClientApple/Input/PointerSurface.swift`).
+- The pointer stops when the finger leaves the surface where it started. The button of a drag stays down until the finger lifts.
+- A tapped Shift, Control, Option or Command holds for the next key, click or drag (`apps/ClientApple/Input/PhysicalKeyboardForwarder.swift`).
+- The Host counts the presses of one button inside the double-click time of the Mac, so a double click opens a file (`Sources/InputEngine/ClickCounter.swift`).
+
+- While floating keys cover the Mac, the picture moves up or down so that the pointer stays above them. `PredictedCursorState.shownPictureRect(videoSize:in:)` gives one place to the picture, the pointer and each tap (`apps/ClientApple/Video/PredictedCursorState.swift`). In Touch, the picture waits until the finger lifts.
+
+## Keyboard
+
+- `MacKeyboardView.layout(_:layer:toolbar:)` gives the keys of three arrangements: a block of 10 columns, a joined block of 12 columns, and two halves of 6 columns (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).
+- `KeyboardPlan` gives the frame of each key from the panel size. A touch in a gap goes to the nearest key inside 12 points (`apps/ClientApple/Layout/KeyboardPlan.swift`).
+- The base layer has letters, digits, comma, period, Esc, Tab, dictation, the modifiers and the arrows. No key moves in a pose.
+- The `fn` layer has F1 to F12, the other marks, and the system, media, brightness and volume keys. The arrows change to Home, End, Page Up and Page Down, and Delete changes to Forward Delete.
+- A tap on `fn` or a modifier is for one key. A hold keeps it, and a second thumb can use it with no wait.
+- Command is on the right half, because the left half has Tab and the letters of the common shortcuts.
+- `KeyTouchEngine` changes touches into key presses (`apps/ClientApple/Input/KeyTouchEngine.swift`). A letter goes out when the finger lifts, or when the next finger lands. Delete and the arrows repeat after 0.4 seconds.
+- Space is the mouse button while exactly one finger moves the pointer and no key was typed after it landed. The key shows Click. A press clicks, and a hold drags.
+- A slide on a key has no meaning. In each other state, Space types a space. An assistive tool always types a space.
 
 ## Blocked input
 
@@ -58,6 +82,11 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Given each Mac, then its last setup returns. A hardware keyboard on an iPad opens Full, and the old setup returns without it [criterion:SM-SETUP-1].
 - Given 5 iPhone and 3 iPad sizes, then Full gives the picture the whole screen. Split shows picture, keyboard and trackpad with no empty band [criterion:SM-LAYOUT-1].
 - Given each tool, then it changes one thing. The button stays on screen, clear of the menu bar, the keyboard and each banner [criterion:SM-TOOL-1].
+- Given one finger path, then each surface gives one pointer path, and a diagonal stays a diagonal. The pointer stops at the edge of the surface. Two fingers on two surfaces count as two [criterion:SM-POINTER-1].
+- Given a tapped modifier, then the next click or drag has it, and then it is free. Given a second click in one place, then the Mac gets a double click [criterion:SM-CLICK-1].
+- Given two fast thumbs, then the letters keep their order. Given a chord, a repeat or `fn`, then each touch gives one result. A cancel leaves 0 keys down [criterion:SM-KEYS-1].
+- Given one moving finger, then Space clicks and drags. Given each other state, then Space types. Given a model, view, keyboard, focus or View-Only change, then the button goes up one time [criterion:SM-SPACE-1].
+- Given floating keys, then a low pointer comes above them, and the menu bar comes back. A tap hits the drawn Mac point at each zoom [criterion:SM-LIFT-1].
 - Given a locked, View-Only or refused Mac, or an open password field, then the Host sends 1 reason and injects 0 events. The Client names the state and 1 next step [criterion:SM-BLOCK-1].
 
 ## Tests
@@ -70,10 +99,18 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-RELEASE-1 | `screen-model-release` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-RELEASE-1 | `fullscreen-trackpad-mode-switch-cancel` | `apps/ClientAppleTests/FullScreenTrackpadModeTests.swift` |
 | SM-SETUP-1 | `screen-setup-per-mac`, `screen-hardware-input` | `apps/ClientAppleTests/ScreenModelTests.swift` |
-| SM-LAYOUT-1 | `split-phone-no-bands`, `full-edge-to-edge`, `split-ipad-share` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
+| SM-LAYOUT-1 | `split-phone-no-bands`, `full-edge-to-edge`, `split-ipad-share`, `full-keyboard-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
+| SM-POINTER-1 | `pointer-speed-curve`, `pointer-speed-one-path`, `pointer-speed-zoom`, `pointer-stops-at-edge`, `pointer-survives-second-touch`, `pointer-one-finger-counter` | `apps/ClientAppleTests/PointerSpeedTests.swift` |
+| SM-CLICK-1 | `tapped-modifier-click`, `tapped-modifier-drag` | `apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift` |
+| SM-CLICK-1 | `host-click-count` | `Tests/InputEngineTests/DoubleClickTests.swift` |
+| SM-KEYS-1 | `keyboard-letter-order`, `keyboard-key-repeat`, `keyboard-chord`, `keyboard-fn-tap-and-hold`, `keyboard-cancel` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
+| SM-KEYS-1 | `keyboard-nearest-key` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` |
+| SM-SPACE-1 | `keyboard-space-button` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
+| SM-SPACE-1 | `space-click-and-drag`, `space-types-else`, `space-button-release`, `space-with-modifier` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
+| SM-LIFT-1 | `picture-lift-follows-pointer`, `picture-lift-tap` | `apps/ClientAppleTests/PictureLiftTests.swift` |
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-BLOCK-1 | `client-input-block-notice` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |

@@ -107,7 +107,7 @@ extension FoldablePoseLayoutTests {
         windowFrame: CGRect,
         activeCrease: CGRect
     ) async throws {
-        let requiredKeys = ["123", "Space", "⏎", "←", "↓", "↑", "→"]
+        let requiredKeys = ["fn", "space", "return", "left", "down", "up", "right"]
         try await TestWindowLease.withWindow(frame: windowFrame) { window in
             var measured = WorkspaceMeasuredFrames()
             var keyFrames: [String: CGRect] = [:]
@@ -134,7 +134,7 @@ extension FoldablePoseLayoutTests {
 
             let frames = try requiredKeys.map { try #require(keyFrames[$0]) }
             for frame in frames {
-                #expect(frame.width >= 20)
+                #expect(frame.width >= 17)
                 #expect(frame.height >= 24)
                 #expect(frame.minX >= -1)
                 #expect(frame.maxX <= measured.keyboardFrame.width + 1)

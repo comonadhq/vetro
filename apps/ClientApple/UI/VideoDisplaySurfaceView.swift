@@ -10,7 +10,7 @@ struct VideoDisplaySurfaceView: View {
     var body: some View {
         GeometryReader { geometry in
             let containerSize = geometry.size
-            let fittedRect = PredictedCursorState.fittedVideoRect(videoSize: renderer.videoSize, in: containerSize)
+            let fittedRect = cursorState.shownPictureRect(videoSize: renderer.videoSize, in: containerSize)
             let zoomScale = cursorState.zoomScale
             let translateX = -cursorState.viewportOffset.x * fittedRect.width * zoomScale
             let translateY = -cursorState.viewportOffset.y * fittedRect.height * zoomScale

@@ -181,10 +181,6 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         }
     }
 
-    mutating func limitOnScreenModifiers(to shown: KeyModifiers) {
-        onScreenModifiers.formIntersection(shown)
-    }
-
     mutating func beginHeldOnScreenModifier(_ modifier: ToolbarModifierKey) -> [InputEvent] {
         guard !isForwardingPaused, heldOnScreenModifiers[modifier.scancode] == nil else {
             return []
