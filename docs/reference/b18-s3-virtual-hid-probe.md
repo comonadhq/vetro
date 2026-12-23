@@ -25,7 +25,7 @@ A device from this grant always reports `HIDVirtualDevice` and the transport `Vi
 | Globe key alone and Globe window shortcuts | Partial in third-party reports | Works in third-party reports | Candidate |
 | Direct touch on the Mac picture from iPhone or iPad | Not possible | One third-party report on macOS 27, with a private property | Research only |
 | Keyboard and relative mouse for games that read raw devices | Probably not seen | Expected to work | Candidate |
-| Gamepad | Not possible | Third-party reports show it on macOS 27 with permitted device IDs only. Apple gives no guarantee | Candidate with a legal check |
+| Gamepad | Not possible | Third-party reports show it with a permitted device ID. Our own ID with the extended gamepad layout can also work | Probe decides |
 | Caps Lock state from the Mac | Not available | The Mac sends the LED state to the device | Small gain |
 | Unicode text, emoji and dictation | Works | Not possible, because reports hold key positions | Keep `CGEvent` |
 | Absolute pointer, scroll phases and momentum | Works | Worse, because pointer acceleration changes the position | Keep `CGEvent` |
@@ -39,7 +39,7 @@ A device from this grant always reports `HIDVirtualDevice` and the transport `Vi
 ## Rows to measure
 
 The owner runs `scripts/probe-virtual-hid.sh` on macOS 27.3 with the signed probe app.
-Each row sends one harmless key through `CGEventPost` and one through the virtual keyboard, with 0 passwords and 0 Return keys.
+Rows 1 to 10 each send one harmless key through `CGEventPost` and one through the virtual keyboard, with 0 passwords and 0 Return keys.
 The run is valid only when row 1 types 1 character through each path. If it does not, record the entitlement and permission state and stop.
 Rows 2, 3 and 5 also record the active keyboard layout, `CGSSessionScreenIsLocked` and `IsSecureEventInputEnabled()`.
 
@@ -55,6 +55,8 @@ Rows 2, 3 and 5 also record the active keyboard layout, `CGSSessionScreenIsLocke
 | 8 | Probe window that logs `GCKeyboard` and `GCMouse` | not measured | not measured |
 | 9 | Process stopped while a key is down | not measured | not measured |
 | 10 | Dark display while the Mac is awake | not measured | not measured |
+| 11 | Gamepad with our own device ID and the extended layout, read by `GCController` | not possible | not measured |
+| 12 | Gamepad with a permitted device ID, as a local control only | not possible | not measured |
 
 The report also records device creation, removal after close, Keyboard Setup Assistant, and each new permission prompt.
 
