@@ -105,6 +105,10 @@ struct WorkspaceLayoutRects: Equatable, Sendable {
         pose == .full ? containerSize : videoFrame.size
     }
 
+    func showsPointer(for setup: ScreenSetup) -> Bool {
+        pose != .full || setup.routing(on: .picture) == .movesPointer
+    }
+
     var uncoveredBand: ClosedRange<CGFloat>? {
         guard pose == .full, let keyboard, keyboard.frame.minY < videoFrame.maxY else {
             return nil

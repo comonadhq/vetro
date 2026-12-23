@@ -71,6 +71,25 @@ extension FoldablePoseLayoutTests {
         }
     }
 
+    @Test("An iPhone that turns to landscape in Split gets the picture of Full [control:full-in-phone-landscape]")
+    func phoneLandscapeIsFullForEachSetup() {
+        let turned = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
+            containerSize: CGSize(width: 874, height: 402),
+            view: .split
+        ))
+        let upright = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
+            containerSize: CGSize(width: 402, height: 874),
+            view: .split
+        ))
+        let touch = ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
+        let pointer = ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
+        #expect(turned.pose == .full)
+        #expect(!turned.showsPointer(for: touch))
+        #expect(turned.showsPointer(for: pointer))
+        #expect(upright.pose == .split)
+        #expect(upright.showsPointer(for: touch))
+    }
+
     @Test("Keys sit at the thumbs in landscape, and a phone in portrait keeps one block [control:full-keyboard-place]")
     func keyboardPlaceInFull() throws {
         let landscape = FoldGeometrySnapshot(

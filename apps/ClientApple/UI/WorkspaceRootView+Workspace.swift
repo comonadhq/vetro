@@ -18,6 +18,9 @@ extension WorkspaceRootView {
             )
             .frame(width: snapshot.containerSize.width, height: snapshot.containerSize.height, alignment: .topLeading)
             .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
+            .background((layout.pose == .full ? .black : palette.canvas.color).ignoresSafeArea())
+            .persistentSystemOverlays(layout.pose == .full ? .hidden : .automatic)
+            .statusBarHidden(layout.pose == .full)
             .onAppear {
                 store.pictureRegionChanged(to: layout.videoFrame.size)
                 store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
@@ -40,7 +43,6 @@ extension WorkspaceRootView {
                 }
             }
         )
-        .background((store.screenSetup.view == .full ? .black : palette.canvas.color).ignoresSafeArea())
         .background(
             PhysicalKeyboardCaptureView(
                 store: store,
@@ -54,8 +56,6 @@ extension WorkspaceRootView {
             store.showInputBlockNotice()
         }
         .defersSystemGestures(on: .all)
-        .persistentSystemOverlays(store.screenSetup.view == .full ? .hidden : .automatic)
-        .statusBarHidden(store.screenSetup.view == .full)
     }
 
     private var isReadOnlyMac: Bool {
@@ -101,6 +101,7 @@ extension WorkspaceRootView {
                     store: store,
                     hostName: hostName,
                     isPrivacyLocked: isPrivacyLocked,
+                    showsPointer: layout.showsPointer(for: store.screenSetup),
                     uncoveredBand: layout.uncoveredBand
                 )
                 .contentShape(Rectangle())
@@ -181,6 +182,7 @@ extension WorkspaceRootView {
         let buttonCenter = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
         ToolFanView(
             setup: store.screenSetup,
+            isOverPicture: layout.pose == .full,
             canSplit: FoldGeometryAdapter.canSplit(snapshot),
             blockedReason: isReadOnlyMac ? "This Mac is read-only." : store.inputBlockReason?.title,
             listRoom: FoldGeometryAdapter.toolListRoom(above: buttonCenter, snapshot: snapshot),

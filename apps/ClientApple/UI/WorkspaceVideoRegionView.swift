@@ -4,6 +4,7 @@ struct WorkspaceVideoRegionView: View {
     let store: WorkspaceStore
     let hostName: String
     let isPrivacyLocked: Bool
+    let showsPointer: Bool
     let uncoveredBand: ClosedRange<CGFloat>?
 
     private struct PictureView: Equatable {
@@ -52,7 +53,7 @@ struct WorkspaceVideoRegionView: View {
         return VideoDisplaySurfaceView(
             renderer: store.videoRenderer,
             cursorState: store.cursorState,
-            showsPointer: routing == .movesPointer || store.screenSetup.view == .split
+            showsPointer: showsPointer
         )
         .overlay {
             if !isPrivacyLocked {

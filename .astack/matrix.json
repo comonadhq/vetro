@@ -1558,7 +1558,8 @@
         "full-keyboard-fits",
         "shortcut-bar-place",
         "split-keeps-trackpad",
-        "split-divider-stays"
+        "split-divider-stays",
+        "full-in-phone-landscape"
       ]
     },
     {

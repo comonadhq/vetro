@@ -84,6 +84,7 @@ struct PictureLiftTests {
                 store: store,
                 hostName: "Studio Mac",
                 isPrivacyLocked: false,
+                showsPointer: true,
                 uncoveredBand: Self.band
             ).frame(width: Self.screen.width, height: Self.screen.height))
             host.safeAreaRegions = []

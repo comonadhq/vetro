@@ -64,6 +64,7 @@ extension ScreenTool {
 
 struct ToolFanView: View {
     let setup: ScreenSetup
+    let isOverPicture: Bool
     let canSplit: Bool
     let blockedReason: LocalizedStringResource?
     let listRoom: CGSize
@@ -155,7 +156,7 @@ struct ToolFanView: View {
                     .accessibilityHidden(true)
             }
         }
-        .opacity(isResting && blockedReason == nil && setup.view == .full ? 0.45 : 1)
+        .opacity(isResting && blockedReason == nil && isOverPicture ? 0.45 : 1)
         .accessibilityLabel("Vetro Controls")
         .accessibilityValue(Text(blockedReason ?? (setup.model == .pointer ? "Pointer" : "Touch")))
         .accessibilityHint(isOpen ? "Closes the controls" : "Changes how you control the Mac")
