@@ -1544,7 +1544,8 @@
       "criterion": "SM-SETUP-1",
       "controls": [
         "screen-setup-per-mac",
-        "screen-hardware-input"
+        "screen-hardware-input",
+        "screen-hardware-keeps-choice"
       ]
     },
     {

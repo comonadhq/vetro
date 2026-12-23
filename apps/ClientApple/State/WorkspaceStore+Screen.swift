@@ -9,6 +9,8 @@ enum TypingView: Equatable, Sendable {
 
 struct ClientScreenState {
     var setup = ScreenSetup.firstUse(isPad: false)
+    var setupHostKey: String?
+    var hasHardwareInput = false
     var setupBeforeHardwareInput: ScreenSetup?
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
@@ -69,11 +71,16 @@ extension WorkspaceStore {
 
     func restoreScreenSetup(isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad) {
         screenState.typingView = .idle
-        let saved = activeConnectedHostPublicKeyHex.flatMap {
+        let hostKey = activeConnectedHostPublicKeyHex
+        guard hostKey == nil || hostKey != screenState.setupHostKey else {
+            return
+        }
+        screenState.setupHostKey = hostKey
+        let saved = hostKey.flatMap {
             ScreenSetupPreference.load(hostKey: $0, from: productivityConfig.toolbarDefaults)
         }
         let setup = saved ?? .firstUse(isPad: isPad)
-        if screenState.setupBeforeHardwareInput != nil {
+        if screenState.hasHardwareInput {
             screenState.setupBeforeHardwareInput = setup
             applyScreenSetup(setup.forHardwareInput)
         } else {
@@ -82,10 +89,14 @@ extension WorkspaceStore {
     }
 
     func hardwareInputChanged(isConnected: Bool) {
-        if isConnected, screenState.setupBeforeHardwareInput == nil {
+        guard isConnected != screenState.hasHardwareInput else {
+            return
+        }
+        screenState.hasHardwareInput = isConnected
+        if isConnected {
             screenState.setupBeforeHardwareInput = screenSetup
             applyScreenSetup(screenSetup.forHardwareInput)
-        } else if !isConnected, let previous = screenState.setupBeforeHardwareInput {
+        } else if let previous = screenState.setupBeforeHardwareInput {
             screenState.setupBeforeHardwareInput = nil
             applyScreenSetup(previous)
         }

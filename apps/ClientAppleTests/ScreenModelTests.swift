@@ -104,6 +104,27 @@ struct ScreenModelTests {
         #expect(chosen.view == .split)
     }
 
+    @Test("A selected view stays when a mouse wakes or the Session comes back [control:screen-hardware-keeps-choice]")
+    func selectedViewSurvivesASecondHardwareEvent() {
+        let store = makeStore(defaults: nil)
+        store.activeConnectedHostPublicKeyHex = "studio"
+        store.restoreScreenSetup(isPad: true)
+        store.hardwareInputChanged(isConnected: true)
+        store.selectScreenTool(.split)
+        let split = ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
+
+        store.hardwareInputChanged(isConnected: true)
+        #expect(store.screenSetup == split)
+        store.restoreScreenSetup(isPad: true)
+        #expect(store.screenSetup == split)
+
+        store.activeConnectedHostPublicKeyHex = "laptop"
+        store.restoreScreenSetup(isPad: false)
+        #expect(store.screenSetup == ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false))
+        store.hardwareInputChanged(isConnected: false)
+        #expect(store.screenSetup == ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
+    }
+
     private func makeStore(defaults: UserDefaults?) -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
         return WorkspaceStore(
