@@ -19,13 +19,25 @@ struct MacPanelView: View {
     let closeThen: (@escaping () -> Void) -> Void
 
     @ScaledMetric(relativeTo: .caption) private var tileHeight: CGFloat = 76
+    @ScaledMetric(relativeTo: .caption) private var tileWidth: CGFloat = 92
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var contentHeight: CGFloat = 480
+
+    private static let widestTile: CGFloat = 280
+    private static let highestEmptyTile: CGFloat = 132
+
+    private var minTileHeight: CGFloat {
+        min(tileHeight, Self.highestEmptyTile)
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
                 header
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 10)], spacing: 10) {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: min(tileWidth, Self.widestTile)), spacing: 10)],
+                    spacing: 10
+                ) {
                     soundTile
                     clipboardTile
                     clipboardSyncTile
@@ -66,7 +78,7 @@ struct MacPanelView: View {
                 Text(verbatim: hostName)
                     .font(.title2.weight(.bold))
                     .foregroundStyle(palette.textPrimary.color)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 Text(connectionLine)
                     .font(.subheadline)
                     .foregroundStyle(palette.textSecondary.color)
@@ -86,6 +98,7 @@ struct MacPanelView: View {
                 .accessibilityIdentifier("workspace.readOnlyBadgeButton")
             }
             KitBarButton(kind: .close) { closeThen {} }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .accessibilityElement(children: .contain)
     }
@@ -156,7 +169,7 @@ struct MacPanelView: View {
         ZoomScaleControlView(
             zoomScale: store.cursorState.zoomScale,
             viewportCenter: store.cursorState.activeViewportCenter,
-            minHeight: tileHeight,
+            minHeight: minTileHeight,
             onZoomScaleChange: { store.setZoomScale($0, centeredAt: $1) }
         )
     }
@@ -259,11 +272,11 @@ struct MacPanelView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(isOn ? .white : palette.textPrimary.color)
                 .multilineTextAlignment(.center)
-                .lineLimit(2)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 .minimumScaleFactor(0.85)
         }
-        .padding(.horizontal, 6)
-        .frame(maxWidth: .infinity, minHeight: tileHeight)
+        .padding(6)
+        .frame(maxWidth: .infinity, minHeight: minTileHeight)
         .background(
             isOn ? KitTint.blue.color : palette.card.color,
             in: .rect(cornerRadius: 18, style: .continuous)
