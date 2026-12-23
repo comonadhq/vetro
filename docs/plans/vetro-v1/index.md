@@ -8,7 +8,7 @@ delegate: on
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
 execute: none
-reviewed: 2026-12-20
+reviewed: 2026-12-23
 terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cursor, Vetro Display, Focus Window, Device Group, Entitlement Mode, Tailnet Node, Remote Setup]
 ---
 
@@ -29,7 +29,7 @@ Done when. iPhone and iPad Clients control the macOS Host across LAN, Tailscale,
 - In. Noise across LAN, Tailscale, and BYO Cloudflare Named or Quick Tunnel (`Dual-WSS` + JWKS) in `v1.0`, with notarized DMG and Homebrew Cask. The open-source Go Comonad E2EE relay (`B07`, `#18`) moves to `M4` after `v1.0` (`D34`).
 - In. Gate health, Mac keep-awake, lock, sleep and care, Mac trackpad gestures, VoiceOver, nine languages, app rename, and 1.0 manifest/notices (B13 to B16, B19, D21, D30).
 - In. iOS Widgets, Control Center, and Siri Shortcuts for Session launch (`#19`) and no-Session Mac power actions (`#169`) in `B08` (D32, `B08 D1`).
-- In. LAN Wake-on-LAN (`#103`) and user-space opt-in biometric Lock Screen unlock (`#63`, with threat-model ADR) in `B18`. Apple virtual HID plus Data Protection Keychain (`#106`) joins when granted (D32, `B18 D9`).
+- In. LAN Wake-on-LAN (`#103`) and user-space opt-in biometric Lock Screen unlock (`#63`, with threat-model ADR) in `B18`. The owner reports the Apple virtual HID grant (`#106`), so `B18/S3` runs now and does not block `v1.0` (D32, `B18 D9`, `B18 D13`).
 - In. Targeted delta security audit (`B06/S4`) of `B08` and `B18`, plus CI flake fixes (`#151`, `#175`, `#181`). Also fix Medium audit tickets (`#130` to `#137`) and update the website (`#196`) before `B06/S3` (`D34`).
 - Out. Go Comonad E2EE relay (`B07`, `#18`), Safari 26 WebCodecs Client (`B17`, `#20`), and Low audit tickets (`#139` to `#147`, `#149`). Also defer `v1.1` features (`#159` to `#168`, `#170` to `#173`, `#199`, `#200`) unless pulled in (`D34`).
 - Out. Gamified achievements in v1.0, third-party analytics or purchase SDKs, Comonad-paid Cloudflare Tunnel hosting, and bypassing FileVault or non-Lock-Screen Secure Input.
