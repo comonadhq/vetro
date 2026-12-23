@@ -63,6 +63,15 @@ extension FoldablePoseLayoutTests {
         #expect(layout.reachedShare(of: 0.5, in: size) == 0.5)
     }
 
+    @Test("A drag of the divider after a cancelled drag starts from the new place [control:split-divider-cancel]")
+    func dividerDragStartsAgain() {
+        var drag = SplitDividerDrag()
+        #expect(abs(drag.share(from: 0.6, movedBy: -50, in: 1000) - 0.55) < 0.0001)
+        #expect(abs(drag.share(from: 0.55, movedBy: -100, in: 1000) - 0.5) < 0.0001)
+        drag.finish()
+        #expect(abs(drag.share(from: 0.5, movedBy: -2, in: 1000) - 0.498) < 0.0001)
+    }
+
     @Test("The list of tools stays inside each window and clear of the button [control:tool-list-fits]")
     func toolListStaysInsideTheWindow() {
         let sizes = Self.phones.map(\.size) + Self.phones.map { CGSize(width: $0.size.height, height: $0.size.width) }

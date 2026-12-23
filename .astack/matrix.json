@@ -1560,7 +1560,8 @@
         "split-keeps-trackpad",
         "split-divider-stays",
         "full-in-phone-landscape",
-        "split-divider-start"
+        "split-divider-start",
+        "split-divider-cancel"
       ]
     },
     {
