@@ -112,10 +112,7 @@ struct HostSessionConcurrencyTests {
         await controller.setViewOnly(true)
         await controller.setViewOnly(false)
         #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
-        #expect(try await receiveControlMessages(4, on: client) == [
-            .setInputEnabled(false), .inputBlock(.viewOnly),
-            .setInputEnabled(false), .inputBlock(.screenRecordingMissing)
-        ])
+        #expect(try await receiveControlMessages(2, on: client) == [.setInputEnabled(false), .setInputEnabled(false)])
 
         await captureSource.setStartFailure(nil)
         let selectPayload = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 1).encode()

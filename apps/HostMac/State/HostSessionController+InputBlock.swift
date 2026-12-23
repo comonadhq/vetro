@@ -10,11 +10,11 @@ extension HostSessionController {
         if isForcedViewOnly {
             return .accessibilityMissing
         }
-        if isViewOnly {
-            return .viewOnly
-        }
         if isScreenRecordingUnavailable {
             return .screenRecordingMissing
+        }
+        if isViewOnly {
+            return .viewOnly
         }
         if power.powerControlPort.isSecureEventInputEnabled() {
             return .passwordField
