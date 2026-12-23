@@ -423,7 +423,9 @@
                     dropUntilKeyframe = false
                 }
             }
-            Task { await sendLatestFrame(epoch: startedEpoch) }
+            if latestFrame?.isSent == false || snapshot.hasUnrecoveredGap {
+                Task { await sendLatestFrame(epoch: startedEpoch) }
+            }
             return decision
         }
     }

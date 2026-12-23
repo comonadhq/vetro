@@ -58,6 +58,31 @@
             #expect(rig.sent.map(\.isKeyframe) == [true, true])
         }
 
+        @Test("A slow connection that lost nothing gets no picture again [control:host-still-screen-no-repeat]")
+        func slowConnectionThatLostNothingGetsNoPictureAgain() async throws {
+            let rig = try await StillScreenRig()
+            try await rig.source.emit(makeStillBuffer(), timestampUs: 1000)
+            try await waitUntil { rig.sent.count == 1 }
+            for _ in 0 ..< 3 {
+                for pending in [1, 0] {
+                    let sample = CongestionSnapshot(rttMs: 25, pendingMediaFrames: pending, packetLossRatio: 0)
+                    _ = await rig.coordinator.reportCongestion(sample, ownerID: rig.ownerID)
+                }
+            }
+            try await Task.sleep(for: .milliseconds(30))
+            #expect(rig.sent.map(\.timestampUs) == [1000])
+
+            let gap = CongestionSnapshot(
+                rttMs: 25,
+                pendingMediaFrames: 0,
+                packetLossRatio: 0,
+                hasUnrecoveredGap: true
+            )
+            _ = await rig.coordinator.reportCongestion(gap, ownerID: rig.ownerID)
+            try await waitUntil { rig.sent.count == 2 }
+            #expect(rig.sent.map(\.isKeyframe) == [true, true])
+        }
+
         @Test(
             "A new capture and a new surface send no picture from before [control:host-no-old-picture]",
             arguments: [true, false]
