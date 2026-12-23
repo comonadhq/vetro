@@ -28,6 +28,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
     private(set) var physicalModifiers: KeyModifiers = []
     private(set) var onScreenModifiers: KeyModifiers = []
     private(set) var heldOnScreenModifiers: [UInt16: KeyModifiers] = [:]
+    private var modifiersHeldForPointer: [ToolbarModifierKey] = []
     private(set) var isForwardingPaused = false
     private(set) var lastPauseReason: KeyboardPauseReason?
     private(set) var counters = InputCheckCounters()
@@ -130,6 +131,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         physicalModifiers = []
         onScreenModifiers = []
         heldOnScreenModifiers.removeAll()
+        modifiersHeldForPointer.removeAll()
         if !releasedEvents.isEmpty {
             counters.syntheticReleasesCount += releasedEvents.count
             counters.lastEventSummary = "Synthetic release (\(releasedEvents.count) keys)"
@@ -206,6 +208,25 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         counters.keysReleasedCount += 1
         counters.lastEventSummary = "Release modifier 0x\(String(modifier.scancode, radix: 16))"
         return [.key(scancode: modifier.scancode, isDown: false, modifiers: activeModifiers)]
+    }
+
+    mutating func applyingTappedModifiers(to events: [InputEvent]) -> [InputEvent] {
+        var result: [InputEvent] = []
+        for event in events {
+            switch event {
+            case .pointerButton(_, isDown: true, _, _):
+                let tapped = ToolbarModifierKey.allCases.filter { onScreenModifiers.contains($0.keyModifier) }
+                modifiersHeldForPointer += tapped
+                result += tapped.flatMap { beginHeldOnScreenModifier($0) } + [event]
+            case .pointerButton(_, isDown: false, _, _):
+                let held = modifiersHeldForPointer
+                modifiersHeldForPointer.removeAll()
+                result += [event] + held.flatMap { endHeldOnScreenModifier($0) }
+            case .pointerMove, .scroll, .key, .dictatedText, .systemAction, .contentZoom:
+                result.append(event)
+            }
+        }
+        return result
     }
 
     mutating func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) -> [InputEvent] {

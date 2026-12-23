@@ -1,0 +1,63 @@
+import CoreProtocol
+import Foundation
+import Testing
+@testable import VetroClient
+
+extension KeyboardToolbarTests {
+    @MainActor
+    @Test("A tapped Command holds for the next click, and then it is free [control:tapped-modifier-click]")
+    func tappedModifierHoldsForOneClick() async throws {
+        let (store, transport) = try await makeStore()
+        store.toggleOnScreenModifier(.command)
+        await store.enqueueTrackpadOutput(click())?.value
+        await store.enqueueTrackpadOutput(click())?.value
+
+        #expect(await transport.sentInputEvents == [
+            .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),
+            button(isDown: true),
+            button(isDown: false),
+            .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: []),
+            button(isDown: true),
+            button(isDown: false)
+        ])
+        #expect(store.keyboardForwarder.effectiveOnScreenModifiers.isEmpty)
+        await store.disconnect(reason: "test complete")
+    }
+
+    @MainActor
+    @Test("A tapped Option holds for a full drag, and View-Only releases it [control:tapped-modifier-drag]")
+    func tappedModifierHoldsForOneDrag() async throws {
+        let (store, transport) = try await makeStore()
+        store.toggleOnScreenModifier(.option)
+        let move = InputEvent.pointerMove(normalizedX: 0.6, normalizedY: 0.5)
+        await store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [button(isDown: true), move], haptic: nil))?
+            .value
+        #expect(store.keyboardForwarder.effectiveOnScreenModifiers == [.option])
+        await store.releaseHeldInputsForHostViewOnly()
+
+        #expect(await transport.sentInputEvents == [
+            .key(scancode: MacKeycodeMap.option, isDown: true, modifiers: [.option]),
+            button(isDown: true),
+            move,
+            .key(scancode: MacKeycodeMap.option, isDown: false, modifiers: [])
+        ])
+        #expect(store.keyboardForwarder.effectiveOnScreenModifiers.isEmpty)
+        await store.disconnect(reason: "test complete")
+    }
+
+    @MainActor
+    private func makeStore() async throws -> (WorkspaceStore, GatedOrderTransport) {
+        let suiteName = "vetro.test.toolbar.pointer.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let fixture = try await makeConnectedToolbarStore(defaults: defaults)
+        return (fixture.store, fixture.transport)
+    }
+
+    private func button(isDown: Bool) -> InputEvent {
+        .pointerButton(button: .left, isDown: isDown, normalizedX: 0.5, normalizedY: 0.5)
+    }
+
+    private func click() -> TrackpadGestureOutput {
+        TrackpadGestureOutput(events: [button(isDown: true), button(isDown: false)], haptic: nil)
+    }
+}
