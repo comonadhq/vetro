@@ -236,7 +236,8 @@
     "apps/ClientAppleTests/KeyTouchEngineTests.swift",
     "apps/ClientAppleTests/SpaceMouseButtonTests.swift",
     "apps/ClientAppleTests/PictureLiftTests.swift",
-    "apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift"
+    "apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift",
+    "apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift"
   ],
   "links": [
     {
@@ -1614,7 +1615,9 @@
         "space-button-release",
         "space-with-modifier",
         "space-owns-the-button",
-        "space-assistive"
+        "space-assistive",
+        "space-one-finger",
+        "space-blocks-pinch"
       ]
     },
     {

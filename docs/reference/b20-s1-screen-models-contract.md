@@ -57,7 +57,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Command is on the right half, because the left half has Tab and the letters of the common shortcuts.
 - `KeyTouchEngine` changes touches into key presses (`apps/ClientApple/Input/KeyTouchEngine.swift`). A letter goes out when the finger lifts, or when the next finger lands. Delete and the arrows repeat after 0.4 seconds.
 - Space is the mouse button while exactly one finger moves the pointer and no key was typed after it landed. The key shows Click. A press clicks, and a hold drags.
-- While Space holds the button, a new touch on the picture does nothing.
+- While Space holds the button, one finger moves the pointer, and a second finger does nothing.
 - A slide on a key has no meaning. In each other state, Space types a space. An assistive tool always types a space.
 
 ## Blocked input
@@ -109,14 +109,15 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-POINTER-1 | `pointer-speed-curve`, `pointer-speed-one-path`, `pointer-speed-zoom`, `pointer-stops-at-edge`, `pointer-survives-second-touch`, `pointer-one-finger-counter` | `apps/ClientAppleTests/PointerSpeedTests.swift` |
 | SM-CLICK-1 | `tapped-modifier-click`, `tapped-modifier-drag`, `modifier-holders` | `apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift` |
-| SM-CLICK-1 | `modifier-quick-click` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
+| SM-CLICK-1 | `modifier-quick-click` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |
 | SM-CLICK-1 | `picture-double-tap` | `apps/ClientAppleTests/DirectPictureTouchTests.swift` |
 | SM-CLICK-1 | `host-click-count` | `Tests/InputEngineTests/DoubleClickTests.swift` |
 | SM-KEYS-1 | `keyboard-letter-order`, `keyboard-key-repeat`, `keyboard-chord`, `keyboard-fn-tap-and-hold`, `keyboard-fn-lock`, `keyboard-cancel` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
 | SM-KEYS-1 | `keyboard-nearest-key` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` |
-| SM-KEYS-1 | `keyboard-fn-lifts-first`, `keyboard-fast-rolls`, `keyboard-repeat-modifier` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
+| SM-SPACE-1 | `space-blocks-pinch` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |
+| SM-KEYS-1 | `keyboard-fn-lifts-first`, `keyboard-fast-rolls`, `keyboard-repeat-modifier` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |
 | SM-SPACE-1 | `keyboard-space-button` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
-| SM-SPACE-1 | `space-click-and-drag`, `space-types-else`, `space-button-release`, `space-with-modifier`, `space-owns-the-button`, `space-assistive` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
+| SM-SPACE-1 | `space-click-and-drag`, `space-types-else`, `space-button-release`, `space-with-modifier`, `space-owns-the-button`, `space-one-finger`, `space-assistive` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-POINTER-1 | `pointer-old-finger` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-LIFT-1 | `picture-lift-typing` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-LIFT-1 | `picture-lift-follows-pointer`, `picture-lift-tap`, `picture-lift-mouse` | `apps/ClientAppleTests/PictureLiftTests.swift` |

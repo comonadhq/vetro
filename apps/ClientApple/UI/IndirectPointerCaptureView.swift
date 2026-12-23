@@ -223,6 +223,7 @@ private extension IndirectPointerCaptureUIView {
             suppressDirectTouches(directTouches)
             return
         }
+        store.pictureTouched()
         store.cancelScrollMomentum(emitEndedIfDispatched: true)
         if pinchPhase != .idle || pendingPinchSwipePromotion {
             handleDirectTouchesBeganDuringPinch(directTouches, timestamp: timestamp, isRelativeTrackpad: false)

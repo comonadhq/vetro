@@ -41,16 +41,6 @@ struct WorkspaceVideoRegionView: View {
                     }
                 }
         }
-        .task(id: isTouched) {
-            guard !isTouched else {
-                store.pictureTouched()
-                return
-            }
-            try? await Task.sleep(for: .seconds(DirectPictureTouchEngine.secondTapMaxIntervalSeconds))
-            if !Task.isCancelled {
-                store.pictureTouchSettled()
-            }
-        }
     }
 
     private var picture: some View {

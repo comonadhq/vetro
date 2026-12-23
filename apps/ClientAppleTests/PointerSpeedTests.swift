@@ -46,6 +46,20 @@ struct PointerSpeedTests {
         #expect(moved[0].y == 0.5)
     }
 
+    @Test("A cancelled finger that still moves does not change the speed of the next finger")
+    func cancelledFingerDoesNotChangeTheSpeed() {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState()
+        let surface = PointerSurface(bounds: CGRect(x: 0, y: 0, width: 400, height: 200), pictureSize: Self.picture)
+        let sample = { (id: Int, x: CGFloat) in [TrackpadTouchSample(id: id, location: CGPoint(x: x, y: 100))] }
+        _ = engine.touchesBegan(sample(1, 50), at: 0, cursor: &cursor)
+        _ = engine.cancelActiveTouches(cursor: &cursor)
+        _ = engine.touchesBegan(sample(2, 100), at: 1, cursor: &cursor)
+        _ = engine.touchesMoved(sample(1, 60), at: 1.99, surface: surface, cursor: &cursor)
+        _ = engine.touchesMoved(sample(2, 120), at: 2, surface: surface, cursor: &cursor)
+        #expect(abs(cursor.normalizedPosition.x - (0.5 + 12.0 / 400)) < 0.0001)
+    }
+
     @Test("One finger path gives one pointer path on each surface shape [control:pointer-speed-one-path]")
     func onePathForEachSurface() {
         let points = [CGPoint(x: 100, y: 60), CGPoint(x: 120, y: 80), CGPoint(x: 126, y: 86)]

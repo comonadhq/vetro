@@ -90,6 +90,9 @@ extension IndirectPointerCaptureUIView {
             directTouchIdentifiers.removeValue(forKey: ObjectIdentifier(touch))
         }
         if directTouchIdentifiers.isEmpty {
+            if suppressedDirectTouches.isEmpty {
+                store.pictureTouchEnded()
+            }
             isDragPriorityTouchSequence = false
             activeDirectTouchSurfaceRevision = nil
         }

@@ -13,6 +13,7 @@ struct ClientScreenState {
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
     var typingView = TypingView.idle
+    var pictureReturn: Task<Void, Never>?
     var pictureRegionSize = CGSize(width: 320, height: 200)
 }
 
@@ -29,13 +30,22 @@ extension WorkspaceStore {
     }
 
     func pictureTouched() {
+        screenState.pictureReturn?.cancel()
         if screenState.typingView == .typing {
             screenState.typingView = .touchedAfterTyping
         }
     }
 
-    func pictureTouchSettled() {
-        if screenState.typingView == .touchedAfterTyping {
+    func pictureTouchEnded() {
+        screenState.pictureReturn?.cancel()
+        guard screenState.typingView == .touchedAfterTyping else {
+            return
+        }
+        screenState.pictureReturn = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(DirectPictureTouchEngine.secondTapMaxIntervalSeconds))
+            guard let self, !Task.isCancelled, screenState.typingView == .touchedAfterTyping else {
+                return
+            }
             screenState.typingView = .idle
         }
     }
@@ -58,6 +68,7 @@ extension WorkspaceStore {
     }
 
     func restoreScreenSetup(isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad) {
+        screenState.typingView = .idle
         let saved = activeConnectedHostPublicKeyHex.flatMap {
             ScreenSetupPreference.load(hostKey: $0, from: productivityConfig.toolbarDefaults)
         }

@@ -149,7 +149,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         case .holdCueArmed, .dragging, .swipePending, .swipeCommitted:
             true
         case .idle, .singleFingerCandidate, .singleFingerMove, .twoFingerCandidate, .twoFingerScroll:
-            false
+            isKeyHoldingButton
         }
     }
 
@@ -158,6 +158,10 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         at timestamp: TimeInterval,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
+        let samples = isKeyHoldingButton ? Array(samples.prefix(activeTouches.isEmpty ? 1 : 0)) : samples
+        guard !samples.isEmpty else {
+            return .empty
+        }
         if activeTouches.isEmpty {
             hasTypedDuringTouch = false
         }
@@ -196,10 +200,14 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         surface: PointerSurface,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
+        let samples = samples.filter { activeTouches[$0.id] != nil }
+        guard !samples.isEmpty else {
+            return .empty
+        }
         let previousTouches = activeTouches
         let previousCentroid = currentCentroid()
         defer { lastTouchTime = timestamp }
-        for sample in samples where activeTouches[sample.id] != nil {
+        for sample in samples {
             activeTouches[sample.id] = sample.location
         }
         return handleMoveForCurrentMode(

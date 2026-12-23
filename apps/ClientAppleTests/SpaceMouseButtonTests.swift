@@ -9,7 +9,7 @@ import UIKit
 @Suite("Space is the mouse button for the other thumb", .serialized, .timeLimit(.minutes(1)))
 struct SpaceMouseButtonTests {
     @MainActor
-    private struct Rig {
+    struct Rig {
         let store: WorkspaceStore
         let transport: GatedOrderTransport
         let trackpad: TrackpadControlUIView
@@ -38,7 +38,7 @@ struct SpaceMouseButtonTests {
         }
     }
 
-    private func makeRig() async throws -> Rig {
+    func makeRig() async throws -> Rig {
         let (store, transport) = try await FullScreenTrackpadModeTests().makeConnectedStore()
         store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
         let trackpad = TrackpadControlUIView(store: store)
@@ -54,7 +54,7 @@ struct SpaceMouseButtonTests {
         return Rig(store: store, transport: transport, trackpad: trackpad, keyboard: keyboard, placement: placement)
     }
 
-    private func isButton(_ event: InputEvent, isDown: Bool) -> Bool {
+    func isButton(_ event: InputEvent, isDown: Bool) -> Bool {
         if case .pointerButton(.left, isDown, _, _) = event {
             return true
         }
@@ -141,11 +141,11 @@ struct SpaceMouseButtonTests {
         #expect(!rig.store.trackpadEngine.isKeyHoldingButton)
     }
 
-    private func down(_ scancode: UInt16, _ modifiers: KeyModifiers = []) -> InputEvent {
+    func down(_ scancode: UInt16, _ modifiers: KeyModifiers = []) -> InputEvent {
         .key(scancode: scancode, isDown: true, modifiers: modifiers)
     }
 
-    private func keyDowns(_ rig: Rig) async -> [InputEvent] {
+    func keyDowns(_ rig: Rig) async -> [InputEvent] {
         await rig.sent().filter { if case .key(_, isDown: true, _) = $0 { true } else { false } }
     }
 
@@ -163,69 +163,6 @@ struct SpaceMouseButtonTests {
         #expect(events.first == down(MacKeycodeMap.command, [.command]))
         #expect(events.dropFirst().first.map { isButton($0, isDown: true) } == true)
         #expect(events.last == .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: []))
-    }
-
-    @Test(
-        "A tap right after Command lands is a Command click, and nothing latches [control:modifier-quick-click]"
-    )
-    func quickClickUnderAModifier() async throws {
-        let rig = try await makeRig()
-        defer { Task { await rig.store.disconnect(reason: "test complete") } }
-        let command = rig.key("modifier-8-left")
-        rig.keyboard.touchesBegan([command], with: nil)
-        let finger = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
-        rig.trackpad.touchesBegan([finger], with: SyntheticTouchEvent(at: 1))
-        rig.trackpad.touchesEnded([finger], with: SyntheticTouchEvent(at: 1.05))
-        rig.keyboard.touchesEnded([command], with: nil)
-        rig.tap(rig.key("w"))
-
-        let events = await rig.sent()
-        #expect(events.first == down(MacKeycodeMap.command, [.command]))
-        #expect(events.dropFirst().first.map { isButton($0, isDown: true) } == true)
-        #expect(events[3] == .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: []))
-        #expect(events[4] == down(MacKeycodeMap.keyW))
-    }
-
-    @Test("Fast thumbs: fn is for one key, and Space after a letter is a space [control:keyboard-fast-rolls]")
-    func rolledKeysUseTheNewState() async throws {
-        let rig = try await makeRig()
-        defer { Task { await rig.store.disconnect(reason: "test complete") } }
-        rig.tap(rig.key("fn"))
-        let apostrophe = rig.key("'", layer: .function)
-        let letterM = rig.key("m")
-        rig.keyboard.touchesBegan([apostrophe], with: nil)
-        rig.keyboard.touchesBegan([letterM], with: nil)
-        rig.keyboard.touchesEnded([apostrophe], with: nil)
-        rig.keyboard.touchesEnded([letterM], with: nil)
-        #expect(await keyDowns(rig) == [down(0x27), down(0x2E)])
-
-        let thumb = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
-        rig.trackpad.touchesBegan([thumb], with: SyntheticTouchEvent(at: 1))
-        rig.move(thumb, to: 120, at: 1.1)
-        let letterA = rig.key("a")
-        let space = rig.key("space")
-        rig.keyboard.touchesBegan([letterA], with: nil)
-        rig.keyboard.touchesBegan([space], with: nil)
-        rig.keyboard.touchesEnded([letterA], with: nil)
-        rig.keyboard.touchesEnded([space], with: nil)
-        #expect(await keyDowns(rig).suffix(2) == [down(MacKeycodeMap.keyA), down(MacKeycodeMap.space)])
-        #expect(await !rig.sent().contains { isButton($0, isDown: true) })
-    }
-
-    @Test("A tapped Shift stays on each repeat of an arrow [control:keyboard-repeat-modifier]")
-    func repeatKeepsTheTappedModifier() async throws {
-        let rig = try await makeRig()
-        defer { Task { await rig.store.disconnect(reason: "test complete") } }
-        rig.store.toggleOnScreenModifier(.shift)
-        let arrow = rig.key("right")
-        rig.keyboard.touchesBegan([arrow], with: nil)
-        let deadline = ContinuousClock.now + .seconds(5)
-        while await keyDowns(rig).count < 3, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        rig.keyboard.touchesEnded([arrow], with: nil)
-        #expect(await keyDowns(rig)
-            .prefix(3) == Array(repeating: down(MacKeycodeMap.rightArrow, [.shift]), count: 3)[...])
     }
 
     @Test("A tap on the picture does not drop the thing that Space drags [control:space-owns-the-button]")
@@ -274,48 +211,59 @@ struct SpaceMouseButtonTests {
         #expect(rig.store.trackpadEngine.activeTouches.isEmpty)
     }
 
-    @Test("The picture stays up while the person types, also right after a tap [control:picture-lift-typing]")
-    func typingAfterATapKeepsThePictureUp() async throws {
+    @Test(
+        "A second finger does not stop a drag with Space, on the trackpad or on the picture [control:space-one-finger]"
+    )
+    func secondFingerDoesNotStopTheDrag() async throws {
         let rig = try await makeRig()
         defer { Task { await rig.store.disconnect(reason: "test complete") } }
-        rig.store.pictureTouched()
+        let picture = IndirectPointerCaptureUIView(store: rig.store, isRelativeTrackpadModeActive: true)
+        picture.frame = CGRect(x: 0, y: 0, width: 402, height: 251)
+        let thumb = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
+        rig.trackpad.touchesBegan([thumb], with: SyntheticTouchEvent(at: 1))
+        rig.move(thumb, to: 120, at: 1.1)
+        rig.keyboard.touchesBegan([rig.key("space")], with: nil)
+        for (surface, time) in [(picture as UIView, 1.2), (rig.trackpad, 1.4)] {
+            let before = rig.store.cursorState.normalizedPosition.x
+            let second = SyntheticDirectTouch(location: CGPoint(x: 300, y: 50))
+            surface.touchesBegan([second], with: SyntheticTouchEvent(at: time))
+            rig.move(thumb, to: thumb.location.x + 20, at: time + 0.05)
+            rig.move(thumb, to: thumb.location.x + 20, at: time + 0.1)
+            surface.touchesEnded([second], with: SyntheticTouchEvent(at: time + 0.15))
+            #expect(rig.store.cursorState.normalizedPosition.x > before)
+            #expect(rig.store.trackpadEngine.mode == .singleFingerMove)
+        }
+        #expect(await !rig.sent().contains { isButton($0, isDown: false) })
+    }
+
+    @Test("The picture stays up while the person types, and a short tap lets it go [control:picture-lift-typing]")
+    func pictureStaysWhileThePersonTypes() async throws {
+        let rig = try await makeRig()
+        defer { Task { await rig.store.disconnect(reason: "test complete") } }
+        rig.store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: true))
+        let picture = IndirectPointerCaptureUIView(store: rig.store, isRelativeTrackpadModeActive: false)
+        picture.frame = CGRect(x: 0, y: 0, width: 874, height: 402)
+        let tapPicture = {
+            let finger = SyntheticDirectTouch(location: CGPoint(x: 400, y: 100))
+            picture.touchesBegan([finger], with: SyntheticTouchEvent(at: 1))
+            picture.touchesEnded([finger], with: SyntheticTouchEvent(at: 1.05))
+        }
+        let settle = { try await Task.sleep(for: .milliseconds(700)) }
+        tapPicture()
         rig.tap(rig.key("a"))
-        rig.store.pictureTouchSettled()
+        try await settle()
         #expect(rig.store.screenState.typingView == .typing)
-        rig.store.pictureTouched()
+        tapPicture()
         rig.tap(rig.key("a"))
-        rig.store.pictureTouchSettled()
+        try await settle()
         #expect(rig.store.screenState.typingView == .typing)
-        rig.store.pictureTouched()
-        rig.store.pictureTouchSettled()
+        tapPicture()
+        #expect(rig.store.screenState.typingView == .touchedAfterTyping)
+        try await settle()
         #expect(rig.store.screenState.typingView == .idle)
-    }
 
-    @Test("A system cancel types nothing and leaves no key down")
-    func systemCancelTypesNothing() async throws {
-        let rig = try await makeRig()
-        defer { Task { await rig.store.disconnect(reason: "test complete") } }
-        let command = rig.key("modifier-8-left")
-        let letter = rig.key("w")
-        rig.keyboard.touchesBegan([command], with: nil)
-        rig.keyboard.touchesBegan([letter], with: nil)
-        rig.keyboard.touchesCancelled([command, letter], with: nil)
-        #expect(await rig.sent() == [
-            down(MacKeycodeMap.command, [.command]),
-            .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: [])
-        ])
-    }
-
-    @Test("fn can lift a moment before its key, and the key still types [control:keyboard-fn-lifts-first]")
-    func functionKeyTypesWhenFnLiftsFirst() async throws {
-        let rig = try await makeRig()
-        defer { Task { await rig.store.disconnect(reason: "test complete") } }
-        let fn = rig.key("fn")
-        let f5 = rig.key("f5", layer: .function)
-        rig.keyboard.touchesBegan([fn], with: nil)
-        rig.keyboard.touchesBegan([f5], with: nil)
-        rig.keyboard.touchesEnded([fn], with: nil)
-        rig.keyboard.touchesEnded([f5], with: nil)
-        #expect(await keyDowns(rig) == [down(0x60)])
+        rig.tap(rig.key("a"))
+        rig.store.restoreScreenSetup(isPad: false)
+        #expect(rig.store.screenState.typingView == .idle)
     }
 }
