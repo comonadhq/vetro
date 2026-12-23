@@ -1,5 +1,5 @@
 import CoreProtocol
-import UIKit
+import SwiftUI
 
 enum TypingView: Equatable, Sendable {
     case idle
@@ -16,10 +16,14 @@ struct ClientScreenState {
     var isBlockNoticeVisible = false
     var typingView = TypingView.idle
     var pictureReturn: Task<Void, Never>?
+    var pictureMotion: Task<Void, Never>?
+    var isPicturePaused = false
     var pictureRegionSize = CGSize(width: 320, height: 200)
 }
 
 extension WorkspaceStore {
+    private static let pictureMotionSeconds: TimeInterval = 0.25
+
     var screenSetup: ScreenSetup {
         screenState.setup
     }
@@ -50,6 +54,42 @@ extension WorkspaceStore {
             }
             screenState.typingView = .idle
         }
+    }
+
+    var isPictureBetweenPlaces: Bool {
+        screenState.pictureMotion != nil || screenState.isPicturePaused
+    }
+
+    func movePicture(toLift lift: CGFloat, isAnimated: Bool) {
+        screenState.pictureMotion?.cancel()
+        screenState.pictureMotion = nil
+        screenState.isPicturePaused = false
+        let first = cursorState.pictureLift
+        guard isAnimated, first != lift else {
+            cursorState.movePicture(toLift: lift)
+            return
+        }
+        let start = CACurrentMediaTime()
+        screenState.pictureMotion = Task { [weak self] in
+            while let self, !Task.isCancelled {
+                let progress = min((CACurrentMediaTime() - start) / Self.pictureMotionSeconds, 1)
+                cursorState.movePicture(toLift: first + (lift - first) * UnitCurve.easeOut.value(at: progress))
+                guard progress < 1 else {
+                    screenState.pictureMotion = nil
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+        }
+    }
+
+    func pausePictureMotion() {
+        guard let motion = screenState.pictureMotion else {
+            return
+        }
+        motion.cancel()
+        screenState.pictureMotion = nil
+        screenState.isPicturePaused = true
     }
 
     func pictureRegionChanged(to size: CGSize) {

@@ -143,28 +143,35 @@ struct PredictedCursorState: Equatable, Sendable {
         Self.fittedVideoRect(videoSize: videoSize, in: containerSize).offsetBy(dx: 0, dy: -pictureLift)
     }
 
-    mutating func keepPointer(
-        in band: ClosedRange<CGFloat>?,
+    mutating func keepPointer(in band: ClosedRange<CGFloat>?, videoSize: CGSize, containerSize: CGSize) {
+        pictureLift = lift(keepingPointerIn: band, videoSize: videoSize, containerSize: containerSize)
+    }
+
+    mutating func movePicture(toLift lift: CGFloat) {
+        pictureLift = lift
+    }
+
+    func lift(
+        keepingPointerIn band: ClosedRange<CGFloat>?,
         videoSize: CGSize,
         containerSize: CGSize,
         startsFresh: Bool = false
-    ) {
-        if startsFresh {
-            pictureLift = 0
-        }
+    ) -> CGFloat {
         guard let band, !isMousePointer else {
-            pictureLift = 0
-            return
+            return 0
+        }
+        var start = self
+        if startsFresh {
+            start.pictureLift = 0
         }
         guard isCursorVisibleInViewport else {
-            return
+            return start.pictureLift
         }
-        let pointerY = cursorPoint(in: containerSize, videoSize: videoSize).y
+        let pointerY = start.cursorPoint(in: containerSize, videoSize: videoSize).y
         if pointerY > band.upperBound {
-            pictureLift += pointerY - band.upperBound
-        } else if pointerY < band.lowerBound {
-            pictureLift = max(0, pictureLift - (band.lowerBound - pointerY))
+            return start.pictureLift + pointerY - band.upperBound
         }
+        return max(0, start.pictureLift - max(0, band.lowerBound - pointerY))
     }
 
     var isCursorVisibleInViewport: Bool {

@@ -1649,7 +1649,8 @@
         "picture-lift-pinch-cancel",
         "picture-lift-resting-finger",
         "picture-lift-new-display",
-        "picture-lift-rotation"
+        "picture-lift-rotation",
+        "picture-lift-stops-for-finger"
       ]
     },
     {

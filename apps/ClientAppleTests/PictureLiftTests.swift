@@ -67,8 +67,13 @@ struct PictureLiftTests {
         cursor.keepPointer(in: 48 ... 497, videoSize: Self.mac, containerSize: landscape)
         #expect(cursor.pictureLift == 293.125)
         let portrait = CGSize(width: 834, height: 1194)
-        cursor.keepPointer(in: 48 ... 857, videoSize: Self.mac, containerSize: portrait, startsFresh: true)
-        #expect(cursor.pictureLift == 0.625)
+        let lift = cursor.lift(
+            keepingPointerIn: 48 ... 857,
+            videoSize: Self.mac,
+            containerSize: portrait,
+            startsFresh: true
+        )
+        #expect(lift == 0.625)
     }
 
     @Test("A pointer outside the enlarged part does not move the picture")
@@ -93,7 +98,7 @@ struct PictureLiftTests {
 
         func settles(at y: CGFloat) async -> Bool {
             let deadline = ContinuousClock.now + .seconds(3)
-            while shownY != y, ContinuousClock.now < deadline {
+            while shownY != y || store.isPictureBetweenPlaces, ContinuousClock.now < deadline {
                 window.layoutIfNeeded()
                 try? await Task.sleep(for: .milliseconds(10))
             }
@@ -164,6 +169,32 @@ struct PictureLiftTests {
             FixturePicture.present(on: renderer, size: CGSize(width: 3440, height: 1000))
             #expect(region.shownY == 90)
             #expect(await region.settles(at: 149))
+        }
+    }
+
+    @MainActor
+    @Test("The picture stops under a finger that lands while it moves back [control:picture-lift-stops-for-finger]")
+    func fingerStopsTheMovingPicture() async throws {
+        let start = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.9))
+        try await withRegion(model: .touch, cursor: start) { region in
+            let store = region.store
+            region.window.layoutIfNeeded()
+            store.screenState.typingView = .typing
+            #expect(await region.settles(at: 149))
+            let raised = store.cursorState.pictureLift
+            store.screenState.typingView = .idle
+            while store.cursorState.pictureLift == raised {
+                region.window.layoutIfNeeded()
+                try await Task.sleep(for: .milliseconds(4))
+            }
+            store.pausePictureMotion()
+            store.pictureTouchEngine.activeTouches = [1: CGPoint(x: 400, y: 100)]
+            let held = store.cursorState.pictureLift
+            #expect(held > 0)
+            _ = await region.staysAway(from: 0)
+            #expect(store.cursorState.pictureLift == held)
+            store.pictureTouchEngine.activeTouches = [:]
+            #expect(await region.settles(at: 362))
         }
     }
 

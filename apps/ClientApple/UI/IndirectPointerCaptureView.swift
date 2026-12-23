@@ -252,6 +252,7 @@ private extension IndirectPointerCaptureUIView {
         let wasDragging = store.pictureTouchEngine.isDragging
         let dragRevision = activeDragSurfaceRevision
         let samples = makeDirectSamples(from: directTouches)
+        store.pausePictureMotion()
         let output = store.pictureTouchEngine.touchesBegan(
             samples,
             at: timestamp,

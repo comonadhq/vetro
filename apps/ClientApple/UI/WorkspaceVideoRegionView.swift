@@ -24,6 +24,7 @@ struct WorkspaceVideoRegionView: View {
     }
 
     @State private var appliedView: PictureView?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func pictureView(in size: CGSize) -> PictureView {
         let followsPointer = store.screenSetup.routing(on: .picture) == .movesPointer
@@ -45,19 +46,20 @@ struct WorkspaceVideoRegionView: View {
                         return
                     }
                     let hasOnlyMoved = appliedView.map { next.hasOnlyMoved(since: $0) } ?? false
-                    guard !(previous.isTouched && hasOnlyMoved) else {
+                    guard !(previous.isTouched && hasOnlyMoved) || store.screenState.isPicturePaused else {
                         return
                     }
-                    let isAnimated = appliedView != nil && !hasOnlyMoved
+                    let isAnimated = appliedView != nil && (!hasOnlyMoved || store.isPictureBetweenPlaces)
                     appliedView = next
-                    withAnimation(isAnimated ? .easeOut(duration: 0.25) : nil) {
-                        store.cursorState.keepPointer(
-                            in: next.band,
+                    store.movePicture(
+                        toLift: store.cursorState.lift(
+                            keepingPointerIn: next.band,
                             videoSize: next.videoSize,
                             containerSize: next.size,
                             startsFresh: !hasOnlyMoved
-                        )
-                    }
+                        ),
+                        isAnimated: isAnimated && !reduceMotion
+                    )
                 }
         }
     }
