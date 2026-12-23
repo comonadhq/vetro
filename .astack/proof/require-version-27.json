@@ -278,6 +278,7 @@
   "limits": [
     "The model has no lost network message. A renderer that refuses the same picture two times waits for the next full picture of the Host.",
     "The delay of 3 ms comes from the simulator. A real iPhone must confirm it.",
-    "No test makes AVFoundation send the events failed and requiresFlushToResumeDecoding. The code follows the text of Apple for them."
+    "No test makes AVFoundation send the events failed and requiresFlushToResumeDecoding. The code follows the text of Apple for them.",
+    "The model lets each answer come. Today the Host sends it with the next change on the Mac screen, and issue 272 makes it immediate."
   ]
 }

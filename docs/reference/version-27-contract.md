@@ -15,6 +15,7 @@ This contract gives the facts of ADR 0015: which systems the apps support, and h
 - `AVSampleBufferDisplaySink` sends each sample to an `AVSampleBufferVideoRenderer.Receiver`. The answer says if the renderer took the sample.
 - When the renderer refuses a full picture, the Client flushes the renderer and sends the same picture one more time. It asks for a new picture only when a changed part fails.
 - A decode error that comes later arrives as a rendering event. The Client then flushes the renderer and asks for one new picture, also when the Mac screen is still and no next frame comes.
+- The Host sends that picture with the next change on the Mac screen. Issue #272 makes the answer immediate.
 - In the background, iOS can stop the decoder. The Client drops each frame there, so an answer in the background is lost. The Client asks again each time it becomes active.
 - The privacy cover replaces the layer, its synchronizer and its receiver. The Client ignores the events of the removed layer.
 
