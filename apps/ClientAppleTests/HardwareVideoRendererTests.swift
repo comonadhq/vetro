@@ -145,10 +145,6 @@ struct HardwareVideoRendererTests {
         #expect(sink.layerStatus != .failed)
         #expect(keyframeRequestCount == 1)
 
-        renderer.handleSceneDidEnterBackground()
-        renderer.handleSceneDidBecomeActive()
-        #expect(keyframeRequestCount == 1)
-
         let droppedDelta = try VideoFramePacket(
             sequence: 2,
             timestampUs: 1_033_333,

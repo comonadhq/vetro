@@ -201,6 +201,7 @@ final class HardwareVideoRenderer {
     }
 
     func handleSceneDidBecomeActive() {
+        keyframeRequestInFlight = false
         if sink.layerStatus == .failed {
             handleDisplayLayerFailure()
         } else if !surfaceAuthoritativelyUnavailable, recoveryState != .streaming {

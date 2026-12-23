@@ -114,6 +114,23 @@ struct HardwareVideoRendererKeyframeTests {
         #expect(renderer.keyframeRequestCount == 2)
     }
 
+    @Test(
+        "The return to the app asks again after a background failure [control:client-video-return-request]"
+    )
+    func returnToTheAppRequestsAPictureAfterABackgroundFailure() throws {
+        let encoded = try TestVideoEncoderHelper.encodeStreamPackets(codec: .h264, frameCount: 1)
+        let sink = SpyVideoDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+        #expect(renderer.decodeFrame(encoded[0]) == .rendered(sequence: 0, isKeyframe: true))
+
+        renderer.handleSceneDidEnterBackground()
+        sink.simulateFailure()
+        #expect(renderer.keyframeRequestCount == 1)
+
+        renderer.handleSceneDidBecomeActive()
+        #expect(renderer.keyframeRequestCount == 2)
+    }
+
     private func packet(
         from template: VideoFramePacket,
         sequence: UInt64,
