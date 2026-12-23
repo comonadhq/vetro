@@ -5,6 +5,7 @@ import UIKit
 struct VideoDisplaySurfaceView: View {
     let renderer: HardwareVideoRenderer
     let cursorState: PredictedCursorState
+    var showsPointer = true
 
     var body: some View {
         GeometryReader { geometry in
@@ -42,7 +43,7 @@ struct VideoDisplaySurfaceView: View {
                     .accessibilityElement(children: .combine)
                     .frame(width: containerSize.width, height: containerSize.height)
                 }
-                if cursorState.isCursorVisibleInViewport {
+                if showsPointer, cursorState.isCursorVisibleInViewport {
                     PredictedCursorOverlayView(
                         position: cursorState.cursorPoint(in: containerSize, videoSize: renderer.videoSize),
                         isHoldCueActive: cursorState.isHoldCueActive,

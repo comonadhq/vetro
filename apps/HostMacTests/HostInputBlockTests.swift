@@ -1,0 +1,123 @@
+import CoreProtocol
+import Foundation
+import InputEngine
+import NetworkAdapters
+import Testing
+@testable import VetroHost
+
+@Suite("Host Input Block Reasons")
+@MainActor
+struct HostInputBlockTests {
+    @Test(
+        "A password field gives one reason and no input. The next input clears it [control:host-input-block-reasons]"
+    )
+    func passwordFieldGivesOneReasonAndClears() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        let revision = try await harness.awaitNextSurfaceOutcome().surfaceRevision
+
+        harness.powerPort.setSecureEventInputEnabled(true)
+        for x in [0.2, 0.3, 0.4] as [Float] {
+            try await sendPointerMove(x: x, revision: revision, on: harness)
+        }
+        try await flush(timestampMs: 1, on: harness)
+        #expect(sentBlocks(harness) == [.passwordField])
+        #expect(harness.injector.count() == 0)
+
+        harness.powerPort.setSecureEventInputEnabled(false)
+        try await sendPointerMove(x: 0.5, revision: revision, on: harness)
+        try await flush(timestampMs: 2, on: harness)
+        #expect(sentBlocks(harness) == [.passwordField, nil])
+        #expect(harness.injector.count() == 1)
+    }
+
+    @Test("View-Only, a locked screen and a lost Accessibility permission each give their own reason")
+    func eachPolicyGivesItsOwnReason() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+
+        await harness.controller.setViewOnly(true)
+        await harness.controller.setViewOnly(false)
+        harness.powerPort.setScreenLocked(true)
+        await harness.controller.handleObservedScreenLockChange(true)
+        harness.powerPort.setScreenLocked(false)
+        await harness.controller.handleObservedScreenLockChange(false)
+        harness.accessibilityChecker.setTrusted(false)
+        await harness.controller.handleAccessibilityPermissionChanged()
+        try await flush(timestampMs: 3, on: harness)
+
+        #expect(sentBlocks(harness) == [.viewOnly, nil, .screenLocked, nil, .accessibilityMissing])
+    }
+
+    @Test("A Session that starts on a locked Mac names the lock, and a locked Mac hides the password reason")
+    func lockedMacNamesTheLockAtTheStart() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: true,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        harness.powerPort.setSecureEventInputEnabled(true)
+        _ = try await harness.awaitNextSurfaceOutcome()
+        _ = try await harness.awaitLockState()
+        try await flush(timestampMs: 4, on: harness)
+
+        #expect(sentBlocks(harness) == [.screenLocked])
+    }
+
+    @Test("A Client without the feature gets no reason")
+    func olderClientGetsNoReason() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        let hello = try ControlMessage.hello(HelloPayload(
+            deviceName: "Owner iPhone",
+            supportsHEVC: true,
+            features: .v1Baseline.subtracting(.inputBlockReasons)
+        )).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: hello))
+        _ = try await harness.awaitNextSurfaceOutcome()
+
+        await harness.controller.setViewOnly(true)
+        try await flush(timestampMs: 5, on: harness)
+
+        #expect(sentBlocks(harness).isEmpty)
+        #expect(try harness.capturedWirePayloads().contains(ControlMessage.setInputEnabled(false).encode()))
+    }
+
+    private func sentBlocks(_ harness: BiometricUnlockTestHarness) -> [InputBlockReason?] {
+        harness.capturedWirePayloads().compactMap { payload in
+            guard case let .inputBlock(reason) = try? ControlMessage.decode(payload) else {
+                return nil
+            }
+            return .some(reason)
+        }
+    }
+
+    private func sendPointerMove(
+        x: Float,
+        revision: UInt64,
+        on harness: BiometricUnlockTestHarness
+    ) async throws {
+        let input = try SurfaceInput(
+            surfaceRevision: revision,
+            event: .pointerMove(normalizedX: x, normalizedY: 0.5)
+        ).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .input, payload: input))
+    }
+
+    private func flush(timestampMs: UInt64, on harness: BiometricUnlockTestHarness) async throws {
+        let ping = try ControlMessage.ping(timestampMs: timestampMs).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: ping))
+        try await harness.awaitPong(timestampMs: timestampMs)
+    }
+}

@@ -135,16 +135,16 @@ struct StringCatalogTests {
     @Test("British English fallback resolves development string for unsupported locale and translates French")
     func britishEnglishFallbackResolvesForUnsupportedLocale() {
         let english = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "en-GB"), bundle: .main)
+            localized: LocalizedStringResource("End Session", locale: Locale(identifier: "en-GB"), bundle: .main)
         )
         let french = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "fr"), bundle: .main)
+            localized: LocalizedStringResource("End Session", locale: Locale(identifier: "fr"), bundle: .main)
         )
         let fallback = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "nl"), bundle: .main)
+            localized: LocalizedStringResource("End Session", locale: Locale(identifier: "nl"), bundle: .main)
         )
-        #expect(english == "Disconnect")
-        #expect(french == "Déconnecter")
+        #expect(english == "End Session")
+        #expect(french == "Terminer la session")
         #expect(fallback == english)
     }
 
@@ -254,7 +254,6 @@ struct StringCatalogTests {
             WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: true).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: false).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
-            WorkspaceAccessibilityCopy.fullScreenTrackpadHint(isInputEnabled: true).key,
             MacKeyboardKeyFace(role: .page(.letters)).spokenName.key,
             MacKeyboardKeyFace(role: .page(.symbols)).spokenName.key,
             MacKeyboardKeyFace(role: .page(.shiftedSymbols)).spokenName.key,

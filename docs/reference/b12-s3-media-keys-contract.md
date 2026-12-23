@@ -32,11 +32,8 @@ The plan in `docs/plans/vetro-v1/B12.md` and ADR 0011 record the decisions of th
 
 ## Client manual full-screen deck toggle
 
-- `DeckAction.hideDeck` sits in the trailing deck bar cluster on iPhone and iPad and moves into More before `displayFocus` on narrow widths (`apps/ClientApple/UI/Deck/DeckBar.swift`, `apps/ClientApple/UI/Deck/DeckStyle.swift`).
-- `DeckActionRunner` labels `.hideDeck` as "Hide Keyboard" with `keyboard.chevron.compact.down` in keyboard mode, and "Hide Trackpad" with `arrow.up.left.and.arrow.down.right` in trackpad mode (`apps/ClientApple/UI/Deck/DeckBarView.swift`).
+- `docs/reference/b20-s1-screen-models-contract.md` replaces the deck visibility of this contract with the Full and Split views.
 - `FoldGeometrySnapshot.prefersFullScreen` resolves `.fullScreen` across iPhone, iPad, and foldable poses so `VideoDisplaySurfaceView` and `IndirectPointerCaptureView` fill the safe area for direct touch (`apps/ClientApple/Layout/FoldGeometryAdapter.swift`).
-- `WorkspaceDeckVisibility` tracks `.automatic`, `.hidden`, and `.shown` states, resets to `.automatic` on disconnect, and keeps a one-tap `workspace.showDeckButton` ("Show Keyboard" or "Show Trackpad") in the top overlay bar (`apps/ClientApple/UI/WorkspaceRootView.swift`, `apps/ClientApple/UI/WorkspaceRootView+Workspace.swift`).
-- `ClientScreen.workspaceFullScreen` (`workspace-fullscreen`) exports light and dark PNGs on iPhone and iPad for the manual full-screen workspace.
 
 ## Acceptance criteria
 

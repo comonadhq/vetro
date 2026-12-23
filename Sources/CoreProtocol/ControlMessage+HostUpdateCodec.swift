@@ -22,7 +22,7 @@ extension ControlMessage {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult:
+             .submitUnlockApproval, .unlockResult, .inputBlock:
             return false
         }
         return true
@@ -48,7 +48,7 @@ extension ControlMessage {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult:
+             .submitUnlockApproval, .unlockResult, .inputBlock:
             return nil
         }
     }

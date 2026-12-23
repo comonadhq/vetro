@@ -20,6 +20,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let shortNoisePowerAction = Self(rawValue: 1 << 10)
     public static let wakeOnLAN = Self(rawValue: 1 << 11)
     public static let biometricLockScreenUnlock = Self(rawValue: 1 << 12)
+    public static let inputBlockReasons = Self(rawValue: 1 << 13)
 
     public static let v1Baseline: Self = [
         .virtualDisplay,
@@ -34,7 +35,8 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .hostRemoteUpdate,
         .shortNoisePowerAction,
         .wakeOnLAN,
-        .biometricLockScreenUnlock
+        .biometricLockScreenUnlock,
+        .inputBlockReasons
     ]
 
     public static let knownMask: UInt64 = v1Baseline.rawValue

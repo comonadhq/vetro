@@ -68,6 +68,7 @@ final class IndirectPointerCaptureUIView: UIView {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
+        store.showInputBlockNotice()
         let (directTouches, indirectTouches) = partitionTouches(touches)
         if let indirect = indirectTouches.first {
             let (location, size) = mappedPointerCoordinates(for: indirect.location(in: self))

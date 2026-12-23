@@ -56,8 +56,6 @@ struct VoiceOverAccessibilityTests {
         #expect(trackpad.accessibilityHint == unavailable)
         #expect(String(localized: WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: false, isActive: false))
             == unavailable)
-        #expect(String(localized: WorkspaceAccessibilityCopy.fullScreenTrackpadHint(isInputEnabled: false))
-            == unavailable)
         #expect(WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: false)?.key
             == WorkspaceAccessibilityCopy.viewOnlyInputUnavailableHint.key)
         #expect(DisplayFocusSheetView.virtualDisplayUnavailableHint(canMutate: false)?.key

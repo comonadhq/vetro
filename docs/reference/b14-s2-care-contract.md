@@ -51,7 +51,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 
 ## Client care sheets and Host App Management row
 
-- `DeckBarView` shows `Clear Caches` and `Remove App` under More only when `canControlHostCare` is true (`apps/ClientApple/State/WorkspaceStore+Care.swift`, `apps/ClientApple/UI/Deck/DeckBarView.swift`).
+- `MacPanelView` shows `Clear Caches` and `Remove App` only when `canControlHostCare` is true (`apps/ClientApple/State/WorkspaceStore+Care.swift`, `apps/ClientApple/UI/Deck/MacPanelView.swift`).
 - It hides both actions when input is off or access is `readOnlyDueToTierLimit`.
 - `WorkspaceStore+Care` requires `canControlHostCare` on incoming lists, previews, and results. It binds Cleanup Cancel to the displayed preview ID.
 - Both care requests and cancels use the care queue with generation checks. Repeated `closeCareSheet` calls leave a pending queued cancel intact (`apps/ClientApple/State/WorkspaceStore+Outbound.swift`).

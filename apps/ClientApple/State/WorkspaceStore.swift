@@ -38,18 +38,6 @@ enum ClientConnectionState: Equatable, Sendable {
     }
 }
 
-enum WorkspaceInputSurfaceMode: String, CaseIterable, Equatable, Sendable {
-    case trackpad = "Trackpad"
-    case macKeyboard = "Keyboard"
-
-    var localizedTitle: LocalizedStringResource {
-        switch self {
-        case .trackpad: "Trackpad"
-        case .macKeyboard: "Keyboard"
-        }
-    }
-}
-
 enum StoreOperationState: Equatable, Sendable {
     case idle
     case pairing
@@ -77,7 +65,7 @@ final class WorkspaceStore {
     var activeDisplayID: UInt32?
     var displayFocusState = ClientDisplayFocusState()
     var touchAndToolbar = ClientTouchAndToolbarState()
-    var inputMode: WorkspaceInputSurfaceMode = .trackpad
+    var screenState = ClientScreenState()
     var isSceneActive = true
     private(set) var isModalPresented = false
     var isResponderFocused = true
@@ -417,6 +405,7 @@ extension WorkspaceStore {
     }
 
     func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) async {
+        showInputBlockNotice()
         guard connectionState.isConnected,
               activeTransport != nil,
               isWorkspaceFocused,
@@ -449,6 +438,7 @@ extension WorkspaceStore {
 
     @discardableResult
     func enqueuePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) -> Task<Void, Never>? {
+        showInputBlockNotice()
         guard isWorkspaceFocused,
               isEffectiveInputEnabled,
               activeTransport == nil || readyInputSurfaceRevision != nil

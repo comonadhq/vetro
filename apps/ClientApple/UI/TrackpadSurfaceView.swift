@@ -34,8 +34,6 @@ final class TrackpadControlUIView: UIView {
         super.init(frame: .zero)
         isMultipleTouchEnabled = true
         backgroundColor = UIColor(DeckPalette.trackpad.color)
-        layer.cornerRadius = DeckMetrics.panelRadius
-        layer.cornerCurve = .continuous
         clipsToBounds = true
         dotRenderer.attach(to: self)
         installIndirectPointerGestures()
@@ -49,6 +47,7 @@ final class TrackpadControlUIView: UIView {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
+        store.showInputBlockNotice()
         let (fingerTouches, indirectTouches) = partitionTouches(touches)
         if let indirect = indirectTouches.first {
             let location = indirect.location(in: self)

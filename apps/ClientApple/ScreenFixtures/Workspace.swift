@@ -4,23 +4,31 @@
     import TransportCore
 
     enum WorkspaceFixture: View {
-        case trackpad
-        case keyboard
+        case split
+        case splitTrackpad
         case mediaKeys
         case functionKeys
-        case fullScreen
-        case fullScreenTrackpad
+        case fullTouch
+        case fullPointer
+        case fullKeyboard
+        case fan
+        case macPanel
         case tabletop
         case surfaceNotice
+        case blocked
 
         var body: some View {
             WorkspaceFixtureScreen(fixture: self)
         }
 
-        fileprivate var inputMode: WorkspaceInputSurfaceMode {
+        fileprivate var setup: ScreenSetup {
             switch self {
-            case .trackpad, .surfaceNotice, .fullScreenTrackpad: .trackpad
-            case .keyboard, .mediaKeys, .functionKeys, .fullScreen, .tabletop: .macKeyboard
+            case .split, .mediaKeys, .functionKeys, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel:
+                ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
+            case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
+            case .fullTouch: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
+            case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
+            case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
             }
         }
 
@@ -28,7 +36,9 @@
             switch self {
             case .mediaKeys: .mediaControls
             case .functionKeys: .functionKeys
-            case .trackpad, .keyboard, .fullScreen, .fullScreenTrackpad, .tabletop, .surfaceNotice: .systemActions
+            case .split, .splitTrackpad, .fullTouch, .fullPointer, .fullKeyboard, .fan, .macPanel, .tabletop,
+                 .surfaceNotice, .blocked:
+                .systemActions
             }
         }
     }
@@ -83,7 +93,9 @@
                 WorkspaceRootView(
                     store: store,
                     foldObservationOverride: foldObservation(in: proxy.size),
-                    deckVisibilityOverride: (fixture == .fullScreen || fixture == .fullScreenTrackpad) ? .hidden : nil
+                    observesHardwareInput: false,
+                    isToolFanOpen: fixture == .fan,
+                    isMacPanelPresented: fixture == .macPanel
                 )
             }
             .overlay(alignment: .bottomTrailing) {
@@ -101,7 +113,7 @@
                     .padding(16)
                 }
             }
-            .environment(\.trackpadPreviewTouch, fixture == .trackpad ? UnitPoint(x: 0.62, y: 0.44) : nil)
+            .environment(\.trackpadPreviewTouch, fixture == .splitTrackpad ? UnitPoint(x: 0.62, y: 0.44) : nil)
             .defaultAppStorage(keyboardDefaults)
             .task {
                 if flags.isReadOnly {
@@ -170,10 +182,11 @@
             if flags.showShortcutBar {
                 store.setShortcutBarVisible(true)
             }
-            store.inputMode = fixture.inputMode
-            if fixture == .fullScreenTrackpad {
-                store.setFullScreenTrackpadMode(true)
+            store.applyScreenSetup(fixture.setup)
+            if fixture == .blocked {
+                store.handleIncomingInputBlock(.passwordField)
             }
+            FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
             if fixture == .surfaceNotice {
                 store.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
             }

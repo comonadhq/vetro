@@ -48,22 +48,20 @@ final class SheetLayoutUITests: XCTestCase {
         }
     }
 
-    func testStatusPillOpensConnectionCheckAndReadOnlyOpensUpgrade() {
-        let app = launch(
-            "workspace-trackpad",
-            textSize: "UICTContentSizeCategoryL",
-            extraArguments: ["--vetro-ui-test-read-only"]
-        )
-        let statusButton = app.buttons["workspace.statusPillButton"]
-        XCTAssertTrue(statusButton.waitForExistence(timeout: 10))
-        statusButton.tap()
-        XCTAssertTrue(app.staticTexts["Connection Check"].waitForExistence(timeout: 10))
-        app.buttons["Close"].tap()
+    func testMacPanelOpensConnectionCheckAndReadOnlyOpensUpgrade() {
+        let arguments = ["--vetro-ui-test-read-only"]
+        let panel = launch("workspace-mac-panel", textSize: "UICTContentSizeCategoryL", extraArguments: arguments)
+        let help = panel.buttons["workspace.macPanel.help"]
+        XCTAssertTrue(help.waitForExistence(timeout: 10))
+        help.tap()
+        panel.buttons["Connection Check"].tap()
+        XCTAssertTrue(panel.staticTexts["Connection Check"].waitForExistence(timeout: 10))
 
-        let readOnlyButton = app.buttons["workspace.readOnlyBadgeButton"]
+        let readOnly = launch("workspace-mac-panel", textSize: "UICTContentSizeCategoryL", extraArguments: arguments)
+        let readOnlyButton = readOnly.buttons["workspace.readOnlyBadgeButton"]
         XCTAssertTrue(readOnlyButton.waitForExistence(timeout: 10))
         readOnlyButton.tap()
-        XCTAssertTrue(app.staticTexts["Vetro Personal"].waitForExistence(timeout: 10))
+        XCTAssertTrue(readOnly.staticTexts["Vetro Personal"].waitForExistence(timeout: 10))
     }
 
     private func launch(

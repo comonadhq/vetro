@@ -9,39 +9,39 @@
     "docs/reference/b03-s2-cloudflare-contract.md",
     "docs/reference/b04-s1-failover-contract.md",
     "docs/reference/b05-s1-display-focus-contract.md",
-    "docs/reference/b10-s1-tailnet-node-contract.md",
-    "docs/reference/b10-s2-remote-setup-contract.md",
-    "docs/reference/b11-s1-pricing-contract.md",
-    "docs/reference/testflight-xcode-cloud.md",
-    "docs/reference/host-dmg-release.md",
-    "docs/reference/b13-s1-timing-contract.md",
-    "docs/reference/website-mac-build-contract.md",
-    "docs/reference/b12-s1-screens-contract.md",
-    "docs/reference/b15-s1-swipes-contract.md",
-    "docs/reference/b15-s2-gestures-contract.md",
-    "docs/reference/b12-s3-media-keys-contract.md",
-    "docs/reference/b13-s2-edge-cases-contract.md",
-    "docs/reference/b13-s3-storekit-ios27-failover-contract.md",
     "docs/reference/b05-s2-audio-filedrop-lanes-contract.md",
     "docs/reference/b05-s3-dictation-clipboard-shortcuts-contract.md",
-    "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md",
+    "docs/reference/b06-s1-security-audit.md",
+    "docs/reference/b06-s3-host-notices-contract.md",
+    "docs/reference/b06-s3-host-remote-update-contract.md",
+    "docs/reference/b06-s3-legal-links-contract.md",
+    "docs/reference/b06-s4-delta-security-audit.md",
+    "docs/reference/b08-s1-os-surfaces-contract.md",
+    "docs/reference/b10-s1-tailnet-node-contract.md",
+    "docs/reference/b10-s2-remote-setup-contract.md",
+    "docs/reference/b10-s3-cloudflare-signin-contract.md",
+    "docs/reference/b11-s1-pricing-contract.md",
+    "docs/reference/b12-s1-screens-contract.md",
+    "docs/reference/b12-s3-media-keys-contract.md",
+    "docs/reference/b13-s1-timing-contract.md",
+    "docs/reference/b13-s2-edge-cases-contract.md",
+    "docs/reference/b13-s3-storekit-ios27-failover-contract.md",
     "docs/reference/b14-s1-power-resources-contract.md",
     "docs/reference/b14-s2-care-contract.md",
-    "docs/reference/b19-s1-app-rename-contract.md",
-    "docs/reference/b18-s2-lock-screen-probe.md",
-    "docs/reference/b19-s2-client-release-contract.md",
+    "docs/reference/b15-s1-swipes-contract.md",
+    "docs/reference/b15-s2-gestures-contract.md",
+    "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md",
     "docs/reference/b16-s1-energy-method.md",
-    "docs/reference/b10-s3-cloudflare-signin-contract.md",
-    "docs/reference/workspace-ux-menu-trackpad-contract.md",
-    "docs/reference/b06-s1-security-audit.md",
     "docs/reference/b16-s2-voiceover-localization-contract.md",
-    "docs/reference/b06-s3-host-notices-contract.md",
-    "docs/reference/b06-s3-legal-links-contract.md",
-    "docs/reference/b06-s3-host-remote-update-contract.md",
-    "docs/reference/b08-s1-os-surfaces-contract.md",
     "docs/reference/b18-s1-wake-on-lan-contract.md",
+    "docs/reference/b18-s2-lock-screen-probe.md",
     "docs/reference/b18-s4-biometric-unlock-contract.md",
-    "docs/reference/b06-s4-delta-security-audit.md"
+    "docs/reference/b19-s1-app-rename-contract.md",
+    "docs/reference/b19-s2-client-release-contract.md",
+    "docs/reference/b20-s1-screen-models-contract.md",
+    "docs/reference/host-dmg-release.md",
+    "docs/reference/testflight-xcode-cloud.md",
+    "docs/reference/website-mac-build-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -114,7 +114,6 @@
     "apps/website/src/lib/copy-contract.test.tsx",
     "apps/website/src/lib/appcast.test.ts",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
-    "apps/ClientAppleTests/DeckBarTests.swift",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
     "apps/HostMacTests/HostSettingsPaneTests.swift",
     "apps/HostMacTests/PairDeviceQRTests.swift",
@@ -176,8 +175,6 @@
     "Tests/NetworkAdaptersTests/CloudflaredSignInProvisionerTests.swift",
     "apps/HostMacTests/HostCloudflareSignInTests.swift",
     "apps/ClientAppleTests/ClientCloudflareSettingsTests.swift",
-    "apps/ClientAppleTests/WorkspaceMenuStabilityTests.swift",
-    "apps/ClientAppleTests/WorkspaceThreeZoneLayoutTests.swift",
     "apps/ClientAppleTests/FullScreenTrackpadModeTests.swift",
     "apps/ClientAppleTests/FullScreenTrackpadModeTests+Pinch.swift",
     "Tests/NetworkAdaptersTests/DualWebSocketProbeHardeningTests.swift",
@@ -227,7 +224,12 @@
     "Tests/NetworkAdaptersTests/TailnetIngressScopeTests.swift",
     "Tests/NetworkAdaptersTests/HostQuicServerDefaultPolicyTests.swift",
     "apps/HostMacTests/HostPairingTicketInvalidationTests.swift",
-    "apps/HostMacTests/HostTailscalePolicyFailClosedTests.swift"
+    "apps/HostMacTests/HostTailscalePolicyFailClosedTests.swift",
+    "apps/ClientAppleTests/ScreenModelTests.swift",
+    "Tests/CoreProtocolTests/InputBlockReasonTests.swift",
+    "apps/HostMacTests/HostInputBlockTests.swift",
+    "apps/ClientAppleTests/ClientInputBlockTests.swift",
+    "apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift"
   ],
   "links": [
     {
@@ -757,13 +759,6 @@
       ]
     },
     {
-      "criterion": "DECK-1",
-      "controls": [
-        "deck-keeps-core-actions",
-        "deck-shows-each-action-once"
-      ]
-    },
-    {
       "criterion": "KEYS-1",
       "controls": [
         "keyboard-unique-keycodes",
@@ -1179,35 +1174,6 @@
       ]
     },
     {
-      "criterion": "WS-MENU-1",
-      "controls": [
-        "workspace-more-menu-stable-on-tailnet-poll",
-        "workspace-more-menu-isolated-from-productivity"
-      ]
-    },
-    {
-      "criterion": "WS-LAYOUT-1",
-      "controls": [
-        "workspace-three-zone-deck-bar",
-        "workspace-top-strip-and-mac-menu",
-        "workspace-compact-more-menu",
-        "deck-keeps-core-actions",
-        "deck-shows-each-action-once"
-      ]
-    },
-    {
-      "criterion": "WS-TRACKPAD-1",
-      "controls": [
-        "fullscreen-trackpad-default-direct",
-        "fullscreen-trackpad-relative-move-click",
-        "fullscreen-trackpad-gestures",
-        "fullscreen-trackpad-mode-switch-cancel",
-        "fullscreen-trackpad-view-only",
-        "fullscreen-trackpad-indirect-and-exit",
-        "fullscreen-pinch-yields-to-swipes"
-      ]
-    },
-    {
       "criterion": "CF-FLAKE-1",
       "controls": [
         "cf-loopback-probe-hardening"
@@ -1545,6 +1511,57 @@
         "os-surface-power-intents",
         "wake-on-lan-client",
         "host-biometric-unlock"
+      ]
+    },
+    {
+      "criterion": "SM-MODEL-1",
+      "controls": [
+        "screen-model-gesture-table",
+        "fullscreen-trackpad-default-direct",
+        "fullscreen-trackpad-relative-move-click",
+        "fullscreen-trackpad-gestures",
+        "fullscreen-trackpad-view-only",
+        "fullscreen-trackpad-indirect-and-exit",
+        "fullscreen-pinch-yields-to-swipes"
+      ]
+    },
+    {
+      "criterion": "SM-RELEASE-1",
+      "controls": [
+        "screen-model-release",
+        "fullscreen-trackpad-mode-switch-cancel"
+      ]
+    },
+    {
+      "criterion": "SM-SETUP-1",
+      "controls": [
+        "screen-setup-per-mac",
+        "screen-hardware-input"
+      ]
+    },
+    {
+      "criterion": "SM-LAYOUT-1",
+      "controls": [
+        "split-phone-no-bands",
+        "full-edge-to-edge",
+        "split-ipad-share"
+      ]
+    },
+    {
+      "criterion": "SM-TOOL-1",
+      "controls": [
+        "screen-tool-changes-one-thing",
+        "tool-button-place",
+        "banner-clear-of-controls",
+        "banner-clear-of-crease"
+      ]
+    },
+    {
+      "criterion": "SM-BLOCK-1",
+      "controls": [
+        "input-block-wire",
+        "host-input-block-reasons",
+        "client-input-block-notice"
       ]
     }
   ],

@@ -2,14 +2,18 @@
     import SwiftUI
 
     enum ClientScreen: String, CaseIterable, Sendable {
-        case workspaceTrackpad = "workspace-trackpad"
-        case workspaceKeyboard = "workspace-keyboard"
+        case workspaceSplit = "workspace-split"
+        case workspaceSplitTrackpad = "workspace-split-trackpad"
         case workspaceMediaKeys = "workspace-media-keys"
         case workspaceFunctionKeys = "workspace-function-keys"
-        case workspaceFullScreen = "workspace-fullscreen"
-        case workspaceFullScreenTrackpad = "workspace-fullscreen-trackpad"
+        case workspaceFullTouch = "workspace-full-touch"
+        case workspaceFullPointer = "workspace-full-pointer"
+        case workspaceFullKeyboard = "workspace-full-keyboard"
+        case workspaceFan = "workspace-fan"
+        case workspaceMacPanel = "workspace-mac-panel"
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
+        case workspaceBlocked = "workspace-blocked"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
@@ -100,14 +104,18 @@
 
         @ViewBuilder private var fixture: some View {
             switch screen {
-            case .workspaceTrackpad: WorkspaceFixture.trackpad
-            case .workspaceKeyboard: WorkspaceFixture.keyboard
+            case .workspaceSplit: WorkspaceFixture.split
+            case .workspaceSplitTrackpad: WorkspaceFixture.splitTrackpad
             case .workspaceMediaKeys: WorkspaceFixture.mediaKeys
             case .workspaceFunctionKeys: WorkspaceFixture.functionKeys
-            case .workspaceFullScreen: WorkspaceFixture.fullScreen
-            case .workspaceFullScreenTrackpad: WorkspaceFixture.fullScreenTrackpad
+            case .workspaceFullTouch: WorkspaceFixture.fullTouch
+            case .workspaceFullPointer: WorkspaceFixture.fullPointer
+            case .workspaceFullKeyboard: WorkspaceFixture.fullKeyboard
+            case .workspaceFan: WorkspaceFixture.fan
+            case .workspaceMacPanel: WorkspaceFixture.macPanel
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
+            case .workspaceBlocked: WorkspaceFixture.blocked
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn

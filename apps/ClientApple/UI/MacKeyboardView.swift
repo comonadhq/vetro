@@ -16,6 +16,7 @@ struct MacKeyboardView: View {
     static let functionRowStorageKey = "workspace.keyboard.functionRow"
 
     let store: WorkspaceStore
+    var isFloating = true
     @State private var page: Page = .letters
     @AppStorage(MacKeyboardView.functionRowStorageKey) private var functionRow: FunctionRow = .systemActions
     @State private var holdEngine = ToolbarKeyHoldEngine()
@@ -40,7 +41,10 @@ struct MacKeyboardView: View {
                 width: metrics.widthClass,
                 toolbar: store.toolbarConfiguration
             )
-            let panel = RoundedRectangle(cornerRadius: DeckMetrics.panelRadius, style: .continuous)
+            let panel = RoundedRectangle(
+                cornerRadius: isFloating ? DeckMetrics.panelRadius : 0,
+                style: .continuous
+            )
             Group {
                 if metrics.needsVerticalScroll {
                     ScrollView(.vertical, showsIndicators: false) {

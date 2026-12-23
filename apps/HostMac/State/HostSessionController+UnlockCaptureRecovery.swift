@@ -202,7 +202,11 @@ extension HostSessionController {
         }
         if let blockReason = regularInputBlockReason() {
             await inputEngine.releaseHeldInputsIfNeeded(reason: blockReason)
+            await publishInputBlockIfChanged(sessionID: sessionID, on: host)
             return
+        }
+        if surfaceState.lastSentInputBlock != nil {
+            await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         }
         guard let phase = await host.sessionPhase(for: sessionID),
               isHosting, activeSessionID == sessionID, hasReadySurface, !isViewOnly, !isForcedViewOnly else {
@@ -254,6 +258,7 @@ extension HostSessionController {
                activeSessionWelcomeSent,
                let arbiter = sessionArbiter {
                 await sendHostLockStateIfNegotiated(sessionID: sessionID, on: arbiter)
+                await publishInputBlockIfChanged(sessionID: sessionID, on: arbiter)
             }
             return
         }
@@ -274,6 +279,7 @@ extension HostSessionController {
             }
         }
         await sendHostLockStateIfNegotiated(sessionID: sessionID, on: arbiter)
+        await publishInputBlockIfChanged(sessionID: sessionID, on: arbiter)
     }
 
     private func reconcileCaptureAfterUnlock(sessionID: UUID, on arbiter: HostSessionArbiter) async {

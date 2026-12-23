@@ -8,133 +8,168 @@ import UIKit
 @MainActor
 @Suite("Foldable Pose Geometry and Mounted Layout", .timeLimit(.minutes(1)))
 struct FoldablePoseLayoutTests {
-    @Test(
-        "FoldGeometryAdapter resolves foldable poses without overlap [control:client-foldable-poses]"
-    )
-    func foldGeometryAdapterResolvesAllPosesWithoutOverlap() {
-        let standardSnapshot = FoldGeometrySnapshot(
-            containerSize: CGSize(width: 390, height: 844),
-            hingePosture: .unavailable,
-            hingeAngleDegrees: nil,
-            divisionRegion: nil,
-            isCompactWidth: false
-        )
-        let standardLayout = FoldGeometryAdapter.computeLayout(for: standardSnapshot)
-        #expect(standardLayout.pose == .standard)
-        #expect(standardLayout.hasZeroOverlap)
-        #expect(standardLayout.fitsInside(standardSnapshot.containerSize))
-        #expect(standardLayout.utilityStripFrame.maxY <= standardLayout.videoFrame.minY)
-        #expect(standardLayout.videoFrame.maxY <= standardLayout.controlsFrame.minY)
+    private static let phones: [(size: CGSize, top: CGFloat)] = [
+        (CGSize(width: 375, height: 667), 20),
+        (CGSize(width: 390, height: 844), 47),
+        (CGSize(width: 393, height: 852), 59),
+        (CGSize(width: 402, height: 874), 62),
+        (CGSize(width: 440, height: 956), 62)
+    ]
+    private static let iPads = [
+        CGSize(width: 1133, height: 744),
+        CGSize(width: 1210, height: 834),
+        CGSize(width: 1376, height: 1032)
+    ]
 
-        let horizontalCrease = CGRect(x: 0, y: 398, width: 744, height: 24)
-        let tabletopSnapshot = FoldGeometrySnapshot(
-            containerSize: CGSize(width: 744, height: 820),
-            hingePosture: .partiallyOpen,
-            hingeAngleDegrees: 110,
-            divisionRegion: FoldDivisionRegion(frame: horizontalCrease, isActive: true),
-            isCompactWidth: false
-        )
-        let tabletopLayout = FoldGeometryAdapter.computeLayout(for: tabletopSnapshot)
-        #expect(tabletopLayout.pose == .tabletop(creaseFrame: horizontalCrease))
-        #expect(tabletopLayout.hasZeroOverlap)
-        #expect(tabletopLayout.fitsInside(tabletopSnapshot.containerSize))
-        #expect(tabletopLayout.videoFrame.maxY <= horizontalCrease.minY)
-        #expect(tabletopLayout.utilityStripFrame.minY >= horizontalCrease.maxY)
-        #expect(tabletopLayout.controlsFrame.minY >= tabletopLayout.utilityStripFrame.maxY)
-
-        let verticalCrease = CGRect(x: 378, y: 0, width: 24, height: 744)
-        let verticalSnapshot = FoldGeometrySnapshot(
-            containerSize: CGSize(width: 780, height: 744),
-            hingePosture: .fullyOpen,
-            hingeAngleDegrees: 180,
-            divisionRegion: FoldDivisionRegion(frame: verticalCrease, isActive: true),
-            isCompactWidth: false
-        )
-        let verticalLayout = FoldGeometryAdapter.computeLayout(for: verticalSnapshot)
-        #expect(verticalLayout.pose == .vertical(creaseFrame: verticalCrease))
-        #expect(verticalLayout.hasZeroOverlap)
-        #expect(verticalLayout.fitsInside(verticalSnapshot.containerSize))
-        #expect(verticalLayout.videoFrame.maxX <= verticalCrease.minX)
-        #expect(verticalLayout.utilityStripFrame.minX >= verticalCrease.maxX)
-        #expect(verticalLayout.controlsFrame.minX >= verticalCrease.maxX)
-
-        let compactSnapshot = FoldGeometrySnapshot(
-            containerSize: CGSize(width: 320, height: 568),
-            hingePosture: .closed,
-            hingeAngleDegrees: 0,
-            divisionRegion: nil,
-            isCompactWidth: true
-        )
-        let compactLayout = FoldGeometryAdapter.computeLayout(for: compactSnapshot)
-        #expect(compactLayout.pose == .compact)
-        #expect(compactLayout.hasZeroOverlap)
-        #expect(compactLayout.fitsInside(compactSnapshot.containerSize))
+    @Test("Split on an iPhone shows picture, keyboard and trackpad with no empty band [control:split-phone-no-bands]")
+    func splitOnPhonesShowsEverythingWithNoBands() throws {
+        for phone in Self.phones {
+            let layout = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
+                containerSize: phone.size,
+                safeArea: EdgeInsets(top: phone.top, leading: 0, bottom: 34, trailing: 0)
+            ))
+            let keyboard = try #require(layout.keyboardFrame)
+            let trackpad = try #require(layout.trackpadFrame)
+            #expect(layout.pose == .split)
+            #expect(layout.videoFrame.minY == phone.top)
+            #expect(layout.videoFrame.width == phone.size.width)
+            #expect(abs(layout.videoFrame.width / layout.videoFrame.height - 1.6) < 0.01)
+            #expect(keyboard.height >= 200)
+            #expect(trackpad.height >= 120)
+            #expect(trackpad.maxY == phone.size.height)
+            #expect(layout.hasZeroOverlap)
+            #expect(layout.fitsInside(phone.size))
+        }
     }
 
-    @Test("Inactive division region or narrow vertical crease falls back safely without clipping")
-    func inactiveOrNarrowDivisionFallsBackWithoutClipping() {
-        let inactiveSnapshot = FoldGeometrySnapshot(
-            containerSize: CGSize(width: 744, height: 820),
-            hingePosture: .partiallyOpen,
-            hingeAngleDegrees: 100,
-            divisionRegion: FoldDivisionRegion(frame: CGRect(x: 0, y: 400, width: 744, height: 20), isActive: false),
-            isCompactWidth: false
-        )
-        #expect(FoldGeometryAdapter.resolvePose(from: inactiveSnapshot) == .standard)
-
-        let narrowCrease = CGRect(x: 165, y: 0, width: 10, height: 640)
-        let narrowVerticalSnapshot = FoldGeometrySnapshot(
-            containerSize: CGSize(width: 340, height: 640),
-            hingePosture: .fullyOpen,
-            hingeAngleDegrees: 180,
-            divisionRegion: FoldDivisionRegion(frame: narrowCrease, isActive: true),
-            isCompactWidth: true
-        )
-        let layout = FoldGeometryAdapter.computeLayout(for: narrowVerticalSnapshot)
-        #expect(layout.pose == .compact)
-        #expect(layout.creaseFrame == narrowCrease)
-        #expect(layout.hasZeroOverlap)
-        #expect(layout.fitsInside(narrowVerticalSnapshot.containerSize))
-        #expect(layout.utilityStripFrame.intersects(narrowCrease) == false)
-        #expect(layout.videoFrame.intersects(narrowCrease) == false)
-        #expect(layout.controlsFrame.intersects(narrowCrease) == false)
-
-        let shortHorizontalCrease = CGRect(x: 0, y: 135, width: 340, height: 10)
-        let shortHorizontalSnapshot = FoldGeometrySnapshot(
-            containerSize: CGSize(width: 340, height: 280),
-            hingePosture: .partiallyOpen,
-            hingeAngleDegrees: 100,
-            divisionRegion: FoldDivisionRegion(frame: shortHorizontalCrease, isActive: true),
-            isCompactWidth: true
-        )
-        let shortLayout = FoldGeometryAdapter.computeLayout(for: shortHorizontalSnapshot)
-        #expect(shortLayout.creaseFrame == shortHorizontalCrease)
-        #expect(shortLayout.hasZeroOverlap)
-        #expect(shortLayout.fitsInside(shortHorizontalSnapshot.containerSize))
-
-        let tightCases: [(CGSize, CGRect)] = [
-            (CGSize(width: 340, height: 20), CGRect(x: 0, y: 5, width: 340, height: 10)),
-            (CGSize(width: 340, height: 14), CGRect(x: 0, y: 2, width: 340, height: 10)),
-            (CGSize(width: 20, height: 340), CGRect(x: 5, y: 0, width: 10, height: 340)),
-            (CGSize(width: 20, height: 8), CGRect(x: 5, y: 0, width: 10, height: 8)),
-            (CGSize(width: 8, height: 20), CGRect(x: 0, y: 5, width: 8, height: 10))
-        ]
-        for (size, crease) in tightCases {
-            let snapshot = FoldGeometrySnapshot(
-                containerSize: size,
-                hingePosture: .partiallyOpen,
-                hingeAngleDegrees: 100,
-                divisionRegion: FoldDivisionRegion(frame: crease, isActive: true),
-                isCompactWidth: true
-            )
-            let tightLayout = FoldGeometryAdapter.computeLayout(for: snapshot)
-            #expect(tightLayout.creaseFrame == crease)
-            #expect(tightLayout.hasZeroOverlap)
-            #expect(tightLayout.fitsInside(size))
-            #expect(tightLayout.utilityStripFrame.intersects(crease) == false)
-            #expect(tightLayout.videoFrame.intersects(crease) == false)
-            #expect(tightLayout.controlsFrame.intersects(crease) == false)
+    @Test("Full gives the Mac the whole screen, and a phone in landscape is always Full [control:full-edge-to-edge]")
+    func fullUsesTheWholeScreen() {
+        for phone in Self.phones {
+            let landscape = CGSize(width: phone.size.height, height: phone.size.width)
+            for view in ScreenView.allCases {
+                let layout = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
+                    containerSize: landscape,
+                    view: view,
+                    isKeyboardShown: false
+                ))
+                #expect(layout.pose == .full)
+                #expect(layout.videoFrame == CGRect(origin: .zero, size: landscape))
+                #expect(layout.controlFrames.isEmpty)
+            }
         }
+        for size in Self.iPads {
+            let layout = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
+                containerSize: size,
+                view: .full,
+                isKeyboardShown: false,
+                isPad: true
+            ))
+            #expect(layout.videoFrame == CGRect(origin: .zero, size: size))
+        }
+    }
+
+    @Test("Split on an iPad starts at 60 percent and follows the divider [control:split-ipad-share]")
+    func splitOnIPadsFollowsTheDivider() throws {
+        for size in Self.iPads {
+            for (asked, expected) in [(0.6, 0.6), (0.2, 0.45), (0.9, 0.75)] {
+                let layout = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
+                    containerSize: size,
+                    isPad: true,
+                    pictureShare: asked
+                ))
+                let keyboard = try #require(layout.keyboardFrame)
+                let trackpad = try #require(layout.trackpadFrame)
+                #expect(abs(layout.videoFrame.height / size.height - expected) < 0.01)
+                #expect(keyboard.minY == trackpad.minY)
+                #expect(keyboard.maxX == trackpad.minX)
+                #expect(layout.canResizePicture)
+                #expect(layout.hasZeroOverlap)
+            }
+            let swapped = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
+                containerSize: size,
+                isPad: true,
+                isTrackpadLeading: true
+            ))
+            #expect(swapped.trackpadFrame?.minX == 0)
+        }
+    }
+
+    @Test("A fold keeps the picture and the controls clear of the crease [control:client-foldable-poses]")
+    func foldsStayClearOfTheCrease() {
+        let horizontal = CGRect(x: 0, y: 398, width: 744, height: 24)
+        let tabletop = FoldGeometryAdapter.computeLayout(for: snapshot(
+            CGSize(width: 744, height: 820),
+            posture: .partiallyOpen,
+            crease: horizontal
+        ))
+        #expect(tabletop.pose == .tabletop(creaseFrame: horizontal))
+        #expect(tabletop.videoFrame.maxY <= horizontal.minY)
+        #expect(tabletop.controlFrames.count == 2)
+        #expect(tabletop.controlFrames.allSatisfy { $0.minY >= horizontal.maxY })
+        #expect(tabletop.hasZeroOverlap)
+
+        let vertical = CGRect(x: 378, y: 0, width: 24, height: 744)
+        let open = FoldGeometryAdapter.computeLayout(for: snapshot(
+            CGSize(width: 780, height: 744),
+            posture: .fullyOpen,
+            crease: vertical
+        ))
+        #expect(open.pose == .vertical(creaseFrame: vertical))
+        #expect(open.videoFrame.maxX <= vertical.minX)
+        #expect(open.controlFrames.allSatisfy { $0.minX >= vertical.maxX })
+        #expect(open.hasZeroOverlap)
+
+        let tight: [(CGSize, CGRect)] = [
+            (CGSize(width: 340, height: 20), CGRect(x: 0, y: 5, width: 340, height: 10)),
+            (CGSize(width: 20, height: 340), CGRect(x: 5, y: 0, width: 10, height: 340)),
+            (CGSize(width: 340, height: 640), CGRect(x: 165, y: 0, width: 10, height: 640))
+        ]
+        for (size, crease) in tight {
+            let layout = FoldGeometryAdapter.computeLayout(for: snapshot(size, posture: .fullyOpen, crease: crease))
+            #expect(layout.creaseFrame == crease)
+            #expect(layout.hasZeroOverlap)
+            #expect(layout.fitsInside(size))
+        }
+    }
+
+    @Test(
+        "The tool button stays on the trackpad in Split and clear of the menu bar in Full [control:tool-button-place]"
+    )
+    func toolButtonPlace() throws {
+        for phone in Self.phones {
+            let split = FoldGeometrySnapshot(containerSize: phone.size)
+            let layout = FoldGeometryAdapter.computeLayout(for: split)
+            let trackpad = try #require(layout.trackpadFrame)
+            #expect(trackpad.contains(FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: split)))
+        }
+        for size in Self.iPads {
+            for isKeyboardShown in [true, false] {
+                let full = FoldGeometrySnapshot(
+                    containerSize: size,
+                    view: .full,
+                    isKeyboardShown: isKeyboardShown,
+                    isPad: true
+                )
+                let layout = FoldGeometryAdapter.computeLayout(for: full)
+                let center = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: full)
+                let radius = FoldGeometryAdapter.toolButtonSize / 2
+                let button = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+                #expect(button.minY > 40)
+                #expect(CGRect(origin: .zero, size: size).contains(button))
+                #expect(layout.keyboardFrame?.intersects(button) != true)
+            }
+        }
+    }
+
+    private func snapshot(_ size: CGSize, posture: DeviceHingePosture, crease: CGRect) -> FoldGeometrySnapshot {
+        FoldGeometrySnapshot(
+            containerSize: size,
+            observation: FoldObservation(
+                hingePosture: posture,
+                hingeAngleDegrees: posture == .fullyOpen ? 180 : 110,
+                divisionRegion: FoldDivisionRegion(frame: crease, isActive: true)
+            )
+        )
     }
 
     @Test("Mounted keyboard and trackpad fit inside narrow vertical and crease-reserved fallback panes")
@@ -155,7 +190,7 @@ struct FoldablePoseLayoutTests {
             hingeAngleDegrees: 180,
             divisionRegion: FoldDivisionRegion(frame: narrowSplitCrease, isActive: true)
         )
-        store.inputMode = .macKeyboard
+        store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
         try await assertMountedKeyboardFitsPane(
             store: store,
             observation: narrowSplitObservation,
@@ -176,26 +211,12 @@ struct FoldablePoseLayoutTests {
             activeCrease: narrowFallbackCrease
         )
 
-        store.inputMode = .trackpad
+        store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false))
         try await assertMountedWorkspaceHasNoOverlap(
             store: store,
             observation: narrowFallbackObservation,
             windowFrame: CGRect(x: 0, y: 0, width: 340, height: 640),
             expectedDisjointCrease: narrowFallbackCrease
-        )
-
-        let shortCrease = CGRect(x: 0, y: 135, width: 340, height: 10)
-        let shortObservation = FoldObservation(
-            hingePosture: .partiallyOpen,
-            hingeAngleDegrees: 100,
-            divisionRegion: FoldDivisionRegion(frame: shortCrease, isActive: true)
-        )
-        store.inputMode = .macKeyboard
-        try await assertMountedShortKeyboardScrollsWithinPane(
-            store: store,
-            observation: shortObservation,
-            windowFrame: CGRect(x: 0, y: 0, width: 340, height: 280),
-            activeCrease: shortCrease
         )
     }
 
@@ -212,6 +233,7 @@ struct FoldablePoseLayoutTests {
         )
         let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
+        store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false))
 
         let horizontalCrease = CGRect(x: 0, y: 310, width: 744, height: 24)
         let tabletopObservation = FoldObservation(
@@ -255,230 +277,5 @@ struct FoldablePoseLayoutTests {
             observation: .unavailable,
             windowFrame: CGRect(x: 0, y: 0, width: 390, height: 844)
         )
-    }
-}
-
-extension FoldablePoseLayoutTests {
-    func assertMountedWorkspaceHasNoOverlap(
-        store: WorkspaceStore,
-        observation: FoldObservation,
-        windowFrame: CGRect,
-        expectedVideoAboveCrease: CGRect? = nil,
-        expectedVideoLeadingCrease: CGRect? = nil,
-        expectedDisjointCrease: CGRect? = nil
-    ) async throws {
-        try await TestWindowLease.withWindow(frame: windowFrame) { window in
-            var measured = WorkspaceMeasuredFrames()
-            let host = UIHostingController(
-                rootView: WorkspaceRootView(
-                    store: store,
-                    foldObservationOverride: observation,
-                    onMeasuredFramesChange: { measured = $0 }
-                )
-            )
-            window.rootViewController = host
-            window.makeKeyAndVisible()
-            window.layoutIfNeeded()
-
-            try await waitUntilMainActor {
-                window.layoutIfNeeded()
-                guard let videoView = Self.firstSubview(ofType: IndirectPointerCaptureUIView.self, in: window),
-                      let trackpadView = Self.firstSubview(ofType: TrackpadControlUIView.self, in: window)
-                else {
-                    return false
-                }
-                return videoView.bounds.width > 10
-                    && trackpadView.bounds.width > 10
-                    && measured.utilityStripFrame.width > 10
-            }
-
-            let safeInsets = host.view.safeAreaInsets
-            let safeOrigin = CGPoint(x: safeInsets.left, y: safeInsets.top)
-            let videoView = try #require(Self.firstSubview(ofType: IndirectPointerCaptureUIView.self, in: window))
-            let trackpadView = try #require(Self.firstSubview(ofType: TrackpadControlUIView.self, in: window))
-            let videoRect = videoView.convert(videoView.bounds, to: window)
-                .offsetBy(dx: -safeOrigin.x, dy: -safeOrigin.y)
-            let trackpadRect = trackpadView.convert(trackpadView.bounds, to: window)
-                .offsetBy(dx: -safeOrigin.x, dy: -safeOrigin.y)
-            let safeBounds = CGRect(
-                origin: .zero,
-                size: CGSize(
-                    width: windowFrame.width - safeInsets.left - safeInsets.right,
-                    height: windowFrame.height - safeInsets.top - safeInsets.bottom
-                )
-            )
-            let creaseExpectation: CreaseExpectation? = if let horizontalCrease = expectedVideoAboveCrease {
-                .above(horizontalCrease)
-            } else if let verticalCrease = expectedVideoLeadingCrease {
-                .leading(verticalCrease)
-            } else if let disjointCrease = expectedDisjointCrease {
-                .disjoint(disjointCrease)
-            } else {
-                nil
-            }
-            assertRegionFramesSeparate(
-                stripRect: measured.utilityStripFrame,
-                videoRect: videoRect,
-                trackpadRect: trackpadRect,
-                safeBounds: safeBounds,
-                creaseExpectation: creaseExpectation
-            )
-        }
-    }
-
-    enum CreaseExpectation {
-        case above(CGRect)
-        case leading(CGRect)
-        case disjoint(CGRect)
-    }
-
-    func assertRegionFramesSeparate(
-        stripRect: CGRect,
-        videoRect: CGRect,
-        trackpadRect: CGRect,
-        safeBounds: CGRect,
-        creaseExpectation: CreaseExpectation?
-    ) {
-        #expect(stripRect.width > 100)
-        #expect(stripRect.height >= 24)
-        #expect(videoRect.width > 100)
-        #expect(videoRect.height > 80)
-        #expect(trackpadRect.width > 100)
-        #expect(trackpadRect.height > 80)
-        #expect(videoRect.intersects(trackpadRect) == false)
-        #expect(stripRect.intersects(videoRect) == false)
-        #expect(stripRect.intersects(trackpadRect) == false)
-        #expect(safeBounds.insetBy(dx: -1, dy: -1).contains(stripRect))
-        #expect(safeBounds.insetBy(dx: -1, dy: -1).contains(videoRect))
-        #expect(safeBounds.insetBy(dx: -1, dy: -1).contains(trackpadRect))
-
-        switch creaseExpectation {
-        case let .above(horizontalCrease):
-            #expect(videoRect.maxY <= horizontalCrease.minY + 1)
-            #expect(stripRect.minY >= horizontalCrease.maxY - 1)
-            #expect(trackpadRect.minY >= horizontalCrease.maxY - 1)
-        case let .leading(verticalCrease):
-            #expect(videoRect.maxX <= verticalCrease.minX + 1)
-            #expect(stripRect.minX >= verticalCrease.maxX - 1)
-            #expect(trackpadRect.minX >= verticalCrease.maxX - 1)
-        case let .disjoint(disjointCrease):
-            #expect(videoRect.intersects(disjointCrease) == false)
-            #expect(stripRect.intersects(disjointCrease) == false)
-            #expect(trackpadRect.intersects(disjointCrease) == false)
-        case .none:
-            break
-        }
-    }
-
-    func assertMountedKeyboardFitsPane(
-        store: WorkspaceStore,
-        observation: FoldObservation,
-        windowFrame: CGRect,
-        activeCrease: CGRect
-    ) async throws {
-        let requiredKeys = ["123", "Space", "⏎", "←", "↓", "↑", "→"]
-        try await TestWindowLease.withWindow(frame: windowFrame) { window in
-            var measured = WorkspaceMeasuredFrames()
-            var keyFrames: [String: CGRect] = [:]
-            let root = WorkspaceRootView(
-                store: store,
-                foldObservationOverride: observation,
-                onMeasuredFramesChange: { measured = $0 }
-            )
-            .onPreferenceChange(MacKeyboardKeyFramesKey.self) { keyFrames = $0 }
-            let host = UIHostingController(rootView: root)
-            host.safeAreaRegions = []
-            window.rootViewController = host
-            window.makeKeyAndVisible()
-            window.layoutIfNeeded()
-
-            try await waitUntilMainActor {
-                window.layoutIfNeeded()
-                return measured.controlsFrame.width > 10
-                    && requiredKeys.allSatisfy { keyFrames[$0] != nil }
-            }
-
-            #expect(measured.utilityStripFrame.intersects(activeCrease) == false)
-            #expect(measured.videoFrame.intersects(activeCrease) == false)
-            #expect(measured.controlsFrame.intersects(activeCrease) == false)
-
-            let frames = try requiredKeys.map { try #require(keyFrames[$0]) }
-            for frame in frames {
-                #expect(frame.width >= 20)
-                #expect(frame.height >= 24)
-                #expect(frame.minX >= -1)
-                #expect(frame.maxX <= measured.controlsFrame.width + 1)
-                #expect(frame.minY >= -1)
-                #expect(frame.maxY <= measured.controlsFrame.height + 1)
-            }
-            for index in frames.indices {
-                for other in frames.indices where other > index {
-                    let lhs = frames[index].insetBy(dx: 0.5, dy: 0.5)
-                    let rhs = frames[other].insetBy(dx: 0.5, dy: 0.5)
-                    #expect(lhs.intersects(rhs) == false)
-                }
-            }
-        }
-    }
-
-    func assertMountedShortKeyboardScrollsWithinPane(
-        store: WorkspaceStore,
-        observation: FoldObservation,
-        windowFrame: CGRect,
-        activeCrease: CGRect
-    ) async throws {
-        try await TestWindowLease.withWindow(frame: windowFrame) { window in
-            var measured = WorkspaceMeasuredFrames()
-            let root = WorkspaceRootView(
-                store: store,
-                foldObservationOverride: observation,
-                onMeasuredFramesChange: { measured = $0 }
-            )
-            let host = UIHostingController(rootView: root)
-            host.safeAreaRegions = []
-            window.rootViewController = host
-            window.makeKeyAndVisible()
-            window.layoutIfNeeded()
-
-            try await waitUntilMainActor {
-                window.layoutIfNeeded()
-                return measured.controlsFrame.width > 10
-                    && Self.firstSubview(ofType: UIScrollView.self, in: window) != nil
-            }
-
-            #expect(measured.utilityStripFrame.intersects(activeCrease) == false)
-            #expect(measured.videoFrame.intersects(activeCrease) == false)
-            #expect(measured.controlsFrame.intersects(activeCrease) == false)
-            let scrollView = try #require(Self.firstSubview(ofType: UIScrollView.self, in: window))
-            let scrollRect = scrollView.convert(scrollView.bounds, to: window)
-            #expect(scrollRect.intersects(activeCrease) == false)
-            #expect(scrollRect.height <= measured.controlsFrame.height + 1)
-        }
-    }
-
-    static func firstSubview<T: UIView>(ofType type: T.Type, in root: UIView) -> T? {
-        if let match = root as? T {
-            return match
-        }
-        for child in root.subviews {
-            if let match = firstSubview(ofType: type, in: child) {
-                return match
-            }
-        }
-        return nil
-    }
-
-    func waitUntilMainActor(
-        timeout: Duration = .seconds(5),
-        condition: @MainActor () -> Bool
-    ) async throws {
-        let deadline = ContinuousClock.now + timeout
-        while !condition() {
-            if ContinuousClock.now >= deadline {
-                Issue.record("Timed out waiting for foldable layout view frames")
-                throw ProtocolError.invalidState(expected: "layout frames ready", actual: "timeout")
-            }
-            try await Task.sleep(for: .milliseconds(10))
-        }
     }
 }

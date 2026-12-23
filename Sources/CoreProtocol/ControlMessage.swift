@@ -71,6 +71,7 @@ public enum ControlMessage: Equatable, Sendable {
     case unlockChallenge(UnlockChallengePayload)
     case submitUnlockApproval(UnlockApprovalPayload)
     case unlockResult(UnlockResultPayload)
+    case inputBlock(InputBlockReason?)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -120,6 +121,7 @@ public enum ControlMessage: Equatable, Sendable {
         case unlockChallenge = 48
         case submitUnlockApproval = 49
         case unlockResult = 50
+        case inputBlock = 51
     }
 
     public func encode() throws(ProtocolError) -> Data {

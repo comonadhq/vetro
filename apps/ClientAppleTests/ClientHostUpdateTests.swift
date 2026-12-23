@@ -194,18 +194,6 @@ struct ClientHostUpdateTests {
         defer { Task { await modernStore.disconnect(reason: "test complete") } }
 
         #expect(modernStore.supportsHostRemoteUpdate == true)
-        let menuWithUpdate = WorkspaceMacMenuItem.items(
-            canControlHostPower: true,
-            canControlHostCare: true,
-            supportsHostRemoteUpdate: true
-        )
-        #expect(menuWithUpdate.contains(.macUpdate))
-        let menuWithoutUpdate = WorkspaceMacMenuItem.items(
-            canControlHostPower: true,
-            canControlHostCare: true,
-            supportsHostRemoteUpdate: false
-        )
-        #expect(!menuWithoutUpdate.contains(.macUpdate))
     }
 
     @Test(

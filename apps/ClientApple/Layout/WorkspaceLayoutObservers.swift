@@ -3,11 +3,10 @@ import GameController
 import SwiftUI
 
 struct WorkspaceMeasuredFrames: Equatable, Sendable {
-    var utilityStripFrame: CGRect = .zero
+    var keyboardFrame: CGRect = .zero
     var videoFrame: CGRect = .zero
-    var controlsFrame: CGRect = .zero
-    var floatingBarFrame: CGRect = .zero
-    var fullScreenStatusPillFrame: CGRect = .zero
+    var trackpadFrame: CGRect = .zero
+    var toolButtonFrame: CGRect = .zero
     var statusBannerFrame: CGRect = .zero
 }
 
@@ -16,20 +15,17 @@ struct WorkspaceRegionFramesKey: PreferenceKey {
 
     static func reduce(value: inout WorkspaceMeasuredFrames, nextValue: () -> WorkspaceMeasuredFrames) {
         let next = nextValue()
-        if !next.utilityStripFrame.isEmpty {
-            value.utilityStripFrame = next.utilityStripFrame
+        if !next.keyboardFrame.isEmpty {
+            value.keyboardFrame = next.keyboardFrame
         }
         if !next.videoFrame.isEmpty {
             value.videoFrame = next.videoFrame
         }
-        if !next.controlsFrame.isEmpty {
-            value.controlsFrame = next.controlsFrame
+        if !next.trackpadFrame.isEmpty {
+            value.trackpadFrame = next.trackpadFrame
         }
-        if !next.floatingBarFrame.isEmpty {
-            value.floatingBarFrame = next.floatingBarFrame
-        }
-        if !next.fullScreenStatusPillFrame.isEmpty {
-            value.fullScreenStatusPillFrame = next.fullScreenStatusPillFrame
+        if !next.toolButtonFrame.isEmpty {
+            value.toolButtonFrame = next.toolButtonFrame
         }
         if !next.statusBannerFrame.isEmpty {
             value.statusBannerFrame = next.statusBannerFrame

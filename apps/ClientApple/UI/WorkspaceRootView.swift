@@ -14,44 +14,15 @@ enum PendingRootSheet: Equatable, Sendable {
     case tailnetSignIn(TailnetSignInSheet)
 }
 
-enum WorkspaceDeckVisibility: Equatable, Sendable {
-    case automatic
-    case hidden
-    case shown
-
-    func afterHardwareInputChange(hasHardwareInput: Bool) -> Self {
-        if !hasHardwareInput, self == .shown {
-            return .automatic
-        }
-        return self
-    }
-
-    @MainActor
-    static func showDeck(for store: WorkspaceStore, isPad: Bool, hasHardwareInput: Bool) -> Self {
-        if isPad, hasHardwareInput {
-            store.inputMode = .macKeyboard
-            return .shown
-        }
-        return .automatic
-    }
-
-    static func hideDeck(isPad: Bool, hasHardwareInput: Bool) -> Self {
-        (isPad && hasHardwareInput) ? .automatic : .hidden
-    }
-}
-
 struct WorkspaceRootView: View {
     let store: WorkspaceStore
     var foldObservationOverride: FoldObservation?
     var isPadOverride: Bool?
-    var hardwareInputOverride: Bool?
-    var deckVisibilityOverride: WorkspaceDeckVisibility?
+    var observesHardwareInput = true
     var onMeasuredFramesChange: (@MainActor (WorkspaceMeasuredFrames) -> Void)?
     #if DEBUG
         var showPrivacySnapshotSentinel = false
     #endif
-    @Environment(\.horizontalSizeClass) var horizontalSizeClass
-    @Environment(\.verticalSizeClass) var verticalSizeClass
     @Environment(\.displayScale) var displayScale
     @State var showingSettingsSheet = false
     @State var detailsHost: PairedHostRecord?
@@ -64,32 +35,32 @@ struct WorkspaceRootView: View {
     @State var cloudflareAuthHostname: String?
     @State var observedHingePosture: DeviceHingePosture = .unavailable
     @State var observedHingeAngleDegrees: Double?
-    @State var observedHardwareInput = false
-    @State var deckVisibility: WorkspaceDeckVisibility = .automatic
+    @State var isToolFanOpen: Bool
+    @State var isMacPanelPresented: Bool
+    @State var afterMacPanel: (() -> Void)?
+    @AppStorage("workspace.split.pictureShare") var pictureShare = SplitPictureShare.standard
+    @AppStorage("workspace.split.isTrackpadLeading") var isTrackpadLeading = false
+
+    init(
+        store: WorkspaceStore,
+        foldObservationOverride: FoldObservation? = nil,
+        isPadOverride: Bool? = nil,
+        observesHardwareInput: Bool = true,
+        isToolFanOpen: Bool = false,
+        isMacPanelPresented: Bool = false,
+        onMeasuredFramesChange: (@MainActor (WorkspaceMeasuredFrames) -> Void)? = nil
+    ) {
+        self.store = store
+        self.foldObservationOverride = foldObservationOverride
+        self.isPadOverride = isPadOverride
+        self.observesHardwareInput = observesHardwareInput
+        self.onMeasuredFramesChange = onMeasuredFramesChange
+        _isToolFanOpen = State(initialValue: isToolFanOpen)
+        _isMacPanelPresented = State(initialValue: isMacPanelPresented)
+    }
 
     var isPrivacyLocked: Bool {
         store.faceIDLockController.shouldBlockVideoFrames
-    }
-
-    var isAnyModalPresented: Bool {
-        !isPrivacyLocked
-            && (showingSettingsSheet
-                || detailsHost != nil
-                || showingPairingSheet
-                || showingInputCheck
-                || showingGroupManager
-                || showingFileImporter
-                || store.tailnetSignInSheet != nil
-                || store.displayFocusState.isDisplayFocusSheetPresented
-                || store.activeGestureSheet != nil
-                || store.isToolbarEditorPresented
-                || store.isResourceSheetPresented
-                || store.isHostUpdateSheetPresented
-                || store.isSleepConfirmationPresented
-                || store.activeCareSheet != nil
-                || connectionCheckHost != nil
-                || cloudflareAuthHostname != nil
-                || store.upgradePromptReason != nil)
     }
 
     private var activeDisplays: [DisplayDescriptor] {
@@ -101,12 +72,9 @@ struct WorkspaceRootView: View {
 
     var body: some View {
         ZStack {
-            if case let .connected(hostName, _, hostInputEnabled) = store.connectionState {
-                connectedWorkspace(
-                    hostName: hostName,
-                    hostInputEnabled: hostInputEnabled
-                )
-                .allowsHitTesting(!isPrivacyLocked)
+            if case let .connected(hostName, _, _) = store.connectionState {
+                connectedWorkspace(hostName: hostName)
+                    .allowsHitTesting(!isPrivacyLocked)
             } else if !isPrivacyLocked {
                 WorkspaceLobbyView(
                     store: store,
@@ -331,7 +299,8 @@ struct WorkspaceRootView: View {
         }
         .onChange(of: store.connectionState.isConnected) { _, isConnected in
             if !isConnected {
-                deckVisibility = .automatic
+                isToolFanOpen = false
+                isMacPanelPresented = false
             }
         }
         .onChange(of: isAnyModalPresented) { _, modalPresented in
@@ -346,6 +315,36 @@ struct WorkspaceRootView: View {
 }
 
 extension WorkspaceRootView {
+    var isAnyModalPresented: Bool {
+        !isPrivacyLocked
+            && (showingSettingsSheet
+                || isMacPanelPresented
+                || detailsHost != nil
+                || showingPairingSheet
+                || showingInputCheck
+                || showingGroupManager
+                || showingFileImporter
+                || store.tailnetSignInSheet != nil
+                || store.displayFocusState.isDisplayFocusSheetPresented
+                || store.activeGestureSheet != nil
+                || store.isToolbarEditorPresented
+                || store.isResourceSheetPresented
+                || store.isHostUpdateSheetPresented
+                || store.isSleepConfirmationPresented
+                || store.activeCareSheet != nil
+                || connectionCheckHost != nil
+                || cloudflareAuthHostname != nil
+                || store.upgradePromptReason != nil)
+    }
+
+    #if DEBUG
+        func showingPrivacySnapshotSentinel(_ isShown: Bool) -> Self {
+            var copy = self
+            copy.showPrivacySnapshotSentinel = isShown
+            return copy
+        }
+    #endif
+
     var activeHost: PairedHostRecord? {
         guard let activeKey = store.activeConnectedHostPublicKeyHex else {
             return nil
@@ -425,6 +424,8 @@ private extension WorkspaceRootView {
 
     func dismissSheets(clearUpgradePrompt: Bool) {
         showingSettingsSheet = false
+        isToolFanOpen = false
+        isMacPanelPresented = false
         detailsHost = nil
         pendingSheet = nil
         showingPairingSheet = false

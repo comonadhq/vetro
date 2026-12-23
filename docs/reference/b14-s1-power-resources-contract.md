@@ -34,7 +34,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 
 ## Client power actions, sleep no-redial, and Mac Resources sheet
 
-- `DeckBarView` shows `Mac Resources` in every connected Session and shows `Lock Mac` and `Sleep Mac` only when `canControlHostPower` is true (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/UI/Deck/DeckBarView.swift`).
+- `MacPanelView` shows `Mac Resources` in every connected Session. It shows `Lock Mac` and `Sleep Mac` only when `canControlHostPower` is true (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/UI/Deck/MacPanelView.swift`).
 - `WorkspaceRootView` shows a confirmation dialog before it sends `sleepMac`, and clears power notices on Dismiss or Session end (`apps/ClientApple/UI/WorkspaceRootView.swift`, `apps/ClientApple/UI/WorkspaceRootView+Workspace.swift`).
 - `WorkspaceStore+Power`, `WorkspaceStore+Failover`, and `WorkspaceStore+Session` stop automatic failover with 0 redials from sleep confirmation until a matching failure or refusal (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/State/WorkspaceStore+Failover.swift`, `apps/ClientApple/State/WorkspaceStore+Session.swift`).
 - `RevokeSessionReason.clientMessage` maps every typed revoke code to Client copy (`apps/ClientApple/State/ClientFailoverTypes.swift`).

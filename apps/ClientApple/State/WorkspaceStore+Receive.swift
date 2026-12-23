@@ -100,12 +100,8 @@ extension WorkspaceStore {
             await sendControlMessage(.pong(timestampMs: timestampMs))
         case let .hostWakeInfo(info):
             await handleIncomingHostWakeInfo(info, token: token)
-        case let .hostLockState(state):
-            handleIncomingHostLockState(state, token: token)
-        case let .unlockChallenge(challenge):
-            await handleIncomingUnlockChallenge(challenge, token: token)
-        case let .unlockResult(result):
-            await handleIncomingUnlockResult(result, token: token)
+        case .hostLockState, .inputBlock, .unlockChallenge, .unlockResult:
+            await applyMacAccessControl(message, token: token)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
@@ -115,6 +111,21 @@ extension WorkspaceStore {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval:
+            break
+        }
+    }
+
+    private func applyMacAccessControl(_ message: ControlMessage, token: UUID) async {
+        switch message {
+        case let .hostLockState(state):
+            handleIncomingHostLockState(state, token: token)
+        case let .inputBlock(reason):
+            handleIncomingInputBlock(reason)
+        case let .unlockChallenge(challenge):
+            await handleIncomingUnlockChallenge(challenge, token: token)
+        case let .unlockResult(result):
+            await handleIncomingUnlockResult(result, token: token)
+        default:
             break
         }
     }
@@ -168,6 +179,7 @@ extension WorkspaceStore {
             return
         }
         try? sessionStateMachine.setInputEnabled(welcome.inputEnabled)
+        screenState.reportedBlock = nil
         activeDisplayID = welcome.displays.first?.id
         if activeConnectToken == token {
             activeConnectToken = nil
@@ -190,6 +202,7 @@ extension WorkspaceStore {
             cancelDictationSynchronously(reason: .viewOnly)
             await releaseHeldInputsForHostViewOnly()
         }
+        restoreScreenSetup()
         presentGestureGuideIfNeededForConnectedSession()
         await sendInitialProductivityStateOnWelcome()
     }
