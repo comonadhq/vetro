@@ -98,7 +98,7 @@ struct PictureLiftTests {
 
         func settles(at y: CGFloat) async -> Bool {
             let deadline = ContinuousClock.now + .seconds(3)
-            while shownY != y || store.isPictureBetweenPlaces, ContinuousClock.now < deadline {
+            while shownY != y || store.screenState.pictureTarget != nil, ContinuousClock.now < deadline {
                 window.layoutIfNeeded()
                 try? await Task.sleep(for: .milliseconds(10))
             }
@@ -270,6 +270,28 @@ struct PictureLiftTests {
 
 @MainActor
 extension PictureLiftTests {
+    @Test(
+        "A pointer that moves during the motion gets the place of the new layout [control:picture-lift-moving-pointer]"
+    )
+    func pointerMovesDuringTheMotion() async throws {
+        let start = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.9))
+        try await withRegion(model: .pointer, cursor: start) { region in
+            #expect(await region.settles(at: 149))
+            let store = region.store
+            FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 3440, height: 1000))
+            let began = ContinuousClock.now
+            for step in 0 ..< 40 {
+                region.window.layoutIfNeeded()
+                let y = 0.9 + CGFloat(step % 2) * 0.004
+                store.cursorState.applyAbsolutePosition(normalizedX: 0.5, normalizedY: y, isFromMouse: false)
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(ContinuousClock.now - began < .seconds(2))
+            #expect(store.screenState.pictureTarget == nil)
+            #expect(abs(store.cursorState.pictureLift - 154.6) < 0.2)
+        }
+    }
+
     @Test(
         "The picture stops under a Pencil that comes near while it moves back [control:picture-lift-stops-for-pencil]"
     )

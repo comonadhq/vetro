@@ -46,18 +46,16 @@ struct WorkspaceVideoRegionView: View {
                         return
                     }
                     let hasOnlyMoved = appliedView.map { next.hasOnlyMoved(since: $0) } ?? false
-                    guard !(previous.isTouched && hasOnlyMoved) || store.screenState.isPicturePaused else {
+                    guard !(previous.isTouched && hasOnlyMoved) || store.isPicturePaused else {
                         return
                     }
-                    let isAnimated = appliedView != nil && (!hasOnlyMoved || store.isPictureBetweenPlaces)
+                    let isAnimated = appliedView != nil && (!hasOnlyMoved || store.isPicturePaused)
                     appliedView = next
-                    store.movePicture(
-                        toLift: store.cursorState.lift(
-                            keepingPointerIn: next.band,
-                            videoSize: next.videoSize,
-                            containerSize: next.size,
-                            startsFresh: !hasOnlyMoved
-                        ),
+                    store.keepPointer(
+                        in: next.band,
+                        videoSize: next.videoSize,
+                        containerSize: next.size,
+                        hasOnlyMoved: hasOnlyMoved,
                         isAnimated: isAnimated && !reduceMotion
                     )
                 }

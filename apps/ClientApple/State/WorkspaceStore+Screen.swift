@@ -17,7 +17,7 @@ struct ClientScreenState {
     var typingView = TypingView.idle
     var pictureReturn: Task<Void, Never>?
     var pictureMotion: Task<Void, Never>?
-    var isPicturePaused = false
+    var pictureTarget: CGFloat?
     var isPencilNear = false
     var pictureRegionSize = CGSize(width: 320, height: 200)
 }
@@ -57,40 +57,61 @@ extension WorkspaceStore {
         }
     }
 
-    var isPictureBetweenPlaces: Bool {
-        screenState.pictureMotion != nil || screenState.isPicturePaused
+    var isPicturePaused: Bool {
+        screenState.pictureTarget != nil && screenState.pictureMotion == nil
     }
 
-    func movePicture(toLift lift: CGFloat, isAnimated: Bool) {
+    func keepPointer(
+        in band: ClosedRange<CGFloat>?,
+        videoSize: CGSize,
+        containerSize: CGSize,
+        hasOnlyMoved: Bool,
+        isAnimated: Bool
+    ) {
+        var settled = cursorState
+        if hasOnlyMoved, let target = screenState.pictureTarget {
+            settled.movePicture(toLift: target)
+        }
+        let lift = settled.lift(
+            keepingPointerIn: band,
+            videoSize: videoSize,
+            containerSize: containerSize,
+            startsFresh: !hasOnlyMoved
+        )
+        if hasOnlyMoved, screenState.pictureMotion != nil {
+            screenState.pictureTarget = lift
+        } else {
+            movePicture(toLift: lift, isAnimated: isAnimated)
+        }
+    }
+
+    private func movePicture(toLift lift: CGFloat, isAnimated: Bool) {
         screenState.pictureMotion?.cancel()
         screenState.pictureMotion = nil
-        screenState.isPicturePaused = false
         let first = cursorState.pictureLift
         guard isAnimated, first != lift else {
+            screenState.pictureTarget = nil
             cursorState.movePicture(toLift: lift)
             return
         }
+        screenState.pictureTarget = lift
         let start = CACurrentMediaTime()
         screenState.pictureMotion = Task { [weak self] in
-            while let self, !Task.isCancelled {
-                let progress = min((CACurrentMediaTime() - start) / Self.pictureMotionSeconds, 1)
-                cursorState.movePicture(toLift: first + (lift - first) * UnitCurve.easeOut.value(at: progress))
+            while let self, !Task.isCancelled, let target = screenState.pictureTarget {
+                let progress = (CACurrentMediaTime() - start) / Self.pictureMotionSeconds
                 guard progress < 1 else {
-                    screenState.pictureMotion = nil
+                    movePicture(toLift: target, isAnimated: false)
                     return
                 }
+                cursorState.movePicture(toLift: first + (target - first) * UnitCurve.easeOut.value(at: progress))
                 try? await Task.sleep(for: .milliseconds(8))
             }
         }
     }
 
     func pausePictureMotion() {
-        guard let motion = screenState.pictureMotion else {
-            return
-        }
-        motion.cancel()
+        screenState.pictureMotion?.cancel()
         screenState.pictureMotion = nil
-        screenState.isPicturePaused = true
     }
 
     func pictureRegionChanged(to size: CGSize) {
