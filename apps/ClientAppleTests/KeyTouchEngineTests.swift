@@ -132,6 +132,17 @@ struct KeyTouchEngineTests {
         #expect(lift(2, in: &engine) == [.release(.command)])
     }
 
+    @Test("Esc that holds Control can lift a moment before the letter [control:keyboard-chord-hold-action]")
+    func heldControlOnEscapeKeepsTheChord() {
+        var engine = KeyTouchEngine()
+        let hold = ToolbarHoldAction.modifier(.control)
+        _ = down(Self.escape, id: 1, in: &engine, hold: hold)
+        #expect(engine.advance(to: 0.28) == [.hold(hold)])
+        #expect(down(Self.letterA, id: 2, in: &engine, at: 0.4).isEmpty)
+        #expect(lift(1, in: &engine, at: 0.5) == [.press(Self.letterA.role), .release(.control)])
+        #expect(lift(2, in: &engine, at: 0.55).isEmpty)
+    }
+
     @Test("A key with its own hold action runs the action one time, and a tap types the key")
     func customHoldAction() {
         var engine = KeyTouchEngine()

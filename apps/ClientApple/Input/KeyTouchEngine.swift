@@ -127,7 +127,8 @@ struct KeyTouchEngine: Equatable, Sendable {
         guard let index = touches.firstIndex(where: { $0.id == id }) else {
             return []
         }
-        let typed = touches[index].key.changesOtherKeys ? typeWaitingKeys() : []
+        let isModifying = touches[index].key.changesOtherKeys || touches[index].heldModifier != nil
+        let typed = isModifying ? typeWaitingKeys() : []
         let touch = touches.remove(at: index)
         let isShort = time - touch.start < Self.holdDelay
         let isTap = isOnKey && !touch.isUsed && !didUsePointer && (touch.key.role != .function || isShort)
