@@ -267,3 +267,36 @@ struct PictureLiftTests {
         #expect(FoldGeometryAdapter.computeLayout(for: portrait).uncoveredBand == nil)
     }
 }
+
+@MainActor
+extension PictureLiftTests {
+    @Test(
+        "The picture stops under a Pencil that comes near while it moves back [control:picture-lift-stops-for-pencil]"
+    )
+    func pencilStopsTheMovingPicture() async throws {
+        let start = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.9))
+        try await withRegion(model: .touch, cursor: start) { region in
+            let store = region.store
+            region.window.layoutIfNeeded()
+            store.screenState.typingView = .typing
+            #expect(await region.settles(at: 149))
+            let raised = store.cursorState.pictureLift
+            store.screenState.typingView = .idle
+            while store.cursorState.pictureLift == raised {
+                region.window.layoutIfNeeded()
+                try await Task.sleep(for: .milliseconds(4))
+            }
+            let picture = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: false)
+            picture.frame = CGRect(origin: .zero, size: Self.screen)
+            picture.hoverChanged(.began, at: CGPoint(x: 437, y: 120), isPencil: true)
+            let held = store.cursorState.pictureLift
+            #expect(held > 0)
+            _ = await region.staysAway(from: 0)
+            #expect(store.cursorState.pictureLift == held)
+            #expect(region.shownY == 120)
+            picture.hoverChanged(.ended, at: CGPoint(x: 437, y: 120), isPencil: true)
+            #expect(await region.settles(at: (120 + held).rounded()))
+            #expect(store.cursorState.pictureLift == 0)
+        }
+    }
+}

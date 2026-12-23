@@ -151,6 +151,7 @@ final class IndirectPointerCaptureUIView: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil {
+            pencilHoverChanged(isNear: false)
             invalidateRelativeHoldTimer()
         }
     }
@@ -189,8 +190,8 @@ final class IndirectPointerCaptureUIView: UIView {
 
     func hoverChanged(_ state: UIGestureRecognizer.State, at point: CGPoint, isPencil: Bool) {
         let isHovering = state == .began || state == .changed
-        if isPencil, store.screenState.isPencilNear != isHovering {
-            store.screenState.isPencilNear = isHovering
+        if isPencil {
+            pencilHoverChanged(isNear: isHovering)
         }
         guard isHovering, store.isWorkspaceFocused else {
             return
@@ -203,6 +204,16 @@ final class IndirectPointerCaptureUIView: UIView {
             isFromMouse: !isPencil
         )
         store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
+    }
+
+    private func pencilHoverChanged(isNear: Bool) {
+        guard store.screenState.isPencilNear != isNear else {
+            return
+        }
+        store.screenState.isPencilNear = isNear
+        if isNear {
+            store.pausePictureMotion()
+        }
     }
 
     @objc private func handleIndirectScroll(_ recognizer: UIPanGestureRecognizer) {
