@@ -124,7 +124,7 @@
             #expect(await rig.coordinator.latestFrame == nil)
         }
 
-        @Test("A window shows its last size, and a closed window keeps no picture [control:host-last-window-size]")
+        @Test("A window shows its last size, and its capture ends when it closes [control:host-last-window-size]")
         func lastWindowSizeGoesOutAfterASizeChange() async throws {
             let source = StillScreenSource()
             let coordinator = CaptureSessionCoordinator(
@@ -142,11 +142,11 @@
             await gate.close()
             let entry = try makeStillWindowEntry()
             let sent = SentPackets()
-            let hasPictureAfterClose = Mutex<Bool?>(nil)
+            let isCapturingAfterClose = Mutex<Bool?>(nil)
             let callbacks = WindowSurfaceCallbacks(
                 onWindowInactive: { _, _ in
-                    let hasPicture = await coordinator.latestFrame != nil
-                    hasPictureAfterClose.withLock { $0 = hasPicture }
+                    let isCapturing = await coordinator.isCapturing
+                    isCapturingAfterClose.withLock { $0 = isCapturing }
                 },
                 onWindowGeometryChanged: { owner, _, geometry in
                     await gate.pass()
@@ -174,8 +174,9 @@
 
             #expect(await coordinator.latestFrame != nil)
             await source.closeWindow()
-            try await waitUntil { hasPictureAfterClose.withLock { $0 != nil } }
-            #expect(hasPictureAfterClose.withLock { $0 } == false)
+            try await waitUntil { isCapturingAfterClose.withLock { $0 != nil } }
+            #expect(isCapturingAfterClose.withLock { $0 } == false)
+            #expect(await coordinator.latestFrame == nil)
         }
     }
 

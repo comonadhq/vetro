@@ -389,19 +389,15 @@
             else {
                 return
             }
-            latestFrame = nil
-            heldWindowFrame = nil
-            if reason == .userStopped {
-                captureEpoch &+= 1
-                let previous = detachActiveResources()
-                lastInactiveReason = InactiveStreamRecord(
-                    ownerID: context.ownerID,
-                    streamID: context.streamID,
-                    reason: .userStopped
-                )
-                await captureSource.stopCapture(streamID: context.streamID)
-                await previous.encoder?.invalidate()
-            }
+            captureEpoch &+= 1
+            let previous = detachActiveResources()
+            lastInactiveReason = InactiveStreamRecord(
+                ownerID: context.ownerID,
+                streamID: context.streamID,
+                reason: reason
+            )
+            await captureSource.stopCapture(streamID: context.streamID)
+            await previous.encoder?.invalidate()
             if let onInactiveWithReason = callbacks.onWindowInactiveWithReason {
                 await onInactiveWithReason(context.ownerID, context.streamID, reason)
             } else if reason != .userStopped {
