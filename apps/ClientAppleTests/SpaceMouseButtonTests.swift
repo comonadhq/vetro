@@ -228,6 +228,69 @@ struct SpaceMouseButtonTests {
             .prefix(3) == Array(repeating: down(MacKeycodeMap.rightArrow, [.shift]), count: 3)[...])
     }
 
+    @Test("A tap on the picture does not drop the thing that Space drags [control:space-owns-the-button]")
+    func pictureTapDoesNotEndTheDrag() async throws {
+        let rig = try await makeRig()
+        defer { Task { await rig.store.disconnect(reason: "test complete") } }
+        rig.store.applyScreenSetup(ScreenSetup(model: .touch, view: .split, isKeyboardShown: true))
+        let picture = IndirectPointerCaptureUIView(store: rig.store, isRelativeTrackpadModeActive: false)
+        picture.frame = CGRect(x: 0, y: 0, width: 402, height: 251)
+        let thumb = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
+        rig.trackpad.touchesBegan([thumb], with: SyntheticTouchEvent(at: 1))
+        rig.move(thumb, to: 120, at: 1.1)
+        let space = rig.key("space")
+        rig.keyboard.touchesBegan([space], with: nil)
+        let tap = SyntheticDirectTouch(location: CGPoint(x: 50, y: 50))
+        picture.touchesBegan([tap], with: SyntheticTouchEvent(at: 1.2))
+        picture.touchesEnded([tap], with: SyntheticTouchEvent(at: 1.25))
+        #expect(await !rig.sent().contains { isButton($0, isDown: false) })
+        rig.keyboard.touchesEnded([space], with: nil)
+        #expect(await rig.sent().filter { isButton($0, isDown: false) }.count == 1)
+    }
+
+    @Test("An assistive tool types a space also while a finger moves the pointer [control:space-assistive]")
+    func assistiveSpaceTypes() async throws {
+        let rig = try await makeRig()
+        defer { Task { await rig.store.disconnect(reason: "test complete") } }
+        let thumb = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
+        rig.trackpad.touchesBegan([thumb], with: SyntheticTouchEvent(at: 1))
+        rig.move(thumb, to: 120, at: 1.1)
+        let plan = KeyboardPlan(placement: rig.placement, layer: .base, toolbar: .default)
+        let space = try #require(plan.keys.first { $0.id == "space" }).key
+        KeyboardTouchController(store: rig.store).activate(space)
+        #expect(await keyDowns(rig) == [down(MacKeycodeMap.space)])
+        #expect(await !rig.sent().contains { isButton($0, isDown: true) })
+    }
+
+    @Test("A finger from before a model change is not a second finger later [control:pointer-old-finger]")
+    func oldFingerDoesNotComeBack() async throws {
+        let rig = try await makeRig()
+        defer { Task { await rig.store.disconnect(reason: "test complete") } }
+        let old = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
+        rig.trackpad.touchesBegan([old], with: SyntheticTouchEvent(at: 1))
+        rig.move(old, to: 120, at: 1.1)
+        rig.store.selectScreenTool(.touch)
+        rig.move(old, to: 140, at: 1.2)
+        #expect(rig.store.trackpadEngine.activeTouches.isEmpty)
+    }
+
+    @Test("The picture stays up while the person types, also right after a tap [control:picture-lift-typing]")
+    func typingAfterATapKeepsThePictureUp() async throws {
+        let rig = try await makeRig()
+        defer { Task { await rig.store.disconnect(reason: "test complete") } }
+        rig.store.pictureTouched()
+        rig.tap(rig.key("a"))
+        rig.store.pictureTouchSettled()
+        #expect(rig.store.screenState.typingView == .typing)
+        rig.store.pictureTouched()
+        rig.tap(rig.key("a"))
+        rig.store.pictureTouchSettled()
+        #expect(rig.store.screenState.typingView == .typing)
+        rig.store.pictureTouched()
+        rig.store.pictureTouchSettled()
+        #expect(rig.store.screenState.typingView == .idle)
+    }
+
     @Test("A system cancel types nothing and leaves no key down")
     func systemCancelTypesNothing() async throws {
         let rig = try await makeRig()

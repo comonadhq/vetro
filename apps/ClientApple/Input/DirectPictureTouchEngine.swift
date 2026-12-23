@@ -103,7 +103,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
             return .empty
         }
         let previousCentroid = currentCentroid()
-        for sample in samples {
+        for sample in samples where activeTouches[sample.id] != nil {
             activeTouches[sample.id] = sample.location
         }
         switch mode {

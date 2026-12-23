@@ -10,11 +10,22 @@ extension FoldGeometryAdapter {
     private static let floatingMargin: CGFloat = 8
     private static let shortcutBarHeight: CGFloat = 48
     private static let toolButtonLane: CGFloat = 100
+    private static let shortestRow: CGFloat = 38
+    private static let keyboardTopInset: CGFloat = 2
 
     private struct SplitRegions {
         let picture: CGRect
         let controls: CGRect
         let canResize: Bool
+    }
+
+    private static func neededControls(in bounds: CGRect, snapshot: FoldGeometrySnapshot) -> CGFloat {
+        let bar = snapshot.showsShortcutBar ? shortcutBarHeight : 0
+        guard snapshot.isKeyboardShown else {
+            return minimumTrackpadHeight + bar
+        }
+        let rows: CGFloat = bounds.width >= wideKeyboardWidth ? 5 : 6
+        return rows * shortestRow + keyboardTopInset + snapshot.safeArea.bottom + minimumTrackpadHeight + bar
     }
 
     private static func splitRegions(
@@ -26,7 +37,11 @@ extension FoldGeometryAdapter {
         let natural = bounds.width / max(snapshot.pictureAspect, 0.1)
         let height = canResize
             ? snapshot.containerSize.height * SplitPictureShare.clamped(snapshot.pictureShare)
-            : min(natural, bounds.height / 2)
+            : min(
+                natural,
+                bounds.height / 2,
+                max(bounds.height - neededControls(in: bounds, snapshot: snapshot), bounds.height / 3)
+            )
         let (picture, controls) = bounds.divided(atDistance: floor(height), from: .minYEdge)
         return SplitRegions(picture: picture, controls: controls, canResize: canResize)
     }
@@ -113,7 +128,7 @@ extension FoldGeometryAdapter {
         let trackpadHeight: CGFloat = isWide ? 180 : 202
         let inset = controls.maxY >= snapshot.containerSize.height ? snapshot.safeArea.bottom : 0
         let pitch = floor((controls.height - inset - trackpadHeight) / rows)
-        let height = min(max(pitch, 38), isWide ? 58 : 54) * rows + 2 + inset
+        let height = min(max(pitch, shortestRow), isWide ? 58 : 54) * rows + keyboardTopInset + inset
         return KeyboardPlacement(
             arrangement: isWide ? .joined : .block,
             panels: [controls.divided(atDistance: height, from: .maxYEdge).slice],

@@ -199,7 +199,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         let previousTouches = activeTouches
         let previousCentroid = currentCentroid()
         defer { lastTouchTime = timestamp }
-        for sample in samples {
+        for sample in samples where activeTouches[sample.id] != nil {
             activeTouches[sample.id] = sample.location
         }
         return handleMoveForCurrentMode(

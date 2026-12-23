@@ -1,12 +1,18 @@
 import CoreProtocol
 import UIKit
 
+enum TypingView: Equatable, Sendable {
+    case idle
+    case typing
+    case touchedAfterTyping
+}
+
 struct ClientScreenState {
     var setup = ScreenSetup.firstUse(isPad: false)
     var setupBeforeHardwareInput: ScreenSetup?
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
-    var isTypingOnMac = false
+    var typingView = TypingView.idle
     var pictureRegionSize = CGSize(width: 320, height: 200)
 }
 
@@ -20,6 +26,18 @@ extension WorkspaceStore {
             videoSize: videoRenderer.videoSize,
             in: screenState.pictureRegionSize
         ).size
+    }
+
+    func pictureTouched() {
+        if screenState.typingView == .typing {
+            screenState.typingView = .touchedAfterTyping
+        }
+    }
+
+    func pictureTouchSettled() {
+        if screenState.typingView == .touchedAfterTyping {
+            screenState.typingView = .idle
+        }
     }
 
     func pictureRegionChanged(to size: CGSize) {

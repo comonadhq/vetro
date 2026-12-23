@@ -17,14 +17,14 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 - `FoldGeometryAdapter.computeLayout(for:)` gives each region in screen points, with no padding and no gap (`apps/ClientApple/Layout/FoldGeometryAdapter.swift`).
 - Full gives the picture the whole screen, also behind the status bar and the home indicator.
-- Split on an iPhone gives the picture its natural height at full width. The trackpad touches the picture, and the keys are at the bottom.
+- Split on an iPhone gives the picture its natural height at full width. A tall Mac screen gets less height, so that the trackpad stays. The trackpad touches the picture, and the keys are at the bottom.
 - Split on an iPad in landscape starts with 60 percent for the picture. A divider moves it from 45 to 73 percent.
 - A control area of 1000 points or more puts the keys in two halves at the sides. The trackpad is in the exact centre between them.
 - With the keyboard open in Full, the two halves sit at the lower corners when 100 points stay free between them. A narrower screen shows the same keys as Split, and the picture moves above them.
 - An iPhone in landscape is always Full, because a split picture is too small there.
 - A half-open fold puts the picture above the crease and the controls below it. An open fold with a vertical crease puts them side by side.
 - The Client reports the size of the picture region in Split, and of the whole screen in Full, for the shape of the Vetro Display.
-- The Shortcut Bar takes its height from the trackpad, or from the picture when there is no trackpad. Between two key halves in Full, it sits above the button.
+- The Shortcut Bar takes its height from the trackpad, or from the picture when there is no trackpad. Between two key halves in Full, it sits above the button. In Full it shows only with the keyboard, because nothing but the button stays there.
 
 ## Controls
 
@@ -57,6 +57,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Command is on the right half, because the left half has Tab and the letters of the common shortcuts.
 - `KeyTouchEngine` changes touches into key presses (`apps/ClientApple/Input/KeyTouchEngine.swift`). A letter goes out when the finger lifts, or when the next finger lands. Delete and the arrows repeat after 0.4 seconds.
 - Space is the mouse button while exactly one finger moves the pointer and no key was typed after it landed. The key shows Click. A press clicks, and a hold drags.
+- While Space holds the button, a new touch on the picture does nothing.
 - A slide on a key has no meaning. In each other state, Space types a space. An assistive tool always types a space.
 
 ## Blocked input
@@ -102,7 +103,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-RELEASE-1 | `fullscreen-trackpad-mode-switch-cancel` | `apps/ClientAppleTests/FullScreenTrackpadModeTests.swift` |
 | SM-SETUP-1 | `screen-setup-per-mac`, `screen-hardware-input` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-LAYOUT-1 | `split-phone-no-bands`, `full-edge-to-edge`, `split-ipad-share` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
-| SM-LAYOUT-1 | `full-keyboard-place`, `full-keyboard-fits`, `shortcut-bar-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
+| SM-LAYOUT-1 | `full-keyboard-place`, `full-keyboard-fits`, `shortcut-bar-place`, `split-keeps-trackpad` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
@@ -115,7 +116,9 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-KEYS-1 | `keyboard-nearest-key` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` |
 | SM-KEYS-1 | `keyboard-fn-lifts-first`, `keyboard-fast-rolls`, `keyboard-repeat-modifier` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-SPACE-1 | `keyboard-space-button` | `apps/ClientAppleTests/KeyTouchEngineTests.swift` |
-| SM-SPACE-1 | `space-click-and-drag`, `space-types-else`, `space-button-release`, `space-with-modifier` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
+| SM-SPACE-1 | `space-click-and-drag`, `space-types-else`, `space-button-release`, `space-with-modifier`, `space-owns-the-button`, `space-assistive` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
+| SM-POINTER-1 | `pointer-old-finger` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
+| SM-LIFT-1 | `picture-lift-typing` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-LIFT-1 | `picture-lift-follows-pointer`, `picture-lift-tap`, `picture-lift-mouse` | `apps/ClientAppleTests/PictureLiftTests.swift` |
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |

@@ -1554,7 +1554,8 @@
         "split-ipad-share",
         "full-keyboard-place",
         "full-keyboard-fits",
-        "shortcut-bar-place"
+        "shortcut-bar-place",
+        "split-keeps-trackpad"
       ]
     },
     {
@@ -1574,7 +1575,8 @@
         "pointer-speed-zoom",
         "pointer-stops-at-edge",
         "pointer-survives-second-touch",
-        "pointer-one-finger-counter"
+        "pointer-one-finger-counter",
+        "pointer-old-finger"
       ]
     },
     {
@@ -1610,7 +1612,9 @@
         "space-click-and-drag",
         "space-types-else",
         "space-button-release",
-        "space-with-modifier"
+        "space-with-modifier",
+        "space-owns-the-button",
+        "space-assistive"
       ]
     },
     {
@@ -1618,7 +1622,8 @@
       "controls": [
         "picture-lift-follows-pointer",
         "picture-lift-tap",
-        "picture-lift-mouse"
+        "picture-lift-mouse",
+        "picture-lift-typing"
       ]
     },
     {

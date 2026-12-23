@@ -219,6 +219,10 @@ private extension IndirectPointerCaptureUIView {
         guard !directTouches.isEmpty else {
             return
         }
+        guard !store.trackpadEngine.isKeyHoldingButton else {
+            suppressDirectTouches(directTouches)
+            return
+        }
         store.cancelScrollMomentum(emitEndedIfDispatched: true)
         if pinchPhase != .idle || pendingPinchSwipePromotion {
             handleDirectTouchesBeganDuringPinch(directTouches, timestamp: timestamp, isRelativeTrackpad: false)

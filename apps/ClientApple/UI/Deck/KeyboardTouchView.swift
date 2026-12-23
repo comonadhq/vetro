@@ -22,7 +22,7 @@ final class KeyboardTouchController {
         guard let placed = plan(for: placement).key(at: point) else {
             return nil
         }
-        began(id: id, key: placed.key, at: time)
+        began(id: id, key: placed.key, canBeMouseButton: true, at: time)
         return placed.frame
     }
 
@@ -42,11 +42,11 @@ final class KeyboardTouchController {
             return
         }
         let id = store.makeTouchID()
-        began(id: id, key: key, at: 0)
+        began(id: id, key: key, canBeMouseButton: false, at: 0)
         ended(id: id, isOnKey: true, at: 0)
     }
 
-    private func began(id: Int, key: MacKeyboardView.Key, at time: TimeInterval) {
+    private func began(id: Int, key: MacKeyboardView.Key, canBeMouseButton: Bool, at time: TimeInterval) {
         buttonDownsAtStart[id] = store.keyboardForwarder.pointerButtonDownCount
         apply(engine.began(
             id: id,
@@ -54,7 +54,9 @@ final class KeyboardTouchController {
             context: KeyTouchEngine.Context(
                 holdAction: store.toolbarConfiguration.holdAction(forKeyID: key.id),
                 isLatched: key.modifier.map { store.keyboardForwarder.onScreenModifiers.contains($0) } ?? false,
-                isMouseButton: key.cap?.scancode == MacKeycodeMap.space && store.isSpaceTheMouseButton
+                isMouseButton: canBeMouseButton
+                    && key.cap?.scancode == MacKeycodeMap.space
+                    && store.isSpaceTheMouseButton
             ),
             at: time
         ))

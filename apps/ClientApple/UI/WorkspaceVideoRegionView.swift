@@ -16,7 +16,7 @@ struct WorkspaceVideoRegionView: View {
         let followsPointer = store.screenSetup.routing(on: .picture) == .movesPointer
         return PictureView(
             position: store.cursorState.normalizedPosition,
-            band: followsPointer || store.screenState.isTypingOnMac ? uncoveredBand : nil,
+            band: followsPointer || store.screenState.typingView != .idle ? uncoveredBand : nil,
             size: size
         )
     }
@@ -43,11 +43,12 @@ struct WorkspaceVideoRegionView: View {
         }
         .task(id: isTouched) {
             guard !isTouched else {
+                store.pictureTouched()
                 return
             }
             try? await Task.sleep(for: .seconds(DirectPictureTouchEngine.secondTapMaxIntervalSeconds))
             if !Task.isCancelled {
-                store.screenState.isTypingOnMac = false
+                store.pictureTouchSettled()
             }
         }
     }

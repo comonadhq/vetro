@@ -4,6 +4,25 @@ import Testing
 @testable import VetroClient
 
 extension FoldablePoseLayoutTests {
+    @Test("Split keeps the trackpad for each Mac shape, with and without the bar [control:split-keeps-trackpad]")
+    func splitKeepsTheTrackpadForEachMacShape() throws {
+        for phone in Self.phones {
+            for aspect in [1.25, 1.33, 1.6, 2.33] as [CGFloat] {
+                for showsShortcutBar in [false, true] {
+                    let layout = FoldGeometryAdapter.computeLayout(for: FoldGeometrySnapshot(
+                        containerSize: phone.size,
+                        safeArea: EdgeInsets(top: phone.top, leading: 0, bottom: phone.bottom, trailing: 0),
+                        pictureAspect: aspect,
+                        showsShortcutBar: showsShortcutBar
+                    ))
+                    #expect(try #require(layout.trackpadFrame).height >= 120, "\(phone.size) \(aspect)")
+                    #expect(layout.videoFrame.height >= 160, "\(phone.size) \(aspect)")
+                    #expect(layout.hasZeroOverlap)
+                }
+            }
+        }
+    }
+
     @Test("Keys sit at the thumbs in landscape, and a phone in portrait keeps one block [control:full-keyboard-place]")
     func keyboardPlaceInFull() throws {
         let landscape = FoldGeometrySnapshot(

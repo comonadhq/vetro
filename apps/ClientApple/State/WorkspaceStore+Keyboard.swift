@@ -25,8 +25,8 @@ extension WorkspaceStore {
         switch role {
         case let .type(cap):
             trackpadEngine.keyTyped()
-            if !screenState.isTypingOnMac {
-                screenState.isTypingOnMac = true
+            if screenState.typingView != .typing {
+                screenState.typingView = .typing
             }
             tapOnScreenKey(scancode: cap.scancode, extraModifiers: cap.extraModifiers)
         case let .modifier(modifier):
