@@ -325,6 +325,18 @@ struct ClientHostUpdateTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("A Mac that cannot run the newest version says so, and does not ask for another try")
+    func macThatCannotRunTheNewestVersionSaysSo() {
+        #expect(
+            ClientHostUpdateCopy.unavailableMessage(for: .installFailed).key
+                == "This Mac cannot run the newest Vetro for Mac. The version on this Mac continues to work."
+        )
+        #expect(
+            ClientHostUpdateCopy.unavailableMessage(for: .networkError).key
+                == "This Mac could not reach the update service. Check its network connection and try again."
+        )
+    }
+
     @Test("Every host remote update copy key exists in Localizable.xcstrings")
     func hostUpdateKeysExistInStringCatalog() throws {
         let testFileURL = URL(fileURLWithPath: #filePath)
@@ -340,6 +352,7 @@ struct ClientHostUpdateTests {
             ClientHostUpdateCopy.completionMessage(hostName: "Studio Mac", targetVersion: target).key,
             ClientHostUpdateCopy.versionUnchangedMessage(hostName: "Studio Mac", currentVersion: "1.0.0").key,
             ClientHostUpdateCopy.reconnectExhaustedMessage.key,
+            ClientHostUpdateCopy.unavailableMessage(for: .installFailed).key,
             ClientHostUpdateCopy.installButtonHint(canTrigger: true).key,
             ClientHostUpdateCopy.installButtonHint(canTrigger: false).key,
             FailoverStatus.reconnectingAfterHostUpdate(
