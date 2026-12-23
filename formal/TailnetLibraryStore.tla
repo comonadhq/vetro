@@ -44,7 +44,7 @@ UseLibrary ==
     /\ UNCHANGED <<store, library>>
 
 SaveLibrary ==
-    /\ stage = "used"
+    /\ stage = "checked"
     /\ store = "none"
     /\ store' = library
     /\ UNCHANGED <<stage, library>>

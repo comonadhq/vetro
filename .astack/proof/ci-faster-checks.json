@@ -195,7 +195,7 @@
       }
     ],
     "omitted": [
-      "The model has one job and one stored library. The key, the reproducible build and the time of each job are in the action, in the verify mode of the script and in the runs of the pull request.",
+      "The model has one job and one stored library. Only the package job stores a library, after two equal builds. That proof, the key and the time of each job are in the action, in the verify mode of the script and in the runs of the pull request.",
       "The test cleanup has no model. Its proof is a run with 21 planted faults, and the pull request lists it."
     ]
   },
