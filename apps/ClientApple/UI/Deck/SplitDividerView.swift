@@ -1,12 +1,13 @@
 import SwiftUI
 
-struct SplitDividerDrag: Equatable {
-    private(set) var start: Double?
+struct SplitDividerDrag {
+    private(set) var start: (reached: Double, stored: Double)?
 
-    mutating func share(from reached: Double, movedBy points: CGFloat, in height: CGFloat) -> Double {
-        let start = start ?? reached
+    mutating func share(stored: Double, reached: Double, movedBy points: CGFloat, in height: CGFloat) -> Double {
+        let start = start ?? (reached, stored)
         self.start = start
-        return SplitPictureShare.moved(from: start, by: points, in: height)
+        let moved = SplitPictureShare.moved(from: start.reached, by: points, in: height)
+        return points < 0 ? moved : max(moved, start.stored)
     }
 
     mutating func finish() {
@@ -35,7 +36,12 @@ struct SplitDividerView: View {
                 DragGesture(minimumDistance: 2, coordinateSpace: .global)
                     .updating($isTouched) { _, state, _ in state = true }
                     .onChanged { value in
-                        share = drag.share(from: reachedShare, movedBy: value.translation.height, in: containerHeight)
+                        share = drag.share(
+                            stored: share,
+                            reached: reachedShare,
+                            movedBy: value.translation.height,
+                            in: containerHeight
+                        )
                     }
             )
             .onChange(of: isTouched) { _, isTouched in
@@ -50,7 +56,7 @@ struct SplitDividerView: View {
             .accessibilityValue(Text(reachedShare, format: .percent.precision(.fractionLength(0))))
             .accessibilityAdjustableAction { direction in
                 switch direction {
-                case .increment: share = SplitPictureShare.clamped(reachedShare + Self.step)
+                case .increment: share = max(share, SplitPictureShare.clamped(reachedShare + Self.step))
                 case .decrement: share = SplitPictureShare.clamped(reachedShare - Self.step)
                 @unknown default: break
                 }

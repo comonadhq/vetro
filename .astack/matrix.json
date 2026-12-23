@@ -1563,7 +1563,8 @@
         "split-divider-start",
         "split-divider-cancel",
         "split-divider-area",
-        "layout-reduce-motion"
+        "layout-reduce-motion",
+        "split-divider-limited"
       ]
     },
     {

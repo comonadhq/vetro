@@ -66,10 +66,20 @@ extension FoldablePoseLayoutTests {
     @Test("A drag of the divider after a cancelled drag starts from the new place [control:split-divider-cancel]")
     func dividerDragStartsAgain() {
         var drag = SplitDividerDrag()
-        #expect(abs(drag.share(from: 0.6, movedBy: -50, in: 1000) - 0.55) < 0.0001)
-        #expect(abs(drag.share(from: 0.55, movedBy: -100, in: 1000) - 0.5) < 0.0001)
+        #expect(abs(drag.share(stored: 0.6, reached: 0.6, movedBy: -50, in: 1000) - 0.55) < 0.0001)
+        #expect(abs(drag.share(stored: 0.55, reached: 0.55, movedBy: -100, in: 1000) - 0.5) < 0.0001)
         drag.finish()
-        #expect(abs(drag.share(from: 0.5, movedBy: -2, in: 1000) - 0.498) < 0.0001)
+        #expect(abs(drag.share(stored: 0.5, reached: 0.5, movedBy: -2, in: 1000) - 0.498) < 0.0001)
+    }
+
+    @Test("A drag to a larger picture never stores a smaller one [control:split-divider-limited]")
+    func limitedDividerKeepsTheStoredSize() {
+        var drag = SplitDividerDrag()
+        #expect(drag.share(stored: 0.6, reached: 0.343, movedBy: 20, in: 402) == 0.6)
+        #expect(drag.share(stored: 0.6, reached: 0.343, movedBy: -20, in: 402) == 0.45)
+        #expect(drag.share(stored: 0.45, reached: 0.343, movedBy: 0, in: 402) == 0.6)
+        drag.finish()
+        #expect(abs(drag.share(stored: 0.6, reached: 0.6, movedBy: 40, in: 1000) - 0.64) < 0.0001)
     }
 
     @Test("The divider takes no touch from the Mac picture or the Shortcut Bar [control:split-divider-area]")
