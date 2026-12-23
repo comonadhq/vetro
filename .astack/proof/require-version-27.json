@@ -340,6 +340,6 @@
     "The model has no lost network message. A renderer that refuses the same picture two times waits for the next full picture of the Host.",
     "The delay of 3 ms comes from the simulator. A real iPhone must confirm it.",
     "No test makes AVFoundation send the events failed and requiresFlushToResumeDecoding. The code follows the text of Apple for them.",
-    "The capture queue of 5 pictures has no automatic test, because a real capture needs the Screen Recording permission. A person must watch a moving Mac screen before the release."
+    "The capture queue of 6 pictures has no automatic test, because a real capture needs the Screen Recording permission. A person must watch a moving Mac screen before the release."
   ]
 }

@@ -22,11 +22,11 @@ This contract gives the facts of issue #272: the phone shows the current Mac scr
 ## Privacy
 
 - The picture stays in memory only, and only for one capture.
-- A stop, a new capture, a lost stream or window and a new surface number remove it. So no later phone gets a picture from before.
+- A stop, a new capture, a lost stream or window and a new surface number remove it. A closed window ends its capture at once, as a closed display does. So no later phone gets a picture from before.
 
 ## Capture queue
 
-- `ScreenCaptureKitSource` asks for 5 pictures in the capture queue. The Host can keep 4 of them: the stored one, the one in the encoder, the one in a size change and the held one. So the capture always has a free one.
+- `ScreenCaptureKitSource` asks for 6 pictures in the capture queue. The Host can keep 4 of them: the stored one, the one in the encoder, the one in a size change and the held one. One more can be on its way to the Host, so the capture always has a free one.
 
 ## Formal model
 
