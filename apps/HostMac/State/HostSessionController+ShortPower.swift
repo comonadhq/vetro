@@ -114,7 +114,7 @@ extension HostSessionController {
             restoreHolds(releasedHolds.withLock { $0 })
             return .failed
         case .accepted:
-            await endActiveSessionForShortSleep()
+            endActiveSessionForShortSleep()
             return .done
         }
     }
@@ -126,16 +126,18 @@ extension HostSessionController {
         acquireSessionHold(for: activeSessionID, includeSystem: hold.system, includeDisplay: hold.display)
     }
 
-    private func endActiveSessionForShortSleep() async {
+    private func endActiveSessionForShortSleep() {
         guard let sessionID = activeSessionID, let arbiter = sessionArbiter else {
             return
         }
         stopResourceWatch(for: sessionID)
         stopTunnelCongestionSampler()
-        await arbiter.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
-        if activeSessionID == sessionID {
-            let revokedGrant = clearActiveSessionState()
-            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+        Task {
+            await arbiter.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
+            if activeSessionID == sessionID {
+                let revokedGrant = clearActiveSessionState()
+                await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+            }
         }
     }
 

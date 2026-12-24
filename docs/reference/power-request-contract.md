@@ -26,6 +26,10 @@ ADR 0012 defines the short connection that a quick action uses.
 - When the first Lock is refused because its Client lost its Pairing, the second Lock runs itself.
 - The shared Lock ends when the Host sees the locked screen. The answer does not wait for the Client of an open Session.
 
+## Answer to each Sleep
+
+- The answer to a quick Sleep does not wait for the Client of an open Session. The Host ends that Session after the answer.
+
 ## Time limit for each handshake answer
 
 - Each answer of the Host during a handshake has a limit of 5 seconds. This covers message 2, the ready message and each rejection (`Sources/NetworkAdapters/HostSessionArbiter+HandshakeIO.swift`).
@@ -44,6 +48,7 @@ ADR 0012 defines the short connection that a quick action uses.
 - Given two quick Locks at the same time, then the Host locks the Mac one time and answers both [criterion:POWER-REQ-3].
 - Given a Client that stops to read, then each handshake answer ends at the limit [criterion:POWER-REQ-4].
 - Given a Client in a Session that stops to read, then a Client that the owner removes makes no call to macOS [criterion:POWER-REQ-5].
+- Given a Sleep that macOS accepts, then the Client gets its answer at once [criterion:POWER-REQ-6].
 
 ## Tests
 
@@ -55,3 +60,4 @@ ADR 0012 defines the short connection that a quick action uses.
 | POWER-REQ-3 | `quick-lock-once`, `quick-lock-after-refusal`, `quick-lock-fresh` | `apps/HostMacTests/HostPowerAuthorityTests.swift` |
 | POWER-REQ-4 | `handshake-write-limit` | `Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift` |
 | POWER-REQ-5 | `removed-phone-no-lock`, `stalled-phone-removed` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
+| POWER-REQ-6 | `quick-sleep-fresh` | `apps/HostMacTests/HostPowerAnswerTests.swift` |

@@ -311,6 +311,7 @@
     "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
     "apps/ClientAppleTests/RecentWindowTests.swift",
     "apps/HostMacTests/HostPeerRemovalTests.swift",
+    "apps/HostMacTests/HostPowerAnswerTests.swift",
     "apps/ClientAppleTests/OpenWindowTests.swift",
     "apps/ClientAppleTests/MacCheckTests.swift"
   ],
@@ -2570,6 +2571,12 @@
       "controls": [
         "removed-phone-no-lock",
         "stalled-phone-removed"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-6",
+      "controls": [
+        "quick-sleep-fresh"
       ]
     }
   ],
