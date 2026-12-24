@@ -6,7 +6,7 @@ private let palette = KitPalette.standard
 struct HostConnectStatusView: View {
     let controller: HostSessionController
     let lifecycleStore: HostAppLifecycleStore
-    var stepOnThisScreen: HostConnectStep?
+    var stepsOnThisScreen: Set<HostConnectStep> = []
     let openRoute: (HostSettingsRoute) -> Void
 
     private var status: HostConnectStatus {
@@ -23,13 +23,24 @@ struct HostConnectStatusView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
             }
-            if let step = status.step, step != stepOnThisScreen {
+            if let step = status.step, !stepsOnThisScreen.contains(step) {
                 Button(step.title) { perform(step) }
                     .buttonStyle(.kit(.prominent))
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("host.connectStatus")
+        .task {
+            await refresh()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await refresh() }
+        }
+    }
+
+    private func refresh() async {
+        lifecycleStore.refreshLaunchAtStartupStatus()
+        await controller.recheckPermissions()
     }
 
     private func perform(_ step: HostConnectStep) {

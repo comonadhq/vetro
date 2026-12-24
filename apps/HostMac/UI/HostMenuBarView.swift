@@ -23,10 +23,6 @@ struct HostMenuBarView: View {
             actions
             footer
         }
-        .task {
-            await controller.recheckPermissions()
-            lifecycleStore.refreshLaunchAtStartupStatus()
-        }
         .padding(14)
         .frame(width: 320)
         .background(palette.canvas.color)
@@ -37,7 +33,7 @@ struct HostMenuBarView: View {
             HostConnectStatusView(
                 controller: controller,
                 lifecycleStore: lifecycleStore,
-                stepOnThisScreen: .pairDevice,
+                stepsOnThisScreen: [.pairDevice],
                 openRoute: openSettings
             )
             if let errorMessage = controller.lastErrorMessage {

@@ -41,7 +41,7 @@ struct HostSettingsView: View {
                     HostConnectStatusView(
                         controller: controller,
                         lifecycleStore: lifecycleStore,
-                        stepOnThisScreen: route.pane == .remoteAccess ? .startSharing : nil,
+                        stepsOnThisScreen: route.pane.connectSteps,
                         openRoute: { route = $0 }
                     )
                     .padding(.horizontal, 8)

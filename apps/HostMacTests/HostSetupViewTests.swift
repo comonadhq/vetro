@@ -19,6 +19,8 @@ struct HostSetupViewTests {
             expecting: ["Set Up Vetro for Mac", "Start With the Mac", "Share by Itself", "Confirm"]
         )
 
+        let words = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        #expect(words.hasPrefix("A phone cannot connect. Finish the setup."), "\(words.prefix(80))")
         #expect(text.contains("Set Up Vetro for Mac"))
         #expect(text.contains("Start With the Mac"))
         #expect(text.contains("Share by Itself"))
@@ -47,14 +49,17 @@ struct HostSetupViewTests {
     func failedLoginItemOpensGeneral() async {
         let host = makeRemoteSetupHost(hostTailnet: nil)
 
+        let lifecycleStore = makeTestLifecycleStore(startsWithMac: RefusingStartupManager())
         let next = await host.confirmSetup(
             startsWithMac: true,
             sharesByItself: false,
-            lifecycleStore: makeTestLifecycleStore(startsWithMac: RefusingStartupManager())
+            lifecycleStore: lifecycleStore
         )
+        lifecycleStore.refreshLaunchAtStartupStatus()
 
         #expect(host.sharing.settings.wish == .off)
         #expect(next == HostSettingsRoute(pane: .general))
+        #expect(lifecycleStore.lastLifecycleError == "Vetro cannot start with the Mac: no permission")
     }
 }
 

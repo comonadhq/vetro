@@ -42,6 +42,15 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    var connectSteps: Set<HostConnectStep> {
+        switch self {
+        case .remoteAccess: [.startSharing]
+        case .devices: []
+        case .general: [.openLoginItems]
+        case .permissions: [.openScreenRecording, .openAccessibility]
+        }
+    }
+
     private var keywords: [String] {
         switch self {
         case .remoteAccess:

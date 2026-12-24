@@ -58,7 +58,7 @@ struct HostTailnetRecoveryTests {
 }
 
 private let startHostingStep = RemoteSetupStep(
-    line: "Starts when sharing starts",
+    line: "Starts when a phone can connect",
     action: .startHosting,
     showsProgress: false
 )

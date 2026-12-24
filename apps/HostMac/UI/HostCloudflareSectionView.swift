@@ -42,7 +42,7 @@ struct HostCloudflareSectionView: View {
 
     @ViewBuilder private var footerView: some View {
         if !controller.isHosting {
-            if controller.isCloudflareSignInAvailable {
+            if controller.isCloudflareSignInAvailable, controller.canSetUpRemoteAccess {
                 KitFooter(
                     text: "Sign in to create a tunnel and DNS route on your domain. "
                         + "Vetro stores zero Cloudflare API tokens."
@@ -115,6 +115,7 @@ struct HostCloudflareSectionView: View {
                         Task { await controller.startSavedCloudflareTunnel() }
                     }
                     .buttonStyle(.kit(.prominent))
+                    .disabled(!controller.canSetUpRemoteAccess)
                     Button("Sign Out") {
                         Task { await controller.requestCloudflareSignOut() }
                     }
@@ -124,6 +125,7 @@ struct HostCloudflareSectionView: View {
                         Task { await controller.signInToCloudflare() }
                     }
                     .buttonStyle(.kit(.prominent))
+                    .disabled(!controller.canSetUpRemoteAccess)
                 }
             }
         case let .awaitingBrowserSignIn(signInURL):

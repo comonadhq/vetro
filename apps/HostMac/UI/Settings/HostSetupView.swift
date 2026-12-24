@@ -22,6 +22,12 @@ struct HostSetupView: View {
 
     var body: some View {
         KitPage {
+            HostConnectStatusView(
+                controller: controller,
+                lifecycleStore: lifecycleStore,
+                stepsOnThisScreen: [.openSetup],
+                openRoute: { route = $0 }
+            )
             VStack(spacing: 10) {
                 Image(systemName: "macbook.and.iphone")
                     .font(.system(size: 44, weight: .regular))
@@ -101,13 +107,15 @@ extension HostSessionController {
     ) async -> HostSettingsRoute {
         lifecycleStore.setLaunchAtStartup(startsWithMac)
         if sharesByItself {
-            await turnSharingOn()
+            saveSharingOn()
+            Task { await reconcileSharing() }
         } else {
             await turnSharingOff()
         }
         if lifecycleStore.lastLifecycleError != nil {
             return HostSettingsRoute(pane: .general)
         }
-        return sharesByItself && pairedPeers.isEmpty ? .pairDevice : .remoteAccess
+        let hasNoPhone = await (try? peerStore.loadPeers())?.isEmpty ?? false
+        return sharesByItself && hasNoPhone ? .pairDevice : .remoteAccess
     }
 }
