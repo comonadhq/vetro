@@ -76,9 +76,9 @@ extension FoldGeometryAdapter {
         guard !snapshot.isPad else {
             return screen
         }
-        guard screen.width > screen.height else {
-            return CGSize(width: screen.width, height: screen.height - 2 * max(safeArea.top, safeArea.bottom))
-        }
-        return CGSize(width: screen.width - 2 * max(safeArea.leading, safeArea.trailing), height: screen.height)
+        let clear = safeArea.bottom
+        return screen.width > screen.height
+            ? CGSize(width: screen.width - 2 * max(safeArea.leading, safeArea.trailing, clear), height: screen.height)
+            : CGSize(width: screen.width, height: screen.height - 2 * max(safeArea.top, clear))
     }
 }

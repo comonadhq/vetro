@@ -71,6 +71,22 @@ struct DisplayFitTests {
         #expect((widths[0] < widths[1] && widths[1] < widths[2]) == window.offersSizes, "\(widths)")
     }
 
+    @Test("A foldable keeps the corners clear, open and closed [control:device-display-fold]")
+    func foldableKeepsTheCornersClear() {
+        let open = FoldGeometrySnapshot(
+            containerSize: CGSize(width: 951, height: 669),
+            safeArea: EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 0),
+            view: .full
+        )
+        let closed = FoldGeometrySnapshot(
+            containerSize: CGSize(width: 466, height: 678),
+            safeArea: EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 84),
+            view: .full
+        )
+        #expect(FoldGeometryAdapter.displayFit(for: open).region == CGSize(width: 883, height: 669))
+        #expect(FoldGeometryAdapter.displayFit(for: closed).region == CGSize(width: 466, height: 610))
+    }
+
     @Test("The picture stays clear of the round corners of an iPhone [control:device-display-corners]")
     func pictureStaysClearOfCorners() throws {
         for phone in Self.phones {
