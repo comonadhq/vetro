@@ -209,8 +209,10 @@ extension HostSessionController {
         }
     }
 
-    var isQuickTunnelSessionActive: Bool {
-        activeSessionID != nil && activeTransportKind == .cloudflareQuickTunnel
+    var isQuickTunnelInUse: Bool {
+        manualSASWaiter != nil
+            || quickTunnelApprovalWaiter != nil
+            || (activeSessionID != nil && activeTransportKind == .cloudflareQuickTunnel)
     }
 
     func recordQuickTunnelSessionActivity() async {
@@ -259,7 +261,7 @@ extension HostSessionController {
 
     func configureCloudflaredSupervisorCallbacks(on supervisor: CloudflaredSupervisor) async {
         await supervisor.setQuickTunnelActivityChecker { [weak self] in
-            await MainActor.run { self?.isQuickTunnelSessionActive ?? false }
+            await MainActor.run { self?.isQuickTunnelInUse ?? false }
         }
         await supervisor.setQuickTunnelExpiryHandler { [weak self] expiredEpoch in
             await self?.handleQuickTunnelExpired(epoch: expiredEpoch)

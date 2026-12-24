@@ -130,6 +130,7 @@ final class WorkspaceStore {
     let productivityConfig: ClientProductivityConfiguration
     let productivity: ClientProductivityState
 
+    @ObservationIgnored var setScreenStaysOn: (Bool) -> Void = { UIApplication.shared.isIdleTimerDisabled = $0 }
     @ObservationIgnored var sessionStateMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
     var activeTransport: (any ClientTransportSession)?
     var receiveLoopTask: Task<Void, Never>?

@@ -33,7 +33,11 @@ extension ClientQuicTransport {
         lifetime: CompositeSocketLifetime,
         connectTimeoutSeconds: TimeInterval? = 5.0
     ) async throws(NetworkAdapterError) -> QuicStreamChannel {
-        let parameters = makeClientQuicParameters(to: endpoint, queue: queue)
+        let parameters = makeClientQuicParameters(
+            to: endpoint,
+            queue: queue,
+            idleTimeoutSeconds: idleTimeoutSeconds
+        )
         let connection = NWConnection(to: endpoint, using: parameters)
         let targetQueue = queue
         pendingConnection = connection
@@ -91,7 +95,9 @@ extension ClientQuicTransport {
             let confirmCiphertext = try encryptHandshakeMessage(&session, plaintext: HandshakeConfirmation.clientTag)
             try await streamChannel.sendLengthPrefixedCiphertext(confirmCiphertext)
 
-            let finalResponse = try await HandshakeFinalResponse.read(from: streamChannel)
+            let finalResponse = request.onProvisionalSAS == nil
+                ? try await HandshakeFinalResponse.read(from: streamChannel)
+                : try await waitForTheOwner(on: streamChannel, wait: request.approvalWait, lifetime: lifetime)
             try verifyServerReadyResponse(finalResponse, session: &session)
             handshakeChannel = nil
             guard !Task.isCancelled, !lifetime.isAborted else {
@@ -111,6 +117,19 @@ extension ClientQuicTransport {
             await streamChannel.close()
             throw error
         }
+    }
+
+    private func waitForTheOwner(
+        on streamChannel: QuicStreamChannel,
+        wait: PairingApprovalWait,
+        lifetime: CompositeSocketLifetime
+    ) async throws(NetworkAdapterError) -> HandshakeFinalResponse {
+        await streamChannel.setKeepAlive(.seconds(Int(wait.pingSeconds)))
+        let response = try await withSocketDeadline(deadlineFromNow(seconds: wait.seconds), lifetime: lifetime) {
+            try await HandshakeFinalResponse.read(from: streamChannel)
+        }
+        await streamChannel.setKeepAlive(.off)
+        return response
     }
 
     func verifyServerReadyResponse(
@@ -224,5 +243,12 @@ extension ClientQuicTransport {
         } catch {
             throw .noise(error)
         }
+    }
+}
+
+private extension QuicStreamChannel {
+    func setKeepAlive(_ behavior: NWProtocolQUIC.Metadata.KeepAliveBehavior) {
+        let metadata = connection.metadata(definition: NWProtocolQUIC.definition) as? NWProtocolQUIC.Metadata
+        metadata?.keepAlive = behavior
     }
 }

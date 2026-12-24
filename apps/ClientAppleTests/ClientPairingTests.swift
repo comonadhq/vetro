@@ -76,10 +76,19 @@ actor FakePairingTransport: ClientTransportSession {
     private(set) var closeCount = 0
     private var sasToReturn: String
     private var pairError: NetworkAdapterError?
+    private let quickTunnelError: NetworkAdapterError?
+    private let showsCode: Bool
 
-    init(sasToReturn: String = "482-917", pairError: NetworkAdapterError? = nil) {
+    init(
+        sasToReturn: String = "482-917",
+        pairError: NetworkAdapterError? = nil,
+        quickTunnelError: NetworkAdapterError? = nil,
+        showsCode: Bool = true
+    ) {
         self.sasToReturn = sasToReturn
         self.pairError = pairError
+        self.quickTunnelError = quickTunnelError ?? pairError
+        self.showsCode = showsCode
     }
 
     func pair(
@@ -95,11 +104,28 @@ actor FakePairingTransport: ClientTransportSession {
                 clientName: parameters.clientName
             )
         )
-        if let onProvisionalSAS {
-            await onProvisionalSAS(sasToReturn)
+        return try await finishPairing(onProvisionalSAS, error: pairError)
+    }
+
+    func pair(
+        dualWSSEndpoint _: DualWebSocketEndpoint,
+        hostPublicKey _: NoisePublicKey,
+        preSharedKey _: NoisePreSharedKey,
+        clientName _: String,
+        onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        try await finishPairing(onProvisionalSAS, error: quickTunnelError)
+    }
+
+    private func finishPairing(
+        _ onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?,
+        error: NetworkAdapterError?
+    ) async throws(NetworkAdapterError) -> String {
+        if showsCode {
+            await onProvisionalSAS?(sasToReturn)
         }
-        if let pairError {
-            throw pairError
+        if let error {
+            throw error
         }
         return sasToReturn
     }
@@ -356,7 +382,7 @@ struct ClientPairingTests {
         #expect(await transport.pairCalls.map(\.host) == ["100.80.0.10"])
     }
 
-    private static func payload(endpoints: [String]) throws -> PairingPayload {
+    static func payload(endpoints: [String]) throws -> PairingPayload {
         try PairingPayload(
             hostPublicKey: NoisePrivateKey().publicKey,
             preSharedKey: NoisePreSharedKey.generate(),

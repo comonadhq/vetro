@@ -166,4 +166,8 @@ struct PairingRouteResults {
         }
         return .unreached
     }
+
+    var failureAfterCode: ClientPairingError {
+        failure == .unreached ? .refused(.notAccepted) : failure
+    }
 }

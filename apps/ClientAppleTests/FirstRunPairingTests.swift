@@ -118,6 +118,25 @@ struct FirstRunPairingTests {
         }
     }
 
+    @Test("The screen stays on only while a pairing runs [control:client-pair-screen-on]", arguments: [
+        nil, NetworkAdapterError.requestTimedOut
+    ])
+    func screenStaysOnWhileAPairingRuns(failure: NetworkAdapterError?) async throws {
+        let transport = CodeWatchingTransport(failure: failure, isHeld: true)
+        let store = Self.makeStore(transport: transport)
+        var staysOn: [Bool] = []
+        store.setScreenStaysOn = { staysOn.append($0) }
+        let attempt = PairingAttempt()
+        try attempt.start(.qrURI(Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()), in: store) { _ in }
+
+        try await waitForClientCondition { await transport.gaveCode.count == 1 }
+        #expect(staysOn == [true])
+
+        await transport.release()
+        try await waitForClientCondition { !attempt.isRunning }
+        #expect(staysOn == [true, false])
+    }
+
     @Test("A sheet that closes during the pairing opens no Session later [control:client-pair-close-no-session]")
     func closedSheetOpensNoSession() async throws {
         for failure in [nil, NetworkAdapterError.connectionClosed] {
