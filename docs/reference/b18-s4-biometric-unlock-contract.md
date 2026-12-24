@@ -28,6 +28,8 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 - `apps/ClientApple/UI/WorkspaceMacUnlockBannerView.swift` and `WorkspaceRootView+Workspace.swift` show the locked-Mac banner and Unlock button on iPhone only and hide it on iPad or during privacy lock.
 - `apps/ClientApple/Localizable.xcstrings` provides all new unlock strings across all 9 locales without forbidden App Store terms.
 
+- The setting has the name Unlock With iPhone on the Mac, and each text on the phone uses this name in nine languages.
+
 ## Acceptance criteria
 
 - Given the owner did not opt in, then unlock requests refuse with 0 typed keys and record an audit entry [criterion:UNLOCK-1].

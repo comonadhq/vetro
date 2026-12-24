@@ -300,7 +300,7 @@ extension WorkspaceStore {
         case .unlocked:
             "Mac unlocked."
         case .refusedNotOptedIn:
-            "Turn on Remote Unlock in Vetro for Mac Settings first."
+            "Turn on Unlock With iPhone in Vetro for Mac."
         case .refusedNotLocked:
             "This Mac is already unlocked."
         case .refusedViewOnly:

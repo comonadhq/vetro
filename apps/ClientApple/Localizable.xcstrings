@@ -57063,65 +57063,6 @@
         }
       }
     },
-    "Turn on Remote Unlock in Vetro for Mac Settings first." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktiviere zuerst „Remote-Entsperren“ in den Vetro-Einstellungen auf dem Mac."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Turn on Remote Unlock in Vetro for Mac Settings first."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activa primero el desbloqueo remoto en los ajustes de Vetro para Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activez d’abord le déverrouillage à distance dans les réglages de Vetro pour Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attiva prima lo sblocco remoto nelle impostazioni di Vetro per Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先にMacのVetro設定でリモートロック解除をオンにしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "먼저 Mac용 Vetro 설정에서 원격 잠금 해제를 켜세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ative primeiro o Desbloqueio Remoto nos Ajustes do Vetro para Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请先在 Mac 版 Vetro 设置中开启远程解锁。"
-          }
-        }
-      }
-    },
     "Turn on remote access to reach your Macs from anywhere." : {
       "extractionState" : "manual",
       "localizations" : {
