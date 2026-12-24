@@ -174,6 +174,14 @@ struct FirstRunPairingTests {
         #expect(store.pairedHosts.count == 1)
     }
 
+    @Test("The first page names the address for the Mac and has a button to send it [control:client-mac-address]")
+    func firstPageNamesTheAddressForTheMac() async throws {
+        let lines = try await recognizeRenderedLines(in: MacSetupCard(), style: .light).map(\.text)
+
+        #expect(lines.contains { $0.wholeMatch(of: /vetro\.comonad\.co\.uk.mac/) != nil }, "\(lines)")
+        #expect(lines.contains { $0.contains("Send to Mac") }, "\(lines)")
+    }
+
     @Test("A found Mac shows until it is paired [control:client-nearby-macs]")
     func foundMacShowsUntilItIsPaired() async throws {
         let store = Self.makeStore(transport: CodeWatchingTransport())

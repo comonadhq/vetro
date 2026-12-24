@@ -25,18 +25,61 @@ struct FirstMacView: View {
 }
 
 struct MacSetupCard: View {
+    private static let downloadAddress = "vetro.comonad.co.uk/mac"
+    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
+
     var body: some View {
         KitSection(header: "Set Up Your Mac") {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "1.circle.fill", tint: .blue),
                 title: "Get Vetro for Mac",
-                subtitle: "Install it on your Mac from the Vetro website. It needs macOS 27."
+                subtitle: "Open this address on your Mac. It needs macOS 27."
             )
+            addressRow
             KitRow(
                 glyph: KitRowGlyph(systemImage: "2.circle.fill", tint: .blue),
                 title: "Open Pair Device",
                 subtitle: "Vetro for Mac then shows a code."
             )
+        }
+    }
+
+    private var addressRow: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            address
+            sendButton
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, textInset)
+        .padding(.trailing, KitMetrics.rowInset)
+        .padding(.top, 12)
+        .containerValue(\.kitDividerLeading, textInset)
+    }
+
+    private var textInset: CGFloat {
+        KitMetrics.rowInset + tileSize + KitMetrics.tileGap
+    }
+
+    private var address: some View {
+        Text(verbatim: Self.downloadAddress)
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(palette.textPrimary.color)
+            .textSelection(.enabled)
+    }
+
+    @ViewBuilder
+    private var sendButton: some View {
+        if let url = URL(string: "https://\(Self.downloadAddress)") {
+            ShareLink(item: url) {
+                Label("Send to Mac", systemImage: "square.and.arrow.up")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(palette.textAction.color)
+                    .fixedSize()
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("lobby.sendToMac")
         }
     }
 }

@@ -2082,6 +2082,12 @@
       ]
     },
     {
+      "criterion": "FIRST-ADDRESS-1",
+      "controls": [
+        "client-mac-address"
+      ]
+    },
+    {
       "criterion": "FIRST-OPEN-1",
       "controls": [
         "client-pair-opens-session",
