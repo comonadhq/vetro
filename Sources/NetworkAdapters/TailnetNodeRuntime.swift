@@ -11,12 +11,12 @@ public enum TailnetSignOutError: Error, Equatable, Sendable {
 }
 
 public extension TailnetNodeState {
-    /// A node that starts again or waits on device approval keeps each tailnet Session.
+    /// A node that starts again keeps each tailnet Session. A node that waits on device approval ends it.
     var endsTailnetSessions: Bool {
         switch self {
-        case .stopped, .signedOut, .awaitingLogin, .failed:
+        case .stopped, .signedOut, .awaitingLogin, .awaitingApproval, .failed:
             true
-        case .starting, .awaitingApproval, .running:
+        case .starting, .running:
             false
         }
     }

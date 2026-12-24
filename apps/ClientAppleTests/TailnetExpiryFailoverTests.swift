@@ -38,6 +38,12 @@ struct TailnetExpiryFailoverTests {
                 hasLANRoute: true,
                 outcome: .lanSession
             ),
+            NodeLossRow(
+                testDescription: "waiting for device approval",
+                state: .awaitingApproval,
+                hasLANRoute: true,
+                outcome: .lanSession
+            ),
             NodeLossRow(testDescription: "stopped", state: .stopped, hasLANRoute: true, outcome: .lanSession),
             NodeLossRow(
                 testDescription: "two failed status reads",
