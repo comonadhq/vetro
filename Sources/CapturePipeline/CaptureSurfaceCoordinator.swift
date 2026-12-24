@@ -396,11 +396,17 @@
                 streamID: context.streamID,
                 reason: reason
             )
+            if reason == .userStopped {
+                await callbacks.onWindowInactiveWithReason?(context.ownerID, context.streamID, reason)
+            }
             await captureSource.stopCapture(streamID: context.streamID)
             await previous.encoder?.invalidate()
+            guard reason != .userStopped else {
+                return
+            }
             if let onInactiveWithReason = callbacks.onWindowInactiveWithReason {
                 await onInactiveWithReason(context.ownerID, context.streamID, reason)
-            } else if reason != .userStopped {
+            } else {
                 await callbacks.onWindowInactive(context.ownerID, context.streamID)
             }
         }
