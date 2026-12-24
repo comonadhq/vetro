@@ -43,25 +43,32 @@ import Synchronization
     public struct URLSessionCloudflaredArchiveDownloader: CloudflaredArchiveDownloader {
         public static let maxArchiveBytes = 64 * 1024 * 1024
 
+        var loader = BoundedHTTPSLoader(
+            redirects: .followHTTPS,
+            maxBytes: Self.maxArchiveBytes,
+            idleSeconds: 30,
+            totalSeconds: 3600
+        )
+
         public init() {}
 
         public func downloadArchive(from url: URL) async throws(NetworkAdapterError) -> Data {
             guard url.scheme?.lowercased() == "https" else {
                 throw .cloudflaredUnavailable("cloudflared download URL must use HTTPS")
             }
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 30
             let data: Data
-            let response: URLResponse
+            let response: HTTPURLResponse
             do {
-                (data, response) = try await URLSession.shared.data(for: request)
+                (data, response) = try await loader.data(for: URLRequest(url: url))
+            } catch BoundedHTTPSLoader.LoadError.tooLarge {
+                throw .cloudflaredUnavailable("cloudflared archive size is out of bounds")
             } catch {
                 throw .cloudflaredUnavailable("failed to download cloudflared: \(error.localizedDescription)")
             }
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            guard response.statusCode == 200 else {
                 throw .cloudflaredUnavailable("cloudflared download returned a non-200 status")
             }
-            guard !data.isEmpty, data.count <= Self.maxArchiveBytes else {
+            guard !data.isEmpty else {
                 throw .cloudflaredUnavailable("cloudflared archive size is out of bounds")
             }
             return data

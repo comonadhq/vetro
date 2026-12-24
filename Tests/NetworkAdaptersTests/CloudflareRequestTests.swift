@@ -49,6 +49,26 @@ struct CloudflareRequestTests {
             }
             #expect(!stub.requests.contains("https://other.example/zone"))
         }
+
+        @Test("The cloudflared download follows only an HTTPS redirect [control:cfd-download-redirect]")
+        func downloadFollowsOnlyAnHTTPSRedirect() async throws {
+            let stub = StubWeb([
+                "https://github.example/archive": .redirect(to: "https://assets.example/archive"),
+                "https://assets.example/archive": .body(Data("archive".utf8)),
+                "https://github.example/plain": .redirect(to: "http://assets.example/plain"),
+                "http://assets.example/plain": .body(Data("archive".utf8))
+            ])
+            var downloader = URLSessionCloudflaredArchiveDownloader()
+            downloader.loader.configure = stub.install
+            let good = try #require(URL(string: "https://github.example/archive"))
+            #expect(try await downloader.downloadArchive(from: good) == Data("archive".utf8))
+            await #expect(throws: NetworkAdapterError.cloudflaredUnavailable(
+                "cloudflared download returned a non-200 status"
+            )) {
+                _ = try await downloader.downloadArchive(from: #require(URL(string: "https://github.example/plain")))
+            }
+            #expect(!stub.requests.contains("http://assets.example/plain"))
+        }
     #endif
 }
 
