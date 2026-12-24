@@ -389,6 +389,8 @@ struct WorkspaceStatusBannersOverlay: View {
                 Text(resource)
             case let .verbatim(text):
                 Text(verbatim: text)
+                    .lineLimit(2)
+                    .truncationMode(.head)
             }
         } actions: {
             if isActive {
