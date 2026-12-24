@@ -9,7 +9,7 @@ This document gives the rules for the start, the sharing and the status line of 
 - `sharingGoal` is a pure function. It gives `listen`, `keep` or `stop` from the choice, the paired devices, the open setup work and the Session.
 - `reconcileSharing` runs one pass at a time. A trigger during a pass causes one more pass.
 - The launch, a new choice, new setup work and a removed device each trigger a pass. A network that returns, a failed update and the next try do so too.
-- With no paired phone, the Host listens only while Pair Device or Remote Access is open, or while a remote sign-in is in progress.
+- With no paired phone, the Host listens only while Pair Device or Remote Access is open, or while a remote sign-in is in progress. A Quick Tunnel and a tunnel with a token also keep the listener, because the Host cannot restore them by itself. Their end closes it.
 - The pass asks for port 47800, and then for any free port. After a failure it tries again each 10 seconds.
 - When the Keychain does not give the device list, the pass keeps the listener as it is and reads the list again.
 - A stop ends the sharing at once and does not wait for a pass. From that moment, the Host sends no new picture frame. The same teardown closes the listener.
@@ -49,7 +49,7 @@ This document gives the rules for the start, the sharing and the status line of 
 
 - The setup shows Start With the Mac and Share by Itself, both on, before each other screen. It explains the prompt of macOS and the sign-in after a restart [criterion:SELF-SETUP-1].
 - With sharing on and a paired phone, a launch starts the listener with no click. A stop by the owner stays off after each later launch [criterion:SELF-SHARE-1].
-- With no paired phone, the Host listens only while Pair Device or Remote Access is open. A sign-in in progress keeps the listener too [criterion:SELF-SHARE-2].
+- With no paired phone, the Host listens only while Pair Device or Remote Access is open. A sign-in in progress, a Quick Tunnel and a tunnel with a token keep the listener too [criterion:SELF-SHARE-2].
 - The first text of the menu bar panel and of the window says if a phone can connect. It gives at most one step [criterion:SELF-STATUS-1].
 - After a fault, the helper opens the Mac app. After a quit, the Mac app stays closed [criterion:SELF-START-1].
 
@@ -62,6 +62,7 @@ This document gives the rules for the start, the sharing and the status line of 
 | SELF-SHARE-1 | `host-share-failed-update` | `apps/HostMacTests/HostRemoteUpdateRelaunchTests.swift` |
 | SELF-SHARE-1 | `host-cf-network-return`, `host-cf-tunnel-stays-off` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
 | SELF-SHARE-2 | `host-share-no-device`, `host-share-sign-in`, `host-share-update-resume`, `host-share-same-page` | `apps/HostMacTests/HostSharingTests.swift` |
+| SELF-SHARE-2 | `host-share-quick-tunnel` | `apps/HostMacTests/HostTemporaryTunnelTests.swift` |
 | SELF-STATUS-1 | `host-status-line` | `apps/HostMacTests/HostConnectStatusTests.swift` |
 | SELF-STATUS-1 | `host-status-first` | `apps/HostMacTests/HostMenuBarTests.swift` |
 | SELF-START-1 | `host-keeper-delays`, `host-keeper-quit`, `host-run-lock`, `host-run-lock-child`, `host-login-item` | `apps/HostMacTests/HostKeeperTests.swift` |

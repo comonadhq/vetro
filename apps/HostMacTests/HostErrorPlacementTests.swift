@@ -47,7 +47,7 @@ struct HostErrorPlacementTests {
         let controller = try await makeHostAfterFailedStart()
 
         let text = try visibleText(
-            of: RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)),
+            of: RemoteAccessPane(controller: controller),
             size: CGSize(width: 700, height: 360),
             expecting: [HostErrorNotice.identityLoadFailure.message]
         )
@@ -78,7 +78,7 @@ struct HostErrorPlacementTests {
         }
 
         let reason = try #require(controller.errorMessage(in: .hosting))
-        #expect(reason.hasPrefix("Vetro could not start hosting: listenerFailed("))
+        #expect(reason == "Vetro could not start sharing. Wait 10 seconds, and Vetro tries again.")
         await portHolder.stopHosting()
     }
 
@@ -96,8 +96,33 @@ struct HostErrorPlacementTests {
             )
         }
 
-        let reason = "Cloudflare Access Team Domain must be a valid domain, such as team.cloudflareaccess.com."
+        let reason = "This Team Domain is not correct. Use a domain such as team.cloudflareaccess.com."
         #expect(controller.errorMessage(in: .tunnel) == reason)
+        await controller.stopHosting()
+    }
+
+    @Test("A tunnel that does not start names its own cause [control:host-tunnel-causes]", arguments: [
+        (NetworkAdapterError.peerPersistenceFailed("locked"), HostKeychainProblem.tunnel.message),
+        (.listenerFailed("in use"), "Another app uses the port of the tunnel. Quit that app, then try again."),
+        (.requestTimedOut, "Cloudflare did not start. Check the network, then try again.")
+    ])
+    func tunnelNamesItsOwnCause(cause: NetworkAdapterError, message: String) {
+        #expect(HostErrorNotice.cloudflareStartFailure(cause).message == message)
+    }
+
+    @Test("A wrong tunnel address asks for a correct address [control:host-tunnel-address]")
+    func wrongTunnelAddressAsksForACorrectOne() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        await #expect(throws: NetworkAdapterError.self) {
+            try await controller.startCloudflareNamedTunnel(
+                hostname: "mac.example.com:443",
+                tunnelToken: "cf-token",
+                loopbackPort: 0
+            )
+        }
+        #expect(controller.errorMessage(in: .tunnel)
+            == "This address is not correct. Use an address such as mac.example.com.")
         await controller.stopHosting()
     }
 
@@ -106,7 +131,7 @@ struct HostErrorPlacementTests {
         let controller = makeRemoteSetupHost(hostTailnet: nil)
         try await controller.startHosting(port: 0)
         controller.cloudflareState.accessTeamDomain = "team.example.com"
-        let reason = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
+        let reason = HostSessionController.accessValuesMissingMessage
         await #expect(throws: NetworkAdapterError.connectionFailed(reason)) {
             try await controller.startCloudflareNamedTunnel(
                 hostname: "mac.example.com",

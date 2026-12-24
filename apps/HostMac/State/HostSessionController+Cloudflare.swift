@@ -21,11 +21,11 @@ struct CloudflareSignOutConfirmation: Equatable, Sendable {
     var message: String {
         switch pairedCount {
         case 0:
-            "This Mac will stop its Cloudflare tunnel and remove its local tunnel credentials from Keychain."
+            "This Mac stops its Cloudflare tunnel and deletes its Cloudflare sign-in."
         case 1:
-            "Your 1 paired device stays paired. It can still connect on your local network or tailnet."
+            "Your 1 paired device stays paired. It can connect on your network or through Tailscale."
         default:
-            "Your \(pairedCount) paired devices stay paired. They can still connect on your local network or tailnet."
+            "Your \(pairedCount) paired devices stay paired. They can connect on your network or through Tailscale."
         }
     }
 }
@@ -40,6 +40,7 @@ struct HostCloudflareState: Equatable, Sendable {
     var accessAudience = ""
     var accessAllowedEmails = ""
     var isQuickTunnelEnabled = false
+    var hasTemporaryTunnel = false
     var quickTunnelGuard = QuickTunnelGuard(isEnabled: false, requiresHostApproval: true, maxIdleSeconds: 1800)
     var quickTunnelExpiresAtUnixSeconds: Int64?
     var pendingQuickTunnelApproval: PendingQuickTunnelApprovalPrompt?
@@ -87,6 +88,7 @@ extension HostSessionController {
         guard !resolvedToken.isEmpty else {
             throw .connectionFailed("Cloudflare Tunnel token is required.")
         }
+        try requireTunnelAddress(resolvedHost)
         let validator = try makeNamedTunnelValidator(accessPolicy: accessPolicy)
         let (startEpoch, startHostingEpoch) = try await beginCloudflareTransition()
         let wsServer = HostDualWebSocketServer(
@@ -95,6 +97,7 @@ extension HostSessionController {
             clock: clock
         )
         dualWebSocketServer = wsServer
+        cloudflareState.hasTemporaryTunnel = true
         let boundPort: UInt16
         let route: TransportRoute
         do throws(NetworkAdapterError) {
@@ -134,6 +137,16 @@ extension HostSessionController {
         return route
     }
 
+    private func requireTunnelAddress(_ hostname: String) throws(NetworkAdapterError) {
+        guard (try? TransportRoute.parse("cf://\(hostname)")) != nil else {
+            lastError = HostErrorNotice(
+                area: .tunnel,
+                message: "This address is not correct. Use an address such as mac.example.com."
+            )
+            throw .connectionFailed("The Cloudflare tunnel address is not correct.")
+        }
+    }
+
     @discardableResult
     func setQuickTunnelEnabled(
         _ enabled: Bool,
@@ -141,6 +154,7 @@ extension HostSessionController {
     ) async throws(NetworkAdapterError) -> TransportRoute? {
         guard enabled else {
             await stopCloudflareTunnel()
+            await reconcileSharing()
             return nil
         }
         guard isHosting, let arbiter = sessionArbiter else { throw .connectionClosed }
@@ -160,6 +174,7 @@ extension HostSessionController {
             clock: clock
         )
         dualWebSocketServer = wsServer
+        cloudflareState.hasTemporaryTunnel = true
         let boundPort: UInt16
         let route: TransportRoute
         let authoritativeExpiresAt: Int64?
@@ -235,6 +250,7 @@ extension HostSessionController {
         cloudflareEpoch &+= 1
         let teardownEpoch = cloudflareEpoch
         await tearDownCloudflareTunnel(forEpoch: teardownEpoch)
+        await reconcileSharing()
     }
 
     func handleCloudflaredUnexpectedExit(epoch: UInt64?, status: Int32) async {
@@ -256,7 +272,12 @@ extension HostSessionController {
         if wasSignedInRunning {
             cloudflareState.signInState = .failed(.tunnelStartFailed)
         }
-        lastError = HostErrorNotice(area: .tunnel, message: "cloudflared exited unexpectedly (status \(status)).")
+        lastError = HostErrorNotice(
+            area: .tunnel,
+            message: "The Cloudflare tunnel stopped. Start it again.",
+            cause: NetworkAdapterError.cloudflaredUnavailable("exit status \(status)")
+        )
+        await reconcileSharing()
     }
 
     func configureCloudflaredSupervisorCallbacks(on supervisor: CloudflaredSupervisor) async {
@@ -304,6 +325,7 @@ extension HostSessionController {
         resolvePendingQuickTunnelApproval(false)
         let existingServer = dualWebSocketServer
         dualWebSocketServer = nil
+        cloudflareState.hasTemporaryTunnel = false
         async let serverStop: Void? = existingServer?.stop()
         async let tunnelStop: Void? = cloudflaredSupervisor?.stop(minimumEpoch: targetEpoch)
         _ = await (serverStop, tunnelStop)
@@ -336,11 +358,13 @@ extension HostSessionController {
     ) async {
         if dualWebSocketServer === wsServer {
             dualWebSocketServer = nil
+            cloudflareState.hasTemporaryTunnel = false
         }
         await wsServer.stop()
         if cloudflareEpoch == startEpoch {
-            lastError = HostErrorNotice(area: .tunnel, message: "\(error)")
+            lastError = .cloudflareStartFailure(error)
         }
+        await reconcileSharing()
     }
 
     func approveQuickTunnelPairing(attemptID: UUID) {
@@ -431,7 +455,7 @@ extension HostSessionController {
                 clock: clock
             )
         } catch {
-            let message = "Cloudflare Access Team Domain must be a valid domain, such as team.cloudflareaccess.com."
+            let message = "This Team Domain is not correct. Use a domain such as team.cloudflareaccess.com."
             lastError = HostErrorNotice(area: .tunnel, message: message)
             throw error
         }
@@ -445,7 +469,7 @@ extension HostSessionController {
             return nil
         }
         guard !domain.isEmpty, !audience.isEmpty else {
-            let message = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
+            let message = Self.accessValuesMissingMessage
             lastError = HostErrorNotice(area: .tunnel, message: message)
             throw .connectionFailed(message)
         }

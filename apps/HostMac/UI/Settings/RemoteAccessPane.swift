@@ -6,8 +6,7 @@ import TransportCore
 private let palette = KitPalette.standard
 
 struct RemoteAccessPane: View {
-    @Bindable var controller: HostSessionController
-    @Binding var isPairDevicePresented: Bool
+    let controller: HostSessionController
 
     var body: some View {
         KitPage {
@@ -27,18 +26,14 @@ struct RemoteAccessPane: View {
     @ViewBuilder
     var sections: some View {
         HostingCard(controller: controller)
-        if let node = controller.remoteSetup.nodeState.runningNode {
-            remoteAddressCard(node)
-        }
+        let node = controller.remoteSetup.nodeState.runningNode
+        remoteAddressCard(node.map(remoteAddress))
         TailnetGroup(controller: controller)
-        if let node = controller.remoteSetup.nodeState.runningNode {
-            AccessGroup(controller: controller, loginName: node.account.loginName)
-            if let status = controller.remoteSetup.runningStatus {
-                ConnectionGroup(rows: remoteSetupConnectionRows(from: status))
-            }
+        AccessGroup(controller: controller, loginName: node?.account.loginName)
+        if node != nil, let status = controller.remoteSetup.runningStatus {
+            ConnectionGroup(rows: remoteSetupConnectionRows(from: status))
         }
-        PairedDevicesGroup(controller: controller)
-        HostCloudflareSectionView(controller: controller, onPair: { isPairDevicePresented = true })
+        HostCloudflareSectionView(controller: controller)
         Text("Vetro is not made by Tailscale or Cloudflare.")
             .font(.footnote)
             .foregroundStyle(palette.textSecondary.color)
@@ -46,11 +41,14 @@ struct RemoteAccessPane: View {
     }
 
     @ViewBuilder
-    private func remoteAddressCard(_ node: TailnetSelf) -> some View {
-        let address = remoteAddress(of: node)
+    private func remoteAddressCard(_ address: String?) -> some View {
         KitCard {
-            KitRow(title: "Remote Address", subtitle: address, isSubtitleMonospaced: true) {
-                HStack(spacing: 8) {
+            KitRow(
+                title: HostFunction.copyAddress.title,
+                subtitle: address ?? HostFunction.signInFirst,
+                isSubtitleMonospaced: address != nil
+            ) {
+                if let address {
                     Button {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(address, forType: .string)
@@ -60,22 +58,13 @@ struct RemoteAccessPane: View {
                     }
                     .buttonStyle(.kit())
                     .help("Copy")
-                    pairButton
                 }
             }
         }
-        if let line = controller.remoteSetupNodeNameLine {
+        .home(.copyAddress)
+        if address != nil, let line = controller.remoteSetupNodeNameLine {
             KitFooter(text: line)
         }
-    }
-
-    private var pairButton: some View {
-        Button {
-            isPairDevicePresented = true
-        } label: {
-            Label("Pair", systemImage: "qrcode")
-        }
-        .buttonStyle(.kit(.prominent))
     }
 
     private func remoteAddress(of node: TailnetSelf) -> String {
@@ -101,9 +90,13 @@ private struct HostingCard: View {
                     Text(controller.hostDisplayName)
                         .font(.headline)
                         .foregroundStyle(palette.textPrimary.color)
-                    Text(controller.sharing.wish == .on ? "Sharing is on." : "Sharing is off.")
-                        .font(.subheadline)
-                        .foregroundStyle(palette.textSecondary.color)
+                    Text(
+                        controller.sharing.wish == .on
+                            ? "Sharing is on."
+                            : "Sharing is off. No phone can connect to this Mac."
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(palette.textSecondary.color)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if controller.sharing.wish == .on {
@@ -120,29 +113,54 @@ private struct HostingCard: View {
             }
             .padding(.horizontal, KitMetrics.rowInset)
             .padding(.vertical, 12)
+            .home(.sharing)
             if let message = controller.errorMessage(in: .hosting) {
                 KitErrorText(text: message)
                     .padding(.horizontal, KitMetrics.rowInset)
                     .padding(.vertical, 10)
             }
+            viewOnlyRow
         }
+    }
+
+    private var viewOnlyRow: some View {
+        KitRow(
+            title: HostFunction.viewOnly.title,
+            subtitle: controller.isForcedViewOnly
+                ? "Phones can only watch. Allow Accessibility in Permissions to let them control this Mac."
+                : HostFunction.viewOnly.sentence
+        ) {
+            Toggle(
+                HostFunction.viewOnly.title,
+                isOn: Binding(
+                    get: { controller.isViewOnly },
+                    set: { next in Task { await controller.setViewOnly(next) } }
+                )
+            )
+            .toggleStyle(.switch)
+            .labelsHidden()
+            .disabled(controller.isForcedViewOnly)
+        }
+        .home(.viewOnly)
     }
 }
 
 struct AccessGroup: View {
     @Bindable var controller: HostSessionController
-    let loginName: String
+    let loginName: String?
 
     var body: some View {
         KitSectionHeader(title: "Access")
         KitCard {
-            KitRow(title: "Your account", subtitle: "Devices signed in as \(loginName) can connect.")
+            if let loginName {
+                KitRow(title: "Your account", subtitle: "Devices signed in as \(loginName) can connect.")
+            }
             KitRow(
-                title: "Allow other people and tagged devices",
-                subtitle: "Leave this off to allow only your account."
+                title: HostFunction.allowOthers.title,
+                subtitle: loginName == nil ? HostFunction.signInFirst : HostFunction.allowOthers.sentence
             ) {
                 Toggle(
-                    "Allow other people and tagged devices",
+                    HostFunction.allowOthers.title,
                     isOn: Binding(
                         get: { controller.allowsOtherTailnetPeers },
                         set: { allows in Task { await controller.setAllowsOtherTailnetPeers(allows) } }
@@ -150,8 +168,12 @@ struct AccessGroup: View {
                 )
                 .toggleStyle(.switch)
                 .labelsHidden()
+                .disabled(loginName == nil)
             }
-            if controller.allowsOtherTailnetPeers {
+            .home(.allowOthers)
+            if loginName == nil {
+                EmptyView()
+            } else if controller.allowsOtherTailnetPeers {
                 otherPeersPolicyEditor
                     .padding(.horizontal, KitMetrics.rowInset)
                     .padding(.vertical, 10)
@@ -174,7 +196,7 @@ struct AccessGroup: View {
                 )
             ) {
                 ForEach(TailscalePeerPolicyMode.allCases, id: \.self) { mode in
-                    Text(mode.rawValue).tag(mode)
+                    Text(mode.title).tag(mode)
                 }
             }
             if controller.tailscalePolicyMode != .anyPeer {
@@ -220,44 +242,5 @@ private struct ConnectionGroup: View {
                 KitValueRow(title: row.title, value: row.value)
             }
         }
-    }
-}
-
-private struct PairedDevicesGroup: View {
-    let controller: HostSessionController
-
-    var body: some View {
-        let rows = controller.remoteSetupPairedClients
-        KitSectionHeader(title: "Paired Devices")
-        KitCard {
-            if let join = controller.remoteSetup.lastJoin {
-                KitRow(glyph: KitRowGlyph(systemImage: "checkmark", tint: .green), title: join.line)
-            }
-            if rows.isEmpty {
-                Text("No paired devices yet.")
-                    .foregroundStyle(palette.textSecondary.color)
-                    .padding(.horizontal, KitMetrics.rowInset)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            ForEach(rows) { row in
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "iphone", tint: .indigo),
-                    title: row.deviceName,
-                    subtitle: row.nodeName ?? "No tailnet name yet",
-                    isSubtitleMonospaced: row.nodeName != nil
-                ) {
-                    if let pathWord = row.pathWord {
-                        Text(pathWord)
-                            .foregroundStyle(palette.textSecondary.color)
-                    }
-                }
-            }
-        }
-        KitFooter(
-            text: "Direct is the fastest path. Peer relay sends traffic through another of your devices. "
-                + "Relay sends traffic through a Tailscale server. Idle means no recent traffic. "
-                + "Offline means the device is not on your tailnet now."
-        )
     }
 }

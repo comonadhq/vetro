@@ -63,7 +63,8 @@ struct HostSetupViewTests {
 
         #expect(host.sharing.settings.wish == .off)
         #expect(next == HostSettingsRoute(pane: .general))
-        #expect(lifecycleStore.lastLifecycleError == "Vetro cannot start with the Mac: no permission")
+        #expect(lifecycleStore.lastLifecycleError
+            == "Vetro cannot start with the Mac. Allow it in System Settings > General > Login Items.")
     }
 }
 

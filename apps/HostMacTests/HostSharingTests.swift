@@ -33,6 +33,11 @@ struct HostSharingTests {
                 input: .init(wish: .on, devices: .loaded(count: 0), hasSession: true),
                 goal: .listen
             ),
+            GoalRow(
+                testDescription: "on, 0 devices, a Quick Tunnel",
+                input: .init(wish: .on, devices: .loaded(count: 0), hasTemporaryTunnel: true),
+                goal: .listen
+            ),
             GoalRow(testDescription: "on, unreadable", input: .init(wish: .on, devices: .unreadable), goal: .keep),
             GoalRow(testDescription: "on, unread", input: .init(wish: .on, devices: .unread), goal: .keep),
             GoalRow(

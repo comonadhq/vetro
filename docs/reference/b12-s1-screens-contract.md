@@ -131,15 +131,15 @@ The references are input only. This document uses a neutral key for each referen
 
 ## Host Settings window
 
-- `HostSettingsPane.search(_:)` keeps each pane whose title or keyword holds the query, in pane order. No match gives one empty line (`apps/HostMac/UI/Settings/HostSettingsPane.swift`).
+- `HostSettingsPane.search(_:)` keeps each pane whose title holds the query and each function whose name or search word holds it. No match gives one empty line (`apps/HostMac/UI/Settings/HostSettingsPane.swift`).
 - The window shows only the setup until the owner confirms it (`docs/reference/mac-self-start-contract.md`).
-- `HostSettingsRoute` holds the selected pane and the Pair Device sheet state. The app, the menu bar panel and the window share one value (`apps/HostMac/UI/Settings/HostSettingsView.swift`).
-- `RemoteAccessPane` holds the hosting card, the Remote Address row with Copy and Pair, and the Your Tailnet, Access, Connection, Paired Devices and Cloudflare groups (`apps/HostMac/UI/Settings/RemoteAccessPane.swift`).
-- `GeneralPane`, `DevicesPane` and `PermissionsPane` hold the update, launch, paired Client and permission rows (`apps/HostMac/UI/Settings/`).
+- `HostSettingsRoute` holds the selected pane, the row to show and the Pair Device sheet state. The app, the menu bar panel and the window share one value (`apps/HostMac/UI/Settings/HostSettingsView.swift`).
+- `RemoteAccessPane` holds the sharing card with View-Only, the Remote Address row, and the Tailscale, Access, Connection and Cloudflare groups. `docs/reference/b20-s14-mac-homes-contract.md` gives the place of each function (`apps/HostMac/UI/Settings/RemoteAccessPane.swift`).
+- `GeneralPane`, `DevicesPane` and `PermissionsPane` hold the update, launch, Pair Device, paired Client and permission rows (`apps/HostMac/UI/Settings/`).
 
 ## Pair Device sheet
 
-- The Pair Device sheet sits on the Settings window. The Pair button and the menu bar panel open it (`apps/HostMac/UI/Settings/PairDeviceSheet.swift`).
+- The Pair Device sheet sits on the Devices pane of the Settings window. The Devices pane and the menu bar panel open it (`apps/HostMac/UI/Settings/PairDeviceSheet.swift`).
 - `PairingCodeTile` asks `QRCodeRenderer` for correction level H and draws the Vetro mark on a white tile (`apps/HostMac/UI/RemoteSetupComponents.swift`, `apps/HostMac/Pairing/QRCodeRenderer.swift`).
 - `keepPairingOfferFresh` renews an expired QR code while the Host hosts, on the local network path and on the tailnet path. It renews a Manual Details key when the key expires, or when the Host denies its code or its Quick Tunnel pairing (`apps/HostMac/State/HostSessionController+RemoteSetup.swift`).
 - The sheet shows the manual details and the code prompt in place of the QR code.
@@ -149,14 +149,14 @@ The references are input only. This document uses a neutral key for each referen
 
 - `HostMenuBarView` shows 5 groups or fewer (`apps/HostMac/UI/HostMenuBarView.swift`). They are the status header, the permission banners, the Session card, the 2 actions and the footer.
 - The permission banners show only while a permission is off. The footer holds the version and Quit.
-- Pair Device opens the Settings window with the Pair Device sheet. Settings opens the window at Remote Access.
-- The Session card holds the View-Only switch, the Session code and the screen summary.
+- Pair Device opens the Settings window at Devices with the Pair Device sheet. Settings opens the window at Remote Access.
+- The Session card shows if View-Only is on, with a link to its row, and the screen summary. It changes no setting.
 - `HostAppSettingsSectionView` is gone. The General pane holds its rows.
 
 ## Acceptance criteria
 
 - Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. A text token set to its card color fails [criterion:KIT-1].
-- An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" lists General only, and "zzz" lists 0 panes and one empty line [criterion:PANES-1].
+- An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" finds the two update functions. "zzz" finds nothing and shows one empty line [criterion:PANES-1].
 - 0 keys share a keycode outside the paired modifiers, and the 4 arrows send 0x7B to 0x7E [criterion:KEYS-1].
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
 - Settings has 9 rows in 3 cards. About holds 0 web addresses [criterion:SETTINGS-1].
@@ -169,7 +169,7 @@ The references are input only. This document uses a neutral key for each referen
 |---|---|---|---|
 | KIT-1 | `kit-text-contrast` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "Each text token reaches 4.5:1 on each of its surfaces in light and in dark" |
 | KIT-1 | `kit-contrast-negative` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "A text token set to its card color fails on the card in light and in dark" |
-| PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane whose title or keyword holds the query, in order" |
+| PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane and each function whose name holds the query" |
 | KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Only the two Space keys of the halves send the same key" |
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |
 | QR-1 | `pair-qr-decodes` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A QR detector reads the pairing URI back from the tile with the Vetro mark" |

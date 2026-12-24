@@ -45,14 +45,14 @@ struct HostRemoteSetupTests {
             (
                 .failed(.stateUnreadable),
                 RemoteSetupStep(
-                    line: "Vetro cannot read the saved tailnet state.",
+                    line: "Vetro cannot read its Tailscale sign-in. Sign in again.",
                     action: .signInAgain,
                     showsProgress: false
                 )
             ),
             (
                 .failed(.library(code: 7)),
-                RemoteSetupStep(line: "The tailnet node stopped. Try again.", action: .retry, showsProgress: false)
+                RemoteSetupStep(line: "Tailscale stopped on this Mac. Try again.", action: .retry, showsProgress: false)
             )
         ]
 
@@ -82,7 +82,7 @@ struct HostRemoteSetupTests {
 
         #expect(rows == [
             RemoteSetupRow(title: "Account", value: "owner@example.com"),
-            RemoteSetupRow(title: "Tailnet address", value: "100.64.0.1"),
+            RemoteSetupRow(title: "Tailscale Address", value: "100.64.0.1"),
             RemoteSetupRow(title: "Sign-in expires", value: expiryText),
             RemoteSetupRow(title: "Home relay", value: "lhr")
         ])

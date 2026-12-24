@@ -17,7 +17,7 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 - `apps/HostMac/State/HostSessionController+BiometricUnlock.swift` and `HostSessionController+Session.swift` broadcast `.hostLockState`, handle tags `47` and `49`, and restart `SCStream` capture after `-3815`. Revoking any paired iPhone immediately erases the Keychain secret (`B18 D12`).
 - `apps/HostMac/State/HostCareState.swift` gives the unlock lines their own log in the folder `care-audit/unlock`. So the lines about the clean-up of the Mac cannot push them out.
 - `apps/HostMac/Care/HostAuditTypes.swift` records typed `biometric_unlock_attempt`, `biometric_unlock_opt_in`, and `biometric_unlock_erase` entries in `HostAuditLog` with 0 password bytes.
-- `apps/HostMac/UI/Settings/RemoteUnlockSection.swift` and `PermissionsPane.swift` provide an opt-in setup sheet (off by default) and a destructive `"Turn Off & Erase Password"` button.
+- `apps/HostMac/UI/Settings/RemoteUnlockSection.swift` and `PermissionsPane.swift` provide an opt-in setup sheet (off by default) and a destructive `"Turn Off and Delete Password"` button.
 
 ## Client iPhone-only biometrics, UI, and 9-language copy
 

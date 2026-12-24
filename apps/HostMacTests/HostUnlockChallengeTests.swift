@@ -68,7 +68,7 @@ struct HostUnlockChallengeTests {
         #expect(harness.powerPort.wakeCallCount() == 0)
         #expect(
             harness.controller.lastErrorMessage
-                == "Vetro did not unlock this Mac, because it could not write its log."
+                == "Vetro did not unlock this Mac, because it could not write its log. Free some disk space."
         )
 
         try FileManager.default.removeItem(at: harness.auditDir)

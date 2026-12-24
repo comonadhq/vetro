@@ -209,7 +209,8 @@ struct HostReleaseLifecycleTests {
         #expect(store.launchAtStartupStatus == .enabled)
         #expect(store.isLaunchAtStartupEnabled)
         #expect(startup.refreshCallCount == 1)
-        #expect(store.lastLifecycleError?.contains("service denied") == true)
+        #expect(store.lastLifecycleError
+            == "Vetro still starts with the Mac. Turn it off in System Settings > General > Login Items.")
     }
 
     @Test("Opening the General pane refreshes startup status changed in System Settings")

@@ -14,12 +14,7 @@ enum SymbolicHotKeyReadError: Error, Equatable, Sendable {
     case invalidFormat(String)
 
     var userMessage: String {
-        switch self {
-        case .domainUnavailable:
-            "Could not read macOS keyboard shortcut settings. Gesture shortcuts could not be checked."
-        case let .invalidFormat(detail):
-            "Could not parse macOS keyboard shortcut settings: \(detail)"
-        }
+        "Vetro could not read the shortcuts of this Mac. Look at them in Keyboard Shortcuts."
     }
 }
 
@@ -46,17 +41,17 @@ struct HostGestureShortcutWarning: Equatable, Identifiable, Sendable {
     }
 
     var detailMessage: String {
-        switch kind {
+        let shortcut = expectedShortcut.displayDescription
+        return switch kind {
         case .disabled:
-            "\(swipeDescription) will not work because \(gestureName) is switched off. "
-                + "Vetro sends \(expectedShortcut.displayDescription)."
+            "\(gestureName) is off on this Mac, so \(swipeDescription.lowercased()) does nothing. "
+                + "Turn it on in Keyboard Shortcuts, with \(shortcut)."
         case let .remapped(actual):
-            "\(gestureName) is remapped to \(actual.displayDescription). "
-                + "Vetro still sends \(expectedShortcut.displayDescription) for \(swipeDescription.lowercased()), "
-                + "not the remapped shortcut."
+            "\(gestureName) uses \(actual.displayDescription) on this Mac, but Vetro sends \(shortcut). "
+                + "Set it to \(shortcut) in Keyboard Shortcuts."
         case .unverified:
-            "\(gestureName) could not be verified because its macOS shortcut setting is missing. "
-                + "Vetro sends \(expectedShortcut.displayDescription) for \(swipeDescription.lowercased())."
+            "Vetro cannot read the shortcut of \(gestureName) on this Mac. "
+                + "Set it to \(shortcut) in Keyboard Shortcuts."
         }
     }
 }

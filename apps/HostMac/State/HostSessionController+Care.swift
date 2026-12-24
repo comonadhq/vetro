@@ -288,7 +288,7 @@ extension HostSessionController {
         )
         let ok = await care.auditWriter.record(attempt)
         if !ok {
-            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
+            lastError = .careLogFailure
         }
         return ok
     }
@@ -314,7 +314,7 @@ extension HostSessionController {
         )
         let ok = await care.auditWriter.completeConfirm(attempt, reservation: reservation)
         if !ok {
-            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
+            lastError = .careLogFailure
         }
         return ok
     }
@@ -355,7 +355,7 @@ extension HostSessionController {
         )
         let token = await care.auditWriter.reserveForConfirm(attempt)
         guard let token else {
-            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
+            lastError = .careLogFailure
             await sendCareResult(
                 try? CareActionResult(
                     requestID: summary.requestID,

@@ -14,14 +14,18 @@ struct TailnetGroup: View {
     var body: some View {
         let step = controller.isTailnetAvailable
             ? controller.remoteSetupStep
-            : RemoteSetupStep(line: "Remote access is not available on this Mac.", action: nil, showsProgress: false)
+            : RemoteSetupStep(
+                line: "Tailscale cannot start on this Mac. Quit Vetro, then open it again.",
+                action: nil,
+                showsProgress: false
+            )
         let actions = controller.isTailnetAvailable
             ? controller.remoteSetupActions.filter { $0 != .startHosting }
             : []
         let confirmation = controller.remoteSetup.signOutConfirmation
-        KitSectionHeader(title: "Your Tailnet")
+        KitSectionHeader(title: "Tailscale")
         KitCard {
-            KitRow(glyph: statusGlyph, title: "Tailscale", subtitle: step.line) {
+            KitRow(glyph: statusGlyph, title: HostFunction.tailscaleAccount.title, subtitle: step.line) {
                 HStack(spacing: 8) {
                     if step.showsProgress {
                         ProgressView()
@@ -34,10 +38,11 @@ struct TailnetGroup: View {
                     }
                 }
             }
+            .home(.tailscaleAccount)
             if let confirmation {
                 signOutConfirmationRow(confirmation)
             }
-            if let node = nodeState.runningNode {
+            if nodeState.runningNode != nil {
                 if let hint = controller.remoteSetupExpiryHint {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange),
@@ -50,14 +55,21 @@ struct TailnetGroup: View {
                         .buttonStyle(.kit())
                     }
                 }
-                TailnetNodeNameRow(
-                    current: controller.tailnetNodeNameForRename ?? node.nodeName,
-                    rename: { name in await controller.renameTailnetNode(to: name) }
-                )
             }
+            Group {
+                if let node = nodeState.runningNode {
+                    TailnetNodeNameRow(
+                        current: controller.tailnetNodeNameForRename ?? node.nodeName,
+                        rename: { name in await controller.renameTailnetNode(to: name) }
+                    )
+                } else {
+                    KitRow(title: HostFunction.macName.title, subtitle: HostFunction.signInFirst)
+                }
+            }
+            .home(.macName)
         }
         if !controller.canSetUpRemoteAccess {
-            KitFooter(text: "Start sharing to sign in to your tailnet.")
+            KitFooter(text: "Start sharing first, then sign in to Tailscale.")
         }
         if let failure = controller.remoteSetup.signOutFailure {
             KitFooter(text: tailnetSignOutFailureLine(failure))
@@ -79,7 +91,7 @@ struct TailnetGroup: View {
     private func signOutConfirmationRow(_ confirmation: TailnetSignOutConfirmation) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Sign out of your tailnet?")
+                Text("Sign out of Tailscale?")
                     .font(.body.weight(.medium))
                     .foregroundStyle(palette.textPrimary.color)
                 Text(confirmation.message)
@@ -137,9 +149,9 @@ private struct TailnetNodeNameRow: View {
     var body: some View {
         let parsed = parseTailnetNodeNameDraft(draft, current: current)
         VStack(alignment: .leading, spacing: 0) {
-            KitRow(title: "Device name", subtitle: "Sets the tailnet address of this Mac.") {
+            KitRow(title: HostFunction.macName.title, subtitle: HostFunction.macName.sentence) {
                 HStack(spacing: 8) {
-                    TextField("Device name", text: $draft)
+                    TextField(HostFunction.macName.title, text: $draft)
                         .textFieldStyle(.roundedBorder)
                         .font(.body.monospaced())
                         .labelsHidden()

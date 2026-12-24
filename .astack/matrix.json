@@ -61,7 +61,8 @@
     "docs/reference/b20-s10-first-screen-macs-contract.md",
     "docs/reference/b20-s11-open-window-contract.md",
     "docs/reference/b20-s12-start-contract.md",
-    "docs/reference/b20-s13-problem-texts-contract.md"
+    "docs/reference/b20-s13-problem-texts-contract.md",
+    "docs/reference/b20-s14-mac-homes-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -330,12 +331,15 @@
     "apps/ClientAppleTests/RecentWindowTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/ProblemTextTests.swift",
+    "apps/HostMacTests/HostFunctionTests.swift",
     "apps/HostMacTests/HostPeerRemovalTests.swift",
     "apps/HostMacTests/HostPowerAnswerTests.swift",
     "apps/ClientAppleTests/QuickSleepMacStateTests.swift",
     "Tests/NetworkAdaptersTests/FirstMessageKindTests.swift",
     "apps/ClientAppleTests/OpenWindowTests.swift",
-    "apps/ClientAppleTests/MacCheckTests.swift"
+    "apps/ClientAppleTests/MacCheckTests.swift",
+    "apps/HostMacTests/HostErrorPlacementTests.swift",
+    "apps/HostMacTests/HostTemporaryTunnelTests.swift"
   ],
   "links": [
     {
@@ -2045,7 +2049,8 @@
         "host-share-no-device",
         "host-share-sign-in",
         "host-share-update-resume",
-        "host-share-same-page"
+        "host-share-same-page",
+        "host-share-quick-tunnel"
       ]
     },
     {
@@ -2796,6 +2801,39 @@
         "text-internal-names",
         "text-planted-word",
         "problem-path-words"
+      ]
+    },
+    {
+      "criterion": "MACHOME-1",
+      "controls": [
+        "host-function-one-home"
+      ]
+    },
+    {
+      "criterion": "MACHOME-2",
+      "controls": [
+        "host-function-search"
+      ]
+    },
+    {
+      "criterion": "MACHOME-3",
+      "controls": [
+        "host-menu-links"
+      ]
+    },
+    {
+      "criterion": "MACHOME-4",
+      "controls": [
+        "host-pair-route"
+      ]
+    },
+    {
+      "criterion": "MACHOME-5",
+      "controls": [
+        "host-problem-text",
+        "host-internal-names",
+        "host-tunnel-causes",
+        "host-tunnel-address"
       ]
     },
     {

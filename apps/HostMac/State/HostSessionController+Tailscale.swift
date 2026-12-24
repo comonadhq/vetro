@@ -6,6 +6,14 @@ enum TailscalePeerPolicyMode: String, CaseIterable, Equatable, Sendable {
     case anyPeer = "Any Tailnet Peer"
     case allowedLogins = "Allowed Logins"
     case allowedTags = "Allowed Tags"
+
+    var title: String {
+        switch self {
+        case .anyPeer: "Anyone in Your Tailscale Network"
+        case .allowedLogins: "These Accounts"
+        case .allowedTags: "These Tags"
+        }
+    }
 }
 
 struct TailscalePolicyEditorState: Equatable, Sendable {
@@ -202,8 +210,8 @@ func tailscalePolicyStatusSummary(
     switch policy {
     case .anyOnlineTailnetPeer:
         return isSyncPending
-            ? "Active: Any online device on your tailnet. Updating policy..."
-            : "Active: Any online device on your tailnet."
+            ? "Active: Any online device in your Tailscale network. Updating…"
+            : "Active: Any online device in your Tailscale network."
     case let .allowedLogins(logins):
         let list = logins.sorted().joined(separator: ", ")
         if isSyncPending {
@@ -294,7 +302,7 @@ extension HostSessionController {
             return
         }
         guard let domain = try? TailnetDomain(validating: node.account.magicDNSSuffix) else {
-            clearTailnetAdvert(summary: "No tailnet name")
+            clearTailnetAdvert(summary: "Not in Tailscale")
             return
         }
         let route = TransportRoute.tailnet(TailnetRoute(node: node.nodeName, domain: domain))

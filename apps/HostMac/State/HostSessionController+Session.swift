@@ -362,7 +362,11 @@ extension HostSessionController {
         }
         await captureCoordinator.stop(ownerID: sessionID)
         if activeSessionID == sessionID {
-            lastError = HostErrorNotice(area: .session, message: "\(error)")
+            lastError = HostErrorNotice(
+                area: .session,
+                message: "This Mac could not show its screen. Choose a display on the phone.",
+                cause: error
+            )
         }
     }
 
@@ -442,6 +446,7 @@ extension HostSessionController {
         }
         Task { await broadcastCurrentHostLockState() }
         try result.get()
+        remoteSetup.lastJoin = nil
         await reconcileSharing()
     }
 

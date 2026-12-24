@@ -52,7 +52,7 @@ It also holds the owner live spike and device walk script for B10/S3 step 6.
 - `HostCloudflareConfigStore` persists `HostCloudflareNamedConfig` and `CloudflareTunnelCredentials` as one atomic Keychain record and stores 0 Cloudflare API tokens (`apps/HostMac/Security/HostCloudflareConfigStore.swift`).
 - `HostSessionController+CloudflareSignIn` runs browser sign-in, starts or resumes the local tunnel, includes `cf://` in the Pairing QR and preserves Pairings on Sign Out (`apps/HostMac/State/HostSessionController+CloudflareSignIn.swift`).
 - `HostSessionController+CloudflareAccess` validates and applies pasted Access policies live (`apps/HostMac/State/HostSessionController+CloudflareAccess.swift`).
-- `HostCloudflareSectionView` shows Sign in to Cloudflare, browser progress, Access dashboard guidance, Pair and Sign Out (`apps/HostMac/UI/HostCloudflareSectionView.swift`).
+- `HostCloudflareSectionView` shows Sign in to Cloudflare, browser progress, Access dashboard guidance and Sign Out (`apps/HostMac/UI/HostCloudflareSectionView.swift`).
 - `MacDetailsSheetView` is the one place of Cloudflare Sign-In and Connection Check. It says if this device is signed in, and it needs no plan (`apps/ClientApple/UI/Macs/MacDetailsSheetView.swift`).
 
 ## Live spike and device walk script
@@ -64,7 +64,7 @@ The owner runs this script in B10/S3 step 6 with a Cloudflare account, a zone an
 3. Open Vetro for Mac Settings, open Remote Access, and click "Sign in to Cloudflare".
 4. Make sure the `cf://` route starts, then open the Cloudflare dashboard.
 5. Create a Self-hosted Access app and paste Team Domain and AUD into Vetro for Mac.
-6. Click "Apply Access Policy", open Pair, and scan the QR from the iPhone on cellular.
+6. Click "Save Protection", open Pair Device, and scan the QR from the iPhone on cellular.
 7. Run Connection Check with no Access credentials and make sure it reports an Access auth failure.
 8. Save a Service Token or complete Access sign-in on the iPhone.
 9. Start a Session over cellular and record click latency under 100 ms on issue #27.

@@ -15,7 +15,7 @@ This session changes 0 wire messages and keeps `ControlMessage.currentProtocolVe
 - `HostGestureShortcutChecker.decodeModifiers` ignores function and numeric-pad bits (`0x800000` and `0x200000`) and decodes `capsLock`, `shift`, `control`, `option`, and `command`.
 - `HostGestureShortcutChecker.evaluate` reports `.allMatching`, `.warnings([HostGestureShortcutWarning])`, or `.failed(String)` when the domain is unavailable or invalid.
 - `HostSessionController+GestureShortcuts` runs `recheckGestureShortcuts()` when a Session starts, when Settings opens, and when permissions recheck (`apps/HostMac/State/HostSessionController+GestureShortcuts.swift`, `apps/HostMac/State/HostSessionController+Session.swift`, `apps/HostMac/UI/Settings/HostSettingsView.swift`).
-- `PermissionsPane` and `HostMenuBarView` show active shortcut warnings, failed check messages, a dismiss control, and a reopen control (`apps/HostMac/UI/Settings/PermissionsPane.swift`, `apps/HostMac/UI/HostMenuBarView.swift`).
+- `PermissionsPane` and `HostMenuBarView` show active shortcut warnings, failed check messages and a dismiss control. Only `PermissionsPane` shows a dismissed warning again (`apps/HostMac/UI/Settings/PermissionsPane.swift`, `apps/HostMac/UI/HostMenuBarView.swift`).
 
 ## Client gesture catalog and gesture list
 

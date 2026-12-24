@@ -290,7 +290,10 @@ extension HostSessionController {
             relayPort = try await relayServer.listen()
         } catch {
             await discardTailnetRelay(relayServer)
-            lastError = HostErrorNotice(area: .tailnet, message: "Vetro could not open its local tailnet relay port.")
+            lastError = HostErrorNotice(
+                area: .tailnet,
+                message: "Tailscale could not start on this Mac. Quit Vetro, then open it again."
+            )
             return
         }
         guard isHosting, hostingEpoch == epoch, tailnetRelayServer === relayServer else {

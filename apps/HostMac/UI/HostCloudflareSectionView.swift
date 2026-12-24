@@ -6,7 +6,6 @@ private let palette = KitPalette.standard
 
 struct HostCloudflareSectionView: View {
     @Bindable var controller: HostSessionController
-    var onPair: (() -> Void)?
     @State private var showManualSetup = false
     @State private var showAccessPolicyEditor = false
 
@@ -31,10 +30,10 @@ struct HostCloudflareSectionView: View {
                     activeRouteRow(route.canonicalString)
                 }
                 accessGuidanceRows
-                quickTunnelToggleRow
-                if showManualSetup {
-                    manualTunnelForm
-                }
+            }
+            quickTunnelToggleRow
+            if controller.isHosting, showManualSetup {
+                manualTunnelForm
             }
         }
         footerView
@@ -44,8 +43,7 @@ struct HostCloudflareSectionView: View {
         if !controller.isHosting {
             if controller.isCloudflareSignInAvailable, controller.canSetUpRemoteAccess {
                 KitFooter(
-                    text: "Sign in to create a tunnel and DNS route on your domain. "
-                        + "Vetro stores zero Cloudflare API tokens."
+                    text: "\(HostFunction.cloudflareTunnel.sentence) Vetro keeps no Cloudflare password."
                 )
             } else {
                 KitFooter(text: "Start sharing to use a tunnel.")
@@ -72,7 +70,7 @@ struct HostCloudflareSectionView: View {
             && !isSignedInRunning
         return KitRow(
             glyph: statusGlyph,
-            title: "Cloudflare Tunnel",
+            title: HostFunction.cloudflareTunnel.title,
             subtitle: subtitle,
             isSubtitleMonospaced: !showsSignInSubtitle && !showsSavedStopped
         ) {
@@ -92,6 +90,7 @@ struct HostCloudflareSectionView: View {
                 }
             }
         }
+        .home(.cloudflareTunnel)
     }
 
     private var isSignedInRunning: Bool {
@@ -153,21 +152,13 @@ struct HostCloudflareSectionView: View {
     }
 
     private func activeRouteRow(_ canonical: String) -> some View {
-        KitRow(title: "Tunnel address", subtitle: canonical, isSubtitleMonospaced: true) {
+        KitRow(title: "Tunnel Address", subtitle: canonical, isSubtitleMonospaced: true) {
             HStack(spacing: 8) {
                 Button("Copy") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(canonical, forType: .string)
                 }
                 .buttonStyle(.kit())
-                if let onPair {
-                    Button {
-                        onPair()
-                    } label: {
-                        Label("Pair", systemImage: "qrcode")
-                    }
-                    .buttonStyle(.kit(.prominent))
-                }
                 Button("Stop") {
                     Task { await controller.turnTunnelOff() }
                 }
@@ -181,8 +172,8 @@ struct HostCloudflareSectionView: View {
             if !summary.accessConfigured {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "shield.lefthalf.filled", tint: .orange),
-                    title: "Protect with Cloudflare Access",
-                    subtitle: "Create a Self-hosted Access app for \(summary.hostname), then paste Team Domain and AUD."
+                    title: "Protect With Cloudflare Access",
+                    subtitle: "Create an Access app for \(summary.hostname) in Cloudflare. Then paste its values here."
                 ) {
                     Button("Open Dashboard") {
                         controller.openCloudflareAccessDashboard()
@@ -211,17 +202,17 @@ struct HostCloudflareSectionView: View {
     private var accessPolicyForm: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField(
-                "Access Team Domain (team.cloudflareaccess.com)",
+                "Team Domain (team.cloudflareaccess.com)",
                 text: $controller.cloudflareState.accessTeamDomain
             )
-            TextField("Access Audience AUD", text: $controller.cloudflareState.accessAudience)
+            TextField("Application Audience (AUD) Tag", text: $controller.cloudflareState.accessAudience)
             TextField(
-                "Allowed Emails (optional, comma-separated)",
+                "Allowed Emails (optional), with commas between them",
                 text: $controller.cloudflareState.accessAllowedEmails
             )
             HStack {
                 Spacer()
-                Button("Apply Access Policy") {
+                Button("Save Protection") {
                     Task {
                         do {
                             try await controller.applyCloudflareAccessPolicy()
@@ -273,9 +264,12 @@ private extension HostCloudflareSectionView {
     }
 
     var quickTunnelToggleRow: some View {
-        KitRow(title: "Quick Tunnel", subtitle: "Opt-in. The Host approves each pairing.") {
+        KitRow(
+            title: HostFunction.quickTunnel.title,
+            subtitle: controller.canSetUpRemoteAccess ? HostFunction.quickTunnel.sentence : "Start sharing first."
+        ) {
             Toggle(
-                "Quick Tunnel",
+                HostFunction.quickTunnel.title,
                 isOn: Binding(
                     get: { controller.cloudflareState.isQuickTunnelEnabled },
                     set: { enabled in
@@ -285,19 +279,24 @@ private extension HostCloudflareSectionView {
             )
             .toggleStyle(.switch)
             .labelsHidden()
+            .disabled(!controller.isHosting)
         }
+        .home(.quickTunnel)
     }
 
     var manualTunnelForm: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Hostname (mac.example.com)", text: $controller.cloudflareState.namedHostname)
-            SecureField("Cloudflare Tunnel Token", text: $controller.cloudflareState.tunnelTokenDraft)
-            TextField("Access Team Domain (optional)", text: $controller.cloudflareState.accessTeamDomain)
-            TextField("Access Audience AUD (optional)", text: $controller.cloudflareState.accessAudience)
-            TextField("Allowed Emails (comma-separated)", text: $controller.cloudflareState.accessAllowedEmails)
+            TextField("Address (mac.example.com)", text: $controller.cloudflareState.namedHostname)
+            SecureField("Tunnel Token", text: $controller.cloudflareState.tunnelTokenDraft)
+            TextField("Team Domain (optional)", text: $controller.cloudflareState.accessTeamDomain)
+            TextField("Application Audience (AUD) Tag (optional)", text: $controller.cloudflareState.accessAudience)
+            TextField(
+                "Allowed Emails (optional), with commas between them",
+                text: $controller.cloudflareState.accessAllowedEmails
+            )
             HStack {
                 Spacer()
-                Button("Start Named Tunnel") {
+                Button("Start Tunnel") {
                     Task { _ = try? await controller.startCloudflareNamedTunnel() }
                 }
                 .buttonStyle(.kit(.prominent))

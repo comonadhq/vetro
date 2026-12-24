@@ -192,10 +192,9 @@ struct PairDeviceSheet: View {
             }
         }
         if hasCloudflare {
-            return "Your iPhone or iPad can reach this Mac on the same network, on your tailnet, "
-                + "or through Cloudflare Tunnel."
+            return "Your iPhone or iPad can reach this Mac on the same network, or with Tailscale or Cloudflare."
         }
-        return "Your iPhone or iPad must reach this Mac, on the same network or on your tailnet."
+        return "Your iPhone or iPad must reach this Mac, on the same network or through Tailscale."
     }
 
     private func manualDetails(_ offer: ActivePairingOffer) -> some View {
@@ -203,8 +202,8 @@ struct PairDeviceSheet: View {
             ForEach(offer.manualCopyableEndpoints) { endpoint in
                 copyRow(title: endpoint.title, value: endpoint.value)
             }
-            copyRow(title: "Host Key", value: offer.manualPublicKey)
-            copyRow(title: "Pre-Shared Key", value: offer.manualPreSharedKey)
+            copyRow(title: "Mac Key", value: offer.manualPublicKey)
+            copyRow(title: "One-Time Key", value: offer.manualPreSharedKey)
         }
     }
 

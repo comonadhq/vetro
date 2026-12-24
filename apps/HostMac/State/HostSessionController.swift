@@ -364,7 +364,11 @@ extension HostSessionController {
             boundPort = try await activeServer.listen(port: port)
         } catch {
             if hostingEpoch == startedEpoch {
-                lastError = HostErrorNotice(area: .hosting, message: "Vetro could not start hosting: \(error)")
+                lastError = HostErrorNotice(
+                    area: .hosting,
+                    message: "Vetro could not start sharing. Wait 10 seconds, and Vetro tries again.",
+                    cause: error
+                )
             }
             throw error
         }

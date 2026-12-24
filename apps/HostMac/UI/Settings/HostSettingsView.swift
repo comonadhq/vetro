@@ -5,9 +5,20 @@ private let palette = KitPalette.standard
 struct HostSettingsRoute: Equatable {
     var pane: HostSettingsPane
     var isPairDevicePresented = false
+    var shown: HostFunction?
 
     static let remoteAccess = HostSettingsRoute(pane: .remoteAccess)
-    static let pairDevice = HostSettingsRoute(pane: .remoteAccess, isPairDevicePresented: true)
+    static let pairDevice = HostSettingsRoute(pane: .devices, isPairDevicePresented: true)
+
+    init(pane: HostSettingsPane, isPairDevicePresented: Bool = false) {
+        self.pane = pane
+        self.isPairDevicePresented = isPairDevicePresented
+    }
+
+    init(_ function: HostFunction) {
+        pane = function.pane
+        shown = function
+    }
 }
 
 struct HostSettingsView: View {
@@ -50,10 +61,11 @@ struct HostSettingsView: View {
                         .padding(.bottom, 8)
                     switch HostSettingsPane.search(query) {
                     case let .panes(panes):
-                        ForEach(panes) { pane in
-                            PaneRow(pane: pane, isSelected: pane == route.pane) {
-                                route.pane = pane
-                            }
+                        paneRows(panes)
+                    case let .found(panes, functions):
+                        paneRows(panes)
+                        ForEach(functions) { function in
+                            FunctionResultRow(function: function) { route = HostSettingsRoute(function) }
                         }
                     case let .noMatch(line):
                         Text(line)
@@ -68,6 +80,7 @@ struct HostSettingsView: View {
         } detail: {
             detail
                 .navigationTitle(route.pane.title)
+                .environment(\.shownHostFunction, $route.shown)
         }
         .toolbar(removing: .sidebarToggle)
         .sheet(
@@ -85,17 +98,51 @@ struct HostSettingsView: View {
         }
     }
 
+    private func paneRows(_ panes: [HostSettingsPane]) -> some View {
+        ForEach(panes) { pane in
+            PaneRow(pane: pane, isSelected: pane == route.pane) {
+                route = HostSettingsRoute(pane: pane)
+            }
+        }
+    }
+
     @ViewBuilder private var detail: some View {
         switch route.pane {
         case .remoteAccess:
-            RemoteAccessPane(controller: controller, isPairDevicePresented: $route.isPairDevicePresented)
+            RemoteAccessPane(controller: controller)
         case .devices:
-            DevicesPane(controller: controller)
+            DevicesPane(controller: controller) { route.isPairDevicePresented = true }
         case .general:
             GeneralPane(lifecycleStore: lifecycleStore)
         case .permissions:
             PermissionsPane(controller: controller)
         }
+    }
+}
+
+private struct FunctionResultRow: View {
+    let function: HostFunction
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(alignment: .top, spacing: KitMetrics.tileGap) {
+                KitGlyphTile(systemImage: function.pane.systemImage, tint: function.pane.tint, size: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(function.title)
+                        .foregroundStyle(palette.textPrimary.color)
+                    Text(function.pane.title)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textSecondary.color)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("host.function.\(function.id)")
     }
 }
 

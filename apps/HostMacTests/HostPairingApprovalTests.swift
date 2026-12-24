@@ -46,7 +46,7 @@ struct HostPairingApprovalTests {
             shortAuthenticationString: "731905"
         )
         host.activePairingOffer = try PairDeviceFixture.approval.makeOffer(mode: .manualDetails)
-        let approvals = ["Approve Quick Tunnel pairing for Field Tablet?", "Match code 482913?", "Deny"]
+        let approvals = ["Pair Field Tablet through Quick Tunnel?", "Match code 482913?", "Deny"]
 
         let text = try surface.text(of: host, expecting: surface == .menuBar ? approvals : [])
 
@@ -54,12 +54,23 @@ struct HostPairingApprovalTests {
             #expect(text.contains(approval))
         }
         if surface == .pairDeviceSheet {
-            #expect(text.contains("Session Code: 731905"))
+            #expect(text.contains("Approve only if your device shows 731905."))
             #expect(!text.contains(/\bSAS\b/))
             #expect(text.contains("A device waits for your answer."))
-            #expect(!text.localizedCaseInsensitiveContains("Host Key"))
-            #expect(!text.localizedCaseInsensitiveContains("Pre-Shared Key"))
+            #expect(!text.contains("Mac Key"))
+            #expect(!text.contains("One-Time Key"))
         }
+    }
+
+    @Test("Before a device uses the code, the sheet shows both keys")
+    func unusedCodeShowsBothKeys() throws {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        host.isHosting = true
+        host.listeningPort = 47800
+        host.activePairingOffer = try PairDeviceFixture.manualDetails.makeOffer(mode: .manualDetails)
+        let text = try visibleText(of: PairDeviceSheet(controller: host), expecting: ["Mac Key", "One-Time Key"])
+        #expect(text.contains("Mac Key"))
+        #expect(text.contains("One-Time Key"))
     }
 
     @Test("A click on an old manual code row leaves the newer code pending")

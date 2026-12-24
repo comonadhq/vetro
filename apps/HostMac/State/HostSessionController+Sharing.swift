@@ -10,7 +10,8 @@ extension HostSessionController {
             wish: sharing.wish,
             devices: sharing.devices,
             setupWork: sharing.setupWork,
-            hasSession: activeSessionID != nil
+            hasSession: activeSessionID != nil,
+            hasTemporaryTunnel: cloudflareState.hasTemporaryTunnel
         ))
     }
 
@@ -68,6 +69,7 @@ extension HostSessionController {
     func turnTunnelOff() async {
         sharing.settings.setIsTunnelOff(true)
         await stopCloudflareTunnel()
+        await reconcileSharing()
     }
 
     func beginSharingSetupWork(_ work: SharingSetupWork) async {

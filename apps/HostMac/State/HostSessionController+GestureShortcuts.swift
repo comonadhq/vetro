@@ -9,10 +9,6 @@ extension HostSessionController {
         gestureShortcutCheckResult.hasAlert && !isGestureShortcutWarningDismissed
     }
 
-    var hasDismissedGestureShortcutAlert: Bool {
-        gestureShortcutCheckResult.hasAlert && isGestureShortcutWarningDismissed
-    }
-
     var gestureShortcutMenuSummary: String? {
         switch gestureShortcutCheckResult {
         case .unchecked, .allMatching:
@@ -25,8 +21,7 @@ extension HostSessionController {
                 return first.detailMessage
             }
             let names = warnings.map(\.gestureName).joined(separator: ", ")
-            return "\(warnings.count) macOS gesture shortcuts need attention (\(names)). "
-                + "Open Permissions in Settings for the combinations Vetro sends."
+            return "\(warnings.count) finger swipes can fail on this Mac: \(names). Click Details to check them."
         case let .failed(message):
             return message
         }

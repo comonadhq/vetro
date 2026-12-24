@@ -168,7 +168,7 @@ struct HostTailscalePolicyFailClosedTests {
                 #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
                 #expect(controller.isTailscalePolicySyncPending)
                 let pendingPaneText = try renderRemoteAccessText(on: controller)
-                #expect(pendingPaneText.contains("Active: Any online device on your tailnet. Updating policy..."))
+                #expect(pendingPaneText.contains("Active: Any online device in your Tailscale network. Updating…"))
                 #expect(pendingPaneText.contains("Active: Your account only.") == false)
 
                 applyTask = Task { @MainActor in
@@ -226,7 +226,7 @@ struct HostTailscalePolicyFailClosedTests {
                 #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
                 #expect(controller.isTailscalePolicySyncPending)
                 let pendingGroupText = try renderAccessGroupText(on: controller)
-                #expect(pendingGroupText.contains("Active: Any online device on your tailnet. Updating policy..."))
+                #expect(pendingGroupText.contains("Active: Any online device in your Tailscale network. Updating…"))
                 #expect(pendingGroupText.contains("Active: Your account only.") == false)
             }
             await disableTask?.value
@@ -329,7 +329,7 @@ extension HostTailscalePolicyFailClosedTests {
         )
         #expect(
             tailscalePolicyStatusSummary(pendingFromAnyPeer, isSyncPending: true)
-                == "Active: Any online device on your tailnet. Updating policy..."
+                == "Active: Any online device in your Tailscale network. Updating…"
         )
         let pendingFromNil = TailscalePolicyEditorState(
             allowsOtherPeers: true,
@@ -372,7 +372,7 @@ private func assertGuestDenied(
 private func renderRemoteAccessText(on controller: HostSessionController) throws -> String {
     try visibleText(
         of: VStack(alignment: .leading, spacing: 8) {
-            RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)).sections
+            RemoteAccessPane(controller: controller).sections
         }
         .frame(width: 640)
     )

@@ -426,7 +426,10 @@ extension HostSessionController {
         )
         let ok = await care.auditWriter.record(attempt)
         if !ok {
-            lastError = HostErrorNotice(area: .session, message: "Could not write the update audit log.")
+            lastError = HostErrorNotice(
+                area: .session,
+                message: "Vetro could not write its log of updates. Free some disk space on this Mac."
+            )
         }
         return ok
     }

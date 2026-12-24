@@ -21,11 +21,8 @@ struct RemoteUnlockSection: View {
             return RemoteUnlockStatusPresentation(
                 glyphSystemImage: "exclamationmark.triangle.fill",
                 isWarning: true,
-                subtitle: "Off, pending Keychain erase. Vetro could not delete the stored Mac password yet "
-                    + "and will retry automatically.",
-                noticeMessage: state.lastErrorMessage
-                    ?? "Keychain erase is still pending. Vetro will retry deleting the stored Mac password "
-                    + "until it succeeds.",
+                subtitle: "Off, but the saved password is still in the Keychain. Vetro tries again to delete it.",
+                noticeMessage: state.lastErrorMessage ?? HostKeychainProblem.passwordLeft.message,
                 showsRetryEraseAction: true
             )
         }
@@ -33,7 +30,7 @@ struct RemoteUnlockSection: View {
             return RemoteUnlockStatusPresentation(
                 glyphSystemImage: "lock.open.fill",
                 isWarning: false,
-                subtitle: "Enabled. Paired iPhones can request a Lock Screen unlock after fresh biometrics.",
+                subtitle: "On. A paired iPhone unlocks this Mac after Face ID or Touch ID.",
                 noticeMessage: state.lastErrorMessage,
                 showsRetryEraseAction: false
             )
@@ -42,7 +39,7 @@ struct RemoteUnlockSection: View {
             return RemoteUnlockStatusPresentation(
                 glyphSystemImage: "lock.fill",
                 isWarning: false,
-                subtitle: "Enabled, but no Mac password is stored in Keychain. Turn off and set up again.",
+                subtitle: "On, but this Mac has no saved password. Turn it off, then set it up again.",
                 noticeMessage: state.lastErrorMessage,
                 showsRetryEraseAction: false
             )
@@ -65,11 +62,12 @@ struct RemoteUnlockSection: View {
                     systemImage: presentation.glyphSystemImage,
                     tint: presentation.isWarning ? .orange : (controller.biometricUnlock.isReady ? .green : .gray)
                 ),
-                title: "Unlock With iPhone",
+                title: HostFunction.unlockWithIPhone.title,
                 subtitle: presentation.subtitle
             ) {
                 actionControl(presentation: presentation)
             }
+            .home(.unlockWithIPhone)
             if let noticeMessage = presentation.noticeMessage {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
@@ -79,10 +77,9 @@ struct RemoteUnlockSection: View {
             }
         }
         KitFooter(
-            text: "Optional and off by default. Your Mac login password stays only in this Mac's Keychain, "
-                + "never leaves this Mac, requires a fresh iPhone Face ID or Touch ID approval, "
-                + "and erases when you turn this off or revoke any paired device, "
-                + "retrying automatically if Keychain is unavailable."
+            text: HostFunction.unlockWithIPhone.sentence
+                + " Your login password stays in the Keychain of this Mac and never leaves this Mac."
+                + " When you turn this off or revoke a device, Vetro deletes the password."
         )
         .sheet(isPresented: $isShowingSetupSheet) {
             RemoteUnlockSetupSheet(controller: controller)
@@ -93,7 +90,7 @@ struct RemoteUnlockSection: View {
     @ViewBuilder
     private func actionControl(presentation: RemoteUnlockStatusPresentation) -> some View {
         if presentation.showsRetryEraseAction {
-            Button("Retry Erase") {
+            Button("Delete Password") {
                 isWorking = true
                 Task {
                     _ = await controller.retryPendingUnlockPasswordErase()
@@ -103,7 +100,7 @@ struct RemoteUnlockSection: View {
             .buttonStyle(.kit(.destructive))
             .disabled(isWorking)
         } else if controller.biometricUnlock.isEnabled {
-            Button("Turn Off & Erase Password") {
+            Button("Turn Off and Delete Password") {
                 isWorking = true
                 Task {
                     _ = await controller.disableRemoteUnlock()
@@ -113,7 +110,7 @@ struct RemoteUnlockSection: View {
             .buttonStyle(.kit(.destructive))
             .disabled(isWorking)
         } else {
-            Button("Turn On...") {
+            Button("Turn On…") {
                 isShowingSetupSheet = true
             }
             .buttonStyle(.kit(.prominent))
@@ -148,28 +145,27 @@ struct RemoteUnlockSetupSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Turn On Unlock With iPhone")
+            Text(HostFunction.unlockWithIPhone.title)
                 .font(.headline)
 
             Text(
-                "Enter your macOS login password to store it in this Mac's local Keychain. "
-                    + "Vetro never sends your password to your iPhone or iCloud. "
-                    + "Turning this off or revoking any paired device erases the stored password "
-                    + "and retries automatically if Keychain is unavailable."
+                "Enter the password that you use to sign in to this Mac. "
+                    + "It stays in the Keychain of this Mac. Vetro never sends it to your iPhone or to iCloud. "
+                    + "When you turn this off or revoke a device, Vetro deletes the password."
             )
             .font(.subheadline)
             .foregroundStyle(palette.textSecondary.color)
             .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 8) {
-                SecureField("Mac login password", text: $draft.password)
+                SecureField("Login Password", text: $draft.password)
                     .textFieldStyle(.roundedBorder)
-                SecureField("Confirm Mac login password", text: $draft.confirmation)
+                SecureField("Login Password Again", text: $draft.confirmation)
                     .textFieldStyle(.roundedBorder)
             }
 
             if !draft.confirmation.isEmpty, draft.password != draft.confirmation {
-                Text("Passwords do not match.")
+                Text("The two passwords are not the same. Type them again.")
                     .font(.footnote)
                     .foregroundStyle(palette.textDestructive.color)
             }
@@ -187,7 +183,7 @@ struct RemoteUnlockSetupSheet: View {
                 .buttonStyle(.kit())
                 .disabled(isSaving)
 
-                Button("Save to Mac Keychain") {
+                Button("Save Password") {
                     savePassword()
                 }
                 .buttonStyle(.kit(.prominent))
@@ -210,7 +206,7 @@ struct RemoteUnlockSetupSheet: View {
                 try await controller.enableRemoteUnlock(password: candidate)
                 dismiss()
             } catch {
-                errorMessage = "Could not save password to this Mac's Keychain."
+                errorMessage = HostKeychainProblem.savedPassword.message
                 isSaving = false
             }
         }

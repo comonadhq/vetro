@@ -68,9 +68,13 @@ func remoteSetupStep(
             showsProgress: false
         )
     case .failed(.stateUnreadable):
-        RemoteSetupStep(line: "Vetro cannot read the saved tailnet state.", action: .signInAgain, showsProgress: false)
+        RemoteSetupStep(
+            line: "Vetro cannot read its Tailscale sign-in. Sign in again.",
+            action: .signInAgain,
+            showsProgress: false
+        )
     case .failed(.library):
-        RemoteSetupStep(line: "The tailnet node stopped. Try again.", action: .retry, showsProgress: false)
+        RemoteSetupStep(line: "Tailscale stopped on this Mac. Try again.", action: .retry, showsProgress: false)
     }
 }
 
@@ -97,7 +101,7 @@ func remoteSetupConnectionRows(
     let address = node.addresses.first { !$0.contains(":") } ?? node.addresses.first ?? "None"
     return [
         RemoteSetupRow(title: "Account", value: node.account.loginName),
-        RemoteSetupRow(title: "Tailnet address", value: address),
+        RemoteSetupRow(title: "Tailscale Address", value: address),
         RemoteSetupRow(title: "Sign-in expires", value: node.keyExpiry.map { $0.formatted(expiryFormat) } ?? "Never"),
         RemoteSetupRow(title: "Home relay", value: status.homeRelayRegion ?? "Not chosen yet")
     ]
@@ -242,7 +246,7 @@ func tailnetSignOutFailureLine(_ failure: TailnetSignOutError) -> String {
     case .logoutFailed:
         "Vetro signed out on this Mac, but the admin console still lists it. Remove it there."
     case .stateFilesRemain:
-        "Vetro could not remove the saved tailnet state. Sign out again."
+        "Vetro could not delete the Tailscale sign-in. Sign out again."
     case .nodeIDsRemain:
         "Vetro could not update the paired devices. Sign out again."
     }

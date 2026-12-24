@@ -30,6 +30,7 @@ struct SharingGoalInput: Equatable, Sendable {
     var devices: PairedDeviceList
     var setupWork: Set<SharingSetupWork> = []
     var hasSession = false
+    var hasTemporaryTunnel = false
 }
 
 func sharingGoal(for input: SharingGoalInput) -> SharingGoal {
@@ -41,7 +42,7 @@ func sharingGoal(for input: SharingGoalInput) -> SharingGoal {
     case .on:
         break
     }
-    if input.hasSession || !input.setupWork.isEmpty {
+    if input.hasSession || input.hasTemporaryTunnel || !input.setupWork.isEmpty {
         return .listen
     }
     return switch input.devices {
