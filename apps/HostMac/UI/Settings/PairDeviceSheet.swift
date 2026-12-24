@@ -80,6 +80,9 @@ struct PairDeviceSheet: View {
         guard !controller.hasPairedNewDevice else {
             return "It can connect to this Mac from now on."
         }
+        guard controller.pendingPairingApprovals.isEmpty else {
+            return "A device waits for your answer."
+        }
         return switch offer?.mode {
         case .manualDetails:
             "Enter these details in Vetro on your iPhone or iPad."
@@ -108,7 +111,9 @@ struct PairDeviceSheet: View {
                 }
                 MissingPermissionCard(controller: controller)
                 PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
-                offerContent
+                if controller.pendingPairingApprovals.isEmpty {
+                    offerContent
+                }
             }
         }
     }
