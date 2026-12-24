@@ -123,6 +123,22 @@ struct FirstRunPairingTests {
         #expect(store.newNearbyMacs == [Self.found(other)])
     }
 
+    @Test("A code from the Camera app opens the scanner and pairs nothing [control:client-pair-address]")
+    func cameraAppCodeOpensTheScanner() async throws {
+        let transport = CodeWatchingTransport()
+        let store = Self.makeStore(transport: transport)
+        let address = try #require(URL(string: Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()))
+        await store.handleOpenedURL(address)
+        #expect(store.pairingEntry != nil)
+        #expect(await transport.gaveCode.isEmpty)
+        #expect(store.pairedHosts.isEmpty)
+
+        store.pairingEntry = nil
+        store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: true)
+        await store.handleOpenedURL(address)
+        #expect(store.pairingEntry == nil)
+    }
+
     private static func found(_ key: NoisePublicKey) -> DiscoveredLocalHost {
         DiscoveredLocalHost(
             serviceName: "Studio Mac",

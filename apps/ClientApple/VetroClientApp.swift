@@ -220,7 +220,7 @@ struct VetroClientApp: App {
                         .showingPrivacySnapshotSentinel(showPrivacySnapshotSentinel)
                         .preferredColorScheme(preferredAppearance)
                         .onOpenURL { url in
-                            Task { await store.handleIncomingSurfaceURL(url) }
+                            Task { await store.handleOpenedURL(url) }
                         }
                         .onChange(of: scenePhase, initial: !showPrivacySnapshotSentinel) { _, nextPhase in
                             _ = store.applyScenePhaseChangeSynchronously(nextPhase)
@@ -237,7 +237,7 @@ struct VetroClientApp: App {
                 WorkspaceRootView(store: store)
                     .preferredColorScheme(preferredAppearance)
                     .onOpenURL { url in
-                        Task { await store.handleIncomingSurfaceURL(url) }
+                        Task { await store.handleOpenedURL(url) }
                     }
                     .onChange(of: scenePhase, initial: true) { _, nextPhase in
                         _ = store.applyScenePhaseChangeSynchronously(nextPhase)
