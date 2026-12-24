@@ -8,7 +8,7 @@ enum PairingSheetPage: Sendable {
 struct PairingSheetView: View {
     let store: WorkspaceStore
     let macName: String?
-    let onPaired: (PairedHostRecord) -> Void
+    let onPaired: @MainActor (PairedHostRecord) -> Void
     @Environment(\.dismiss) private var dismiss
 
     @State private var page: PairingSheetPage
@@ -21,7 +21,7 @@ struct PairingSheetView: View {
         macName: String? = nil,
         startPage: PairingSheetPage = .scanner,
         attempt: PairingAttempt = PairingAttempt(),
-        onPaired: @escaping (PairedHostRecord) -> Void
+        onPaired: @escaping @MainActor (PairedHostRecord) -> Void
     ) {
         self.store = store
         self.macName = macName
@@ -107,14 +107,7 @@ struct PairingSheetView: View {
     }
 
     private func pair(_ source: PairingAuthRetrySource) {
-        attempt.start(source, in: store, onEnd: finish)
-    }
-
-    private func finish(_ end: PairingEnd) {
-        switch end {
-        case let .paired(record): onPaired(record)
-        case .needsPersonal: dismiss()
-        }
+        attempt.start(source, in: store, onPaired: onPaired)
     }
 }
 
@@ -132,7 +125,7 @@ private extension PairingSheetView {
                     } else {
                         QRCameraScannerView(
                             onScannedCode: { code in
-                                attempt.scanned(code, in: store, onEnd: finish)
+                                attempt.scanned(code, in: store, onPaired: onPaired)
                             },
                             onCameraError: { error in
                                 attempt.showCameraError(error.userMessage)
@@ -266,15 +259,9 @@ private extension PairingSheetView {
                 store: store,
                 reach: reach,
                 hostName: pending.hostName,
-                retryHost: nil,
-                onUpgrade: openUpgrade
+                retryHost: nil
             )
         }
-    }
-
-    func openUpgrade(_ reason: UpgradePromptReason) {
-        store.upgradePromptReason = reason
-        dismiss()
     }
 
     func resumePendingTailnetPairing(_ step: PendingTailnetPairingStep?) {

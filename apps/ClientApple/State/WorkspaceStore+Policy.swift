@@ -3,6 +3,11 @@ import CryptoNoise
 import Foundation
 import TransportCore
 
+func nextPlanRead(before endsAt: Date, now: Date) -> Date {
+    let minuteBefore = endsAt.addingTimeInterval(-60)
+    return minuteBefore > now ? minuteBefore : endsAt
+}
+
 extension WorkspaceStore {
     func loadDeviceGroups() async {
         do {
@@ -12,31 +17,68 @@ extension WorkspaceStore {
         }
     }
 
+    var planAccess: PlanAccess {
+        entitlementSnapshot.access(at: entitlementAdapter.currentDate())
+    }
+
+    func hasPlanToStart(isStillWanted: () -> Bool = { !Task.isCancelled }) async -> Bool {
+        if planAccess == .needsPlan {
+            await refreshEntitlement()
+        }
+        guard planAccess == .needsPlan else {
+            return true
+        }
+        if operationState != .pairing, isStillWanted() {
+            openPlanPage()
+        }
+        return false
+    }
+
+    func openPlanPage() {
+        triggerSurfaceLaunchSheetDismissal(keepsPlanPage: true)
+        isPlanPagePresented = true
+    }
+
     func refreshEntitlement() async {
-        let updated = await entitlementAdapter.checkTier()
-        await applyEntitlementSnapshot(updated)
+        await applyEntitlementSnapshot(entitlementAdapter.verifyEntitlement())
     }
 
     func applyEntitlementSnapshot(_ snapshot: ClientEntitlementSnapshot) async {
-        let effective = snapshot.effectiveSnapshot(at: entitlementAdapter.currentDate())
-        entitlementSnapshot = effective
-        scheduleEntitlementExpiryCheck(for: effective)
-        await reconcileActiveHostAccessPolicy()
-        await enqueueTailnetPolicy().value
+        guard snapshot.readNumber >= entitlementSnapshot.readNumber else {
+            return
+        }
+        let previousAccess = planAccess
+        entitlementSnapshot = snapshot
+        scheduleEntitlementExpiryCheck(for: snapshot)
+        if previousAccess == .needsPlan, planAccess == .open {
+            isPlanPagePresented = false
+        }
+        await endSessionWithoutPlan()
+    }
+
+    private func endSessionWithoutPlan() async {
+        guard planAccess == .needsPlan,
+              connectionState.isConnected || pendingConnectAttempt?.hasPlan == true || failoverTargetHost != nil
+        else {
+            return
+        }
+        clearCareStateForLockOrPolicy()
+        lastErrorMessage = nil
+        openPlanPage()
+        await disconnect(reason: "The Vetro plan ended.")
     }
 
     private func scheduleEntitlementExpiryCheck(for snapshot: ClientEntitlementSnapshot) {
         entitlementExpiryTask?.cancel()
         entitlementExpiryTask = nil
-        guard entitlementAdapter.entitlementMode.requiresSubscriptionCheck,
-              let expiresAt = snapshot.expiresAt
-        else {
+        guard case let .yearly(endsAt) = snapshot.plan else {
             return
         }
         let currentDate = entitlementAdapter.currentDate
+        let nextRead = nextPlanRead(before: endsAt, now: currentDate())
         entitlementExpiryTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
-                let remaining = expiresAt.timeIntervalSince(currentDate())
+                let remaining = nextRead.timeIntervalSince(currentDate())
                 if remaining <= 0 {
                     await self?.refreshEntitlement()
                     return
@@ -55,63 +97,12 @@ extension WorkspaceStore {
     @discardableResult
     func purchasePersonal(_ productID: StoreKitProductID) async -> PurchaseOutcome {
         let outcome = await entitlementAdapter.purchase(productID: productID)
-        await applyEntitlementSnapshot(entitlementAdapter.checkTier())
-        if case .unlocked = outcome {
-            upgradePromptReason = nil
-        }
+        await refreshEntitlement()
         return outcome
     }
 
     func restorePurchases() async {
         await applyEntitlementSnapshot(entitlementAdapter.restorePurchases())
-        if entitlementSnapshot.hasUnlimitedHosts {
-            upgradePromptReason = nil
-        }
-    }
-
-    func effectiveEntitlement() -> ClientEntitlementSnapshot {
-        let effective = entitlementSnapshot.effectiveSnapshot(at: entitlementAdapter.currentDate())
-        if effective != entitlementSnapshot {
-            entitlementSnapshot = effective
-        }
-        return effective
-    }
-
-    func accessLevel(for host: PairedHostRecord) -> HostAccessLevel {
-        effectiveEntitlement().accessLevel(for: host, in: pairedHosts)
-    }
-
-    func freeIncludedHostName() -> String? {
-        effectiveEntitlement().includedHost(in: pairedHosts)?.hostName
-    }
-
-    func hostAllowance(forHostPublicKeyHex publicKeyHex: String) -> HostAllowance {
-        effectiveEntitlement().hostAllowance(forHostPublicKeyHex: publicKeyHex, in: pairedHosts)
-    }
-
-    func access(toHostPublicKeyHex publicKeyHex: String, over route: TransportRoute) -> RouteAccess {
-        routeAccess(route, for: hostAllowance(forHostPublicKeyHex: publicKeyHex))
-    }
-
-    func access(to host: PairedHostRecord, over route: TransportRoute) -> RouteAccess {
-        access(toHostPublicKeyHex: host.publicKeyHex, over: route)
-    }
-
-    func upgradeReason(for denial: RouteDenial) -> UpgradePromptReason {
-        UpgradePromptReason(denial, includedHostName: freeIncludedHostName())
-    }
-
-    func presentRouteDenial(_ denial: RouteDenial) {
-        upgradePromptReason = upgradeReason(for: denial)
-        lastErrorMessage = ClientPairingError.routeNeedsPersonal(denial).userMessage
-    }
-
-    func liveHostAllowance(forHostPublicKeyHex publicKeyHex: String) -> @Sendable () async -> HostAllowance {
-        { [weak self] in
-            await MainActor.run {
-                self?.hostAllowance(forHostPublicKeyHex: publicKeyHex) ?? .free(.extra)
-            }
-        }
     }
 
     func hosts(inGroupID groupID: String?) -> [PairedHostRecord] {
@@ -123,10 +114,6 @@ extension WorkspaceStore {
 
     @discardableResult
     func createDeviceGroup(named name: String) async -> DeviceGroup? {
-        guard entitlementSnapshot.canManageDeviceGroups else {
-            upgradePromptReason = .deviceGroups
-            return nil
-        }
         do {
             let group = try await groupStore.createGroup(name: name, nowUnixSeconds: clock())
             deviceGroups = try await groupStore.loadGroups()
@@ -139,10 +126,6 @@ extension WorkspaceStore {
     }
 
     func deleteDeviceGroup(_ group: DeviceGroup) async {
-        guard entitlementSnapshot.canManageDeviceGroups else {
-            upgradePromptReason = .deviceGroups
-            return
-        }
         do {
             try await groupStore.deleteGroup(id: group.id)
             try await hostStore.clearGroupID(group.id)
@@ -158,24 +141,12 @@ extension WorkspaceStore {
     }
 
     func assignHost(_ host: PairedHostRecord, toGroupID groupID: String?) async {
-        guard entitlementSnapshot.canManageDeviceGroups else {
-            upgradePromptReason = .deviceGroups
-            return
-        }
         do {
             try await hostStore.updateGroupID(publicKeyHex: host.publicKeyHex, groupID: groupID)
             await loadPairedHosts()
             await syncWidgetSnapshotsSerialized()
         } catch {
             lastErrorMessage = "Could not update Device Group: \(String(describing: error))"
-        }
-    }
-
-    func ensurePairingAllowed(forHostPublicKeyHex publicKeyHex: String) async throws(ClientPairingError) {
-        let persistedHosts = await (try? hostStore.loadHosts()) ?? pairedHosts
-        guard effectiveEntitlement().canPairHost(publicKeyHex: publicKeyHex, existingHosts: persistedHosts) else {
-            upgradePromptReason = .additionalHost(includedHostName: freeIncludedHostName())
-            throw .tierLimitReached
         }
     }
 
@@ -196,11 +167,7 @@ extension WorkspaceStore {
             clientName: clientDeviceName,
             nowUnixSeconds: clock(),
             biometricState: macUnlockAuthenticator.biometricState(),
-            hostAllowance: { [weak self] hostKey in
-                await MainActor.run {
-                    self?.hostAllowance(forHostPublicKeyHex: hostKey.hexString) ?? .free(.extra)
-                }
-            },
+            hostAllowance: { _ in .personal },
             hostAddressResolver: hostAddressResolver,
             tailnetDialEndpoint: { await dials.dialEndpoint(for: $0) },
             transportFactory: transportFactory,
@@ -233,9 +200,6 @@ extension WorkspaceStore {
                 connectionState = .disconnected
                 throw error
             }
-            if case let .routeNeedsPersonal(denial) = error {
-                upgradePromptReason = upgradeReason(for: denial)
-            }
             showPairingFailure(error.sentence(forTypedDetails: request.isTyped))
             throw error
         }
@@ -244,32 +208,6 @@ extension WorkspaceStore {
     private func showPairingFailure(_ sentence: LocalizedStringResource) {
         connectionState = .failed(sentence)
         lastErrorMessage = sentence
-    }
-
-    func reconcileActiveHostAccessPolicy() async {
-        handleRemoteEntitlementDowngradeDuringFailover()
-        if let route = activeTransportRoute,
-           let activeHostKey = activeConnectedHostPublicKeyHex,
-           case let .needsPersonal(denial) = access(toHostPublicKeyHex: activeHostKey, over: route) {
-            presentRouteDenial(denial)
-            await disconnect(reason: "Remote access requires Vetro Personal.")
-            return
-        }
-        guard let activeHostKey = activeConnectedHostPublicKeyHex,
-              let host = pairedHosts.first(where: { $0.publicKeyHex == activeHostKey })
-        else {
-            return
-        }
-        let nextLevel = accessLevel(for: host)
-        activeHostAccessLevel = nextLevel
-        if nextLevel == .readOnlyDueToTierLimit {
-            cancelDictationSynchronously(reason: .viewOnly)
-            clearCareStateForLockOrPolicy()
-            cancelPendingMacUnlockFlow(clearNotice: false)
-            await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
-        } else if isWorkspaceFocused, connectionState.isConnected {
-            keyboardForwarder.resumeForwarding()
-        }
     }
 
     func reconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) async {

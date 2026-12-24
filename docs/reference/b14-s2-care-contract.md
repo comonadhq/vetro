@@ -52,7 +52,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 ## Client care sheets and Host App Management row
 
 - `MacPanelView` shows `Clear Caches` and `Remove App` only when `canControlHostCare` is true (`apps/ClientApple/State/WorkspaceStore+Care.swift`, `apps/ClientApple/UI/Deck/MacPanelView.swift`).
-- It hides both actions when input is off or access is `readOnlyDueToTierLimit`.
+- It hides both actions when input is off or the plan ended.
 - `WorkspaceStore+Care` requires `canControlHostCare` on incoming lists, previews, and results. It binds Cleanup Cancel to the displayed preview ID.
 - Both care requests and cancels use the care queue with generation checks. Repeated `closeCareSheet` calls leave a pending queued cancel intact (`apps/ClientApple/State/WorkspaceStore+Outbound.swift`).
 - `CleanupSheetView` shows each file path, size, total, skipped path, and any send error beside the retained preview (`apps/ClientApple/UI/Care/CleanupSheetView.swift`).
@@ -65,7 +65,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - Protocol v10 tags 33 to 39 round-trip and reject malformed or over-60-KiB payloads. `SessionStateMachine` enforces direction, negotiation, and version 10. `VetroFuzz` fuzzes previews and app lists. This criterion tracks B14 `WIRE-2` [criterion:WIRE-CARE-1].
 - `HostAuditLog` writes JSON Lines entries for each attempt, stores 0 file bytes, and rotates at 1 MB with 1 backup file [criterion:AUDIT-1].
 - `careVerdict` passes only regular files under `~/Library/Caches` and `~/Library/Logs`. It denies documents, containers, `com.apple` paths, the audit log, symlinks, `/System`, restricted bundles, Vetro for Mac, and open apps [criterion:CARE-1].
-- Cleanup preview removes 0 files and lists paths, sizes, totals, and skipped entries. Confirm of the newest preview removes only those paths. Stale confirms, cancels, and view-only calls remove 0 files and write 1 audit entry. Client More hides cleanup when input is off or tier-limited [criterion:CLEAN-1].
+- Cleanup preview removes 0 files and lists paths, sizes, totals, and skipped entries. Confirm of the newest preview removes only those paths. Stale confirms, cancels, and view-only calls remove 0 files and write 1 audit entry. Client More hides cleanup when input is off or the plan ended [criterion:CLEAN-1].
 - Uninstall preview names the app, path, size, and kept user data. Confirm moves only that bundle to the Trash. Stale confirms, wrong apps, D11 refusals, and view-only calls move 0 files and write 1 audit entry. Host Permissions and docs name App Management [criterion:UNINSTALL-1].
 
 ## Controls
@@ -77,9 +77,9 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 | AUDIT-1 | `host-audit-log` | `apps/HostMacTests/HostAuditLogTests.swift` | "Audit log records metadata as JSON Lines with zero file bytes" |
 | CARE-1 | `care-policy-allowlist` | `apps/HostMacTests/CarePolicyTests.swift` | "Care policy allows regular files in Caches/Logs and denies protected paths" |
 | CLEAN-1 | `host-cleanup-lifecycle` | `apps/HostMacTests/HostCleanupTests.swift` | "Cleanup preview removes 0 files and confirm removes newest preview" |
-| CLEAN-1 | `client-care-sheets` | `apps/ClientAppleTests/ClientCareTests.swift` | "More hides Clear Caches and Remove App when input is off or tier-limited" |
+| CLEAN-1 | `client-care-sheets` | `apps/ClientAppleTests/ClientCareTests.swift` | "More hides Clear Caches and Remove App when input is off or the plan ended" |
 | UNINSTALL-1 | `host-uninstall-lifecycle` | `apps/HostMacTests/HostUninstallTests.swift` | "Uninstall previews one bundle, trashes only it, and keeps user data" |
-| UNINSTALL-1 | `client-care-sheets` | `apps/ClientAppleTests/ClientCareTests.swift` | "More hides Clear Caches and Remove App when input is off or tier-limited" |
+| UNINSTALL-1 | `client-care-sheets` | `apps/ClientAppleTests/ClientCareTests.swift` | "More hides Clear Caches and Remove App when input is off or the plan ended" |
 
 ## Formal model
 

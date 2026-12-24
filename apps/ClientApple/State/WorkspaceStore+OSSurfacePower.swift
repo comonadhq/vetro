@@ -152,7 +152,7 @@ extension WorkspaceStore {
             hostName: fallbackName
         )
         productivity.lastPowerActionNotice = notice
-        if case .failed = result {
+        if case let .failed(error) = result, error != .needsPlan {
             lastErrorMessage = notice
         }
         return result
@@ -178,10 +178,10 @@ extension WorkspaceStore {
                 }
                 return try await MainActor.run { try self.identityStore.loadExistingStaticKey() }
             },
-            isHostFullControl: { [weak self] host, allHosts in
-                await self?.verifyHostFullControlForPower(host, in: allHosts) ?? false
+            hasPlan: { [weak self] in
+                await self?.hasPlanToStart() ?? false
             },
-            sendPowerAction: { [weak self] action, record, _, hostPublicKey, clientKey, canSendPowerFrame in
+            sendPowerAction: { [weak self] action, record, hostPublicKey, clientKey, canSendPowerFrame in
                 guard let self else {
                     return .unreachable(.connectionClosedBeforeHandshake)
                 }
@@ -219,17 +219,6 @@ extension WorkspaceStore {
         )
     }
 
-    private func verifyHostFullControlForPower(
-        _ host: PairedHostRecord,
-        in allHosts: [PairedHostRecord]
-    ) async -> Bool {
-        pairedHosts = allHosts
-        if entitlementAdapter.entitlementMode.requiresSubscriptionCheck {
-            await refreshEntitlement()
-        }
-        return effectiveEntitlement().accessLevel(for: host, in: allHosts) == .fullControl
-    }
-
     private func loadLiveHostsForPowerIntent() async throws -> [PairedHostRecord] {
         let result: Result<[PairedHostRecord], any Error> = await enqueueHostKeychainOperation { () async in
             do {
@@ -239,7 +228,9 @@ extension WorkspaceStore {
                 return .failure(error)
             }
         }
-        return try result.get()
+        let hosts = try result.get()
+        pairedHosts = hosts
+        return hosts
     }
 
     private func dispatchShortPowerAction(
@@ -261,12 +252,11 @@ extension WorkspaceStore {
             dials: dials,
             leaseAcquired: leaseAcquired
         )
-        let allowance = liveHostAllowance(forHostPublicKeyHex: record.publicKeyHex)
         let outcome = await client.sendPowerAction(
             action,
             routes: record.parsedRoutes,
             hostPublicKey: hostPublicKey,
-            hostAllowance: allowance,
+            hostAllowance: { .personal },
             canSendPowerFrame: canSendPowerFrame
         )
         let shouldReleaseLease = leaseAcquired.takeIfAcquired()

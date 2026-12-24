@@ -97,8 +97,7 @@ extension WorkspaceStore {
         TailnetPageStatus(
             isRemoteAccessOn: isRemoteAccessOn,
             node: reachNodeState,
-            isStalled: isStalled,
-            onlyReachableMacName: pairedHosts.count > 1 ? freeIncludedHostName() : nil
+            isStalled: isStalled
         )
     }
 
@@ -112,7 +111,7 @@ extension WorkspaceStore {
         }
         let nodeIDs = Set(
             pairedHosts
-                .filter { host in host.tailscaleRoute.map { access(to: host, over: $0) == .allowed } ?? false }
+                .filter { $0.tailscaleRoute != nil }
                 .compactMap { $0.stableNodeID.flatMap { try? TailnetStableNodeID(validating: $0) } }
         )
         await withTaskGroup(of: Void.self) { group in
@@ -131,7 +130,6 @@ extension WorkspaceStore {
         let route = host.tailnetRoute
         return reachHost(
             TailnetReachInput(
-                allowance: hostAllowance(forHostPublicKeyHex: host.publicKeyHex),
                 isRemoteAccessOn: isRemoteAccessOn,
                 node: reachNodeState,
                 hostSignerLoginName: host.signerLoginName,
@@ -168,9 +166,7 @@ extension WorkspaceStore {
         }
         let routes = payload.endpoints.compactMap { try? QRScannerAdapter.parseTransportRoute($0) }
         let hostPublicKeyHex = payload.hostPublicKey.hexString
-        guard let route = routes.lazy.compactMap(\.tailnetRoute).first,
-              access(toHostPublicKeyHex: hostPublicKeyHex, over: .tailnet(route)) == .allowed
-        else {
+        guard let route = routes.lazy.compactMap(\.tailnetRoute).first else {
             return nil
         }
         let pending = PendingTailnetPairing(
@@ -191,7 +187,6 @@ extension WorkspaceStore {
     private func pendingTailnetPairingStep(for pending: PendingTailnetPairing, now: Date) -> PendingTailnetPairingStep {
         let reach = reachHost(
             TailnetReachInput(
-                allowance: hostAllowance(forHostPublicKeyHex: pending.hostPublicKeyHex),
                 isRemoteAccessOn: isRemoteAccessOn,
                 node: reachNodeState,
                 hostSignerLoginName: pending.signerLoginName,
@@ -470,7 +465,7 @@ extension WorkspaceStore {
             result = try await engine.diagnoseRoute(
                 .tailnet(route),
                 hostPublicKey: host.noisePublicKey(),
-                hostAllowance: liveHostAllowance(forHostPublicKeyHex: host.publicKeyHex)
+                hostAllowance: { .personal }
             )
             await dials.end()
         } catch {

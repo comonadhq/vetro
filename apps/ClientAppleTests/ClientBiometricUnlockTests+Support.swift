@@ -47,15 +47,6 @@ extension ClientBiometricUnlockTests {
                 biometricState: biometricState
             )
         )
-        if billingClient != nil {
-            try await hostStore.saveHost(PairedHostRecord(
-                hostName: "First Mac",
-                publicKeyHex: NoisePrivateKey().publicKey.hexString,
-                endpoints: ["lan://192.168.1.21:51234"],
-                pairedAtUnixSeconds: 500,
-                lastConnectedAtUnixSeconds: nil
-            ))
-        }
         let transport = ScriptedHostUpdateTransport()
         let resolvedLock = lockController ?? FaceIDLockController(
             authPort: CountingPrivacyAuthPort(),
@@ -68,7 +59,7 @@ extension ClientBiometricUnlockTests {
             cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
             entitlementAdapter: billingClient.map {
                 StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: $0)
-            } ?? StoreKitEntitlementAdapter(),
+            } ?? StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             faceIDLockController: resolvedLock,
             macUnlockAuthenticator: authenticator,
             enableBonjour: false,

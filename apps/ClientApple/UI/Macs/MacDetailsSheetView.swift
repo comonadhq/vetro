@@ -9,7 +9,6 @@ struct MacDetailsSheetView: View {
     var onConnect: (() -> Void)?
     var onOpenConnectionCheck: () -> Void = {}
     var onOpenCloudflareAuth: (String) -> Void = { _ in }
-    var onOpenUpgrade: (UpgradePromptReason) -> Void = { _ in }
     var onOpenTailnetSignIn: (TailnetSignInSheet) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
@@ -22,7 +21,6 @@ struct MacDetailsSheetView: View {
         onConnect: (() -> Void)? = nil,
         onOpenConnectionCheck: @escaping () -> Void = {},
         onOpenCloudflareAuth: @escaping (String) -> Void = { _ in },
-        onOpenUpgrade: @escaping (UpgradePromptReason) -> Void = { _ in },
         onOpenTailnetSignIn: @escaping (TailnetSignInSheet) -> Void = { _ in }
     ) {
         self.store = store
@@ -30,7 +28,6 @@ struct MacDetailsSheetView: View {
         self.onConnect = onConnect
         self.onOpenConnectionCheck = onOpenConnectionCheck
         self.onOpenCloudflareAuth = onOpenCloudflareAuth
-        self.onOpenUpgrade = onOpenUpgrade
         self.onOpenTailnetSignIn = onOpenTailnetSignIn
         _selectedKind = State(initialValue: MacDeviceKind.resolve(for: host))
     }
@@ -114,7 +111,6 @@ struct MacDetailsSheetView: View {
                     reach: reach,
                     hostName: host.hostName,
                     retryHost: host,
-                    onUpgrade: onOpenUpgrade,
                     onOpenSignIn: onOpenTailnetSignIn
                 )
             }
@@ -177,10 +173,7 @@ struct MacDetailsSheetView: View {
                         selection: Binding(
                             get: { host.groupID ?? "" },
                             set: { nextID in
-                                _ = MacDetailsModel.handleGroupSelection(nextID, for: host, in: store) { reason in
-                                    dismiss()
-                                    onOpenUpgrade(reason)
-                                }
+                                Task { await store.assignHost(host, toGroupID: nextID.isEmpty ? nil : nextID) }
                             }
                         )
                     ) {

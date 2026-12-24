@@ -63,7 +63,7 @@ struct VoiceOverAccessibilityTests {
         #expect(DisplayFocusSheetView.virtualDisplayUnavailableHint(canMutate: true) == nil)
 
         store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
-        store.activeHostAccessLevel = .readOnlyDueToTierLimit
+        store.entitlementSnapshot = .initial(for: .storeKitManaged)
         videoSurface.syncAccessibility()
         trackpad.syncAccessibility()
         #expect(!store.isEffectiveInputEnabled)

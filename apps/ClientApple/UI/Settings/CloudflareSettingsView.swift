@@ -46,7 +46,6 @@ struct CloudflareSettingsSummary: Equatable, Sendable {
     let localizedTitle: LocalizedStringResource
     let localizedSubtitle: LocalizedStringResource
     let rows: [CloudflarePairedTunnelRow]
-    let requiresPersonal: Bool
 
     var statusWord: String {
         String(localized: localizedStatusWord)
@@ -60,13 +59,7 @@ struct CloudflareSettingsSummary: Equatable, Sendable {
         String(localized: localizedSubtitle)
     }
 
-    static func localizedRowStatusWord(
-        hosts: [PairedHostRecord],
-        isCloudflareUnlocked: Bool
-    ) -> LocalizedStringResource {
-        guard isCloudflareUnlocked else {
-            return "Personal"
-        }
+    static func localizedRowStatusWord(hosts: [PairedHostRecord]) -> LocalizedStringResource {
         let matchingHosts = hosts.filter { host in
             host.parsedRoutes.contains { route in
                 switch route {
@@ -81,26 +74,16 @@ struct CloudflareSettingsSummary: Equatable, Sendable {
         return "\(matchingHosts.count) Macs"
     }
 
-    static func rowStatusWord(hosts: [PairedHostRecord], isCloudflareUnlocked: Bool) -> String {
-        String(localized: localizedRowStatusWord(hosts: hosts, isCloudflareUnlocked: isCloudflareUnlocked))
+    static func rowStatusWord(hosts: [PairedHostRecord]) -> String {
+        String(localized: localizedRowStatusWord(hosts: hosts))
     }
 
     static func build(
         hosts: [PairedHostRecord],
-        isCloudflareUnlocked: Bool,
         credentialsByHostname: [String: StoredCloudflareCredential]
     ) -> CloudflareSettingsSummary {
         let rows = buildRows(hosts: hosts, credentialsByHostname: credentialsByHostname)
-        let word = localizedRowStatusWord(hosts: hosts, isCloudflareUnlocked: isCloudflareUnlocked)
-        if !isCloudflareUnlocked {
-            return CloudflareSettingsSummary(
-                localizedStatusWord: word,
-                localizedTitle: "Cloudflare Tunnel requires Vetro Personal",
-                localizedSubtitle: "Upgrade to connect over your Cloudflare domain and manage Access credentials.",
-                rows: rows,
-                requiresPersonal: true
-            )
-        }
+        let word = localizedRowStatusWord(hosts: hosts)
         if rows.isEmpty {
             return CloudflareSettingsSummary(
                 localizedStatusWord: word,
@@ -109,16 +92,14 @@ struct CloudflareSettingsSummary: Equatable, Sendable {
                 Set up Cloudflare Tunnel in Vetro for Mac, \
                 then scan its pairing code from this device.
                 """,
-                rows: [],
-                requiresPersonal: false
+                rows: []
             )
         }
         return CloudflareSettingsSummary(
             localizedStatusWord: word,
             localizedTitle: "Cloudflare Tunnel Ready",
             localizedSubtitle: "Manage Cloudflare Access credentials and run Connection Check for your paired Macs.",
-            rows: rows,
-            requiresPersonal: false
+            rows: rows
         )
     }
 
@@ -171,14 +152,12 @@ struct CloudflareSettingsView: View {
     let onOpenCloudflareAuth: (String) -> Void
     let onOpenConnectionCheck: (PairedHostRecord) -> Void
     let onOpenPairing: () -> Void
-    let onUpgrade: (UpgradePromptReason) -> Void
 
     @State private var credentialsByHostname: [String: StoredCloudflareCredential] = [:]
 
     private var summary: CloudflareSettingsSummary {
         CloudflareSettingsSummary.build(
             hosts: store.pairedHosts,
-            isCloudflareUnlocked: store.entitlementSnapshot.hasUnlimitedHosts,
             credentialsByHostname: credentialsByHostname
         )
     }
@@ -188,7 +167,7 @@ struct CloudflareSettingsView: View {
             statusCard
             if !summary.rows.isEmpty {
                 pairedTunnelsSection
-            } else if !summary.requiresPersonal {
+            } else {
                 KitCard {
                     KitActionRow(title: "Pair a Mac") {
                         onOpenPairing()
@@ -208,16 +187,11 @@ struct CloudflareSettingsView: View {
             KitRow(
                 glyph: KitRowGlyph(
                     systemImage: "cloud.fill",
-                    tint: summary.requiresPersonal ? .orange : (summary.rows.isEmpty ? .gray : .green)
+                    tint: summary.rows.isEmpty ? .gray : .green
                 ),
                 title: summary.localizedTitle,
                 subtitle: summary.localizedSubtitle
             )
-            if summary.requiresPersonal {
-                KitActionRow(title: "Upgrade to Vetro Personal") {
-                    onUpgrade(.cloudflareTunnel)
-                }
-            }
         }
     }
 
@@ -243,15 +217,13 @@ struct CloudflareSettingsView: View {
                 .font(.subheadline)
                 .foregroundStyle(palette.textSecondary.color)
         }
-        if !summary.requiresPersonal {
-            if !row.isQuickTunnel {
-                KitActionRow(title: "Configure Cloudflare Access") {
-                    onOpenCloudflareAuth(row.hostname)
-                }
+        if !row.isQuickTunnel {
+            KitActionRow(title: "Configure Cloudflare Access") {
+                onOpenCloudflareAuth(row.hostname)
             }
-            KitActionRow(title: "Run Connection Check") {
-                onOpenConnectionCheck(row.host)
-            }
+        }
+        KitActionRow(title: "Run Connection Check") {
+            onOpenConnectionCheck(row.host)
         }
     }
 

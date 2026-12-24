@@ -7,7 +7,6 @@ private let palette = KitPalette.standard
 struct ConnectionCheckSheetView: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
-    let onUpgrade: (UpgradePromptReason) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var connectErrorMessage: LocalizedStringResource?
     @State private var connectingRoute: TransportRoute?
@@ -48,7 +47,7 @@ struct ConnectionCheckSheetView: View {
             content: {
                 KitScrollPage {
                     KitSection(header: "Tailnet") {
-                        TailnetReachCard(store: store, host: host, onUpgrade: openUpgrade)
+                        TailnetReachCard(store: store, host: host)
                     }
                     routesSection
                     if let connectErrorMessage {
@@ -122,28 +121,11 @@ struct ConnectionCheckSheetView: View {
                         isConnectingThisRoute: connectingRoute == result.route,
                         isConnectingAnyRoute: connectingRoute != nil,
                         onConnect: { connect(using: result.route) },
-                        onUpgrade: { openUpgrade(for: result.route) },
                         onConfigureCloudflare: { cloudflareAuthHostname = $0 }
                     )
                 }
             }
         }
-    }
-
-    private func openUpgrade(for route: TransportRoute) {
-        switch store.access(to: host, over: route) {
-        case .allowed:
-            checkGeneration &+= 1
-        case let .needsPersonal(denial):
-            openUpgrade(store.upgradeReason(for: denial))
-        }
-    }
-
-    private func openUpgrade(_ reason: UpgradePromptReason) {
-        isSheetActive = false
-        cancelOwnedConnectionCheck()
-        dismiss()
-        onUpgrade(reason)
     }
 
     private func cancelOwnedConnectionCheck() {
@@ -169,12 +151,9 @@ struct ConnectionCheckSheetView: View {
                     dismiss()
                 }
             } catch let error as ClientPairingError {
-                if case let .routeNeedsPersonal(denial) = error {
-                    dismiss()
-                    onUpgrade(store.upgradeReason(for: denial))
-                    return
+                if error != .needsPlan {
+                    connectErrorMessage = error.userMessage
                 }
-                connectErrorMessage = error.userMessage
             } catch {
                 connectErrorMessage = "Connection failed: \(String(describing: error))"
             }
@@ -193,7 +172,6 @@ private struct ConnectionCheckRouteRow: View {
     let isConnectingThisRoute: Bool
     let isConnectingAnyRoute: Bool
     let onConnect: () -> Void
-    let onUpgrade: () -> Void
     let onConfigureCloudflare: (String) -> Void
 
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
@@ -275,12 +253,6 @@ private struct ConnectionCheckRouteRow: View {
                 disabled: isConnectingAnyRoute,
                 perform: onConnect
             )
-        case .tierRestricted:
-            ConnectionCheckRouteAction(
-                title: "Upgrade to Vetro Personal",
-                disabled: isConnectingAnyRoute,
-                perform: onUpgrade
-            )
         case .authFailed:
             if case let .cloudflareNamedTunnel(hostname) = result.route {
                 ConnectionCheckRouteAction(
@@ -291,7 +263,7 @@ private struct ConnectionCheckRouteRow: View {
             } else {
                 nil
             }
-        case .peerDeniedByHost, .unreachable:
+        case .tierRestricted, .peerDeniedByHost, .unreachable:
             nil
         }
     }
@@ -326,13 +298,12 @@ private struct ConnectionCheckRouteRow: View {
 private struct TailnetReachCard: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
-    let onUpgrade: (UpgradePromptReason) -> Void
 
     var body: some View {
         let reach = store.tailnetReach(for: host)
         TailnetStallScope(phase: reach) { isStalled, onRetry in
             let summary = TailnetReachSummary(reach: reach, hostName: host.hostName, isStalled: isStalled)
-            TailnetActionScope(store: store, retryHost: host, onUpgrade: onUpgrade, onRetry: onRetry) { perform in
+            TailnetActionScope(store: store, retryHost: host, onRetry: onRetry) { perform in
                 KitRow(
                     glyph: KitRowGlyph(
                         systemImage: "point.3.connected.trianglepath.dotted",
@@ -365,7 +336,7 @@ private struct TailnetReachCard: View {
             .green
         case .wrongAccount, .offline, .failed:
             .orange
-        case .lanOnly, .upgrade, .turnOn, .signIn, .renew, .finishSignIn,
+        case .lanOnly, .turnOn, .signIn, .renew, .finishSignIn,
              .awaitingApproval, .contactingTailscale, .findingRoute:
             .blue
         }

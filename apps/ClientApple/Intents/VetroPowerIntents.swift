@@ -28,7 +28,6 @@ struct OSSurfacePowerCoordinator: Sendable {
     typealias ShortPowerActionSender = @Sendable (
         PowerActionKind,
         PairedHostRecord,
-        [PairedHostRecord],
         NoisePublicKey,
         NoisePrivateKey,
         @escaping @Sendable () async -> Bool
@@ -38,7 +37,7 @@ struct OSSurfacePowerCoordinator: Sendable {
     let isPairing: @Sendable () async -> Bool
     let loadHosts: @Sendable () async throws -> [PairedHostRecord]
     let loadIdentityKey: @Sendable () async throws -> NoisePrivateKey?
-    let isHostFullControl: @Sendable (PairedHostRecord, [PairedHostRecord]) async -> Bool
+    let hasPlan: @Sendable () async -> Bool
     let sendPowerAction: ShortPowerActionSender
     let updatePowerStateSnapshot: @Sendable (UUID, WidgetHostPowerState, Int64) async -> Void
     let clock: @Sendable () -> Int64
@@ -73,7 +72,6 @@ struct OSSurfacePowerCoordinator: Sendable {
             let outcome = await sendPowerAction(
                 action,
                 resolved.record,
-                resolved.liveHosts,
                 resolved.hostPublicKey,
                 resolved.identityKey,
                 canSendPowerFrame
@@ -93,7 +91,6 @@ struct OSSurfacePowerCoordinator: Sendable {
 
     private struct ResolvedPowerCredentials {
         let record: PairedHostRecord
-        let liveHosts: [PairedHostRecord]
         let hostPublicKey: NoisePublicKey
         let identityKey: NoisePrivateKey
     }
@@ -117,8 +114,8 @@ struct OSSurfacePowerCoordinator: Sendable {
             await onHostMissing()
             return .failure(.hostNotFound)
         }
-        guard await isHostFullControl(record, liveHosts) else {
-            return .failure(.viewOnlyPairing)
+        guard await hasPlan() else {
+            return .failure(.needsPlan)
         }
         let identityKey: NoisePrivateKey
         do {
@@ -138,7 +135,6 @@ struct OSSurfacePowerCoordinator: Sendable {
         return .success(
             ResolvedPowerCredentials(
                 record: record,
-                liveHosts: liveHosts,
                 hostPublicKey: hostPublicKey,
                 identityKey: identityKey
             )
@@ -265,7 +261,9 @@ enum OSSurfacePowerDialogCopy {
             "Finish pairing before running a Host power action."
         case .hostNotFound:
             "\(hostName) is no longer paired."
-        case .viewOnlyPairing, .hostViewOnly:
+        case .needsPlan:
+            PersonalUpgradeCopy.actionNeedsPlan
+        case .hostViewOnly:
             "Power actions require full control."
         case .tierRestricted:
             "Remote power actions require Vetro Personal."

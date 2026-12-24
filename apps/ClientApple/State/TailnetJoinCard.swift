@@ -2,7 +2,6 @@ import Foundation
 import TransportCore
 
 enum TailnetJoinAction: Equatable, Sendable {
-    case upgrade(RouteDenial)
     case turnOn
     case signIn
     case continueSignIn(URL)
@@ -17,8 +16,6 @@ enum TailnetJoinAction: Equatable, Sendable {
 
     var title: LocalizedStringResource {
         switch self {
-        case .upgrade:
-            "Upgrade to Vetro Personal"
         case .turnOn:
             "Turn On"
         case .signIn:
@@ -69,7 +66,7 @@ struct TailnetJoinCard: Equatable, Sendable {
         switch reach {
         case .lanOnly, .connected:
             nil
-        case .upgrade, .turnOn, .signIn, .renew:
+        case .turnOn, .signIn, .renew:
             .offer
         case .finishSignIn, .awaitingApproval, .contactingTailscale, .findingRoute:
             .progress

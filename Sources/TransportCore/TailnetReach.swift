@@ -30,7 +30,6 @@ public struct TailnetHostPeerReport: Equatable, Sendable {
 /// The facts that decide whether this Client can reach one paired Host over the tailnet.
 /// `hostRoute` is `nil` for a Host paired with no tailnet route.
 public struct TailnetReachInput: Equatable, Sendable {
-    public let allowance: HostAllowance
     public let isRemoteAccessOn: Bool
     public let node: TailnetNodeState
     public let hostSignerLoginName: String?
@@ -39,7 +38,6 @@ public struct TailnetReachInput: Equatable, Sendable {
     public let hostPeer: TailnetHostPeerReport?
 
     public init(
-        allowance: HostAllowance,
         isRemoteAccessOn: Bool,
         node: TailnetNodeState,
         hostSignerLoginName: String?,
@@ -47,7 +45,6 @@ public struct TailnetReachInput: Equatable, Sendable {
         session: TailnetSessionRoute,
         hostPeer: TailnetHostPeerReport?
     ) {
-        self.allowance = allowance
         self.isRemoteAccessOn = isRemoteAccessOn
         self.node = node
         self.hostSignerLoginName = hostSignerLoginName
@@ -79,7 +76,6 @@ public enum TailnetReachFailure: Equatable, Sendable {
 /// How this Client reaches one paired Host over the tailnet. Each case leads to one next action.
 public enum TailnetReach: Equatable, Sendable {
     case lanOnly
-    case upgrade(RouteDenial)
     case turnOn
     case signIn
     case renew
@@ -97,12 +93,6 @@ public enum TailnetReach: Equatable, Sendable {
 public func reachHost(_ input: TailnetReachInput) -> TailnetReach {
     guard let hostRoute = input.hostRoute else {
         return .lanOnly
-    }
-    switch routeAccess(.tailnet(hostRoute), for: input.allowance) {
-    case let .needsPersonal(denial):
-        return .upgrade(denial)
-    case .allowed:
-        break
     }
     guard input.isRemoteAccessOn else {
         return .turnOn

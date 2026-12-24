@@ -37,7 +37,7 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 
 - The Client Mac menu exposes `Mac App Update…` only when the Session negotiates bit 9.
 - `HostUpdateSheetView` displays current version, check status, available version, sanitized release notes, download and extraction progress, actions, and typed errors.
-- `Install & Restart` stays disabled in view-only and read-only Sessions.
+- `Install & Restart` stays disabled in view-only Sessions and when the plan ended.
 - When the Host relaunches, `WorkspaceStore` enters bounded updating-and-reconnecting retries and tolerates transient `.hostUpdating` revocations.
 - User Disconnect, app backgrounding, and Privacy Lock cancel post-update auto-reconnect immediately.
 - `apps/ClientApple/Localizable.xcstrings` provides all new strings in 9 languages with zero self-build words or web URLs.
@@ -46,7 +46,7 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 
 - Protocol 11 allocates bit 9, tags 41 to 44, and bit-9-gated `hostUpdating` revocation with direction, handshake, arbiter, and fuzz tests [criterion:HOST-UPDATE-WIRE-1].
 - The Host drives Sparkle 2 headlessly under live Accessibility and non-view-only authority. It matches exact version and build, writes `HostAuditLog`, and closes cleanly before relaunch [criterion:HOST-UPDATE-DRIVER-1].
-- The Client gates the update sheet on bit 9 and disables installs in view-only or read-only modes. It auto-reconnects after relaunch, cancels cleanly, passes VoiceOver audit, and ships 9-language safe strings [criterion:HOST-UPDATE-CLIENT-1].
+- The Client gates the update sheet on bit 9 and disables installs in view-only mode and when the plan ended. It auto-reconnects after relaunch, cancels cleanly, passes VoiceOver audit, and ships 9-language safe strings [criterion:HOST-UPDATE-CLIENT-1].
 
 ## Controls
 

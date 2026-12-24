@@ -112,15 +112,6 @@ extension WorkspaceStore {
         launchFailoverTask(for: record, reason: reason)
     }
 
-    func handleRemoteEntitlementDowngradeDuringFailover() {
-        guard let target = failoverTargetHost, failoverTask != nil else { return }
-        if case let .reconnecting(_, activeRoute, _, _) = failoverStatus,
-           let route = activeRoute,
-           case let .needsPersonal(denial) = access(to: target, over: route) {
-            launchFailoverTask(for: target, reason: ClientPairingError.routeNeedsPersonal(denial).userMessage)
-        }
-    }
-
     func failOverFromTailnetNodeLoss() async {
         guard connectionState.isConnected, case .tailnet = activeTransportRoute else { return }
         await failOverFromActiveSession(
@@ -193,6 +184,9 @@ extension WorkspaceStore {
     }
 
     private func runFailoverLoop(for record: PairedHostRecord, generation: UInt64) async {
+        guard await hasPlanToStart() else {
+            return
+        }
         guard let identity = try? identityStore.loadOrCreateStaticKey(),
               let hostKey = try? record.noisePublicKey()
         else {
@@ -207,19 +201,17 @@ extension WorkspaceStore {
             exhaustFailover(
                 for: record,
                 generation: generation,
-                routeDenial: nil,
                 fallbackDetail: "No reachable routes on this network."
             )
             return
         }
         var cycleNumber = 0
-        var routeDenial: RouteDenial?
         while !Task.isCancelled, isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) {
             let cycle: FailoverCycle
             do {
                 cycle = try planner.nextCycle()
             } catch {
-                exhaustFailover(for: record, generation: generation, routeDenial: routeDenial)
+                exhaustFailover(for: record, generation: generation)
                 return
             }
             cycleNumber += 1
@@ -243,9 +235,6 @@ extension WorkspaceStore {
             let dials = makeTailnetDials()
             let outcome = await makeRouteDialer(dials: dials).runFailoverCycle(context: cycleContext)
             await dials.end()
-            if case let .failed(_, cycleDenial?) = outcome {
-                routeDenial = cycleDenial
-            }
             if await !handleFailoverCycleOutcome(outcome, record: latestRecord, generation: generation) {
                 return
             }
@@ -298,7 +287,7 @@ extension WorkspaceStore {
                     self?.isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) ?? false
                 }
             },
-            hostAllowance: liveHostAllowance(forHostPublicKeyHex: record.publicKeyHex),
+            hostAllowance: { .personal },
             onAttemptingRoute: { [weak self] route in
                 await MainActor.run {
                     guard let self, self.failoverGeneration == generation else { return }
@@ -328,11 +317,10 @@ extension WorkspaceStore {
         case let .connected(session):
             await installFailoverSession(session, record: record, generation: generation)
             return false
-        case let .noEligibleRoutes(routeDenial):
+        case .noEligibleRoutes:
             exhaustFailover(
                 for: record,
                 generation: generation,
-                routeDenial: routeDenial,
                 fallbackDetail: "No reachable routes on this network."
             )
             return false
@@ -370,20 +358,11 @@ extension WorkspaceStore {
             unixSeconds: clock()
         )) ?? false
         await loadPairedHosts()
-        let sessionAccess = access(to: record, over: session.route)
         guard persisted,
-              sessionAccess == .allowed,
               isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex)
         else {
             await session.transport.close()
-            if case let .needsPersonal(denial) = sessionAccess {
-                upgradePromptReason = upgradeReason(for: denial)
-                finishFailoverFailure(
-                    generation: generation,
-                    detail: ClientPairingError.routeNeedsPersonal(denial).userMessage,
-                    keepTarget: false
-                )
-            } else if !persisted {
+            if !persisted {
                 finishFailoverFailure(
                     generation: generation,
                     detail: "Failed to save host connection state.",
@@ -419,7 +398,6 @@ extension WorkspaceStore {
         activeSessionToken = token
         activeTransport = session.transport
         activeConnectedHostPublicKeyHex = record.publicKeyHex
-        activeHostAccessLevel = accessLevel(for: record)
         activeTransportRoute = session.route
         activeShortAuthenticationString = session.sas
         activeDisplayID = session.welcome.displays.first?.id
@@ -457,15 +435,10 @@ extension WorkspaceStore {
     private func exhaustFailover(
         for record: PairedHostRecord,
         generation: UInt64,
-        routeDenial: RouteDenial?,
         fallbackDetail: LocalizedStringResource = "All reconnect attempts failed."
     ) {
         guard failoverGeneration == generation else { return }
-        if let routeDenial {
-            upgradePromptReason = upgradeReason(for: routeDenial)
-        }
-        let effectiveFallback = consumePostHostUpdateExhaustionDetail(defaultDetail: fallbackDetail)
-        let detail = routeDenial.map { ClientPairingError.routeNeedsPersonal($0).userMessage } ?? effectiveFallback
+        let detail = consumePostHostUpdateExhaustionDetail(defaultDetail: fallbackDetail)
         failoverTask = nil
         failoverStatus = .exhausted(hostName: record.hostName, detail: detail)
         connectionState = .failed(detail)

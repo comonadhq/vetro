@@ -17,7 +17,7 @@ struct ClientLegalLinksTests {
     func upgradeSheetRendersTermsAndPrivacyLinksWithAndWithoutPrices() async throws {
         let loadedStore = makeStore(billingClient: StubLegalBillingClient.loaded)
         let lines = try await recognizeRenderedLines(
-            in: PersonalUpgradeSheetView(store: loadedStore, reason: .manual),
+            in: PersonalUpgradeSheetView(store: loadedStore),
             style: .light,
             waitUntil: { loadedStore.productLoad != nil }
         )
@@ -39,7 +39,7 @@ struct ClientLegalLinksTests {
 
         let failedStore = makeStore(billingClient: StubLegalBillingClient.offline)
         let failedLines = try await recognizeRenderedLines(
-            in: PersonalUpgradeSheetView(store: failedStore, reason: .manual),
+            in: PersonalUpgradeSheetView(store: failedStore),
             style: .light,
             waitUntil: { failedStore.productLoad != nil }
         )
@@ -72,7 +72,7 @@ struct ClientLegalLinksTests {
         #expect(firstLine(containing: "Privacy Policy", in: securityLines) != nil)
 
         let planLines = try await recognizeRenderedLines(
-            in: PlanSettingsView(store: store, onOpenUpgrade: { _ in }),
+            in: PlanSettingsView(store: store, onOpenPlanPage: {}),
             style: .dark
         )
         #expect(firstLine(containing: "Legal", in: planLines) != nil)

@@ -80,8 +80,13 @@ _Avoid_: Menu item in UI text
 _Code_: `MenuCommandName`
 
 **Device Group**:
-A user-defined collection of paired Hosts (such as Home, Work, or Servers) organized in the Client workspace and governed by tier limits.
+A user-defined collection of paired Hosts (such as Home, Work, or Servers) organized in the Client workspace.
 _Avoid_: Folder, workspace list
+
+**Vetro Plan**:
+The one paid offer of the App Store Client. It opens each function on each paired Host, and a person pays each year or once.
+_Avoid_: Vetro Personal, Free plan, paid tier
+_Code_: `PlanState`
 
 **Entitlement Mode**:
 The compile-time or StoreKit 2 policy deciding whether subscription checks run or stay unlocked for self-built binaries.

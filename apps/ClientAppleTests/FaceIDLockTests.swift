@@ -319,7 +319,7 @@ struct FaceIDLockTests {
         )
         let store = makeConnectedStore(renderer: renderer, lockController: lockController)
         lockController.enableLock()
-        store.upgradePromptReason = .manual
+        store.isPlanPagePresented = true
 
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
             UIView.setAnimationsEnabled(false)
@@ -336,12 +336,12 @@ struct FaceIDLockTests {
             #expect(lockController.shouldBlockVideoFrames)
 
             let dismissed = await pollUntil(timeout: .seconds(2)) {
-                host.presentedViewController == nil && store.upgradePromptReason == nil
+                host.presentedViewController == nil && !store.isPlanPagePresented
             }
             #expect(dismissed)
 
             store.tailnetSignInSheet = .signIn
-            store.upgradePromptReason = .cloudflareTunnel
+            store.isPlanPagePresented = true
             let latePresented = await pollUntil(timeout: .milliseconds(50)) {
                 window.layoutIfNeeded()
                 return host.presentedViewController != nil

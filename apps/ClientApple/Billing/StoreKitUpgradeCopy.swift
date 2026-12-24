@@ -1,57 +1,40 @@
 import Foundation
-import TransportCore
 
-enum UpgradePromptReason: Equatable, Sendable {
-    case additionalHost(includedHostName: String?)
-    case deviceGroups
-    case cloudflareTunnel
-    case readOnlyHost(hostName: String)
-    case manual
-
-    init(_ denial: RouteDenial, includedHostName: String?) {
-        switch denial {
-        case .extraHost:
-            self = .additionalHost(includedHostName: includedHostName)
-        case .cloudflareTunnel:
-            self = .cloudflareTunnel
+extension PlanState {
+    var title: LocalizedStringResource {
+        switch self {
+        case .none:
+            "No Plan"
+        case .yearly:
+            "Yearly"
+        case .once:
+            "Paid Once"
         }
     }
 
-    var headline: LocalizedStringResource {
+    var line: LocalizedStringResource {
         switch self {
-        case let .additionalHost(includedHostName?):
-            """
-            Free includes 1 Mac on the local network or Tailscale. \
-            Your included Mac is \(includedHostName). Vetro Personal adds unlimited Macs.
-            """
-        case .additionalHost(nil):
-            "Free includes 1 Mac on the local network or Tailscale. Vetro Personal adds unlimited Macs."
-        case .deviceGroups:
-            "Organise Macs with Device Groups in Vetro Personal."
-        case .cloudflareTunnel:
-            """
-            Your own Cloudflare Tunnel needs Vetro Personal. \
-            Free still reaches 1 Mac on the local network or Tailscale.
-            """
-        case let .readOnlyHost(hostName):
-            "\(hostName) is read-only. Free includes 1 Mac on the local network or Tailscale."
-        case .manual:
-            "Unlock unlimited Macs, Device Groups and your own Cloudflare Tunnel."
+        case .none:
+            "No plan yet. You can pair a Mac and check the connection."
+        case .yearly, .once:
+            PersonalUpgradeCopy.subtitle
         }
     }
 }
 
 enum PurchaseOutcome: Equatable, Sendable {
-    case unlocked(ClientSubscriptionTier)
+    case unlocked
     case pending
     case userCancelled
     case failed(StoreKitPurchaseFailure)
 }
 
 enum PersonalUpgradeCopy {
-    static let title: LocalizedStringResource = "Vetro Personal"
-    static let subtitle: LocalizedStringResource =
-        "Control unlimited Macs, organise them into Device Groups and use your own Cloudflare Tunnel."
+    static let title: LocalizedStringResource = "Vetro"
+    static let headline: LocalizedStringResource = "You need the Vetro plan to control your Mac."
+    static let subtitle: LocalizedStringResource = "All your Macs, on iPhone and iPad"
+    static let actionNeedsPlan: LocalizedStringResource =
+        "You need the Vetro plan for this action. Open Vetro to see the price."
     static let readOnlyNote: LocalizedStringResource =
         "Your existing paired Macs are never deleted if a subscription ends."
     static let restoreLabel: LocalizedStringResource = "Restore Purchases"
@@ -73,11 +56,21 @@ enum PersonalUpgradeCopy {
     }
 
     static var appStoreVisibleResources: [LocalizedStringResource] {
-        [title, subtitle, readOnlyNote, restoreLabel, pendingLabel, pricesUnavailable, noPlansForSale, retryLabel]
+        [
+            title,
+            headline,
+            subtitle,
+            actionNeedsPlan,
+            readOnlyNote,
+            restoreLabel,
+            pendingLabel,
+            pricesUnavailable,
+            noPlansForSale,
+            retryLabel
+        ]
             + ClientLegalLinks.upgradeSheetLinks.map(\.title)
             + StoreKitProductID.allCases.map(\.planSubtitle)
-            + [UpgradePromptReason.additionalHost(includedHostName: nil), .deviceGroups, .cloudflareTunnel, .manual]
-            .map(\.headline)
+            + [PlanState.none, .yearly(endsAt: .distantFuture), .once].flatMap { [$0.title, $0.line] }
     }
 
     static var appStoreVisibleStrings: [String] {

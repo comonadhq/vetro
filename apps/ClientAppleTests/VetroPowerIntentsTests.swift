@@ -131,18 +131,6 @@ struct VetroPowerIntentsTests {
         )
         #expect(kcOutcome == .failed(.keychainLocked))
         #expect(networkCalls.withLock { $0 } == 0)
-
-        let extraHostFixture = try await makeFreeTierTwoHostFixture(clientStaticKey: clientKey)
-        extraHostFixture.store.shortPowerQUICSenderOverride = { request, _, _ throws(NetworkAdapterError) in
-            networkCalls.withLock { $0 += 1 }
-            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
-        }
-        let viewOnlyOutcome = await extraHostFixture.store.handleOSSurfacePowerRequest(
-            OSSurfacePowerRequest(hostID: extraHostFixture.extraHostID, action: .lock, source: .appIntent)
-        )
-        #expect(viewOnlyOutcome == .failed(.viewOnlyPairing))
-        #expect(networkCalls.withLock { $0 } == 0)
-        extraHostFixture.tearDown()
     }
 
     @Test(

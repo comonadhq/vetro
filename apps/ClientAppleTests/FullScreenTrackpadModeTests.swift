@@ -244,7 +244,7 @@ struct FullScreenTrackpadModeTests {
             displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 1600, height: 900, scaleFactor: 2)],
             hostInputEnabled: true
         )
-        store.activeHostAccessLevel = .readOnlyDueToTierLimit
+        store.entitlementSnapshot = .initial(for: .storeKitManaged)
 
         let readOnlySwipe = SyntheticDirectTouch(location: CGPoint(x: 80, y: 90))
         view.touchesBegan([readOnlySwipe], with: nil)

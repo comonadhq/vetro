@@ -12,9 +12,9 @@ import TransportCore
 @Suite("Client Settings Cloudflare Row and Page", .serialized, .timeLimit(.minutes(1)))
 struct ClientCloudflareSettingsTests {
     @Test(
-        "Settings Cloudflare summary maps Free, empty, and paired tunnel credential states [control:client-cf-settings]"
+        "Settings Cloudflare summary maps empty and paired tunnel credential states [control:client-cf-settings]"
     )
-    func settingsSummaryMapsFreeEmptyAndPairedCredentialStates() {
+    func settingsSummaryMapsEmptyAndPairedCredentialStates() {
         let studio = makeHost(
             "Studio Mac",
             hex: "a",
@@ -28,39 +28,27 @@ struct ClientCloudflareSettingsTests {
         let air = makeHost("MacBook Air", hex: "c", endpoints: ["cf://air.example.com"])
         let lanOnly = makeHost("Office Mac", hex: "d", endpoints: ["lan://192.168.1.20:47800"])
 
-        let freeSummary = CloudflareSettingsSummary.build(
-            hosts: [studio],
-            isCloudflareUnlocked: false,
-            credentialsByHostname: [:]
-        )
-        #expect(freeSummary.statusWord == "Personal")
-        #expect(freeSummary.requiresPersonal)
-        #expect(CloudflareSettingsSummary.rowStatusWord(hosts: [studio], isCloudflareUnlocked: false) == "Personal")
-
         let emptySummary = CloudflareSettingsSummary.build(
             hosts: [lanOnly],
-            isCloudflareUnlocked: true,
             credentialsByHostname: [:]
         )
         #expect(emptySummary.statusWord == "Off")
-        #expect(!emptySummary.requiresPersonal)
         #expect(emptySummary.rows.isEmpty)
 
         let populated = CloudflareSettingsSummary.build(
             hosts: [studio, mini, air, lanOnly],
-            isCloudflareUnlocked: true,
             credentialsByHostname: [
                 "studio.example.com": .serviceToken(clientID: "cid", clientSecret: "csec"),
                 "mini.example.com": .accessJWT("header.payload.sig")
             ]
         )
         #expect(populated.statusWord == "3 Macs")
-        #expect(CloudflareSettingsSummary.rowStatusWord(hosts: [studio], isCloudflareUnlocked: true) == "1 Mac")
+        #expect(CloudflareSettingsSummary.rowStatusWord(hosts: [studio]) == "1 Mac")
         #expect(populated.rows.map(\.credentialState) == [.serviceToken, .browserSignIn, .quickTunnel, .none])
         #expect(populated.rows.map(\.credentialState.label) == [
             "Service Token", "Browser Sign-In", "Quick Tunnel", "No Access Credentials"
         ])
-        assertNoForbiddenCopy(in: [freeSummary, emptySummary, populated])
+        assertNoForbiddenCopy(in: [emptySummary, populated])
     }
 
     @Test("Cellular initial connect skips unreachable LAN route and dials Cloudflare Tunnel immediately")

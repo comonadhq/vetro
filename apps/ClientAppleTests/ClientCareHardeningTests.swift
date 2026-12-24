@@ -79,9 +79,8 @@ extension ClientCareTests {
         let confirmReq = try #require(await store.confirmCleanupPreview(previewID: previewID))
         store.entitlementSnapshot = ClientEntitlementSnapshot(
             mode: .storeKitManaged,
-            tier: .personalYearly,
-            hasPendingPurchase: false,
-            expiresAt: .distantPast
+            plan: .yearly(endsAt: .distantPast),
+            hasPendingPurchase: false
         )
         #expect(store.canControlHostCare == false)
 
@@ -195,7 +194,7 @@ extension ClientCareTests {
         billingClient.setVerifiedProductIDs([])
         let downgradeTask = Task { await store.refreshEntitlement() }
         try await ClientCareTestSupport.waitUntilCareCondition {
-            store.activeHostAccessLevel == .readOnlyDueToTierLimit
+            store.connectionState == .disconnected
         }
         await transport.releaseHeldSend()
         _ = await blocker.value

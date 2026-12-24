@@ -21,6 +21,7 @@
     "docs/reference/b10-s2-remote-setup-contract.md",
     "docs/reference/b10-s3-cloudflare-signin-contract.md",
     "docs/reference/b11-s1-pricing-contract.md",
+    "docs/reference/b11-s3-one-plan-contract.md",
     "docs/reference/b12-s1-screens-contract.md",
     "docs/reference/b12-s3-media-keys-contract.md",
     "docs/reference/b13-s1-timing-contract.md",
@@ -115,8 +116,6 @@
     "apps/ClientAppleTests/SignInApprovalSenderTests.swift",
     "Tests/TransportCoreTests/RouteAccessTests.swift",
     "Tests/TransportCoreTests/TailnetReachTests.swift",
-    "apps/ClientAppleTests/ClientTailscaleTests+FreeTailnet.swift",
-    "apps/ClientAppleTests/ClientTierAndGroupsTests+HostAllowance.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift",
     "scripts/verify-xcode-cloud-setup.sh",
     "scripts/verify-host-dmg-packaging.sh",
@@ -285,7 +284,8 @@
     "apps/ClientAppleTests/FirstRunPairingTests.swift",
     "apps/ClientAppleTests/ClientTailnetJoinTests.swift",
     "apps/HostMacTests/HostPairingApprovalTests.swift",
-    "apps/HostMacTests/HostPairDeviceSheetTests.swift"
+    "apps/HostMacTests/HostPairDeviceSheetTests.swift",
+    "apps/ClientAppleTests/ClientPlanAccessTests.swift"
   ],
   "links": [
     {
@@ -489,7 +489,8 @@
     {
       "criterion": "TS-TIER-1",
       "controls": [
-        "client-tailscale-tier-gate"
+        "client-plan-access",
+        "client-no-plan-pairing"
       ]
     },
     {
@@ -702,7 +703,6 @@
     {
       "criterion": "FREE-TAILNET-1",
       "controls": [
-        "client-tailscale-tier-gate",
         "tn-client-node-gate"
       ]
     },
@@ -996,7 +996,7 @@
     {
       "criterion": "FAILOVER-MODEL-1",
       "controls": [
-        "free-route-access"
+        "client-plan-access"
       ]
     },
     {
@@ -2145,6 +2145,56 @@
       "criterion": "PRACTICE-4",
       "controls": [
         "host-pair-practice"
+      ]
+    },
+    {
+      "criterion": "PLAN-1",
+      "controls": [
+        "client-plan-access-rule"
+      ]
+    },
+    {
+      "criterion": "PLAN-2",
+      "controls": [
+        "client-plan-access"
+      ]
+    },
+    {
+      "criterion": "PLAN-3",
+      "controls": [
+        "client-no-plan-pairing",
+        "client-cf-auth-and-wss"
+      ]
+    },
+    {
+      "criterion": "PLAN-4",
+      "controls": [
+        "client-plan-cold-start"
+      ]
+    },
+    {
+      "criterion": "PLAN-5",
+      "controls": [
+        "client-plan-lapse",
+        "unlock-plan-ends"
+      ]
+    },
+    {
+      "criterion": "PLAN-6",
+      "controls": [
+        "client-plan-grace"
+      ]
+    },
+    {
+      "criterion": "PLAN-7",
+      "controls": [
+        "client-plan-fallback"
+      ]
+    },
+    {
+      "criterion": "PLAN-8",
+      "controls": [
+        "client-self-build-access"
       ]
     }
   ],

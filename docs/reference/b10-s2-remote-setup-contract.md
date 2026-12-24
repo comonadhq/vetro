@@ -118,7 +118,7 @@ Before the walk, make sure of these conditions:
 
 - The iPhone has no Tailscale app.
 - The Mac runs the Host build of the B10/S2 branch, and the iPhone runs the Client build of that branch.
-- The Client has the Personal tier.
+- The Client has a plan.
 - The Mac has no saved Vetro state, so the next Host launch is a first launch.
 - The tailnet has device approval off for runs 1 to 5.
 

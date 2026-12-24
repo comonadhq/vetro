@@ -4,7 +4,6 @@ private let palette = KitPalette.standard
 
 struct PersonalUpgradeSheetView: View {
     let store: WorkspaceStore
-    let reason: UpgradePromptReason
     @Environment(\.dismiss) private var dismiss
     @State private var isBusy = false
     @State private var statusMessage: LocalizedStringResource?
@@ -13,7 +12,7 @@ struct PersonalUpgradeSheetView: View {
         KitSheet(
             title: PersonalUpgradeCopy.title,
             onClose: {
-                store.upgradePromptReason = nil
+                store.isPlanPagePresented = false
                 dismiss()
             },
             content: {
@@ -21,7 +20,7 @@ struct PersonalUpgradeSheetView: View {
                     KitSection(footer: PersonalUpgradeCopy.readOnlyNote) {
                         KitRow(
                             glyph: KitRowGlyph(systemImage: "sparkles", tint: .purple),
-                            title: reason.headline,
+                            title: PersonalUpgradeCopy.headline,
                             subtitle: PersonalUpgradeCopy.subtitle
                         )
                     }
@@ -164,7 +163,7 @@ struct PersonalUpgradeSheetView: View {
         Task {
             defer { isBusy = false }
             await store.restorePurchases()
-            if store.entitlementSnapshot.hasUnlimitedHosts {
+            if store.planAccess == .open {
                 dismiss()
             } else {
                 statusMessage = "No active Vetro Personal purchase was found."

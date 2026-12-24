@@ -124,7 +124,7 @@ enum OSSurfacePowerError: Error, Equatable, Sendable {
     case keychainLocked
     case busyPairing
     case hostNotFound
-    case viewOnlyPairing
+    case needsPlan
     case hostViewOnly
     case hostNotReady
     case hostFailed

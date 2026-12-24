@@ -101,6 +101,7 @@ extension ClientBiometricUnlockTests {
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             macUnlockAuthenticator: MacUnlockBiometricAuthenticator(
                 isPhoneIdiom: { true },
                 readBiometricState: { current.withLock { $0 } }
@@ -187,10 +188,9 @@ extension ClientBiometricUnlockTests {
         await gate.resume(with: .authenticated)
         await prompt?.value
 
-        #expect(store.activeHostAccessLevel == .readOnlyDueToTierLimit)
+        #expect(store.connectionState == .disconnected)
         #expect(!isInProgressAfterThePlan)
-        #expect(await sentOutcomes(on: transport) == [.cancelled])
-        await store.disconnect(reason: "test complete")
+        #expect(await sentOutcomes(on: transport).isEmpty)
     }
 
     private func startPrompt(store: WorkspaceStore, transport: ScriptedHostUpdateTransport) async throws {

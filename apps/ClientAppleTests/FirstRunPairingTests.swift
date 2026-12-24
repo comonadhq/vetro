@@ -110,11 +110,11 @@ struct FirstRunPairingTests {
         for endpoints in [["lan://127.0.0.1:50000"], ["lan://127.0.0.1:50000", studioTailnetEndpoint]] {
             let store = Self.makeStore(transport: CodeWatchingTransport())
             let attempt = PairingAttempt()
-            var ends: [PairingEnd] = []
-            try attempt.start(.qrURI(Self.code(endpoints: endpoints).encodeURI()), in: store) { ends.append($0) }
+            var paired: [PairedHostRecord] = []
+            try attempt.start(.qrURI(Self.code(endpoints: endpoints).encodeURI()), in: store) { paired.append($0) }
             try await waitForClientCondition { !attempt.isRunning }
             #expect(store.pairedHosts.count == 1)
-            #expect(ends == store.pairedHosts.map(PairingEnd.paired))
+            #expect(paired == store.pairedHosts)
         }
     }
 
@@ -124,14 +124,14 @@ struct FirstRunPairingTests {
             let transport = CodeWatchingTransport(failure: failure, isHeld: true)
             let store = Self.makeStore(transport: transport)
             let attempt = PairingAttempt()
-            var ends: [PairingEnd] = []
+            var paired: [PairedHostRecord] = []
             let code = try Self.code(endpoints: ["lan://127.0.0.1:50000", studioTailnetEndpoint])
-            attempt.start(.qrURI(code.encodeURI()), in: store) { ends.append($0) }
+            attempt.start(.qrURI(code.encodeURI()), in: store) { paired.append($0) }
             try await waitForClientCondition { await transport.gaveCode.count == 1 }
             attempt.cancel()
             await transport.release()
             try await waitForClientCondition { !attempt.isRunning }
-            #expect(ends.isEmpty)
+            #expect(paired.isEmpty)
             #expect(attempt.errorMessage == nil)
             #expect(store.pendingTailnetPairing == nil)
         }
@@ -212,7 +212,7 @@ struct FirstRunPairingTests {
             let root = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.rootViewController = root
             window.makeKeyAndVisible()
-            store.upgradePromptReason = .manual
+            store.isPlanPagePresented = true
             try await waitForClientCondition(label: "the first sheet") { root.presentedViewController != nil }
             let first = root.presentedViewController
 
@@ -220,7 +220,7 @@ struct FirstRunPairingTests {
             try await waitForClientCondition(timeout: .seconds(8), label: "the scanner") {
                 root.presentedViewController != nil && root.presentedViewController !== first
             }
-            #expect(store.upgradePromptReason == nil)
+            #expect(!store.isPlanPagePresented)
             #expect(store.pairingEntry != nil)
         }
     }

@@ -6,7 +6,6 @@ private let palette = KitPalette.standard
 struct CommandsSheetView: View {
     let store: WorkspaceStore
     let actions: [VetroAction]
-    let isReadOnlyMac: Bool
     let closeThen: (@escaping () -> Void) -> Void
 
     @FocusState private var isFieldFocused: Bool
@@ -196,9 +195,6 @@ struct CommandsSheetView: View {
     private var notice: CommandsNotice? {
         if let reason = store.menuBlockReason {
             return CommandsNotice(title: reason.title, nextStep: reason.nextStep)
-        }
-        if isReadOnlyMac {
-            return CommandsNotice(title: "This Mac is read-only.")
         }
         if !store.isMenuSearchKnownToMac {
             return CommandsNotice(title: "Update Vetro on the Mac to search its menus.")

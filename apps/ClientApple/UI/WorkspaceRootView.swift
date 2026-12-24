@@ -10,7 +10,7 @@ enum PendingRootSheet: Equatable, Sendable {
     case groupManager
     case connectionCheck(PairedHostRecord)
     case cloudflareAuth(String)
-    case upgrade(UpgradePromptReason)
+    case planPage
     case tailnetSignIn(TailnetSignInSheet)
 }
 
@@ -81,7 +81,6 @@ struct WorkspaceRootView: View {
                     onOpenMacDetails: { detailsHost = $0 },
                     onOpenConnectionCheck: { connectionCheckHost = $0 },
                     onOpenCloudflareAuth: { cloudflareAuthHostname = $0 },
-                    onOpenUpgrade: { store.upgradePromptReason = $0 },
                     onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 }
                 )
             }
@@ -114,7 +113,7 @@ struct WorkspaceRootView: View {
                 onOpenGroupManager: { queueAfterSettings(.groupManager) },
                 onOpenConnectionCheck: { queueAfterSettings(.connectionCheck($0)) },
                 onOpenCloudflareAuth: { queueAfterSettings(.cloudflareAuth($0)) },
-                onOpenUpgrade: { queueAfterSettings(.upgrade($0)) },
+                onOpenPlanPage: { queueAfterSettings(.planPage) },
                 onOpenTailnetSignIn: { queueAfterSettings(.tailnetSignIn($0)) }
             )
         }
@@ -125,7 +124,6 @@ struct WorkspaceRootView: View {
                 onConnect: { queueAfterDetails(.connect(host)) },
                 onOpenConnectionCheck: { queueAfterDetails(.connectionCheck(host)) },
                 onOpenCloudflareAuth: { queueAfterDetails(.cloudflareAuth($0)) },
-                onOpenUpgrade: { queueAfterDetails(.upgrade($0)) },
                 onOpenTailnetSignIn: { queueAfterDetails(.tailnetSignIn($0)) }
             )
         }
@@ -207,11 +205,7 @@ struct WorkspaceRootView: View {
             DisplayFocusSheetView(store: store, displays: activeDisplays)
         }
         .sheet(item: unlockedItemSheetBinding($connectionCheckHost)) { host in
-            ConnectionCheckSheetView(
-                store: store,
-                host: host,
-                onUpgrade: { store.upgradePromptReason = $0 }
-            )
+            ConnectionCheckSheetView(store: store, host: host)
         }
         .sheet(
             isPresented: Binding(
@@ -241,17 +235,15 @@ struct WorkspaceRootView: View {
         }
         .sheet(
             isPresented: Binding(
-                get: { !isPrivacyLocked && store.upgradePromptReason != nil },
+                get: { !isPrivacyLocked && store.isPlanPagePresented },
                 set: { presented in
                     if !presented {
-                        store.upgradePromptReason = nil
+                        store.isPlanPagePresented = false
                     }
                 }
             )
         ) {
-            if let reason = store.upgradePromptReason {
-                PersonalUpgradeSheetView(store: store, reason: reason)
-            }
+            PersonalUpgradeSheetView(store: store)
         }
         .fileImporter(
             isPresented: unlockedSheetBinding($showingFileImporter),
@@ -290,11 +282,11 @@ struct WorkspaceRootView: View {
         }
         .onChange(of: store.pairingEntry) { previous, entry in
             if previous == nil, entry != nil {
-                dismissSheetsExceptPairing(clearUpgradePrompt: true)
+                dismissSheetsExceptPairing(keepsPlanPage: false)
             }
         }
         .onChange(of: store.surfaceLaunchSheetDismissal) { _, dismissal in
-            dismissSheets(clearUpgradePrompt: !dismissal.preserveUpgradePrompt)
+            dismissSheets(keepsPlanPage: dismissal.keepsPlanPage)
         }
         .onAppear {
             if store.faceIDLockController.shouldBlockVideoFrames {
@@ -339,7 +331,7 @@ extension WorkspaceRootView {
                 || store.activeCareSheet != nil
                 || connectionCheckHost != nil
                 || cloudflareAuthHostname != nil
-                || store.upgradePromptReason != nil)
+                || store.isPlanPagePresented)
     }
 
     #if DEBUG
@@ -428,15 +420,15 @@ private extension WorkspaceRootView {
     }
 
     func dismissAllSheetsForLock() {
-        dismissSheets(clearUpgradePrompt: true)
+        dismissSheets(keepsPlanPage: false)
     }
 
-    func dismissSheets(clearUpgradePrompt: Bool) {
+    func dismissSheets(keepsPlanPage: Bool) {
         store.pairingEntry = nil
-        dismissSheetsExceptPairing(clearUpgradePrompt: clearUpgradePrompt)
+        dismissSheetsExceptPairing(keepsPlanPage: keepsPlanPage)
     }
 
-    func dismissSheetsExceptPairing(clearUpgradePrompt: Bool) {
+    func dismissSheetsExceptPairing(keepsPlanPage: Bool) {
         showingSettingsSheet = false
         isToolFanOpen = false
         isMacPanelPresented = false
@@ -456,8 +448,8 @@ private extension WorkspaceRootView {
         store.closeHostUpdateSheet()
         Task { await store.closeCareSheet() }
         store.dismissSleepConfirmation()
-        if clearUpgradePrompt {
-            store.upgradePromptReason = nil
+        if !keepsPlanPage {
+            store.isPlanPagePresented = false
         }
     }
 
@@ -488,8 +480,8 @@ private extension WorkspaceRootView {
             connectionCheckHost = host
         case let .cloudflareAuth(hostname):
             cloudflareAuthHostname = hostname
-        case let .upgrade(reason):
-            store.upgradePromptReason = reason
+        case .planPage:
+            store.isPlanPagePresented = true
         case let .tailnetSignIn(sheet):
             store.tailnetSignInSheet = sheet
         }

@@ -5,24 +5,11 @@ import TransportCore
 @testable import VetroClient
 
 extension ClientTierAndGroupsTests {
-    @Test("An extra-Host denial names the Free limit, and a Cloudflare denial names your own Tunnel and Personal")
-    func eachRouteDenialOpensThePromptForItsLimit() {
-        let extraHost = String(localized: UpgradePromptReason(.extraHost, includedHostName: nil).headline)
-        let studioExtraHost = UpgradePromptReason(.extraHost, includedHostName: "Studio Mac").headline
-        let cloudflare = String(localized: UpgradePromptReason(.cloudflareTunnel, includedHostName: nil).headline)
-
-        #expect(extraHost.hasPrefix("Free includes 1 Mac on the local network or Tailscale."))
-        #expect(String(localized: studioExtraHost).contains("Your included Mac is Studio Mac."))
-        #expect(cloudflare.hasPrefix("Your own Cloudflare Tunnel needs Vetro Personal."))
-    }
-
-    @Test("The upgrade sheet copy shows no old price and no Tunnels plan, and names Tailscale only as a Free inclusion")
+    @Test("The upgrade sheet copy shows no old price, no Tunnels plan and no free Mac")
     func upgradeSheetCopyShowsOnlyTheCurrentOffer() {
-        let oldOffers = ["24.99", "49.99", "7.99", "14.99", "tunnels", "cloud pro"]
+        let oldOffers = ["24.99", "49.99", "7.99", "14.99", "tunnels", "cloud pro", "free"]
         for copy in PersonalUpgradeCopy.appStoreVisibleStrings {
             #expect(oldOffers.allSatisfy { !copy.lowercased().contains($0) }, "\(copy)")
-            let tailscaleSentences = copy.split(separator: ". ").filter { $0.contains("Tailscale") }
-            #expect(tailscaleSentences.allSatisfy { $0.hasPrefix("Free ") }, "\(copy)")
         }
     }
 

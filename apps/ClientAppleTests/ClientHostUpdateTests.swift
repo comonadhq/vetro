@@ -245,7 +245,7 @@ struct ClientHostUpdateTests {
         })
 
         store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: true)
-        store.activeHostAccessLevel = .readOnlyDueToTierLimit
+        store.entitlementSnapshot = .initial(for: .storeKitManaged)
         #expect(store.canTriggerHostUpdate == false)
         await store.requestHostUpdateInstall()
         #expect(await !transport.sentControlMessages.contains {
@@ -253,7 +253,7 @@ struct ClientHostUpdateTests {
             return false
         })
 
-        store.activeHostAccessLevel = .fullControl
+        store.entitlementSnapshot = .initial(for: .selfBuilt)
         #expect(store.canTriggerHostUpdate == true)
         await store.requestHostUpdateInstall()
         #expect(await transport.sentControlMessages.contains(

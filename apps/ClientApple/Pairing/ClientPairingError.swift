@@ -23,7 +23,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case unreached
     case refused(PairingRefusal)
     case tailnetPeerDenied
-    case tierLimitReached
+    case needsPlan
     case routeNeedsPersonal(RouteDenial)
     case cloudflareAccessRequired(hostname: String, reason: CloudflareAccessFailureReason)
     case hostAppOutdated
@@ -63,8 +63,8 @@ enum ClientPairingError: Error, Equatable, Sendable {
             This Mac allows only its own Tailscale account. \
             Sign in to Tailscale with the account of the Mac, then pair again.
             """
-        case .tierLimitReached:
-            "Free includes 1 Mac on the local network or Tailscale. Upgrade to Vetro Personal for unlimited Macs."
+        case .needsPlan:
+            PersonalUpgradeCopy.headline
         case .routeNeedsPersonal(.extraHost):
             """
             Free includes Tailscale for 1 Mac. Remote access to this Mac requires Vetro Personal. \

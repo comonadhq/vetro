@@ -168,14 +168,6 @@ private extension TailnetPageMappingTests {
                         + "on the Mac and scan its code."
                 )
             ),
-            (
-                .upgrade(.extraHost),
-                summary(
-                    "Upgrade",
-                    "Free includes 1 Mac on the local network or Tailscale. Vetro Personal adds unlimited Macs.",
-                    .upgrade(.extraHost)
-                )
-            ),
             (.turnOn, summary("Turn On", "Remote access is off on this device.", .turnOn)),
             (.signIn, summary("Sign in", "Sign in once on this device to join the tailnet of Studio Mac.", .signIn)),
             (.renew, summary("Expired", renewLine, .renew)),

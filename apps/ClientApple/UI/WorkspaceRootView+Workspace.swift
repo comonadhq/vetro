@@ -77,10 +77,6 @@ extension WorkspaceRootView {
         .defersSystemGestures(on: .all)
     }
 
-    var isReadOnlyMac: Bool {
-        store.activeHostAccessLevel == .readOnlyDueToTierLimit
-    }
-
     private var isPadIdiom: Bool {
         isPadOverride ?? (UIDevice.current.userInterfaceIdiom == .pad)
     }
@@ -211,7 +207,7 @@ extension WorkspaceRootView {
             setup: store.screenSetup,
             isOverPicture: layout.pose == .full,
             canSplit: FoldGeometryAdapter.canSplit(snapshot),
-            blockedReason: isReadOnlyMac ? "This Mac is read-only." : store.inputBlockReason?.title,
+            blockedReason: store.inputBlockReason?.title,
             fanFits: FoldGeometryAdapter.fanFits(above: buttonCenter, snapshot: snapshot),
             listFrame: FoldGeometryAdapter.toolListFrame(for: buttonCenter, snapshot: snapshot)
                 .offsetBy(dx: -buttonCenter.x, dy: -buttonCenter.y),
@@ -224,20 +220,15 @@ extension WorkspaceRootView {
             TailnetActionScope(
                 store: store,
                 retryHost: nil,
-                onUpgrade: { store.upgradePromptReason = $0 },
                 onOpenSignIn: { store.tailnetSignInSheet = $0 },
                 content: { perform in
                     MacPanelView(
                         store: store,
                         hostName: hostName,
-                        isReadOnlyMac: isReadOnlyMac,
                         actions: MacPanelActions(
                             openFileImporter: { showingFileImporter = true },
                             openInputCheck: { showingInputCheck = true },
                             openConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                            openReadOnlyOptions: {
-                                store.upgradePromptReason = .readOnlyHost(hostName: hostName)
-                            },
                             performTailnetAction: perform
                         ),
                         closeThen: { action in

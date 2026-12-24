@@ -6,7 +6,9 @@ import TransportCore
 
 struct PendingConnectAttempt: Equatable, Sendable {
     let token: UUID
+    let hostPublicKeyHex: String
     let hostName: String
+    var hasPlan = false
 }
 
 struct PendingTransportTeardown {
@@ -33,21 +35,19 @@ extension WorkspaceStore {
         guard canProceed else {
             throw ClientPairingError.busyWithAnotherConnection
         }
-        let routeSelection = InitialRouteSelectionSnapshot(
-            preferRemoteOverLocalNetwork: preferRemoteOverLocalNetwork,
-            discoveredHosts: discoveredHosts
-        )
-        try validatePreDialTierAccess(
-            record: record,
-            preferredRoute: preferredRoute,
-            routeSelection: routeSelection
-        )
         cancelFailover()
         cancelPendingWake()
         let token = connectToken
+        if let launch = inFlightSurfaceLaunchToken, launch.token != token {
+            clearInFlightSurfaceLaunchToken(ifMatching: launch.token)
+        }
         operationState = .connecting
         activeConnectToken = token
-        pendingConnectAttempt = PendingConnectAttempt(token: token, hostName: record.hostName)
+        pendingConnectAttempt = PendingConnectAttempt(
+            token: token,
+            hostPublicKeyHex: record.publicKeyHex,
+            hostName: record.hostName
+        )
         var handedOffToReceiveLoop = false
         defer {
             if !handedOffToReceiveLoop, activeConnectToken == token {
@@ -58,6 +58,18 @@ extension WorkspaceStore {
                 }
             }
         }
+        let hasPlan = await hasPlanToStart { activeConnectToken == token }
+        guard activeConnectToken == token else {
+            return
+        }
+        guard hasPlan else {
+            throw ClientPairingError.needsPlan
+        }
+        pendingConnectAttempt?.hasPlan = true
+        let routeSelection = InitialRouteSelectionSnapshot(
+            preferRemoteOverLocalNetwork: preferRemoteOverLocalNetwork,
+            discoveredHosts: discoveredHosts
+        )
         await performDisconnect(
             reason: "switching host",
             clearConnectingOperation: false,
@@ -105,19 +117,6 @@ extension WorkspaceStore {
             sas: handshakeResult.sas,
             route: handshakeResult.route
         )
-        return try await finishDialedConnection(draft)
-    }
-
-    private func finishDialedConnection(_ draft: ConnectedSessionDraft) async throws -> Bool {
-        try await enforcePostDialEntitlement(
-            record: draft.record,
-            route: draft.route,
-            transport: draft.transport,
-            token: draft.token
-        )
-        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
-            return false
-        }
         return try await activateConnectedSession(draft)
     }
 
@@ -128,11 +127,10 @@ extension WorkspaceStore {
         )) ?? false
         await loadPairedHosts()
         await syncWidgetSnapshotsSerialized()
-        let draftAccess = access(to: draft.record, over: draft.route)
         let isCurrentAttempt = activeSessionToken == draft.token && activeConnectToken == draft.token
         let canActivateInScene = isSceneActive && !faceIDLockController.shouldBlockVideoFrames
-        guard persisted, draftAccess == .allowed, isCurrentAttempt, canActivateInScene else {
-            try await rollbackRejectedConnectedSession(draft, access: draftAccess)
+        guard persisted, isCurrentAttempt, canActivateInScene else {
+            await rollbackRejectedConnectedSession(draft)
             return false
         }
 
@@ -169,7 +167,7 @@ extension WorkspaceStore {
               isSceneActive,
               !faceIDLockController.shouldBlockVideoFrames
         else {
-            try? await rollbackRejectedConnectedSession(draft, access: draftAccess)
+            await rollbackRejectedConnectedSession(draft)
             return false
         }
 
@@ -184,10 +182,7 @@ extension WorkspaceStore {
         return true
     }
 
-    private func rollbackRejectedConnectedSession(
-        _ draft: ConnectedSessionDraft,
-        access draftAccess: RouteAccess
-    ) async throws {
+    private func rollbackRejectedConnectedSession(_ draft: ConnectedSessionDraft) async {
         guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
             await draft.transport.close()
             return
@@ -202,9 +197,6 @@ extension WorkspaceStore {
         guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
             return
         }
-        if case let .needsPersonal(denial) = draftAccess {
-            presentRouteDenial(denial)
-        }
         activeSessionToken = UUID()
         activeConnectToken = nil
         clearInFlightSurfaceLaunchToken(ifMatching: draft.token)
@@ -215,11 +207,7 @@ extension WorkspaceStore {
         activeTransport = nil
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
-        activeHostAccessLevel = .fullControl
         connectionState = .disconnected
-        if case let .needsPersonal(denial) = draftAccess {
-            throw ClientPairingError.routeNeedsPersonal(denial)
-        }
     }
 
     func disconnect(reason: String) async {
@@ -310,7 +298,6 @@ extension WorkspaceStore {
         activeShortAuthenticationString = nil
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
-        activeHostAccessLevel = .fullControl
     }
 
     func resetLocalInputStateForSessionEnd() {

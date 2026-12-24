@@ -156,9 +156,7 @@ extension WorkspaceStore {
         if inputBlockReason != nil {
             showInputBlockNotice()
         } else {
-            showMenuNotice(
-                isEffectiveInputEnabled ? Self.menuRunNotice(for: .notReady) : "This Mac is read-only."
-            )
+            showMenuNotice(Self.menuRunNotice(for: .notReady))
         }
     }
 

@@ -70,7 +70,6 @@
                 onOpenMacDetails: { _ in },
                 onOpenConnectionCheck: { _ in },
                 onOpenCloudflareAuth: { _ in },
-                onOpenUpgrade: { _ in },
                 onOpenTailnetSignIn: { _ in }
             )
             .task {

@@ -50,85 +50,26 @@ struct ClientCloudflareTests {
         )
         await store.refreshEntitlement()
 
-        let freeTicket = await arbiter.beginPairing(mode: .qrCode)
+        let ticket = await arbiter.beginPairing(mode: .qrCode)
         let cfURI = try PairingPayload(
             hostPublicKey: hostKey.publicKey,
-            preSharedKey: freeTicket.preSharedKey,
+            preSharedKey: ticket.preSharedKey,
             expiresAtUnixSeconds: 1_900_000_000,
             endpoints: ["cf://mac.example.com"],
             hostName: "Cloud Mac"
         ).encodeURI()
-        await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
-            _ = try await store.pairWithQRURI(cfURI)
-        }
-        #expect(store.upgradePromptReason == .cloudflareTunnel)
-
-        billingClient.setVerifiedEntitlements([
-            VerifiedEntitlement(productID: StoreKitProductID.personalLifetime.rawValue, expirationDate: nil)
-        ])
-        await store.refreshEntitlement()
-
         try await verifyServiceTokenAndWebSignIn(store: store, expectedJWT: validJWT)
         let paired = try await store.pairWithQRURI(cfURI)
         #expect(paired.cloudflareNamedRoute == .cloudflareNamedTunnel(hostname: "mac.example.com"))
-        try await verifyCloudflareConnectionCheckAndConnect(store: store, paired: paired, validJWT: validJWT)
-    }
+        try await verifyCloudflareConnectionCheck(store: store, paired: paired, validJWT: validJWT)
+        #expect(store.planAccess == .needsPlan)
+        #expect(!store.isPlanPagePresented)
 
-    @Test("A Free Cloudflare dial or pairing dial to the included Host starts 0 transports and opens the upgrade sheet")
-    func freeCloudflareDialsStartNoTransport() async throws {
-        let startedTransports = Mutex(0)
-        let keychain = InMemoryClientKeychainBackend()
-        let store = WorkspaceStore(
-            hostStore: PairedHostStore(backend: keychain),
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(
-                entitlementMode: .storeKitManaged,
-                billingClient: CountingStoreKitClient()
-            ),
-            enableBonjour: false,
-            clock: { 1500 },
-            transportFactory: { _ in
-                startedTransports.withLock { $0 += 1 }
-                return RecordingRouteTransport()
-            },
-            networkPathMonitor: nil
-        )
-        await store.refreshEntitlement()
-        let hostKey = NoisePrivateKey().publicKey
-        let tunnelRoute = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
-        let tunnelURI = try PairingPayload(
-            hostPublicKey: hostKey,
-            preSharedKey: NoisePreSharedKey.generate(),
-            expiresAtUnixSeconds: 2000,
-            endpoints: [tunnelRoute.canonicalString],
-            hostName: "Cloud Mac"
-        ).encodeURI()
-
-        await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
-            _ = try await store.pairWithQRURI(tunnelURI)
-        }
-        #expect(store.upgradePromptReason == .cloudflareTunnel)
-        store.upgradePromptReason = nil
-        let included = PairedHostRecord(
-            hostName: "Cloud Mac",
-            publicKeyHex: hostKey.hexString,
-            endpoints: [tunnelRoute.canonicalString],
-            pairedAtUnixSeconds: 1000,
-            lastConnectedAtUnixSeconds: nil
-        )
-        try await store.hostStore.saveHost(included)
-        await store.loadPairedHosts()
-        await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
-            try await store.connect(to: included, preferredRoute: tunnelRoute)
-        }
-        #expect(store.upgradePromptReason == .cloudflareTunnel)
-        store.upgradePromptReason = nil
-        await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
-            try await store.connect(to: included)
-        }
-        #expect(store.upgradePromptReason == .cloudflareTunnel)
-        #expect(startedTransports.withLock { $0 } == 0)
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
+        try await store.connect(to: paired, preferredRoute: .cloudflareNamedTunnel(hostname: "mac.example.com"))
+        #expect(store.activeTransportRoute == .cloudflareNamedTunnel(hostname: "mac.example.com"))
+        try await waitUntilConnected(store)
+        await store.disconnect(reason: "test complete")
     }
 
     @Test(
@@ -179,7 +120,7 @@ struct ClientCloudflareTests {
 
         #expect(!store.connectionState.isConnected)
         #expect(store.activeTransportRoute == nil)
-        #expect(store.upgradePromptReason == .cloudflareTunnel)
+        #expect(store.isPlanPagePresented)
         #expect(store.pairedHosts.contains { $0.publicKeyHex == paired.publicKeyHex })
     }
 
@@ -303,7 +244,7 @@ private func verifyServiceTokenAndWebSignIn(store: WorkspaceStore, expectedJWT: 
 }
 
 @MainActor
-private func verifyCloudflareConnectionCheckAndConnect(
+private func verifyCloudflareConnectionCheck(
     store: WorkspaceStore,
     paired: PairedHostRecord,
     validJWT: String
@@ -318,11 +259,6 @@ private func verifyCloudflareConnectionCheckAndConnect(
     if case .reachable = store.diagnosticResults[0].status {} else {
         Issue.record("Expected reachable with valid CF Access JWT, got \(store.diagnosticResults[0].status)")
     }
-
-    try await store.connect(to: paired, preferredRoute: .cloudflareNamedTunnel(hostname: "mac.example.com"))
-    #expect(store.activeTransportRoute == .cloudflareNamedTunnel(hostname: "mac.example.com"))
-    try await waitUntilConnected(store)
-    await store.disconnect(reason: "test complete")
 }
 
 @MainActor

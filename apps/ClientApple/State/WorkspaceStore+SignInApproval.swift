@@ -39,7 +39,7 @@ extension WorkspaceStore {
         switch action {
         case .signIn, .continueSignIn, .renew:
             return action
-        case .upgrade, .turnOn, .useAnotherAccount, .openAdminConsole, .signInAgain, .retry, .signOut, nil:
+        case .turnOn, .useAnotherAccount, .openAdminConsole, .signInAgain, .retry, .signOut, nil:
             return nil
         }
     }

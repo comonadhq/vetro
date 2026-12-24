@@ -98,6 +98,7 @@ struct ClientDisplayPolicyTests {
             identityStore: ClientIdentityStore(backend: InMemoryClientKeychainBackend()),
             groupStore: DeviceGroupStore(backend: InMemoryClientKeychainBackend()),
             cloudflareAuthStore: CloudflareAuthStore(backend: InMemoryClientKeychainBackend()),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             videoRenderer: HardwareVideoRenderer(sink: DisplayFocusTestSink()),
             enableBonjour: false,
             transportFactory: { _ in initialTransport },
@@ -205,6 +206,7 @@ private func makeFailoverDisplayStore(
         identityStore: ClientIdentityStore(backend: InMemoryClientKeychainBackend()),
         groupStore: DeviceGroupStore(backend: InMemoryClientKeychainBackend()),
         cloudflareAuthStore: CloudflareAuthStore(backend: InMemoryClientKeychainBackend()),
+        entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
         videoRenderer: HardwareVideoRenderer(sink: DisplayFocusTestSink()),
         enableBonjour: false,
         transportFactory: { _ in

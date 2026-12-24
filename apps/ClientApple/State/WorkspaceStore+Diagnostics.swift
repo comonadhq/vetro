@@ -51,12 +51,11 @@ extension WorkspaceStore {
             return
         }
 
-        let allowance = liveHostAllowance(forHostPublicKeyHex: host.publicKeyHex)
         let task = Task { @MainActor [weak self] in
             let results = await engine.diagnoseRoutes(
                 routes,
                 hostPublicKey: hostKey,
-                hostAllowance: allowance,
+                hostAllowance: { .personal },
                 timeoutSeconds: timeoutSeconds
             )
             await dials.end()
@@ -147,43 +146,6 @@ extension WorkspaceStore {
         lastNetworkPathSnapshot.map { $0.isSatisfied && $0.kind == .cellular } ?? false
     }
 
-    func validatePreDialTierAccess(
-        record: PairedHostRecord,
-        preferredRoute: TransportRoute?,
-        routeSelection: InitialRouteSelectionSnapshot
-    ) throws {
-        if let preferredRoute {
-            if case let .needsPersonal(denial) = access(to: record, over: preferredRoute) {
-                presentRouteDenial(denial)
-                throw ClientPairingError.routeNeedsPersonal(denial)
-            }
-            return
-        }
-        let preferRemote = routeSelection.preferRemoteOverLocalNetwork
-        let fingerprint = String(record.publicKeyHex.prefix(16))
-        if !preferRemote,
-           routeSelection.discoveredHosts.contains(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
-            return
-        }
-        let candidateRoutes = ClientRouteDialer.initialDialCandidateRoutes(
-            from: record.parsedRoutes,
-            preferRemoteOverLocalNetwork: preferRemote
-        )
-        var firstDenial: RouteDenial?
-        for route in candidateRoutes {
-            switch access(to: record, over: route) {
-            case .allowed:
-                return
-            case let .needsPersonal(denial):
-                firstDenial = firstDenial ?? denial
-            }
-        }
-        if let firstDenial {
-            presentRouteDenial(firstDenial)
-            throw ClientPairingError.routeNeedsPersonal(firstDenial)
-        }
-    }
-
     func preparePendingConnection(
         for record: PairedHostRecord,
         token: UUID
@@ -203,32 +165,12 @@ extension WorkspaceStore {
         let transport = TailnetPathTransportSession(base: transportFactory(identity.key), dials: makeTailnetDials())
         lastErrorMessage = nil
         activeConnectedHostPublicKeyHex = record.publicKeyHex
-        activeHostAccessLevel = accessLevel(for: record)
         activeTransportRoute = nil
         connectionState = .connecting(hostName: record.hostName)
         activeSessionToken = token
         activeTransport = transport
         videoRenderer.resetForNewSession()
         return (transport, hostKey)
-    }
-
-    func enforcePostDialEntitlement(
-        record: PairedHostRecord,
-        route: TransportRoute,
-        transport: any ClientTransportSession,
-        token: UUID
-    ) async throws {
-        guard case let .needsPersonal(denial) = access(to: record, over: route) else {
-            return
-        }
-        let wasCurrentAttempt = await handleConnectFailure(
-            ClientPairingError.routeNeedsPersonal(denial),
-            transport: transport,
-            token: token
-        )
-        if wasCurrentAttempt {
-            throw ClientPairingError.routeNeedsPersonal(denial)
-        }
     }
 
     @discardableResult
@@ -252,13 +194,9 @@ extension WorkspaceStore {
         guard activeSessionToken == token, activeConnectToken == token else {
             return false
         }
-        if case let ClientPairingError.routeNeedsPersonal(denial) = error {
-            upgradePromptReason = upgradeReason(for: denial)
-        }
         activeTransport = nil
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
-        activeHostAccessLevel = .fullControl
         let message: LocalizedStringResource = if let adapterError = error as? NetworkAdapterError,
                                                   case let .protocolViolation(.unsupportedProtocolVersion(version)) =
                                                   adapterError {
@@ -288,7 +226,7 @@ extension WorkspaceStore {
                     self?.activeSessionToken == token && self?.activeConnectToken == token
                 }
             },
-            hostAllowance: liveHostAllowance(forHostPublicKeyHex: request.record.publicKeyHex)
+            hostAllowance: { .personal }
         )
         let dialTask = Task<(sas: String, route: TransportRoute), Error> {
             try await dialer.dialInitialConnection(context: context)

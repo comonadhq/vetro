@@ -227,7 +227,7 @@ struct OSSurfaceLaunchCoordinatorTests {
         #expect(sameOutcome == .alreadyConnected(hostID: idA))
         #expect(harness.dialedHostKeys.isEmpty)
         #expect(harness.store.surfaceLaunchSheetDismissal.epoch == epochBefore + 1)
-        #expect(!harness.store.surfaceLaunchSheetDismissal.preserveUpgradePrompt)
+        #expect(!harness.store.surfaceLaunchSheetDismissal.keepsPlanPage)
 
         harness.store.operationState = .pairing
         let pairingOutcome = await harness.store.handleIncomingSurfaceURL(WidgetLaunchRoute.url(for: .host(idB)))
@@ -242,7 +242,7 @@ struct OSSurfaceLaunchCoordinatorTests {
     }
 
     @Test(
-        "Live Keychain enforces removed Host, group filter, and Free tier [control:os-surface-live-keychain-and-tier]"
+        "Live Keychain enforces removed Host and group filter with no plan [control:os-surface-live-keychain-and-tier]"
     )
     func liveKeychainGroupLobbyFilterAndTierLimits() async throws {
         let keychain = SwitchableKeychainBackend()
@@ -275,15 +275,12 @@ struct OSSurfaceLaunchCoordinatorTests {
         #expect(harness.store.selectedGroupID == workGroup.id)
         #expect(harness.dialedHostKeys.isEmpty)
 
-        let freeHarness = makeHarness(tier: .storeKitManaged, keychain: keychain)
-        await freeHarness.store.startDiscoveryAndLoad()
-        let freeGroupOutcome = await freeHarness.store.handleIncomingSurfaceURL(
-            WidgetLaunchRoute.url(for: .group(workUUID))
-        )
-        #expect(freeGroupOutcome == .tierLimitBlocked(.deviceGroups))
-        #expect(freeHarness.store.upgradePromptReason == .deviceGroups)
-        #expect(freeHarness.store.surfaceLaunchSheetDismissal.preserveUpgradePrompt)
-        #expect(freeHarness.dialedHostKeys.isEmpty)
+        let noPlan = makeHarness(tier: .storeKitManaged, keychain: keychain)
+        await noPlan.store.startDiscoveryAndLoad()
+        let groupOutcome = await noPlan.store.handleIncomingSurfaceURL(WidgetLaunchRoute.url(for: .group(workUUID)))
+        #expect(groupOutcome == .filteredLobbyToGroup(groupID: workUUID, matchingHostCount: 2))
+        #expect(!noPlan.store.isPlanPagePresented)
+        #expect(noPlan.dialedHostKeys.isEmpty)
     }
 
     @Test(

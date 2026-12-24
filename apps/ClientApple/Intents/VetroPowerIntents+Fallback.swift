@@ -54,14 +54,10 @@ extension OSSurfacePowerCoordinator {
             isPairing: { false },
             loadHosts: { try await hostStore.loadHosts() },
             loadIdentityKey: { try identityStore.loadExistingStaticKey() },
-            isHostFullControl: { host, allHosts in
-                let snapshot = await entitlementAdapter.verifyEntitlement()
-                return snapshot.accessLevel(for: host, in: allHosts) == .fullControl
-            },
+            hasPlan: { await entitlementAdapter.hasPlan() },
             sendPowerAction: dependencies.shortPowerSender ?? makeLiveFallbackSender(
                 hostStore: hostStore,
-                authStore: authStore,
-                entitlementAdapter: entitlementAdapter
+                authStore: authStore
             ),
             updatePowerStateSnapshot: { hostID, powerState, nowUnixSeconds in
                 await WidgetSnapshotWriteCoordinator.shared.updatePowerState(
@@ -82,12 +78,9 @@ extension OSSurfacePowerCoordinator {
 
     private static func makeLiveFallbackSender(
         hostStore: PairedHostStore,
-        authStore: CloudflareAuthStore,
-        entitlementAdapter: StoreKitEntitlementAdapter
+        authStore: CloudflareAuthStore
     ) -> ShortPowerActionSender {
-        { action, record, allHosts, hostPublicKey, clientKey, canSendPowerFrame in
-            let snapshot = await entitlementAdapter.verifyEntitlement()
-            let allowance = snapshot.hostAllowance(forHostPublicKeyHex: record.publicKeyHex, in: allHosts)
+        { action, record, hostPublicKey, clientKey, canSendPowerFrame in
             let tailnetLease = FallbackBackgroundTailnetLease(hostStore: hostStore)
             let client = ShortPowerActionClient(
                 clientStaticKey: clientKey,
@@ -105,7 +98,7 @@ extension OSSurfacePowerCoordinator {
                 action,
                 routes: record.parsedRoutes,
                 hostPublicKey: hostPublicKey,
-                hostAllowance: allowance,
+                hostAllowance: { .personal },
                 canSendPowerFrame: canSendPowerFrame
             )
             await tailnetLease.end(waitSeconds: 0.25)

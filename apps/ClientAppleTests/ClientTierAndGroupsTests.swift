@@ -37,65 +37,8 @@ struct ClientTierAndGroupsTests {
         }
     }
 
-    @Test("Free user gets full control on 1 LAN host, upgrade prompt on 2nd host, and read-only on lapse")
-    func freeTierLimitAndNonDestructiveReadOnlyDowngrade() async throws {
-        let keychain = InMemoryClientKeychainBackend()
-        let billingClient = CountingStoreKitClient()
-        let adapter = StoreKitEntitlementAdapter(
-            entitlementMode: .storeKitManaged,
-            billingClient: billingClient
-        )
-        let transport1 = GatedOrderTransport(pauseFirstInput: false)
-        let transport2 = GatedOrderTransport(pauseFirstInput: false)
-        let store = makeClockedTierStore(
-            keychain: keychain,
-            adapter: adapter,
-            transports: [transport1, transport2]
-        )
-        await store.refreshEntitlement()
-        #expect(store.entitlementSnapshot.tier == .free)
-
-        let host1URI = try makePairingURI(hostKey: NoisePrivateKey().publicKey, name: "Studio Mac")
-        let host2URI = try makePairingURI(hostKey: NoisePrivateKey().publicKey, name: "MacBook Pro")
-
-        let first = try await store.pairWithQRURI(host1URI)
-        #expect(store.pairedHosts.count == 1)
-        #expect(store.accessLevel(for: first) == .fullControl)
-
-        await #expect(throws: ClientPairingError.tierLimitReached) {
-            _ = try await store.pairWithQRURI(host2URI)
-        }
-        #expect(store.upgradePromptReason == .additionalHost(includedHostName: "Studio Mac"))
-        #expect(store.pairedHosts == [first])
-
-        billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
-        await store.refreshEntitlement()
-        #expect(store.entitlementSnapshot.tier == .personalYearly)
-
-        let second = try await store.pairWithQRURI(host2URI)
-        #expect(store.pairedHosts.count == 2)
-        #expect(store.accessLevel(for: second) == .fullControl)
-
-        billingClient.setVerifiedProductIDs([])
-        await store.refreshEntitlement()
-        #expect(store.entitlementSnapshot.tier == .free)
-        #expect(store.pairedHosts.count == 2)
-        #expect(store.accessLevel(for: first) == .fullControl)
-        #expect(store.accessLevel(for: second) == .readOnlyDueToTierLimit)
-
-        try await store.connect(to: second)
-        try await waitUntilMainActor { store.connectionState.isConnected }
-        #expect(store.activeHostAccessLevel == .readOnlyDueToTierLimit)
-        #expect(store.isEffectiveInputEnabled == false)
-        await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
-        await store.handlePhysicalKeyUp(hidUsageCode: 0x04, modifiers: [])
-        #expect(await transport1.sentInputEvents.isEmpty)
-        #expect(await transport2.sentInputEvents.isEmpty)
-        await store.disconnect(reason: "test complete")
-    }
-
-    @Test("Mid-session tier downgrade drops queued ordinary input while releasing already-sent keys")
-    func midSessionDowngradeDropsQueuedOrdinaryInputAndReleasesInFlightKey() async throws {
+    @Test("The end of a plan releases a held key, ends the Session and keeps each Mac [control:client-plan-lapse]")
+    func endOfThePlanReleasesTheHeldKeyAndKeepsEachMac() async throws {
         let billingClient = CountingStoreKitClient()
         billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
         let gatedTransport = GatedOrderTransport(pauseFirstInput: true)
@@ -112,7 +55,7 @@ struct ClientTierAndGroupsTests {
         let downgradeTask = Task { @MainActor in
             await store.refreshEntitlement()
         }
-        try await waitUntilMainActor { store.activeHostAccessLevel == .readOnlyDueToTierLimit }
+        try await waitUntilMainActor { store.connectionState == .disconnected }
 
         await gatedTransport.resumeFirstInput()
         await firstKeyTask?.value
@@ -125,80 +68,22 @@ struct ClientTierAndGroupsTests {
                 .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
             ]
         )
-        #expect(store.pairedHosts.contains { $0.publicKeyHex == secondHost.publicKeyHex })
-        await store.disconnect(reason: "test complete")
+        #expect(store.isPlanPagePresented)
+        #expect(await gatedTransport.closed)
+        #expect(try await store.hostStore.loadHosts().map(\.hostName).sorted() == ["MacBook Pro", "Studio Mac"])
+        await store.removeHost(secondHost)
+        #expect(store.pairedHosts.map(\.hostName) == ["Studio Mac"])
     }
 
-    @Test("Returning to foreground and mid-session expiry downgrade an active extra Mac to read-only")
-    func foregroundReturnAndMidSessionExpiryDowngradeExtraMac() async throws {
-        let billingClient = CountingStoreKitClient()
-        billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
-        let transport = GatedOrderTransport(pauseFirstInput: false)
-        let (store, _) = try await makeConnectedTwoHostPersonalStore(
-            billingClient: billingClient,
-            transport: transport
-        )
-
-        await store.handleScenePhaseChange(.background)
-        billingClient.setVerifiedProductIDs([])
-        await store.handleScenePhaseChange(.active)
-        try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
-
-        #expect(store.entitlementSnapshot.tier == .free)
-        #expect(store.activeHostAccessLevel == .readOnlyDueToTierLimit)
-        #expect(store.isEffectiveInputEnabled == false)
-        #expect(store.pairedHosts.count == 2)
-
-        await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
-        await store.handlePhysicalKeyUp(hidUsageCode: 0x04, modifiers: [])
-        #expect(await transport.sentInputEvents.isEmpty)
-
-        billingClient.setVerifiedEntitlements([
-            VerifiedEntitlement(
-                productID: StoreKitProductID.personalYearly.rawValue,
-                expirationDate: Date().addingTimeInterval(0.06)
-            )
-        ])
-        await store.refreshEntitlement()
-        #expect(store.entitlementSnapshot.tier == .personalYearly)
-        #expect(store.activeHostAccessLevel == .fullControl)
-
-        await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
-        try await waitUntilMainActor {
-            store.activeHostAccessLevel == .readOnlyDueToTierLimit && store.sendQueueTail == nil
-        }
-        #expect(store.entitlementSnapshot.tier == .free)
-        #expect(store.isEffectiveInputEnabled == false)
-        #expect(store.pairedHosts.count == 2)
-
-        await store.handlePhysicalKeyDown(hidUsageCode: 0x05, modifiers: [])
-        await store.handlePhysicalKeyUp(hidUsageCode: 0x05, modifiers: [])
-        #expect(
-            await transport.sentInputEvents == [
-                .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: []),
-                .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
-            ]
-        )
-        await store.disconnect(reason: "test complete")
-    }
-
-    @Test("Device Groups persist across restarts and obey Personal and self-built tier gating")
-    func deviceGroupsPersistAndRespectTierGating() async throws {
+    @Test("Device Groups work with no plan and persist across restarts")
+    func deviceGroupsWorkWithNoPlanAndPersist() async throws {
         let keychain = InMemoryClientKeychainBackend()
-        let billingClient = CountingStoreKitClient()
         let adapter = StoreKitEntitlementAdapter(
             entitlementMode: .storeKitManaged,
-            billingClient: billingClient
+            billingClient: CountingStoreKitClient()
         )
         let hostStore = PairedHostStore(backend: keychain)
         let store = makePolicyStore(keychain: keychain, hostStore: hostStore, adapter: adapter)
-        await store.refreshEntitlement()
-
-        #expect(await store.createDeviceGroup(named: "Home") == nil)
-        #expect(store.upgradePromptReason == .deviceGroups)
-        #expect(store.deviceGroups.isEmpty)
-
-        billingClient.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
         await store.refreshEntitlement()
 
         let home = try #require(await store.createDeviceGroup(named: "Home"))
@@ -229,6 +114,8 @@ struct ClientTierAndGroupsTests {
         await restarted.deleteDeviceGroup(home)
         #expect(restarted.pairedHosts.count == 2)
         #expect(restarted.hosts(inGroupID: home.id).isEmpty)
+        #expect(store.planAccess == .needsPlan)
+        #expect(!store.isPlanPagePresented)
     }
 
     @Test("Assigning a Mac to a Device Group while connecting preserves group membership and connection time")
@@ -281,13 +168,8 @@ struct ClientTierAndGroupsTests {
             billingClient: countingClient
         )
 
-        let snapshot = await selfBuiltAdapter.checkTier()
-        #expect(snapshot.mode == .selfBuilt)
-        #expect(snapshot.tier == .selfBuilt)
-        #expect(snapshot.hasUnlimitedHosts)
-        #expect(snapshot.canManageDeviceGroups)
-        #expect(snapshot.hostAllowance(forHostPublicKeyHex: "extra", in: []) == .selfBuilt)
-        #expect(snapshot.canUseManagedRelay == false)
+        #expect(await selfBuiltAdapter.verifyEntitlement() == .initial(for: .selfBuilt))
+        #expect(await selfBuiltAdapter.hasPlan())
         _ = await selfBuiltAdapter.purchase(productID: .personalYearly)
         _ = await selfBuiltAdapter.restorePurchases()
         #expect(countingClient.callCount == 0)
@@ -295,8 +177,7 @@ struct ClientTierAndGroupsTests {
 
         #if VETRO_DISABLE_BILLING
             let defaultAdapter = StoreKitEntitlementAdapter(billingClient: countingClient)
-            let buildSnapshot = await defaultAdapter.checkTier()
-            #expect(buildSnapshot.tier == .selfBuilt)
+            #expect(await defaultAdapter.verifyEntitlement() == .initial(for: .selfBuilt))
             #expect(countingClient.callCount == 0)
         #endif
 
@@ -316,20 +197,14 @@ extension ClientTierAndGroupsTests {
         adapter: StoreKitEntitlementAdapter,
         updates: AsyncStream<ClientEntitlementSnapshot>
     ) async throws {
-        let initial = await adapter.checkTier()
-        #expect(initial.tier == .free)
-        #expect(initial.hasUnlimitedHosts == false)
-        #expect(initial.canManageDeviceGroups == false)
-        #expect(initial.canUseManagedRelay == false)
+        #expect(await adapter.verifyEntitlement().plan == .none)
 
-        #expect(await adapter.purchase(productID: .personalYearly) == .unlocked(.personalYearly))
-        try await waitUntilMainActor { await adapter.checkTier().tier == .personalYearly }
-        let afterYearly = await adapter.checkTier()
-        #expect(afterYearly.tier == .personalYearly)
-        #expect(afterYearly.hasUnlimitedHosts)
-        #expect(afterYearly.canManageDeviceGroups)
-        #expect(afterYearly.hostAllowance(forHostPublicKeyHex: "extra", in: []) == .personal)
-        #expect(afterYearly.canUseManagedRelay == false)
+        #expect(await adapter.purchase(productID: .personalYearly) == .unlocked)
+        try await waitUntilMainActor { await adapter.hasPlan() }
+        guard case .yearly = await adapter.verifyEntitlement().plan else {
+            Issue.record("Expected a yearly plan")
+            return
+        }
 
         let offlineError = StoreKitError.networkError(URLError(.notConnectedToInternet))
         try await session.setSimulatedError(.generic(offlineError), forAPI: .loadProducts)
@@ -345,18 +220,17 @@ extension ClientTierAndGroupsTests {
         )
         try session.refundTransaction(identifier: yearlyTx.identifier)
         var downgradedSnapshot: ClientEntitlementSnapshot?
-        for await snapshot in updates where snapshot.tier == .free {
+        for await snapshot in updates where snapshot.plan == .none {
             downgradedSnapshot = snapshot
             break
         }
-        let downgraded = try #require(downgradedSnapshot)
-        #expect(downgraded.tier == .free)
-        #expect(await adapter.checkTier().tier == .free)
+        _ = try #require(downgradedSnapshot)
+        #expect(await adapter.verifyEntitlement().plan == .none)
 
         session.askToBuyEnabled = true
         #expect(await adapter.purchase(productID: .personalLifetime) == .pending)
-        let whilePending = await adapter.checkTier()
-        #expect(whilePending.tier == .free)
+        let whilePending = await adapter.verifyEntitlement()
+        #expect(whilePending.plan == .none)
         #expect(whilePending.hasPendingPurchase)
 
         let pendingCandidate = session.allTransactions().first { $0.pendingAskToBuyConfirmation }
@@ -364,19 +238,16 @@ extension ClientTierAndGroupsTests {
         try session.approveAskToBuyTransaction(identifier: pendingTx.identifier)
         var approvedSnapshot: ClientEntitlementSnapshot?
         for await snapshot in updates {
-            if snapshot.tier == .personalLifetime, !snapshot.hasPendingPurchase {
+            if snapshot.plan == .once, !snapshot.hasPendingPurchase {
                 approvedSnapshot = snapshot
                 break
             }
         }
-        let approved = try #require(approvedSnapshot)
-        #expect(approved.tier == .personalLifetime)
-        #expect(approved.hasPendingPurchase == false)
+        _ = try #require(approvedSnapshot)
 
         let restored = await adapter.restorePurchases()
-        #expect(restored.tier == .personalLifetime)
+        #expect(restored.plan == .once)
         #expect(restored.hasPendingPurchase == false)
-        #expect(restored.canUseManagedRelay == false)
     }
 
     func verifyOfflineLANControlWithLiveStoreKit() async throws {
@@ -399,12 +270,12 @@ extension ClientTierAndGroupsTests {
             try await hostStore.saveHost(firstHost)
             await offlineStore.loadPairedHosts()
             await offlineStore.refreshEntitlement()
-            #expect(offlineStore.entitlementSnapshot.tier == .personalYearly)
+            #expect(offlineStore.planAccess == .open)
 
             let secondHost = try await offlineStore.pairWithQRURI(fixture.pairingURI)
             try await offlineStore.connect(to: secondHost)
             try await waitUntilMainActor { offlineStore.readyInputSurfaceRevision != nil }
-            #expect(offlineStore.activeHostAccessLevel == .fullControl)
+            #expect(offlineStore.isEffectiveInputEnabled)
 
             await offlineStore.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
             await offlineStore.handlePhysicalKeyUp(hidUsageCode: 0x04, modifiers: [])
@@ -449,7 +320,6 @@ extension ClientTierAndGroupsTests {
         await store.refreshEntitlement()
         try await store.connect(to: secondHost)
         try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
-        #expect(store.activeHostAccessLevel == .fullControl)
         return (store, secondHost)
     }
 

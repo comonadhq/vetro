@@ -126,6 +126,7 @@ struct PictureLiftTests {
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             enableBonjour: false
         )
         store.applyScreenSetup(ScreenSetup(model: model, view: .full, isKeyboardShown: true))
