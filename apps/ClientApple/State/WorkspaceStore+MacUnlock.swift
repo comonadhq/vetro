@@ -109,10 +109,7 @@ extension WorkspaceStore {
         else {
             return
         }
-        guard macUnlockAuthenticator.isSupportedDevice,
-              isSceneActive,
-              !faceIDLockController.shouldBlockVideoFrames
-        else {
+        guard canOfferBiometricMacUnlock, isSceneActive else {
             cancelPendingMacUnlockFlow(clearNotice: false)
             if let cancelled = Self.refusal(of: challenge, outcome: .cancelled) {
                 await sendControlMessage(.submitUnlockApproval(cancelled))
@@ -156,7 +153,7 @@ extension WorkspaceStore {
             && macUnlockState.activeRequestID == challenge.requestID
         let stillValid = activeSessionToken == token
             && matchesActiveRequest
-            && !faceIDLockController.shouldBlockVideoFrames
+            && canOfferBiometricMacUnlock
             && faceIDLockController.lockGeneration == startLockGeneration
             && !Task.isCancelled
 

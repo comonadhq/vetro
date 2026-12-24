@@ -41,6 +41,33 @@ extension ClientBiometricUnlockTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("A plan that ends stops an open unlock prompt [control:unlock-plan-ends]")
+    func planThatEndsStopsTheUnlock() async throws {
+        let billing = CountingStoreKitClient()
+        billing.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        let gate = BiometricContinuationGate()
+        let (store, transport) = try await makeConnectedStore(
+            authenticator: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                evaluateBiometrics: { _ in await gate.wait() }
+            ),
+            billingClient: billing
+        )
+        try await startPrompt(store: store, transport: transport)
+        let prompt = store.macUnlockRuntime.promptTask
+
+        billing.setVerifiedProductIDs([])
+        await store.refreshEntitlement()
+        let isInProgressAfterThePlan = store.macUnlockState.isInProgress
+        await gate.resume(with: .authenticated)
+        await prompt?.value
+
+        #expect(store.activeHostAccessLevel == .readOnlyDueToTierLimit)
+        #expect(!isInProgressAfterThePlan)
+        #expect(await sentOutcomes(on: transport) == [.cancelled])
+        await store.disconnect(reason: "test complete")
+    }
+
     private func startPrompt(store: WorkspaceStore, transport: ScriptedHostUpdateTransport) async throws {
         try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { store.canOfferBiometricMacUnlock }

@@ -26,7 +26,8 @@ extension ClientBiometricUnlockTests {
 
     func makeConnectedStore(
         lockController: FaceIDLockController? = nil,
-        authenticator: MacUnlockBiometricAuthenticator
+        authenticator: MacUnlockBiometricAuthenticator,
+        billingClient: CountingStoreKitClient? = nil
     ) async throws -> (WorkspaceStore, ScriptedHostUpdateTransport) {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
@@ -42,6 +43,15 @@ extension ClientBiometricUnlockTests {
                 lastConnectedAtUnixSeconds: 1000
             )
         )
+        if billingClient != nil {
+            try await hostStore.saveHost(PairedHostRecord(
+                hostName: "First Mac",
+                publicKeyHex: NoisePrivateKey().publicKey.hexString,
+                endpoints: ["lan://192.168.1.21:51234"],
+                pairedAtUnixSeconds: 500,
+                lastConnectedAtUnixSeconds: nil
+            ))
+        }
         let transport = ScriptedHostUpdateTransport()
         let resolvedLock = lockController ?? FaceIDLockController(
             authPort: CountingPrivacyAuthPort(),
@@ -52,6 +62,9 @@ extension ClientBiometricUnlockTests {
             identityStore: identityStore,
             groupStore: DeviceGroupStore(backend: keychain),
             cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
+            entitlementAdapter: billingClient.map {
+                StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: $0)
+            } ?? StoreKitEntitlementAdapter(),
             faceIDLockController: resolvedLock,
             macUnlockAuthenticator: authenticator,
             enableBonjour: false,
@@ -59,6 +72,7 @@ extension ClientBiometricUnlockTests {
             networkPathMonitor: nil,
             widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
         )
+        await store.refreshEntitlement()
         await store.loadPairedHosts()
         try await store.connect(to: record)
         try await waitForCondition { store.connectionState.isConnected }

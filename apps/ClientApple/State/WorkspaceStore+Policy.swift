@@ -260,6 +260,7 @@ extension WorkspaceStore {
         if nextLevel == .readOnlyDueToTierLimit {
             cancelDictationSynchronously(reason: .viewOnly)
             clearCareStateForLockOrPolicy()
+            cancelPendingMacUnlockFlow(clearNotice: false)
             await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
         } else if isWorkspaceFocused, connectionState.isConnected {
             keyboardForwarder.resumeForwarding()
