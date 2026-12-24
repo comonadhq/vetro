@@ -21,6 +21,7 @@ struct DisplayFocusSheetView: View {
     var body: some View {
         KitSheet(title: "Windows", onClose: { dismiss() }, content: {
             KitScrollPage {
+                ToolHintCard(store: store, tool: .windows)
                 if let notice = store.displayFocusState.surfaceNoticeBanner {
                     KitCard {
                         KitRow(

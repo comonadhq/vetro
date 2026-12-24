@@ -25,7 +25,7 @@ struct KeyboardTrackpadSettingsView: View {
                 )
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "hand.draw", tint: .blue),
-                    title: "Gesture List",
+                    title: "Touch Gestures",
                     subtitle: "Scroll, three- and four-finger swipes, and pinch.",
                     action: { showingGestureList = true },
                     trailing: {
@@ -59,7 +59,7 @@ struct KeyboardTrackpadSettingsView: View {
             }
         }
         .sheet(isPresented: $showingGestureList) {
-            GestureGuideSheetView(mode: .gestureList) {
+            GestureGuideSheetView {
                 showingGestureList = false
             }
         }

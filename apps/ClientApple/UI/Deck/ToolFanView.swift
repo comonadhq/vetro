@@ -169,6 +169,7 @@ struct ToolFanView: View {
         }
         .opacity(isResting && blockedReason == nil && isOverPicture ? 0.45 : 1)
         .accessibilityLabel("Vetro Controls")
+        .accessibilityInputLabels(["Vetro Controls", "V"])
         .accessibilityValue(Text(blockedReason ?? (setup.model == .pointer ? "Pointer" : "Touch")))
         .accessibilityHint(isOpen ? "Closes the controls" : "Changes how you control the Mac")
         .accessibilityIdentifier("workspace.toolButton")

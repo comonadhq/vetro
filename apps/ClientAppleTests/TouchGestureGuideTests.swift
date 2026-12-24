@@ -1,11 +1,12 @@
 import CoreGraphics
 import CoreProtocol
-import CryptoNoise
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import VetroClient
 
-@Suite("Touch Gesture Catalog and First-Run Guide")
+@Suite("Touch Gesture Catalog")
 struct TouchGestureGuideTests {
     @Test(
         "Gesture catalog matches what the Client engine sends [control:gesture-catalog-matches-engine]"
@@ -44,75 +45,22 @@ struct TouchGestureGuideTests {
     }
 
     @MainActor
-    @Test(
-        "First Session shows guide, persists dismissal, and deck opens list [control:gesture-guide-first-run-lifecycle]"
-    )
-    func firstSessionShowsGuideThenStaysDismissedAndListReopens() async throws {
-        let suiteName = "vetro.test.gesture-guide.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-
-        let host = PairedHostRecord(
-            hostName: "Studio Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://127.0.0.1:54321"],
-            pairedAtUnixSeconds: 100,
-            lastConnectedAtUnixSeconds: nil
-        )
-
-        let firstStore = try await makeConnectedStore(host: host, defaults: defaults)
-        #expect(firstStore.activeGestureSheet == .firstRunGuide)
-        #expect(!firstStore.hasDismissedGestureGuide)
-
-        firstStore.dismissGestureSheet(markFirstRunDismissed: false)
-        #expect(firstStore.activeGestureSheet == nil)
-        #expect(!firstStore.hasDismissedGestureGuide)
-
-        firstStore.presentGestureGuideIfNeededForConnectedSession()
-        #expect(firstStore.activeGestureSheet == .firstRunGuide)
-
-        firstStore.dismissGestureSheet(markFirstRunDismissed: true)
-        #expect(firstStore.activeGestureSheet == nil)
-        #expect(firstStore.hasDismissedGestureGuide)
-
-        firstStore.openGestureList()
-        #expect(firstStore.activeGestureSheet == .gestureList)
-        firstStore.dismissGestureSheet(markFirstRunDismissed: true)
-        #expect(firstStore.activeGestureSheet == nil)
-        await firstStore.disconnect(reason: "first session done")
-
-        let secondStore = try await makeConnectedStore(host: host, defaults: defaults)
-        #expect(secondStore.hasDismissedGestureGuide)
-        #expect(secondStore.activeGestureSheet == nil)
-
-        secondStore.openGestureList()
-        #expect(secondStore.activeGestureSheet == .gestureList)
-        await secondStore.disconnect(reason: "second session done")
-    }
-
-    @MainActor
-    private func makeConnectedStore(host: PairedHostRecord, defaults: UserDefaults) async throws -> WorkspaceStore {
-        let keychain = InMemoryClientKeychainBackend()
-        let hostStore = PairedHostStore(backend: keychain)
-        let transport = GatedOrderTransport(pauseFirstInput: false)
-        let store = WorkspaceStore(
-            hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-            enableBonjour: false,
-            transportFactory: { _ in transport },
-            productivityConfig: ClientProductivityConfiguration(gestureGuideDefaults: defaults)
-        )
-        try await hostStore.saveHost(host)
-        await store.loadPairedHosts()
-        try await store.connect(to: host)
-
-        let deadline = ContinuousClock.now + .seconds(2)
-        while !store.connectionState.isConnected, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
+    @Test("The list of gestures opens over the workspace, and App Lock closes it [control:gesture-list-opens]")
+    func gestureListOpensAndAppLockClosesIt() async throws {
+        let lock = FaceIDLockController(authPort: OpenAuthPort(), preferences: InMemoryClientPreferenceBackend())
+        lock.enableLock()
+        let store = FirstRunPairingTests.makeStore(transport: CodeWatchingTransport(), lock: lock)
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            let root = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.rootViewController = root
+            window.makeKeyAndVisible()
+            store.openGestureList()
+            try await waitForClientCondition(label: "the list") { root.presentedViewController != nil }
+            await store.handleScenePhaseChange(.background)
+            await store.handleScenePhaseChange(.active)
+            try await waitForClientCondition(label: "no list") { root.presentedViewController == nil }
+            #expect(!store.isGestureListPresented)
         }
-        #expect(store.connectionState.isConnected)
-        return store
     }
 
     private static func delta(for direction: SwipeDirection) -> CGVector {

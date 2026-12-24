@@ -51,9 +51,13 @@ extension WorkspaceRootView {
             }
         )
         .modifier(
-            HardwareInputObserverModifier { hasHardwareInput in
-                if isPadIdiom, observesHardwareInput {
-                    store.hardwareInputChanged(isConnected: hasHardwareInput)
+            HardwareInputObserverModifier { isConnected, hasKeyboard in
+                guard observesHardwareInput else {
+                    return
+                }
+                store.hardwareKeyboardChanged(isConnected: hasKeyboard)
+                if isPadIdiom {
+                    store.hardwareInputChanged(isConnected: isConnected)
                 }
             }
         )
@@ -69,6 +73,7 @@ extension WorkspaceRootView {
         .onChange(of: store.inputBlockReason, initial: true) {
             store.showInputBlockNotice()
         }
+        .modifier(GuideCardObserverModifier(store: store))
         .defersSystemGestures(on: .all)
     }
 
@@ -158,6 +163,11 @@ extension WorkspaceRootView {
             .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
             .placed(in: trackpad)
             .transition(slideFromBottom)
+            if let card = store.visibleGuideCard {
+                WorkspaceGuideCard(store: store, card: card)
+                    .padding(.trailing, FoldGeometryAdapter.toolButtonSpaceAbove(layout))
+                    .placed(in: trackpad, alignment: .top)
+            }
         }
         if let bar = layout.shortcutBarFrame {
             ShortcutBarView(store: store, height: 36)
@@ -176,7 +186,7 @@ extension WorkspaceRootView {
 
     private func bannerRegion(layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> some View {
         let top = layout.pose == .full ? max(snapshot.safeArea.top, 8) : 0
-        return WorkspaceStatusBannersOverlay(store: store)
+        return WorkspaceStatusBannersOverlay(store: store, showsGuide: layout.trackpadFrame == nil)
             .frame(maxWidth: 560)
             .frame(width: layout.videoFrame.width, height: max(0, layout.videoFrame.height - top), alignment: .top)
             .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY + top)
@@ -261,6 +271,7 @@ extension WorkspaceRootView {
                 store.selectScreenTool(tool)
             }
         }
+        store.noteToolUse(tool)
     }
 
     func measureRegionFrame(
@@ -276,14 +287,15 @@ extension WorkspaceRootView {
 }
 
 private extension View {
-    func placed(in frame: CGRect) -> some View {
-        self.frame(width: frame.width, height: frame.height)
+    func placed(in frame: CGRect, alignment: Alignment = .center) -> some View {
+        self.frame(width: frame.width, height: frame.height, alignment: alignment)
             .offset(x: frame.minX, y: frame.minY)
     }
 }
 
 struct WorkspaceStatusBannersOverlay: View {
     let store: WorkspaceStore
+    var showsGuide = false
 
     var body: some View {
         if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
@@ -330,6 +342,8 @@ struct WorkspaceStatusBannersOverlay: View {
                     store.dismissHostUpdateCompletionNotice()
                 }
             }
+        } else if showsGuide, let card = store.visibleGuideCard {
+            bannerSlot { WorkspaceGuideCard(store: store, card: card) }
         }
     }
 

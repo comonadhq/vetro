@@ -34,28 +34,29 @@ struct WorkspaceRegionFramesKey: PreferenceKey {
 }
 
 struct HardwareInputObserverModifier: ViewModifier {
-    let onChange: @MainActor @Sendable (Bool) -> Void
+    let onChange: @MainActor @Sendable (_ isConnected: Bool, _ hasKeyboard: Bool) -> Void
 
-    private static var hasConnectedHardwareInput: Bool {
-        GCKeyboard.coalesced != nil || !GCMouse.mice().isEmpty
+    private func report() {
+        let hasKeyboard = GCKeyboard.coalesced != nil
+        onChange(hasKeyboard || !GCMouse.mice().isEmpty, hasKeyboard)
     }
 
     func body(content: Content) -> some View {
         content
             .onAppear {
-                onChange(Self.hasConnectedHardwareInput)
+                report()
             }
             .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidConnect)) { _ in
-                onChange(Self.hasConnectedHardwareInput)
+                report()
             }
             .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidDisconnect)) { _ in
-                onChange(Self.hasConnectedHardwareInput)
+                report()
             }
             .onReceive(NotificationCenter.default.publisher(for: .GCMouseDidConnect)) { _ in
-                onChange(Self.hasConnectedHardwareInput)
+                report()
             }
             .onReceive(NotificationCenter.default.publisher(for: .GCMouseDidDisconnect)) { _ in
-                onChange(Self.hasConnectedHardwareInput)
+                report()
             }
     }
 }

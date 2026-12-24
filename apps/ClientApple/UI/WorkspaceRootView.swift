@@ -142,18 +142,16 @@ struct WorkspaceRootView: View {
             DeviceGroupManagerSheetView(store: store)
         }
         .sheet(
-            item: Binding(
-                get: { isPrivacyLocked ? nil : store.activeGestureSheet },
-                set: { next in
-                    if next == nil, !isPrivacyLocked {
-                        store.dismissGestureSheet(markFirstRunDismissed: true)
+            isPresented: Binding(
+                get: { !isPrivacyLocked && store.isGestureListPresented },
+                set: { presented in
+                    if !presented {
+                        store.closeGestureList()
                     }
                 }
             )
-        ) { mode in
-            GestureGuideSheetView(mode: mode) {
-                store.dismissGestureSheet(markFirstRunDismissed: true)
-            }
+        ) {
+            GestureGuideSheetView(onClose: store.closeGestureList)
         }
         .sheet(
             isPresented: Binding(
@@ -333,7 +331,7 @@ extension WorkspaceRootView {
                 || showingFileImporter
                 || store.tailnetSignInSheet != nil
                 || store.displayFocusState.isDisplayFocusSheetPresented
-                || store.activeGestureSheet != nil
+                || store.isGestureListPresented
                 || store.isToolbarEditorPresented
                 || store.isResourceSheetPresented
                 || store.isHostUpdateSheetPresented
@@ -452,7 +450,7 @@ private extension WorkspaceRootView {
         cloudflareAuthHostname = nil
         store.tailnetSignInSheet = nil
         store.displayFocusState.isDisplayFocusSheetPresented = false
-        store.dismissGestureSheet(markFirstRunDismissed: false)
+        store.closeGestureList()
         store.dismissToolbarEditor()
         Task { await store.closeResourceSheet() }
         store.closeHostUpdateSheet()

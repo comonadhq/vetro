@@ -206,7 +206,7 @@ extension WorkspaceStore {
         }
         restoreScreenSetup()
         loadDeviceDisplayChoice()
-        presentGestureGuideIfNeededForConnectedSession()
+        startPracticeIfNeeded()
         await sendInitialProductivityStateOnWelcome()
     }
 

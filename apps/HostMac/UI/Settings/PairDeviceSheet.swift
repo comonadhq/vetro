@@ -78,7 +78,7 @@ struct PairDeviceSheet: View {
 
     private var instruction: String {
         guard !controller.hasPairedNewDevice else {
-            return "It can connect to this Mac from now on."
+            return "Practice in this field from your iPhone or iPad. Vetro does not keep the text."
         }
         guard offer?.isUsed != true else {
             return controller.pendingPairingApprovals.isEmpty
@@ -145,8 +145,7 @@ struct PairDeviceSheet: View {
             }
         } else if controller.hasPairedNewDevice {
             VStack(spacing: 16) {
-                KitGlyphTile(systemImage: "checkmark", tint: .green, size: 56)
-                    .accessibilityHidden(true)
+                PairingPracticeField()
                 busyLine
                 Button("Pair Another Device") {
                     requestedMode = .qrCode
@@ -273,5 +272,24 @@ struct PairDeviceSheet: View {
             return "This Mac has no network that a phone can reach. Connect it to Wi-Fi."
         }
         return "Vetro could not make a code. Close this window, then open Pair Device again."
+    }
+}
+
+private struct PairingPracticeField: View {
+    @State private var text = (["Click here, then type.", ""] + (3 ... 30).map { "Line \($0)" }).joined(separator: "\n")
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        TextEditor(text: $text)
+            .font(.title)
+            .foregroundStyle(palette.textPrimary.color)
+            .scrollContentBackground(.hidden)
+            .padding(10)
+            .frame(height: 190)
+            .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+            .focused($isFocused)
+            .accessibilityLabel("Practice Field")
+            .accessibilityIdentifier("host.practiceField")
+            .onAppear { isFocused = true }
     }
 }

@@ -328,6 +328,29 @@ struct HostPairDeviceSheetTests {
     }
 }
 
+extension HostPairDeviceSheetTests {
+    @Test("After a pairing, the sheet has a text field for the practice [control:host-pair-practice]")
+    func pairedSheetHasAPracticeField() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        let (sheet, window) = show(controller)
+        defer { window.orderOut(nil) }
+        controller.activePairingOffer = nil
+        controller.hasPairedNewDevice = true
+        let line = "Click here, then type."
+        #expect(try await waitForVisibleText(line, in: sheet).contains(line))
+        let field = try #require(Self.textView(in: sheet))
+        #expect(field.isEditable)
+        #expect(field.string.hasPrefix(line))
+        #expect(field.enclosingScrollView?.documentView?.frame.height ?? 0 > sheet.frame.height)
+    }
+
+    private static func textView(in view: NSView) -> NSTextView? {
+        view as? NSTextView ?? view.subviews.lazy.compactMap(textView).first
+    }
+}
+
 enum PermissionStep: Equatable, Sendable {
     case asked(HostPermission)
     case opened(String)

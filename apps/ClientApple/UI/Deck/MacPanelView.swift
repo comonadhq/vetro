@@ -34,6 +34,7 @@ struct MacPanelView: View {
         ScrollView {
             VStack(spacing: 14) {
                 header
+                ToolHintCard(store: store, tool: .mac)
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: min(tileWidth, Self.widestTile)), spacing: 10)],
                     spacing: 10

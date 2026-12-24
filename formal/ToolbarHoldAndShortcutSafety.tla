@@ -11,11 +11,9 @@ EXTENDS Integers, FiniteSets
  *    - Held modifiers emit real key-down on threshold and release on last key lift,
  *      blur, View-Only, Privacy Lock, disconnect, surface reset, or config change.
  *    - Held system actions and shortcuts fire at most once per hold.
- * 2) Client first-run Gesture Guide and manual Gesture List:
- *    - First connected session opens the first-run guide unless dismissed or locked.
- *    - Dismissing the first-run guide persists across later sessions so it stays
- *      hidden while the manual gesture list can still open and close.
- *    - Privacy Lock closes any open sheet without marking the first-run guide dismissed.
+ * 2) Client Gesture List:
+ *    - The list opens and closes, and Privacy Lock closes it.
+ *    - formal/FirstPractice.tla has the practice of the first Session.
  * 3) Host macOS gesture shortcut check (HostGestureShortcutChecker +
  *    HostSessionController+GestureShortcuts):
  *    - Checking com.apple.symbolichotkeys on Settings open, Session start, or manual
@@ -28,7 +26,7 @@ EXTENDS Integers, FiniteSets
 Keys == {"k1", "k2"}
 HoldConfigs == {"none", "modCmd", "action"}
 TouchPhases == {"idle", "down", "triggered"}
-GuideSheets == {"closed", "firstRun", "manualList"}
+GuideSheets == {"closed", "manualList"}
 MacShortcutStates == {"matching", "disabled", "remapped", "unreadable"}
 CheckResults == {"unchecked", "allMatching", "warningDisabled", "warningRemapped", "failed"}
 
@@ -51,7 +49,6 @@ VARIABLES
     touchPhase,
     actionFireCount,
     hostHeldCmd,
-    guideDismissed,
     guideSheet,
     macShortcutState,
     lastCheckedMacState,
@@ -68,7 +65,6 @@ vars == <<
     touchPhase,
     actionFireCount,
     hostHeldCmd,
-    guideDismissed,
     guideSheet,
     macShortcutState,
     lastCheckedMacState,
@@ -110,7 +106,6 @@ TypeOK ==
     /\ touchPhase \in [Keys -> TouchPhases]
     /\ actionFireCount \in [Keys -> 0..2]
     /\ hostHeldCmd \in BOOLEAN
-    /\ guideDismissed \in BOOLEAN
     /\ guideSheet \in GuideSheets
     /\ macShortcutState \in MacShortcutStates
     /\ lastCheckedMacState \in MacShortcutStates
@@ -131,7 +126,6 @@ Init ==
     /\ touchPhase = [k \in Keys |-> "idle"]
     /\ actionFireCount = [k \in Keys |-> 0]
     /\ hostHeldCmd = FALSE
-    /\ guideDismissed = FALSE
     /\ guideSheet = "closed"
     /\ macShortcutState \in MacShortcutStates
     /\ lastCheckedMacState = macShortcutState
@@ -142,15 +136,11 @@ ConnectSession ==
     /\ ~sessionConnected
     /\ sessionConnected' = TRUE
     /\ surfaceReady' = TRUE
-    /\ guideSheet' =
-         IF ~guideDismissed /\ ~privacyLocked /\ guideSheet = "closed"
-         THEN "firstRun"
-         ELSE guideSheet
     /\ PerformHostShortcutCheck
     /\ UNCHANGED <<
          keyConfig, viewOnly, focused, privacyLocked,
          touchPhase, actionFireCount, hostHeldCmd,
-         guideDismissed, macShortcutState
+         guideSheet, macShortcutState
        >>
 
 DisconnectSession ==
@@ -160,7 +150,7 @@ DisconnectSession ==
     /\ ClearAllHolds
     /\ UNCHANGED <<
          keyConfig, viewOnly, focused, privacyLocked,
-         guideDismissed, guideSheet,
+         guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -172,7 +162,7 @@ SetViewOnly(flag) ==
        ELSE UNCHANGED <<touchPhase, actionFireCount, hostHeldCmd>>
     /\ UNCHANGED <<
          keyConfig, sessionConnected, focused, privacyLocked, surfaceReady,
-         guideDismissed, guideSheet,
+         guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -184,7 +174,7 @@ SetFocused(flag) ==
        ELSE UNCHANGED <<touchPhase, actionFireCount, hostHeldCmd>>
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, privacyLocked, surfaceReady,
-         guideDismissed, guideSheet,
+         guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -195,7 +185,6 @@ EnterPrivacyLock ==
     /\ ClearAllHolds
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, surfaceReady,
-         guideDismissed,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -205,7 +194,7 @@ ExitPrivacyLock ==
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, surfaceReady,
          touchPhase, actionFireCount, hostHeldCmd,
-         guideDismissed, guideSheet,
+         guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -215,7 +204,7 @@ DropSurfaceReady ==
     /\ ClearAllHolds
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked,
-         guideDismissed, guideSheet,
+         guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -226,7 +215,7 @@ RestoreSurfaceReady ==
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked,
          touchPhase, actionFireCount, hostHeldCmd,
-         guideDismissed, guideSheet,
+         guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -236,7 +225,7 @@ TouchDown(k) ==
     /\ actionFireCount' = [actionFireCount EXCEPT ![k] = 0]
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         hostHeldCmd, guideDismissed, guideSheet,
+         hostHeldCmd, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -253,7 +242,7 @@ EvaluateHold(k) ==
        ELSE UNCHANGED <<touchPhase, actionFireCount, hostHeldCmd>>
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         guideDismissed, guideSheet,
+         guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -267,7 +256,7 @@ TouchUp(k) ==
              ELSE UNCHANGED hostHeldCmd
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         guideDismissed, guideSheet,
+         guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -282,17 +271,7 @@ EditToolbarConfig ==
     /\ ClearAllHolds
     /\ UNCHANGED <<
          sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         guideDismissed, guideSheet,
-         macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
-       >>
-
-DismissFirstRunGuide ==
-    /\ guideSheet = "firstRun"
-    /\ guideSheet' = "closed"
-    /\ guideDismissed' = TRUE
-    /\ UNCHANGED <<
-         keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         touchPhase, actionFireCount, hostHeldCmd,
+         guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -303,7 +282,6 @@ OpenManualGestureList ==
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
          touchPhase, actionFireCount, hostHeldCmd,
-         guideDismissed,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -313,7 +291,6 @@ CloseManualGestureList ==
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
          touchPhase, actionFireCount, hostHeldCmd,
-         guideDismissed,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -323,7 +300,7 @@ ChangeMacShortcutState(nextState) ==
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
          touchPhase, actionFireCount, hostHeldCmd,
-         guideDismissed, guideSheet,
+         guideSheet,
          lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -332,7 +309,7 @@ HostRecheckShortcuts ==
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
          touchPhase, actionFireCount, hostHeldCmd,
-         guideDismissed, guideSheet, macShortcutState
+         guideSheet, macShortcutState
        >>
 
 HostDismissShortcutWarning ==
@@ -342,7 +319,7 @@ HostDismissShortcutWarning ==
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
          touchPhase, actionFireCount, hostHeldCmd,
-         guideDismissed, guideSheet,
+         guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult
        >>
 
@@ -353,7 +330,7 @@ HostReopenShortcutWarning ==
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
          touchPhase, actionFireCount, hostHeldCmd,
-         guideDismissed, guideSheet,
+         guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult
        >>
 
@@ -370,7 +347,6 @@ Next ==
     \/ \E k \in Keys : EvaluateHold(k)
     \/ \E k \in Keys : TouchUp(k)
     \/ EditToolbarConfig
-    \/ DismissFirstRunGuide
     \/ OpenManualGestureList
     \/ CloseManualGestureList
     \/ \E s \in MacShortcutStates : ChangeMacShortcutState(s)
@@ -393,8 +369,8 @@ HeldActionFiresAtMostOnce ==
         /\ actionFireCount[k] <= 1
         /\ (touchPhase[k] # "triggered" => actionFireCount[k] = 0)
 
-DismissedGuideStaysHidden ==
-    guideDismissed => (guideSheet # "firstRun")
+TheLockClosesTheList ==
+    privacyLocked => guideSheet = "closed"
 
 ShortcutWarningMatchesState ==
     /\ (warningDismissed => HasAlert(hostCheckResult))
