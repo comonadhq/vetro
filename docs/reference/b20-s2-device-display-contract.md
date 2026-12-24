@@ -24,6 +24,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 
 - An iPad in Full uses the whole window.
 - An iPhone in Full uses the screen without the corner areas at both ends of the long side. The round corners then do not hide the Apple menu and the clock.
+- In Full, the picture of the Vetro Display uses 95 percent or more of an iPad in each direction. On an iPhone in landscape, it uses 80 percent or more. A Mac display of another shape has bands.
 - An open foldable has no safe area at its sides. The rule then uses the space at the bottom edge, which is 34 points on the simulator.
 - The keyboard of the phone does not change the region.
 - The Mac keyboard in Full does not change the region, because a person opens it often. On a narrow screen the picture then sits above the keys, with bands at its sides.
@@ -89,7 +90,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | Criterion | Control | Test file |
 |---|---|---|
 | DISP-SHAPE-1 | `device-display-shape` | `Tests/CoreProtocolTests/CaptureSurfaceTests.swift` |
-| DISP-SHAPE-1 | `device-display-fill`, `device-display-pad`, `device-display-rest`, `device-display-no-loop`, `device-display-corners`, `device-display-fold` | `apps/ClientAppleTests/DisplayFitTests.swift` |
+| DISP-SHAPE-1 | `device-display-fill`, `device-display-pad`, `device-display-rest`, `device-display-no-loop`, `device-display-corners`, `device-display-fold`, `device-display-share` | `apps/ClientAppleTests/DisplayFitTests.swift` |
 | DISP-SHAPE-1 | `device-display-view`, `device-display-ios-keyboard` | `apps/ClientAppleTests/DeviceDisplayViewTests.swift` |
 | DISP-TEXT-1 | `device-display-text`, `device-display-narrow` | `apps/ClientAppleTests/DisplayFitTests.swift` |
 | DISP-TEXT-1 | `host-vetro-scale` | `apps/HostMacTests/HostVetroDisplayTests.swift` |

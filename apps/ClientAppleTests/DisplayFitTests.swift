@@ -59,6 +59,25 @@ struct DisplayFitTests {
         }
     }
 
+    @Test("The Vetro Display gives the Mac nearly the whole screen in Full [control:device-display-share]")
+    func vetroDisplayUsesTheScreen() throws {
+        for pad in Self.pads {
+            for isWide in [true, false] {
+                #expect(try Self.share(on: pad, isWide: isWide) >= 0.95, "\(pad) \(isWide)")
+            }
+        }
+        for phone in Self.phones {
+            #expect(try Self.share(on: phone, isWide: true) >= 0.8, "\(phone)")
+        }
+    }
+
+    private static func share(on screen: DeviceScreen, isWide: Bool) throws -> CGFloat {
+        let snapshot = screen.snapshot(isWide: isWide, view: .full)
+        let mac = try macPoints(of: FoldGeometryAdapter.displayFit(for: snapshot), at: .standard)
+        let picture = PredictedCursorState.fittedVideoRect(videoSize: mac, in: snapshot.containerSize)
+        return picture.width * picture.height / (snapshot.containerSize.width * snapshot.containerSize.height)
+    }
+
     @Test("A narrow iPad window keeps three sizes or offers none [control:device-display-narrow]", arguments: [
         NarrowWindow(width: 417, height: 1210, offersSizes: true),
         NarrowWindow(width: 516, height: 1376, offersSizes: true),

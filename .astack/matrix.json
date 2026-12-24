@@ -2211,7 +2211,8 @@
         "device-display-corners",
         "device-display-fold",
         "device-display-view",
-        "device-display-ios-keyboard"
+        "device-display-ios-keyboard",
+        "device-display-share"
       ]
     },
     {
