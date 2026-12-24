@@ -8,13 +8,16 @@ This document gives the rules for the start, the sharing and the status line of 
 - `turnSharingOn` and `turnSharingOff` are the only places that change it (`apps/HostMac/State/HostSessionController+Sharing.swift`). The setup screen and the buttons call them.
 - `sharingGoal` is a pure function. It gives `listen`, `keep` or `stop` from the choice, the paired devices, the open setup work and the Session.
 - `reconcileSharing` runs one pass at a time. A trigger during a pass causes one more pass.
-- The launch, a new choice, new setup work and a removed device each trigger a pass. A network that returns and the next try do so too.
+- The launch, a new choice, new setup work and a removed device each trigger a pass. A network that returns, a failed update and the next try do so too.
+- With no paired phone, the Host listens only while Pair Device or Remote Access is open, or while a remote sign-in is in progress.
 - The pass asks for port 47800, and then for any free port. After a failure it tries again each 10 seconds.
 - When the Keychain does not give the device list, the pass keeps the listener as it is and reads the list again.
-- A stop closes the listener at once. It does not wait for a pass.
+- A stop ends the sharing at once and does not wait for a pass. The same teardown closes the listener.
 - A start that ends after a stop finds a new hosting number and closes its listener.
-- With sharing off, a remote sign-in and a tunnel do not start the listener.
+- With sharing off, the sign-in and tunnel buttons are off, and one line says to start sharing.
+- When the network returns, the Host starts a saved tunnel again only when its last start failed. A tunnel that the owner stopped stays off.
 - An update from the phone starts sharing one time, also before the setup. A later launch then waits for the setup.
+- A failed update does not start sharing after a stop by the owner.
 
 ## View-Only
 
@@ -28,20 +31,23 @@ This document gives the rules for the start, the sharing and the status line of 
 - The Mac app holds `run.lock` in its support folder for its whole life. A normal end writes `quit` into it (`apps/HostMac/Keeper/HostRunLock.swift`).
 - A free lock with no quit mark means a fault. The helper opens the Mac app at once, then after 5, 15, 30 and 60 seconds (`apps/HostMac/Keeper/HostKeeperPolicy.swift`). There is no last try. Ten minutes with no fault set the wait to 0 again.
 - After a quit, the Mac app stays closed. The helper opens it after the next sign-in.
-- The helper replaces the earlier login item. When macOS refuses the helper, the earlier item stays.
+- A helper that starts while the Mac app runs, as after the setup, does not count as a sign-in.
+- The helper removes an old quit mark before it opens the Mac app, so a failed start counts as a fault.
+- The helper replaces the earlier login item only after macOS allows it. Until then, the earlier item stays.
 - A test with a small app measured 0.1 seconds from the first fault to the new start, and 5.2 seconds from the second one.
 
 ## Status line
 
 - `HostConnectStatus` gives one line and at most one step (`apps/HostMac/State/HostConnectStatus.swift`). Only a line that starts with "A phone cannot connect" means no connection.
 - The menu bar panel and the window show the line first (`apps/HostMac/UI/HostConnectStatusView.swift`). A screen that already has the button of the step does not show it again.
+- The line reads the permissions and the login item again each time the Mac app becomes active.
 - The line does not see a firewall or a router that blocks the phone.
 
 ## Acceptance criteria
 
 - The setup shows Start With the Mac and Share by Itself, both on, before each other screen. It explains the prompt of macOS and the sign-in after a restart [criterion:SELF-SETUP-1].
 - With sharing on and a paired phone, a launch starts the listener with no click. A stop by the owner stays off after each later launch [criterion:SELF-SHARE-1].
-- With no paired phone, the Host listens only while Pair Device or a remote sign-in is open [criterion:SELF-SHARE-2].
+- With no paired phone, the Host listens only while Pair Device or Remote Access is open. A sign-in in progress keeps the listener too [criterion:SELF-SHARE-2].
 - The first text of the menu bar panel and of the window says if a phone can connect. It gives at most one step [criterion:SELF-STATUS-1].
 - After a fault, the helper opens the Mac app. After a quit, the Mac app stays closed [criterion:SELF-START-1].
 
@@ -51,7 +57,9 @@ This document gives the rules for the start, the sharing and the status line of 
 |---|---|---|
 | SELF-SETUP-1 | `host-setup-screen`, `host-setup-confirm` | `apps/HostMacTests/HostSetupViewTests.swift` |
 | SELF-SHARE-1 | `host-share-goal`, `host-share-launch`, `host-share-owner-stop`, `host-share-read-retry`, `host-share-view-only`, `host-view-only-returns` | `apps/HostMacTests/HostSharingTests.swift` |
-| SELF-SHARE-2 | `host-share-no-device` | `apps/HostMacTests/HostSharingTests.swift` |
+| SELF-SHARE-1 | `host-share-failed-update` | `apps/HostMacTests/HostRemoteUpdateRelaunchTests.swift` |
+| SELF-SHARE-1 | `host-cf-network-return` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
+| SELF-SHARE-2 | `host-share-no-device`, `host-share-sign-in`, `host-share-update-resume` | `apps/HostMacTests/HostSharingTests.swift` |
 | SELF-STATUS-1 | `host-status-line` | `apps/HostMacTests/HostConnectStatusTests.swift` |
 | SELF-STATUS-1 | `host-status-first` | `apps/HostMacTests/HostMenuBarTests.swift` |
 | SELF-START-1 | `host-keeper-delays`, `host-keeper-quit`, `host-run-lock`, `host-run-lock-child`, `host-login-item` | `apps/HostMacTests/HostKeeperTests.swift` |

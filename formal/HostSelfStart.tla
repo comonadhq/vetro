@@ -4,7 +4,7 @@ EXTENDS Naturals
 CONSTANT EpochLimit
 
 Wishes == {"notSet", "on", "off"}
-Works == {"pairing", "remoteSignIn"}
+Works == {"pairing", "remoteAccess"}
 Apps == {"runs", "quit", "fault"}
 
 VARIABLES wish, devices, work, app, epoch, startEpoch, listening, passPending, signedInAgain, openedAfterQuit

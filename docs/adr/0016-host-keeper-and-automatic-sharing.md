@@ -24,7 +24,7 @@ The Host saves one value: not set, on or off. A setup screen sets it one time. S
 
 ### D2. The Mac listens only for a paired phone or an open setup step
 
-One pass compares that choice, the paired devices and the open setup work with the listener. With no paired phone, the Mac listens only while Pair Device or a remote sign-in is open.
+One pass compares that choice, the paired devices and the open setup work with the listener. With no paired phone, the Mac listens only while Pair Device or Remote Access is open, or while a sign-in is in progress.
 
 ### D3. A login item helper opens Vetro for Mac
 

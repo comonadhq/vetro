@@ -44,6 +44,14 @@
       "obligation": "SELF-SHARE-1"
     },
     {
+      "path": "Sources/CapturePipeline/**",
+      "obligation": "SM-STOP-1"
+    },
+    {
+      "path": "Tests/CapturePipelineTests/**",
+      "obligation": "SM-STOP-1"
+    },
+    {
       "path": "docs/**",
       "obligation": "SELF-SHARE-1"
     },

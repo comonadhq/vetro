@@ -259,7 +259,9 @@
     "apps/HostMacTests/HostSharingTests.swift",
     "apps/HostMacTests/HostConnectStatusTests.swift",
     "apps/HostMacTests/HostMenuBarTests.swift",
-    "apps/HostMacTests/HostKeeperTests.swift"
+    "apps/HostMacTests/HostKeeperTests.swift",
+    "Tests/CapturePipelineTests/CaptureUserStopPropagationTests.swift",
+    "apps/HostMacTests/HostRemoteUpdateRelaunchTests.swift"
   ],
   "links": [
     {
@@ -1693,7 +1695,10 @@
       "criterion": "SM-STOP-1",
       "controls": [
         "host-user-stop-input",
-        "host-user-stop-display-change"
+        "host-user-stop-display-change",
+        "host-user-stop-reconnect",
+        "host-user-stop-new-surface",
+        "capture-user-stop-first"
       ]
     },
     {
@@ -1803,13 +1808,17 @@
         "host-share-owner-stop",
         "host-share-read-retry",
         "host-share-view-only",
-        "host-view-only-returns"
+        "host-view-only-returns",
+        "host-share-failed-update",
+        "host-cf-network-return"
       ]
     },
     {
       "criterion": "SELF-SHARE-2",
       "controls": [
-        "host-share-no-device"
+        "host-share-no-device",
+        "host-share-sign-in",
+        "host-share-update-resume"
       ]
     },
     {
