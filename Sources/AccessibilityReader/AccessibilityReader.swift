@@ -73,12 +73,14 @@ public actor AccessibilityReader {
         var found: [FoundCommand] = []
         var readCount = 0
         var index = 0
-        while index < waiting.count, readCount < Self.maxItems, !Task.isCancelled {
+        var hasUnreadMenu = false
+        while index < waiting.count, readCount < Self.maxItems, port.now < deadline, !Task.isCancelled {
             let menu = waiting[index]
-            guard let level = try itemsBeforeTheDeadline(of: menu.element, until: deadline) else {
-                break
-            }
             index += 1
+            guard let level = try itemsUnlessSilent(of: menu.element, until: deadline) else {
+                hasUnreadMenu = true
+                continue
+            }
             readCount += level.count
             for item in MenuRules.offered(level, depth: menu.path.count, opensWebPages: front.opensWebPages) {
                 let path = menu.path + [item.node.title]
@@ -101,12 +103,13 @@ public actor AccessibilityReader {
         guard !Task.isCancelled else {
             return nil
         }
-        guard !found.isEmpty || index == waiting.count else {
+        hasUnreadMenu = hasUnreadMenu || index < waiting.count
+        guard !found.isEmpty || !hasUnreadMenu else {
             return .notResponding(front.app)
         }
         let ranked = found.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }
         let rows = ranked.prefix(MenuWireLimits.maxMatches).map(\.element.match)
-        let hasMore = index < waiting.count || found.count > rows.count
+        let hasMore = hasUnreadMenu || found.count > rows.count
         return (try? MenuMatches(app: front.app, rows: rows, hasMore: hasMore)).map(MenuSearchOutcome.found) ?? .noMenus
     }
 
@@ -170,7 +173,7 @@ public actor AccessibilityReader {
         return menus
     }
 
-    private func itemsBeforeTheDeadline(
+    private func itemsUnlessSilent(
         of menu: AccessibilityElement,
         until deadline: ContinuousClock.Instant
     ) throws(AccessibilityFailure) -> [MenuNode]? {

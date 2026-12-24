@@ -223,11 +223,12 @@ struct AccessibilityReaderTests {
     func itemWithNoAnswerDropsItsMenu() async throws {
         let menus = FakeMenus([
             FakeItem("File", items: [FakeItem("Save")]),
-            FakeItem("Slow", items: [FakeItem("Save All"), FakeItem("Hangs")])
+            FakeItem("Slow", items: [FakeItem("Save All"), FakeItem("Hangs")]),
+            FakeItem("Window", items: [FakeItem("Save Window")])
         ])
         menus.state.withLock { $0.silentTitles = ["Hangs"] }
 
-        #expect(try await rows(menus, "save").map(\.path.last) == ["Save"])
+        #expect(try await rows(menus, "save").map(\.path.last) == ["Save", "Save Window"])
         let nothing = try await reader(menus).searchMenus(for: MenuSearchText("close"), in: front())
         #expect(try nothing == .notResponding(front().app))
     }
