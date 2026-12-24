@@ -73,6 +73,7 @@ protocol HostRemoteUpdateDriving: AnyObject {
     var availability: HostUpdateAvailability { get }
     var entitlementMode: EntitlementMode { get }
     var isBusyWithLocalUpdate: Bool { get }
+    var isRelaunchingForUpdate: Bool { get }
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)? { get set }
     var onBeforeRelaunch: (@MainActor (UUID, HostUpdateVersionInfo) async -> Bool)? { get set }
     var onFinishRelaunchTeardown: (@MainActor (HostUpdateVersionInfo) async -> Void)? { get set }
@@ -97,6 +98,7 @@ final class InertHostRemoteUpdateDriver: HostRemoteUpdateDriving {
     let availability: HostUpdateAvailability
     let entitlementMode: EntitlementMode
     var isBusyWithLocalUpdate = false
+    let isRelaunchingForUpdate = false
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
     var onBeforeRelaunch: (@MainActor (UUID, HostUpdateVersionInfo) async -> Bool)?
     var onFinishRelaunchTeardown: (@MainActor (HostUpdateVersionInfo) async -> Void)?

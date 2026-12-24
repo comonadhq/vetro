@@ -2400,7 +2400,12 @@
     {
       "criterion": "END-HOST-1",
       "controls": [
-        "host-end-reason"
+        "host-end-reason",
+        "host-quit-older-phone",
+        "quit-reason-wire",
+        "host-quit-before-welcome",
+        "host-cf-quit-reason",
+        "host-quit-power"
       ]
     },
     {

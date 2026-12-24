@@ -82,9 +82,9 @@ struct ClientFeatureNegotiationTests {
     @Test("Client sends local features, computes intersection on welcome, and clears on disconnect")
     func clientNegotiatesFeaturesOnInitialConnectAndClearsOnDisconnect() async throws {
         let hostKey = NoisePrivateKey()
-        let hostOnlyBit = ProtocolFeatureSet(rawValue: UInt64(1) << 18)
-        let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 19)
-        let clientOnlyBit = ProtocolFeatureSet(rawValue: UInt64(1) << 20)
+        let hostOnlyBit = ProtocolFeatureSet(rawValue: UInt64(1) << 50)
+        let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 51)
+        let clientOnlyBit = ProtocolFeatureSet(rawValue: UInt64(1) << 52)
 
         let hostFeatures = ProtocolFeatureSet.v1Baseline.union(hostOnlyBit).union(sharedFutureBit)
         let clientFeatures = ProtocolFeatureSet.v1Baseline.union(sharedFutureBit).union(clientOnlyBit)
@@ -131,8 +131,8 @@ struct ClientFeatureNegotiationTests {
     @Test("Failover route dialer carries local features in hello and preserves negotiated features from welcome")
     func failoverDialerPreservesNegotiatedFeatures() async throws {
         let hostKey = NoisePrivateKey()
-        let hostOnlyBit = ProtocolFeatureSet(rawValue: UInt64(1) << 21)
-        let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 22)
+        let hostOnlyBit = ProtocolFeatureSet(rawValue: UInt64(1) << 53)
+        let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 54)
         let hostFeatures = ProtocolFeatureSet.v1Baseline.union(hostOnlyBit).union(sharedFutureBit)
         let clientFeatures = ProtocolFeatureSet.v1Baseline.union(sharedFutureBit)
         let expected = ProtocolFeatureSet.v1Baseline.union(sharedFutureBit)

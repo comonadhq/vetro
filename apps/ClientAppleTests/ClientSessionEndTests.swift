@@ -28,6 +28,12 @@ struct ClientSessionEndTests {
             action: .wake
         ),
         Row(
+            reason: .hostQuit,
+            title: "Vetro closed on Studio Mac.",
+            nextStep: "Open Vetro on the Mac to connect again.",
+            action: nil
+        ),
+        Row(
             reason: .hostStopped,
             title: "Sharing is off on Studio Mac.",
             nextStep: "Turn it on in Vetro on the Mac.",

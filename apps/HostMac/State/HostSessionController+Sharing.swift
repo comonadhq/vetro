@@ -57,12 +57,21 @@ extension HostSessionController {
     func shutdownForTermination() async {
         stopManagingSharing()
         let deadline = ContinuousClock.now + .milliseconds(750)
-        await endConnection(ofSession: activeSessionID, reason: .hostStopped, until: subDeadline(within: deadline))
+        let reason = quitReason
+        let stopped = markHostingStopped()
+        await endConnection(ofSession: stopped.sessionID, reason: reason, until: subDeadline(within: deadline))
         let signInTask = cloudflareSignInTask
         let tunnelStopTask = Task { await stopCloudflareTunnel() }
-        await stopHosting(teardownDeadline: deadline)
+        await stopHosting(teardownDeadline: deadline, stopped: stopped)
         await awaitPriorHostingStop(tunnelStopTask, deadline: deadline)
         await awaitPriorHostingStop(signInTask, deadline: deadline)
+    }
+
+    private var quitReason: RevokeSessionReason {
+        guard activeSessionWelcomeSent else {
+            return .hostStopped
+        }
+        return remoteUpdate.driver.isRelaunchingForUpdate ? .hostUpdating : .hostQuit
     }
 
     func turnSharingOn() async {

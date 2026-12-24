@@ -389,10 +389,13 @@ extension HostSessionController {
         await refreshTailscaleRoute(expectedEpoch: startedEpoch)
     }
 
-    func stopHosting(teardownDeadline: ContinuousClock.Instant? = nil) async {
+    func stopHosting(
+        teardownDeadline: ContinuousClock.Instant? = nil,
+        stopped: StoppedHostingSnapshot? = nil
+    ) async {
         let isBounded = teardownDeadline != nil
         let deadline = teardownDeadline ?? (ContinuousClock.now + .milliseconds(750))
-        let stopped = markHostingStopped()
+        let stopped = stopped ?? markHostingStopped()
         let stopToken = UUID()
         let previousStop = hostingStopTask
         let stopTask = Task { @MainActor in

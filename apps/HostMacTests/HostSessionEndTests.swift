@@ -12,12 +12,14 @@ struct HostSessionEndTests {
         case sleepOfTheMac
         case stopOfTheSharing
         case quitOfTheApp
+        case restartForAnUpdate
 
         var reason: RevokeSessionReason {
             switch self {
             case .sleepOfTheMac: .hostSleeping
             case .stopOfTheSharing: .hostStopped
-            case .quitOfTheApp: .hostStopped
+            case .quitOfTheApp: .hostQuit
+            case .restartForAnUpdate: .hostUpdating
             }
         }
     }
@@ -28,10 +30,13 @@ struct HostSessionEndTests {
     )
     func eachEndReachesThePhone(stop: Stop) async throws {
         let sleep = ScriptedSystemSleep()
+        let updater = ScriptedRemoteUpdateDriver()
+        updater.isRelaunchingForUpdate = stop == .restartForAnUpdate
         let harness = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: false,
             expectedPasswordToUnlock: nil,
-            sleepObserver: sleep
+            sleepObserver: sleep,
+            updateDriver: updater
         )
         defer { Task { await harness.stop() } }
         _ = try await harness.awaitNextSurfaceOutcome()
@@ -39,13 +44,33 @@ struct HostSessionEndTests {
         switch stop {
         case .sleepOfTheMac: await sleep.macWillSleep()
         case .stopOfTheSharing: await harness.controller.turnSharingOff()
-        case .quitOfTheApp: await harness.controller.shutdownForTermination()
+        case .quitOfTheApp, .restartForAnUpdate: await harness.controller.shutdownForTermination()
         }
 
         #expect(await receivedReason(on: harness) == stop.reason)
         #expect(harness.controller.activeSessionID == nil)
         #expect(!harness.controller.isCaptureActive)
         #expect(harness.controller.isHosting == (stop == .sleepOfTheMac))
+    }
+
+    @Test("A phone that does not know the quit reason gets the older one [control:host-quit-older-phone]")
+    func olderPhoneGetsTheOlderReason() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        try await harness.send(.hello(HelloPayload(
+            deviceName: "Owner iPhone",
+            supportsHEVC: true,
+            features: .v1Baseline.subtracting(.quitReason)
+        )))
+        _ = try await harness.awaitNextSurfaceOutcome()
+
+        await harness.controller.shutdownForTermination()
+
+        #expect(await receivedReason(on: harness) == .hostStopped)
     }
 
     @Test("A stopped Host follows no sleep, and a new start follows it again [control:host-sleep-observer-life]")
@@ -64,6 +89,55 @@ struct HostSessionEndTests {
         try await harness.controller.startHosting(port: 0)
 
         #expect([whileSharing, afterStop, sleep.isObserved] == [true, false, true])
+    }
+
+    @Test("A quit before the welcome gives the reason that each phone accepts [control:host-quit-before-welcome]")
+    func quitBeforeTheWelcomeGivesTheOlderReason() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        await harness.captureSource.holdNextStart()
+        try await harness.sendHello()
+        await harness.captureSource.awaitHeldStart()
+
+        await harness.controller.shutdownForTermination()
+        await harness.captureSource.releaseHeldStart()
+
+        #expect(await receivedReason(on: harness) == .hostStopped)
+    }
+
+    @Test("After Quit, no other phone puts the Mac to sleep [control:host-quit-power]")
+    func quitClosesThePowerRequestsFirst() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        let isMacAsleep = Mutex(false)
+        let quickSleep = ShortPowerActionRequest(
+            requestID: UUID(),
+            action: .sleep,
+            peerPublicKey: harness.clientKey.publicKey,
+            transportKind: .localNetwork,
+            performIfAuthorized: { call in
+                isMacAsleep.withLock { $0 = true }
+                return call() == true ? .accepted : .rejected
+            }
+        )
+
+        let quit = Task { @MainActor in await harness.controller.shutdownForTermination() }
+        await Task.yield()
+        let answer = await harness.controller.handleShortPowerAction(quickSleep)
+        await quit.value
+        let didAskTheMac = isMacAsleep.withLock { $0 }
+
+        #expect(answer.status == .refusedNotReady)
+        #expect(!didAskTheMac)
+        #expect(await receivedReason(on: harness) == .hostQuit)
     }
 
     @Test("A sleep notice that comes too late ends no Session [control:host-sleep-late]")

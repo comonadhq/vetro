@@ -51,6 +51,8 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, HostRe
     var onCommittedPreparationFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
     var onRelaunchHandoffFailed: (@MainActor (HostUpdateFailureReason) async -> Void)?
 
+    var isRelaunchingForUpdate = false
+
     var isBusyWithLocalUpdate: Bool {
         guard let updater, let userDriver else {
             return false

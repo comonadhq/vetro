@@ -234,7 +234,7 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .hello, .welcome, .ping, .pong:
             true
         case let .revokeSession(reason):
-            reason == .hostUpdating ? hasExchangedHello : true
+            reason.requiredFeature == nil || hasExchangedHello
         case .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
@@ -277,6 +277,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.inputBlockReasons, "inputBlockReasons")
         case .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             (.menuCommands, "menuCommands")
+        case .revokeSession(reason: .hostQuit):
+            (.quitReason, "quitReason")
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,

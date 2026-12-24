@@ -16,7 +16,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 ## Protocol v9 wire messages and typed revoke reasons
 
 - `ControlMessage.currentProtocolVersion` is 9, and `hello` or `welcome` at version 8 fails with `unsupportedProtocolVersion(8)` (`Sources/CoreProtocol/ControlMessage.swift`).
-- `PowerAndResourcesTypes.swift` defines `RevokeSessionReason` (`1` to `5`), `PowerActionKind`, `PowerActionStatus`, `PowerActionResult`, `HostBatteryState`, and `HostResourceSnapshot` (`Sources/CoreProtocol/PowerAndResourcesTypes.swift`).
+- `PowerAndResourcesTypes.swift` defines `RevokeSessionReason` (`1` to `7`), `PowerActionKind`, `PowerActionStatus`, `PowerActionResult`, `HostBatteryState`, and `HostResourceSnapshot` (`Sources/CoreProtocol/PowerAndResourcesTypes.swift`).
 - Tag 10 `revokeSession(reason:)` carries a 1-byte `RevokeSessionReason` code with 0 free text (`Sources/CoreProtocol/ControlMessage.swift`).
 - Tags 28 to 32 encode `lockMac`, `sleepMac`, `powerActionResult`, `setResourceWatch`, and `resourceSnapshot` (`Sources/CoreProtocol/ControlMessage+PowerResourcesCodec.swift`).
 - `SessionStateMachine` enforces Host or Client direction and negotiation state for tags 28 to 32 (`Sources/CoreProtocol/SessionStateMachine.swift`).

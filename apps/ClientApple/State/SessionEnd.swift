@@ -102,6 +102,7 @@ enum SessionEnd: Equatable, Sendable {
         case .sessionPreempted: .macBusy
         case .policyDenied: .accessRefused
         case .hostUpdating: .macAppUpdates
+        case .hostQuit: .macAppClosed
         }
     }
 

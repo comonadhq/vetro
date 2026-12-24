@@ -35,7 +35,7 @@ It also holds the owner live spike and device walk script for B10/S3 step 6.
 - `terminate()` returns after the exit of the program. After 500 ms, the Host ends it by force.
 - Each sign-in locks its staging folder. When the Host starts, it removes each `vetro-cf-signin-` folder that has no lock. It skips links and other names.
 - A stop closes the tunnel connection and the local connection of the phone at the same time as `cloudflared`.
-- A quit has 750 ms. It stops `cloudflared` first, so the end by force after 500 ms comes in time. It also waits for the cleanup of each sign-in, also after a cancel. A new sign-in waits for the cleanup of the last one, at most 750 ms.
+- A quit has 750 ms. With an open Session, it first sends the reason, for 150 ms at most (`docs/reference/session-end-contract.md`). Then it stops `cloudflared` before all other steps, so the end by force after 500 ms comes in time. It also waits for the cleanup of each sign-in, also after a cancel. A new sign-in waits for the cleanup of the last one, at most 750 ms.
 - After a crash of the Host, a sign-in program can live on for some time and write its file one more time. The next start of the Host removes that file.
 - `formal/CloudflareSignInCleanup.tla` models the folder, the lock, a crash and a second copy of the app.
 

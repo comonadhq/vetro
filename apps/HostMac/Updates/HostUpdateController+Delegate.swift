@@ -119,7 +119,12 @@ extension SparkleHostUpdateController: SPUUpdaterDelegate {
         return allowSparkleRelaunch
     }
 
+    func updaterWillRelaunchApplication(_: SPUUpdater) {
+        isRelaunchingForUpdate = true
+    }
+
     func updater(_: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        isRelaunchingForUpdate = false
         handleUpdateCycleFinished(updateCheck: updateCheck, error: error as NSError?)
     }
 }

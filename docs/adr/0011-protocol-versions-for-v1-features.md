@@ -68,6 +68,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-24: `B23/S1` (`#251`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 14 (`menuCommands`) inside `v1Baseline`. `ControlMessage` allocates tags 52 to 55 in `ControlMessage+MenuCommandCodec.swift`. Tag 52 (`searchMenuCommands`) carries a request ID and 1 to 128 bytes of text. Tag 53 (`menuSearchAnswer`) carries at most 20 matches of one app, or a typed reason. Tag 54 (`runMenuCommand`) carries the surface revision of a key press, the app and the full menu path. Tag 55 (`menuRunResult`) carries one typed result. A title has at most 256 bytes and no control character, and a path has 2 to 6 titles. `SessionStateMachine` checks the direction, the negotiation and bit 14.
 
+> Amended 2026-12-24: `#238` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 22 (`quitReason`) inside `v1Baseline`. `RevokeSessionReason` adds raw value 7 (`hostQuit`) on tag 10. The Host sends it when Vetro for Mac quits, and it sends `hostStopped` to a peer without bit 22. `SessionStateMachine` accepts `hostQuit` only after `hello` and `welcome`, and only with bit 22.
+
 ## Domain and effects
 
 Terms. Host, Client, Session
