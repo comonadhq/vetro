@@ -62,7 +62,7 @@ export const guideScreens = {
   ),
   connection: screen(
     "client-connection-check", 750, 1631,
-    "Connection Check showing reachability for Local Network and Tailscale, and the plan requirement for Cloudflare Tunnel",
+    "Connection Check showing that Local Network, Tailscale and Cloudflare Tunnel are reachable, each with a button to connect",
     "Connection Check lists each route and lets you connect on a reachable route.",
   ),
   display: screen(

@@ -499,7 +499,7 @@ test("each text about the Lock Screen names the unlock that the owner can turn o
 });
 
 test("the site offers one plan and no free Mac [control:site-one-plan]", () => {
-  const oldOffers = [/Vetro Personal/, /free tier/i, /\bOne (paired )?Mac (is )?free/i, /Device Groups/];
+  const oldOffers = [/Vetro Personal/, /free tier/i, /\bOne (paired )?Mac (is )?free/i, /Device Groups/, /plan requirement/i];
   const files = walk("src").filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
   assert.ok(files.length > 0);
   for (const file of files.filter((file) => !file.endsWith("privacy-policy.ts"))) {
