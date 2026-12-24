@@ -15,7 +15,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - The checks use the free Macs of GitHub. With Xcode 27, about one Mac at a time is free for this repository.
 - GitHub stops a job that finds no Mac in about 15 minutes: `The job was not acquired by Runner of type hosted even after multiple attempts`. Four jobs at the same time then stop each other.
 - `#280` needed 6 attempts and 158 minutes. Its four jobs ran 84 minutes. One job after the other needs one attempt.
-- A push to `main` starts no Mac job, because the pull request tested the same files. The checks run on `main` each night, and by hand with `workflow_dispatch`. The run at night also keeps the stored Go library.
+- A push to `main` starts no Mac job, because the pull request tested the same files. The checks and the relay test (`relay-perf.yml`) run on `main` each night, and by hand with `workflow_dispatch`. The run at night also keeps the stored Go library.
 
 ## Go library
 

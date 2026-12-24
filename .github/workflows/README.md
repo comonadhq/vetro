@@ -4,10 +4,10 @@
 | --- | --- | --- | --- |
 | CI | `ci.yml` | Every pull request, each night on `main`, and `workflow_dispatch` | App jobs run unless the diff is website-only. `paths-ignore` is not used. A skipped job reports success, so a required check does not stay pending. |
 | Website | `website.yml` | Push to `main` and pull requests that touch `apps/website/**` or `.github/workflows/**` | Lint, type-check, test, and build in `apps/website`. |
-| Relay Perf | `relay-perf.yml` | Push to `main`. Pull requests that touch `Packages/VetroTailnet/go/relay/**`, the Go module files, `build-tags`, or `.github/workflows/**` | On push, the perf job is skipped when the diff is website-only. On a pull request the path list above is the filter. |
+| Relay Perf | `relay-perf.yml` | Each night on `main`, `workflow_dispatch`, and pull requests that touch `Packages/VetroTailnet/go/relay/**`, the Go module files, `build-tags` or this workflow | The path list is the filter. |
 | Release VetroHost | `release-host-dmg.yml` | Push of a `v*` tag, and `workflow_dispatch` | None. Appcast generation and the Homebrew cask step stay in this workflow. |
 
-Only the CI workflow has a schedule.
+CI and Relay Perf have a schedule at night. A push to `main` starts no Mac job.
 
 ## CI jobs
 
