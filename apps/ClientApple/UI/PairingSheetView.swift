@@ -192,7 +192,7 @@ private extension PairingSheetView {
                     TextField("Name", text: $manualInput.hostName, prompt: Text("Optional"))
                 }
                 if let cfHostname = parsedManualCloudflareHostname {
-                    KitActionRow(title: "Configure Cloudflare Access") {
+                    KitActionRow(title: VetroFunction.cloudflareSignIn.title) {
                         attempt.auth.openManualConfiguration(
                             forHostname: cfHostname,
                             currentManualInput: manualInput
@@ -255,7 +255,7 @@ private extension PairingSheetView {
                     title: notice
                 )
                 if notice == attempt.errorMessage, let pendingPrompt = attempt.auth.pendingRetryPrompt {
-                    KitActionRow(title: "Configure Cloudflare Access (\(pendingPrompt.hostname))") {
+                    KitActionRow(title: "Cloudflare Sign-In (\(pendingPrompt.hostname))") {
                         attempt.auth.openPendingRetryPrompt()
                     }
                 }

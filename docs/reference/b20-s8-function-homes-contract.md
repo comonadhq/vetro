@@ -112,5 +112,5 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 
 - `docs/reference/b20-s9-function-search-contract.md` holds the list in the code and the test that fails for a second home.
 - The website still names the old places. `apps/website/src/lib/guides.ts`, `workspace-guides.ts` and `guide-screens.ts` need new texts and pictures with the release of this version.
-- Pair Mac still has the button Configure Cloudflare Access, because the privacy policy names it. The owner must approve the new text of the policy first.
+- The privacy policy names Add Mac, Enter Details Instead, Cloudflare Sign-In, Clear Saved Credentials and Remove Mac. The owner approves a change of these names first.
 - No person walked the new places yet.
