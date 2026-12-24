@@ -3,8 +3,10 @@ import CryptoNoise
 import Foundation
 import Network
 import NetworkAdapters
+import SwiftUI
 import Testing
 import TransportCore
+import UIKit
 @testable import VetroClient
 
 private let unreached = """
@@ -156,14 +158,37 @@ struct FirstRunPairingTests {
         let store = Self.makeStore(transport: transport)
         let address = try #require(URL(string: Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()))
         await store.handleOpenedURL(address)
-        #expect(store.pairingEntry != nil)
+        let entry = try #require(store.pairingEntry)
         #expect(await transport.gaveCode.isEmpty)
         #expect(store.pairedHosts.isEmpty)
+        await store.handleOpenedURL(address)
+        #expect(store.pairingEntry == entry)
 
         store.pairingEntry = nil
         store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: true)
         await store.handleOpenedURL(address)
         #expect(store.pairingEntry == nil)
+    }
+
+    @Test("A code from the Camera app replaces another open sheet [control:client-pair-address-sheet]")
+    func cameraAppCodeReplacesAnotherSheet() async throws {
+        let store = Self.makeStore(transport: CodeWatchingTransport())
+        let address = try #require(URL(string: Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()))
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            let root = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.rootViewController = root
+            window.makeKeyAndVisible()
+            store.upgradePromptReason = .manual
+            try await waitForClientCondition(label: "the first sheet") { root.presentedViewController != nil }
+            let first = root.presentedViewController
+
+            await store.handleOpenedURL(address)
+            try await waitForClientCondition(timeout: .seconds(8), label: "the scanner") {
+                root.presentedViewController != nil && root.presentedViewController !== first
+            }
+            #expect(store.upgradePromptReason == nil)
+            #expect(store.pairingEntry != nil)
+        }
     }
 
     private static func found(_ key: NoisePublicKey) -> DiscoveredLocalHost {

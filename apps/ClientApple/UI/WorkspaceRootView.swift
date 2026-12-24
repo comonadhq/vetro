@@ -290,6 +290,11 @@ struct WorkspaceRootView: View {
                 dismissAllSheetsForLock()
             }
         }
+        .onChange(of: store.pairingEntry) { previous, entry in
+            if previous == nil, entry != nil {
+                dismissSheetsExceptPairing(clearUpgradePrompt: true)
+            }
+        }
         .onChange(of: store.surfaceLaunchSheetDismissal) { _, dismissal in
             dismissSheets(clearUpgradePrompt: !dismissal.preserveUpgradePrompt)
         }
@@ -429,13 +434,17 @@ private extension WorkspaceRootView {
     }
 
     func dismissSheets(clearUpgradePrompt: Bool) {
+        store.pairingEntry = nil
+        dismissSheetsExceptPairing(clearUpgradePrompt: clearUpgradePrompt)
+    }
+
+    func dismissSheetsExceptPairing(clearUpgradePrompt: Bool) {
         showingSettingsSheet = false
         isToolFanOpen = false
         isMacPanelPresented = false
         store.closeMenuSearch()
         detailsHost = nil
         pendingSheet = nil
-        store.pairingEntry = nil
         showingInputCheck = false
         showingGroupManager = false
         showingFileImporter = false

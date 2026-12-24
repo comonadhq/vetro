@@ -143,7 +143,7 @@ extension WorkspaceStore {
             await handleIncomingSurfaceURL(url)
             return
         }
-        if !connectionState.isConnected {
+        if !connectionState.isConnected, pairingEntry == nil {
             pairingEntry = PairingEntry()
         }
     }
