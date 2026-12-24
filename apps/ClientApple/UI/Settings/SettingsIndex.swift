@@ -199,8 +199,7 @@ enum SettingsIndex {
             systemImage: "sparkles",
             tint: .purple,
             keywords: [
-                "Vetro Personal", "Subscription", "Free", "Lifetime", "Upgrade", "Restore",
-                "Legal", "Terms of Use", "Privacy Policy"
+                "Subscription", "Restore", "Cancel", "Legal", "Terms of Use", "Privacy Policy"
             ]
         ),
         SettingsRow(

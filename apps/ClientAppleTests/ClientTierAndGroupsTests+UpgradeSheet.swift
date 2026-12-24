@@ -5,30 +5,23 @@ import TransportCore
 @testable import VetroClient
 
 extension ClientTierAndGroupsTests {
-    @Test("The upgrade sheet copy shows no old price, no Tunnels plan and no free Mac")
-    func upgradeSheetCopyShowsOnlyTheCurrentOffer() {
-        let oldOffers = ["24.99", "49.99", "7.99", "14.99", "tunnels", "cloud pro", "free"]
-        for copy in PersonalUpgradeCopy.appStoreVisibleStrings {
-            #expect(oldOffers.allSatisfy { !copy.lowercased().contains($0) }, "\(copy)")
-        }
-    }
-
     @Test(
-        "The sheet rows show $15.99 a year and $39.99 once from the 2 loaded products [control:upgrade-sheet-prices]"
+        "The sheet rows show $24.99 a year and $49.99 once from the 2 loaded products [control:upgrade-sheet-prices]"
     )
     func upgradeSheetRowsShowEachLoadedProductPrice() async throws {
         try await withCleanStoreKitSession { _ in
             let store = makeLiveStoreKitPolicyStore()
 
             await store.loadStoreProducts()
-            guard case let .loaded(products, _) = store.productLoad else {
-                Issue.record("Expected loaded products, got \(String(describing: store.productLoad))")
+            let page = PaymentPageState(load: store.productLoad, details: .none, now: .now, calendar: .current)
+            guard case let .offers(offers) = page else {
+                Issue.record("Expected offers, got \(page)")
                 return
             }
-            let rows = PersonalUpgradePlanRow.rows(for: products)
 
-            #expect(rows.map(\.productID) == [.personalYearly, .personalLifetime])
-            #expect(rows.map(\.price) == ["$15.99", "$39.99"])
+            #expect(offers.map(\.productID) == [.personalYearly, .personalLifetime])
+            #expect(offers.map(\.price) == ["$24.99", "$49.99"])
+            #expect(offers.map(\.trial?.days) == [3, nil])
         }
     }
 
@@ -65,7 +58,7 @@ extension ClientTierAndGroupsTests {
     }
 
     @Test(
-        "A failed load shows no buy row or country line, and a partial load only its rows [control:price-load-failure]"
+        "A failed load sells nothing, and a partial load sells only its product [control:price-load-failure]"
     )
     func unloadedProductsShowNoBuyRowAndNoCountryLine() async {
         let keychain = InMemoryClientKeychainBackend()
@@ -76,14 +69,22 @@ extension ClientTierAndGroupsTests {
         )
         let yearly = StoreKitProductInfo(
             id: StoreKitProductID.personalYearly.rawValue,
-            displayName: "Vetro Personal Yearly",
-            displayPrice: "15,99 €"
+            displayName: "Vetro Yearly",
+            displayPrice: "24,99 €"
         )
 
         await store.loadStoreProducts()
 
-        #expect(store.productLoad == .failed(.storeError(URLError(.notConnectedToInternet).localizedDescription)))
-        #expect(PersonalUpgradePlanRow.rows(for: [yearly]).map(\.price) == ["15,99 €"])
+        #expect(store.productLoad == .failed(.offline))
+        let partial = PaymentPageState(
+            load: .loaded([yearly], storefrontCountryCode: nil),
+            details: .none,
+            now: .now,
+            calendar: .current
+        )
+        #expect(partial == .offers([
+            PaymentOffer(productID: .personalYearly, name: "Vetro Yearly", price: "24,99 €", trial: nil)
+        ]))
     }
 
     private func makeLiveStoreKitPolicyStore() -> WorkspaceStore {

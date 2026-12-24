@@ -5,10 +5,10 @@
     import SwiftUI
     import TransportCore
 
-    enum TailnetFixture: View {
+    enum TailnetFixture: View, Equatable {
         case page
         case joinCard
-        case upgrade
+        case upgrade(PaymentFixture)
         case connectionCheck
 
         var body: some View {
@@ -71,6 +71,7 @@
                 }
             }
             .task {
+                await store.refreshEntitlement()
                 await seedHosts()
             }
         }
@@ -139,17 +140,16 @@
                 settings.setNodeName(nodeName)
             }
 
+            let now = fixtureNow
             let adapter = switch fixture {
-            case .upgrade, .connectionCheck:
-                StoreKitEntitlementAdapter(
-                    entitlementMode: .storeKitManaged,
-                    billingClient: FixtureStoreKitBillingClient()
-                )
+            case let .upgrade(payment):
+                payment.adapter(at: Date(timeIntervalSince1970: TimeInterval(now)))
+            case .connectionCheck:
+                PaymentFixture.freeDays.adapter(at: Date(timeIntervalSince1970: TimeInterval(now)))
             case .page, .joinCard:
                 StoreKitEntitlementAdapter(entitlementMode: .selfBuilt)
             }
 
-            let now = fixtureNow
             let store = WorkspaceStore(
                 hostStore: hostStore,
                 identityStore: ClientIdentityStore(backend: backend),
@@ -213,45 +213,6 @@
                 ],
                 readAt: Date()
             )
-        }
-    }
-
-    private struct FixtureStoreKitBillingClient: StoreKitBillingClient {
-        func loadProducts(ids _: [String]) async throws -> [StoreKitProductInfo] {
-            [
-                StoreKitProductInfo(
-                    id: StoreKitProductID.personalYearly.rawValue,
-                    displayName: "Vetro Personal Yearly",
-                    displayPrice: "$15.99"
-                ),
-                StoreKitProductInfo(
-                    id: StoreKitProductID.personalLifetime.rawValue,
-                    displayName: "Vetro Personal Lifetime",
-                    displayPrice: "$39.99"
-                )
-            ]
-        }
-
-        func storefrontCountryCode() async -> String? {
-            "USA"
-        }
-
-        func currentVerifiedEntitlements() async -> [VerifiedEntitlement] {
-            []
-        }
-
-        func purchase(productID _: String) async throws -> StoreKitPurchaseResult {
-            .userCancelled
-        }
-
-        func syncAppStore() async throws {}
-
-        func observeTransactionUpdates(
-            onReady: @escaping @Sendable () -> Void,
-            onVerifiedChange _: @escaping @Sendable () async -> Void
-        ) -> Task<Void, Never> {
-            onReady()
-            return Task {}
         }
     }
 #endif

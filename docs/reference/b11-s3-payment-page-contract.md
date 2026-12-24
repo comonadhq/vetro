@@ -1,0 +1,92 @@
+# B11/S3 Payment Page Contract
+
+This document gives the facts of the payment page of the Client (`#267`).
+ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-plan-contract.md` gives the rule that opens the page.
+
+## What the page shows
+
+- `PaymentPageState` takes the answer of the App Store, the facts of the plan and the time. It gives one state (`apps/ClientApple/UI/PaymentPageState.swift`).
+- With no plan, the page shows both products and selects the yearly one.
+- In the free days or in a paid year, it shows only the one-time purchase.
+- After a one-time purchase, a subscription can still renew. Then the page shows no price and one Cancel Subscription button.
+- When the App Store could not take a payment, the page shows no price and one Manage Subscription button. A second subscription does not help there.
+- Each full price uses the largest text of the page. The free days use a smaller text.
+- One sentence above the button gives the amount, the first payment date and the 24-hour rule of Apple.
+- The main button names the exact purchase. A tap on a price row buys nothing.
+- On an iPhone on its side, the prices stand beside the text, and one low bar holds the sentence and the button.
+- At the largest text sizes, the prices come first and nothing stays fixed at the bottom.
+- The names, the prices and the free days come from the App Store. The Client makes up no value, so the owner can change each one with no new build.
+
+## The first payment date
+
+- Before a purchase, StoreKit gives no date. The Client adds the free days to the present time in the calendar of the person.
+- After a purchase, the Client shows the end date of the transaction.
+- The free days show only when the App Store says that this person can still get them.
+
+## Failures
+
+`StoreFailure` has 5 cases, and each text gives one next step (`apps/ClientApple/Billing/StoreKitBillingClient.swift`).
+
+| Case | Cause |
+|---|---|
+| `offline` | The device has no network |
+| `noAnswer` | Each other error of the App Store |
+| `purchasesOff` | Purchases are off on the device |
+| `notForSale` | The App Store has no product for this country |
+| `unverified` | The App Store cannot confirm the purchase |
+
+- When a person closes a dialog of the App Store, the page shows no text.
+- A failure of a purchase and the result of a restore stand in the bar above the button. At the largest text sizes, there is no bar, so a restore result stands above its own button. VoiceOver speaks each of them.
+- App Lock can close the page during a dialog of the App Store. The page comes back with its result, but not after the person closed the dialog.
+- A restore that finds no new purchase says so, also with an open plan or after the end of a plan.
+- A purchase that waits for approval keeps the rows in use, because the App Store sends no message after a refusal. The Client remembers each product that waits, so the free days do not hide a one-time purchase that waits.
+
+## After a purchase
+
+- The verified purchase opens the plan at once. The Client keeps it until the App Store lists it.
+- The page closes. The person taps the Mac again.
+- After a one-time purchase, the Client reads the subscription. If it still renews, the Client opens the subscription page of the App Store one time (D20). The payment page stays open behind it, also after App Lock closed it.
+- An approval can open a one-time purchase later, also while the app is closed. Then the payment page opens at the next read of the plan and names the subscription. It does this until the person closes the page or opens the subscription page, and then again only for the next renewal date.
+- This page waits for the end of a pairing, because the code must stay on the screen.
+- With no answer about the renewal, the Client treats the subscription as one that renews. A page that nobody needs costs one tap, and a missed one costs a second payment.
+- The page closes when the subscription stops.
+
+## Plan in Settings
+
+- `PlanDetails` gives the plan word and one line with its date (`apps/ClientApple/Billing/PlanDetails.swift`).
+- No start path reads `PlanDetails`. A start never waits for the renewal information.
+- After a failed payment, the text never says that the person pays nothing. Only a cancelled trial says this.
+- A self-build shows its own row and no price, and it asks the App Store nothing.
+
+## Limits
+
+- Nobody bought the plan in the sandbox with this page yet.
+- After a restart of the app, the Client does not know that a purchase waits. The approval itself still works.
+- The first payment date before a purchase can differ by one day from the App Store near midnight.
+- No native speaker read the 8 translations.
+- Apple does not say when the call for the subscription page returns. So the Client also listens for a change of the subscription.
+
+## Acceptance criteria
+
+- Given a plan and an answer of the App Store, then the page shows one state with the correct products [criterion:PAGE-1].
+- Given a page, then both full prices are its largest texts [criterion:PAGE-6].
+- Given a product, then the button and the sentence name its amount, its first payment date and its terms [criterion:PAGE-2].
+- Given a first yearly purchase, then it starts 3 free days, and the next offer has none [criterion:PAGE-3].
+- Given a one-time purchase and a subscription that renews, then the payment page stays and names the subscription one time. After an own purchase, the subscription page opens too [criterion:PAGE-4].
+- Given an error or a restore, then the page names one result with a next step [criterion:PAGE-5].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| PAGE-1 | `payment-page-states` | `apps/ClientAppleTests/PaymentPageTests.swift` |
+| PAGE-1 | `plan-details` | `apps/ClientAppleTests/PaymentPageTests.swift` |
+| PAGE-2 | `payment-charge` | `apps/ClientAppleTests/PaymentPageTests.swift` |
+| PAGE-3 | `client-trial-store` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
+| PAGE-4 | `client-once-cancels-trial` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
+| PAGE-4 | `client-late-approval` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
+| PAGE-5 | `payment-failures` | `apps/ClientAppleTests/PaymentPageTests.swift` |
+| PAGE-5 | `client-restore-results` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
+| PAGE-6 | `payment-price-size` | `apps/ClientAppleTests/PaymentPageLayoutTests.swift` |
+
+Two more tests in `PaymentPageLayoutTests.swift` hold the page of an iPhone on its side and the order at the largest text size.

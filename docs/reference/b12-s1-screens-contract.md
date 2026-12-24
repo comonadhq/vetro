@@ -25,7 +25,7 @@ The references are input only. This document uses a neutral key for each referen
 
 ## Screen map
 
-`scripts/export-screens.sh all` writes a light and a dark PNG of each of these 45 screens under `.build/screens/<app>/`.
+`scripts/export-screens.sh all` writes a light and a dark PNG of each of these screens under `.build/screens/<app>/`.
 
 | App | Screen | Reference | Target |
 |---|---|---|---|
@@ -58,7 +58,11 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Mac Kind, group and Remove Mac. |
 | Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, remote access switch, device name, Connection, Paired Macs and Sign Out. |
 | Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
-| Client | `upgrade` | P1 | The payment page with the plan prices of the App Store, the country line and Restore Purchases. |
+| Client | `upgrade` | P1, `#267` | The payment page with the 3 free days, both prices, the first payment date and one button. |
+| Client | `upgrade-no-free-days` | `#267` | The same page for a person who used the free days. |
+| Client | `upgrade-ended` | `#267` | The same page after the end of a plan, with its date. |
+| Client | `upgrade-cancel` | `#267` | The page after a one-time purchase while a subscription still renews. |
+| Client | `upgrade-payment-failed` | `#267` | The page while the App Store tries a failed payment again. |
 | Client | `connection-check` | P5 | The Connection Check sheet with the Tailnet reach card, grouped route diagnostics and Run Again. |
 | Client | `lobby` | P2 | The lobby with Settings and Add Mac buttons and one card of Macs. |
 | Client | `lobby-found` | `#241` | The first screen with a Mac that the Client finds on the network. |

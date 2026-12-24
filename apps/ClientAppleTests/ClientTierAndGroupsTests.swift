@@ -170,8 +170,11 @@ struct ClientTierAndGroupsTests {
 
         #expect(await selfBuiltAdapter.verifyEntitlement() == .initial(for: .selfBuilt))
         #expect(await selfBuiltAdapter.hasPlan())
-        _ = await selfBuiltAdapter.purchase(productID: .personalYearly)
-        _ = await selfBuiltAdapter.restorePurchases()
+        #expect(await selfBuiltAdapter.purchase(productID: .personalYearly) == .failed(.notForSale))
+        #expect(await selfBuiltAdapter.restorePurchases(known: .none).outcome == .restored)
+        #expect(await selfBuiltAdapter.latestSubscription() == nil)
+        #expect(await !selfBuiltAdapter.openSubscriptionManagement())
+        for await _ in await selfBuiltAdapter.subscriptionChanges() {}
         #expect(countingClient.callCount == 0)
         #expect(await selfBuiltAdapter.storeKitCallCount == 0)
 
@@ -180,14 +183,6 @@ struct ClientTierAndGroupsTests {
             #expect(await defaultAdapter.verifyEntitlement() == .initial(for: .selfBuilt))
             #expect(countingClient.callCount == 0)
         #endif
-
-        for copy in PersonalUpgradeCopy.appStoreVisibleStrings {
-            let lower = copy.lowercased()
-            #expect(!lower.contains("self-build"))
-            #expect(!lower.contains("self-built"))
-            #expect(!lower.contains("vetro_disable_billing"))
-            #expect(!lower.contains("github"))
-        }
     }
 }
 
@@ -245,9 +240,10 @@ extension ClientTierAndGroupsTests {
         }
         _ = try #require(approvedSnapshot)
 
-        let restored = await adapter.restorePurchases()
-        #expect(restored.plan == .once)
-        #expect(restored.hasPendingPurchase == false)
+        let restored = await adapter.restorePurchases(known: .none)
+        #expect(restored.outcome == .restored)
+        #expect(restored.snapshot.plan == .once)
+        #expect(restored.snapshot.hasPendingPurchase == false)
     }
 
     func verifyOfflineLANControlWithLiveStoreKit() async throws {

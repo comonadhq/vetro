@@ -22,6 +22,7 @@
     "docs/reference/b10-s3-cloudflare-signin-contract.md",
     "docs/reference/b11-s1-pricing-contract.md",
     "docs/reference/b11-s3-one-plan-contract.md",
+    "docs/reference/b11-s3-payment-page-contract.md",
     "docs/reference/b12-s1-screens-contract.md",
     "docs/reference/b12-s3-media-keys-contract.md",
     "docs/reference/b13-s1-timing-contract.md",
@@ -116,6 +117,9 @@
     "apps/ClientAppleTests/SignInApprovalSenderTests.swift",
     "Tests/TransportCoreTests/TailnetReachTests.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift",
+    "apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift",
+    "apps/ClientAppleTests/PaymentPageTests.swift",
+    "apps/ClientAppleTests/PaymentPageLayoutTests.swift",
     "scripts/verify-xcode-cloud-setup.sh",
     "scripts/verify-host-dmg-packaging.sh",
     "Tests/NetworkAdaptersTests/QuicHostNameDialTests.swift",
@@ -697,6 +701,45 @@
       "criterion": "FREE-TAILNET-1",
       "controls": [
         "tn-client-node-gate"
+      ]
+    },
+    {
+      "criterion": "PAGE-1",
+      "controls": [
+        "payment-page-states",
+        "plan-details"
+      ]
+    },
+    {
+      "criterion": "PAGE-2",
+      "controls": [
+        "payment-charge"
+      ]
+    },
+    {
+      "criterion": "PAGE-3",
+      "controls": [
+        "client-trial-store"
+      ]
+    },
+    {
+      "criterion": "PAGE-4",
+      "controls": [
+        "client-once-cancels-trial",
+        "client-late-approval"
+      ]
+    },
+    {
+      "criterion": "PAGE-5",
+      "controls": [
+        "payment-failures",
+        "client-restore-results"
+      ]
+    },
+    {
+      "criterion": "PAGE-6",
+      "controls": [
+        "payment-price-size"
       ]
     },
     {

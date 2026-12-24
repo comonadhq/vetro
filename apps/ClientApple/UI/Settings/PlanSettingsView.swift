@@ -3,8 +3,10 @@ import SwiftUI
 struct PlanSettingsView: View {
     let store: WorkspaceStore
     let onOpenPlanPage: () -> Void
-    @State private var isRestoring = false
-    @State private var restoreMessage: LocalizedStringResource?
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+    @State private var isBusy = false
+    @State private var message: LocalizedStringResource?
 
     var body: some View {
         KitScrollPage {
@@ -24,23 +26,22 @@ struct PlanSettingsView: View {
                 }
             }
 
-            if let restoreMessage {
+            if let message {
                 KitCard {
-                    KitRow(title: restoreMessage)
+                    KitRow(title: message)
                 }
             }
 
             if store.entitlementSnapshot.mode.requiresSubscriptionCheck {
                 VStack(spacing: 12) {
-                    if store.planAccess == .needsPlan {
-                        KitPrimaryButton(title: "See Prices", action: onOpenPlanPage)
-                    }
+                    mainAction
                     KitCard {
+                        subscriptionActions
                         KitActionRow(title: PersonalUpgradeCopy.restoreLabel) {
-                            restorePurchases()
+                            run(restore)
                         }
-                        .disabled(isRestoring)
                     }
+                    .disabled(isBusy)
                 }
             }
 
@@ -50,6 +51,23 @@ struct PlanSettingsView: View {
                 }
             }
         }
+        .task {
+            await store.followSubscription()
+        }
+        .kitAnnouncing(message)
+    }
+
+    @ViewBuilder
+    private var mainAction: some View {
+        switch store.planDetails {
+        case .none, .ended:
+            KitPrimaryButton(title: PersonalUpgradeCopy.seePricesLabel, action: onOpenPlanPage)
+        case .paymentFailed:
+            KitPrimaryButton(title: PersonalUpgradeCopy.manageLabel, action: manageSubscription)
+                .disabled(isBusy)
+        case .trial, .yearly, .once:
+            EmptyView()
+        }
     }
 
     @ViewBuilder
@@ -57,8 +75,8 @@ struct PlanSettingsView: View {
         if store.entitlementSnapshot.mode.requiresSubscriptionCheck {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "sparkles", tint: .purple),
-                title: store.entitlementSnapshot.plan.title,
-                subtitle: store.entitlementSnapshot.plan.line
+                title: store.planDetails.title,
+                subtitle: store.planDetails.line(PlanDateStyle(locale: locale, calendar: calendar))
             )
         } else {
             #if VETRO_DISABLE_BILLING
@@ -71,20 +89,39 @@ struct PlanSettingsView: View {
         }
     }
 
-    private func restorePurchases() {
-        guard !isRestoring else {
+    @ViewBuilder
+    private var subscriptionActions: some View {
+        switch store.planDetails {
+        case .trial, .yearly:
+            KitActionRow(title: PersonalUpgradeCopy.manageLabel, action: manageSubscription)
+            KitActionRow(title: PersonalUpgradeCopy.payOnceLabel, action: onOpenPlanPage)
+        case .once(_?):
+            KitActionRow(title: PersonalUpgradeCopy.cancelLabel, action: manageSubscription)
+        case .none, .ended, .paymentFailed, .once(nil):
+            EmptyView()
+        }
+    }
+
+    private func restore() async -> LocalizedStringResource? {
+        let outcome = await store.restorePurchases()
+        return outcome == .restored
+            ? store.planDetails.line(PlanDateStyle(locale: locale, calendar: calendar))
+            : outcome.message
+    }
+
+    private func manageSubscription() {
+        run { await store.manageSubscription() ? nil : PersonalUpgradeCopy.managementDidNotOpen }
+    }
+
+    private func run(_ action: @escaping () async -> LocalizedStringResource?) {
+        guard !isBusy else {
             return
         }
-        isRestoring = true
-        restoreMessage = nil
+        isBusy = true
+        message = nil
         Task {
-            defer { isRestoring = false }
-            await store.restorePurchases()
-            if store.planAccess == .open {
-                restoreMessage = "Vetro Personal is active."
-            } else {
-                restoreMessage = "No active Vetro Personal purchase was found."
-            }
+            message = await action()
+            isBusy = false
         }
     }
 }
