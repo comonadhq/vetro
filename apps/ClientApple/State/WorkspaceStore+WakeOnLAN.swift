@@ -66,6 +66,10 @@ extension WorkspaceStore {
         set { wakeRuntime.timeoutSeconds = newValue }
     }
 
+    func hasSession(with host: PairedHostRecord) -> Bool {
+        connectionState.isConnected && activeConnectedHostPublicKeyHex == host.publicKeyHex
+    }
+
     func cancelPendingWake() {
         activeWakeTask?.cancel()
         activeWakeTask = nil

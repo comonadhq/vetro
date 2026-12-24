@@ -180,6 +180,7 @@ final class WorkspaceStore {
     private(set) var clientDeviceName: String
     var pendingTailnetPairing: PendingTailnetPairing?
     var pairingEntry: PairingEntry?
+    var openPage: WorkspacePage?
     var tailnetSignInPhase: TailnetSignInPhase = .idle
     var tailnetSignInSheet: TailnetSignInSheet?
     var tailnetSignOutFailure: TailnetSignOutError?

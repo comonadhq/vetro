@@ -4,6 +4,7 @@ struct CloudflareAuthSheetView: View {
     let store: WorkspaceStore
     let hostname: String
     let onCredentialsUpdated: () -> Void
+    var onBack: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     @State private var clientID = ""
@@ -25,7 +26,7 @@ struct CloudflareAuthSheetView: View {
     }
 
     var body: some View {
-        KitSheet(title: "Cloudflare Access", onClose: { dismiss() }, content: {
+        KitSheet(title: "Cloudflare Sign-In", onBack: onBack, onClose: { dismiss() }, content: {
             KitScrollPage {
                 KitSection(header: "Tunnel Host") {
                     KitRow(glyph: KitRowGlyph(systemImage: "cloud.fill", tint: .orange), verbatimTitle: hostname)
@@ -50,6 +51,7 @@ struct CloudflareAuthSheetView: View {
                         .disabled(isBusy)
                     }
                 }
+                KitFooter(text: "Vetro is not made by Cloudflare.")
             }
         })
         .task(id: hostname) {

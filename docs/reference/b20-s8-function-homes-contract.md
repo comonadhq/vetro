@@ -1,0 +1,110 @@
+# B20/S8 Function Homes Contract
+
+This document gives the one place of each function on the phone (`#262`).
+The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
+
+## Rules
+
+- A home is the one control that starts a function or changes its value.
+- A link, a status, a search row, a next step on a problem and a step of the pairing are not homes.
+- A function of the open Session is in Controls, Windows or This Mac. A function of one Mac is in Mac Details. A function of this device is in Settings.
+- `WorkspacePage` names the pages that open over the first screen and over a Session (`apps/ClientApple/State/WorkspacePage.swift`). One value opens each page, so two pages never show at the same time.
+
+## Homes on the phone
+
+| Function | Home |
+|---|---|
+| Pointer, Touch, Split View, Keyboard, Commands | Controls |
+| Keep as Key, Remove Key | Commands |
+| Vetro Display, Text Size, Displays, Focus Window | Windows |
+| Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
+| Send Clipboard, Send File, Zoom | This Mac |
+| Mac Resources, Clear Caches, Remove App, Mac App Update | This Mac |
+| Lock Mac, Sleep Mac, End Session | This Mac |
+| Dictation | The Mac keyboard |
+| Unlock Mac | The message on the Mac picture |
+| Connect | First screen, the row of the Mac |
+| Pairing | First screen, Add Mac. With no Mac, Scan the Code |
+| Connection Check, Cloudflare Sign-In, Wake Mac | Mac Details |
+| Mac Kind, Device Group of a Mac, Remove Mac | Mac Details |
+| Remote Access, Tailscale Account, Device Name | Settings, Tailscale |
+| Device Groups | Settings, Device Groups |
+| Appearance | Settings, General |
+| Arrange Keys, Gestures | Settings, Keyboard & Trackpad |
+| App Lock | Settings, Security |
+| Vetro Plan | Settings, Plan |
+| Input Check, Record Walk Trace | Settings, Diagnostics |
+| Licenses | Settings, About |
+
+Add a row to this table for each new function. This Mac takes a `VetroAction` in `macToolActions`, or a `VetroSwitch` in `macSwitches` (`apps/ClientApple/UI/Commands/VetroAction.swift`). Commands shows both by itself.
+
+## This Mac
+
+- Each switch has one sentence that says what it does. `KitSwitchRow` does not build without a sentence (`apps/ClientApple/UI/Kit/KitLinkRow.swift`).
+- Mac Details and Settings open from this panel. The panel closes first, and the Session stays.
+- End Session stays at the bottom edge. The other controls scroll above it.
+
+## Mac Details
+
+- Connection Check and Cloudflare Sign-In open inside the same sheet, with a Back button.
+- Connection Check tests each route and connects with the route that the person selects. It replaces the four route entries of the long-press menu.
+- The row of Cloudflare Sign-In says if this device is signed in to the address of this Mac. A Mac with no such address has no row.
+
+- Wake Mac is off for the Mac of the open Session, and the row says that this Mac is awake.
+
+## Tailscale during a Session
+
+- Settings opens during a Session. When this Session uses Tailscale, Remote Access asks before it turns off, because the Session stops (`WorkspaceStore.changeRemoteAccess(to:)`).
+- In such a Session, the device name stays. A new name starts the Tailnet Node again, and this stops the Session.
+
+## Bar buttons and titles
+
+- `KitBarButton` has one size at each text size, as the bars of iOS do. A long press shows its name in large text.
+- The title of a sheet can use two lines, so the largest text size cuts no title.
+- At the accessibility text sizes, a row puts its symbol and its control above the text. The text then has the full width.
+
+## Removed places
+
+| Old place | Now |
+|---|---|
+| Settings, Macs | First screen and Mac Details |
+| Settings, Cloudflare | Mac Details |
+| Help and Checks menu | Settings and Mac Details |
+| Long-press menu of a Mac | Mac Details |
+| Input Check sheet and the counters in Keyboard & Trackpad | Settings, Diagnostics |
+| Sound and clipboard switches in General | This Mac |
+| Send Clipboard and Remove Key in the Shortcut Bar | This Mac and Commands |
+| The saved state of Wake-on-LAN in Mac Details | The first screen gives the reason when a wake fails |
+
+## Acceptance criteria
+
+- Given a Session, then Settings and Mac Details open over it, the Session stays, and the Mac gets 0 keys [criterion:HOME-1].
+- Given the smallest iPhone and the largest text size, then End Session shows with no scroll [criterion:HOME-2].
+- Given each switch of This Mac, then it changes one state, and 1 sentence says what it does [criterion:HOME-3].
+- Given two Macs and a Session, then Mac Details shows and changes only its own Mac [criterion:HOME-4].
+- Given the Device Groups page, then a person adds and deletes a group with no second sheet [criterion:HOME-5].
+- Given a Session over Tailscale, then Remote Access asks before it turns off, and the device name stays [criterion:HOME-6].
+- Given the largest text size, then a sheet shows its full title, and the words of a switch stay whole [criterion:HOME-7].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| HOME-1 | `settings-in-session` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
+| HOME-1 | `mac-panel-opens-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| HOME-2 | `mac-panel-end-visible` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
+| HOME-3 | `mac-panel-switches` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
+| HOME-4 | `mac-details-one-mac`, `wake-not-in-session` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
+| HOME-5 | `device-groups-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| HOME-6 | `remote-access-asks`, `device-name-waits` | `apps/ClientAppleTests/TailscaleSessionSettingsTests.swift` |
+| HOME-7 | `sheet-title-fits`, `switch-words-whole` | `apps/ClientAppleTests/KitSheetTests.swift` |
+
+`remote-access-asks` proves the decision. No test reads the question on the screen.
+
+`VoiceOverUITests` reads the first screen, This Mac, Mac Details, Connection Check and Device Groups.
+
+## Limits
+
+- `B20/S9` adds the list in the code, the search and the test that fails for a second home. Until then, this table is the list.
+- The website still names the old places. `apps/website/src/lib/guides.ts`, `workspace-guides.ts` and `guide-screens.ts` need new texts and pictures with the release of this version.
+- No person walked the new places yet.

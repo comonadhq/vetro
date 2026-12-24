@@ -37,6 +37,13 @@ extension WorkspaceStore {
         await cloudflareAuthStore.auth(forHostname: hostname)
     }
 
+    func isSignedInToCloudflare(of host: PairedHostRecord) async -> Bool? {
+        guard let hostname = host.cloudflareNamedHostname else {
+            return nil
+        }
+        return await storedCloudflareCredential(forHostname: hostname) != nil
+    }
+
     func storedCloudflareCredential(forHostname hostname: String) async -> StoredCloudflareCredential? {
         await cloudflareAuthStore.storedCredential(forHostname: hostname)
     }

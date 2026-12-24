@@ -5,7 +5,7 @@ struct GestureGuideSheetView: View {
 
     var body: some View {
         KitSheet(
-            title: "Touch Gestures",
+            title: "Gestures",
             subtitle: "Touch gestures supported on this device.",
             onClose: onClose
         ) {

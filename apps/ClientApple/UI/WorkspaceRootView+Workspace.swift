@@ -217,25 +217,17 @@ extension WorkspaceRootView {
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
         .position(buttonCenter)
         .sheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {
-            TailnetActionScope(
+            MacPanelView(
                 store: store,
-                retryHost: nil,
-                onOpenSignIn: { store.tailnetSignInSheet = $0 },
-                content: { perform in
-                    MacPanelView(
-                        store: store,
-                        hostName: hostName,
-                        actions: MacPanelActions(
-                            openFileImporter: { showingFileImporter = true },
-                            openInputCheck: { showingInputCheck = true },
-                            openConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                            performTailnetAction: perform
-                        ),
-                        closeThen: { action in
-                            afterMacPanel = action
-                            isMacPanelPresented = false
-                        }
-                    )
+                hostName: hostName,
+                actions: MacPanelActions(
+                    openFileImporter: { showingFileImporter = true },
+                    openMacDetails: activeHost.map { host in { store.openPage = .macDetails(host) } },
+                    openSettings: { store.openPage = .settings }
+                ),
+                closeThen: { action in
+                    afterMacPanel = action
+                    isMacPanelPresented = false
                 }
             )
         }

@@ -51,7 +51,8 @@
     "docs/reference/b23-s1-menu-search-contract.md",
     "docs/reference/b20-s2-device-display-contract.md",
     "docs/reference/b20-s3-first-run-contract.md",
-    "docs/reference/b20-s7-practice-contract.md"
+    "docs/reference/b20-s7-practice-contract.md",
+    "docs/reference/b20-s8-function-homes-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -292,7 +293,11 @@
     "apps/ClientAppleTests/ClientTailnetJoinTests.swift",
     "apps/HostMacTests/HostPairingApprovalTests.swift",
     "apps/HostMacTests/HostPairDeviceSheetTests.swift",
-    "apps/ClientAppleTests/ClientPlanAccessTests.swift"
+    "apps/ClientAppleTests/ClientPlanAccessTests.swift",
+    "apps/ClientAppleTests/FunctionHomesTests.swift",
+    "apps/ClientAppleTests/KitSheetTests.swift",
+    "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
+    "apps/ClientAppleUITests/FunctionHomesUITests.swift"
   ],
   "links": [
     {
@@ -1312,7 +1317,9 @@
     {
       "criterion": "CF-CLIENT-SETTINGS-1",
       "controls": [
-        "client-cf-settings"
+        "mac-details-one-mac",
+        "cf-sign-in-answer",
+        "client-cf-auth-and-wss"
       ]
     },
     {
@@ -2065,7 +2072,8 @@
     {
       "criterion": "MENU-KEEP-1",
       "controls": [
-        "client-menu-kept"
+        "client-menu-kept",
+        "client-menu-kept-blocked"
       ]
     },
     {
@@ -2319,6 +2327,52 @@
       "criterion": "PLAN-8",
       "controls": [
         "client-self-build-access"
+      ]
+    },
+    {
+      "criterion": "HOME-1",
+      "controls": [
+        "settings-in-session",
+        "mac-panel-opens-homes"
+      ]
+    },
+    {
+      "criterion": "HOME-2",
+      "controls": [
+        "mac-panel-end-visible"
+      ]
+    },
+    {
+      "criterion": "HOME-3",
+      "controls": [
+        "mac-panel-switches"
+      ]
+    },
+    {
+      "criterion": "HOME-4",
+      "controls": [
+        "mac-details-one-mac",
+        "wake-not-in-session"
+      ]
+    },
+    {
+      "criterion": "HOME-5",
+      "controls": [
+        "device-groups-page"
+      ]
+    },
+    {
+      "criterion": "HOME-6",
+      "controls": [
+        "remote-access-asks",
+        "device-name-waits"
+      ]
+    },
+    {
+      "criterion": "HOME-7",
+      "controls": [
+        "sheet-title-fits",
+        "switch-words-whole"
       ]
     }
   ],

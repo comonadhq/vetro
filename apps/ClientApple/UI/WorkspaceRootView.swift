@@ -6,10 +6,6 @@ private let palette = KitPalette.standard
 
 enum PendingRootSheet: Equatable, Sendable {
     case connect(PairedHostRecord)
-    case pairing
-    case groupManager
-    case connectionCheck(PairedHostRecord)
-    case cloudflareAuth(String)
     case planPage
     case tailnetSignIn(TailnetSignInSheet)
 }
@@ -24,14 +20,8 @@ struct WorkspaceRootView: View {
         var showPrivacySnapshotSentinel = false
     #endif
     @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @State var showingSettingsSheet = false
-    @State var detailsHost: PairedHostRecord?
     @State var pendingSheet: PendingRootSheet?
-    @State var showingInputCheck = false
-    @State var showingGroupManager = false
     @State var showingFileImporter = false
-    @State var connectionCheckHost: PairedHostRecord?
-    @State var cloudflareAuthHostname: String?
     @State var observedHingePosture: DeviceHingePosture = .unavailable
     @State var observedHingeAngleDegrees: Double?
     @State var isToolFanOpen: Bool
@@ -76,11 +66,9 @@ struct WorkspaceRootView: View {
             } else if !isPrivacyLocked {
                 WorkspaceLobbyView(
                     store: store,
-                    onOpenSettings: { showingSettingsSheet = true },
+                    onOpenSettings: { store.openPage = .settings },
                     onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
-                    onOpenMacDetails: { detailsHost = $0 },
-                    onOpenConnectionCheck: { connectionCheckHost = $0 },
-                    onOpenCloudflareAuth: { cloudflareAuthHostname = $0 },
+                    onOpenMacDetails: { store.openPage = .macDetails($0) },
                     onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 }
                 )
             }
@@ -105,64 +93,18 @@ struct WorkspaceRootView: View {
         .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
             onMeasuredFramesChange?(frames)
         }
-        .sheet(isPresented: unlockedSheetBinding($showingSettingsSheet), onDismiss: presentPendingSheet) {
-            SettingsSheetView(
-                store: store,
-                onConnectHost: { queueAfterSettings(.connect($0)) },
-                onOpenPairing: { queueAfterSettings(.pairing) },
-                onOpenGroupManager: { queueAfterSettings(.groupManager) },
-                onOpenConnectionCheck: { queueAfterSettings(.connectionCheck($0)) },
-                onOpenCloudflareAuth: { queueAfterSettings(.cloudflareAuth($0)) },
-                onOpenPlanPage: { queueAfterSettings(.planPage) },
-                onOpenTailnetSignIn: { queueAfterSettings(.tailnetSignIn($0)) }
-            )
-        }
-        .sheet(item: unlockedItemSheetBinding($detailsHost), onDismiss: presentPendingSheet) { host in
-            MacDetailsSheetView(
-                store: store,
-                host: host,
-                onConnect: { queueAfterDetails(.connect(host)) },
-                onOpenConnectionCheck: { queueAfterDetails(.connectionCheck(host)) },
-                onOpenCloudflareAuth: { queueAfterDetails(.cloudflareAuth($0)) },
-                onOpenTailnetSignIn: { queueAfterDetails(.tailnetSignIn($0)) }
-            )
+        .sheet(item: unlockedItemSheetBinding(openPageBinding), onDismiss: presentPendingSheet) { page in
+            switch page {
+            case .settings:
+                SettingsSheetView(store: store) { closePage(thenOpen: .planPage) }
+            case let .macDetails(host):
+                MacDetailsSheetView(store: store, host: host) { closePage(thenOpen: .tailnetSignIn($0)) }
+            }
         }
         .sheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: pairingSheetDidClose) { entry in
             PairingSheetView(store: store, macName: entry.macName) { record in
                 pendingSheet = .connect(record)
                 store.pairingEntry = nil
-            }
-        }
-        .sheet(isPresented: unlockedSheetBinding($showingInputCheck)) {
-            InputCheckSheetView(store: store)
-        }
-        .sheet(isPresented: unlockedSheetBinding($showingGroupManager)) {
-            DeviceGroupManagerSheetView(store: store)
-        }
-        .sheet(
-            isPresented: Binding(
-                get: { !isPrivacyLocked && store.isGestureListPresented },
-                set: { presented in
-                    if !presented {
-                        store.closeGestureList()
-                    }
-                }
-            )
-        ) {
-            GestureGuideSheetView(onClose: store.closeGestureList)
-        }
-        .sheet(
-            isPresented: Binding(
-                get: { !isPrivacyLocked && store.isToolbarEditorPresented },
-                set: { presented in
-                    if !presented {
-                        store.dismissToolbarEditor()
-                    }
-                }
-            )
-        ) {
-            ToolbarEditorSheetView(store: store) {
-                store.dismissToolbarEditor()
             }
         }
         .sheet(
@@ -203,23 +145,6 @@ struct WorkspaceRootView: View {
             )
         ) {
             DisplayFocusSheetView(store: store, displays: activeDisplays)
-        }
-        .sheet(item: unlockedItemSheetBinding($connectionCheckHost)) { host in
-            ConnectionCheckSheetView(store: store, host: host)
-        }
-        .sheet(
-            isPresented: Binding(
-                get: { !isPrivacyLocked && cloudflareAuthHostname != nil },
-                set: { presented in
-                    if !presented {
-                        cloudflareAuthHostname = nil
-                    }
-                }
-            )
-        ) {
-            if let hostname = cloudflareAuthHostname {
-                CloudflareAuthSheetView(store: store, hostname: hostname) {}
-            }
         }
         .sheet(
             isPresented: Binding(
@@ -313,24 +238,17 @@ struct WorkspaceRootView: View {
 extension WorkspaceRootView {
     var isAnyModalPresented: Bool {
         !isPrivacyLocked
-            && (showingSettingsSheet
+            && (store.openPage != nil
                 || isMacPanelPresented
                 || store.menus.isSheetPresented
-                || detailsHost != nil
                 || store.pairingEntry != nil
-                || showingInputCheck
-                || showingGroupManager
                 || showingFileImporter
                 || store.tailnetSignInSheet != nil
                 || store.displayFocusState.isDisplayFocusSheetPresented
-                || store.isGestureListPresented
-                || store.isToolbarEditorPresented
                 || store.isResourceSheetPresented
                 || store.isHostUpdateSheetPresented
                 || store.isSleepConfirmationPresented
                 || store.activeCareSheet != nil
-                || connectionCheckHost != nil
-                || cloudflareAuthHostname != nil
                 || store.isPlanPagePresented)
     }
 
@@ -409,14 +327,13 @@ private extension WorkspaceRootView {
         Binding(get: { store.pairingEntry }, set: { store.pairingEntry = $0 })
     }
 
-    func queueAfterSettings(_ next: PendingRootSheet) {
-        pendingSheet = next
-        showingSettingsSheet = false
+    var openPageBinding: Binding<WorkspacePage?> {
+        Binding(get: { store.openPage }, set: { store.openPage = $0 })
     }
 
-    func queueAfterDetails(_ next: PendingRootSheet) {
+    func closePage(thenOpen next: PendingRootSheet) {
         pendingSheet = next
-        detailsHost = nil
+        store.openPage = nil
     }
 
     func dismissAllSheetsForLock() {
@@ -429,21 +346,14 @@ private extension WorkspaceRootView {
     }
 
     func dismissSheetsExceptPairing(keepsPlanPage: Bool) {
-        showingSettingsSheet = false
+        store.openPage = nil
         isToolFanOpen = false
         isMacPanelPresented = false
         store.closeMenuSearch()
-        detailsHost = nil
         pendingSheet = nil
-        showingInputCheck = false
-        showingGroupManager = false
         showingFileImporter = false
-        connectionCheckHost = nil
-        cloudflareAuthHostname = nil
         store.tailnetSignInSheet = nil
         store.displayFocusState.isDisplayFocusSheetPresented = false
-        store.closeGestureList()
-        store.dismissToolbarEditor()
         Task { await store.closeResourceSheet() }
         store.closeHostUpdateSheet()
         Task { await store.closeCareSheet() }
@@ -472,14 +382,6 @@ private extension WorkspaceRootView {
                 }
                 try? await store.connect(to: host)
             }
-        case .pairing:
-            store.pairingEntry = PairingEntry()
-        case .groupManager:
-            showingGroupManager = true
-        case let .connectionCheck(host):
-            connectionCheckHost = host
-        case let .cloudflareAuth(hostname):
-            cloudflareAuthHostname = hostname
         case .planPage:
             store.isPlanPagePresented = true
         case let .tailnetSignIn(sheet):

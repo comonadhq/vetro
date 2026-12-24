@@ -3,31 +3,29 @@ import TransportCore
 
 private let palette = KitPalette.standard
 
+private enum MacDetailsPage {
+    case connectionCheck
+    case cloudflareSignIn(hostname: String)
+}
+
 struct MacDetailsSheetView: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
-    var onConnect: (() -> Void)?
-    var onOpenConnectionCheck: () -> Void = {}
-    var onOpenCloudflareAuth: (String) -> Void = { _ in }
-    var onOpenTailnetSignIn: (TailnetSignInSheet) -> Void = { _ in }
+    let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var selectedKind: MacDeviceKind
     @State private var removalState = MacRemovalConfirmationState()
+    @State private var openPage: MacDetailsPage?
+    @State private var isSignedInToCloudflare: Bool?
 
     init(
         store: WorkspaceStore,
         host: PairedHostRecord,
-        onConnect: (() -> Void)? = nil,
-        onOpenConnectionCheck: @escaping () -> Void = {},
-        onOpenCloudflareAuth: @escaping (String) -> Void = { _ in },
         onOpenTailnetSignIn: @escaping (TailnetSignInSheet) -> Void = { _ in }
     ) {
         self.store = store
         self.host = host
-        self.onConnect = onConnect
-        self.onOpenConnectionCheck = onOpenConnectionCheck
-        self.onOpenCloudflareAuth = onOpenCloudflareAuth
         self.onOpenTailnetSignIn = onOpenTailnetSignIn
         _selectedKind = State(initialValue: MacDeviceKind.resolve(for: host))
     }
@@ -36,29 +34,43 @@ struct MacDetailsSheetView: View {
         store.pairedHosts.first { $0.publicKeyHex == host.publicKeyHex } ?? host
     }
 
-    private var primaryAddress: String {
-        currentHost.tailnetRoute?.magicDNSName ?? currentHost.endpoints.first ?? String(localized: "Local Network")
+    var body: some View {
+        switch openPage {
+        case nil:
+            details
+        case .connectionCheck:
+            ConnectionCheckSheetView(store: store, host: currentHost, onBack: { openPage = nil })
+        case let .cloudflareSignIn(hostname):
+            CloudflareAuthSheetView(
+                store: store,
+                hostname: hostname,
+                onCredentialsUpdated: {},
+                onBack: { openPage = nil }
+            )
+        }
     }
 
-    var body: some View {
+    private var details: some View {
         let activeHost = currentHost
         let reach = store.tailnetReach(for: activeHost)
         let routes = MacDetailsModel.routeRows(for: activeHost, in: store)
 
-        KitSheet(
+        return KitSheet(
             verbatimTitle: activeHost.hostName,
-            verbatimSubtitle: primaryAddress,
             onClose: { dismiss() },
             content: {
                 KitScrollPage {
                     reachSection(host: activeHost, reach: reach)
                     routesSection(routes)
+                    connectionSection(host: activeHost)
                     detailsSection(host: activeHost)
-                    actionsSection(host: activeHost)
                     removeSection(host: activeHost)
                 }
             }
         )
+        .task {
+            isSignedInToCloudflare = await store.isSignedInToCloudflare(of: activeHost)
+        }
         .confirmationDialog(
             "Remove \(removalState.pendingHost?.hostName ?? activeHost.hostName)?",
             isPresented: Binding(
@@ -154,15 +166,6 @@ struct MacDetailsSheetView: View {
                     MacDeviceKind.save(nextKind, for: host)
                 }
             }
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "sun.max.fill", tint: .orange),
-                title: "Wake-on-LAN"
-            ) {
-                Text(host.parsedWakeMACAddresses.isEmpty ? "Not Saved" : "Ready")
-                    .font(.subheadline)
-                    .foregroundStyle(palette.textSecondary.color)
-                    .lineLimit(1)
-            }
             if !store.deviceGroups.isEmpty {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "square.stack.3d.up.fill", tint: .indigo),
@@ -188,30 +191,31 @@ struct MacDetailsSheetView: View {
         }
     }
 
-    private func actionsSection(host: PairedHostRecord) -> some View {
+    private func connectionSection(host: PairedHostRecord) -> some View {
         KitCard {
-            KitActionRow(title: "Connect") {
-                dismiss()
-                if let onConnect {
-                    onConnect()
-                } else {
-                    Task { try? await store.connect(to: host) }
-                }
+            KitLinkRow(
+                glyph: KitRowGlyph(systemImage: "waveform.path.ecg", tint: .green),
+                title: "Connection Check",
+                sentence: "Tests each way to this Mac and connects with one."
+            ) { openPage = .connectionCheck }
+            if let hostname = host.cloudflareNamedHostname {
+                KitLinkRow(
+                    glyph: KitRowGlyph(systemImage: "person.badge.key.fill", tint: .orange),
+                    title: "Cloudflare Sign-In",
+                    sentence: "Signs this device in to the address of this Mac.",
+                    value: isSignedInToCloudflare.map { $0 ? "Signed in" : "Signed out" }
+                ) { openPage = .cloudflareSignIn(hostname: hostname) }
             }
-            KitActionRow(title: "Wake Mac") {
-                dismiss()
-                Task { _ = await store.wakeHost(host) }
-            }
-            KitActionRow(title: "Connection Check") {
-                dismiss()
-                onOpenConnectionCheck()
-            }
-            if let cfHostname = host.cloudflareNamedHostname {
-                KitActionRow(title: "Cloudflare Access") {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "sun.max.fill", tint: .orange),
+                title: "Wake Mac",
+                subtitle: store.hasSession(with: host) ? "This Mac is awake." : "Wakes this Mac on the same network.",
+                action: {
                     dismiss()
-                    onOpenCloudflareAuth(cfHostname)
+                    Task { _ = await store.wakeHost(host) }
                 }
-            }
+            )
+            .disabled(store.hasSession(with: host))
         }
     }
 

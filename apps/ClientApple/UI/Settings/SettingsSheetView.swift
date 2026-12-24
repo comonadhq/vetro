@@ -4,13 +4,7 @@ private let palette = KitPalette.standard
 
 struct SettingsSheetView: View {
     let store: WorkspaceStore
-    var onConnectHost: (PairedHostRecord) -> Void = { _ in }
-    var onOpenPairing: () -> Void = {}
-    var onOpenGroupManager: () -> Void = {}
-    var onOpenConnectionCheck: (PairedHostRecord) -> Void = { _ in }
-    var onOpenCloudflareAuth: (String) -> Void = { _ in }
     var onOpenPlanPage: () -> Void = {}
-    var onOpenTailnetSignIn: (TailnetSignInSheet) -> Void = { _ in }
     var aboutContent: AboutSettingsContent = .live()
 
     @Environment(\.dismiss) private var dismiss
@@ -26,23 +20,11 @@ struct SettingsSheetView: View {
         initialDestination: SettingsDestination? = nil,
         initialShowingThirdPartyNotices: Bool = false,
         aboutContent: AboutSettingsContent = .live(),
-        onConnectHost: @escaping (PairedHostRecord) -> Void = { _ in },
-        onOpenPairing: @escaping () -> Void = {},
-        onOpenGroupManager: @escaping () -> Void = {},
-        onOpenConnectionCheck: @escaping (PairedHostRecord) -> Void = { _ in },
-        onOpenCloudflareAuth: @escaping (String) -> Void = { _ in },
-        onOpenPlanPage: @escaping () -> Void = {},
-        onOpenTailnetSignIn: @escaping (TailnetSignInSheet) -> Void = { _ in }
+        onOpenPlanPage: @escaping () -> Void = {}
     ) {
         self.store = store
         self.aboutContent = aboutContent
-        self.onConnectHost = onConnectHost
-        self.onOpenPairing = onOpenPairing
-        self.onOpenGroupManager = onOpenGroupManager
-        self.onOpenConnectionCheck = onOpenConnectionCheck
-        self.onOpenCloudflareAuth = onOpenCloudflareAuth
         self.onOpenPlanPage = onOpenPlanPage
-        self.onOpenTailnetSignIn = onOpenTailnetSignIn
         _query = State(initialValue: initialQuery)
         _activeDestination = State(initialValue: initialDestination)
         _showingThirdPartyNotices = State(initialValue: initialShowingThirdPartyNotices)
@@ -133,10 +115,7 @@ struct SettingsSheetView: View {
             trailing: {
                 HStack(spacing: 8) {
                     trailingValue(for: row.destination)
-                    Image(systemName: "chevron.forward")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(palette.textSecondary.color)
-                        .accessibilityHidden(true)
+                    KitChevron()
                 }
             }
         )
@@ -145,18 +124,11 @@ struct SettingsSheetView: View {
     @ViewBuilder
     private func trailingValue(for destination: SettingsDestination) -> some View {
         switch destination {
-        case .macs:
-            Text(verbatim: "\(store.pairedHosts.count)")
-                .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(palette.textBadge.color)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3)
-                .background(palette.badge.color, in: .capsule)
         case .tailscale:
             Text(store.tailnetPageStatus().word)
                 .foregroundStyle(palette.textSecondary.color)
-        case .cloudflare:
-            Text(CloudflareSettingsSummary.localizedRowStatusWord(hosts: store.pairedHosts))
+        case .deviceGroups:
+            Text(verbatim: "\(store.deviceGroups.count)")
                 .foregroundStyle(palette.textSecondary.color)
         case .general:
             Text(appearance.title)
@@ -182,27 +154,12 @@ struct SettingsSheetView: View {
     @ViewBuilder
     private func destinationView(_ destination: SettingsDestination) -> some View {
         switch destination {
-        case .macs:
-            MacsPageView(
-                store: store,
-                onConnectHost: onConnectHost,
-                onOpenPairing: onOpenPairing,
-                onOpenGroupManager: onOpenGroupManager,
-                onOpenConnectionCheck: onOpenConnectionCheck,
-                onOpenCloudflareAuth: onOpenCloudflareAuth,
-                onOpenTailnetSignIn: onOpenTailnetSignIn
-            )
         case .tailscale:
             TailnetPageView(store: store)
-        case .cloudflare:
-            CloudflareSettingsView(
-                store: store,
-                onOpenCloudflareAuth: onOpenCloudflareAuth,
-                onOpenConnectionCheck: onOpenConnectionCheck,
-                onOpenPairing: onOpenPairing
-            )
+        case .deviceGroups:
+            DeviceGroupsPageView(store: store)
         case .general:
-            GeneralSettingsView(store: store)
+            GeneralSettingsView()
         case .keyboardTrackpad:
             KeyboardTrackpadSettingsView(store: store)
         case .security:

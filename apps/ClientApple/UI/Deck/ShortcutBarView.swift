@@ -17,7 +17,6 @@ struct ShortcutBarView: View {
                 ForEach(store.activeShortcutBindings) { binding in
                     shortcutButton(binding)
                 }
-                pushClipboardButton
             }
             .padding(.horizontal, 2)
         }
@@ -54,11 +53,7 @@ struct ShortcutBarView: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
-        .contextMenu {
-            Button("Remove Key", systemImage: "pin.slash", role: .destructive) { store.setKept(false, command) }
-        }
         .accessibilityLabel(Text(verbatim: "\(command.title), \(command.menuPath)"))
-        .accessibilityAction(named: "Remove Key") { store.setKept(false, command) }
         .accessibilityIdentifier("workspace.keptCommand")
     }
 
@@ -87,27 +82,6 @@ struct ShortcutBarView: View {
                 .map { Text($0) } ?? Text("")
         )
         .accessibilityIdentifier("workspace.shortcut.\(binding.action.rawValue)")
-    }
-
-    private var pushClipboardButton: some View {
-        Button {
-            Task { await store.pushClipboardToHost() }
-        } label: {
-            Label("Send Clipboard", systemImage: "doc.on.clipboard")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(palette.textBarGlyph.color)
-                .padding(.horizontal, 12)
-                .frame(height: height)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
-        .disabled(!store.isEffectiveInputEnabled)
-        .accessibilityHint(
-            WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
-                .map { Text($0) } ?? Text("")
-        )
-        .accessibilityIdentifier("workspace.pushClipboardButton")
     }
 }
 

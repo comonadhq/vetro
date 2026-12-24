@@ -10,7 +10,7 @@ struct ToolbarEditorSheetView: View {
 
     var body: some View {
         KitSheet(
-            title: "Keyboard Toolbar",
+            title: "Arrange Keys",
             subtitle: "Arrange function and modifier keys and choose each hold action.",
             onClose: onDismiss
         ) {

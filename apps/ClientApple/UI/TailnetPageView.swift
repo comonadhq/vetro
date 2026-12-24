@@ -6,6 +6,7 @@ private let palette = KitPalette.standard
 
 struct TailnetPageView: View {
     let store: WorkspaceStore
+    @State private var macNameToAsk: String?
 
     var body: some View {
         TailnetStallScope(phase: store.reachNodeState) { isStalled, onRetry in
@@ -92,14 +93,35 @@ struct TailnetPageView: View {
                 "Remote access",
                 isOn: Binding(
                     get: { store.isRemoteAccessOn },
-                    set: { isOn in Task { await store.setRemoteAccessOn(isOn) } }
+                    set: { isOn in
+                        Task {
+                            if case let .asksFirst(macName) = await store.changeRemoteAccess(to: isOn) {
+                                macNameToAsk = macName
+                            }
+                        }
+                    }
                 )
             )
             .labelsHidden()
         }
+        .confirmationDialog(
+            "Turn Off Remote Access?",
+            isPresented: Binding(get: { macNameToAsk != nil }, set: { if !$0 { macNameToAsk = nil } }),
+            titleVisibility: .visible,
+            presenting: macNameToAsk
+        ) { _ in
+            Button("Turn Off", role: .destructive) {
+                Task { await store.setRemoteAccessOn(false) }
+            }
+        } message: { macName in
+            Text("The Session with \(macName) uses Tailscale. It stops when you turn this off.")
+        }
     }
 
     private var deviceNameFooter: LocalizedStringResource {
+        if let macName = store.tailnetSessionMacName {
+            return "The Session with \(macName) uses Tailscale. End it to change the name."
+        }
         if let snapshot = store.tailnetStatus {
             return tailnetDeviceNameFooter(
                 savedName: store.tailnetSettings.nodeName,
@@ -113,6 +135,7 @@ struct TailnetPageView: View {
     private var deviceNameSection: some View {
         KitSection(footer: deviceNameFooter) {
             TailnetDeviceNameRow(store: store)
+                .disabled(store.tailnetSessionMacName != nil)
         }
     }
 

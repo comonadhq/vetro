@@ -84,12 +84,7 @@ struct KitSheet<Content: View>: View {
                     KitBarButton(kind: .back) {}
                         .hidden()
                 }
-                titleText
-                    .font(.headline)
-                    .foregroundStyle(palette.textPrimary.color)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityAddTraits(.isHeader)
+                titleText.kitBarTitle()
                 KitBarButton(kind: .close, action: onClose)
             }
             if let subtitleText {

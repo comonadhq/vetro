@@ -8,6 +8,10 @@ struct KitRowGlyph: Sendable {
 }
 
 struct KitRow<Trailing: View>: View {
+    private static var largestTile: CGFloat {
+        48
+    }
+
     private let glyph: KitRowGlyph?
     private let titleText: Text
     private let subtitleText: Text?
@@ -16,6 +20,7 @@ struct KitRow<Trailing: View>: View {
 
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
         glyph: KitRowGlyph? = nil,
@@ -86,32 +91,57 @@ struct KitRow<Trailing: View>: View {
         }
         .containerValue(
             \.kitDividerLeading,
-            glyph == nil ? KitMetrics.rowInset : KitMetrics.rowInset + tileSize + KitMetrics.tileGap
+            glyph == nil || dynamicTypeSize.isAccessibilitySize
+                ? KitMetrics.rowInset : KitMetrics.rowInset + tileSize + KitMetrics.tileGap
         )
     }
 
     private var row: some View {
-        HStack(spacing: KitMetrics.tileGap) {
-            if let glyph {
-                KitGlyphTile(systemImage: glyph.systemImage, tint: glyph.tint, size: tileSize)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                titleText
-                    .foregroundStyle(palette.textPrimary.color)
-                if let subtitleText {
-                    subtitleText
-                        .font(.subheadline)
-                        .foregroundStyle(palette.textSecondary.color)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    if glyph != nil || Trailing.self != EmptyView.self {
+                        HStack(spacing: KitMetrics.tileGap) {
+                            tile(size: min(tileSize, Self.largestTile))
+                            Spacer(minLength: 0)
+                            trailing
+                        }
+                    }
+                    texts
+                }
+            } else {
+                HStack(spacing: KitMetrics.tileGap) {
+                    tile(size: tileSize)
+                    texts
+                    trailing
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            trailing
         }
         .font(.body)
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
         .contentShape(.rect)
+    }
+
+    @ViewBuilder
+    private func tile(size: CGFloat) -> some View {
+        if let glyph {
+            KitGlyphTile(systemImage: glyph.systemImage, tint: glyph.tint, size: size)
+        }
+    }
+
+    private var texts: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            titleText
+                .foregroundStyle(palette.textPrimary.color)
+            if let subtitleText {
+                subtitleText
+                    .font(.subheadline)
+                    .foregroundStyle(palette.textSecondary.color)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

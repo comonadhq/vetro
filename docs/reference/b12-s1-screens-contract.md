@@ -41,21 +41,19 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `pair-mac-manual` | P5 | The manual page with grouped fields and footnotes. |
 | Client | `tailnet-sign-in` | P5 | A name card, the approval reach card, a progress line and one primary button. |
 | Client | `display-focus` | P1, P3 | Grouped cards for Vetro Display, the displays and the Focus Window rows. |
-| Client | `input-check` | P3 | Grouped value rows. |
-| Client | `device-groups` | P2 | A card of groups with a Host count and an Add row. |
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
 | Client | `privacy-lock` | P1 | The Vetro mark, one title and one glass Unlock button. |
 | Client | `failover-banner` | W1 | The failover banner as a glass capsule. |
-| Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, Macs count badge, close button and bottom search. |
+| Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, close button and bottom search. |
 | Client | `settings-search-empty` | P1 | The Settings search empty card for a query with 0 matches. |
 | Client | `settings-general` | P1 | The General page with Appearance options for System, Light and Dark. |
-| Client | `settings-keyboard-trackpad` | P3 | The Keyboard and Trackpad page with grouped Input Check value rows. |
+| Client | `settings-keyboard-trackpad` | P3 | The Keyboard and Trackpad page with Arrange Keys and Gestures. |
 | Client | `settings-security` | P1 | The Security page with the device biometry lock switch and session protection rows. |
 | Client | `settings-plan` | P1 | The Plan page with the current plan, See Prices and Restore Purchases. |
-| Client | `settings-diagnostics` | P3 | The Diagnostics page with build mode, protocol, session and video decoder rows. |
+| Client | `settings-diagnostics` | P3 | The Diagnostics page with build mode, protocol, session, Input Check and video decoder rows. |
 | Client | `settings-about` | P1 | The About page with version, build mode and open-source licenses, with 0 web addresses. |
-| Client | `macs` | P2 | The Macs page with paired Mac rows, info buttons, Add Mac and Device Groups. |
-| Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Mac Kind, group and Remove Mac. |
+| Client | `settings-device-groups` | `#262` | The Device Groups page with each group, its count of Macs and an Add row. |
+| Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Connection Check, Cloudflare Sign-In, Wake Mac, Mac Kind, group and Remove Mac. |
 | Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, remote access switch, device name, Connection, Paired Macs and Sign Out. |
 | Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
 | Client | `upgrade` | P1, `#267` | The payment page with the 3 free days, both prices, the first payment date and one button. |
@@ -101,7 +99,6 @@ The references are input only. This document uses a neutral key for each referen
 
 - `docs/reference/b20-s1-screen-models-contract.md` gives the facts of the Session screen. It replaces the deck bar and the status pill of this contract.
 - The bar keeps its first slot for the shortcut bar. Each offered action shows one time, in the bar or in More.
-- At a width of 700 pt or more, Input Check, Connection Check and the sign-in action join the bar. Below that width, they stay in More with Disconnect.
 - When the bar is too narrow, Hide Keyboard or Hide Trackpad moves to More first, then Display and Focus, then the input switch. Zoom moves last, because only its bar control zooms with a drag.
 - In the tabletop pose, the bar sits below the input. In each other pose, it sits above the input.
 - `docs/reference/b20-s1-screen-models-contract.md` gives the keys, the `fn` layer and the arrangements of the keyboard. It replaces the function rows and the symbol pages of this contract.
@@ -111,7 +108,7 @@ The references are input only. This document uses a neutral key for each referen
 
 - Pair Mac opens on the scanner. "Enter Details Instead" opens the manual page (`apps/ClientApple/UI/PairingSheetView.swift`).
 - `QRCameraScannerView.manualEntryButtonTitle` holds that button title. The camera texts name the same button (`apps/ClientApple/Pairing/QRCameraScannerView.swift`).
-- The tailnet sign-in, Display and Focus, Input Check, Device Groups and Cloudflare Access sheets use the kit cards (`apps/ClientApple/UI/`).
+- The tailnet sign-in, Windows and Cloudflare Sign-In sheets use the kit cards (`apps/ClientApple/UI/`).
 - `PrivacyLockOverlayView` shows the Vetro mark, one title and a glass Unlock button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`).
 - `FailoverStatusBannerView` is a glass capsule (`apps/ClientApple/UI/FailoverStatusBannerView.swift`).
 
@@ -121,7 +118,8 @@ The references are input only. This document uses a neutral key for each referen
 - `SettingsSheetView` groups the 8 destinations in 3 cards with a bottom search field (`apps/ClientApple/UI/Settings/SettingsSheetView.swift`).
 - `ClientAppearancePreference` stores System, Light or Dark and applies it at app launch (`apps/ClientApple/VetroClientApp.swift`).
 - `AboutSettingsContent` holds the version, build mode and open-source licenses, with 0 web addresses (`apps/ClientApple/UI/Settings/AboutSettingsView.swift`).
-- `MacsPageView`, `MacDetailsSheetView` and `MacDetailsModel` show each saved route, Mac Kind, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
+- `docs/reference/b20-s8-function-homes-contract.md` gives the place of each function. It replaces the Macs page and the Cloudflare page of this contract.
+- `MacDetailsSheetView` and `MacDetailsModel` show each saved route, Mac Kind, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
 - `TailnetPageView`, `TailnetJoinCardView`, `PersonalUpgradeSheetView` and `ConnectionCheckSheetView` use the grouped kit cards and system glyphs (`apps/ClientApple/UI/`).
 - `WorkspaceLobbyView` shows Settings and Add Mac buttons, one card of Macs and the found Macs. With no paired Mac, it shows two steps and Scan the Code (`apps/ClientApple/UI/WorkspaceLobbyView.swift`).
 - `RemoteAccessSection.swift` is deleted, and `WorkspaceRootView` presents Settings and Mac Details sheets cleanly (`apps/ClientApple/UI/WorkspaceRootView.swift`).

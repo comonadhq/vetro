@@ -32,8 +32,8 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - The fan shows Pointer, Touch, Split View, Keyboard, Commands, Windows and This Mac, each with a name and a symbol. Its blades divide 85 degrees, and no blade covers a name. A white edge marks each active tool.
 - With VoiceOver, an accessibility text size or a window that is too short for the fan, a list replaces the fan. The list sits above the button. In a short window it sits beside the button. It scrolls when the space is small. A check mark shows each active tool.
 - An open fan is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it, and a closed fan has no hidden tools.
-- `MacPanelView` holds sound, clipboard, files, zoom, resources, power, care, help and End Session (`apps/ClientApple/UI/Deck/MacPanelView.swift`). It replaces the top strip, the deck bar and both More menus. A check mark shows that Clipboard Sync or the Shortcut Bar is on.
-- The panel opens as high as its content, so End Session is visible without a scroll at the default text size.
+- `MacPanelView` replaces the top strip, the deck bar and both More menus (`apps/ClientApple/UI/Deck/MacPanelView.swift`). `docs/reference/b20-s8-function-homes-contract.md` gives its content and the place of each function.
+- The panel opens as high as its content, and End Session stays at its bottom edge.
 - End Session needs 2 taps, because the panel opens first.
 
 ## Pointer

@@ -87,32 +87,32 @@ struct SignInApprovalSenderTests {
         }
     }
 
-    @Test("A LAN Session workspace offers sign-in while the node needs it, and its sheet offers approval on that Host")
-    func lanSessionWorkspaceOffersSignInAndThenApprovalOnThatHost() throws {
+    @Test("The Tailscale page offers sign-in in a LAN Session, and its sheet offers approval on that Host")
+    func pageOffersSignInAndThenApprovalOnThatHost() throws {
         let store = try makeSignInStore(transport: ScriptedDisplayFocusTransport())
         let signInURL = try #require(URL(string: signInText))
         store.tailnetNodeState = .stopped
-        #expect(store.workspaceSignInAction == .signIn)
+        #expect(store.tailnetPageStatus().action == .signIn)
 
         store.tailnetNodeState = .awaitingLogin(signInURL, reason: .notSignedIn)
 
-        #expect(store.workspaceSignInAction == .continueSignIn(signInURL))
+        #expect(store.tailnetPageStatus().action == .continueSignIn(signInURL))
         #expect(store.signInApprovalOffer?.hostName == "Studio Mac")
     }
 
     @Test(
-        "A LAN Session workspace offers Renew for an expired key and no entry for a running node",
+        "The Tailscale page offers Renew in a LAN Session with an expired key, and nothing for a running node",
         arguments: try [
             (TailnetNodeState.signedOut(.keyExpired), TailnetJoinAction.renew),
             (.running(#require(signedInClientStatus().selfNode)), nil)
         ] as [(TailnetNodeState, TailnetJoinAction?)]
     )
-    func lanSessionWorkspaceEntryFollowsTheNode(node: TailnetNodeState, action: TailnetJoinAction?) throws {
+    func pageFollowsTheNodeInALANSession(node: TailnetNodeState, action: TailnetJoinAction?) throws {
         let store = try makeSignInStore(transport: ScriptedDisplayFocusTransport())
 
         store.tailnetNodeState = node
 
-        #expect(store.workspaceSignInAction == action)
+        #expect(store.tailnetPageStatus().action == action)
     }
 
     @Test("Keyboard capture pauses through a reconnect while the root sign-in sheet is open and runs after it closes")

@@ -187,7 +187,8 @@ func makeDisplayFocusClientFixture(
     inputEnabled: Bool = true,
     surfaceRequestTimeout: Duration = .seconds(5),
     includeInitialSurfaceAndVideo: Bool = true,
-    productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration()
+    productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration(),
+    lock: FaceIDLockController? = nil
 ) async throws -> DisplayFocusClientFixture {
     let primary = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
     let secondary = DisplayDescriptor(id: 2, name: "Studio Display", width: 640, height: 360, scaleFactor: 2)
@@ -208,7 +209,6 @@ func makeDisplayFocusClientFixture(
 
     let transport = ScriptedDisplayFocusTransport(initialInbound: frames)
     let sink = DisplayFocusTestSink()
-    let renderer = HardwareVideoRenderer(sink: sink)
     let hostKey = NoisePrivateKey()
     let record = PairedHostRecord(
         hostName: "Studio Mac",
@@ -219,18 +219,20 @@ func makeDisplayFocusClientFixture(
     )
     let hostStore = PairedHostStore(backend: InMemoryClientKeychainBackend())
     try await hostStore.saveHost(record)
-    let store = WorkspaceStore(
+    let store = try WorkspaceStore(
         hostStore: hostStore,
         identityStore: ClientIdentityStore(backend: InMemoryClientKeychainBackend()),
         groupStore: DeviceGroupStore(backend: InMemoryClientKeychainBackend()),
         cloudflareAuthStore: CloudflareAuthStore(backend: InMemoryClientKeychainBackend()),
         entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-        videoRenderer: renderer,
+        videoRenderer: HardwareVideoRenderer(sink: sink),
+        faceIDLockController: lock,
         enableBonjour: false,
         transportFactory: { _ in transport },
         connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
             throw .connectionClosed
         },
+        tailnetSettings: makeIsolatedTailnetSettings(),
         networkPathMonitor: nil,
         surfaceRequestTimeout: surfaceRequestTimeout,
         productivityConfig: productivityConfig

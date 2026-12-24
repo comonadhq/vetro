@@ -7,6 +7,7 @@ private let palette = KitPalette.standard
 struct ConnectionCheckSheetView: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
+    var onBack: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var connectErrorMessage: LocalizedStringResource?
     @State private var connectingRoute: TransportRoute?
@@ -39,6 +40,7 @@ struct ConnectionCheckSheetView: View {
         KitSheet(
             title: "Connection Check",
             subtitle: hostSubtitle,
+            onBack: onBack,
             onClose: {
                 isSheetActive = false
                 cancelOwnedConnectionCheck()
@@ -202,6 +204,8 @@ private struct ConnectionCheckRouteRow: View {
                 if let action = routeAction {
                     Button(action: action.perform) {
                         Text(action.title)
+                            .frame(minHeight: 44, alignment: .leading)
+                            .contentShape(.rect)
                     }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(
@@ -209,7 +213,6 @@ private struct ConnectionCheckRouteRow: View {
                     )
                     .buttonStyle(.plain)
                     .disabled(action.disabled)
-                    .padding(.top, 2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

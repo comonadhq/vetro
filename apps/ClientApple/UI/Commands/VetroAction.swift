@@ -5,9 +5,7 @@ struct VetroAction: Identifiable {
     let title: LocalizedStringResource
     let systemImage: String
     var isOn = false
-    var isChecked = false
     var isEnabled = true
-    var closesPanel = true
     let run: @MainActor () async -> Void
 
     func matches(_ word: String) -> Bool {
@@ -16,48 +14,59 @@ struct VetroAction: Identifiable {
     }
 }
 
+struct VetroSwitch: Identifiable {
+    let action: VetroAction
+    let sentence: LocalizedStringResource
+
+    var id: String {
+        action.id
+    }
+}
+
 extension WorkspaceStore {
-    var soundAndClipboardActions: [VetroAction] {
-        let isPlaying = isAudioEnabled
-        let isSyncing = isClipboardSyncEnabled
-        return [
-            VetroAction(
-                id: "macAudio",
-                title: isPlaying ? "Mute Mac Audio" : "Play Mac Audio",
-                systemImage: isPlaying ? "speaker.wave.2.fill" : "speaker.slash",
-                isOn: isPlaying,
-                closesPanel: false
-            ) { await self.setAudioEnabled(!isPlaying) },
-            VetroAction(
-                id: "sendClipboard",
-                title: "Send Clipboard",
-                systemImage: "doc.on.clipboard",
-                isEnabled: isEffectiveInputEnabled
-            ) { await self.pushClipboardToHost() },
-            VetroAction(
-                id: "clipboardSync",
-                title: "Clipboard Sync",
-                systemImage: "arrow.triangle.2.circlepath",
-                isOn: isSyncing,
-                isChecked: isSyncing,
-                closesPanel: false
-            ) { await self.setClipboardSyncEnabled(!isSyncing) }
+    var macSwitches: [VetroSwitch] {
+        [
+            VetroSwitch(
+                action: VetroAction(
+                    id: "macAudio",
+                    title: "Mac Sound",
+                    systemImage: "speaker.wave.2.fill",
+                    isOn: isAudioEnabled
+                ) { await self.setAudioEnabled(!self.isAudioEnabled) },
+                sentence: "Plays the sound of the Mac on this device."
+            ),
+            VetroSwitch(
+                action: VetroAction(
+                    id: "clipboardSync",
+                    title: "Clipboard Sync",
+                    systemImage: "arrow.triangle.2.circlepath",
+                    isOn: isClipboardSyncEnabled
+                ) { await self.setClipboardSyncEnabled(!self.isClipboardSyncEnabled) },
+                sentence: "Text that you copy on the Mac is also ready here."
+            ),
+            VetroSwitch(
+                action: VetroAction(
+                    id: "shortcutBar",
+                    title: "Shortcut Bar",
+                    systemImage: "command",
+                    isOn: isShortcutBarVisible
+                ) { self.toggleShortcutBar() },
+                sentence: "Shows keys for the Mac app in front."
+            )
         ]
     }
 
-    var macToolActions: [VetroAction] {
-        [shortcutBarAction, resourcesAction] + careActions + powerActions
+    var sendClipboardAction: VetroAction {
+        VetroAction(
+            id: "sendClipboard",
+            title: "Send Clipboard",
+            systemImage: "doc.on.clipboard",
+            isEnabled: isEffectiveInputEnabled
+        ) { await self.pushClipboardToHost() }
     }
 
-    private var shortcutBarAction: VetroAction {
-        VetroAction(
-            id: "shortcutBar",
-            title: "Shortcut Bar",
-            systemImage: "command",
-            isOn: isShortcutBarVisible,
-            isChecked: isShortcutBarVisible,
-            closesPanel: false
-        ) { self.toggleShortcutBar() }
+    var macToolActions: [VetroAction] {
+        [resourcesAction] + careActions + powerActions
     }
 
     private var resourcesAction: VetroAction {

@@ -1,0 +1,264 @@
+{
+  "version": 1,
+  "change": "one-home",
+  "base": "dc6c888747fd5256275798c4a8550e799217be12",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "HOME-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "HOME-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "HOME-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "HOME-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "HOME-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "HOME-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/WorkspacePage.swift",
+      "symbol": "WorkspacePage"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "One page shows at a time.",
+        "modelRef": "OnePageAtATime"
+      },
+      {
+        "name": "The Host gets no key while a page is open.",
+        "modelRef": "NoKeyBehindAPage"
+      },
+      {
+        "name": "A page does not end the Session.",
+        "modelRef": "APageKeepsTheSession"
+      },
+      {
+        "name": "Remote Access asks before it ends a Session over Tailscale.",
+        "modelRef": "RemoteAccessAsksFirst"
+      },
+      {
+        "name": "App Lock closes each page.",
+        "modelRef": "NoPageBehindTheLock"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "HOME-1",
+        "HOME-2",
+        "HOME-3",
+        "HOME-4",
+        "HOME-5",
+        "HOME-6",
+        "HOME-7"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The answer to a person who changes Remote Access while a page is open."
+    },
+    "objects": [
+      {
+        "name": "State",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "ClientConnectionState"
+        }
+      },
+      {
+        "name": "Answer",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore+TailnetAccount.swift",
+          "symbol": "RemoteAccessChange"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "changeRemoteAccess",
+        "from": "State",
+        "to": "Answer",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore+TailnetAccount.swift",
+          "symbol": "changeRemoteAccess"
+        },
+        "effects": [
+          "network"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two answers are equal when they have the same kind and name the same Host.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift"
+  },
+  "abstraction": {
+    "hides": "The page hides the order in which the panel closes and the next sheet opens.",
+    "callersKnow": [
+      "One value opens a page and no value closes it.",
+      "A page over a Session stops the keys and keeps the Session."
+    ],
+    "deletionTest": "Without the type, the first screen, This Mac and App Lock each hold one flag for each sheet.",
+    "alternatives": [
+      {
+        "name": "One flag for each sheet",
+        "rejectedBecause": "Two flags can be true at the same time, and the second sheet then never opens."
+      },
+      {
+        "name": "A second copy of each function in This Mac",
+        "rejectedBecause": "The decision D8 permits one place for each function."
+      },
+      {
+        "name": "Turn off Remote Access with no question",
+        "rejectedBecause": "The Session stops and the person does not know why."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/WorkspaceRootView+Workspace.swift",
+          "symbol": "runAfterMacPanel"
+        },
+        "modelAction": "ClosePanelThenOpenPage"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "setModalPresented"
+        },
+        "modelAction": "TypeAKey"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+TailnetAccount.swift",
+          "symbol": "changeRemoteAccess"
+        },
+        "modelAction": "TurnOffRemoteAccess"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+          "symbol": "dismissAllSheetsForLock"
+        },
+        "modelAction": "LockTheApp"
+      }
+    ],
+    "omitted": [
+      "The model has two pages. The sheets of Windows, Commands and the tools keep their present rules.",
+      "The model does not hold the list of the homes. The source test of the next session holds it.",
+      "The model has no failover after Remote Access turns off."
+    ]
+  },
+  "model": {
+    "module": "formal/SessionPages.tla",
+    "config": "formal/SessionPages.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One Session, one panel, two pages and one lock."
+    ],
+    "fairness": [
+      "WF_vars(ClosePanelThenOpenPage)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "OnePageAtATime",
+      "NoKeyBehindAPage",
+      "APageKeepsTheSession",
+      "RemoteAccessAsksFirst",
+      "NoPageBehindTheLock"
+    ],
+    "properties": [
+      "ASelectedPageOpens"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/SessionPages.tla",
+      "action": "ClosePanelThenOpenPage",
+      "original": "    /\\ waiting # \"none\"\n    /\\ panel' = FALSE\n",
+      "replacement": "    /\\ waiting # \"none\"\n    /\\ panel' = panel\n",
+      "defect": "The page opens while the panel stays.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnePageAtATime"
+      }
+    },
+    {
+      "file": "formal/SessionPages.tla",
+      "action": "TypeAKey",
+      "original": "    /\\ TheMacGetsKeys\n",
+      "replacement": "    /\\ TRUE\n",
+      "defect": "The keys go to the Mac while a page is open.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoKeyBehindAPage"
+      }
+    },
+    {
+      "file": "formal/SessionPages.tla",
+      "action": "ClosePanelThenOpenPage",
+      "original": "    /\\ UNCHANGED <<session, locked, asking, ending, keysBehindAPage>>\n",
+      "replacement": "    /\\ session' = \"ended\"\n    /\\ ending' = \"page\"\n    /\\ UNCHANGED <<locked, asking, keysBehindAPage>>\n",
+      "defect": "A page ends the Session.",
+      "expect": {
+        "kind": "invariant",
+        "name": "APageKeepsTheSession"
+      }
+    },
+    {
+      "file": "formal/SessionPages.tla",
+      "action": "TurnOffRemoteAccess",
+      "original": "    /\\ asking' = TRUE\n    /\\ UNCHANGED <<session, panel, page, waiting, locked, ending, keysBehindAPage, pagesAtOnce>>\n",
+      "replacement": "    /\\ session' = \"ended\"\n    /\\ ending' = \"noQuestion\"\n    /\\ UNCHANGED <<asking, panel, page, waiting, locked, keysBehindAPage, pagesAtOnce>>\n",
+      "defect": "Remote Access turns off with no question.",
+      "expect": {
+        "kind": "invariant",
+        "name": "RemoteAccessAsksFirst"
+      }
+    },
+    {
+      "file": "formal/SessionPages.tla",
+      "action": "LockTheApp",
+      "original": "    /\\ panel' = FALSE\n    /\\ page' = \"none\"\n    /\\ waiting' = \"none\"\n    /\\ asking' = FALSE\n    /\\ UNCHANGED <<session, ending, keysBehindAPage, pagesAtOnce>>\n",
+      "replacement": "    /\\ panel' = FALSE\n    /\\ page' = page\n    /\\ waiting' = \"none\"\n    /\\ asking' = FALSE\n    /\\ UNCHANGED <<session, ending, keysBehindAPage, pagesAtOnce>>\n",
+      "defect": "A page stays open behind App Lock.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPageBehindTheLock"
+      }
+    }
+  ],
+  "limits": [
+    "No person walked the new places yet.",
+    "Nobody turned off Remote Access during a Session over a real tailnet yet."
+  ]
+}

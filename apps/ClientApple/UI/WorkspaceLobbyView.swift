@@ -39,11 +39,7 @@ struct WorkspaceLobbyView: View {
     let onOpenSettings: () -> Void
     let onOpenPairing: (String?) -> Void
     let onOpenMacDetails: (PairedHostRecord) -> Void
-    let onOpenConnectionCheck: (PairedHostRecord) -> Void
-    let onOpenCloudflareAuth: (String) -> Void
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
-
-    @ScaledMetric(relativeTo: .body) private var barButtonDiameter: CGFloat = 44
 
     var body: some View {
         VStack(spacing: 0) {
@@ -96,46 +92,20 @@ struct WorkspaceLobbyView: View {
 
     private var headerBar: some View {
         HStack(spacing: 8) {
-            lobbyBarButton(systemImage: "gearshape", label: "Settings", identifier: "lobby.settingsButton") {
-                onOpenSettings()
-            }
-            Text("Vetro")
-                .font(.headline)
-                .foregroundStyle(palette.textPrimary.color)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-            lobbyBarButton(systemImage: "plus", label: "Add Mac", identifier: "lobby.addMacButton") {
-                onOpenPairing(nil)
-            }
-            .opacity(store.pairedHosts.isEmpty ? 0 : 1)
-            .accessibilityHidden(store.pairedHosts.isEmpty)
-            .disabled(store.pairedHosts.isEmpty)
+            KitBarButton(kind: .settings, action: onOpenSettings)
+                .accessibilityIdentifier("lobby.settingsButton")
+            Text("Vetro").kitBarTitle()
+            KitBarButton(kind: .addMac) { onOpenPairing(nil) }
+                .accessibilityIdentifier("lobby.addMacButton")
+                .opacity(store.pairedHosts.isEmpty ? 0 : 1)
+                .accessibilityHidden(store.pairedHosts.isEmpty)
+                .disabled(store.pairedHosts.isEmpty)
         }
         .frame(maxWidth: KitMetrics.sheetWidth)
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.top, KitMetrics.rowInset)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
-    }
-
-    private func lobbyBarButton(
-        systemImage: String,
-        label: LocalizedStringResource,
-        identifier: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: barButtonDiameter * 0.4, weight: .semibold))
-                .foregroundStyle(palette.textBarGlyph.color)
-                .frame(width: barButtonDiameter, height: barButtonDiameter)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(identifier)
     }
 
     private var deviceGroupFilterRow: some View {
@@ -214,7 +184,7 @@ struct WorkspaceLobbyView: View {
             verbatimSubtitle: address,
             action: { Task { try? await store.connect(to: host) } },
             trailing: {
-                HStack(spacing: 10) {
+                HStack(spacing: 4) {
                     Text(statusWord)
                         .font(.subheadline)
                         .foregroundStyle(palette.textSecondary.color)
@@ -225,75 +195,15 @@ struct WorkspaceLobbyView: View {
                         Image(systemName: "info.circle")
                             .font(.title3)
                             .foregroundStyle(palette.textAction.color)
-                            .frame(width: 32, height: 32)
+                            .frame(width: 44, height: 44)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .padding(.trailing, -6)
                     .accessibilityLabel("Details for \(host.hostName)")
                 }
             }
         )
-        .contextMenu {
-            hostContextMenu(for: host)
-        }
-    }
-
-    @ViewBuilder
-    private func hostContextMenu(for host: PairedHostRecord) -> some View {
-        Button {
-            onOpenMacDetails(host)
-        } label: {
-            Label("Mac Details", systemImage: "info.circle")
-        }
-        Button {
-            onOpenConnectionCheck(host)
-        } label: {
-            Label("Connection Check", systemImage: "waveform.path.ecg")
-        }
-        Button {
-            Task { _ = await store.wakeHost(host) }
-        } label: {
-            Label("Wake Mac", systemImage: "sun.max.fill")
-        }
-        if let lanRoute = host.localNetworkRoute {
-            Button("Connect via LAN") {
-                connect(to: host, over: lanRoute)
-            }
-        }
-        if let tailscaleRoute = host.tailscaleRoute {
-            Button("Connect via Tailscale") {
-                connect(to: host, over: tailscaleRoute)
-            }
-        }
-        if let cfRoute = host.cloudflareNamedRoute {
-            Button("Connect via Cloudflare") {
-                connect(to: host, over: cfRoute)
-            }
-        }
-        if let cfHostname = host.cloudflareNamedHostname {
-            Button("Cloudflare Access Auth") {
-                onOpenCloudflareAuth(cfHostname)
-            }
-        }
-        if let quickRoute = host.cloudflareQuickRoute {
-            Button("Connect via Quick Tunnel") {
-                connect(to: host, over: quickRoute)
-            }
-        }
-        if !store.deviceGroups.isEmpty {
-            Button("Ungrouped") {
-                Task { await store.assignHost(host, toGroupID: nil) }
-            }
-            ForEach(store.deviceGroups) { group in
-                Button("Move to \(group.name)") {
-                    Task { await store.assignHost(host, toGroupID: group.id) }
-                }
-            }
-        }
-    }
-
-    private func connect(to host: PairedHostRecord, over route: TransportRoute) {
-        Task { try? await store.connect(to: host, preferredRoute: route, replacePendingConnect: true) }
     }
 
     private func connectingCard(attempt: PendingConnectAttempt) -> some View {

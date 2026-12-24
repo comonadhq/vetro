@@ -20,6 +20,8 @@ struct DiagnosticsSettingsView: View {
                 KitValueRow(title: "Active Route", value: activeRouteLabel)
             }
 
+            inputCheckSection
+
             KitSection(header: "Video Decoder") {
                 KitValueRow(title: "Rendered Frames", verbatimValue: "\(store.videoRenderer.renderedFrameCount)")
                 KitValueRow(title: "Keyframe Requests", verbatimValue: "\(store.videoRenderer.keyframeRequestCount)")
@@ -87,6 +89,22 @@ struct DiagnosticsSettingsView: View {
                     )
                 }
             }
+        }
+    }
+
+    private var inputCheckSection: some View {
+        let forwarder = store.keyboardForwarder
+        let counters = forwarder.counters
+        return KitSection(header: "Input Check", footer: "Shows if keys, fingers and pictures arrive.") {
+            KitValueRow(title: "State", value: forwarder.isForwardingPaused ? "Paused" : "Active")
+            KitValueRow(title: "Held Keys", verbatimValue: "\(forwarder.heldScancodes.count)")
+            KitValueRow(title: "Keys Pressed", verbatimValue: "\(counters.keysPressedCount)")
+            KitValueRow(title: "Keys Released", verbatimValue: "\(counters.keysReleasedCount)")
+            KitValueRow(title: "Synthetic Blur Releases", verbatimValue: "\(counters.syntheticReleasesCount)")
+            KitValueRow(title: "Pointer Events", verbatimValue: "\(counters.pointerEventsCount)")
+            KitValueRow(title: "Scroll Events", verbatimValue: "\(counters.scrollEventsCount)")
+            KitValueRow(title: "System Actions", verbatimValue: "\(counters.systemActionsCount)")
+            KitValueRow(title: "Last Event", value: counters.lastEventSummary)
         }
     }
 

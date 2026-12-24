@@ -171,6 +171,22 @@ struct ClientMenuCommandTests {
         #expect(KeptMenuCommands.load(hostKey: hostKey, from: defaults).isEmpty)
     }
 
+    @Test("A person removes a kept key also while the Mac blocks input [control:client-menu-kept-blocked]")
+    func keptKeyCanGoWhileTheMacBlocksInput() async throws {
+        let phone = try await MenuPhone.start()
+        try await phone.receive(.frontmostApp(MenuPhone.appID()))
+        try await phone.wait { phone.store.frontmostAppBundleID != nil }
+        try phone.store.setKept(true, phone.command("Save"))
+        phone.store.handleIncomingInputBlock(.screenLocked)
+
+        let sheet = CommandsSheetView(store: phone.store, actions: [], closeThen: { _ in })
+        let text = try await recognizeRenderedLines(in: sheet, style: .light).map(\.text).joined(separator: " ")
+
+        #expect(text.contains("The Mac is locked"), "\(text)")
+        #expect(text.contains("Save"), "\(text)")
+        await phone.stop()
+    }
+
     @Test("One damaged entry does not delete the other kept commands")
     func damagedEntryIsDropped() throws {
         let defaults = try #require(UserDefaults(suiteName: "vetro.menu.\(UUID().uuidString)"))

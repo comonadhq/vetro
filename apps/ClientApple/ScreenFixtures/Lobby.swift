@@ -68,8 +68,6 @@
                 onOpenSettings: {},
                 onOpenPairing: { _ in },
                 onOpenMacDetails: { _ in },
-                onOpenConnectionCheck: { _ in },
-                onOpenCloudflareAuth: { _ in },
                 onOpenTailnetSignIn: { _ in }
             )
             .task {

@@ -29,6 +29,9 @@ struct CommandsSheetView: View {
                 KitScrollPage {
                     if let notice {
                         noticeCard(notice)
+                        if word.isEmpty {
+                            keptCard
+                        }
                     } else if word.isEmpty {
                         startCards
                     } else {
@@ -58,10 +61,19 @@ struct CommandsSheetView: View {
     @ViewBuilder
     private var startCards: some View {
         messageCard("Type a word, such as Save. A tap runs the command on the Mac.")
+        keptCard
+    }
+
+    @ViewBuilder
+    private var keptCard: some View {
         if !store.keptCommandsOfFrontApp.isEmpty {
             KitCard {
                 ForEach(store.keptCommandsOfFrontApp, id: \.self) { command in
-                    commandRow(MenuCommandMatch(command: command, isAvailable: true, shortcut: nil))
+                    commandRow(MenuCommandMatch(
+                        command: command,
+                        isAvailable: store.canUseMenuCommands,
+                        shortcut: nil
+                    ))
                 }
             }
         }
@@ -142,7 +154,7 @@ struct CommandsSheetView: View {
             verbatimSubtitle: "Vetro",
             action: { closeThen { Task { await action.run() } } },
             trailing: {
-                if action.isChecked {
+                if action.isOn {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(KitTint.blue.color)

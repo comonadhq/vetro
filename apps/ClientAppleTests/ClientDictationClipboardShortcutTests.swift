@@ -213,8 +213,6 @@ struct ClientDictationClipboardShortcutTests {
         #expect(await waitUntilCondition { !store.isEffectiveInputEnabled })
         await store.triggerShortcut(.build)
         #expect(await transport.sentInputs.count == 2)
-
-        #expect(SettingsIndex.settingsSearch("Clipboard").map(\.destination) == [.general])
     }
 
     @Test("View-Only cancellation during asset preparation never opens microphone")

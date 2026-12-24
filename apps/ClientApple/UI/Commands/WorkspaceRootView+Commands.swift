@@ -18,7 +18,8 @@ extension WorkspaceRootView {
         let endSession = VetroAction(id: "endSession", title: "End Session", systemImage: "xmark.circle") {
             await store.disconnect(reason: "user disconnected")
         }
-        return tools + store.soundAndClipboardActions + [sendFile] + store.macToolActions + [endSession]
+        return tools + store.macSwitches.map(\.action) + [store.sendClipboardAction, sendFile]
+            + store.macToolActions + [endSession]
     }
 
     func commandsSheet(canSplit: Bool) -> some View {

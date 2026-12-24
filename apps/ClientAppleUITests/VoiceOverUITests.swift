@@ -81,12 +81,13 @@ final class VoiceOverUITests: XCTestCase {
         tapCenter(of: app.buttons["workspace.tool.mac"])
         XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["workspace.disconnectButton"].label, "End Session")
+        XCTAssertTrue(app.buttons["workspace.disconnectButton"].isHittable)
+        for name in ["Mac Sound", "Clipboard Sync", "Shortcut Bar"] {
+            let row = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            XCTAssertTrue(row.exists, "no \(name) switch")
+        }
         expandSheet(in: app)
         try performStrictAudit(on: app, screen: "workspace-mac-panel")
-
-        app.buttons["workspace.macPanel.help"].tap()
-        app.buttons["Connection Check"].tap()
-        XCTAssertTrue(app.staticTexts["Connection Check"].waitForExistence(timeout: 10))
     }
 
     func testCommandsNamesEachRowAndItsKey() throws {
@@ -130,7 +131,6 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(toolButton.waitForExistence(timeout: 10))
         XCTAssertEqual(toolButton.value as? String, "View-Only is on.")
         XCTAssertFalse(viewOnly.buttons["workspace.key.dictation"].isEnabled)
-        XCTAssertFalse(viewOnly.buttons["workspace.pushClipboardButton"].isEnabled)
         XCTAssertTrue(viewOnly.buttons["workspace.shortcut.copy"].isEnabled)
         try performStrictAudit(on: viewOnly, screen: "workspace-split-view-only")
     }
@@ -147,7 +147,7 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "workspace-practice")
 
         try show("gesture-list", in: app)
-        XCTAssertTrue(app.staticTexts["Touch Gestures"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Gestures"].waitForExistence(timeout: 10))
         try performStrictAudit(on: app, screen: "gesture-list")
 
         try show("display-focus", in: app)
@@ -164,6 +164,26 @@ final class VoiceOverUITests: XCTestCase {
         try show("mac-resources", in: app)
         XCTAssertTrue(app.staticTexts["Mac Resources"].waitForExistence(timeout: 10))
         try performStrictAudit(on: app, screen: "mac-resources")
+
+        try show("mac-details", in: app)
+        XCTAssertTrue(app.staticTexts["Studio Mac"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "mac-details")
+
+        try show("lobby", in: app)
+        let details = app.buttons["Details for Studio Mac"]
+        XCTAssertTrue(details.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), 44)
+        try performStrictAudit(on: app, screen: "lobby")
+
+        try show("connection-check", in: app)
+        let connect = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Connect via")).firstMatch
+        XCTAssertTrue(connect.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(connect.frame.height, 44)
+        try performStrictAudit(on: app, screen: "connection-check")
+
+        try show("settings-device-groups", in: app)
+        XCTAssertTrue(app.staticTexts["Device Groups"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "settings-device-groups")
 
         try show("mac-update", in: app)
         XCTAssertTrue(app.staticTexts["Mac App Update"].waitForExistence(timeout: 10))

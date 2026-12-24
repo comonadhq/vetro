@@ -53,8 +53,7 @@ It also holds the owner live spike and device walk script for B10/S3 step 6.
 - `HostSessionController+CloudflareSignIn` runs browser sign-in, starts or resumes the local tunnel, includes `cf://` in the Pairing QR and preserves Pairings on Sign Out (`apps/HostMac/State/HostSessionController+CloudflareSignIn.swift`).
 - `HostSessionController+CloudflareAccess` validates and applies pasted Access policies live (`apps/HostMac/State/HostSessionController+CloudflareAccess.swift`).
 - `HostCloudflareSectionView` shows Sign in to Cloudflare, browser progress, Access dashboard guidance, Pair and Sign Out (`apps/HostMac/UI/HostCloudflareSectionView.swift`).
-- `SettingsIndex` places the Cloudflare row after Tailscale in the connections group (`apps/ClientApple/UI/Settings/SettingsIndex.swift`).
-- `CloudflareSettingsView` shows paired Cloudflare tunnels, Access credential status, and Connection Check. It needs no plan (`apps/ClientApple/UI/Settings/CloudflareSettingsView.swift`).
+- `MacDetailsSheetView` is the one place of Cloudflare Sign-In and Connection Check. It says if this device is signed in, and it needs no plan (`apps/ClientApple/UI/Macs/MacDetailsSheetView.swift`).
 
 ## Live spike and device walk script
 
@@ -77,7 +76,7 @@ The owner runs this script in B10/S3 step 6 with a Cloudflare account, a zone an
 - Sign-in URL validation accepts only `https://dash.cloudflare.com/argotunnel`. `EphemeralCloudflareOriginCert` redacts `apiToken`. `CloudflareTunnelCredentials` stores 0 API tokens, and `CloudflareSignInFuzz` passes [criterion:CF-SIGNIN-1].
 - `CloudflaredSignInProvisioner` deletes `cert.pem` on success, failure and cancel. Locally-managed tunnels pass credentials through `TUNNEL_CRED_CONTENTS`, and Access apply disconnects pre-policy Named Tunnel Sessions [criterion:CF-SIGNIN-2].
 - Host signs in to Cloudflare from Remote Access and starts `cf://`. Pair Device QR includes `cf://`. Access values apply live, Sign Out keeps Pairings and 0 API tokens stay [criterion:CF-HOST-SIGNIN-1].
-- Client Settings places Cloudflare after Tailscale and matches Cloudflare search queries. The page shows paired tunnel states with no plan and surfaces Access errors in Connection Check [criterion:CF-CLIENT-SETTINGS-1].
+- Mac Details shows if this device is signed in to the Cloudflare address of this Mac, with no plan. Connection Check shows each Access error [criterion:CF-CLIENT-SETTINGS-1].
 - A callback gives no redirect after a policy change, after a stop or for a request that is no page load. The return from the login page gets the redirect. The phone uses a private session and only the fragment [criterion:CF-CALLBACK-1].
 - `cloudflared` gets only its own variables and no settings of the user. No secret file and no program stay after a cancel or a quit. A new start of the Host removes each abandoned folder [criterion:CF-PROCESS-1].
 - A request to Cloudflare has a limit, refuses an unsafe redirect and refuses an unsafe name, ID, header or key [criterion:CF-REQUEST-1].

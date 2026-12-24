@@ -2,9 +2,8 @@ import Foundation
 import SwiftUI
 
 enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable {
-    case macs
     case tailscale
-    case cloudflare
+    case deviceGroups
     case general
     case keyboardTrackpad
     case security
@@ -18,9 +17,8 @@ enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable
 
     var pageTitle: LocalizedStringResource {
         switch self {
-        case .macs: "Macs"
         case .tailscale: "Tailscale"
-        case .cloudflare: "Cloudflare"
+        case .deviceGroups: "Device Groups"
         case .general: "General"
         case .keyboardTrackpad: "Keyboard & Trackpad"
         case .security: "Security"
@@ -135,15 +133,6 @@ struct AboutSettingsContent: Equatable, Sendable {
 enum SettingsIndex {
     static let allRows: [SettingsRow] = [
         SettingsRow(
-            destination: .macs,
-            section: .connections,
-            title: "Macs",
-            subtitle: nil,
-            systemImage: "desktopcomputer",
-            tint: .blue,
-            keywords: ["Paired Macs", "Hosts", "Computers", "Device Groups", "Pair"]
-        ),
-        SettingsRow(
             destination: .tailscale,
             section: .connections,
             title: "Tailscale",
@@ -153,13 +142,13 @@ enum SettingsIndex {
             keywords: ["Remote Access", "Tailnet", "Sign In", "Relay"]
         ),
         SettingsRow(
-            destination: .cloudflare,
+            destination: .deviceGroups,
             section: .connections,
-            title: "Cloudflare",
+            title: "Device Groups",
             subtitle: nil,
-            systemImage: "cloud.fill",
-            tint: .orange,
-            keywords: ["Cloudflare Tunnel", "Access", "Remote Access", "Domain", "Service Token", "Dual-WSS"]
+            systemImage: "square.stack.3d.up.fill",
+            tint: .indigo,
+            keywords: ["Groups"]
         ),
         SettingsRow(
             destination: .general,
@@ -168,10 +157,7 @@ enum SettingsIndex {
             subtitle: nil,
             systemImage: "gearshape.fill",
             tint: .gray,
-            keywords: [
-                "Appearance", "Theme", "Light", "Dark", "System",
-                "Audio", "Sound", "Mac Audio", "Clipboard", "Clipboard Sync"
-            ]
+            keywords: ["Appearance", "Theme", "Light", "Dark", "System"]
         ),
         SettingsRow(
             destination: .keyboardTrackpad,
@@ -180,7 +166,7 @@ enum SettingsIndex {
             subtitle: nil,
             systemImage: "keyboard.fill",
             tint: .indigo,
-            keywords: ["Input Check", "Pointer", "Scroll", "Shortcuts", "Gestures", "Trackpad"]
+            keywords: ["Pointer", "Scroll", "Shortcuts", "Gestures", "Trackpad", "Arrange Keys"]
         ),
         SettingsRow(
             destination: .security,
@@ -209,7 +195,7 @@ enum SettingsIndex {
             subtitle: nil,
             systemImage: "waveform.path.ecg",
             tint: .orange,
-            keywords: ["Mode", "Video Decoder", "Frames", "Protocol", "Connection"]
+            keywords: ["Input Check", "Mode", "Video Decoder", "Frames", "Protocol", "Connection"]
         ),
         SettingsRow(
             destination: .about,
