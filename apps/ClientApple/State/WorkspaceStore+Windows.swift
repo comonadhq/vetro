@@ -59,12 +59,20 @@ extension WorkspaceStore {
             await askForWindows()
         case let .function(function):
             firstScreen.wanted = nil
-            firstScreen.arrived = function
+            if !hasOpenPage {
+                firstScreen.arrived = function
+            }
         case let .menus(word):
             firstScreen.wanted = nil
-            openMenuSearch()
-            setMenuSearchWord(word)
+            if !hasOpenPage {
+                openMenuSearch()
+                setMenuSearchWord(word)
+            }
         }
+    }
+
+    private var hasOpenPage: Bool {
+        openPage != nil || pairingEntry != nil || tailnetSignInSheet != nil || isPlanPagePresented
     }
 
     func askAgainForWantedWindow() async {

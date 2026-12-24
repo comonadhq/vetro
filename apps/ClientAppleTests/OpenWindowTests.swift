@@ -236,4 +236,18 @@ struct OpenWindowTests {
         #expect(phone.store.menus.word == "save")
         await phone.stop()
     }
+
+    @Test("A page that the person opens during the connection stays alone [control:open-function-one-page]")
+    func openPageWinsOverAWaitingPlace() async throws {
+        let store = try await SessionPhone.start().store
+        for target in [MacTarget.menus(word: "save"), .function(.zoom)] {
+            let token = UUID()
+            store.firstScreen.wanted = WantedPlace(connectToken: token, target: target)
+            store.openPage = .settings
+            await store.openWantedPlace(token: token)
+            #expect(store.firstScreen.wanted == nil)
+            #expect(store.firstScreen.arrived == nil)
+            #expect(!store.menus.isSheetPresented)
+        }
+    }
 }
