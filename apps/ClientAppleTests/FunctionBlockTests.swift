@@ -47,7 +47,7 @@ struct FunctionBlockTests {
         #expect(row.function.block(row.facts) == row.block)
     }
 
-    @Test("Vetro Display and Text Size have their exact reason [control:display-blocks]", arguments: [
+    @Test("A function of the Vetro Display has its exact reason [control:display-blocks]", arguments: [
         BlockCase(.vetroDisplay, stopped, .macRefuses(.sharingStopped)),
         BlockCase(.vetroDisplay, locked, nil),
         BlockCase(.textSize, stopped, .macRefuses(.sharingStopped)),
@@ -56,7 +56,13 @@ struct FunctionBlockTests {
         BlockCase(.textSize, facts { $0.textSizes = .none }, .noVetroDisplay),
         BlockCase(.textSize, facts { $0.textSizes = .notShown }, .vetroDisplayNotShown),
         BlockCase(.textSize, facts { $0.textSizes = .one }, .oneTextSize),
-        BlockCase(.textSize, session, nil)
+        BlockCase(.textSize, session, nil),
+        BlockCase(.onlyThisDisplay, session, nil),
+        BlockCase(.onlyThisDisplay, viewOnly, .macRefuses(.viewOnly)),
+        BlockCase(.onlyThisDisplay, facts { ($0.isInputOpen, $0.isOnlyThisDisplayOn) = (false, true) }, nil),
+        BlockCase(.onlyThisDisplay, stopped, .macRefuses(.sharingStopped)),
+        BlockCase(.onlyThisDisplay, facts { $0.textSizes = .none }, .noVetroDisplay),
+        BlockCase(.onlyThisDisplay, facts { $0.textSizes = .notShown }, nil)
     ])
     private func displayHasItsExactReason(row: BlockCase) {
         #expect(row.function.block(row.facts) == row.block)

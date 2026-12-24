@@ -6,6 +6,7 @@ import InputEngine
 import NetworkAdapters
 import Synchronization
 import Testing
+import VirtualDisplayRuntime
 @testable import VetroHost
 
 final class MutableTestClockBox: @unchecked Sendable {
@@ -79,6 +80,7 @@ private struct HarnessControllerDeps {
     let virtualDisplays: StubVirtualDisplayProvider
     let sleepObserver: any HostSystemSleepObserving
     let updateDriver: (any HostRemoteUpdateDriving)?
+    let onlyThisDisplay: OnlyThisDisplayDriver?
 }
 
 private struct BiometricUnlockHarnessParts {
@@ -143,7 +145,8 @@ final class BiometricUnlockTestHarness {
         sendHello: Bool = true,
         productivityServices: HostProductivityServices = HostProductivityServices(),
         sleepObserver: any HostSystemSleepObserving = InertSystemSleepObserver(),
-        updateDriver: (any HostRemoteUpdateDriving)? = nil
+        updateDriver: (any HostRemoteUpdateDriving)? = nil,
+        onlyThisDisplay: OnlyThisDisplayDriver? = nil
     ) async throws -> BiometricUnlockTestHarness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
@@ -159,15 +162,9 @@ final class BiometricUnlockTestHarness {
         let auditDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("vetro-unlock-audit-\(UUID().uuidString)", isDirectory: true)
         let auditLog = HostAuditLog(directoryURL: auditDir)
-        let primaryPeer = PairedPeer(
-            id: "peer-primary",
-            name: "Owner iPhone",
-            publicKey: clientKey.publicKey,
-            pairedAtUnixSeconds: 1000
-        )
         let controller = try makeHarnessController(
             hostKey: hostKey,
-            peers: [primaryPeer] + extraPeers,
+            peers: [ownerPhone(key: clientKey)] + extraPeers,
             parts: HarnessControllerDeps(
                 captureSource: captureSource,
                 injector: injector,
@@ -179,7 +176,8 @@ final class BiometricUnlockTestHarness {
                 productivityServices: productivityServices,
                 virtualDisplays: virtualDisplays,
                 sleepObserver: sleepObserver,
-                updateDriver: updateDriver
+                updateDriver: updateDriver,
+                onlyThisDisplay: onlyThisDisplay
             )
         )
         try await controller.startHosting(port: 0)
@@ -228,6 +226,17 @@ final class BiometricUnlockTestHarness {
         }
     }
 
+    private static func ownerPhone(key: NoisePrivateKey) -> PairedPeer {
+        PairedPeer(id: "peer-primary", name: "Owner iPhone", publicKey: key.publicKey, pairedAtUnixSeconds: 1000)
+    }
+
+    private static func makeDisplays(_ parts: HarnessControllerDeps) -> any VirtualDisplayProviding {
+        guard let driver = parts.onlyThisDisplay else {
+            return parts.virtualDisplays
+        }
+        return VetroDisplayManager(driver: driver, serialStore: InMemoryHostSerialStore())
+    }
+
     private static func makeHarnessController(
         hostKey: NoisePrivateKey,
         peers: [PairedPeer],
@@ -245,7 +254,7 @@ final class BiometricUnlockTestHarness {
             accessibilityChecker: parts.accessibilityChecker,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in displayBounds.value },
-            virtualDisplayManager: parts.virtualDisplays,
+            virtualDisplayManager: makeDisplays(parts),
             tailnetSettings: makeIsolatedHostTailnetSettings(),
             clock: { clockBox.now() },
             productivityServices: parts.productivityServices,
@@ -265,7 +274,8 @@ final class BiometricUnlockTestHarness {
                 monotonicNow: { clockBox.monotonicNow() }
             ),
             remoteUpdateDriver: parts.updateDriver,
-            localProtocolFeatures: .v1Baseline
+            localProtocolFeatures: .v1Baseline,
+            onlyThisDisplay: parts.onlyThisDisplay
         )
     }
 

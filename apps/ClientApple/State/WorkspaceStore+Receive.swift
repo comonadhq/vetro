@@ -91,14 +91,8 @@ extension WorkspaceStore {
             )
         case let .setInputEnabled(enabled):
             await applySetInputEnabledControl(enabled)
-        case let .displaysUpdated(displays):
-            applyDisplaysUpdated(displays)
-        case let .windowList(requestID, catalogRevision, windows):
-            if applyWindowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows) {
-                await openWantedWindow()
-            }
-        case let .surfaceChanged(outcome):
-            applySurfaceChanged(outcome)
+        case .displaysUpdated, .windowList, .surfaceChanged, .onlyThisDisplayState:
+            await applyDisplayControl(message)
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
         case let .hostWakeInfo(info):
@@ -115,7 +109,25 @@ extension WorkspaceStore {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand:
+             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
+             .setOnlyThisDisplay:
+            break
+        }
+    }
+
+    private func applyDisplayControl(_ message: ControlMessage) async {
+        switch message {
+        case let .displaysUpdated(displays):
+            applyDisplaysUpdated(displays)
+        case let .windowList(requestID, catalogRevision, windows):
+            if applyWindowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows) {
+                await openWantedWindow()
+            }
+        case let .surfaceChanged(outcome):
+            applySurfaceChanged(outcome)
+        case let .onlyThisDisplayState(isOn):
+            deviceDisplay.isOnly = isOn
+        default:
             break
         }
     }

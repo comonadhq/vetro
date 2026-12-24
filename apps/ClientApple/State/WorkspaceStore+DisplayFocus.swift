@@ -6,6 +6,7 @@ enum PendingSurfaceRequestKind: Equatable, Sendable {
     case selectDisplay(UInt32)
     case configureVirtualDisplay(VirtualDisplayRequest?)
     case focusWindow(WindowIdentity)
+    case onlyThisDisplay(Bool)
     case surfaceSync
 }
 
@@ -161,6 +162,7 @@ extension WorkspaceStore {
     func applySurfaceChanged(_ outcome: SurfaceOutcome) {
         var answersDisplayRequest = false
         var refusesWantedWindow = false
+        var wasOnlyThisDisplayRefused = false
         if let requestID = outcome.requestID {
             guard !retiredSurfaceRequestIDs.contains(requestID),
                   displayFocusState.pendingRequestID == requestID
@@ -174,6 +176,8 @@ extension WorkspaceStore {
                 refusesWantedWindow = outcome.rejection != nil
                 firstScreen.wanted = nil
             }
+            wasOnlyThisDisplayRefused = displayFocusState.pendingRequestKind == .onlyThisDisplay(true)
+                && outcome.rejection == .modeApplyRejected
             clearPendingSurfaceRequest()
         }
         let lastRevision = displayFocusState.lastNonZeroRevision ?? 0
@@ -197,6 +201,9 @@ extension WorkspaceStore {
         videoRenderer.applyAuthoritativeSurfaceRevision(outcome.surfaceRevision)
         applySurfaceDescriptor(outcome.surface)
         applySurfaceNotice(outcome: outcome, previousSurface: previousSurface)
+        if wasOnlyThisDisplayRefused {
+            displayFocusState.surfaceNoticeBanner = "Your Mac kept its own screens. Try again."
+        }
         if answersDisplayRequest {
             vetroDisplayAnswered(rejection: outcome.rejection)
         }

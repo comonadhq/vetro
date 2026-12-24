@@ -76,6 +76,9 @@ extension HostSessionController {
         case let .setMacCursorShown(isShown):
             await showMacCursor(isShown)
             return true
+        case let .setOnlyThisDisplay(requestID, isOn):
+            await handleSetOnlyThisDisplay(requestID: requestID, isOn: isOn, sessionID: sessionID, on: host)
+            return true
         default:
             return false
         }

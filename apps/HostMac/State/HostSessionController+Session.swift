@@ -260,7 +260,8 @@ extension HostSessionController {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult, .setMacCursorShown:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult, .setMacCursorShown,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             break
         }
     }

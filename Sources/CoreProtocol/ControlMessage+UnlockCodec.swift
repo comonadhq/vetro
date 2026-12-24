@@ -42,7 +42,8 @@ extension ControlMessage {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             return false
         }
     }
@@ -99,7 +100,8 @@ extension ControlMessage {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             return nil
         }
     }

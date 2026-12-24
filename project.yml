@@ -250,6 +250,7 @@ targets:
         excludes:
           - Info.plist
       - path: apps/HostMac/Keeper
+      - path: Sources/VirtualDisplayRuntime/Helper
     info:
       path: apps/HostKeeper/Info.plist
       properties:

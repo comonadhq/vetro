@@ -295,7 +295,8 @@ extension ClientDualWebSocketTransport {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             return false
         }
     }

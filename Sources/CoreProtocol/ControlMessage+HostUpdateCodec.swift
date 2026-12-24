@@ -23,7 +23,8 @@ extension ControlMessage {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             return false
         }
         return true
@@ -50,7 +51,8 @@ extension ControlMessage {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             return nil
         }
     }

@@ -45,9 +45,10 @@ protocol HostLaunchAtStartupManaging: AnyObject {
 
 @MainActor
 final class SystemLaunchAtStartupManager: HostLaunchAtStartupManaging {
-    static let keeperIdentifier = Bundle(url: Bundle.main.bundleURL.appending(
+    static let keeperBundle = Bundle(url: Bundle.main.bundleURL.appending(
         path: "Contents/Library/LoginItems/VetroKeeper.app"
-    ))?.bundleIdentifier ?? "uk.co.comonad.vetro.host.keeper"
+    ))
+    static let keeperIdentifier = keeperBundle?.bundleIdentifier ?? "uk.co.comonad.vetro.host.keeper"
 
     private let keeper: any LoginItemService
     private let earlierItem: any LoginItemService

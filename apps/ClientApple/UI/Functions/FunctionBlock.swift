@@ -104,6 +104,13 @@ struct FunctionNeed: Sendable {
         facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped, .screenLocked]) ?? facts.textSizes.block
     }
 
+    static let shownVetroDisplay = Self { facts, _ in
+        guard !facts.isOnlyThisDisplayOn else {
+            return nil
+        }
+        return sharing.block(facts, nil) ?? (facts.textSizes == .none ? .noVetroDisplay : nil)
+    }
+
     static let unlockedMac = Self { facts, _ in facts.pictureBlock(for: [.screenLocked]) ?? facts.controlBlock }
     static let lockedMac = Self { facts, _ in facts.unlockBlock }
     static let macUpdate = Self { facts, _ in facts.isMacUpdateKnown ? facts.controlBlock : .olderMacApp }
@@ -139,6 +146,8 @@ struct FunctionFacts: Equatable, Sendable {
     var canWake = true
     var hasGroups = true
     var textSizes = MacTextSizes.many
+    var isOnlyThisDisplayOffered = true
+    var isOnlyThisDisplayOn = false
     var canUseBiometry = true
     var isIPhone = true
     var isUnlockKnown = true
@@ -222,6 +231,8 @@ extension WorkspaceStore {
             canWake: (wakeEntitlementStatusProvider?() ?? WakeOnLANEntitlementChecker.appStatus) == .granted,
             hasGroups: !deviceGroups.isEmpty,
             textSizes: macTextSizes,
+            isOnlyThisDisplayOffered: offersOnlyThisDisplay,
+            isOnlyThisDisplayOn: deviceDisplay.isOnly,
             canUseBiometry: faceIDLockController.isLockEnabled || faceIDLockController.canUseBiometrics,
             isIPhone: macUnlockAuthenticator.isSupportedDevice,
             isUnlockKnown: negotiatedProtocolFeatures?.contains(.biometricLockScreenUnlock) == true,

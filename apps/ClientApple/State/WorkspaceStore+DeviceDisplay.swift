@@ -14,6 +14,7 @@ struct ClientDeviceDisplay: Equatable, Sendable {
     var accepted: SentDeviceDisplay?
     var vetroDisplayID: UInt32?
     var isFirstRequestDue = false
+    var isOnly = false
 
     var wantedRequest: VirtualDisplayRequest? {
         fit?.request(for: choice.textSize)
@@ -40,6 +41,32 @@ extension WorkspaceStore {
             return false
         }
         return displays.contains { $0.id == deviceDisplay.vetroDisplayID }
+    }
+
+    var isOnlyThisDisplayOn: Bool {
+        if case let .onlyThisDisplay(isOn) = displayFocusState.pendingRequestKind {
+            return isOn
+        }
+        return deviceDisplay.isOnly
+    }
+
+    var offersOnlyThisDisplay: Bool {
+        negotiatedProtocolFeatures?.contains(.onlyThisDisplay) == true
+    }
+
+    func setOnlyThisDisplay(isOn: Bool) async {
+        guard offersOnlyThisDisplay, displayFocusState.pendingRequestID == nil,
+              block(of: .onlyThisDisplay) == nil
+        else {
+            return
+        }
+        let requestID = UUID()
+        await sendSurfaceRequest(
+            .setOnlyThisDisplay(requestID: requestID, isOn: isOn),
+            requestID: requestID,
+            kind: .onlyThisDisplay(isOn),
+            releaseHeldInputs: true
+        )
     }
 
     func shownName(of display: DisplayDescriptor) -> String {

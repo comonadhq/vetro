@@ -40,6 +40,7 @@ Add a function in four steps:
 
 - `FunctionBlock` gives one reason and one next step (`apps/ClientApple/UI/Functions/FunctionBlock.swift`). `VetroFunction.block(_:mac:)` is a pure rule over `FunctionFacts`.
 - The function stays in its place and is dim. A tap starts nothing.
+- `Only This Display` is an exception, because the Mac app does not offer it yet (`docs/reference/b20-s5-only-this-display-contract.md`). With no offer from the Mac, no page and no search shows it.
 - This Mac shows each reason one time below the tiles, with the names of the functions.
 - The reasons of a blocked Mac are the texts of `InputBlockReason`. For a locked Mac that this iPhone can unlock, the next step is Unlock on the Mac picture.
 - In Controls, Split View stays and is dim when the screen is too low. VoiceOver reads the reason there, and Commands shows it, because the fan has no room for a sentence.

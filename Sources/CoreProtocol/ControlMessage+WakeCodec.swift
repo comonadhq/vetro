@@ -21,7 +21,8 @@ extension ControlMessage {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             return false
         }
     }
@@ -51,7 +52,8 @@ extension ControlMessage {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             return nil
         }
     }

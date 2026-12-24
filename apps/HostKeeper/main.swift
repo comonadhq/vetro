@@ -22,6 +22,10 @@ private func waitUntilHeld(_ lockURL: URL) async {
     }
 }
 
+if let helper = OnlyThisDisplayHelper(arguments: CommandLine.arguments) {
+    await helper.run()
+}
+
 guard let hostIdentifier = Bundle(url: hostURL)?.bundleIdentifier else {
     exit(EXIT_SUCCESS)
 }

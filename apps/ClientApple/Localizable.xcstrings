@@ -62172,6 +62172,65 @@
         }
       }
     },
+    "Your Mac kept its own screens. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Mac hat seine eigenen Bildschirme behalten. Versuche es erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Mac kept its own screens. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu Mac conservó sus propias pantallas. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre Mac a gardé ses propres écrans. Réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac ha mantenuto i suoi schermi. Riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macは元の画面構成のままです。もう一度試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 자체 화면을 그대로 유지했습니다. 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu Mac manteve as próprias telas. Tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Mac 保留了自己的屏幕。请重试。"
+          }
+        }
+      }
+    },
     "Your Mac shows both keys in its manual details. The One-Time Key works one time." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -65476,6 +65535,65 @@
         }
       }
     },
+    "Moves all Mac windows to this device. The Mac screens show the same picture." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschiebt alle Mac-Fenster auf dieses Gerät. Die Mac-Bildschirme zeigen dasselbe Bild."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moves all Mac windows to this device. The Mac screens show the same picture."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve todas las ventanas del Mac a este dispositivo. Las pantallas del Mac muestran la misma imagen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplace toutes les fenêtres du Mac sur cet appareil. Les écrans du Mac affichent la même image."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta tutte le finestre del Mac su questo dispositivo. Gli schermi del Mac mostrano la stessa immagine."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macのすべてのウインドウをこのデバイスに移動します。Macの画面にも同じ映像が表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac의 모든 윈도우를 이 기기로 옮깁니다. Mac 화면에도 같은 화면이 보입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move todas as janelas do Mac para este dispositivo. As telas do Mac mostram a mesma imagem."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 Mac 的所有窗口移到此设备。Mac 屏幕会显示相同的画面。"
+          }
+        }
+      }
+    },
     "moves the pointer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -65649,6 +65767,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只付一次，不续订"
+          }
+        }
+      }
+    },
+    "Only This Display" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur dieses Display"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only This Display"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo esta pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniquement cet écran"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo questo schermo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このディスプレイのみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 디스플레이만"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Somente esta tela"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅此显示器"
           }
         }
       }

@@ -113,6 +113,8 @@ struct VetroHostSmokeTests {
         #expect(liveController.hostPublicKey == nil)
         #expect(liveController.lastErrorMessage != nil)
         #expect(liveController.hostTailnet != nil)
+        #expect(liveController.onlyThisDisplay == nil)
+        #expect(!liveController.localProtocolFeatures.contains(.onlyThisDisplay))
         #expect(
             try liveTailnetBackend.readData(
                 service: HostTailnetStateKeyStore.defaultService,
@@ -123,6 +125,19 @@ struct VetroHostSmokeTests {
         #expect(liveController.cloudflareState.namedHostname == "mac.example.com")
         #expect(liveController.cloudflareState.tunnelTokenDraft == sampleTunnelToken("stub"))
         #expect(liveController.tailnetSettings.hasStoredSignIn)
+
+        liveDefaults.set(true, forKey: HostAppBootstrap.onlyThisDisplayKey)
+        let withTheKey = HostAppBootstrap.makeInitialController(
+            environment: [:],
+            liveDefaults: liveDefaults,
+            identityStore: liveCounts.makeIdentity(backend: failingBackend),
+            tailnetStateKeyStore: liveCounts.makeTailnet(backend: liveTailnetBackend),
+            peerStore: livePeerStore,
+            revokeMarkStore: liveRevokeStore,
+            cloudflareConfigStore: seededCloudflareStore
+        )
+        #expect(withTheKey.onlyThisDisplay != nil)
+        #expect(withTheKey.localProtocolFeatures.contains(.onlyThisDisplay))
     }
 }
 

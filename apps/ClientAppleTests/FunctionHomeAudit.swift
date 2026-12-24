@@ -107,6 +107,7 @@ struct FunctionStart {
         Self("requestBiometricMacUnlock(", in: "WorkspaceMacUnlockBannerView.swift", of: ["unlockMac"]),
         Self("setVetroDisplay(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
         Self("chooseMacTextSize(", in: "DisplayFocusSheetView.swift", of: ["textSize"]),
+        Self("setOnlyThisDisplay(", in: "DisplayFocusSheetView.swift", of: ["onlyThisDisplay"]),
         Self("selectDisplay(", in: "DisplayFocusSheetView.swift", of: ["displays"]),
         Self("focusWindow(", in: "DisplayFocusSheetView.swift", of: ["focusWindow"])
     ]

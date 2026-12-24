@@ -72,6 +72,7 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
 
 enum HostAppBootstrap {
     static let enableNativeMagnifyEventsKey = "uk.co.comonad.vetro.host.enableNativeMagnifyEvents"
+    static let onlyThisDisplayKey = "uk.co.comonad.vetro.host.onlyThisDisplay"
 
     static func isRunningUnderTests(environment: [String: String]) -> Bool {
         environment["XCTestConfigurationFilePath"] != nil
@@ -106,12 +107,13 @@ enum HostAppBootstrap {
             )
         }
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
+        let onlyThisDisplay = makeOnlyThisDisplay(defaults: liveDefaults)
         return HostSessionController(
             identityStore: identityStore(),
             peerStore: peerStore(),
             revokeMarkStore: revokeMarkStore(),
             enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),
-            virtualDisplayManager: VetroDisplayManager(),
+            virtualDisplayManager: onlyThisDisplay.map { VetroDisplayManager(driver: $0) } ?? VetroDisplayManager(),
             hostTailnet: makeHostTailnet(stateKeyStore: tailnetStateKeyStore(), settings: tailnetSettings),
             tailnetSettings: tailnetSettings,
             sharingSettings: HostSharingSettings(defaults: liveDefaults),
@@ -126,8 +128,20 @@ enum HostAppBootstrap {
             ),
             remoteUpdateDriver: remoteUpdateDriver,
             remoteUpdateRelaunchDefaults: liveDefaults,
+            onlyThisDisplay: onlyThisDisplay,
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
+    }
+
+    @MainActor
+    static func makeOnlyThisDisplay(
+        defaults: UserDefaults,
+        helperURL: URL? = SystemLaunchAtStartupManager.keeperBundle?.executableURL
+    ) -> OnlyThisDisplayDriver? {
+        guard defaults.bool(forKey: onlyThisDisplayKey), let helperURL else {
+            return nil
+        }
+        return OnlyThisDisplayDriver(screens: HelperMacScreensHold(executableURL: helperURL))
     }
 
     static func makeHostTailnet(

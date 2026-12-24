@@ -83,6 +83,7 @@
             case .displayFocus:
                 connect(store)
                 showVetroDisplay(in: store)
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
                 store.displayFocusState.availableWindows = windows
             case .toolbarEditor:
                 store.setToolbarHoldAction(.systemAction(.spotlight), forKeyID: "esc")

@@ -53,6 +53,7 @@
     "docs/reference/b20-s2-device-display-contract.md",
     "docs/reference/b20-s3-first-run-contract.md",
     "docs/reference/b20-s7-practice-contract.md",
+    "docs/reference/b20-s5-only-this-display-contract.md",
     "docs/reference/power-request-contract.md",
     "docs/reference/phone-request-contract.md",
     "docs/reference/first-message-contract.md",
@@ -317,6 +318,12 @@
     "apps/ClientAppleTests/PointerArrowTests.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/MacScreensHoldTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayDriverTests.swift",
+    "apps/HostMacTests/HostOnlyThisDisplayTests.swift",
+    "Tests/CoreProtocolTests/OnlyThisDisplayProtocolTests.swift",
+    "apps/ClientAppleTests/ClientOnlyThisDisplayTests.swift",
     "Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift",
     "apps/HostMacTests/HostPowerAuthorityTests.swift",
     "apps/ClientAppleTests/PhonePowerRequestTests.swift",
@@ -2510,6 +2517,54 @@
       "controls": [
         "client-locked-step",
         "client-locked-words"
+      ]
+    },
+    {
+      "criterion": "ONLY-RULE-1",
+      "controls": [
+        "only-display-rule",
+        "only-display-refused",
+        "only-display-random"
+      ]
+    },
+    {
+      "criterion": "ONLY-RETURN-1",
+      "controls": [
+        "only-display-pipe",
+        "only-display-no-start",
+        "only-display-self-end",
+        "only-display-slow",
+        "only-display-kill",
+        "only-display-order",
+        "only-display-off",
+        "only-display-live",
+        "only-display-race",
+        "only-display-hold-end",
+        "host-only-display-ends",
+        "only-display-release-waits"
+      ]
+    },
+    {
+      "criterion": "ONLY-OFFER-1",
+      "controls": [
+        "only-display-bytes",
+        "only-display-direction",
+        "host-only-off",
+        "host-only-display-gate",
+        "client-only-display-offer"
+      ]
+    },
+    {
+      "criterion": "ONLY-SWITCH-1",
+      "controls": [
+        "host-only-display-on",
+        "host-only-display-refused",
+        "host-only-display-view-only",
+        "host-only-display-own-end",
+        "client-only-display-switch",
+        "client-only-display-refused",
+        "client-only-display-off",
+        "host-only-display-late-view-only"
       ]
     },
     {

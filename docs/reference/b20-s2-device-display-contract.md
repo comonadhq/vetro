@@ -73,7 +73,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - Nobody measured the time of a change on a real Mac and a real phone yet. The tests prove the 300 ms wait and the order, not the 2 seconds.
 - macOS decides where the windows go after a new size. The Host moves no window.
 - An iPhone in portrait in Split shows 13-point text at 8.1 points at Large, because a Mac display needs 640 points.
-- The layout with only the Vetro Display is session `B20/S5`. It needs a report from a real Mac first.
+- `docs/reference/b20-s5-only-this-display-contract.md` holds the layout with only the Vetro Display. It is off until a report from a real Mac passes.
 
 ## Acceptance criteria
 

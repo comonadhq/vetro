@@ -68,6 +68,9 @@ extension VetroFunction {
 
 private extension VetroFunction {
     func hits(macs: [PairedHostRecord], facts: FunctionFacts) -> [FunctionHit] {
+        guard self != .onlyThisDisplay || facts.isOnlyThisDisplayOffered else {
+            return []
+        }
         let needsMac = place.needsSession && !facts.isConnected
         guard place == .macDetails || self == .connect || needsMac, !(needsMac && macs.isEmpty) else {
             return [FunctionHit(function: self, mac: nil, block: block(facts))]

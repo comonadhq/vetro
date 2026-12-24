@@ -194,7 +194,7 @@
             }
             if fixture == .locked {
                 store.handleIncomingInputBlock(.screenLocked)
-                store.sessionStateMachine = (try? MenuFixture.agreedSession()) ?? store.sessionStateMachine
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
                 store.macUnlockState.hostLockState = HostLockStatePayload(
                     isScreenLocked: true,
                     isRemoteUnlockEnabled: false,
@@ -209,7 +209,7 @@
                     hasWord: fixture == .commands
                 )
                 store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
-                store.sessionStateMachine = (try? MenuFixture.agreedSession()) ?? store.sessionStateMachine
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
             if fixture == .surfaceNotice {
                 store.displayFocusState.surfaceNoticeBanner = """
@@ -217,6 +217,19 @@
                 """
             }
             return store
+        }
+    }
+
+    enum FixtureSession {
+        static func agreed() throws -> SessionStateMachine {
+            var session = SessionStateMachine(role: .client, requiresNegotiation: true)
+            try session.completeHandshake(peerID: "studio-mac", inputEnabled: true)
+            let welcome = WelcomePayload(hostName: "Studio Mac", displays: [], inputEnabled: true)
+            _ = try session.handleIncomingFrame(WireFrame(
+                channel: .control,
+                payload: ControlMessage.welcome(welcome).encode()
+            ))
+            return session
         }
     }
 
@@ -251,17 +264,6 @@
                     ))
                 })
             )
-        }
-
-        static func agreedSession() throws -> SessionStateMachine {
-            var session = SessionStateMachine(role: .client, requiresNegotiation: true)
-            try session.completeHandshake(peerID: "studio-mac", inputEnabled: true)
-            let welcome = WelcomePayload(hostName: "Studio Mac", displays: [], inputEnabled: true)
-            _ = try session.handleIncomingFrame(WireFrame(
-                channel: .control,
-                payload: ControlMessage.welcome(welcome).encode()
-            ))
-            return session
         }
 
         private static func row(

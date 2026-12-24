@@ -71,3 +71,10 @@ rung R3
 > The Client sends no 16:10 request now. The Host still accepts one from an earlier Client.
 > A display change on the Mac waits while a surface request is open, and one check runs after the answer.
 > `docs/reference/b20-s2-device-display-contract.md` holds the rules.
+
+> Amended 2026-12-24: the Host can make each Mac screen a mirror of the Vetro Display (`B20/S5`, `#242`).
+>
+> - The function is off. Only a key in the defaults of the Mac app turns it on, until a report on a real Mac passes.
+> - A second process holds the mirror, with the display change that macOS keeps only for the life of that process. A pipe tells it about each end of the Host, also after `kill -9`. It then asks macOS for the saved layout.
+> - The driver closes the pipe before each release of the Vetro Display and waits 300 ms at most for the return.
+> - Rejected: a mirror in the Host itself, because no code of the Host runs after `kill -9`. Also rejected: a change for the login session, because it outlives a crash.

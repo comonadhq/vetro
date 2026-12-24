@@ -74,6 +74,11 @@ _Code_: `ControlMessage.setMacCursorShown`
 A software display on the Host in the shape of the Client device, with a Mac text size that the person selects.
 _Avoid_: Dummy screen, fake monitor
 
+**Only This Display**:
+A Host function that makes each Mac screen a mirror of the Vetro Display, so that all windows are on the Client. Each end returns the old layout.
+_Avoid_: Solo mode, screen off
+_Code_: `OnlyThisDisplayDriver`
+
 **Focus Window**:
 A single macOS application window captured independently by the Host with window-local pointer coordinate mapping.
 _Avoid_: App stream, single-app mode

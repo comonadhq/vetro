@@ -64,6 +64,7 @@ final class HostSessionController {
     let gestureShortcutReader: any SymbolicHotKeyReading
     let identityStore: HostIdentityStore?
     let localProtocolFeatures: ProtocolFeatureSet
+    let onlyThisDisplay: OnlyThisDisplayDriver?
     let pairingRegistry = PairingRegistry()
 
     var productivity = HostProductivityState()
@@ -199,6 +200,7 @@ final class HostSessionController {
         remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil,
         remoteUpdateRelaunchDefaults: UserDefaults? = nil,
         localProtocolFeatures: ProtocolFeatureSet = .v1Baseline,
+        onlyThisDisplay: OnlyThisDisplayDriver? = nil,
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
@@ -246,12 +248,12 @@ final class HostSessionController {
         power = resolvedPower
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
         unlockPasswordInjector = inputInjector
-        let coordinator = Self.makeUnlockCoordinator(unlockServices, enableBonjour, clock)
-        unlockCoordinator = coordinator
-        biometricUnlock = HostBiometricUnlockState(coordinator: coordinator, isScreenLocked: resolvedPower.isLocked)
+        unlockCoordinator = Self.makeUnlockCoordinator(unlockServices, enableBonjour, clock)
+        biometricUnlock = Self.makeUnlockState(unlockCoordinator, resolvedPower)
         remoteUpdate = Self.makeRemoteUpdateState(remoteUpdateDriver, remoteUpdateRelaunchDefaults)
         self.identityStore = identityStore
-        self.localProtocolFeatures = localProtocolFeatures
+        self.onlyThisDisplay = onlyThisDisplay
+        self.localProtocolFeatures = Self.offeredFeatures(localProtocolFeatures, onlyThisDisplay)
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = Self.makeInputEngine(
             inputInjector,
@@ -265,6 +267,20 @@ final class HostSessionController {
 }
 
 extension HostSessionController {
+    private static func offeredFeatures(
+        _ features: ProtocolFeatureSet,
+        _ onlyThisDisplay: OnlyThisDisplayDriver?
+    ) -> ProtocolFeatureSet {
+        onlyThisDisplay == nil ? features.subtracting(.onlyThisDisplay) : features
+    }
+
+    private static func makeUnlockState(
+        _ coordinator: HostBiometricUnlockCoordinator,
+        _ power: HostPowerState
+    ) -> HostBiometricUnlockState {
+        HostBiometricUnlockState(coordinator: coordinator, isScreenLocked: power.isLocked)
+    }
+
     private static func makeUnlockCoordinator(
         _ services: HostUnlockServices,
         _ enableBonjour: Bool,
