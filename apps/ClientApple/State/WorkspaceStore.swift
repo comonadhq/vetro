@@ -183,6 +183,7 @@ final class WorkspaceStore {
     var openPage: WorkspacePage?
     var shownFunction: VetroFunction?
     var firstScreen = FirstScreenRuntime()
+    var supportDetail: SupportDetail?
     var start = StartRuntime()
     @ObservationIgnored var screenHolds: Set<ScreenHold> = []
     var tailnetSignInPhase: TailnetSignInPhase = .idle
@@ -402,7 +403,7 @@ extension WorkspaceStore {
         do {
             pairedHosts = try await hostStore.loadHosts()
         } catch {
-            lastErrorMessage = "Could not load paired Macs: \(String(describing: error))"
+            showProblem(SavedDataProblem.ofMacs(error), causedBy: error)
         }
     }
 

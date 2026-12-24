@@ -10,7 +10,7 @@ import UIKit
 @testable import VetroClient
 
 private let unreached = """
-This device did not reach the Mac. Use the same Wi-Fi network, and allow Local Network for Vetro in Settings.
+This device did not reach the Mac. Use the same Wi-Fi network, and allow Local Network for Vetro in the Settings app.
 """
 
 private let internalNames = [
@@ -40,7 +40,7 @@ struct FirstRunPairingTests {
     }
 
     @Test("A failure of typed details names no scan [control:client-typed-words]", arguments: [
-        (NetworkAdapterError.pairingTokenExpired, "This key is too old. Copy the new Pre-Shared Key from your Mac."),
+        (NetworkAdapterError.pairingTokenExpired, "This key is too old. Copy the new One-Time Key from your Mac."),
         (
             .manualVerificationDenied,
             "The Mac did not accept these details. Copy the new details from your Mac."
@@ -71,7 +71,7 @@ struct FirstRunPairingTests {
 
     @Test(
         "Each language names a control of the Mac app as the Mac shows it [control:client-mac-button-name]",
-        arguments: [("Pair Device", 6), ("Unlock With iPhone", 1)]
+        arguments: [("Pair Device", 6), ("Unlock With iPhone", 2), ("Mac Key", 2), ("One-Time Key", 4)]
     )
     func eachLanguageNamesTheControlOfTheMac(name: String, count: Int) throws {
         let entries = try Self.loadTexts().strings.filter { $0.key.contains(name) }

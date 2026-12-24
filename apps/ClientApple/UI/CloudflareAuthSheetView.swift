@@ -28,7 +28,7 @@ struct CloudflareAuthSheetView: View {
     var body: some View {
         KitSheet(title: "Cloudflare Sign-In", onBack: onBack, onClose: { dismiss() }, content: {
             KitScrollPage {
-                KitSection(header: "Tunnel Host") {
+                KitSection(header: "Address") {
                     KitRow(glyph: KitRowGlyph(systemImage: "cloud.fill", tint: .orange), verbatimTitle: hostname)
                         .monospaced()
                     if let statusMessage {
@@ -60,7 +60,7 @@ struct CloudflareAuthSheetView: View {
     }
 
     private var serviceTokenSection: some View {
-        KitSection(header: "Service Token", footer: "Recommended. Vetro keeps the token in the Keychain.") {
+        KitSection(header: "Service Token", footer: "Recommended. This device keeps the Service Token safe.") {
             KitFieldRow(title: "Client ID") {
                 TextField("CF-Access-Client-Id", text: $clientID)
                     .textInputAutocapitalization(.never)
@@ -90,7 +90,7 @@ struct CloudflareAuthSheetView: View {
         } else {
             "Sign In with Cloudflare Access"
         }
-        return KitSection(header: "Browser Sign-In", footer: "Use this for an email policy.") {
+        return KitSection(header: "Browser Sign-In", footer: "Use this when Cloudflare asks for your email.") {
             KitActionRow(title: title) {
                 startWebSignIn()
             }
@@ -105,9 +105,9 @@ struct CloudflareAuthSheetView: View {
         case let .serviceToken(id, secret):
             clientID = id
             clientSecret = secret
-            statusMessage = "Service Token saved in Keychain."
+            statusMessage = "The Service Token is saved on this device."
         case .accessJWT:
-            statusMessage = "Cloudflare Access browser session token saved in Keychain."
+            statusMessage = "You are signed in to Cloudflare."
         case nil:
             statusMessage = nil
         }
@@ -126,10 +126,10 @@ struct CloudflareAuthSheetView: View {
                     forHostname: hostname
                 )
                 storedCredential = .serviceToken(clientID: clientID, clientSecret: clientSecret)
-                statusMessage = "Service Token saved in Keychain."
+                statusMessage = "The Service Token is saved on this device."
                 onCredentialsUpdated()
             } catch {
-                errorMessage = "Could not save Service Token."
+                errorMessage = "This device could not save the Service Token. Unlock this device, then try again."
             }
         }
     }
@@ -146,9 +146,11 @@ struct CloudflareAuthSheetView: View {
                 statusMessage = "Cloudflare Access sign-in complete."
                 onCredentialsUpdated()
             } catch let signInError as CloudflareWebSignInError {
+                store.noteSupportDetail(signInError)
                 errorMessage = signInError.userMessage
             } catch {
-                errorMessage = "Could not sign in with Cloudflare Access: \(error.localizedDescription)"
+                store.noteSupportDetail(error)
+                errorMessage = "Cloudflare did not finish the sign-in. Try again."
             }
         }
     }
@@ -167,7 +169,7 @@ struct CloudflareAuthSheetView: View {
                 statusMessage = "Saved credentials cleared."
                 onCredentialsUpdated()
             } catch {
-                errorMessage = "Could not clear saved credentials."
+                errorMessage = "This device could not delete the saved sign-in. Unlock it, then try again."
             }
         }
     }

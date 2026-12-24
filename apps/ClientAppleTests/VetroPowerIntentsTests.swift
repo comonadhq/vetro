@@ -193,8 +193,8 @@ struct VetroPowerIntentsTests {
         )
         #expect(staleSpecs.count == 1)
 
-        #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .lock) == "Lock Host")
-        #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .sleep) == "Sleep Host")
+        #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .lock) == "Lock Computer")
+        #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .sleep) == "Sleep Computer")
     }
 
     @Test("Coordinator composes sendPowerAction and snapshot update")

@@ -61,7 +61,21 @@ struct BiometryPresentationTests {
         #expect(controller.lockPresentation.displayName == "Touch ID")
         #expect(controller.lockPresentation.systemImage == "touchid")
         #expect(controller.enableLock() == false)
-        #expect(controller.lastAuthOutcome == .unavailable("Touch ID is unavailable on this device."))
+        #expect(controller
+            .lastAuthOutcome == .unavailable("Touch ID is not ready on this device. Turn it on in the Settings app."))
+    }
+
+    @Test("After too many attempts, App Lock asks for the passcode of the device [control:biometry-lockout]")
+    @MainActor
+    func lockoutAsksForThePasscode() {
+        let controller = FaceIDLockController(
+            authPort: LockedOutPort(),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        #expect(controller.enableLock() == false)
+        #expect(controller.lastAuthOutcome == .unavailable(
+            "Face ID is locked after too many attempts. Unlock this device with its passcode, then try again."
+        ))
     }
 
     private func localizedTexts(of presentation: BiometryPresentation) -> [String] {
@@ -71,8 +85,27 @@ struct BiometryPresentationTests {
             presentation.verifyingButtonTitle,
             presentation.cancelledMessage,
             presentation.unavailableMessage,
-            presentation.failedMessage
+            presentation.failedMessage,
+            presentation.lockoutMessage
         ].map { String(localized: $0) }
+    }
+}
+
+private struct LockedOutPort: BiometricAuthPort {
+    func biometryType() -> LAContextBiometryType {
+        .faceID
+    }
+
+    func canEvaluateBiometrics() -> Bool {
+        false
+    }
+
+    func isLockedOut() -> Bool {
+        true
+    }
+
+    func authenticate(reason _: String) async -> BiometricAuthOutcome {
+        .cancelled
     }
 }
 
@@ -86,6 +119,6 @@ private struct TouchIDUnavailablePort: BiometricAuthPort {
     }
 
     func authenticate(reason _: String) async -> BiometricAuthOutcome {
-        .unavailable("Touch ID is unavailable on this device.")
+        .unavailable("Touch ID is not ready on this device. Turn it on in the Settings app.")
     }
 }

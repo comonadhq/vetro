@@ -191,20 +191,8 @@ struct OSSurfacePowerCoordinator: Sendable {
         switch outcome {
         case let .completed(result, _):
             await finalizeHostResult(result, hostID: hostID, hostName: hostName, action: action)
-        case .cancelled:
-            .failed(.appLocked)
-        case .replyUncertain:
-            .failed(.replyUncertain)
-        case .authFailed:
-            .failed(.authFailed)
-        case .hostUnsupported:
-            .failed(.hostUnsupported)
-        case let .protocolVersionMismatch(version):
-            .failed(.protocolVersionMismatch(version))
-        case .peerDeniedByHost:
-            .failed(.peerDeniedByHost)
-        case .unreachable:
-            .failed(.unreachable)
+        default:
+            .failed(OSSurfacePowerError(outcome))
         }
     }
 
@@ -225,6 +213,22 @@ struct OSSurfacePowerCoordinator: Sendable {
             return .failed(.hostNotReady)
         case .failed:
             return .failed(.hostFailed)
+        }
+    }
+}
+
+extension OSSurfacePowerError {
+    init(_ outcome: ShortPowerActionOutcome) {
+        self = switch outcome {
+        case .cancelled: .appLocked
+        case .replyUncertain: .replyUncertain
+        case .authFailed(.cloudflareAccessSignInRequired): .cloudflareSignInNeeded
+        case .authFailed(.cloudflareAccessDenied): .cloudflareDenied
+        case .authFailed: .authFailed
+        case .hostUnsupported: .hostUnsupported
+        case let .protocolVersionMismatch(version): .protocolVersionMismatch(version)
+        case .peerDeniedByHost: .peerDeniedByHost
+        case .completed, .unreachable: .unreachable
         }
     }
 }
@@ -269,17 +273,17 @@ enum OSSurfacePowerDialogCopy {
     ) -> LocalizedStringResource? {
         switch error {
         case .appLocked:
-            "Unlock Vetro before running power actions."
+            "App Lock is on, so this works only in Vetro. Open Vetro and do it there."
         case .keychainLocked:
-            "Unlock this device to access paired Hosts."
+            "This device is locked. Unlock it, then try again."
         case .busyPairing:
-            "Finish pairing before running a Host power action."
+            "A pairing is open. Finish it, then try again."
         case .hostNotFound:
-            "\(hostName) is no longer paired."
+            "\(hostName) is not paired now. Pair it again."
         case .needsPlan:
             PersonalUpgradeCopy.actionNeedsPlan
         case .hostViewOnly:
-            "Power actions require full control."
+            ControlRefusal.text
         default:
             nil
         }
@@ -292,34 +296,40 @@ enum OSSurfacePowerDialogCopy {
     ) -> LocalizedStringResource {
         switch error {
         case .hostNotReady:
-            "\(hostName) is not ready for that power action."
+            "\(hostName) is not ready for this. Wait a moment, then try again."
         case .hostFailed:
             action == .lock
-                ? "Could not lock \(hostName)."
-                : "Could not put \(hostName) to sleep."
+                ? "\(hostName) did not lock. Try again."
+                : "\(hostName) did not go to sleep. Try again."
         case .hostUnsupported:
-            "Update Vetro on \(hostName) to use quick power actions."
+            "Vetro on \(hostName) is too old for this. Update it, then try again."
         case .protocolVersionMismatch:
-            "Update Vetro on both devices to run power actions."
-        case .authFailed, .peerDeniedByHost:
-            "Pair \(hostName) again to run power actions."
+            "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
+        case .authFailed:
+            "\(hostName) does not know this device. Pair it again."
+        case .cloudflareSignInNeeded:
+            RouteAuthFailureReason.cloudflareAccessSignInRequired.localizedDetail
+        case .cloudflareDenied:
+            RouteAuthFailureReason.cloudflareAccessDenied.localizedDetail
+        case .peerDeniedByHost:
+            RouteDiagnosticStatus.otherTailscaleAccount
         case .replyUncertain:
             action == .lock
-                ? "Sent lock request to \(hostName), but did not receive confirmation."
-                : "Sent sleep request to \(hostName), but did not receive confirmation."
+                ? "\(hostName) did not confirm the lock. Look at the Mac before you try again."
+                : "\(hostName) did not confirm the sleep. Look at the Mac before you try again."
         default:
-            "Could not reach \(hostName)."
+            "\(hostName) did not answer. Make sure that it is awake and on the network."
         }
     }
 }
 
 struct LockHostIntent: AppIntent {
-    static let title: LocalizedStringResource = "Lock Host"
-    static let description = IntentDescription("Lock a paired Host without opening a Session.")
+    static let title: LocalizedStringResource = "Lock Computer"
+    static let description = IntentDescription("Locks a computer and does not open Vetro.")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: "Host")
+    @Parameter(title: "Computer")
     var host: WidgetHostEntity
 
     init() {}
@@ -340,12 +350,12 @@ struct LockHostIntent: AppIntent {
 }
 
 struct SleepHostIntent: AppIntent {
-    static let title: LocalizedStringResource = "Sleep Host"
-    static let description = IntentDescription("Put a paired Host to sleep without opening a Session.")
+    static let title: LocalizedStringResource = "Sleep Computer"
+    static let description = IntentDescription("Puts a computer to sleep and does not open Vetro.")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: "Host")
+    @Parameter(title: "Computer")
     var host: WidgetHostEntity
 
     init() {}
@@ -366,12 +376,12 @@ struct SleepHostIntent: AppIntent {
 }
 
 struct WakeHostIntent: AppIntent {
-    static let title: LocalizedStringResource = "Wake Host"
-    static let description = IntentDescription("Wake a paired Host on your local network.")
+    static let title: LocalizedStringResource = "Wake Computer"
+    static let description = IntentDescription("Wakes a computer on your network.")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: "Host")
+    @Parameter(title: "Computer")
     var host: WidgetHostEntity
 
     init() {}

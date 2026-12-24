@@ -60,7 +60,8 @@
     "docs/reference/b20-s9-function-search-contract.md",
     "docs/reference/b20-s10-first-screen-macs-contract.md",
     "docs/reference/b20-s11-open-window-contract.md",
-    "docs/reference/b20-s12-start-contract.md"
+    "docs/reference/b20-s12-start-contract.md",
+    "docs/reference/b20-s13-problem-texts-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -328,6 +329,7 @@
     "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
     "apps/ClientAppleTests/RecentWindowTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
+    "apps/ClientAppleTests/ProblemTextTests.swift",
     "apps/HostMacTests/HostPeerRemovalTests.swift",
     "apps/HostMacTests/HostPowerAnswerTests.swift",
     "apps/ClientAppleTests/QuickSleepMacStateTests.swift",
@@ -2764,6 +2766,36 @@
       "criterion": "START-6",
       "controls": [
         "start-forget-mac"
+      ]
+    },
+    {
+      "criterion": "TEXT-1",
+      "controls": [
+        "problem-table",
+        "problem-connection",
+        "problem-no-answer",
+        "problem-saved-data",
+        "problem-remove-app",
+        "problem-unsent-file",
+        "problem-earlier-answer",
+        "problem-late-picture",
+        "problem-quick-action",
+        "biometry-lockout"
+      ]
+    },
+    {
+      "criterion": "TEXT-2",
+      "controls": [
+        "problem-no-raw-error",
+        "problem-lost"
+      ]
+    },
+    {
+      "criterion": "TEXT-3",
+      "controls": [
+        "text-internal-names",
+        "text-planted-word",
+        "problem-path-words"
       ]
     },
     {

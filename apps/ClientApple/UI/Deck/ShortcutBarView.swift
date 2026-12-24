@@ -78,8 +78,11 @@ struct ShortcutBarView: View {
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
         .accessibilityLabel(Text("\(localizedTitle) \(binding.keyLegend)"))
         .accessibilityHint(
-            WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
-                .map { Text($0) } ?? Text("")
+            WorkspaceAccessibilityCopy.remoteInputHint(
+                isInputEnabled: store.isEffectiveInputEnabled,
+                block: store.inputBlockReason
+            )
+            .map { Text($0) } ?? Text("")
         )
         .accessibilityIdentifier("workspace.shortcut.\(binding.action.rawValue)")
     }

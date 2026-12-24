@@ -207,9 +207,10 @@ extension WorkspaceStore {
         guard case let .running(node) = tailnetNodeState, node.account.loginName == pending.deniedNodeLoginName else {
             return .passed
         }
-        return .deniedByHost(
-            reason: String(localized: "\(pending.hostName) does not allow this device on its tailnet.")
-        )
+        let name = pending.hostName
+        return .deniedByHost(reason: String(
+            localized: "\(name) does not accept this device through Tailscale. Use the Tailscale account of the Mac."
+        ))
     }
 
     @discardableResult
@@ -240,7 +241,7 @@ extension WorkspaceStore {
 
     func signInToTailnet(deviceName: String) async {
         guard let clientTailnet else {
-            lastErrorMessage = "Remote access is not available on this device."
+            lastErrorMessage = "Tailscale cannot start on this device. Close Vetro, then open it again."
             return
         }
         await enqueueTailnetStep { store in
@@ -469,7 +470,7 @@ extension WorkspaceStore {
             await dials.end()
         } catch {
             tailnetRouteTests[host.publicKeyHex] = .failed(
-                reason: String(localized: "The saved pairing of \(host.hostName) does not open.")
+                reason: String(localized: "This device cannot read the pairing of \(host.hostName). Pair it again.")
             )
             return
         }
@@ -484,7 +485,11 @@ extension WorkspaceStore {
         case .reachable:
             .passed
         case .peerDeniedByHost:
-            .deniedByHost(reason: String(localized: status.localizedDetail ?? "Tailscale access denied."))
+            .deniedByHost(reason: String(
+                localized: status
+                    .localizedDetail ??
+                    "This Mac allows only its own Tailscale account. Sign in to Tailscale with the account of the Mac."
+            ))
         case .authFailed, .unreachable:
             .failed(reason: String(localized: status.localizedDetail ?? "Route check failed."))
         }

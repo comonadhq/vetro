@@ -398,21 +398,24 @@ enum OSSurfaceWakeDialogCopy {
     ) -> LocalizedStringResource {
         switch error {
         case .appLocked:
-            "Unlock Vetro before waking a Host."
+            "App Lock is on, so this works only in Vetro. Open Vetro and do it there."
         case .keychainLocked:
-            "Unlock this device to access paired Hosts."
+            "This device is locked. Unlock it, then try again."
         case .busyPairing:
-            "Finish pairing before waking a Host."
+            "A pairing is open. Finish it, then try again."
         case .hostNotFound:
-            "\(hostName) is no longer paired."
+            "\(hostName) is not paired now. Pair it again."
         case .needsPlan:
             PersonalUpgradeCopy.actionNeedsPlan
         case .missingEntitlement:
-            "Wake-on-LAN is unavailable until multicast networking is enabled for Vetro."
+            "This version of Vetro cannot wake a Mac yet. Wake the Mac with its keyboard."
         case .localNetworkPermissionDenied:
-            "Allow Local Network access in Settings to wake \(hostName)."
+            """
+            Vetro cannot see your network, so it cannot wake \(hostName). Allow Local Network for Vetro in the \
+            Settings app.
+            """
         case .missingMACAddress:
-            "Connect to \(hostName) once to save its Wake-on-LAN address."
+            "This device does not know how to wake \(hostName) yet. Connect to it one time on the same network."
         case .notOnLocalNetwork, .authFailed, .protocolVersionMismatch,
              .timedOut, .broadcastFailed, .cancelled:
             "Wake cancelled for \(hostName)."
@@ -425,15 +428,15 @@ enum OSSurfaceWakeDialogCopy {
     ) -> LocalizedStringResource {
         switch error {
         case .notOnLocalNetwork:
-            "Join the same local network as \(hostName) to wake it."
+            "\(hostName) is on another network. Join its network to wake it."
         case .authFailed:
-            "Pair \(hostName) again to wake it."
+            "\(hostName) does not know this device. Pair it again."
         case .protocolVersionMismatch:
-            "Update Vetro on both devices to wake \(hostName)."
+            "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
         case .timedOut:
-            "\(hostName) did not wake up before the timeout."
+            "\(hostName) did not wake up. Wake it with its keyboard."
         case .broadcastFailed:
-            "Could not send Wake-on-LAN packet to \(hostName)."
+            "This device could not wake \(hostName). Check the Wi-Fi, then try again."
         case .cancelled, .appLocked, .keychainLocked, .busyPairing, .hostNotFound, .needsPlan,
              .missingEntitlement, .localNetworkPermissionDenied, .missingMACAddress:
             "Wake cancelled for \(hostName)."

@@ -11,7 +11,7 @@ struct VetroClientSmokeTests {
             #expect(ClientRuntimeInfo.statusSummary == "Self-built client ready")
         #else
             #expect(ClientRuntimeInfo.entitlementMode == .storeKitManaged)
-            #expect(ClientRuntimeInfo.statusSummary == "Client ready")
+            #expect(ClientRuntimeInfo.statusSummary == "Ready")
         #endif
     }
 

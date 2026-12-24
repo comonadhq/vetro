@@ -151,7 +151,7 @@ struct VetroFunctionTests {
             let page = try #require(root.presentedViewController?.view)
             let text = try recognizedText(in: page)
             #expect(text.contains("Record Timing"), "\(text)")
-            #expect(text.contains("Export Walk Trace"), "\(text)")
+            #expect(text.contains("Export Timing"), "\(text)")
 
             store.openPage = nil
             try await waitForClientCondition(label: "the page closes") { root.presentedViewController == nil }

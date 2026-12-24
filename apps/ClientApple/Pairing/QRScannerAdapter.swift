@@ -23,7 +23,7 @@ struct QRScannerAdapter: Sendable {
     static func parseManualInput(_ input: ManualPairingInput) throws(ClientPairingError) -> ParsedManualPairing {
         let rawHost = input.hostAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rawHost.isEmpty else {
-            throw .invalidManualInput("Host address is required.")
+            throw .invalidManualInput("The address is empty. Copy it from Vetro on the Mac.")
         }
         let route: TransportRoute
         let normalizedHost: String
@@ -33,7 +33,7 @@ struct QRScannerAdapter: Sendable {
             do {
                 parsedRoute = try parseTransportRoute(rawHost)
             } catch {
-                throw .invalidManualInput("Host address is invalid.")
+                throw .invalidManualInput("This address is not correct. Copy it from Vetro on the Mac.")
             }
             switch parsedRoute {
             case let .localNetwork(host, routePort):
@@ -52,11 +52,11 @@ struct QRScannerAdapter: Sendable {
         } else {
             let strippedHost = stripIPv6Brackets(rawHost)
             guard !strippedHost.isEmpty, !strippedHost.contains(",") else {
-                throw .invalidManualInput("Host address is invalid.")
+                throw .invalidManualInput("This address is not correct. Copy it from Vetro on the Mac.")
             }
             let trimmedPort = input.portString.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let parsedPort = UInt16(trimmedPort), parsedPort > 0 else {
-                throw .invalidManualInput("Port must be between 1 and 65535.")
+                throw .invalidManualInput("This port is not correct. Copy it from Vetro on the Mac.")
             }
             normalizedHost = strippedHost
             port = parsedPort
@@ -66,7 +66,9 @@ struct QRScannerAdapter: Sendable {
         let trimmedName = input.hostName.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = trimmedName.isEmpty ? normalizedHost : trimmedName
         guard resolvedName.count <= PairingPayload.maxHostNameLength else {
-            throw .invalidManualInput("Host name must be at most \(PairingPayload.maxHostNameLength) characters.")
+            throw .invalidManualInput(
+                "This name is too long. Use \(PairingPayload.maxHostNameLength) characters or fewer."
+            )
         }
 
         let hostKey = try decodePublicKey(input.hostPublicKeyBase64URL)
@@ -418,7 +420,7 @@ extension QRScannerAdapter {
         do {
             return try NoisePublicKey(rawBytes: NoiseEncoding.decodeBase64URL(trimmed))
         } catch {
-            throw .invalidManualInput("Host public key must be a valid base64url X25519 key.")
+            throw .invalidManualInput("The Mac Key is not complete. Copy it again from Vetro on the Mac.")
         }
     }
 
@@ -427,7 +429,7 @@ extension QRScannerAdapter {
         do {
             return try NoisePreSharedKey(rawBytes: NoiseEncoding.decodeBase64URL(trimmed))
         } catch {
-            throw .invalidManualInput("Pre-shared key must be a valid base64url 32-byte key.")
+            throw .invalidManualInput("The One-Time Key is not complete. Copy it again from Vetro on the Mac.")
         }
     }
 

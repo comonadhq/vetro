@@ -19,7 +19,7 @@ extension WorkspaceStore {
             return .cancelled
         }
         guard operationState != .pairing else {
-            lastErrorMessage = "Finish pairing before launching another Mac."
+            lastErrorMessage = "A pairing is open. Finish it, then try again."
             return .refusedWhilePairing
         }
         switch request.target {
@@ -48,7 +48,7 @@ extension WorkspaceStore {
             return .cancelled
         }
         guard operationState != .pairing else {
-            lastErrorMessage = "Finish pairing before launching another Mac."
+            lastErrorMessage = "A pairing is open. Finish it, then try again."
             return .refusedWhilePairing
         }
         switch hostsResult {
@@ -75,7 +75,7 @@ extension WorkspaceStore {
             return .cancelled
         }
         guard operationState != .pairing else {
-            lastErrorMessage = "Finish pairing before launching another Mac."
+            lastErrorMessage = "A pairing is open. Finish it, then try again."
             return .refusedWhilePairing
         }
         switch snapshotResult {
@@ -131,16 +131,15 @@ extension WorkspaceStore {
     private func handleSurfaceKeychainReadFailure(
         _ failure: SurfaceKeychainReadFailure
     ) -> OSSurfaceLaunchOutcome {
+        noteSupportDetail(failure.error)
         if case .decodingFailed = failure.error {
-            switch failure.storeKind {
-            case .hosts:
-                lastErrorMessage = "Could not load paired Macs: \(String(describing: failure.error))"
-            case .groups:
-                lastErrorMessage = "Could not load Device Groups: \(String(describing: failure.error))"
+            lastErrorMessage = switch failure.storeKind {
+            case .hosts: SavedDataProblem.ofMacs(failure.error)
+            case .groups: SavedDataProblem.ofGroups(failure.error)
             }
             return .connectFailed(String(describing: failure.error))
         }
-        lastErrorMessage = "Unlock your device to access paired Macs."
+        lastErrorMessage = "This device is locked. Unlock it, then try again."
         return .keychainLocked
     }
 
@@ -153,7 +152,7 @@ extension WorkspaceStore {
         guard let host = liveHosts.first(where: {
             WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == hostUUID
         }) else {
-            lastErrorMessage = "That Mac is no longer paired."
+            lastErrorMessage = "This Mac is not paired now. Pair it again."
             await syncWidgetSnapshotsSerialized()
             return .hostNotFound(hostUUID)
         }
@@ -161,7 +160,7 @@ extension WorkspaceStore {
             return .cancelled
         }
         guard operationState != .pairing else {
-            lastErrorMessage = "Finish pairing before launching another Mac."
+            lastErrorMessage = "A pairing is open. Finish it, then try again."
             return .refusedWhilePairing
         }
         if request.source == .start {
@@ -234,7 +233,7 @@ extension WorkspaceStore {
 
     private func classifyHostSurfaceConnectFailure(
         _ error: Error,
-        host: PairedHostRecord,
+        host _: PairedHostRecord,
         request: OSSurfaceLaunchRequest,
         cancelEpoch: UInt64
     ) -> OSSurfaceLaunchOutcome {
@@ -248,7 +247,6 @@ extension WorkspaceStore {
             lastErrorMessage = pairingError.userMessage
             return .connectFailed(String(localized: pairingError.userMessage))
         }
-        lastErrorMessage = "Could not connect to \(host.hostName)."
         return .connectFailed(error.localizedDescription)
     }
 
@@ -260,13 +258,13 @@ extension WorkspaceStore {
         cancelEpoch: UInt64
     ) async -> OSSurfaceLaunchOutcome {
         guard let group = liveGroups.first(where: { UUID(uuidString: $0.id) == groupUUID }) else {
-            lastErrorMessage = "That Device Group is no longer available."
+            lastErrorMessage = "This group does not exist now. Choose another group."
             await syncWidgetSnapshotsSerialized()
             return .groupNotFound(groupUUID)
         }
         let matchingHosts = liveHosts.filter { $0.groupID == group.id }
         if matchingHosts.isEmpty {
-            lastErrorMessage = "No paired Macs are in this Device Group."
+            lastErrorMessage = "This group has no Mac. Add one in Mac Details."
             return .groupEmpty(groupUUID)
         }
         if matchingHosts.count == 1, let singleHost = matchingHosts.first {

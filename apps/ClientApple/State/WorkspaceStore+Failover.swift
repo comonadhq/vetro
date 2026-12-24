@@ -329,8 +329,12 @@ extension WorkspaceStore {
             )
             return false
         case let .hostWideRejected(error):
-            let detail: LocalizedStringResource = "Connection failed: \(String(describing: error))"
-            finishFailoverFailure(generation: generation, detail: detail, keepTarget: false)
+            noteSupportDetail(error)
+            finishFailoverFailure(
+                generation: generation,
+                detail: ConnectionProblem.text(of: error),
+                keepTarget: false
+            )
             return false
         case let .incompatibleProtocolVersion(version):
             finishFailoverFailure(
@@ -346,7 +350,7 @@ extension WorkspaceStore {
             return false
         case let .failed(detail):
             if pendingHostUpdateReconnect == nil, let detail {
-                lastErrorMessage = "Reconnect failed: \(detail)"
+                showProblem(ConnectionProblem.network, causedBy: detail)
             }
             return true
         }
@@ -424,6 +428,7 @@ extension WorkspaceStore {
         )
         recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .awake)
         lastErrorMessage = nil
+        supportDetail = nil
         armPostHostUpdateVerification(resolvedHostName: resolvedHostName, token: token)
         receiveLoopTask = Task { @MainActor [weak self] in
             await self?.runReceiveLoop(

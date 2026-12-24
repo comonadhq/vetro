@@ -173,13 +173,13 @@ extension WorkspaceStore {
                 recordWidgetHostPowerState(forHostPublicKeyHex: activeHex, powerState: .asleep)
             }
         case (_, .refusedViewOnly):
-            productivity.lastPowerActionNotice = "Power actions require full control."
+            productivity.lastPowerActionNotice = ControlRefusal.text
         case (_, .refusedNotReady):
-            productivity.lastPowerActionNotice = "This Mac is not ready for that power action."
+            productivity.lastPowerActionNotice = "The Mac is not ready for this. Wait a moment, then try again."
         case (.lock, .failed):
-            productivity.lastPowerActionNotice = "Could not lock this Mac."
+            productivity.lastPowerActionNotice = "The Mac did not lock. Try again."
         case (.sleep, .failed):
-            productivity.lastPowerActionNotice = "Could not put this Mac to sleep."
+            productivity.lastPowerActionNotice = "The Mac did not go to sleep. Try again."
         }
     }
 }

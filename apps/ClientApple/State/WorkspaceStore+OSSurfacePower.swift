@@ -158,7 +158,7 @@ extension WorkspaceStore {
         let notice = OSSurfacePowerDialogCopy.message(
             for: result,
             action: request.action,
-            hostName: currentHostName ?? "Host"
+            hostName: currentHostName ?? "Mac"
         )
         productivity.lastPowerActionNotice = notice
         if case let .failed(error) = result, error != .needsPlan {

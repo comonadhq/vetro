@@ -87,6 +87,7 @@ extension WorkspaceStore {
             return
         } catch {
             if productivity.dictationEpoch == expectedEpoch {
+                noteSupportDetail(error)
                 productivity.dictationState = .failed(error.userMessage)
             }
             return
@@ -239,7 +240,7 @@ extension WorkspaceStore {
     private static func blockedDictationState(for reason: DictationCancellationReason) -> ClientDictationState {
         switch reason {
         case .viewOnly:
-            .failed("Dictation is unavailable in View-Only mode.")
+            .failed(ControlRefusal.text)
         case .permissionLost:
             .failed(DictationBackendError.permissionDenied.userMessage)
         case .assetUnavailable:
@@ -260,7 +261,7 @@ extension WorkspaceStore {
         case .unsupportedLocale:
             .failed(DictationBackendError.unsupportedLocale.userMessage)
         case .audioUnavailable:
-            .failed("On-device dictation stopped after an audio interruption.")
+            .failed("Dictation stopped. Tap the microphone to start again.")
         case .userStopped, .viewOnly, .backgrounded, .privacyLocked, .unfocused, .disconnected:
             .idle
         }

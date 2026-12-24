@@ -13,7 +13,7 @@ struct TailnetSignInLineTests {
             (
                 .failed(.stateUnreadable),
                 false,
-                .signInAgain(reason: "The tailnet state on this device does not open. Sign in again.")
+                .signInAgain(reason: "This device cannot read its Tailscale sign-in. Sign in again.")
             )
         ]
     )

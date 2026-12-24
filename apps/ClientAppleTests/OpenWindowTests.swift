@@ -45,7 +45,7 @@ struct OpenWindowTests {
         }
         try await phone.wait("the Vetro Display") { await phone.displayRequests().count == 1 }
         let reason: LocalizedStringResource = isRefusedByTheMac
-            ? "Selected window is no longer available."
+            ? "The Mac cannot show this window now. Choose another window in Windows."
             : "The Mac does not show this window now. You see the desktop."
         #expect(phone.store.displayFocusState.surfaceNoticeBanner == reason)
         #expect(await phone.focused().count == (isRefusedByTheMac ? 1 : 0))

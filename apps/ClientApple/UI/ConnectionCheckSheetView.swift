@@ -48,7 +48,7 @@ struct ConnectionCheckSheetView: View {
             },
             content: {
                 KitScrollPage {
-                    KitSection(header: "Tailnet") {
+                    KitSection(header: "Tailscale Network") {
                         TailnetReachCard(store: store, host: host)
                     }
                     routesSection
@@ -110,11 +110,15 @@ struct ConnectionCheckSheetView: View {
         return KitSection(header: "Routes") {
             if displayedResults.isEmpty {
                 if isCheckingThisHost {
-                    KitRow(title: "Checking saved routes...") {
+                    KitRow(title: "Checking each way to this Mac…") {
                         ProgressView()
                     }
                 } else {
-                    KitRow(title: "No saved routes for this Mac.")
+                    KitRow(
+                        title: host.parsedRoutes.isEmpty
+                            ? "This Mac has no saved address. Pair it again."
+                            : "The check did not start. Try again."
+                    )
                 }
             } else {
                 ForEach(displayedResults) { result in
@@ -157,7 +161,7 @@ struct ConnectionCheckSheetView: View {
                     connectErrorMessage = error.userMessage
                 }
             } catch {
-                connectErrorMessage = "Connection failed: \(String(describing: error))"
+                connectErrorMessage = ConnectionProblem.text(of: error)
             }
         }
     }

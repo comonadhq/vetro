@@ -133,7 +133,7 @@ struct MacDetailsSheetView: View {
     private func routesSection(_ routes: [MacRouteStatusRow]) -> some View {
         KitSection(header: "Routes") {
             if routes.isEmpty {
-                KitRow(title: "No saved routes.")
+                KitRow(title: "This Mac has no saved address. Pair it again.")
             } else {
                 ForEach(routes) { row in
                     KitRow(

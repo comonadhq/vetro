@@ -21,8 +21,9 @@ extension WorkspaceStore {
                 frame = try await transport.receiveFrame()
             } catch {
                 if activeSessionToken == token {
+                    noteSupportDetail(error)
                     await tearDownDroppedSession(
-                        reason: "Connection lost: \(String(describing: error))",
+                        reason: ConnectionProblem.network,
                         token: token,
                         allowAutoFailover: true
                     )
@@ -190,6 +191,7 @@ extension WorkspaceStore {
         activeDisplayID = welcome.displays.first?.id
         let isNewSession = activeConnectToken == token
         if isNewSession {
+            supportDetail = nil
             activeConnectToken = nil
             pendingConnectAttempt = nil
             if operationState == .connecting {

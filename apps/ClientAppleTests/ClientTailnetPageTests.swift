@@ -244,7 +244,7 @@ extension ClientTailnetPageTests {
         #expect(useAnotherAccount.hostNames == ["Office Mac", "Studio Mac"])
         #expect(
             String(localized: useAnotherAccount.message)
-                == "This device loses remote access to \(names) until each Mac joins the new tailnet. "
+                == "This device loses remote access to \(names) until each Mac uses the new Tailscale account. "
                 + "Each Mac stays paired and still connects on the same Wi-Fi."
         )
     }

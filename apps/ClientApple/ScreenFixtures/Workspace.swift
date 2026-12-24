@@ -197,7 +197,9 @@
                 store.sessionStateMachine = (try? MenuFixture.agreedSession()) ?? store.sessionStateMachine
             }
             if fixture == .surfaceNotice {
-                store.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
+                store.displayFocusState.surfaceNoticeBanner = """
+                Vetro does not know what the Mac shows. Choose a display in Windows.
+                """
             }
             return store
         }

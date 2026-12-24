@@ -288,7 +288,8 @@ struct ClientPairingTests {
             preSharedKeyBase64URL: psk.base64URLString,
             hostName: "Bad Port Mac"
         )
-        #expect(throws: ClientPairingError.invalidManualInput("Port must be between 1 and 65535.")) {
+        let badPort = ClientPairingError.invalidManualInput("This port is not correct. Copy it from Vetro on the Mac.")
+        #expect(throws: badPort) {
             _ = try QRScannerAdapter.parseManualInput(badPortInput)
         }
     }

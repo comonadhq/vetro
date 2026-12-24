@@ -82,7 +82,7 @@ struct TailnetPageStatus: Equatable, Sendable {
                 tone: .attention,
                 word: "Waiting for approval",
                 title: "Waiting for approval",
-                line: "A tailnet admin must approve this device.",
+                line: "The owner of your Tailscale network must approve this device.",
                 action: .openAdminConsole,
                 showsProgress: false
             )
@@ -100,7 +100,7 @@ struct TailnetPageStatus: Equatable, Sendable {
             self.init(
                 tone: .connected,
                 word: "Connected",
-                title: "Signed in to your tailnet",
+                title: "Signed in to Tailscale",
                 line: "\(selfNode.account.loginName) on \(selfNode.account.magicDNSSuffix)",
                 action: nil,
                 showsProgress: false
@@ -133,7 +133,7 @@ func tailnetDeviceNameFooter(
     returnedName: TailnetNodeName
 ) -> LocalizedStringResource {
     guard let savedName, savedName != returnedName else {
-        return "Your tailnet shows this device as \(returnedName.rawValue)."
+        return "Tailscale shows this device as \(returnedName.rawValue)."
     }
     return """
     The admin console keeps the name \(returnedName.rawValue). \
@@ -153,7 +153,7 @@ struct TailnetAccountChangeConfirmation: Equatable, Sendable {
     var title: LocalizedStringResource {
         switch change {
         case .signOut:
-            "Sign out of your tailnet?"
+            "Sign out of Tailscale?"
         case .useAnotherAccount:
             "Use another account?"
         }
@@ -181,8 +181,8 @@ struct TailnetAccountChangeConfirmation: Equatable, Sendable {
             """
         case .useAnotherAccount:
             return """
-            This device loses remote access to \(names) until each Mac joins the new tailnet. \
-            Each Mac stays paired and still connects on the same Wi-Fi.
+            This device loses remote access to \(names) until each Mac uses the new Tailscale account. Each \
+            Mac stays paired and still connects on the same Wi-Fi.
             """
         }
     }
@@ -193,7 +193,7 @@ func tailnetSignOutFailureLine(_ failure: TailnetSignOutError) -> LocalizedStrin
     case .logoutFailed:
         "Vetro signed out on this device, but the admin console still lists it. Remove it there."
     case .stateFilesRemain:
-        "Vetro could not remove the saved tailnet state. Sign out again."
+        "Vetro could not delete the Tailscale sign-in. Sign out again."
     case .nodeIDsRemain:
         "Vetro could not update the paired Macs. Sign out again."
     }

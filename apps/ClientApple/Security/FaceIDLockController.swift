@@ -12,10 +12,15 @@ enum BiometricAuthOutcome: Equatable, Sendable {
 protocol BiometricAuthPort: Sendable {
     func biometryType() -> LAContextBiometryType
     func canEvaluateBiometrics() -> Bool
+    func isLockedOut() -> Bool
     func authenticate(reason: String) async -> BiometricAuthOutcome
 }
 
 extension BiometricAuthPort {
+    func isLockedOut() -> Bool {
+        false
+    }
+
     func biometryType() -> LAContextBiometryType {
         canEvaluateBiometrics() ? .faceID : .none
     }
@@ -35,15 +40,19 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
         return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
     }
 
+    func isLockedOut() -> Bool {
+        let context = LAContext()
+        var error: NSError?
+        return !context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+            && error?.code == LAError.biometryLockout.rawValue
+    }
+
     func authenticate(reason: String) async -> BiometricAuthOutcome {
         let context = LAContext()
-        var availabilityError: NSError?
-        let canEvaluate = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &availabilityError)
+        let canEvaluate = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
         let presentation = biometryPresentation(LAContextBiometryType(context.biometryType))
         guard canEvaluate else {
-            return .unavailable(
-                availabilityError?.localizedDescription ?? String(localized: presentation.unavailableMessage)
-            )
+            return .unavailable(presentation.unavailableText(isLockedOut: isLockedOut()))
         }
         do {
             let success = try await context.evaluatePolicy(
@@ -56,12 +65,14 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
             case .userCancel, .appCancel, .systemCancel:
                 return .cancelled
             case .biometryNotAvailable, .biometryNotEnrolled, .passcodeNotSet:
-                return .unavailable(error.localizedDescription)
+                return .unavailable(presentation.unavailableText(isLockedOut: false))
+            case .biometryLockout:
+                return .unavailable(presentation.unavailableText(isLockedOut: true))
             default:
-                return .failed(error.localizedDescription)
+                return .failed(String(localized: presentation.failedMessage))
             }
         } catch {
-            return .failed(error.localizedDescription)
+            return .failed(String(localized: presentation.failedMessage))
         }
     }
 }
@@ -157,6 +168,10 @@ final class FaceIDLockController {
         biometryPresentation(authPort.biometryType())
     }
 
+    var biometryProblem: LocalizedStringResource {
+        authPort.isLockedOut() ? lockPresentation.lockoutMessage : lockPresentation.unavailableMessage
+    }
+
     @discardableResult
     func enableLock() -> Bool {
         guard !isLocked, sceneState == .active, !isAuthenticating else {
@@ -166,7 +181,7 @@ final class FaceIDLockController {
             return true
         }
         guard authPort.canEvaluateBiometrics() else {
-            lastAuthOutcome = .unavailable(String(localized: lockPresentation.unavailableMessage))
+            lastAuthOutcome = .unavailable(String(localized: biometryProblem))
             return false
         }
         isLockEnabled = true
@@ -185,7 +200,7 @@ final class FaceIDLockController {
             return true
         }
         guard authPort.canEvaluateBiometrics() else {
-            lastAuthOutcome = .unavailable(String(localized: lockPresentation.unavailableMessage))
+            lastAuthOutcome = .unavailable(String(localized: biometryProblem))
             return false
         }
         let attemptGeneration = lockGeneration

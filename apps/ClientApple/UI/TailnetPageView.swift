@@ -136,7 +136,7 @@ struct TailnetPageView: View {
             )
         }
         let nodeName = TailnetNodeName.vetroNode(deviceName: store.clientDeviceName)
-        return "This device joins your tailnet as \(nodeName.rawValue)."
+        return "Tailscale shows this device as \(nodeName.rawValue)."
     }
 
     private var deviceNameSection: some View {
@@ -163,9 +163,9 @@ struct TailnetPageView: View {
             KitSection(
                 header: "Paired Macs",
                 footer: """
-                Direct is a straight path to the Mac, and it is the fastest. Peer relay means that another of your \
-                devices carries the traffic. Relay means that a Tailscale relay server carries the traffic. Idle means \
-                that no traffic flows now. Offline means that the Mac is not on the tailnet.
+                Direct is a straight path to the Mac, and it is the fastest. Peer relay means that another \
+                of your devices helps. Relay means that a server of Tailscale helps. Idle means that \
+                nothing moves now. Offline means that Tailscale does not see the Mac.
                 """
             ) {
                 ForEach(hosts) { host in

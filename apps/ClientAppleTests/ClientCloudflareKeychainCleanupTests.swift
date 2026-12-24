@@ -157,7 +157,9 @@ struct ClientCloudflareKeychainCleanupTests {
 
         #expect(store.pairedHosts.count == 1)
         #expect(try await hostStore.loadHosts().count == 1)
-        #expect(store.lastErrorMessage.map { String(localized: $0) } == "Could not clear saved credentials.")
+        #expect(store.lastErrorMessage
+            .map { String(localized: $0) } ==
+            "This device could not delete the saved sign-in. Unlock it, then try again.")
         #expect(
             await store.cloudflareAuth(forHostname: "fault.example.com")
                 == .serviceToken(clientID: "cid-fault", clientSecret: "csec-fault")
@@ -247,7 +249,9 @@ struct ClientCloudflareKeychainCleanupTests {
         #expect(store.pairedHosts.count == 2)
         #expect(await store.cloudflareAuth(forHostname: "only-a.example.com") == .accessJWT("jwt-a"))
         #expect(await store.cloudflareAuth(forHostname: "only-b.example.com") == .accessJWT("jwt-b"))
-        #expect(store.lastErrorMessage.map { String(localized: $0) } == "Could not clear saved credentials.")
+        #expect(store.lastErrorMessage
+            .map { String(localized: $0) } ==
+            "This device could not delete the saved sign-in. Unlock it, then try again.")
         #expect(keychain.orderedMutations().isEmpty)
     }
 }

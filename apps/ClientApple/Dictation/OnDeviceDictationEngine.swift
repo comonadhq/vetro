@@ -27,15 +27,15 @@ enum DictationBackendError: Error, Equatable, Sendable {
         case .cancelled:
             ""
         case .permissionDenied:
-            "Microphone access is required for on-device dictation."
+            "Vetro needs the microphone for dictation. Allow Microphone for Vetro in the Settings app."
         case .unsupportedLocale:
-            "On-device dictation is unavailable for the current language."
+            "Dictation does not know the language of this device. Type the text with the keyboard."
         case .onDeviceAssetUnavailable:
-            "On-device speech model is unavailable. Cloud fallback is disabled."
-        case let .audioEngineFailed(detail):
-            "Dictation audio failed: \(detail)"
-        case let .analyzerFailed(detail):
-            "On-device dictation failed: \(detail)"
+            "Dictation is not ready on this device. Connect to Wi-Fi, then try again later."
+        case .audioEngineFailed:
+            "This device could not use the microphone. Close other apps that record, then try again."
+        case .analyzerFailed:
+            "Dictation stopped. Tap the microphone to start again."
         }
     }
 }

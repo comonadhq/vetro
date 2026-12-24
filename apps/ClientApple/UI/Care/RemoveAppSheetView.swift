@@ -140,7 +140,7 @@ struct RemoveAppSheetView: View {
                     } else {
                         KitRow(
                             title: "No Apps Found",
-                            subtitle: "No installed app bundles were found in Applications."
+                            subtitle: "The Mac has no app that Vetro can remove."
                         )
                     }
                 } else {
@@ -173,7 +173,7 @@ struct RemoveAppSheetView: View {
         case (false, true):
             "\(omitted) more apps omitted for size limit."
         case (false, false):
-            "Select an app to preview its bundle before moving it to the Trash."
+            "Choose an app to see it before it moves to the Trash."
         }
     }
 

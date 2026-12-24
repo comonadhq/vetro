@@ -271,7 +271,7 @@ enum ClientRuntimeInfo {
         #if VETRO_DISABLE_BILLING
             "Self-built client ready"
         #else
-            String(localized: "Client ready")
+            String(localized: "Ready")
         #endif
     }
 }

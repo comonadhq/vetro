@@ -132,7 +132,7 @@ extension WorkspaceStore {
         do {
             existingHosts = try await hostStore.loadHosts()
         } catch {
-            lastErrorMessage = "Could not remove paired Mac: \(String(describing: error))"
+            showProblem("This device could not remove the Mac. Unlock this device, then try again.", causedBy: error)
             return false
         }
         let orphaned = CloudflareAuthStore.orphanedHostnames(
@@ -143,7 +143,10 @@ extension WorkspaceStore {
             do {
                 try await cloudflareAuthStore.clearAuth(forHostnames: orphaned)
             } catch {
-                lastErrorMessage = "Could not clear saved credentials."
+                showProblem(
+                    "This device could not delete the saved sign-in. Unlock it, then try again.",
+                    causedBy: error
+                )
                 return false
             }
         }
@@ -151,7 +154,7 @@ extension WorkspaceStore {
             try await hostStore.removeHost(publicKeyHex: record.publicKeyHex)
         } catch {
             bumpCloudflareOrphanClearEpoch(for: orphaned)
-            lastErrorMessage = "Could not remove paired Mac: \(String(describing: error))"
+            showProblem("This device could not remove the Mac. Unlock this device, then try again.", causedBy: error)
             return false
         }
         bumpCloudflareOrphanClearEpoch(for: orphaned)

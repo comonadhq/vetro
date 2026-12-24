@@ -1584,12 +1584,12 @@ app_doc = {
             "supportedModes": 2,
             "authenticationPolicy": 1,
             "isDiscoverable": True,
-            "title": {"key": "Connect to Host", "alternatives": []},
+            "title": {"key": "Connect to a Computer", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Open Vetro and connect to a paired Host.", "alternatives": []},
+                "descriptionText": {"key": "Opens Vetro with the screen of a computer.", "alternatives": []},
                 "searchKeywords": [],
             },
-            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+            "parameters": [{"name": "host", "title": {"key": "Computer", "alternatives": []}}],
         },
         "ConnectToGroupIntent": {
             "identifier": "ConnectToGroupIntent",
@@ -1599,7 +1599,7 @@ app_doc = {
             "isDiscoverable": True,
             "title": {"key": "Connect to Device Group", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Open Vetro for a paired Device Group.", "alternatives": []},
+                "descriptionText": {"key": "Opens the computers of a group in Vetro.", "alternatives": []},
                 "searchKeywords": [],
             },
             "parameters": [{"name": "group", "title": {"key": "Device Group", "alternatives": []}}],
@@ -1610,12 +1610,12 @@ app_doc = {
             "supportedModes": 2,
             "authenticationPolicy": 1,
             "isDiscoverable": False,
-            "title": {"key": "Connect to Host", "alternatives": []},
+            "title": {"key": "Connect to a Computer", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Launch Vetro and connect to a paired Host.", "alternatives": []},
+                "descriptionText": {"key": "Opens Vetro with the screen of a computer.", "alternatives": []},
                 "searchKeywords": [],
             },
-            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+            "parameters": [{"name": "host", "title": {"key": "Computer", "alternatives": []}}],
         },
         "LockHostIntent": {
             "identifier": "LockHostIntent",
@@ -1623,12 +1623,12 @@ app_doc = {
             "supportedModes": 1,
             "authenticationPolicy": 1,
             "isDiscoverable": True,
-            "title": {"key": "Lock Host", "alternatives": []},
+            "title": {"key": "Lock Computer", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Lock a paired Host without opening a Session.", "alternatives": []},
+                "descriptionText": {"key": "Locks a computer and does not open Vetro.", "alternatives": []},
                 "searchKeywords": [],
             },
-            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+            "parameters": [{"name": "host", "title": {"key": "Computer", "alternatives": []}}],
         },
         "SleepHostIntent": {
             "identifier": "SleepHostIntent",
@@ -1636,12 +1636,12 @@ app_doc = {
             "supportedModes": 1,
             "authenticationPolicy": 1,
             "isDiscoverable": True,
-            "title": {"key": "Sleep Host", "alternatives": []},
+            "title": {"key": "Sleep Computer", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Put a paired Host to sleep without opening a Session.", "alternatives": []},
+                "descriptionText": {"key": "Puts a computer to sleep and does not open Vetro.", "alternatives": []},
                 "searchKeywords": [],
             },
-            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+            "parameters": [{"name": "host", "title": {"key": "Computer", "alternatives": []}}],
         },
         "WakeHostIntent": {
             "identifier": "WakeHostIntent",
@@ -1649,12 +1649,12 @@ app_doc = {
             "supportedModes": 1,
             "authenticationPolicy": 1,
             "isDiscoverable": True,
-            "title": {"key": "Wake Host", "alternatives": []},
+            "title": {"key": "Wake Computer", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Wake a paired Host on your local network.", "alternatives": []},
+                "descriptionText": {"key": "Wakes a computer on your network.", "alternatives": []},
                 "searchKeywords": [],
             },
-            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+            "parameters": [{"name": "host", "title": {"key": "Computer", "alternatives": []}}],
         },
         "RunHostPowerControlIntent": {
             "identifier": "RunHostPowerControlIntent",
@@ -1662,13 +1662,13 @@ app_doc = {
             "supportedModes": 2,
             "authenticationPolicy": 1,
             "isDiscoverable": False,
-            "title": {"key": "Host Power Action", "alternatives": []},
+            "title": {"key": "Lock or Sleep a Computer", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Lock or sleep a paired Host without opening a Session.", "alternatives": []},
+                "descriptionText": {"key": "Opens Vetro, then locks a computer or puts it to sleep.", "alternatives": []},
                 "searchKeywords": [],
             },
             "parameters": [
-                {"name": "host", "title": {"key": "Host", "alternatives": []}},
+                {"name": "host", "title": {"key": "Computer", "alternatives": []}},
                 {"name": "action", "title": {"key": "Power Action", "alternatives": []}},
             ],
         },
@@ -1676,7 +1676,7 @@ app_doc = {
     "autoShortcuts": [
         {
             "actionIdentifier": "ConnectToHostIntent",
-            "shortTitle": {"key": "Connect to Host", "alternatives": []},
+            "shortTitle": {"key": "Connect to a Computer", "alternatives": []},
             "phraseTemplates": [
                 {"key": "Connect to ${host} in ${applicationName}", "alternatives": []},
                 {"key": "Open ${host} with ${applicationName}", "alternatives": []},
@@ -1692,21 +1692,21 @@ app_doc = {
         },
         {
             "actionIdentifier": "LockHostIntent",
-            "shortTitle": {"key": "Lock Host", "alternatives": []},
+            "shortTitle": {"key": "Lock Computer", "alternatives": []},
             "phraseTemplates": [
                 {"key": "Lock ${host} in ${applicationName}", "alternatives": []},
             ],
         },
         {
             "actionIdentifier": "SleepHostIntent",
-            "shortTitle": {"key": "Sleep Host", "alternatives": []},
+            "shortTitle": {"key": "Sleep Computer", "alternatives": []},
             "phraseTemplates": [
                 {"key": "Sleep ${host} in ${applicationName}", "alternatives": []},
             ],
         },
         {
             "actionIdentifier": "WakeHostIntent",
-            "shortTitle": {"key": "Wake Host", "alternatives": []},
+            "shortTitle": {"key": "Wake Computer", "alternatives": []},
             "phraseTemplates": [
                 {"key": "Wake ${host} in ${applicationName}", "alternatives": []},
             ],
@@ -1716,8 +1716,8 @@ app_doc = {
         "WidgetHostEntity": {
             "typeName": "WidgetHostEntity",
             "fullyQualifiedTypeName": "VetroClient.WidgetHostEntity",
-            "displayTypeName": {"key": "Host", "alternatives": []},
-            "numericFormatTypeName": {"key": "Host", "alternatives": []},
+            "displayTypeName": {"key": "Computer", "alternatives": []},
+            "numericFormatTypeName": {"key": "Computer", "alternatives": []},
         },
         "WidgetGroupEntity": {
             "typeName": "WidgetGroupEntity",
@@ -1745,12 +1745,12 @@ widget_doc = {
             "supportedModes": 2,
             "authenticationPolicy": 1,
             "isDiscoverable": False,
-            "title": {"key": "Connect to Host", "alternatives": []},
+            "title": {"key": "Connect to a Computer", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Launch Vetro and connect to a paired Host.", "alternatives": []},
+                "descriptionText": {"key": "Opens Vetro with the screen of a computer.", "alternatives": []},
                 "searchKeywords": [],
             },
-            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+            "parameters": [{"name": "host", "title": {"key": "Computer", "alternatives": []}}],
         },
         "RunHostPowerControlIntent": {
             "identifier": "RunHostPowerControlIntent",
@@ -1758,46 +1758,46 @@ widget_doc = {
             "supportedModes": 2,
             "authenticationPolicy": 1,
             "isDiscoverable": False,
-            "title": {"key": "Host Power Action", "alternatives": []},
+            "title": {"key": "Lock or Sleep a Computer", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Lock or sleep a paired Host without opening a Session.", "alternatives": []},
+                "descriptionText": {"key": "Opens Vetro, then locks a computer or puts it to sleep.", "alternatives": []},
                 "searchKeywords": [],
             },
             "parameters": [
-                {"name": "host", "title": {"key": "Host", "alternatives": []}},
+                {"name": "host", "title": {"key": "Computer", "alternatives": []}},
                 {"name": "action", "title": {"key": "Power Action", "alternatives": []}},
             ],
         },
         "VetroHostWidgetConfiguration": {
             "identifier": "VetroHostWidgetConfiguration",
             "fullyQualifiedTypeName": "VetroWidgets.VetroHostWidgetConfiguration",
-            "title": {"key": "Paired Host", "alternatives": []},
+            "title": {"key": "Paired Computer", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Choose a paired Host to open from this widget.", "alternatives": []},
+                "descriptionText": {"key": "Choose the computer that this widget opens.", "alternatives": []},
                 "searchKeywords": [],
             },
-            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+            "parameters": [{"name": "host", "title": {"key": "Computer", "alternatives": []}}],
         },
         "VetroControlCenterConfiguration": {
             "identifier": "VetroControlCenterConfiguration",
             "fullyQualifiedTypeName": "VetroWidgets.VetroControlCenterConfiguration",
             "title": {"key": "Vetro Quick Connect", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Choose a paired Host to open quickly.", "alternatives": []},
+                "descriptionText": {"key": "Choose the computer that this control opens.", "alternatives": []},
                 "searchKeywords": [],
             },
-            "parameters": [{"name": "host", "title": {"key": "Host", "alternatives": []}}],
+            "parameters": [{"name": "host", "title": {"key": "Computer", "alternatives": []}}],
         },
         "VetroControlCenterPowerConfiguration": {
             "identifier": "VetroControlCenterPowerConfiguration",
             "fullyQualifiedTypeName": "VetroWidgets.VetroControlCenterPowerConfiguration",
-            "title": {"key": "Host Power Action", "alternatives": []},
+            "title": {"key": "Lock or Sleep a Computer", "alternatives": []},
             "descriptionMetadata": {
-                "descriptionText": {"key": "Choose a paired Host and a Lock or Sleep action.", "alternatives": []},
+                "descriptionText": {"key": "Choose a paired computer, then Lock or Sleep.", "alternatives": []},
                 "searchKeywords": [],
             },
             "parameters": [
-                {"name": "host", "title": {"key": "Host", "alternatives": []}},
+                {"name": "host", "title": {"key": "Computer", "alternatives": []}},
                 {"name": "action", "title": {"key": "Power Action", "alternatives": []}},
             ],
         },
@@ -1807,8 +1807,8 @@ widget_doc = {
         "WidgetHostEntity": {
             "typeName": "WidgetHostEntity",
             "fullyQualifiedTypeName": "VetroWidgets.WidgetHostEntity",
-            "displayTypeName": {"key": "Host", "alternatives": []},
-            "numericFormatTypeName": {"key": "Host", "alternatives": []},
+            "displayTypeName": {"key": "Computer", "alternatives": []},
+            "numericFormatTypeName": {"key": "Computer", "alternatives": []},
         }
     },
     "enums": {
@@ -1828,30 +1828,30 @@ with open(os.path.join(meta_widget, "Metadata.appintents", "extract.actionsdata"
     json.dump(widget_doc, f)
 
 base_loc = {
-    "Connect to Host": "Connect to Host",
+    "Connect to a Computer": "Connect to a Computer",
     "Connect to Device Group": "Connect to Device Group",
     "Connect to Group": "Connect to Group",
     "Device Group": "Device Group",
-    "Host": "Host",
-    "Host Power Action": "Host Power Action",
+    "Computer": "Computer",
+    "Lock or Sleep a Computer": "Lock or Sleep a Computer",
     "Lock": "Lock",
-    "Lock Host": "Lock Host",
+    "Lock Computer": "Lock Computer",
     "Power Action": "Power Action",
     "Sleep": "Sleep",
-    "Sleep Host": "Sleep Host",
-    "Wake Host": "Wake Host",
-    "Launch Vetro and connect to a paired Host.": "Launch Vetro and connect to a paired Host.",
-    "Lock a paired Host without opening a Session.": "Lock a paired Host without opening a Session.",
-    "Lock or sleep a paired Host without opening a Session.": "Lock or sleep a paired Host without opening a Session.",
-    "Open Vetro and connect to a paired Host.": "Open Vetro and connect to a paired Host.",
-    "Open Vetro for a paired Device Group.": "Open Vetro for a paired Device Group.",
-    "Put a paired Host to sleep without opening a Session.": "Put a paired Host to sleep without opening a Session.",
-    "Wake a paired Host on your local network.": "Wake a paired Host on your local network.",
-    "Paired Host": "Paired Host",
-    "Choose a paired Host to open from this widget.": "Choose a paired Host to open from this widget.",
-    "Choose a paired Host and a Lock or Sleep action.": "Choose a paired Host and a Lock or Sleep action.",
+    "Sleep Computer": "Sleep Computer",
+    "Wake Computer": "Wake Computer",
+    "Opens Vetro with the screen of a computer.": "Opens Vetro with the screen of a computer.",
+    "Locks a computer and does not open Vetro.": "Locks a computer and does not open Vetro.",
+    "Opens Vetro, then locks a computer or puts it to sleep.": "Opens Vetro, then locks a computer or puts it to sleep.",
+    "Opens Vetro with the screen of a computer.": "Opens Vetro with the screen of a computer.",
+    "Opens the computers of a group in Vetro.": "Opens the computers of a group in Vetro.",
+    "Puts a computer to sleep and does not open Vetro.": "Puts a computer to sleep and does not open Vetro.",
+    "Wakes a computer on your network.": "Wakes a computer on your network.",
+    "Paired Computer": "Paired Computer",
+    "Choose the computer that this widget opens.": "Choose the computer that this widget opens.",
+    "Choose a paired computer, then Lock or Sleep.": "Choose a paired computer, then Lock or Sleep.",
     "Vetro Quick Connect": "Vetro Quick Connect",
-    "Choose a paired Host to open quickly.": "Choose a paired Host to open quickly.",
+    "Choose the computer that this control opens.": "Choose the computer that this control opens.",
 }
 base_shortcuts = {
     "Connect to ${host} in ${applicationName}": "Connect to ${host} in ${applicationName}",
@@ -1882,11 +1882,11 @@ ssu_lines = [
     "    intents:",
 ]
 for intent_name, title, entity in (
-    ("ConnectToHostIntent_0", "Connect to Host", "WidgetHostEntity"),
+    ("ConnectToHostIntent_0", "Connect to a Computer", "WidgetHostEntity"),
     ("ConnectToGroupIntent_1", "Connect to Device Group", "WidgetGroupEntity"),
-    ("LockHostIntent_2", "Lock Host", "WidgetHostEntity"),
-    ("SleepHostIntent_3", "Sleep Host", "WidgetHostEntity"),
-    ("WakeHostIntent_4", "Wake Host", "WidgetHostEntity"),
+    ("LockHostIntent_2", "Lock Computer", "WidgetHostEntity"),
+    ("SleepHostIntent_3", "Sleep Computer", "WidgetHostEntity"),
+    ("WakeHostIntent_4", "Wake Computer", "WidgetHostEntity"),
 ):
     ssu_lines.extend([
         "    - metadata:",
@@ -1993,7 +1993,7 @@ PY
 import plistlib, sys
 with open(sys.argv[1], "rb") as f:
     doc = plistlib.load(f)
-doc["Launch Vetro and connect to a paired Host."] = "ペアリング済みのMacに接続します。"
+doc["Opens Vetro with the screen of a computer."] = "ペアリング済みのMacに接続します。"
 with open(sys.argv[1], "wb") as f:
     plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
 PY
@@ -2093,7 +2093,7 @@ PY
 import plistlib, sys
 with open(sys.argv[1], "rb") as f:
     doc = plistlib.load(f)
-doc["Launch Vetro and connect to a paired Host."] = "ペアリング済みのMacBookに接続します。"
+doc["Opens Vetro with the screen of a computer."] = "ペアリング済みのMacBookに接続します。"
 with open(sys.argv[1], "wb") as f:
     plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
 PY
@@ -2226,7 +2226,7 @@ with open(sys.argv[1], "w", encoding="utf-8") as f:
     json.dump(doc, f)
 with open(sys.argv[2], "rb") as f:
     loc = plistlib.load(f)
-loc.pop("Paired Host", None)
+loc.pop("Paired Computer", None)
 with open(sys.argv[2], "wb") as f:
     plistlib.dump(loc, f, fmt=plistlib.FMT_BINARY)
 PY

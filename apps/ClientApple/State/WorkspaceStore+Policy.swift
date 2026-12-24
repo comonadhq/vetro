@@ -13,7 +13,7 @@ extension WorkspaceStore {
         do {
             deviceGroups = try await groupStore.loadGroups()
         } catch {
-            lastErrorMessage = "Could not load Device Groups: \(String(describing: error))"
+            showProblem(SavedDataProblem.ofGroups(error), causedBy: error)
         }
     }
 
@@ -113,7 +113,7 @@ extension WorkspaceStore {
             await syncWidgetSnapshotsSerialized()
             return group
         } catch {
-            lastErrorMessage = "Could not create Device Group: \(String(describing: error))"
+            showProblem("This device could not save the group. Unlock it, then try again.", causedBy: error)
             return nil
         }
     }
@@ -129,7 +129,7 @@ extension WorkspaceStore {
             await loadPairedHosts()
             await syncWidgetSnapshotsSerialized()
         } catch {
-            lastErrorMessage = "Could not delete Device Group: \(String(describing: error))"
+            showProblem("This device could not delete the group. Unlock it, then try again.", causedBy: error)
         }
     }
 
@@ -139,7 +139,7 @@ extension WorkspaceStore {
             await loadPairedHosts()
             await syncWidgetSnapshotsSerialized()
         } catch {
-            lastErrorMessage = "Could not update Device Group: \(String(describing: error))"
+            showProblem("This device could not save the group. Unlock it, then try again.", causedBy: error)
         }
     }
 

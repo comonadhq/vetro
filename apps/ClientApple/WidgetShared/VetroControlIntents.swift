@@ -38,9 +38,9 @@ enum WidgetPrivacyCopy {
     static func controlCenterPowerText(for action: HostPowerControlAction) -> LocalizedStringResource {
         switch action {
         case .lock:
-            "Lock Host"
+            "Lock Computer"
         case .sleep:
-            "Sleep Host"
+            "Sleep Computer"
         }
     }
 
@@ -131,6 +131,8 @@ enum OSSurfacePowerError: Error, Equatable, Sendable {
     case hostUnsupported
     case protocolVersionMismatch(UInt16)
     case authFailed
+    case cloudflareSignInNeeded
+    case cloudflareDenied
     case peerDeniedByHost
     case replyUncertain
     case unreachable
@@ -191,7 +193,7 @@ enum OSSurfacePowerDispatch {
 }
 
 struct WidgetHostEntity: AppEntity, Equatable, Hashable, Sendable {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Host")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Computer")
     static let defaultQuery = WidgetHostEntityQuery()
 
     let id: UUID
@@ -241,13 +243,13 @@ struct WidgetHostEntityQuery: EntityStringQuery, Sendable {
 }
 
 struct LaunchVetroControlIntent: AppIntent {
-    static let title: LocalizedStringResource = "Connect to Host"
-    static let description = IntentDescription("Launch Vetro and connect to a paired Host.")
+    static let title: LocalizedStringResource = "Connect to a Computer"
+    static let description = IntentDescription("Opens Vetro with the screen of a computer.")
     static let supportedModes: IntentModes = .foreground
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let isDiscoverable = false
 
-    @Parameter(title: "Host")
+    @Parameter(title: "Computer")
     var host: WidgetHostEntity?
 
     init() {}
@@ -266,13 +268,13 @@ struct LaunchVetroControlIntent: AppIntent {
 }
 
 struct RunHostPowerControlIntent: AppIntent {
-    static let title: LocalizedStringResource = "Host Power Action"
-    static let description = IntentDescription("Lock or sleep a paired Host without opening a Session.")
+    static let title: LocalizedStringResource = "Lock or Sleep a Computer"
+    static let description = IntentDescription("Opens Vetro, then locks a computer or puts it to sleep.")
     static let supportedModes: IntentModes = .foreground
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let isDiscoverable = false
 
-    @Parameter(title: "Host")
+    @Parameter(title: "Computer")
     var host: WidgetHostEntity?
 
     @Parameter(title: "Power Action")

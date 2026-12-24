@@ -54,7 +54,7 @@ struct ClientPowerControlTests {
             PowerActionResult(requestID: UUID(), action: .sleep, status: .failed),
             token: store.activeSessionToken
         )
-        #expect(store.lastPowerActionNotice == "Could not put this Mac to sleep.")
+        #expect(store.lastPowerActionNotice == "The Mac did not go to sleep. Try again.")
 
         store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: false)
         #expect(store.canControlHostPower == false)

@@ -16,7 +16,7 @@ struct SettingsIndexTests {
 
     @Test("About page contains zero web addresses")
     func aboutHoldsNoWebAddressesOrSelfBuildLinks() {
-        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Client ready")
+        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Ready")
         let forbidden = [
             "http://",
             "https://",
@@ -38,7 +38,7 @@ struct SettingsIndexTests {
 
     @Test("About bundles copyright notices, conditions, and disclaimers for open-source licenses")
     func aboutBundlesFullLicenseNotices() {
-        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Client ready")
+        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Ready")
         let visible = content.allVisibleStrings.joined(separator: "\n")
 
         #expect(content.primaryLicenses.count == 2)

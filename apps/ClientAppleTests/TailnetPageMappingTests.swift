@@ -51,7 +51,7 @@ struct TailnetPageMappingTests {
                 true,
                 summary(
                     "Finding a route",
-                    "Studio Mac did not answer on the tailnet. Make sure Vetro runs on it.",
+                    "Studio Mac did not answer through Tailscale. Make sure that Vetro runs on it.",
                     .retry
                 )
             ),
@@ -80,7 +80,7 @@ struct TailnetPageMappingTests {
                 page(
                     "Waiting for approval",
                     "Waiting for approval",
-                    "A tailnet admin must approve this device.",
+                    "The owner of your Tailscale network must approve this device.",
                     .openAdminConsole,
                     tone: .attention
                 )
@@ -164,12 +164,18 @@ private extension TailnetPageMappingTests {
                 .lanOnly,
                 summary(
                     "LAN only",
-                    "Studio Mac has no tailnet route. To add one, open Pair Device in Vetro for Mac Settings "
-                        + "on the Mac and scan its code."
+                    "Studio Mac has no Tailscale address yet. Open Pair Device in Vetro on the Mac, then scan its code."
                 )
             ),
             (.turnOn, summary("Turn On", "Remote access is off on this device.", .turnOn)),
-            (.signIn, summary("Sign in", "Sign in once on this device to join the tailnet of Studio Mac.", .signIn)),
+            (
+                .signIn,
+                summary(
+                    "Sign in",
+                    "Sign in one time on this device to use the Tailscale network of Studio Mac.",
+                    .signIn
+                )
+            ),
             (.renew, summary("Expired", renewLine, .renew)),
             (
                 .finishSignIn(signInURL),
@@ -179,16 +185,16 @@ private extension TailnetPageMappingTests {
                 .awaitingApproval,
                 summary(
                     "Waiting for approval",
-                    "Waiting for approval. A tailnet admin must approve this device.",
+                    "Waiting for approval. The owner of your Tailscale network must approve this device.",
                     .openAdminConsole
                 )
             ),
             (.contactingTailscale, summary("Finding a route", "Contacting Tailscale")),
             (.findingRoute, summary("Finding a route", "Finding a route")),
-            (.offline, summary("Offline", "Studio Mac is offline on the tailnet.", .retry)),
+            (.offline, summary("Offline", "Studio Mac is offline in Tailscale. Make sure that it is awake.", .retry)),
             (
-                .failed(.route(reason: "Connection timed out.")),
-                summary("Route failed", "Connection timed out.", .retry)
+                .failed(.route(reason: "The Mac did not answer in time. Make sure that it is awake.")),
+                summary("Route failed", "The Mac did not answer in time. Make sure that it is awake.", .retry)
             ),
             (
                 .failed(.node(.controlUnreachable)),
@@ -196,11 +202,14 @@ private extension TailnetPageMappingTests {
             ),
             (
                 .failed(.node(.stateUnreadable)),
-                summary("Offline", "The tailnet state on this device does not open. Sign in again.", .signInAgain)
+                summary("Offline", "This device cannot read its Tailscale sign-in. Sign in again.", .signInAgain)
             ),
-            (.failed(.node(.library(code: 7))), summary("Offline", "The tailnet node stopped. Try again.", .retry)),
+            (
+                .failed(.node(.library(code: 7))),
+                summary("Offline", "Tailscale stopped on this device. Try again.", .retry)
+            ),
             (.ready, summary("Ready", "Ready on Wi-Fi and cellular")),
-            (.connected, summary("Connected", "Connected over the tailnet"))
+            (.connected, summary("Connected", "Connected with Tailscale"))
         ] + wrongAccountRows()
     }
 
@@ -264,7 +273,7 @@ private extension TailnetPageMappingTests {
                 page(
                     "Waiting for approval",
                     "Waiting for approval",
-                    "A tailnet admin must approve this device.",
+                    "The owner of your Tailscale network must approve this device.",
                     .openAdminConsole,
                     tone: .attention
                 )
@@ -282,7 +291,7 @@ private extension TailnetPageMappingTests {
                 .running(node()),
                 page(
                     "Connected",
-                    "Signed in to your tailnet",
+                    "Signed in to Tailscale",
                     "alex@example.com on tail1a2b3.ts.net",
                     nil,
                     tone: .connected
@@ -303,7 +312,7 @@ private extension TailnetPageMappingTests {
                 page(
                     "Offline",
                     "Remote access stopped",
-                    "The tailnet state on this device does not open. Sign in again.",
+                    "This device cannot read its Tailscale sign-in. Sign in again.",
                     .signInAgain,
                     tone: .attention
                 )
@@ -313,7 +322,7 @@ private extension TailnetPageMappingTests {
                 page(
                     "Offline",
                     "Remote access stopped",
-                    "The tailnet node stopped. Try again.",
+                    "Tailscale stopped on this device. Try again.",
                     .retry,
                     tone: .attention
                 )
@@ -396,8 +405,8 @@ extension TailnetPageMappingTests {
     @Test(
         "The device name footer names the admin console setting only for a returned name unlike the saved name",
         arguments: [
-            (nil, "Your tailnet shows this device as iphone-17-pro-vetro."),
-            ("iphone-17-pro-vetro", "Your tailnet shows this device as iphone-17-pro-vetro."),
+            (nil, "Tailscale shows this device as iphone-17-pro-vetro."),
+            ("iphone-17-pro-vetro", "Tailscale shows this device as iphone-17-pro-vetro."),
             (
                 "studio-phone-vetro",
                 "The admin console keeps the name iphone-17-pro-vetro. "

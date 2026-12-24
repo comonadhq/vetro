@@ -15,15 +15,13 @@ enum CloudflareWebSignInError: Error, Equatable, Sendable {
     var userMessage: LocalizedStringResource {
         switch self {
         case .invalidHostname:
-            "Invalid Cloudflare Tunnel hostname."
+            "This is not a Cloudflare address. Copy the address from Vetro on the Mac."
         case .cancelled:
-            "Cloudflare Access sign-in was cancelled."
-        case .missingToken:
-            "Cloudflare Access sign-in did not return a CF_Authorization token."
+            "You cancelled the sign-in. Sign in to use this address."
+        case .missingToken, .sessionFailed:
+            "Cloudflare did not finish the sign-in. Try again."
         case .nonceMismatch:
-            "Cloudflare Access callback nonce did not match this sign-in session."
-        case let .sessionFailed(reason):
-            "Cloudflare Access sign-in failed: \(reason)"
+            "This answer belongs to another sign-in. Sign in again."
         }
     }
 }

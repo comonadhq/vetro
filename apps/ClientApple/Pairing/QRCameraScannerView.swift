@@ -37,7 +37,9 @@ struct QRCameraScannerView: View {
                 ContentUnavailableView(
                     "Camera Access Denied",
                     systemImage: "camera.fill",
-                    description: Text("Allow camera access in Settings, or tap “\(Self.manualEntryButtonTitle)”.")
+                    description: Text(
+                        "Allow camera access in the Settings app, or tap “\(Self.manualEntryButtonTitle)”."
+                    )
                 )
             @unknown default:
                 ContentUnavailableView(

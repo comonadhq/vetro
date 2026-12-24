@@ -13,56 +13,72 @@ struct DiagnosticsSettingsView: View {
     var body: some View {
         let traceSummary = trace.liveSummary
         KitScrollPage {
-            KitSection(header: "Client") {
+            KitSection(header: "This Device") {
                 KitValueRow(title: "Mode", verbatimValue: ClientRuntimeInfo.statusSummary)
-                KitValueRow(title: "Protocol", verbatimValue: "v\(ControlMessage.currentProtocolVersion)")
+                KitValueRow(title: "Connection Version", verbatimValue: "v\(ControlMessage.currentProtocolVersion)")
                 KitValueRow(title: "Session", value: sessionStatusLabel)
                 KitValueRow(title: "Active Route", value: activeRouteLabel)
             }
 
+            if let detail = store.supportDetail {
+                KitSection(
+                    header: "Last Technical Error",
+                    footer: "Only this page shows it. It goes away after a good connection."
+                ) {
+                    Text(verbatim: detail.text)
+                        .font(.footnote.monospaced())
+                        .foregroundStyle(diagnosticsPalette.textSecondary.color)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, KitMetrics.rowInset)
+                        .padding(.vertical, 12)
+                }
+                .accessibilityIdentifier("diagnostics.supportDetail")
+            }
+
             inputCheckSection
 
-            KitSection(header: "Video Decoder") {
-                KitValueRow(title: "Rendered Frames", verbatimValue: "\(store.videoRenderer.renderedFrameCount)")
-                KitValueRow(title: "Keyframe Requests", verbatimValue: "\(store.videoRenderer.keyframeRequestCount)")
+            KitSection(header: "Mac Picture") {
+                KitValueRow(title: "Pictures Shown", verbatimValue: "\(store.videoRenderer.renderedFrameCount)")
                 KitValueRow(
-                    title: "Dropped Awaiting IDR",
+                    title: "Requests for a Full Picture",
+                    verbatimValue: "\(store.videoRenderer.keyframeRequestCount)"
+                )
+                KitValueRow(
+                    title: "Pictures Left Out",
                     verbatimValue: "\(store.videoRenderer.droppedFramesAwaitingKeyframe)"
                 )
             }
 
             KitSection(
-                header: "Walk Trace",
-                footer: """
-                Records frame present and input-to-next-frame times locally. \
-                Use a 240 fps camera spot check for end-to-end latency.
-                """
+                header: "Timing",
+                footer: "The times stay on this device until you export them."
             ) {
                 FunctionSwitch(
                     .recordTiming,
                     isOn: Binding(get: { trace.isEnabled }, set: { trace.setEnabled($0) })
                 )
-                KitValueRow(title: "Recorded Frames", verbatimValue: "\(traceSummary.frameCount)")
+                KitValueRow(title: "Recorded Pictures", verbatimValue: "\(traceSummary.frameCount)")
                 if traceSummary.unmeasuredFrameCount > 0 {
-                    KitValueRow(title: "Unmeasured Frames", verbatimValue: "\(traceSummary.unmeasuredFrameCount)")
+                    KitValueRow(title: "Pictures with No Time", verbatimValue: "\(traceSummary.unmeasuredFrameCount)")
                 }
                 KitValueRow(title: "Recorded Inputs", verbatimValue: "\(traceSummary.inputCount)")
                 KitValueRow(
-                    title: "p95 Frame Interval",
+                    title: "Picture Interval (95%)",
                     verbatimValue: formattedMilliseconds(traceSummary.p95FrameIntervalMs)
                 )
                 KitValueRow(
-                    title: "p95 Input to Next Frame",
+                    title: "Input to Next Picture (95%)",
                     verbatimValue: formattedMilliseconds(traceSummary.p95InputToNextFrameMs)
                 )
                 ShareLink(
                     item: WalkTraceExportDocument { try trace.exportJSONData() },
-                    subject: Text("Vetro Walk Trace"),
-                    preview: SharePreview("Vetro Walk Trace")
+                    subject: Text("Vetro Timing"),
+                    preview: SharePreview("Vetro Timing")
                 ) {
                     HStack(spacing: 12) {
                         KitGlyphTile(systemImage: "square.and.arrow.up", tint: .blue, size: 30)
-                        Text("Export Walk Trace")
+                        Text("Export Timing")
                             .font(.body)
                             .foregroundStyle(diagnosticsPalette.textAction.color)
                         Spacer(minLength: 8)
@@ -75,7 +91,7 @@ struct DiagnosticsSettingsView: View {
                 if trace.hasRecordedSamples {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "trash", tint: .red),
-                        title: "Reset Trace",
+                        title: "Reset Timing",
                         action: { trace.reset() }
                     )
                 }
@@ -91,7 +107,7 @@ struct DiagnosticsSettingsView: View {
             KitValueRow(title: "Held Keys", verbatimValue: "\(forwarder.heldScancodes.count)")
             KitValueRow(title: "Keys Pressed", verbatimValue: "\(counters.keysPressedCount)")
             KitValueRow(title: "Keys Released", verbatimValue: "\(counters.keysReleasedCount)")
-            KitValueRow(title: "Synthetic Blur Releases", verbatimValue: "\(counters.syntheticReleasesCount)")
+            KitValueRow(title: "Keys Released by Vetro", verbatimValue: "\(counters.syntheticReleasesCount)")
             KitValueRow(title: "Pointer Events", verbatimValue: "\(counters.pointerEventsCount)")
             KitValueRow(title: "Scroll Events", verbatimValue: "\(counters.scrollEventsCount)")
             KitValueRow(title: "System Actions", verbatimValue: "\(counters.systemActionsCount)")

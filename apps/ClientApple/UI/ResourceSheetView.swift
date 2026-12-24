@@ -169,7 +169,7 @@ struct ResourceSheetView: View {
                         KitRow(
                             glyph: KitRowGlyph(systemImage: "gauge.with.dots.needle.33percent", tint: .blue),
                             title: "Reading Mac Load",
-                            subtitle: "Waiting for the next live resource snapshot."
+                            subtitle: "Waiting for the next values from the Mac."
                         ) {
                             ProgressView()
                         }

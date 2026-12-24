@@ -37,7 +37,7 @@ struct SecuritySettingsView: View {
             }
 
             KitSection(header: "Session Protection") {
-                KitValueRow(title: "Transport Encryption", value: "Noise IKpsk2")
+                KitValueRow(title: "Encryption", value: "Always on, end to end")
                 KitValueRow(title: "App Lock Status", value: store.faceIDLockController.isLockEnabled ? "On" : "Off")
             }
 

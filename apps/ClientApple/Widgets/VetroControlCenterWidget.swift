@@ -4,9 +4,9 @@ import WidgetKit
 
 struct VetroControlCenterConfiguration: ControlConfigurationIntent {
     static let title: LocalizedStringResource = "Vetro Quick Connect"
-    static let description = IntentDescription("Choose a paired Host to open quickly.")
+    static let description = IntentDescription("Choose the computer that this control opens.")
 
-    @Parameter(title: "Host")
+    @Parameter(title: "Computer")
     var host: WidgetHostEntity?
 }
 
@@ -43,16 +43,16 @@ struct VetroControlCenterWidget: ControlWidget {
             }
             .disabled(host == nil)
         }
-        .displayName("Connect to Host")
-        .description("Open Vetro to connect to a paired Host.")
+        .displayName("Connect to a Computer")
+        .description("Opens Vetro with the screen of a computer.")
     }
 }
 
 struct VetroControlCenterPowerConfiguration: ControlConfigurationIntent {
-    static let title: LocalizedStringResource = "Host Power Action"
-    static let description = IntentDescription("Choose a paired Host and a Lock or Sleep action.")
+    static let title: LocalizedStringResource = "Lock or Sleep a Computer"
+    static let description = IntentDescription("Choose a paired computer, then Lock or Sleep.")
 
-    @Parameter(title: "Host")
+    @Parameter(title: "Computer")
     var host: WidgetHostEntity?
 
     @Parameter(title: "Power Action", default: .lock)
@@ -104,7 +104,7 @@ struct VetroControlCenterPowerWidget: ControlWidget {
             }
             .disabled(value.host == nil)
         }
-        .displayName("Host Power Action")
-        .description("Lock or sleep a paired Host without opening a Session.")
+        .displayName("Lock or Sleep a Computer")
+        .description("Opens Vetro, then locks a computer or puts it to sleep.")
     }
 }

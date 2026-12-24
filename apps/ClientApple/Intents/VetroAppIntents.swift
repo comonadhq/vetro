@@ -52,12 +52,12 @@ struct WidgetGroupEntityQuery: EntityStringQuery, Sendable {
 }
 
 struct ConnectToHostIntent: AppIntent {
-    static let title: LocalizedStringResource = "Connect to Host"
-    static let description = IntentDescription("Open Vetro and connect to a paired Host.")
+    static let title: LocalizedStringResource = "Connect to a Computer"
+    static let description = IntentDescription("Opens Vetro with the screen of a computer.")
     static let supportedModes: IntentModes = .foreground
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: "Host")
+    @Parameter(title: "Computer")
     var host: WidgetHostEntity
 
     init() {}
@@ -75,7 +75,7 @@ struct ConnectToHostIntent: AppIntent {
 
 struct ConnectToGroupIntent: AppIntent {
     static let title: LocalizedStringResource = "Connect to Device Group"
-    static let description = IntentDescription("Open Vetro for a paired Device Group.")
+    static let description = IntentDescription("Opens the computers of a group in Vetro.")
     static let supportedModes: IntentModes = .foreground
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
@@ -103,7 +103,7 @@ struct VetroAppShortcuts: AppShortcutsProvider {
                 "Connect to \(\.$host) in \(.applicationName)",
                 "Open \(\.$host) with \(.applicationName)"
             ],
-            shortTitle: "Connect to Host",
+            shortTitle: "Connect to a Computer",
             systemImageName: "desktopcomputer"
         )
         AppShortcut(
@@ -120,7 +120,7 @@ struct VetroAppShortcuts: AppShortcutsProvider {
             phrases: [
                 "Lock \(\.$host) in \(.applicationName)"
             ],
-            shortTitle: "Lock Host",
+            shortTitle: "Lock Computer",
             systemImageName: "lock.fill"
         )
         AppShortcut(
@@ -128,7 +128,7 @@ struct VetroAppShortcuts: AppShortcutsProvider {
             phrases: [
                 "Sleep \(\.$host) in \(.applicationName)"
             ],
-            shortTitle: "Sleep Host",
+            shortTitle: "Sleep Computer",
             systemImageName: "moon.fill"
         )
         AppShortcut(
@@ -136,7 +136,7 @@ struct VetroAppShortcuts: AppShortcutsProvider {
             phrases: [
                 "Wake \(\.$host) in \(.applicationName)"
             ],
-            shortTitle: "Wake Host",
+            shortTitle: "Wake Computer",
             systemImageName: "sun.max.fill"
         )
     }

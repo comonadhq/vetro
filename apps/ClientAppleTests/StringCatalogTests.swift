@@ -220,7 +220,7 @@ struct StringCatalogTests {
             }
         )
         keys.append(contentsOf: [
-            WorkspaceAccessibilityCopy.viewOnlyInputUnavailableHint.key,
+            ControlRefusal.text.key,
             WorkspaceAccessibilityCopy.trackpadLabel.key,
             WorkspaceAccessibilityCopy.videoSurfaceLabel(hostName: "Studio Mac").key,
             WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: false, isRelativeTrackpadModeActive: false)
@@ -250,6 +250,15 @@ struct StringCatalogTests {
                 .filter { $0.systemImage != nil }
                 .map(\.spokenName.key)
         )
+
+        let blocks: [FunctionBlock] = [
+            .needsSession, .needsNoSession, .needsPlan, .olderMacApp, .macIsAwake, .wakeNotApproved, .noWakeAddress,
+            .noGroups,
+            .noVetroDisplay, .vetroDisplayNotShown, .oneTextSize, .noBiometry, .macIsUnlocked, .macIsLockedHere,
+            .onlyOnIPhone,
+            .unlockIsOff, .noRoomToSplit, .fileIsOnItsWay, .hasFullPlan
+        ] + InputBlockReason.allCases.map(FunctionBlock.macRefuses)
+        keys.append(contentsOf: blocks.flatMap { [$0.reason.key, $0.nextStep.key] })
 
         for key in keys {
             #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings entry for model key: \(key)")

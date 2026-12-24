@@ -136,10 +136,14 @@ struct MacKeyboardView: View {
     private func hint(for role: Role) -> LocalizedStringResource? {
         switch role {
         case .type, .modifier, .system:
-            WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
+            WorkspaceAccessibilityCopy.remoteInputHint(
+                isInputEnabled: store.isEffectiveInputEnabled,
+                block: store.inputBlockReason
+            )
         case .dictation:
             WorkspaceAccessibilityCopy.dictationHint(
                 isInputEnabled: store.isEffectiveInputEnabled,
+                block: store.inputBlockReason,
                 isActive: store.isDictationActive
             )
         case .function:

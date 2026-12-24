@@ -69,7 +69,7 @@ struct DisplayFocusSheetView: View {
     private var displaysSection: some View {
         KitSection(header: VetroFunction.displays.title, footer: VetroFunction.displays.sentence) {
             if displays.isEmpty {
-                KitRow(title: "No active displays reported by Host.")
+                screenRecordingRow(orTitle: "The Mac has no display now.")
             } else {
                 ForEach(displays, id: \.id) { display in
                     KitRow(
@@ -115,13 +115,22 @@ struct DisplayFocusSheetView: View {
         .home(.focusWindow)
     }
 
+    @ViewBuilder
+    private func screenRecordingRow(orTitle title: LocalizedStringResource) -> some View {
+        if let block = store.inputBlockReason, block == .screenRecordingMissing {
+            KitRow(title: block.title, subtitle: block.nextStep)
+        } else {
+            KitRow(title: title)
+        }
+    }
+
     @ViewBuilder private var windowRows: some View {
         if store.displayFocusState.isLoadingWindows {
             KitRow(title: "Loading Mac windows...") {
                 ProgressView()
             }
         } else if store.displayFocusState.availableWindows.isEmpty {
-            KitRow(title: "No capturable windows listed.")
+            screenRecordingRow(orTitle: "The Mac showed no window. Tap Refresh.")
         } else {
             ForEach(store.displayFocusState.availableWindows, id: \.identity.key) { window in
                 MacWindowRow(

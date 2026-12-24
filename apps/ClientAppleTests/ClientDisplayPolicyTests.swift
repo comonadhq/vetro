@@ -108,7 +108,8 @@ struct ClientDisplayPolicyTests {
         try await store.connect(to: record)
         try await waitForClientCondition {
             !store.connectionState.isConnected
-                && (store.lastErrorMessage.map { String(localized: $0).contains("protocol version 1") } ?? false)
+                && store.lastErrorMessage?.key
+                == "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
         }
         #expect(store.failoverStatus == .idle)
 
