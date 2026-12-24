@@ -62,6 +62,7 @@
                     ownerID: request.ownerID,
                     streamID: streamID,
                     displayID: request.displayID,
+                    usesRealPixels: request.isVirtual,
                     codec: request.codec,
                     profile: request.profile,
                     surfaceRevision: token.revision,

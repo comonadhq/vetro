@@ -65,6 +65,7 @@
             ownerID: UUID? = nil,
             streamID: UUID = UUID(),
             displayID: UInt32?,
+            usesRealPixels: Bool = false,
             codec: VideoCodec = .hevc,
             profile: TransportProfile = .localNetwork,
             surfaceRevision: UInt64 = 1,
@@ -96,10 +97,11 @@
             }
             let selected = try Self.selectDisplay(displayID, from: displays)
             let controller = AdaptiveRateController(profile: profile)
+            let pixelsPerPoint = usesRealPixels ? Int(selected.scaleFactor) : 1
             let config = try VideoEncoderConfiguration(
                 codec: codec,
-                width: Int(selected.width),
-                height: Int(selected.height),
+                width: Int(selected.width) * pixelsPerPoint,
+                height: Int(selected.height) * pixelsPerPoint,
                 targetBitrateBps: controller.currentBitrateBps,
                 targetFPS: controller.currentFPS
             )
