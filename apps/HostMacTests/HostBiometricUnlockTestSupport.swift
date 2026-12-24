@@ -55,6 +55,7 @@ final class UnlockVerifyingHIDInjector: HIDEventInjector, @unchecked Sendable {
 
 actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     private let heldStartGate = UnlockAsyncTestGate()
+    private let heldListGate = UnlockAsyncTestGate()
     private var displays: [DisplayDescriptor]
     private var windows: [AdvertisedWindowEntry]
     private var starts = 0
@@ -87,10 +88,11 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     func startCallCount() -> Int { starts }
 
     func holdNextStart() async { await heldStartGate.arm() }
-
     func awaitHeldStart() async { await heldStartGate.awaitEntered() }
-
     func releaseHeldStart() async { await heldStartGate.release() }
+    func holdNextList() async { await heldListGate.arm() }
+    func awaitHeldList() async { await heldListGate.awaitEntered() }
+    func releaseHeldList() async { await heldListGate.release() }
     func windowStartCallCount() -> Int { windowStarts }
     func stopCallCount() -> Int { stopCalls }
     func setDisplays(_ next: [DisplayDescriptor]) { displays = next }
@@ -116,7 +118,10 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
         callback?(reason)
     }
 
-    func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] { displays }
+    func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
+        await heldListGate.pauseIfArmed()
+        return displays
+    }
 
     func startCapture(
         streamID: UUID,
@@ -229,10 +234,7 @@ private actor UnlockAsyncTestGate {
     private var enteredContinuation: CheckedContinuation<Void, Never>?
     private var releaseContinuation: CheckedContinuation<Void, Never>?
 
-    func arm() { armed = true
-        entered = false
-    }
-
+    func arm() { (armed, entered) = (true, false) }
     func awaitEntered() async { if !entered { await withCheckedContinuation { enteredContinuation = $0 } } }
 
     func pauseIfArmed() async {

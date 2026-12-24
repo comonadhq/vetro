@@ -47,6 +47,30 @@ struct HostDisplaySetTests {
         #expect(harness.controller.activeSurfaceOutcome?.surfaceRevision == next.surfaceRevision)
     }
 
+    @Test("A request that starts during a display check keeps its answer [control:host-display-set-late]")
+    func requestDuringACheckKeepsItsAnswer() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+
+        await harness.captureSource.setDisplays([Self.external])
+        await harness.captureSource.holdNextList()
+        let change = Task { await harness.controller.handleSystemDisplaysReconfigured() }
+        await harness.captureSource.awaitHeldList()
+        await harness.captureSource.holdNextStart()
+        let request = UUID()
+        let choice = try ControlMessage.selectDisplay(requestID: request, displayID: 2).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: choice))
+        await harness.captureSource.awaitHeldStart()
+        await harness.captureSource.releaseHeldList()
+        await change.value
+        await harness.captureSource.releaseHeldStart()
+
+        let answer = try await harness.awaitNextSurfaceOutcome()
+        #expect(answer.requestID == request)
+        #expect(try answer.surface == (Self.surface(of: Self.external)))
+    }
+
     @Test("A stop at the Mac during a new start keeps the picture off [control:host-display-set-stop]")
     func stopDuringANewStartKeepsThePictureOff() async throws {
         let harness = try await start()

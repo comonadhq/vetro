@@ -6,25 +6,26 @@ import NetworkAdapters
 
 extension HostSessionController {
     func handleSystemDisplaysReconfigured() async {
+        guard isHosting, let sessionID = activeSessionID, let arbiter = sessionArbiter,
+              let displays = await listAdvertisedDisplays(for: sessionID)
+        else { return }
+        let inputSurface = await inputEngine.currentSurfaceState
+        guard isHosting, activeSessionID == sessionID else { return }
         guard surfaceState.pendingSurfaceActivationTokens.isEmpty else {
             surfaceState.hasDeferredDisplayCheck = true
             return
         }
-        guard isHosting, let sessionID = activeSessionID, let arbiter = sessionArbiter,
-              let displays = await listAdvertisedDisplays(for: sessionID),
-              isHosting, activeSessionID == sessionID
-        else { return }
         guard !surfaceState.isCaptureSuppressedByUserStop,
               let activeOutcome = surfaceState.activeOutcome,
               case let .display(activeInfo) = activeOutcome.surface,
               !displays.contains(where: { $0.id == activeInfo.displayID })
         else {
-            await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
-            if await hasActiveDisplayChanged(displays), isHosting, activeSessionID == sessionID {
+            if hasActiveDisplayChanged(displays, inputSurface: inputSurface) {
                 await withPendingSurfaceActivation(sessionID: sessionID, on: arbiter) {
                     await restartActiveSurface(sessionID: sessionID, on: arbiter)
                 }
             }
+            await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
             return
         }
         await withPendingSurfaceActivation(sessionID: sessionID, on: arbiter) {
@@ -50,11 +51,10 @@ extension HostSessionController {
         }
     }
 
-    private func hasActiveDisplayChanged(_ displays: [DisplayDescriptor]) async -> Bool {
-        guard !surfaceState.isCaptureSuppressedByUserStop,
-              case let .display(info) = surfaceState.activeOutcome?.surface,
+    private func hasActiveDisplayChanged(_ displays: [DisplayDescriptor], inputSurface: InputSurfaceState) -> Bool {
+        guard case let .display(info) = surfaceState.activeOutcome?.surface,
               let display = displays.first(where: { $0.id == info.displayID }),
-              case let .ready(.display(_, _, clickArea)) = await inputEngine.currentSurfaceState
+              case let .ready(.display(_, _, clickArea)) = inputSurface
         else {
             return false
         }
