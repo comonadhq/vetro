@@ -18,7 +18,7 @@ public actor AccessibilityReader {
     private static let maxItems = 3000
     static let maxLevelCount = 200
 
-    private let port: any AccessibilityPort
+    let port: any AccessibilityPort
     let focusPort: (any TextFocusPort)?
     private let queue = DispatchSerialQueue(label: "uk.co.comonad.vetro.host.accessibility", qos: .userInitiated)
 

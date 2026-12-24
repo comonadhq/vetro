@@ -87,6 +87,34 @@ final class FakeMenus: AccessibilityPort {
         state.withLock { $0.isFrontmost }
     }
 
+    func isRunning(_: Int32) -> Bool {
+        true
+    }
+
+    func focusedWindow(of _: Int32) throws(AccessibilityFailure) -> AccessibilityElement? {
+        nil
+    }
+
+    func mainWindow(of _: Int32) throws(AccessibilityFailure) -> AccessibilityElement? {
+        nil
+    }
+
+    func windows(of _: Int32) throws(AccessibilityFailure) -> [AccessibilityElement] {
+        []
+    }
+
+    func parent(of _: AccessibilityElement) throws(AccessibilityFailure) -> AccessibilityElement? {
+        nil
+    }
+
+    func windowPart(_: AccessibilityElement) throws(AccessibilityFailure) -> WindowPart {
+        throw .gone
+    }
+
+    func bringToFront(_: AccessibilityElement, of _: Int32) throws(AccessibilityFailure) {
+        throw .gone
+    }
+
     func press(_ element: AccessibilityElement) throws(AccessibilityFailure) {
         let failure = state.withLock {
             $0.pressed.append($0.nodes[element]?.title ?? "")

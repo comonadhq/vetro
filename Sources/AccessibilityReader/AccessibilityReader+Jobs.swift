@@ -1,0 +1,224 @@
+import CoreProtocol
+
+public struct FollowedWindow: Equatable, Sendable {
+    let processID: Int32
+    let element: AccessibilityElement
+    let isProtected: Bool
+}
+
+public enum FollowStart: Equatable, Sendable {
+    case following(FollowedWindow, JobLook)
+    case refused(JobEnd)
+}
+
+public struct PreparedDialogPress: Sendable {
+    let dialog: DialogLook
+    let button: WindowPart
+    let port: any AccessibilityPort
+
+    public func refusal() -> JobAnswerResult? {
+        do {
+            for part in [dialog.root] + dialog.parts where try port.windowPart(part.element) != part {
+                return .dialogChanged
+            }
+            return button.isEnabled ? nil : .buttonOff
+        } catch {
+            return error == .gone ? .dialogChanged : .failed
+        }
+    }
+
+    public func perform() -> JobAnswerResult {
+        do {
+            try port.press(button.element)
+            return .done
+        } catch {
+            return error == .noAnswer ? .unconfirmed : .failed
+        }
+    }
+}
+
+public struct PreparedOpening: Sendable {
+    let window: FollowedWindow
+    let port: any AccessibilityPort
+
+    public func perform() -> JobAnswerResult {
+        do {
+            try port.bringToFront(window.element, of: window.processID)
+            return .done
+        } catch {
+            return error == .noAnswer ? .unconfirmed : .failed
+        }
+    }
+}
+
+public enum DialogPreparation: Sendable {
+    case ready(PreparedDialogPress)
+    case refused(JobAnswerResult)
+}
+
+public extension AccessibilityReader {
+    private static let lookBudget = Duration.milliseconds(300)
+    private static let mostParts = 400
+
+    func follow(_ front: FrontApp) -> FollowStart {
+        do {
+            guard let element = try windowToFollow(of: front.processID, until: port.now + Self.lookBudget) else {
+                return .refused(.noWindow)
+            }
+            let window = FollowedWindow(
+                processID: front.processID,
+                element: element,
+                isProtected: WindowRules.isProtected(front)
+            )
+            return .following(window, look(at: window))
+        } catch {
+            return .refused(error == .notAllowed ? .accessNeeded : error == .gone ? .noWindow : .notResponding)
+        }
+    }
+
+    func look(at window: FollowedWindow) -> JobLook {
+        guard port.isRunning(window.processID) else {
+            return .appQuit
+        }
+        do {
+            return try read(window, until: port.now + Self.lookBudget)
+        } catch {
+            return switch error {
+            case .notAllowed: .accessNeeded
+            case .noAnswer: port.isRunning(window.processID) ? .notResponding : .appQuit
+            case .gone: .windowClosed
+            }
+        }
+    }
+
+    func prepare(button index: Int, of dialog: DialogLook, in window: FollowedWindow) -> DialogPreparation {
+        guard dialog.buttons.indices.contains(index) else {
+            return .refused(.dialogChanged)
+        }
+        return switch look(at: window) {
+        case let .asks(_, now) where now == dialog:
+            .ready(PreparedDialogPress(dialog: dialog, button: dialog.buttons[index], port: port))
+        case .notVisible, .notResponding:
+            .refused(.notReady)
+        case .asks, .running, .windowClosed, .appQuit, .accessNeeded:
+            .refused(.dialogChanged)
+        }
+    }
+
+    func opening(_ window: FollowedWindow) -> PreparedOpening {
+        PreparedOpening(window: window, port: port)
+    }
+
+    private func windowToFollow(
+        of processID: Int32,
+        until deadline: ContinuousClock.Instant
+    ) throws(AccessibilityFailure) -> AccessibilityElement? {
+        guard let focused = try port.focusedWindow(of: processID) else {
+            return nil
+        }
+        var window = try port.windowPart(focused)
+        while window.role == WindowRules.sheet, port.now < deadline, let parent = try port.parent(of: window.element) {
+            window = try port.windowPart(parent)
+        }
+        guard window.isModal else {
+            return window.element
+        }
+        let main = try port.mainWindow(of: processID)
+        do {
+            if let main, try parts([main], until: deadline).first?.isModal == false {
+                return main
+            }
+            let windows = try parts(port.windows(of: processID), until: deadline).filter { !$0.isModal }
+            return (windows.first { $0.subrole == WindowRules.standardWindow } ?? windows.first ?? window).element
+        } catch .noAnswer {
+            return main ?? window.element
+        }
+    }
+
+    private func read(
+        _ window: FollowedWindow,
+        until deadline: ContinuousClock.Instant
+    ) throws(AccessibilityFailure) -> JobLook {
+        let root = try port.windowPart(window.element)
+        let title = JobText(root.title).value
+        let level = try parts(root.children, until: deadline)
+        let windows = try port.windows(of: window.processID)
+        if let question = try question(over: root, level: level, windows: windows, until: deadline) {
+            guard let inside = try allParts(under: question, until: deadline) else {
+                return .notResponding
+            }
+            if let bar = inside.first(where: { $0.role == WindowRules.progress }) {
+                let isInAnotherWindow = question.role != WindowRules.sheet && question.element != root.element
+                return .running(
+                    title: title,
+                    WindowRules.jobProgress(of: bar),
+                    isInAnotherWindow: isInAnotherWindow
+                )
+            }
+            let dialog = WindowRules.dialog(question, parts: inside, isProtected: window.isProtected)
+            return .asks(title: title, dialog)
+        }
+        let inside = try allParts(under: root, until: deadline)
+        let bar = inside?.first { $0.role == WindowRules.progress }
+        let progress = bar.map(WindowRules.jobProgress) ?? (inside == nil ? nil : .notShown)
+        return windows.contains(root.element)
+            ? .running(title: title, progress) : .notVisible(title: title, progress)
+    }
+
+    private func question(
+        over root: WindowPart,
+        level: [WindowPart],
+        windows: [AccessibilityElement],
+        until deadline: ContinuousClock.Instant
+    ) throws(AccessibilityFailure) -> WindowPart? {
+        if var sheet = firstSheet(in: level) {
+            while let inner = try firstSheet(in: parts(sheet.children, until: deadline)) {
+                sheet = inner
+            }
+            return sheet
+        }
+        let others = windows.filter { $0 != root.element }
+        return try parts(others, until: deadline).first(where: \.isModal) ?? (root.isModal ? root : nil)
+    }
+
+    private func firstSheet(in level: [WindowPart]) -> WindowPart? {
+        level.first { $0.role == WindowRules.sheet }
+    }
+
+    private func allParts(
+        under root: WindowPart,
+        until deadline: ContinuousClock.Instant
+    ) throws(AccessibilityFailure) -> [WindowPart]? {
+        var waiting = root.children
+        var found: [WindowPart] = []
+        while !waiting.isEmpty {
+            guard found.count + waiting.count <= Self.mostParts, port.now < deadline else {
+                return nil
+            }
+            let level = try parts(waiting, until: deadline)
+            found += level
+            waiting = level.filter(WindowRules.holdsParts).flatMap(\.children)
+        }
+        return found
+    }
+
+    private func parts(
+        _ elements: [AccessibilityElement],
+        until deadline: ContinuousClock.Instant
+    ) throws(AccessibilityFailure) -> [WindowPart] {
+        var parts: [WindowPart] = []
+        for element in elements {
+            guard port.now < deadline, !Task.isCancelled else {
+                throw .noAnswer
+            }
+            do {
+                try parts.append(port.windowPart(element))
+            } catch .gone {
+                continue
+            } catch {
+                throw error
+            }
+        }
+        return parts
+    }
+}
