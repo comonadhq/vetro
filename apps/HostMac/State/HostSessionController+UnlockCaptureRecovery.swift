@@ -55,6 +55,7 @@ extension HostSessionController {
     ) async {
         surfaceState.pendingSurfaceActivationTokens.remove(token)
         await drainDeferredUnlockRecoveryIfNeeded(sessionID: sessionID, on: host)
+        await runDeferredWindowFallbackIfNeeded()
         await runDeferredDisplayCheckIfNeeded()
     }
 
@@ -148,15 +149,14 @@ extension HostSessionController {
             await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
             return
         }
-        let opEpoch = beginSurfaceOperation()
-        let fallback = DisplayFallbackRequest(
-            requestID: nil,
-            opEpoch: opEpoch,
-            reason: .windowClosed,
-            rejection: nil,
-            sessionID: ownerID
-        )
-        await fallbackToAvailableDisplay(fallback, on: host)
+        guard surfaceState.pendingSurfaceActivationTokens.isEmpty else {
+            surfaceState.activeWindowStreamID = nil
+            surfaceState.hasDeferredWindowFallback = true
+            isCaptureActive = false
+            await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
+            return
+        }
+        await handleFocusedWindowGeometryInvalidated(sessionID: ownerID, on: host)
     }
 
     func handleDisplayInactiveEvent(

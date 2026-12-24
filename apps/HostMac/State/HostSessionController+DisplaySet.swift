@@ -53,6 +53,17 @@ extension HostSessionController {
         }
     }
 
+    func runDeferredWindowFallbackIfNeeded() async {
+        guard surfaceState.hasDeferredWindowFallback,
+              surfaceState.pendingSurfaceActivationTokens.isEmpty else { return }
+        surfaceState.hasDeferredWindowFallback = false
+        guard surfaceState.activeDisplayStreamID == nil, surfaceState.activeWindowStreamID == nil,
+              !surfaceState.isCaptureSuppressedByUserStop,
+              let sessionID = activeSessionID, let arbiter = sessionArbiter
+        else { return }
+        await handleFocusedWindowGeometryInvalidated(sessionID: sessionID, on: arbiter)
+    }
+
     func runDeferredDisplayCheckIfNeeded() async {
         guard activeSessionWelcomeSent, surfaceState.hasDeferredDisplayCheck,
               surfaceState.pendingSurfaceActivationTokens.isEmpty

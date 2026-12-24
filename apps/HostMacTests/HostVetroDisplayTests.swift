@@ -81,6 +81,55 @@ struct HostVetroDisplayTests {
         #expect(!harness.controller.surfaceState.isCaptureSuppressedByUserStop)
     }
 
+    @Test("A window that closes during a display request keeps the answer [control:host-vetro-window-closes]")
+    func windowThatClosesKeepsTheAnswer() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        let window = try await firstWindow(harness)
+        _ = try await harness.requestSurface { .focusWindow(requestID: $0, identity: window) }
+        let controller = harness.controller
+
+        let gate = UnlockAsyncTestGate()
+        await gate.arm()
+        let policyWork = Task { await controller.serializeOnInputPolicyQueue { await gate.pauseIfArmed() } }
+        await gate.awaitEntered()
+        let request = UUID()
+        try await harness.send(Self.configure(request, width: 1920))
+        try await waitUntilMain { !controller.surfaceState.pendingSurfaceActivationTokens.isEmpty }
+        await harness.captureSource.simulateWindowInactive()
+        try await waitUntilMain { controller.surfaceState.activeWindowStreamID == nil }
+        await gate.release()
+        await policyWork.value
+
+        guard case let .display(shown) = try await harness.answer(to: request).surface else {
+            Issue.record("The answer has no display")
+            return
+        }
+        #expect(shown.isVirtual)
+    }
+
+    @Test("A window that closes during its start leaves a display [control:host-vetro-window-start]")
+    func windowThatClosesInItsStartLeavesADisplay() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        let window = try await firstWindow(harness)
+
+        await harness.captureSource.blockNextWindowStart()
+        let request = UUID()
+        try await harness.send(.focusWindow(requestID: request, identity: window))
+        await harness.captureSource.awaitWindowStartEntered()
+        await harness.captureSource.simulateWindowInactive()
+        try await waitUntilMain { harness.controller.surfaceState.activeWindowStreamID == nil }
+        await harness.captureSource.releaseBlockedWindowStart()
+
+        #expect(try await harness.answer(to: request).surfaceRevision == 0)
+        guard case let .display(shown) = try await harness.awaitNextSurfaceOutcome().surface else {
+            Issue.record("The next picture is no display")
+            return
+        }
+        #expect(shown.displayID == 1)
+    }
+
     @Test("The end of a display that is not on the screen keeps the picture [control:host-vetro-off-unseen]")
     func endOfAnUnseenDisplayKeepsThePicture() async throws {
         let harness = try await start()
