@@ -70,6 +70,11 @@
     "Tests/CapturePipelineTests/CaptureCongestionFencingTests.swift",
     "Tests/CapturePipelineTests/CaptureStillScreenTests.swift",
     "Tests/NetworkAdaptersTests/QuicLastPictureTests.swift",
+    "Tests/NetworkAdaptersTests/CloudflareAuthCallbackTests.swift",
+    "Tests/NetworkAdaptersTests/CloudflaredProcessTests.swift",
+    "Tests/NetworkAdaptersTests/CloudflareRequestTests.swift",
+    "apps/HostMacTests/HostCloudflareTeardownTests.swift",
+    "apps/ClientAppleTests/CloudflareAccessWebSignInTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceCoordinatorTests.swift",
     "Tests/InputEngineTests/InputEngineTests.swift",
     "Tests/InputEngineTests/InputEngineLockSecurityTests.swift",
@@ -1702,6 +1707,41 @@
       "controls": [
         "quic-last-picture-waits",
         "quic-wait-ends-with-session"
+      ]
+    },
+    {
+      "criterion": "CF-CALLBACK-1",
+      "controls": [
+        "cf-callback-policy-change",
+        "cf-callback-stop",
+        "cf-callback-page-load",
+        "cf-callback-503",
+        "client-cf-fragment-token",
+        "client-cf-private-session"
+      ]
+    },
+    {
+      "criterion": "CF-PROCESS-1",
+      "controls": [
+        "cfd-exact-environment",
+        "cfd-exit-wait",
+        "cfd-cancel-leaves-nothing",
+        "cfd-stale-folders",
+        "host-cf-stop-order",
+        "host-cf-quit-cleanup",
+        "host-cf-quit-order",
+        "host-cf-quit-retry"
+      ]
+    },
+    {
+      "criterion": "CF-REQUEST-1",
+      "controls": [
+        "cf-jwks-bounds",
+        "cf-api-bounds",
+        "cfd-download-redirect",
+        "cf-team-domain",
+        "cf-duplicate-headers",
+        "cf-rsa-length"
       ]
     }
   ],

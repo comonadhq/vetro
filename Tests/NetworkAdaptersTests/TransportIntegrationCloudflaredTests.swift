@@ -160,8 +160,8 @@ struct TransportIntegrationCloudflaredTests {
             )
             #expect(namedRoute == .cloudflareNamedTunnel(hostname: "mac.example.com"))
             let namedLaunch = try #require(runner.recordedLaunches.last)
-            #expect(namedLaunch.environment["TUNNEL_TOKEN"] == "secret-tunnel-token")
-            #expect(!namedLaunch.arguments.contains("secret-tunnel-token"))
+            #expect(namedLaunch.environment == ["TUNNEL_TOKEN": "secret-tunnel-token"])
+            #expect(namedLaunch.arguments == ["tunnel", "--no-autoupdate", "--config", "/dev/null", "run"])
 
             let disabledGuard = QuickTunnelGuard(isEnabled: false, requiresHostApproval: true, maxIdleSeconds: 300)
             do {
@@ -174,6 +174,12 @@ struct TransportIntegrationCloudflaredTests {
             let enabledGuard = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 300)
             let quickRoute = try await supervisor.startQuickTunnel(localPort: 41779, policyGuard: enabledGuard)
             #expect(quickRoute == .cloudflareQuickTunnel(hostname: "amber-fox-42.trycloudflare.com"))
+            let quickLaunch = try #require(runner.recordedLaunches.last)
+            #expect(quickLaunch.environment.isEmpty)
+            #expect(quickLaunch.arguments == [
+                "tunnel", "--no-autoupdate", "--protocol", "http2", "--config", "/dev/null",
+                "--url", "http://127.0.0.1:41779"
+            ])
             await supervisor.stop()
             #expect(await supervisor.state == .stopped)
 

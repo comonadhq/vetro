@@ -65,44 +65,20 @@ enum CloudflareAccessWebSignInParser {
 
     static func extractJWT(
         from callbackURL: URL,
-        expectedNonce: String? = nil
+        expectedNonce: String
     ) throws(CloudflareWebSignInError) -> String {
-        guard let components = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false) else {
+        guard let fragment = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false)?.fragment,
+              let items = URLComponents(string: "https://fragment.invalid?\(fragment)")?.queryItems
+        else {
             throw .missingToken
         }
-        let items: [URLQueryItem] = if let fragment = components.fragment,
-                                       let fragmentComponents = URLComponents(
-                                           string: "https://fragment.invalid?\(fragment)"
-                                       ),
-                                       let fragmentItems = fragmentComponents.queryItems {
-            fragmentItems
-        } else {
-            components.queryItems ?? []
+        guard items.first(where: { $0.name == "nonce" })?.value == expectedNonce else {
+            throw .nonceMismatch
         }
-        if let expectedNonce {
-            let returnedNonce = items.first(where: { $0.name.lowercased() == "nonce" })?.value
-            guard returnedNonce == expectedNonce else {
-                throw .nonceMismatch
-            }
-        }
-        guard let token = extractToken(from: items) else {
+        guard let token = items.first(where: { $0.name == "cf_authorization" })?.value, isPlausibleJWT(token) else {
             throw .missingToken
         }
         return token
-    }
-
-    private static func extractToken(from queryItems: [URLQueryItem]) -> String? {
-        let candidateNames: Set = ["cf_authorization", "token", "jwt"]
-        for item in queryItems {
-            guard candidateNames.contains(item.name.lowercased()),
-                  let value = item.value?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  isPlausibleJWT(value)
-            else {
-                continue
-            }
-            return value
-        }
-        return nil
     }
 
     static func isPlausibleJWT(_ value: String) -> Bool {
@@ -148,6 +124,21 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
     }
 
     @MainActor
+    static func makeSession(
+        url: URL,
+        callbackScheme: String,
+        completionHandler: @escaping ASWebAuthenticationSession.CompletionHandler
+    ) -> ASWebAuthenticationSession {
+        let session = ASWebAuthenticationSession(
+            url: url,
+            callback: .customScheme(callbackScheme),
+            completionHandler: completionHandler
+        )
+        session.prefersEphemeralWebBrowserSession = true
+        return session
+    }
+
+    @MainActor
     private func startSession(
         url: URL,
         callbackScheme: String
@@ -163,10 +154,7 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
         }
         do {
             return try await withCheckedThrowingContinuation { continuation in
-                let session = ASWebAuthenticationSession(
-                    url: url,
-                    callback: .customScheme(callbackScheme)
-                ) { callbackURL, error in
+                let session = Self.makeSession(url: url, callbackScheme: callbackScheme) { callbackURL, error in
                     if let callbackURL {
                         continuation.resume(returning: callbackURL)
                         return
@@ -180,7 +168,6 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
                     continuation.resume(throwing: CloudflareWebSignInError.sessionFailed(description))
                 }
                 session.presentationContextProvider = anchor
-                session.prefersEphemeralWebBrowserSession = false
                 retainedSession = session
                 if !session.start() {
                     retainedSession = nil

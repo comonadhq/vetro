@@ -269,11 +269,17 @@ extension HostSessionController {
         }
     }
 
+    func stopNetwork() async {
+        let localServer = server
+        async let localStop: Void? = localServer?.stop()
+        async let tunnelStop: Void = stopCloudflareTunnel()
+        _ = await (localStop, tunnelStop)
+    }
+
     func stopCloudflareTunnel() async {
         cloudflareSignInAttemptID = nil
         cloudflareSignInOwnedStartEpoch = nil
         cloudflareSignInTask?.cancel()
-        cloudflareSignInTask = nil
         cloudflareEpoch &+= 1
         let stopEpoch = cloudflareEpoch
         resetActiveOrPendingCloudflareSignInState()
@@ -296,8 +302,9 @@ extension HostSessionController {
         resolvePendingQuickTunnelApproval(false)
         let existingServer = dualWebSocketServer
         dualWebSocketServer = nil
-        await cloudflaredSupervisor?.stop(minimumEpoch: targetEpoch)
-        await existingServer?.stop()
+        async let serverStop: Void? = existingServer?.stop()
+        async let tunnelStop: Void? = cloudflaredSupervisor?.stop(minimumEpoch: targetEpoch)
+        _ = await (serverStop, tunnelStop)
         guard cloudflareEpoch == targetEpoch else {
             return
         }

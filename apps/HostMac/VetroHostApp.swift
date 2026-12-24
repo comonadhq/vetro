@@ -230,6 +230,9 @@ struct VetroHostApp: App {
         }
         signInApprovalPanel.follow(initialController)
         appDelegate.controller = initialController
+        if !HostAppBootstrap.isRunningUnderTests(environment: ProcessInfo.processInfo.environment) {
+            Task.detached(priority: .utility) { CloudflaredSignInProvisioner.removeStaleStagingDirectories() }
+        }
     }
 
     var body: some Scene {

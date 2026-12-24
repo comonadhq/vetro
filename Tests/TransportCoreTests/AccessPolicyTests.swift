@@ -52,6 +52,14 @@ struct AccessPolicyTests {
         }
     }
 
+    @Test("A team domain with capital letters gives the issuer in small letters", arguments: [
+        "Team.CloudflareAccess.com", "HTTPS://team.cloudflareaccess.com/"
+    ])
+    func teamDomainWithCapitalLettersGivesTheIssuerInSmallLetters(domain: String) {
+        let policy = CloudflareAccessPolicy(teamDomain: domain, requiredAudience: "aud")
+        #expect(policy.expectedIssuer == "https://team.cloudflareaccess.com")
+    }
+
     @Test("Tailscale peer policy denies offline peers, empty allowlists, and unapproved logins")
     func tailscalePeerPolicyEnforcement() throws {
         let alice = TailscalePeerIdentity(
