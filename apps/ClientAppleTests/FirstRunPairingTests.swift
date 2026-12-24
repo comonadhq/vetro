@@ -69,6 +69,18 @@ struct FirstRunPairingTests {
         }
     }
 
+    @Test("Each language names Pair Device as the Mac shows it [control:client-mac-button-name]")
+    func eachLanguageNamesTheButtonOfTheMac() throws {
+        let entries = try Self.loadTexts().strings.filter { $0.key.contains("Pair Device") }
+        #expect(entries.count == 5)
+        for (key, entry) in entries {
+            for language in StringCatalogTests.expectedLanguages {
+                let text = try #require(entry.localizations?[language]?.stringUnit?.value, "\(language) \(key)")
+                #expect(text.contains("Pair Device"), "\(language): \(text)")
+            }
+        }
+    }
+
     @Test("The phone shows a code only when the Mac asks for it [control:client-code-only-when-asked]", arguments: [
         (["lan://127.0.0.1:50000"], false),
         (["lan://127.0.0.1:50000", "cfq://one-two.trycloudflare.com"], true)
@@ -252,11 +264,15 @@ struct FirstRunPairingTests {
         )
     }
 
-    private static func expectPlainWords(in key: String) throws {
-        let catalog = try StringCatalogFile.load(
+    private static func loadTexts() throws -> StringCatalogFile {
+        try StringCatalogFile.load(
             from: URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("ClientApple/Localizable.xcstrings")
         )
+    }
+
+    private static func expectPlainWords(in key: String) throws {
+        let catalog = try loadTexts()
         let entry = try #require(catalog.strings[key], "\(key)")
         for language in StringCatalogTests.expectedLanguages {
             let text = try #require(entry.localizations?[language]?.stringUnit?.value, "\(language) \(key)")

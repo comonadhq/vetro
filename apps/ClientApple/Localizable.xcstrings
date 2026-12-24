@@ -715,7 +715,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ hat keine Tailnet-Route. Öffne zum Hinzufügen in den Einstellungen von Vetro für Mac auf dem Mac „Gerät koppeln“ und scanne den Code."
+            "value" : "%@ hat keine Tailnet-Route. Öffne zum Hinzufügen in den Einstellungen von Vetro für Mac auf dem Mac „Pair Device“ und scanne den Code."
           }
         },
         "en-GB" : {
@@ -727,43 +727,43 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ no tiene ruta de tailnet. Para añadir una, abre Vincular dispositivo en los ajustes de Vetro para Mac en el Mac y escanea su código."
+            "value" : "%@ no tiene ruta de tailnet. Para añadir una, abre “Pair Device” en los ajustes de Vetro para Mac en el Mac y escanea su código."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ n’a pas d’itinéraire tailnet. Pour en ajouter un, ouvrez Jumeler un appareil dans les réglages de Vetro pour Mac sur le Mac et scannez son code."
+            "value" : "%@ n’a pas d’itinéraire tailnet. Pour en ajouter un, ouvrez « Pair Device » dans les réglages de Vetro pour Mac sur le Mac et scannez son code."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non ha un percorso tailnet. Per aggiungerne uno, apri Abbina dispositivo nelle impostazioni di Vetro per Mac sul Mac e scansiona il codice."
+            "value" : "%@ non ha un percorso tailnet. Per aggiungerne uno, apri “Pair Device” nelle impostazioni di Vetro per Mac sul Mac e scansiona il codice."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ には tailnet ルートがありません。追加するには、Mac の Mac用Vetro の設定で「デバイスをペアリング」を開き、コードをスキャンしてください。"
+            "value" : "%@ には tailnet ルートがありません。追加するには、Mac の Mac用Vetro の設定で「Pair Device」を開き、コードをスキャンしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@에 tailnet 경로가 없습니다. 추가하려면 Mac의 Mac용 Vetro 설정에서 기기 페어링을 열고 코드를 스캔하세요."
+            "value" : "%@에 tailnet 경로가 없습니다. 추가하려면 Mac의 Mac용 Vetro 설정에서 ‘Pair Device’를 열고 코드를 스캔하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ não tem rota de tailnet. Para adicionar uma, abra Emparelhar Dispositivo nos ajustes do Vetro para Mac no Mac e escaneie o código."
+            "value" : "%@ não tem rota de tailnet. Para adicionar uma, abra “Pair Device” nos ajustes do Vetro para Mac no Mac e escaneie o código."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 没有 tailnet 路由。若要添加，请在 Mac 上打开 Mac 版 Vetro 设置中的“配对设备”并扫描其配对码。"
+            "value" : "%@ 没有 tailnet 路由。若要添加，请在 Mac 上打开 Mac 版 Vetro 设置中的“Pair Device”并扫描其配对码。"
           }
         }
       }
@@ -32176,65 +32176,6 @@
         }
       }
     },
-    "Open Pair Device in Vetro for Mac on your Mac, then scan its code." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffne „Gerät koppeln“ in Vetro für Mac auf deinem Mac und scanne den Code."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Pair Device in Vetro for Mac on your Mac, then scan its code."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre “Enlazar dispositivo” en Vetro para Mac en tu Mac y escanea el código."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez « Jumeler un appareil » dans Vetro pour Mac sur votre Mac, puis scannez le code."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri “Abbina dispositivo” in Vetro per Mac sul tuo Mac, quindi scansiona il codice."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacのMac用Vetroで「デバイスをペアリング」を開き、コードをスキャンしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac의 Mac용 Vetro에서 ‘기기 페어링’을 열고 코드를 스캔하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra “Emparelhar dispositivo” no Vetro para Mac no seu Mac e escaneie o código."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Mac 上打开 Mac 版 Vetro 中的“配对设备”，然后扫描其二维码。"
-          }
-        }
-      }
-    },
     "Open Quickly" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -54093,7 +54034,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das ist kein Kopplungscode von Vetro. Öffne „Gerät koppeln“ in Vetro für Mac und scanne den Code."
+            "value" : "Das ist kein Kopplungscode von Vetro. Öffne „Pair Device“ in Vetro für Mac und scanne den Code."
           }
         },
         "en-GB" : {
@@ -54105,43 +54046,43 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este no es un código de enlace de Vetro. Abre “Enlazar dispositivo” en Vetro para Mac y escanea el código."
+            "value" : "Este no es un código de enlace de Vetro. Abre “Pair Device” en Vetro para Mac y escanea el código."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce n’est pas un code de jumelage Vetro. Ouvrez « Jumeler un appareil » dans Vetro pour Mac, puis scannez le code."
+            "value" : "Ce n’est pas un code de jumelage Vetro. Ouvrez « Pair Device » dans Vetro pour Mac, puis scannez le code."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo non è un codice di abbinamento di Vetro. Apri “Abbina dispositivo” in Vetro per Mac, quindi scansiona il codice."
+            "value" : "Questo non è un codice di abbinamento di Vetro. Apri “Pair Device” in Vetro per Mac, quindi scansiona il codice."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "これはVetroのペアリングコードではありません。Mac用Vetroで「デバイスをペアリング」を開き、コードをスキャンしてください。"
+            "value" : "これはVetroのペアリングコードではありません。Mac用Vetroで「Pair Device」を開き、コードをスキャンしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro 페어링 코드가 아닙니다. Mac용 Vetro에서 ‘기기 페어링’을 열고 코드를 스캔하세요."
+            "value" : "Vetro 페어링 코드가 아닙니다. Mac용 Vetro에서 ‘Pair Device’를 열고 코드를 스캔하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este não é um código de emparelhamento do Vetro. Abra “Emparelhar dispositivo” no Vetro para Mac e escaneie o código."
+            "value" : "Este não é um código de emparelhamento do Vetro. Abra “Pair Device” no Vetro para Mac e escaneie o código."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这不是 Vetro 配对码。请打开 Mac 版 Vetro 中的“配对设备”，然后扫描其二维码。"
+            "value" : "这不是 Vetro 配对码。请打开 Mac 版 Vetro 中的“Pair Device”，然后扫描其二维码。"
           }
         }
       }
@@ -62530,7 +62471,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du kannst diesen Mac jederzeit über „Gerät koppeln“ auf dem Mac erneut koppeln."
+            "value" : "Du kannst diesen Mac jederzeit über „Pair Device“ auf dem Mac erneut koppeln."
           }
         },
         "en-GB" : {
@@ -62542,43 +62483,43 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puedes volver a enlazar este Mac en cualquier momento desde «Enlazar dispositivo» en el Mac."
+            "value" : "Puedes volver a enlazar este Mac en cualquier momento desde “Pair Device” en el Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous pouvez jumeler à nouveau ce Mac à tout moment depuis « Jumeler un appareil » sur le Mac."
+            "value" : "Vous pouvez jumeler à nouveau ce Mac à tout moment depuis « Pair Device » sur le Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puoi abbinare di nuovo questo Mac in qualsiasi momento da “Abbina dispositivo” sul Mac."
+            "value" : "Puoi abbinare di nuovo questo Mac in qualsiasi momento da “Pair Device” sul Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Macの「デバイスをペアリング」からいつでもこのMacを再ペアリングできます。"
+            "value" : "Macの「Pair Device」からいつでもこのMacを再ペアリングできます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac의 '기기 페어링'에서 언제든지 이 Mac을 다시 페어링할 수 있습니다."
+            "value" : "Mac의 ‘Pair Device’에서 언제든지 이 Mac을 다시 페어링할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Você pode emparelhar este Mac novamente a qualquer momento em “Emparelhar Dispositivo” no Mac."
+            "value" : "Você pode emparelhar este Mac novamente a qualquer momento em “Pair Device” no Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你可以随时在 Mac 上的“配对设备”中重新配对此 Mac。"
+            "value" : "你可以随时在 Mac 上的“Pair Device”中重新配对此 Mac。"
           }
         }
       }
@@ -64005,7 +63946,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Gerät koppeln“ öffnen"
+            "value" : "„Pair Device“ öffnen"
           }
         },
         "en-GB" : {
@@ -64017,43 +63958,102 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre “Enlazar dispositivo”"
+            "value" : "Abre “Pair Device”"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrez « Jumeler un appareil »"
+            "value" : "Ouvrez « Pair Device »"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri “Abbina dispositivo”"
+            "value" : "Apri “Pair Device”"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「デバイスをペアリング」を開く"
+            "value" : "「Pair Device」を開く"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "‘기기 페어링’ 열기"
+            "value" : "‘Pair Device’ 열기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abra “Emparelhar dispositivo”"
+            "value" : "Abra “Pair Device”"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开“配对设备”"
+            "value" : "打开“Pair Device”"
+          }
+        }
+      }
+    },
+    "Open Pair Device in Vetro for Mac on your Mac, then scan its code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne „Pair Device“ in Vetro für Mac auf deinem Mac und scanne den Code."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Pair Device in Vetro for Mac on your Mac, then scan its code."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre “Pair Device” en Vetro para Mac en tu Mac y escanea el código."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez « Pair Device » dans Vetro pour Mac sur votre Mac, puis scannez le code."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri “Pair Device” in Vetro per Mac sul tuo Mac, quindi scansiona il codice."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MacのMac用Vetroで「Pair Device」を開き、コードをスキャンしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac의 Mac용 Vetro에서 ‘Pair Device’를 열고 코드를 스캔하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra “Pair Device” no Vetro para Mac no seu Mac e escaneie o código."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Mac 上打开 Mac 版 Vetro 中的“Pair Device”，然后扫描其二维码。"
           }
         }
       }
