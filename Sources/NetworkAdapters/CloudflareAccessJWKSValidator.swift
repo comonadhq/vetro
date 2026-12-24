@@ -106,12 +106,16 @@ public actor CloudflareAccessJWKSValidator {
     }
 
     public static func extractJWT(fromHeaders headers: [String: String]) -> String? {
-        let lowered = Dictionary(uniqueKeysWithValues: headers.map { ($0.key.lowercased(), $0.value) })
-        if let assertion = lowered["cf-access-jwt-assertion"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+        let assertions = headers.filter { $0.key.lowercased() == "cf-access-jwt-assertion" }
+        let cookies = headers.filter { $0.key.lowercased() == "cookie" }
+        guard assertions.count <= 1, cookies.count <= 1 else {
+            return nil
+        }
+        if let assertion = assertions.first?.value.trimmingCharacters(in: .whitespacesAndNewlines),
            !assertion.isEmpty {
             return assertion
         }
-        guard let cookieHeader = lowered["cookie"] else {
+        guard let cookieHeader = cookies.first?.value else {
             return nil
         }
         for rawPair in cookieHeader.split(separator: ";") {

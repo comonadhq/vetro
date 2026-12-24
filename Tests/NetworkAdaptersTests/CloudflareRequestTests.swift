@@ -84,6 +84,16 @@ struct CloudflareRequestTests {
             )
         }
     }
+
+    @Test("Two tokens under names that differ only in case give no token [control:cf-duplicate-headers]")
+    func duplicateHeaderNamesGiveNoToken() {
+        let twoTokens = ["Cf-Access-Jwt-Assertion": "a.b.c", "cf-access-jwt-assertion": "d.e.f"]
+        #expect(CloudflareAccessJWKSValidator.extractJWT(fromHeaders: twoTokens) == nil)
+        let twoCookies = ["Cookie": "CF_Authorization=a.b.c", "cookie": "CF_Authorization=d.e.f"]
+        #expect(CloudflareAccessJWKSValidator.extractJWT(fromHeaders: twoCookies) == nil)
+        let otherNames = ["Cf-Access-Jwt-Assertion": "a.b.c", "Accept": "x", "accept": "y"]
+        #expect(CloudflareAccessJWKSValidator.extractJWT(fromHeaders: otherNames) == "a.b.c")
+    }
 }
 
 private struct StubWeb: Sendable {
