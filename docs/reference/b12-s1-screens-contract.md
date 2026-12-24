@@ -37,7 +37,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-full-touch` | W4 | The Mac picture on the whole screen with direct touch and one floating button. |
 | Client | `surface-notice` | W1 | The surface notice as rounded glass with a glyph, as many lines as the text needs and one action. |
 | Client | `workspace-blocked` | W1 | The banner names an open password field and the next step, and the button has an orange mark. |
-| Client | `workspace-locked` | `#238` | The banner names a locked Mac and the setting that turns on Remote Unlock. |
+| Client | `workspace-locked` | `#238` | The banner names a locked Mac and the setting Unlock With iPhone. |
 | Client | `pair-mac` | P5, M1 | The scanner fills the sheet, with a rounded viewfinder and "Enter Details Instead". |
 | Client | `pair-mac-manual` | P5 | The manual page with grouped fields and footnotes. |
 | Client | `tailnet-sign-in` | P5 | A name card, the approval reach card, a progress line and one primary button. |

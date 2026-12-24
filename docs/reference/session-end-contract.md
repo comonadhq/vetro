@@ -5,7 +5,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 
 ## What the Host sends
 
-- The Host sends `revokeSession` with a reason before each end that it knows. A sleep gives `hostSleeping`, and a stop of the sharing gives `hostStopped`.
+- The Host sends `revokeSession` with a reason before a sleep, a stop of the sharing, a quit, an update and the removal of the device. A sleep gives `hostSleeping`, and a stop of the sharing gives `hostStopped`.
 - A quit gives `hostQuit`. A quit that installs an update gives `hostUpdating`. A quit before the welcome gives `hostStopped`, because the Client does not know the features of the Host yet.
 - `SystemSleepObserver` asks macOS for the notice before each sleep, also when a closed lid or the Apple menu starts it (`apps/HostMac/Power/HostSystemSleep.swift`). macOS waits until the Host allows the sleep.
 - The Host allows the sleep after the message is out, and after 2 seconds at the latest (`SystemSleepObserver.messageLimit`). It never refuses a sleep.
@@ -13,20 +13,24 @@ This contract gives the facts of issue #238. The Client names the reason when th
 - The Host asks for this notice only while it shares.
 - A quit first refuses each new power request. Then it sends the reason, and after that the tunnel stops. So a Client on a Cloudflare address gets the reason.
 - `hostQuit` needs feature bit 22. An older Client gets `hostStopped`.
-- A crash, a power loss and a lost network send nothing.
+- A crash, a power loss and a lost network send nothing. A tunnel that stops, a Session with no first message, a connection that a new one replaces and a device that a new Tailscale rule refuses also get no reason. The Client then tries its other routes.
 
 ## What the Client says
 
 - `SessionEnd` holds each end that the Mac tells, its sentence, its one next step and its button (`apps/ClientApple/State/SessionEnd.swift`).
 - A failed connection gives the Mac name and the text of `ConnectionProblem` (`docs/reference/b20-s13-problem-texts-contract.md`). So the card, Connection Check and Mac Details use the same words. The raw error goes only to Diagnostics.
 - The card offers Connect Again only when a new try can work. A refusal, a sign-in, a new pairing or an update gives no button.
-- `WorkspaceStore.endedSession` holds the last end. The first screen shows it in a card until the person connects or gets another message. The card of a sleep also goes away when the Mac is awake again. The card of a sign-in goes away after the sign-in.
-- An end with a reason starts no reconnect.
-- An end with no reason starts the reconnect. The card shows only when all tries fail, and it says that the connection failed.
+- `WorkspaceStore.endedSession` holds the last end. The first screen shows it in a card until the person connects or gets another message. The card of a sleep also goes away when the Mac is awake again. The card of a sign-in, or of a refusal by Cloudflare, goes away after the sign-in.
+- An end with a reason starts no reconnect, except an update of the Mac app.
+- An end with no reason starts the reconnect. The card shows when all tries fail, when the Mac refuses, or after Cancel. When all tries fail, it gives the cause of the last one.
 - During a reconnection, the first screen shows a card with Cancel. When this device has no network, the card says so. Each row then shows only "No Network", and VoiceOver reads the full sentence. The Client connects again when the network returns.
-- When the connection stops after the person asked for the sleep, the Client says that the Mac went to sleep. A quick Sleep from a widget or from Siri gives the same card.
+- When the connection stops after the person asked for the sleep, the Client says that the Mac went to sleep. A quick Sleep from a widget or from Siri gives the same card when the Mac confirms it. With no confirmation, the text says so. A confirmed Sleep also replaces an older card of that Mac.
 - When App Lock stops the tries, the card stays and says that the connection failed.
 - When Connect Again fails, the card gives the new cause.
+- When a Session ends, `SessionEnd.lastWordOfTheMac` gives the state of the Mac. The row of the Mac and the widget show this state (`docs/reference/b20-s10-first-screen-macs-contract.md`).
+- A connection that fails counts as a check of the Mac, with the same rules. So the card and the row agree. A state that arrives during the attempt stays.
+- A refusal by Tailscale has no signature of the Mac. The card gives its text, but it changes no known state of the Mac. At a local address, the refusal counts as no answer. A refusal by a Quick Tunnel also counts as no answer.
+- When the phone knows that the Mac sleeps, a connection that fails keeps the card of the sleep. A device with no network blames the network.
 - The Client shows no internal error for an ended Session.
 
 ## Wake
@@ -37,10 +41,15 @@ This contract gives the facts of issue #238. The Client names the reason when th
 ## A locked Mac
 
 - `LockedMacStep` holds the next step for a locked Mac (`apps/ClientApple/UI/InputBlockBannerView.swift`).
-- An iPhone with Remote Unlock shows Unlock. With Remote Unlock off, the step names the setting on the Mac. With no saved password, it says to set up Remote Unlock again there.
+- The setting has one name on the phone and on the Mac: Unlock With iPhone.
+- An iPhone shows Unlock when the setting is on. With the setting off, the step says to turn it on. With no saved password, it says to set it up again.
 - During View-Only, and with an older Host, the step says to unlock the Mac at the Mac.
 - An iPad says that the unlock needs an iPhone.
-- The Mac app calls the setting Remote Unlock, as the Client does.
+
+## Formal model
+
+- `formal/SessionEnd.tla` has one Session, one end of the Mac side and a link that can fail at each point.
+- The Mac goes only after the message or after the limit. An end with a reason starts no reconnect, and the card names only a reason that arrived.
 
 ## Acceptance criteria
 
@@ -48,7 +57,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 - Given a sleep, then the Mac waits for the message for 2 seconds at most. An idle question of macOS gets an answer at once [criterion:END-HOST-2].
 - Given an ended Session, then the Client shows one sentence, one next step and no internal error [criterion:END-CLIENT-1].
 - Given a sleeping Mac, then the Client offers Wake only where it can work, and the widget shows the sleep [criterion:END-CLIENT-2].
-- Given a lost connection, then the Client reconnects first. It names the network when the tries fail or when this device has no network [criterion:END-CLIENT-3].
+- Given a lost connection, then the Client reconnects first. It gives the cause when the tries fail, and it names the network when this device has none [criterion:END-CLIENT-3].
 - Given a locked Mac, then the Client names Unlock, the setting on the Mac or the need for an iPhone [criterion:END-LOCK-1].
 
 ## Tests
@@ -67,3 +76,11 @@ This contract gives the facts of issue #238. The Client names the reason when th
 | END-CLIENT-3 | `client-end-network`, `client-end-offline` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-3 | `client-end-network-rows` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
 | END-LOCK-1 | `client-locked-step`, `client-locked-words` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
+
+## Walk with real devices
+
+1. Connect an iPhone over the home network. Close the lid of the Mac. The iPhone must say that the Mac went to sleep, and Wake Mac must wake it.
+2. Connect again. Quit Vetro on the Mac. The iPhone must say that Vetro closed.
+3. Connect again. Turn off Wi-Fi on the iPhone with no cellular data. The iPhone must say that it has no network. Turn on Wi-Fi, and the Session must return.
+4. Lock the Mac with Unlock With iPhone off. Read the step on an iPhone and on an iPad.
+5. Repeat step 1 over a Cloudflare address.
