@@ -34,7 +34,7 @@ struct CloudflareAuthCallbackTests {
             await change.value
         }
         await rig.keyGate.release()
-        #expect(try await answer.value == "")
+        #expect(try await answer.value.isEmpty)
         await changeGate.release()
         await change.value
         await rig.server.stop()
@@ -52,7 +52,7 @@ struct CloudflareAuthCallbackTests {
             await rig.keyGate.release()
         }
         let startedAt = ContinuousClock.now
-        #expect(try await answer.value == "")
+        #expect(try await answer.value.isEmpty)
         #expect(ContinuousClock.now - startedAt < .seconds(1))
         release.cancel()
         await rig.keyGate.release()
@@ -85,14 +85,28 @@ struct CloudflareAuthCallbackTests {
         #expect(answer.contains("vetro://cf-access-callback#cf_authorization=\(rig.token)&nonce=\(rig.nonce)"))
         await rig.server.stop()
     }
+
+    @Test("A failed key request gives a 503 with no detail [control:cf-callback-503]", .loopbackNetwork)
+    func failedKeyRequestGivesNoDetail() async throws {
+        let rig = try await AuthCallbackRig(keyFailure: .cloudflareJWKSUnavailable("private detail"))
+        await rig.keyGate.release()
+        let answer = try await rig.answer()
+        #expect(answer.hasPrefix("HTTP/1.1 503 Service Unavailable"))
+        #expect(answer.hasSuffix("Cloudflare Access unavailable"))
+        await rig.server.stop()
+    }
 }
 
 private struct GatedKeyFetcher: CloudflareJWKSFetcher {
     let gate: FrameStallGate
     let keys: Data
+    let failure: NetworkAdapterError?
 
     func fetchJWKS(from _: URL) async throws(NetworkAdapterError) -> Data {
         await gate.enterAndBlock()
+        if let failure {
+            throw failure
+        }
         return keys
     }
 }
@@ -104,7 +118,7 @@ private struct AuthCallbackRig {
     let server: HostDualWebSocketServer
     let port: UInt16
 
-    init() async throws {
+    init(keyFailure: NetworkAdapterError? = nil) async throws {
         let fixture = try makeIntegrationES256Fixture(kid: "callback")
         token = try fixture.signOwnerJWT(email: "owner@comonad.co.uk")
         let validator = try CloudflareAccessJWKSValidator(
@@ -115,7 +129,8 @@ private struct AuthCallbackRig {
             ),
             fetcher: GatedKeyFetcher(
                 gate: keyGate,
-                keys: JSONSerialization.data(withJSONObject: ["keys": [fixture.jwk]])
+                keys: JSONSerialization.data(withJSONObject: ["keys": [fixture.jwk]]),
+                failure: keyFailure
             ),
             clock: { 1_800_000_000 }
         )

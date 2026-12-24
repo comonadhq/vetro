@@ -131,8 +131,12 @@ extension HostDualWebSocketServer {
             WebSocketHTTPCodec.errorResponse(statusCode: 401, reason: "Unauthorized", body: reason)
         case let .cloudflareAccessForbidden(reason):
             WebSocketHTTPCodec.errorResponse(statusCode: 403, reason: "Forbidden", body: reason)
-        case let .cloudflareJWKSUnavailable(reason):
-            WebSocketHTTPCodec.errorResponse(statusCode: 503, reason: "Service Unavailable", body: reason)
+        case .cloudflareJWKSUnavailable:
+            WebSocketHTTPCodec.errorResponse(
+                statusCode: 503,
+                reason: "Service Unavailable",
+                body: "Cloudflare Access unavailable"
+            )
         case .quickTunnelDisabled, .quickTunnelExpired:
             WebSocketHTTPCodec.errorResponse(
                 statusCode: 503,
