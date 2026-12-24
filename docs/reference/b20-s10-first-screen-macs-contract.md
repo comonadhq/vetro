@@ -23,7 +23,7 @@ This document gives the state of each Mac on the first screen, the cover in the 
 - When Tailscale is off on this device, the row says that the Mac is out of reach. With no network, the phone asks no Mac and says so.
 - With no answer, the row says so and names sleep as a possible cause. The next check waits 30, 60, 120 and then 300 seconds.
 - The checks start again with no wait when the network, the found Macs, the paired Macs or Tailscale change. A pull on the list checks each Mac again. An answer keeps a valid Locked and a valid battery.
-- A hidden first screen, a Session and a running connection stop the checks.
+- A hidden first screen, a Session, a running connection and a reconnection stop the checks. The checks start again at their end.
 
 ## Order
 
@@ -62,7 +62,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 |---|---|---|
 | MACS-1 | `mac-state-table`, `mac-answer`, `battery-one-sample`, `mac-order` | `apps/ClientAppleTests/MacStateTests.swift` |
 | MACS-1 | `battery-age` | `apps/ClientAppleTests/MacCheckTests.swift` |
-| MACS-2 | `mac-check-scope`, `mac-check-pull`, `mac-check-route` | `apps/ClientAppleTests/MacCheckTests.swift` |
+| MACS-2 | `mac-check-scope`, `mac-check-pull`, `mac-check-route`, `mac-check-reconnect` | `apps/ClientAppleTests/MacCheckTests.swift` |
 | MACS-3 | `session-end-state`, `session-end-older-mac` | `apps/ClientAppleTests/MacStateTests.swift` |
 | MACS-3 | `mac-state-restart` | `apps/ClientAppleTests/MacCheckTests.swift` |
 | MACS-4 | `app-switcher-cover` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |

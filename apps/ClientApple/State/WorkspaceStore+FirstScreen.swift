@@ -10,6 +10,7 @@ struct MacCheckReason: Equatable {
     let nearby: [String]
     let isTailnetRunning: Bool
     let waitingForRoute: [String]
+    let isFree: Bool
 }
 
 enum MacLastWord: Equatable {
@@ -60,8 +61,13 @@ extension WorkspaceStore {
             network: lastNetworkPathSnapshot,
             nearby: discoveredHosts.map(\.serviceName).sorted(),
             isTailnetRunning: isTailnetRunning,
-            waitingForRoute: pairedHosts.filter(isTailnetStarting).map(\.publicKeyHex)
+            waitingForRoute: pairedHosts.filter(isTailnetStarting).map(\.publicKeyHex),
+            isFree: isFreeToCheck
         )
+    }
+
+    private var isFreeToCheck: Bool {
+        operationState == .idle && !connectionState.isConnected && !connectionState.isReconnecting
     }
 
     func followMacs() async {
@@ -84,7 +90,7 @@ extension WorkspaceStore {
     func checkMacs(each: Bool = false) async {
         firstScreen.now = clock()
         forgetOldWindows()
-        guard operationState == .idle, !connectionState.isConnected else {
+        guard isFreeToCheck else {
             return
         }
         await withTaskGroup(of: Void.self) { group in

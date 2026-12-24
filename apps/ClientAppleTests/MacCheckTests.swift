@@ -107,6 +107,21 @@ struct MacCheckTests {
         #expect(store.macState(of: mac) == .known(.awake, battery: nil))
     }
 
+    @Test("A reconnection stops the checks, and its end starts them again [control:mac-check-reconnect]")
+    func reconnectionStopsTheChecks() async throws {
+        let checks = CheckedAddresses()
+        let store = try await Self.makeStore(macs: [Self.mac("A", key: "a")], checks: checks) { 10000 }
+        let free = store.macCheckReason
+        store.connectionState = .reconnecting(hostName: "A")
+        #expect(store.macCheckReason != free)
+        await store.checkMacsAgain()
+        #expect(await checks.all.isEmpty)
+        store.connectionState = .disconnected
+        #expect(store.macCheckReason == free)
+        await store.checkMacs()
+        #expect(await checks.all.count == 1)
+    }
+
     @Test("A battery sample leaves five minutes after the Mac sent it [control:battery-age]")
     func batterySampleHasItsOwnAge() async throws {
         let time = Mutex<Int64>(10000)
