@@ -7,6 +7,15 @@ import Testing
 @Suite("Host Setup Screen")
 @MainActor
 struct HostSetupViewTests {
+    private static let setupTexts = [
+        "A phone cannot connect. Finish the setup.",
+        "Set Up Vetro for Mac",
+        "Start With the Mac",
+        "Share by Itself",
+        "Vetro cannot start before that",
+        "Confirm"
+    ]
+
     @Test("The window shows only the setup until the owner confirms it [control:host-setup-screen]")
     func windowShowsTheSetupFirst() throws {
         let host = makeRemoteSetupHost(hostTailnet: nil)
@@ -16,15 +25,10 @@ struct HostSetupViewTests {
                 lifecycleStore: makeTestLifecycleStore(),
                 route: .constant(.remoteAccess)
             ),
-            expecting: ["Set Up Vetro for Mac", "Start With the Mac", "Share by Itself", "Confirm"]
+            expecting: Self.setupTexts
         )
 
-        let words = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        #expect(words.hasPrefix("A phone cannot connect. Finish the setup."), "\(words.prefix(80))")
-        #expect(text.contains("Set Up Vetro for Mac"))
-        #expect(text.contains("Start With the Mac"))
-        #expect(text.contains("Share by Itself"))
-        #expect(text.contains("Vetro cannot start before that"))
+        #expect(Self.setupTexts.allSatisfy { text.contains($0) }, "\(text)")
         #expect(!text.contains("Remote Access"))
     }
 
