@@ -10,10 +10,10 @@ struct MacStartSection: View {
 
     var body: some View {
         KitSection(header: VetroFunction.startOfMac.title, footer: sentence) {
-            row("Finger", of: .startFinger, selection: binding(\.finger)) {
+            row(.startFinger, selection: binding(\.finger)) {
                 ForEach(StartFinger.allCases) { Text($0.title).tag(Optional($0)) }
             }
-            row("Screen", of: .startView, selection: binding(\.view)) {
+            row(.startView, selection: binding(\.view)) {
                 ForEach(StartView.allCases) { Text($0.title).tag(Optional($0)) }
             }
         }
@@ -28,17 +28,16 @@ struct MacStartSection: View {
     }
 
     private func row<Choice: Hashable>(
-        _ title: LocalizedStringResource,
-        of function: VetroFunction,
+        _ function: VetroFunction,
         selection: Binding<Choice?>,
         @ViewBuilder options: () -> some View
     ) -> some View {
-        KitRow(glyph: function.glyph, title: title) {
+        KitRow(glyph: function.glyph, title: function.title) {
             Picker(selection: selection) {
                 Text("As in Settings").tag(Choice?.none)
                 options()
             } label: {
-                Text(title)
+                Text(function.title)
             }
             .labelsHidden()
         }

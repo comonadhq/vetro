@@ -184,7 +184,7 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "connection-check")
 
         try show("settings-start", in: app)
-        XCTAssertTrue(app.staticTexts["Start"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["When Vetro Opens"].waitForExistence(timeout: 10))
         try performStrictAudit(on: app, screen: "settings-start")
 
         try show("settings-device-groups", in: app)

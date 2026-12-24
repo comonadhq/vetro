@@ -66,7 +66,7 @@ struct StartSettingsView: View {
     }
 
     private var footer: LocalizedStringResource? {
-        ownStarts > 0 ? "A Mac with its own start keeps it. Change it in Mac Details." : nil
+        ownStarts > 0 ? "A Mac with its own choice keeps it. Change it in Mac Details." : nil
     }
 
     private func openRow(_ open: StartOpen, title: String, symbol: String) -> some View {

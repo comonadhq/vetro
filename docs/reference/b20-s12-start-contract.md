@@ -4,9 +4,9 @@ This document gives what Vetro opens first and how a Mac opens (`#265`).
 
 ## Choices
 
-- Settings, Start holds three choices: what opens first, how the finger works and which screen shows (`StartChoices` in `apps/ClientApple/State/StartChoice.swift`).
+- Settings, When Vetro Opens holds three choices: what opens first, how the finger works and which screen shows (`StartChoices` in `apps/ClientApple/State/StartChoice.swift`).
 - Each choice starts with Last Used. The first Session with a Mac uses the default of the device. An iPhone opens in Split View. An iPad opens with the full picture and Touch.
-- Mac Details gives one Mac its own finger and its own screen. As in Settings gives the general choice back.
+- When This Mac Opens in Mac Details gives one Mac its own finger and its own screen. As in Settings gives the general choice back.
 - One sentence at the top of the page says what happens at the next start (`StartSentence`). When the first Mac has its own start, the sentence uses it. Mac Details shows the sentence of its Mac.
 - The phone reads the saved choices before the first screen shows, so an early change deletes nothing.
 - With a hardware keyboard, or on an iPhone in landscape, Split View opens with the full picture. The sentence says so.
@@ -29,7 +29,7 @@ This document gives what Vetro opens first and how a Mac opens (`#265`).
 
 ## End of a Pairing
 
-The phone deletes the screen, the own start and the Mac Kind of this Mac. When this Mac was the first choice, Last Used returns.
+The phone deletes the screen, the own start and the Mac Icon of this Mac. When this Mac was the first choice, Last Used returns.
 
 ## Limits
 

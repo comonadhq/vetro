@@ -18,9 +18,9 @@ final class FunctionHomesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Routes"].waitForExistence(timeout: 10))
         button("Connection Check", in: app).tap()
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["Mac Kind"].exists)
+        XCTAssertFalse(app.staticTexts["Mac Icon"].exists)
         tap("Back", in: app)
-        XCTAssertTrue(app.staticTexts["Mac Kind"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Mac Icon"].waitForExistence(timeout: 10))
         tap("Close", in: app)
         XCTAssertTrue(app.otherElements["workspace.videoSurface"].waitForExistence(timeout: 10))
     }
@@ -40,7 +40,7 @@ final class FunctionHomesUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "function.hit.connectionCheck").count, 1)
         app.buttons["function.hit.connectionCheck"].tap()
         tap("MacBook Pro", in: app)
-        XCTAssertTrue(app.staticTexts["Mac Kind"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Mac Icon"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["MacBook Pro"].exists)
         tap("Close", in: app)
 

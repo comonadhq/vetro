@@ -53,7 +53,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `settings-diagnostics` | P3 | The Diagnostics page with build mode, protocol, session, Input Check and video decoder rows. |
 | Client | `settings-about` | P1 | The About page with version, build mode and open-source licenses, with 0 web addresses. |
 | Client | `settings-device-groups` | `#262` | The Device Groups page with each group, its count of Macs and an Add row. |
-| Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Connection Check, Cloudflare Sign-In, Wake Mac, Mac Kind, group and Remove Mac. |
+| Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Connection Check, Cloudflare Sign-In, Wake Mac, Mac Icon, group and Remove Mac. |
 | Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, remote access switch, device name, Connection, Paired Macs and Sign Out. |
 | Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
 | Client | `upgrade` | P1, `#267` | The payment page with the 3 free days, both prices, the first payment date and one button. |
@@ -120,7 +120,7 @@ The references are input only. This document uses a neutral key for each referen
 - `ClientAppearancePreference` stores System, Light or Dark and applies it at app launch (`apps/ClientApple/VetroClientApp.swift`).
 - `AboutSettingsContent` holds the version, build mode and open-source licenses, with 0 web addresses (`apps/ClientApple/UI/Settings/AboutSettingsView.swift`).
 - `docs/reference/b20-s8-function-homes-contract.md` gives the place of each function. It replaces the Macs page and the Cloudflare page of this contract.
-- `MacDetailsSheetView` and `MacDetailsModel` show each saved route, Mac Kind, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
+- `MacDetailsSheetView` and `MacDetailsModel` show each saved route, Mac Icon, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
 - `TailnetPageView`, `TailnetJoinCardView`, `PersonalUpgradeSheetView` and `ConnectionCheckSheetView` use the grouped kit cards and system glyphs (`apps/ClientApple/UI/`).
 - `WorkspaceLobbyView` shows Settings and Add Mac buttons, one card for each Mac and the found Macs. `docs/reference/b20-s10-first-screen-macs-contract.md` gives the state of a Mac. With no paired Mac, it shows two steps and Scan the Code (`apps/ClientApple/UI/WorkspaceLobbyView.swift`).
 - `RemoteAccessSection.swift` is deleted, and `WorkspaceRootView` presents Settings and Mac Details sheets cleanly (`apps/ClientApple/UI/WorkspaceRootView.swift`).
@@ -182,7 +182,7 @@ These tests also guard the screens, with no marker:
 
 - "The Pair Device code renews on the local network path when its ticket expires" in `apps/HostMacTests/HostRemoteSetupTests.swift`.
 - "Opening the General pane refreshes startup status changed in System Settings" in `apps/HostMacTests/HostReleaseLifecycleTests.swift`.
-- `MacDetailsTests` in `apps/ClientAppleTests/MacDetailsTests.swift` checks saved route rows, confirmation-gated Mac removal and Mac Kind inference.
+- `MacDetailsTests` in `apps/ClientAppleTests/MacDetailsTests.swift` checks saved route rows, confirmation-gated Mac removal and Mac Icon inference.
 - `FoldablePoseLayoutTests+HardwareInput` in `apps/ClientAppleTests/FoldablePoseLayoutTests+HardwareInput.swift` checks full-screen iPad layout and the overlay More bar.
 - `PrivacySnapshotUITests` in `apps/ClientAppleUITests/PrivacySnapshotUITests.swift` makes sure that the privacy lock covers the App Switcher snapshot.
 

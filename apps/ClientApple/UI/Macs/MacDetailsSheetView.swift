@@ -158,7 +158,7 @@ struct MacDetailsSheetView: View {
                 glyph: KitRowGlyph(systemImage: selectedKind.systemImage, tint: .blue),
                 title: VetroFunction.macKind.title
             ) {
-                Picker("Mac Kind", selection: $selectedKind) {
+                Picker("Mac Icon", selection: $selectedKind) {
                     ForEach(MacDeviceKind.allCases) { kind in
                         Text(kind.title).tag(kind)
                     }

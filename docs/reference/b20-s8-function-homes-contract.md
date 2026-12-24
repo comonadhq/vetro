@@ -26,11 +26,11 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Connect | First screen, the row of the Mac |
 | Pairing | First screen, Add Mac. With no Mac, Scan the Code |
 | Connection Check, Cloudflare Sign-In, Wake Mac | Mac Details |
-| Mac Kind, Group of This Mac, Start of This Mac, Remove Mac | Mac Details |
+| Mac Icon, Group of This Mac, When This Mac Opens, Remove Mac | Mac Details |
 | Remote Access, Tailscale Account, Device Name | Settings, Tailscale |
 | Device Groups | Settings, Device Groups |
 | Appearance | Settings, General |
-| What Opens First, Finger at the Start, Screen at the Start | Settings, Start |
+| What Opens First, Pointer or Touch, View | Settings, When Vetro Opens |
 | Arrange Keys, Gestures | Settings, Keyboard & Trackpad |
 | App Lock | Settings, Security |
 | Vetro Plan, Legal | Settings, Plan |

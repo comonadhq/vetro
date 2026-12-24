@@ -65,8 +65,8 @@ struct VetroFunctionTests {
             let found = FunctionResults(query: query, macs: macs, facts: FunctionFacts())
             return [found.now, found.inSession, found.blocked].map { $0.map(\.id) }
         }
-        #expect(parts("touch") == [["touch", "startOfMac", "startFinger", "appLock"], [], []])
-        #expect(parts("touc") == [["startOfMac", "startFinger", "appLock"], ["touch"], []])
+        #expect(parts("touch") == [["touch", "startFinger", "startOfMac", "appLock"], [], []])
+        #expect(parts("touc") == [["startFinger", "startOfMac", "appLock"], ["touch"], []])
         #expect(parts("touc", macs: []) == [["startFinger", "appLock"], [], ["touch"]])
         #expect(parts("wake") == [[], [], ["wakeMac"]])
 

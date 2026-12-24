@@ -52,17 +52,17 @@ extension VetroFunction {
     static let macKind = VetroFunction(
         id: "macKind",
         place: .macDetails,
-        title: "Mac Kind",
+        title: "Mac Icon",
         sentence: "Changes the symbol of this Mac.",
         glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .blue)
     )
     static let startOfMac = VetroFunction(
         id: "startOfMac",
         place: .macDetails,
-        title: "Start of This Mac",
-        sentence: "Gives this Mac its own start.",
+        title: "When This Mac Opens",
+        sentence: "Sets the view and the control for this Mac.",
         glyph: KitRowGlyph(systemImage: "play.fill", tint: .green),
-        words: ["Pointer", "Touch", "Split View"]
+        words: ["Start", "Pointer", "Touch", "Split View"]
     )
     static let deviceGroupOfMac = VetroFunction(
         id: "deviceGroupOfMac",
@@ -133,18 +133,18 @@ extension VetroFunction {
     static let startFinger = VetroFunction(
         id: "startFinger",
         place: .settings(.start),
-        title: "Finger at the Start",
+        title: "Pointer or Touch",
         sentence: "Chooses how your finger works when a Mac opens.",
         glyph: KitRowGlyph(systemImage: "hand.point.up.left.fill", tint: .blue),
-        words: ["Pointer", "Touch"]
+        words: ["Start"]
     )
     static let startView = VetroFunction(
         id: "startView",
         place: .settings(.start),
-        title: "Screen at the Start",
+        title: "View",
         sentence: "Chooses Split View or the full picture when a Mac opens.",
         glyph: KitRowGlyph(systemImage: "rectangle.split.1x2.fill", tint: .orange),
-        words: ["Split View", "Full Picture"]
+        words: ["Start", "Split View", "Full Picture"]
     )
     static let arrangeKeys = VetroFunction(
         id: "arrangeKeys",

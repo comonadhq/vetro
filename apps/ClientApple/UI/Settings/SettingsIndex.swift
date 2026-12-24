@@ -21,7 +21,7 @@ enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable
         case .tailscale: "Tailscale"
         case .deviceGroups: "Device Groups"
         case .general: "General"
-        case .start: "Start"
+        case .start: "When Vetro Opens"
         case .keyboardTrackpad: "Keyboard & Trackpad"
         case .security: "Security"
         case .plan: "Plan"
