@@ -72,7 +72,7 @@ export const workspaceGuides: readonly Guide[] = [
       {
         kind: "next",
         links: [
-          { href: "/guides/clear-caches-and-remove-apps", label: "Clear caches or move an app to Trash" },
+          { href: "/guides/clear-caches-and-remove-apps", label: "Free up space or move an app to Trash" },
           { href: "/guides/protect-vetro-with-privacy-lock", label: "Lock Vetro on your iPhone or iPad" },
         ],
       },
@@ -80,22 +80,31 @@ export const workspaceGuides: readonly Guide[] = [
   },
   {
     slug: "clear-caches-and-remove-apps",
-    title: "Clear caches or remove an app from your Mac",
-    documentTitle: "Clear Mac caches or move an app to Trash | Vetro",
+    title: "Free up space or remove an app from your Mac",
+    documentTitle: "Free up space on your Mac or move an app to Trash | Vetro",
     description: "Review what Vetro will remove before you confirm.",
     published: "2026-12-09",
-    updated: "2026-12-09",
+    updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
-        runs: [text("Vetro shows what will be removed before you confirm. Cache cleanup clears eligible files in your user Caches and Logs folders. App removal moves an eligible app bundle to Trash.")],
+        runs: [text("Vetro lists the junk on your Mac in groups with their sizes. You choose the groups and items, and nothing goes before you confirm. App removal moves an eligible app bundle to Trash.")],
       },
       {
         kind: "steps",
-        heading: "Clear caches and logs",
+        heading: "Free up space",
         items: [
-          [text("With control access, open More → Clear Caches and choose Scan Caches & Logs.")],
-          show(screens.cleanup, "Review the file paths, sizes, total and any skipped paths. Choose Remove Files to clear the listed files, or Cancel to close the preview."),
+          [text("With control access, open This Mac → Free Up Space. The scan starts at once and removes nothing.")],
+          show(screens.cleanup, "Caches and logs, build data and package caches are on, because apps make them again. Tap a circle to turn a group on or off. Tap a group to choose single items."),
+          [text("Tap Free Up and then Delete. The result shows the space that is free now. Old installers, app leftovers and large files move to the Trash.")],
+        ],
+      },
+      {
+        kind: "steps",
+        heading: "Find all groups",
+        items: [
+          [text("On the Mac, open Vetro for Mac → Settings → Permissions and choose Open Full Disk Access. Allow it for Vetro for Mac. macOS can then close Vetro one time.")],
+          [text("Without this access, Vetro cleans five groups and names the ones that it skipped.")],
         ],
       },
       {
@@ -103,12 +112,12 @@ export const workspaceGuides: readonly Guide[] = [
         heading: "Move an app to Trash",
         items: [
           show(screens.permissions, "On the Mac, open Vetro for Mac → Settings → Permissions and choose Open Privacy & Security under App Management. Allow App Management for Vetro for Mac in macOS System Settings."),
-          show(screens.removeApp, "Close the app you want to remove. In your session, open More → Remove App. Load the list if prompted, select the app, check the preview and choose Move to Trash."),
+          show(screens.removeApp, "Close the app you want to remove. In your session, open This Mac → Remove App. Load the list if prompted, select the app, check the preview and choose Move to Trash."),
         ],
       },
       {
         kind: "limits",
-        runs: [text("App removal leaves documents, app containers and caches in place. Vetro for Mac keeps a local record of care actions.")],
+        runs: [text("App removal leaves documents, app containers and caches in place. Your documents, photos, mail and iCloud files are never in a group that is on. Vetro for Mac keeps a local record of care actions.")],
       },
       {
         kind: "next",

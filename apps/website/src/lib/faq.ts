@@ -94,10 +94,10 @@ export const faqs = [
     ],
   },
   {
-    question: "Can I check disk space and clear caches from my phone?",
+    question: "Can I check disk space and clean my Mac from my phone?",
     answer: [
       text(
-        "Yes. Mac Resources shows CPU, memory and free disk space. Vetro shows a preview before it clears caches or moves an app to Trash.",
+        "Yes. Mac Resources shows CPU, memory, free disk space and the open apps. Free Up Space lists the junk in groups with sizes. You choose what goes, and nothing goes before you confirm.",
       ),
     ],
   },
