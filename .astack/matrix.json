@@ -229,6 +229,7 @@
     "apps/HostMacTests/HostBiometricUnlockConsoleGuardTests.swift",
     "apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift",
     "apps/ClientAppleTests/ClientBiometricUnlockTests.swift",
+    "apps/ClientAppleTests/ClientBiometricUnlockTests+Owner.swift",
     "Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift",
     "Tests/NetworkAdaptersTests/ReconnectReplayDoSTests.swift",
     "Tests/NetworkAdaptersTests/TailnetIngressScopeTests.swift",
@@ -1533,6 +1534,25 @@
         "client-biometric-unlock",
         "client-localization-export",
         "client-release-archive"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-7",
+      "controls": [
+        "app-lock-after-prompt"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-8",
+      "controls": [
+        "unlock-pairing-biometrics",
+        "unlock-pairing-saves-biometrics"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-9",
+      "controls": [
+        "unlock-plan-ends"
       ]
     },
     {

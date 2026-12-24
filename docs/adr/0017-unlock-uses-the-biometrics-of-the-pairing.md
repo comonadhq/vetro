@@ -1,0 +1,56 @@
+# 0017. An iPhone unlocks a Mac only with the biometrics of the Pairing
+
+Status: Accepted
+Date: 2026-12-24
+Ticket: #215
+Supersedes: none
+Amends: 0013
+
+## Context
+
+ADR 0013 lets an iPhone unlock a Mac after a fresh Face ID or Touch ID match. A person who has the iPhone and its passcode can add their own face or finger in Settings. That person then passes the match and unlocks the Mac.
+
+`LAContext.h` and `LADomainState.h` in the iOS 27 SDK give these rules:
+
+- `domainState.biometry.stateHash` changes when a face or a finger is added or removed.
+- The value is available only after `canEvaluatePolicy` or `evaluatePolicy` passes for a biometric policy.
+- The value can also change in a major update of iOS, with the same faces and fingers.
+
+## Decisions
+
+### D1. Each Pairing saves the biometric state of the iPhone
+
+The Client reads the state hash at each Pairing and saves it in the record of that Mac in the Keychain. The hash never leaves the iPhone.
+
+### D2. A different state asks for no unlock
+
+Before each unlock request, the Client compares the present state with the saved state. When they differ, it sends no request and shows no Face ID prompt. A record with no saved state counts as different. The Client then says to pair the Mac again.
+
+### D3. Only a new Pairing accepts a new face or finger
+
+A new Pairing needs the code that the Mac shows, so the person must reach an unlocked Mac. The iPhone passcode is not enough, because the threat is a person who knows it.
+
+## Domain and effects
+
+Terms. Host, Client, Pairing, Session
+
+```domain
+context Client
+agg  PairedMac @ apps/ClientApple/Security/ClientKeychainStore.swift: PairedHostRecord
+inv  UB1 PairedMac: an iPhone with a different biometric state sends no unlock request
+cap  BiometricStatePort [env] @ apps/ClientApple/Security/MacUnlockBiometricAuthenticator.swift: biometricState(read)
+law  L1 UB1 a changed or absent saved state gives 0 requests and 0 prompts   check: prop unlock-pairing-biometrics
+```
+
+## Consequences
+
+- After a new face or finger, the owner pairs each Mac again before the next unlock. All other functions continue.
+- A Pairing from before this change needs one new Pairing before the next unlock.
+- A major update of iOS can ask for a new Pairing with no change of faces.
+- App Lock accepts each face or finger of the iPhone, as before. It hides the picture and does not unlock the Mac.
+
+## Alternatives considered
+
+- Save the state at the first unlock. Rejected because the first unlock can come from the person who added the face.
+- Ask for the iPhone passcode to accept a new face. Rejected because that person knows the passcode.
+- Keep a Keychain item with `biometryCurrentSet`. Rejected because it gives the same answer with one more prompt path, and a test cannot change the enrolled faces.
