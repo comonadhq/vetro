@@ -211,12 +211,8 @@ extension WorkspaceStore {
     ) async {
         switch entry {
         case let .control(frame, onResult):
-            do {
-                try await transport.sendFrame(frame)
-                onResult?(true)
-            } catch {
-                onResult?(false)
-            }
+            let didSend = await deliver(frame, over: transport)
+            onResult?(didSend)
         case let .careControl(frame, generation, onResult):
             guard canControlHostCare,
                   productivity.careGeneration == generation
@@ -224,12 +220,8 @@ extension WorkspaceStore {
                 onResult?(false)
                 return
             }
-            do {
-                try await transport.sendFrame(frame)
-                onResult?(true)
-            } catch {
-                onResult?(false)
-            }
+            let didSend = await deliver(frame, over: transport)
+            onResult?(didSend)
         case let .clipboardEnableControl(frame, generation):
             guard currentClipboardPolicy.canReceiveHostClipboard,
                   productivity.activeClipboardSyncGeneration == generation
@@ -258,6 +250,15 @@ extension WorkspaceStore {
             }
             videoRenderer.walkTrace.recordInputSent()
             try? await transport.sendFrame(frame)
+        }
+    }
+
+    private func deliver(_ frame: WireFrame, over transport: any ClientTransportSession) async -> Bool {
+        do {
+            try await transport.sendFrame(frame)
+            return true
+        } catch {
+            return false
         }
     }
 
