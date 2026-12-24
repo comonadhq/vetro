@@ -256,7 +256,6 @@ extension WorkspaceStore {
             action,
             routes: record.parsedRoutes,
             hostPublicKey: hostPublicKey,
-            hostAllowance: { .personal },
             canSendPowerFrame: canSendPowerFrame
         )
         let shouldReleaseLease = leaseAcquired.takeIfAcquired()

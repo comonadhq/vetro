@@ -465,7 +465,6 @@ extension ClientFailoverInvalidationTests {
             discoveredHosts: [],
             config: FailoverConfiguration(connectTimeoutSeconds: connectTimeoutSeconds),
             isValid: { true },
-            hostAllowance: { .personal },
             onAttemptingRoute: { route in attempted.withLock { $0.append(route) } }
         )
         let outcome = await dialer.runFailoverCycle(context: context)

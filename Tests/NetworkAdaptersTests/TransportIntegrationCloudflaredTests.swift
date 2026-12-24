@@ -109,21 +109,14 @@ struct TransportIntegrationCloudflaredTests {
         )
         let route = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
 
-        let freeResult = await engine.diagnoseRoute(
-            route,
-            hostPublicKey: hostKey.publicKey,
-            hostAllowance: .free(.included)
-        )
-        #expect(freeResult.status == ConnectionCheckEngine.tierRestrictedStatus(for: .cloudflareTunnel))
-
-        let missingAuth = await engine.diagnoseRoute(route, hostPublicKey: hostKey.publicKey, hostAllowance: .personal)
+        let missingAuth = await engine.diagnoseRoute(route, hostPublicKey: hostKey.publicKey)
         if case .authFailed = missingAuth.status {} else {
             Issue.record("Expected authFailed when Cloudflare Access JWT is missing, got \(missingAuth.status)")
         }
 
         let validJWT = try fixture.signOwnerJWT(email: "owner@comonad.co.uk")
         authBox.withLock { $0 = .accessJWT(validJWT) }
-        let okResult = await engine.diagnoseRoute(route, hostPublicKey: hostKey.publicKey, hostAllowance: .personal)
+        let okResult = await engine.diagnoseRoute(route, hostPublicKey: hostKey.publicKey)
         if case .reachable = okResult.status {} else {
             Issue.record("Expected reachable when Cloudflare Access JWT is valid, got \(okResult.status)")
         }

@@ -287,7 +287,6 @@ extension WorkspaceStore {
                     self?.isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) ?? false
                 }
             },
-            hostAllowance: { .personal },
             onAttemptingRoute: { [weak self] route in
                 await MainActor.run {
                     guard let self, self.failoverGeneration == generation else { return }
@@ -340,7 +339,7 @@ extension WorkspaceStore {
             return false
         case .cancelled:
             return false
-        case let .failed(detail, _):
+        case let .failed(detail):
             if pendingHostUpdateReconnect == nil, let detail {
                 lastErrorMessage = "Reconnect failed: \(detail)"
             }

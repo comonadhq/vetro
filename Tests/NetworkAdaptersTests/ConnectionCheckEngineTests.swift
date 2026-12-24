@@ -24,7 +24,6 @@ struct ConnectionCheckEngineTests {
         let result = await engine.diagnoseRoute(
             .localNetwork(host: "stalled.local", port: 54321),
             hostPublicKey: hostKey,
-            hostAllowance: .personal,
             timeoutSeconds: 0.05
         )
         #expect(dnsReturned.withLock { $0 } == false)
@@ -49,7 +48,6 @@ struct ConnectionCheckEngineTests {
         let combinedResult = await combinedEngine.diagnoseRoute(
             .localNetwork(host: "slow-then-stall.local", port: 54321),
             hostPublicKey: hostKey,
-            hostAllowance: .personal,
             timeoutSeconds: 0.30
         )
         #expect(probeReturned.withLock { $0 } == false)
@@ -85,7 +83,6 @@ struct ConnectionCheckEngineTests {
         let result = await engine.diagnoseRoute(
             .localNetwork(host: "slow-cancel.local", port: 54321),
             hostPublicKey: hostKey,
-            hostAllowance: .personal,
             timeoutSeconds: 0.05
         )
         #expect(result.status == .unreachable(.timedOut))
@@ -93,62 +90,6 @@ struct ConnectionCheckEngineTests {
         let enteredCancel = await cancelEnteredGate.waitUntilEntered(timeoutSeconds: 1.5)
         #expect(enteredCancel == true)
         #expect(cancelFinished.withLock { $0 } == false)
-    }
-
-    @Test("ConnectionCheckEngine rechecks Personal entitlement before each Tailscale address probe")
-    func rechecksPersonalEntitlementBeforeEachTailscaleAddressProbe() async throws {
-        let hostKey = NoisePrivateKey().publicKey
-        let hasPersonal = Mutex(true)
-        let probedHosts = Mutex<[String]>([])
-        let engine = ConnectionCheckEngine(
-            hostAddressResolver: { host in
-                host == "dual-vetro.tail1a2b3.ts.net" ? ["100.80.12.5", "100.80.12.6"] : []
-            },
-            probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
-                probedHosts.withLock { $0.append(host) }
-                if host == "100.80.12.5" {
-                    hasPersonal.withLock { $0 = false }
-                    throw .connectionFailed("first IP unreachable")
-                }
-                return 4
-            }
-        )
-        let result = try await engine.diagnoseRoute(
-            tailnetRoute("dual-vetro"),
-            hostPublicKey: hostKey,
-            hostAllowance: { hasPersonal.withLock { $0 } ? .personal : .free(.extra) },
-            timeoutSeconds: 2.0
-        )
-        #expect(probedHosts.withLock { $0 } == ["100.80.12.5"])
-        #expect(result.status == ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost))
-    }
-
-    @Test("On Free, Connection Check probes the tailnet route of the included Host only, and no Cloudflare route")
-    func freeProbesOnlyTheIncludedHostTailnetRoute() async throws {
-        let hostKey = NoisePrivateKey().publicKey
-        let quicProbes = Mutex<[String]>([])
-        let tunnelProbes = Mutex<[TransportRoute]>([])
-        let engine = ConnectionCheckEngine(
-            hostAddressResolver: { _ in ["100.80.12.5"] },
-            probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
-                quicProbes.withLock { $0.append(host) }
-                return 4
-            },
-            probeDualWSS: { route, _, _, _ throws(NetworkAdapterError) in
-                tunnelProbes.withLock { $0.append(route) }
-                return 9
-            }
-        )
-        let routes = try [tailnetRoute("studio-vetro"), .cloudflareNamedTunnel(hostname: "mac.example.com")]
-
-        let included = await engine.diagnoseRoutes(routes, hostPublicKey: hostKey, hostAllowance: .free(.included))
-        let extra = await engine.diagnoseRoutes(routes, hostPublicKey: hostKey, hostAllowance: .free(.extra))
-
-        let tunnelDenied = ConnectionCheckEngine.tierRestrictedStatus(for: .cloudflareTunnel)
-        #expect(included.map(\.status) == [.reachable(latencyMs: 4), tunnelDenied])
-        #expect(extra.map(\.status) == [ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost), tunnelDenied])
-        #expect(quicProbes.withLock { $0 } == ["100.80.12.5"])
-        #expect(tunnelProbes.withLock { $0 }.isEmpty)
     }
 
     @Test(
@@ -178,7 +119,6 @@ struct ConnectionCheckEngineTests {
         let slowPrimaryResult = await slowPrimaryEngine.diagnoseRoute(
             .localNetwork(host: "slow-primary.local", port: 54321),
             hostPublicKey: hostKey,
-            hostAllowance: .personal,
             timeoutSeconds: 2.0
         )
         #expect(slowPrimaryResult.status == .reachable(latencyMs: 7))
@@ -203,7 +143,6 @@ struct ConnectionCheckEngineTests {
         let fallbackResult = await blackholedPrimaryEngine.diagnoseRoute(
             .localNetwork(host: "blackhole.local", port: 54321),
             hostPublicKey: hostKey,
-            hostAllowance: .personal,
             timeoutSeconds: 2.0
         )
         #expect(primaryFinished.withLock { $0 } == false)
@@ -211,103 +150,36 @@ struct ConnectionCheckEngineTests {
     }
 }
 
-@Suite("ConnectionCheckEngine Entitlement and Parallel Cancellation")
+@Suite("ConnectionCheckEngine Host Denial and Parallel Cancellation")
 struct ConnectionCheckConcurrencyTests {
-    @Test("Pending fallback entitlement check does not block first probe success")
-    func pendingFallbackEntitlementDoesNotBlockFirstProbeSuccess() async throws {
-        let hostKey = NoisePrivateKey().publicKey
-        let successFirstStarted = Mutex(false)
-        let fallbackAuthEnteredGate = ProbeCheckGate()
-        let authReleaseLatch = UncancellableReleaseLatch()
-        defer { authReleaseLatch.release() }
-        let authReturnedBeforeSuccess = Mutex(false)
-        var successEngine = ConnectionCheckEngine(
-            hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6"] },
-            probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
-                if host == "100.80.12.5" {
-                    successFirstStarted.withLock { $0 = true }
-                    let entered = await fallbackAuthEnteredGate.waitUntilEntered(timeoutSeconds: 1.5)
-                    #expect(entered == true)
-                    return 6
-                }
-                throw .connectionFailed("down")
-            }
-        )
-        successEngine.maxStagger = 0.01
-        let successResult = try await successEngine.diagnoseRoute(
-            tailnetRoute("slow-auth-vetro"),
-            hostPublicKey: hostKey,
-            hostAllowance: {
-                if successFirstStarted.withLock({ $0 }) {
-                    fallbackAuthEnteredGate.markEntered()
-                    await authReleaseLatch.waitUntilReleased()
-                    authReturnedBeforeSuccess.withLock { $0 = true }
-                }
-                return .personal
-            },
-            timeoutSeconds: 2.0
-        )
-        #expect(authReturnedBeforeSuccess.withLock { $0 } == false)
-        #expect(successResult.status == .reachable(latencyMs: 6))
-    }
-
-    @Test("Host denial settles while fallback entitlement is held and never starts second probe")
-    func hostDenialSettlesWhileFallbackEntitlementIsPending() async throws {
-        let hostKey = NoisePrivateKey().publicKey
-        let denialFirstStarted = Mutex(false)
-        let authEnteredGate = ProbeCheckGate()
-        let authCompletedGate = ProbeCheckGate()
-        let secondProbeGate = ProbeCheckGate()
-        let releaseAuthLatch = UncancellableReleaseLatch()
-        defer { releaseAuthLatch.release() }
-        let authReturnedBeforeSettle = Mutex(false)
+    @Test("A Host denial on the first address ends the route and never probes the second address")
+    func hostDenialEndsTheRouteBeforeTheSecondAddress() async throws {
         let probedHosts = Mutex<[String]>([])
-        var denialEngine = ConnectionCheckEngine(
+        let engine = ConnectionCheckEngine(
             hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6"] },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 probedHosts.withLock { $0.append(host) }
                 if host == "100.80.12.5" {
-                    denialFirstStarted.withLock { $0 = true }
-                    let entered = await authEnteredGate.waitUntilEntered(timeoutSeconds: 1.5)
-                    #expect(entered == true)
                     throw .tailscalePeerDenied("policy denied")
                 }
-                secondProbeGate.markEntered()
                 return 3
             }
         )
-        denialEngine.maxStagger = 0.01
-        let denialResult = try await denialEngine.diagnoseRoute(
+
+        let result = try await engine.diagnoseRoute(
             tailnetRoute("denied-vetro"),
-            hostPublicKey: hostKey,
-            hostAllowance: {
-                if denialFirstStarted.withLock({ $0 }) {
-                    authEnteredGate.markEntered()
-                    await releaseAuthLatch.waitUntilReleased()
-                    authReturnedBeforeSettle.withLock { $0 = true }
-                    authCompletedGate.markEntered()
-                }
-                return .personal
-            },
+            hostPublicKey: NoisePrivateKey().publicKey,
             timeoutSeconds: 2.0
         )
-        #expect(authReturnedBeforeSettle.withLock { $0 } == false)
-        if case .peerDeniedByHost = denialResult.status {
-        } else {
-            Issue.record("Expected .peerDeniedByHost while fallback authorization was still held")
-        }
-        releaseAuthLatch.release()
-        let authCompleted = await authCompletedGate.waitUntilEntered(timeoutSeconds: 1.5)
-        #expect(authCompleted == true)
-        let startedSecond = await secondProbeGate.waitUntilEntered(timeoutSeconds: 0.03)
-        #expect(startedSecond == false)
+
+        #expect(result.status == .peerDeniedByHost(detail: "policy denied"))
         #expect(probedHosts.withLock { $0 } == ["100.80.12.5"])
     }
 
     @Test("Slow synchronous cancellation on first probe does not delay cancellation of second probe")
     func slowCancellationOnFirstProbeDoesNotDelaySecondProbeCancellation() async throws {
         let hostKey = NoisePrivateKey().publicKey
-        let secondStarted = Mutex(false)
+        let secondStartedGate = ProbeCheckGate()
         let firstProbeRelease = UncancellableReleaseLatch()
         let secondProbeRelease = UncancellableReleaseLatch()
         let firstCancelRelease = DispatchSemaphore(value: 0)
@@ -331,7 +203,7 @@ struct ConnectionCheckConcurrencyTests {
                     throw .connectionClosed
                 }
                 if host == "100.80.12.6" {
-                    secondStarted.withLock { $0 = true }
+                    secondStartedGate.markEntered()
                     await withTaskCancellationHandler {
                         await secondProbeRelease.waitUntilReleased()
                     } onCancel: {
@@ -339,6 +211,8 @@ struct ConnectionCheckConcurrencyTests {
                     }
                     throw .connectionClosed
                 }
+                let didStartSecond = await secondStartedGate.waitUntilEntered(timeoutSeconds: 1.5)
+                #expect(didStartSecond == true)
                 return 3
             }
         )
@@ -346,11 +220,9 @@ struct ConnectionCheckConcurrencyTests {
         let result = try await engine.diagnoseRoute(
             tailnetRoute("parallel-cancel-vetro"),
             hostPublicKey: hostKey,
-            hostAllowance: { secondStarted.withLock { $0 } ? .free(.extra) : .personal },
             timeoutSeconds: 2.0
         )
-        #expect(result.status == ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost))
-        #expect(secondStarted.withLock { $0 } == true)
+        #expect(result.status == .reachable(latencyMs: 3))
         let didCancelSecond = await secondCancelledGate.waitUntilEntered(timeoutSeconds: 1.5)
         #expect(didCancelSecond == true)
         #expect(firstCancelFinished.withLock { $0 } == false)

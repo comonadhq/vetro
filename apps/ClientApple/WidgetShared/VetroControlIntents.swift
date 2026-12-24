@@ -130,7 +130,6 @@ enum OSSurfacePowerError: Error, Equatable, Sendable {
     case hostFailed
     case hostUnsupported
     case protocolVersionMismatch(UInt16)
-    case tierRestricted
     case authFailed
     case peerDeniedByHost
     case replyUncertain

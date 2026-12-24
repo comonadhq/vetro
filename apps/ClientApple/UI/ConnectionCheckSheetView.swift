@@ -263,7 +263,7 @@ private struct ConnectionCheckRouteRow: View {
             } else {
                 nil
             }
-        case .tierRestricted, .peerDeniedByHost, .unreachable:
+        case .peerDeniedByHost, .unreachable:
             nil
         }
     }
@@ -272,8 +272,6 @@ private struct ConnectionCheckRouteRow: View {
         let dotColor: Color = switch result.status {
         case .reachable:
             KitTint.green.color
-        case .tierRestricted:
-            KitTint.orange.color
         case .authFailed, .peerDeniedByHost:
             KitTint.red.color
         case .unreachable:

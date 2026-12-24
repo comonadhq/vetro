@@ -30,17 +30,6 @@ extension TransportRoute {
     }
 }
 
-extension RouteDenial {
-    var localizedDiagnosticReason: LocalizedStringResource {
-        switch self {
-        case .extraHost:
-            "Free includes Tailscale for 1 Mac. Vetro Personal unlocks it for this Mac."
-        case .cloudflareTunnel:
-            "Vetro Personal unlocks your own Cloudflare Tunnel. Local network stays available."
-        }
-    }
-}
-
 extension RouteAuthFailureReason {
     var localizedDetail: LocalizedStringResource {
         switch self {
@@ -96,8 +85,6 @@ extension RouteDiagnosticStatus {
         switch self {
         case .reachable:
             nil
-        case let .tierRestricted(denial):
-            denial.localizedDiagnosticReason
         case let .authFailed(reason):
             reason.localizedDetail
         case let .peerDeniedByHost(detail):
@@ -111,8 +98,6 @@ extension RouteDiagnosticStatus {
         switch self {
         case let .reachable(latencyMs):
             "Reachable · \(latencyMs) ms"
-        case .tierRestricted:
-            "Personal"
         case .authFailed:
             "Auth Failed"
         case .peerDeniedByHost:

@@ -24,7 +24,6 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case refused(PairingRefusal)
     case tailnetPeerDenied
     case needsPlan
-    case routeNeedsPersonal(RouteDenial)
     case cloudflareAccessRequired(hostname: String, reason: CloudflareAccessFailureReason)
     case hostAppOutdated
     case clientAppOutdated
@@ -65,13 +64,6 @@ enum ClientPairingError: Error, Equatable, Sendable {
             """
         case .needsPlan:
             PersonalUpgradeCopy.headline
-        case .routeNeedsPersonal(.extraHost):
-            """
-            Free includes Tailscale for 1 Mac. Remote access to this Mac requires Vetro Personal. \
-            Your local network pairings stay active.
-            """
-        case .routeNeedsPersonal(.cloudflareTunnel):
-            "Your own Cloudflare Tunnel requires Vetro Personal. Your local network pairings stay active."
         case let .cloudflareAccessRequired(hostname, .signInRequired):
             "Cloudflare Access sign-in is required for \(hostname)."
         case let .cloudflareAccessRequired(hostname, .policyDenied):
@@ -142,15 +134,9 @@ extension PendingTailnetPairing {
 }
 
 struct PairingRouteResults {
-    var routeDenial: RouteDenial?
-    var hasUnresolvedTailnetRoute = false
     private var answer = ClientPairingError.unreached
     private var isDeniedByTailnetHost = false
     private var cloudflare: (hostname: String, reason: CloudflareAccessFailureReason)?
-
-    init(routeDenial: RouteDenial?) {
-        self.routeDenial = routeDenial
-    }
 
     mutating func note(
         _ error: NetworkAdapterError?,
@@ -177,9 +163,6 @@ struct PairingRouteResults {
         }
         if isDeniedByTailnetHost {
             return .tailnetPeerDenied
-        }
-        if let routeDenial, !hasUnresolvedTailnetRoute {
-            return .routeNeedsPersonal(routeDenial)
         }
         return .unreached
     }

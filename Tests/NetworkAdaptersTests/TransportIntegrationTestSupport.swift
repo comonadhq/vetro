@@ -98,32 +98,6 @@ func installPingEchoHandler(
     }
 }
 
-func assertFreeExtraHostConnectionCheck(_ results: [RouteDiagnosticResult]) {
-    #expect(results.count == 3)
-    #expect(results.first?.status.isReachable == true)
-    #expect(results.dropFirst().map(\.status) == [
-        ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost),
-        ConnectionCheckEngine.tierRestrictedStatus(for: .cloudflareTunnel)
-    ])
-}
-
-func assertFreeIncludedHostConnectionCheck(_ results: [RouteDiagnosticResult]) {
-    #expect(results.count == 3)
-    #expect(results.prefix(2).map(\.status.isReachable) == [true, true])
-    #expect(results.last?.status == ConnectionCheckEngine.tierRestrictedStatus(for: .cloudflareTunnel))
-}
-
-func assertPersonalConnectionCheck(_ results: [RouteDiagnosticResult]) {
-    guard case .reachable = results[1].status else {
-        Issue.record("Expected Tailscale route reachable for Personal tier, got \(results[1].status)")
-        return
-    }
-    guard case .reachable = results[2].status else {
-        Issue.record("Expected Cloudflare Dual-WSS route reachable for Personal tier, got \(results[2].status)")
-        return
-    }
-}
-
 actor StubTailnetPeerVerifier: TailnetPeerVerifier {
     private let whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]
     private(set) var whoisCallCount = 0

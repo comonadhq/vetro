@@ -9,7 +9,6 @@ struct PairingExecutionContext: Sendable {
     let clientName: String
     let nowUnixSeconds: Int64
     let biometricState: Data?
-    let hostAllowance: @Sendable (NoisePublicKey) async -> HostAllowance
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
     let tailnetDialEndpoint: TailnetDialEndpointResolver
     let transportFactory: QRScannerAdapter.TransportFactory
@@ -22,7 +21,6 @@ struct PairingExecutionContext: Sendable {
         clientName: String,
         nowUnixSeconds: Int64,
         biometricState: Data? = nil,
-        hostAllowance: @escaping @Sendable (NoisePublicKey) async -> HostAllowance,
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
@@ -40,15 +38,10 @@ struct PairingExecutionContext: Sendable {
         self.clientName = clientName
         self.nowUnixSeconds = nowUnixSeconds
         self.biometricState = biometricState
-        self.hostAllowance = hostAllowance
         self.hostAddressResolver = hostAddressResolver
         self.tailnetDialEndpoint = tailnetDialEndpoint
         self.transportFactory = transportFactory
         self.cloudflareAuthProvider = cloudflareAuthProvider
         self.dualWSSEndpointResolver = dualWSSEndpointResolver
-    }
-
-    func access(_ route: TransportRoute, toHost hostKey: NoisePublicKey) async -> RouteAccess {
-        await routeAccess(route, for: hostAllowance(hostKey))
     }
 }

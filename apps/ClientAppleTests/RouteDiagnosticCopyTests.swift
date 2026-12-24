@@ -39,8 +39,6 @@ struct RouteDiagnosticCopyTests {
         ]
         var statuses: [RouteDiagnosticStatus] = [
             .reachable(latencyMs: 12),
-            .tierRestricted(.extraHost),
-            .tierRestricted(.cloudflareTunnel),
             .authFailed(.hostRejectedClientKey),
             .authFailed(.cloudflareAccessSignInRequired),
             .authFailed(.cloudflareAccessDenied),

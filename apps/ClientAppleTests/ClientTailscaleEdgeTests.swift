@@ -9,7 +9,7 @@ import TransportCore
 
 @MainActor
 @Suite(
-    "Client Tailscale Destination Classification, Live Tier Checks, and Fallback",
+    "Client Tailscale Destination Classification and Fallback",
     .serialized,
     .timeLimit(.minutes(1))
 )

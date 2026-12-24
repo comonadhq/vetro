@@ -24,7 +24,6 @@ struct ClientTailnetRecordTests {
             identityStore: ClientIdentityStore(backend: keychain),
             clientName: "Alex iPhone",
             nowUnixSeconds: 1500,
-            hostAllowance: { _ in .free(.extra) },
             transportFactory: { _ in RecordingRouteTransport() }
         )
         _ = try await QRScannerAdapter().pairHost(request: .qr(payload), context: context)

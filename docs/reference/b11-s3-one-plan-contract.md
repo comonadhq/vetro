@@ -57,7 +57,7 @@ ADR 0014 records the plan, its price and the trial. `docs/plans/vetro-v1/B11.md`
 
 ## Limits
 
-- `routeAccess` and `HostAllowance` stay in the package for now. The Client passes `personal` for each Host, so they refuse nothing. A later change of `#267` deletes them.
+- No route has a limit of its own. The packages know no plan, so a start path that forgets the question has no second check.
 - The payment page still shows the prices of ADR 0010. A later change of `#267` brings the prices and the trial of ADR 0014.
 - When the App Store gives no answer, a tap waits. Nobody measured this time on a device.
 - The local test store moves the paid date itself after a failed payment. So no live test shows the grace period.

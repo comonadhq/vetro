@@ -344,11 +344,8 @@ extension VetroFuzzCLI {
         for (idx, route) in pool.enumerated() where (mask & (UInt64(1) << idx)) != 0 {
             selected.append(route)
         }
-        let allowances: [HostAllowance] = [.free(.included), .free(.extra), .personal, .selfBuilt]
-        let allowance = allowances[Int(rng.next() % UInt64(allowances.count))]
-        selected.forEach { checkRouteAccess($0, for: allowance) }
         if var planner = try? FailoverPlanner(
-            routes: selected.filter { routeAccess($0, for: allowance) == .allowed },
+            routes: selected,
             baseBackoffMs: 100,
             maxBackoffMs: 400,
             maxCycles: 3
@@ -369,16 +366,6 @@ extension VetroFuzzCLI {
             if let resetFirst = try? planner.nextCycle() {
                 precondition(resetFirst.cycleDelayMs == 0, "Reset failover cycle must restart at zero backoff.")
             }
-        }
-    }
-
-    private static func checkRouteAccess(_ route: TransportRoute, for allowance: HostAllowance) {
-        let access = routeAccess(route, for: allowance)
-        switch (route, allowance) {
-        case (.localNetwork, _), (_, .personal), (_, .selfBuilt), (.tailnet, .free(.included)):
-            precondition(access == .allowed, "routeAccess denied \(route) for \(allowance).")
-        case (.tailnet, .free(.extra)), (.cloudflareNamedTunnel, .free), (.cloudflareQuickTunnel, .free):
-            precondition(access != .allowed, "Free routeAccess passed \(route) for \(allowance).")
         }
     }
 

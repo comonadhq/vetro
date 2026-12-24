@@ -464,8 +464,7 @@ extension WorkspaceStore {
             let engine = try makeConnectionCheckEngine(dials: dials)
             result = try await engine.diagnoseRoute(
                 .tailnet(route),
-                hostPublicKey: host.noisePublicKey(),
-                hostAllowance: { .personal }
+                hostPublicKey: host.noisePublicKey()
             )
             await dials.end()
         } catch {
@@ -486,7 +485,7 @@ extension WorkspaceStore {
             .passed
         case .peerDeniedByHost:
             .deniedByHost(reason: String(localized: status.localizedDetail ?? "Tailscale access denied."))
-        case .tierRestricted, .authFailed, .unreachable:
+        case .authFailed, .unreachable:
             .failed(reason: String(localized: status.localizedDetail ?? "Route check failed."))
         }
     }
