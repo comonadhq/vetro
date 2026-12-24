@@ -104,14 +104,7 @@ struct HostPairDeviceSheetTests {
         let codes = Task { try await controller.keepPairingOfferFresh() }
         try await waitUntilMain { controller.pairingOfferEpoch != before }
 
-        await controller.handleSessionEvent(.connected(AuthenticatedPeerSession(
-            sessionID: UUID(),
-            peerID: "phone",
-            peerPublicKey: NoisePrivateKey().publicKey,
-            shortAuthenticationString: "482913",
-            wasNewlyPaired: true,
-            sessionState: SessionStateMachine()
-        )))
+        await controller.handleSessionEvent(.connected(Self.newSession()))
         gate.release()
         try await Task.sleep(for: .milliseconds(300))
         #expect(controller.hasPairedNewDevice)
@@ -228,6 +221,12 @@ struct HostPairDeviceSheetTests {
         await controller.pairDeviceDidClose()
         #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
 
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        settings.setReturnsToPairDevice(true)
+        await controller.handleSessionEvent(.connected(Self.newSession()))
+        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
+
         await controller.beginSharingSetupWork(.pairing)
         controller.hasPairedNewDevice = true
         controller.openSystemSettings(for: .openScreenRecording)
@@ -277,6 +276,17 @@ struct HostPairDeviceSheetTests {
         let controller = makeRemoteSetupHost(hostTailnet: nil)
         await controller.recheckPermissions()
         #expect(controller.missingPermission == nil)
+    }
+
+    private static func newSession() -> AuthenticatedPeerSession {
+        AuthenticatedPeerSession(
+            sessionID: UUID(),
+            peerID: "phone",
+            peerPublicKey: NoisePrivateKey().publicKey,
+            shortAuthenticationString: "482913",
+            wasNewlyPaired: true,
+            sessionState: SessionStateMachine()
+        )
     }
 
     private func show(_ controller: HostSessionController) -> (NSView, NSWindow) {

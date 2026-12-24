@@ -334,13 +334,13 @@ extension HostSessionController {
         surfaceState.resetForNewSession()
         activePeerPublicKey = session.peerPublicKey
         activeShortAuthenticationString = session.shortAuthenticationString
+        if session.wasNewlyPaired {
+            sharing.settings.setReturnsToPairDevice(false)
+        }
         if activePairingOffer != nil || (session.wasNewlyPaired && sharing.setupWork.contains(.pairing)) {
             pairingOfferEpoch &+= 1
             activePairingOffer = nil
             hasPairedNewDevice = session.wasNewlyPaired
-            if session.wasNewlyPaired {
-                sharing.settings.setReturnsToPairDevice(false)
-            }
             pairingOfferRenewalCount &+= 1
         }
         return (previousSessionID, previousGrant)
