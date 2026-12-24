@@ -407,6 +407,7 @@ extension HostSessionController {
             )
             return
         }
+        let endsUserStop = surfaceState.isCaptureSuppressedByUserStop
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
             let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
             let liveWindows = await (try? captureCoordinator.listWindows(catalogRevision: identity.catalogRevision)) ??
@@ -427,7 +428,8 @@ extension HostSessionController {
                     entry: verified,
                     requestID: requestID,
                     opEpoch: opEpoch,
-                    sessionID: sessionID
+                    sessionID: sessionID,
+                    endsUserStop: endsUserStop
                 ),
                 on: host
             )

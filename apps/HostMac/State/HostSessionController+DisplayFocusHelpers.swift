@@ -13,6 +13,7 @@ struct WindowSurfaceActivation {
     let opEpoch: UInt64
     let sessionID: UUID
     var rejection: SurfaceRejectionReason?
+    var endsUserStop = false
 }
 
 extension HostSessionController {
@@ -73,6 +74,10 @@ extension HostSessionController {
         let entry = activation.entry
         let sessionID = activation.sessionID
         let streamID = UUID()
+        guard activation.endsUserStop || !surfaceState.isCaptureSuppressedByUserStop else {
+            await handleWindowSurfaceStartFailure(.userStopped, activation: activation, streamID: streamID, on: host)
+            return
+        }
         surfaceState.activeDisplayStreamID = nil
         surfaceState.activeWindowStreamID = streamID
         let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
