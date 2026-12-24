@@ -8,9 +8,9 @@ You can compile Vetro from source with billing disabled. Self-built binaries unl
 
 ## Prerequisites
 
-- macOS 26 or later.
-- iOS 26 or iPadOS 26 or later for the `Client`.
-- Xcode 26 or later with Swift 6.2.
+- macOS 27 or later, on Apple silicon.
+- iOS 27 or iPadOS 27 or later for the `Client`.
+- Xcode 27 or later.
 - `XcodeGen` installed with Homebrew (`brew install xcodegen`).
 - Go 1.27.4, the version on the `go` line of `Packages/VetroTailnet/go/go.mod`.
 - An Apple ID for Xcode code signatures. A free account signs personal builds for 7 days. A paid Developer account from Apple signs builds for 1 year.

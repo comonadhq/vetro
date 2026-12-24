@@ -5,10 +5,10 @@
     @MainActor
     enum FixturePicture {
         static func present(on renderer: HardwareVideoRenderer, size: CGSize) {
-            guard let sampleBuffer = sampleBuffer(from: desktop(size: size), size: size) else {
+            guard let sample = sample(from: desktop(size: size), size: size) else {
                 return
             }
-            renderer.presentFixturePicture(sampleBuffer, size: size)
+            renderer.presentFixturePicture(sample, size: size)
         }
 
         private static func desktop(size: CGSize) -> UIImage {
@@ -114,7 +114,7 @@
             }
         }
 
-        private static func sampleBuffer(from image: UIImage, size: CGSize) -> CMSampleBuffer? {
+        private static func sample(from image: UIImage, size: CGSize) -> ReadyVideoSample? {
             guard let picture = image.cgImage else {
                 return nil
             }
@@ -130,7 +130,6 @@
                 return nil
             }
             CVPixelBufferLockBaseAddress(pixels, [])
-            defer { CVPixelBufferUnlockBaseAddress(pixels, []) }
             let context = CGContext(
                 data: CVPixelBufferGetBaseAddress(pixels),
                 width: width,
@@ -141,6 +140,7 @@
                 bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
             )
             context?.draw(picture, in: CGRect(origin: .zero, size: size))
+            CVPixelBufferUnlockBaseAddress(pixels, [])
             var description: CMVideoFormatDescription?
             CMVideoFormatDescriptionCreateForImageBuffer(
                 allocator: nil,
@@ -163,14 +163,16 @@
                 sampleTiming: &timing,
                 sampleBufferOut: &result
             )
-            if let result,
-               let attachments = CMSampleBufferGetSampleAttachmentsArray(
-                   result,
-                   createIfNecessary: true
-               ) as? [NSMutableDictionary] {
+            guard let result else {
+                return nil
+            }
+            if let attachments = CMSampleBufferGetSampleAttachmentsArray(
+                result,
+                createIfNecessary: true
+            ) as? [NSMutableDictionary] {
                 attachments.first?[kCMSampleAttachmentKey_DisplayImmediately] = true
             }
-            return result
+            return ReadyVideoSample(unsafeBuffer: result)
         }
     }
 #endif

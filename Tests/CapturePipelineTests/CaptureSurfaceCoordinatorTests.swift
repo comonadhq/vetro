@@ -306,8 +306,8 @@
                 videoSize: ViewportPixels(width: 1800, height: 1400)
             )
             try await source.emitWindowFrame(makeTinyBuffer(), timestampUs: 2000, geometry: resized)
-            await source.fireInactive(streamID: streamB)
             try await waitUntil { geometryUpdates.withLock { !$0.isEmpty } }
+            await source.fireInactive(streamID: streamB)
             try await waitUntil { inactiveStreams.withLock { $0.contains(streamB) } }
             #expect(geometryUpdates.withLock { $0 } == [resized])
             #expect(inactiveStreams.withLock { $0 } == [streamB])

@@ -89,7 +89,7 @@ private final class PCMToAnalyzerConverter: @unchecked Sendable {
         }
         return lock.withLock { _ in
             guard let converter else {
-                return Self.copyPCMBuffer(buffer).map { AnalyzerInput(buffer: $0) }
+                return AnalyzerInput(buffer: buffer)
             }
             let ratio = targetFormat.sampleRate / max(1, inputFormat.sampleRate)
             let capacity = max(AVAudioFrameCount(1), AVAudioFrameCount(ceil(Double(buffer.frameLength) * ratio)) + 16)
@@ -111,26 +111,6 @@ private final class PCMToAnalyzerConverter: @unchecked Sendable {
             }
             return AnalyzerInput(buffer: output)
         }
-    }
-
-    private static func copyPCMBuffer(_ source: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
-        guard let copy = AVAudioPCMBuffer(pcmFormat: source.format, frameCapacity: source.frameLength) else {
-            return nil
-        }
-        copy.frameLength = source.frameLength
-        let sourceBuffers = UnsafeMutableAudioBufferListPointer(source.mutableAudioBufferList)
-        let copyBuffers = UnsafeMutableAudioBufferListPointer(copy.mutableAudioBufferList)
-        guard sourceBuffers.count == copyBuffers.count else {
-            return nil
-        }
-        for index in 0 ..< sourceBuffers.count {
-            guard let srcData = sourceBuffers[index].mData, let dstData = copyBuffers[index].mData else {
-                return nil
-            }
-            let bytes = min(Int(sourceBuffers[index].mDataByteSize), Int(copyBuffers[index].mDataByteSize))
-            dstData.copyMemory(from: srcData, byteCount: bytes)
-        }
-        return copy
     }
 }
 
@@ -165,11 +145,16 @@ private final class DictationAudioEngineBox: @unchecked Sendable {
             throw .audioEngineFailed("Microphone input format is unavailable.")
         }
         let converter = PCMToAnalyzerConverter(inputFormat: tapFormat, targetFormat: targetFormat)
-        inputNode.installTap(onBus: 0, bufferSize: 2048, format: tapFormat) { buffer, _ in
-            guard let input = converter.convert(buffer) else {
-                return
+        do {
+            try inputNode.installAudioTap(onBus: 0, bufferSize: 2048, format: tapFormat) { buffer, _ in
+                guard let input = converter.convert(AVAudioPCMBuffer(copying: buffer)) else {
+                    return
+                }
+                inputContinuation.yield(input)
             }
-            inputContinuation.yield(input)
+        } catch {
+            releaseRecordingSession()
+            throw .audioEngineFailed(error.localizedDescription)
         }
         newEngine.prepare()
         do {
@@ -338,12 +323,13 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
     private func installAudioSessionObservers() {
         let center = NotificationCenter.default
         let interruptToken = center.addObserver(
-            forName: AVAudioSession.interruptionNotification,
+            forName: AVAudioSession.didBecomeInactiveNotification,
             object: nil,
             queue: nil
         ) { [weak self] notification in
-            let rawType = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-            guard rawType == AVAudioSession.InterruptionType.began.rawValue else {
+            let key = AVAudioSession.deactivationContextKey
+            let context = notification.userInfo?[key] as? AVAudioSession.DeactivationContext
+            guard context?.source == .system else {
                 return
             }
             self?.handleSystemInterruption(.audioUnavailable)

@@ -137,7 +137,7 @@ struct HostUpdateSheetView: View {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
                     title: "Updates Unavailable",
-                    subtitle: ClientHostUpdateCopy.failureMessage(for: reason)
+                    subtitle: ClientHostUpdateCopy.unavailableMessage(for: reason)
                 )
                 .accessibilityIdentifier("macUpdate.status.unavailable")
             case let .failed(reason):

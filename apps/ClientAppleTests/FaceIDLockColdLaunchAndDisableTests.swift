@@ -182,7 +182,7 @@ private final class ColdLaunchDisplaySink: VideoSampleDisplaySink {
     var onPresentationEvent: ((DisplayPresentationEvent) -> Void)?
     private(set) var enqueuedCount = 0
 
-    func enqueue(_: CMSampleBuffer) { enqueuedCount += 1 }
+    func enqueue(_: ReadyVideoSample) { enqueuedCount += 1 }
     func flushAndReset() {}
     func flushAndRemoveDisplayedImage() {}
 }

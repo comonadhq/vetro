@@ -51196,6 +51196,65 @@
         }
       }
     },
+    "This Mac cannot run the newest Vetro for Mac. The version on this Mac continues to work." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac läuft das neueste Vetro for Mac nicht. Die Version auf diesem Mac funktioniert weiterhin."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac cannot run the newest Vetro for Mac. The version on this Mac continues to work."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no puede ejecutar la versión más reciente de Vetro for Mac. La versión de este Mac sigue funcionando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac ne peut pas exécuter la dernière version de Vetro for Mac. La version installée sur ce Mac continue de fonctionner."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Mac non può eseguire l’ultima versione di Vetro for Mac. La versione su questo Mac continua a funzionare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac では最新の Vetro for Mac を実行できません。この Mac にあるバージョンは引き続き使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에서는 최신 Vetro for Mac을 실행할 수 없습니다. 이 Mac에 있는 버전은 계속 작동합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac não consegue executar a versão mais recente do Vetro for Mac. A versão neste Mac continua funcionando."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Mac 无法运行最新的 Vetro for Mac。此 Mac 上的版本可继续使用。"
+          }
+        }
+      }
+    },
     "This Mac could not complete the update. Try again or update directly on your Mac." : {
       "extractionState" : "manual",
       "localizations" : {

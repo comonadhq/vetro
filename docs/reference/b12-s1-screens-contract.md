@@ -83,7 +83,7 @@ The references are input only. This document uses a neutral key for each referen
 - In DEBUG builds, `--vetro-ui-test-screen <name>` opens one screen of `ClientScreen` in the gallery (`apps/ClientApple/VetroClientApp.swift`, `apps/ClientApple/ScreenFixtures/`). A Release build holds 0 copies of that argument.
 - `ScreenGalleryUITests` saves a light and a dark screenshot of each requested Client screen (`apps/ClientAppleUITests/ScreenGalleryUITests.swift`).
 - `HostScreenGalleryTests` renders each requested Host screen in `VetroHostTests` (`apps/HostMacTests/HostScreenGalleryTests.swift`, `apps/HostMacTests/ScreenFixtures/`).
-- `scripts/export-screens.sh` runs the Client screens on `iPhone 17 Pro` and on the first iPad of iOS 26.5, in simulators that it creates and removes. It exits 1 for an unknown screen and for a PNG under 1 KB.
+- `scripts/export-screens.sh` runs the Client screens on `iPhone 18 Pro` and on the first iPad of iOS 27.3, in simulators that it creates and removes. It exits 1 for an unknown screen and for a PNG under 1 KB.
 
 ## Workspace deck and keyboard
 

@@ -231,7 +231,7 @@ public actor HostSessionArbiter {
     var heartbeatTasks: [UUID: Task<Void, Never>] = [:]
     var controlSendQueues: [UUID: [QueuedHostControlSend]] = [:]
     var quicMediaQueues: [UUID: MediaLaneQueues] = [:]
-    var quicBulkSpaceWaiters: [UUID: [CheckedContinuation<Result<Void, NetworkAdapterError>, Never>]] = [:]
+    var quicSpaceWaiters: [QuicLane: [CheckedContinuation<Result<Void, NetworkAdapterError>, Never>]] = [:]
     var controlSendWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     var controlWriterTasks: [UUID: (id: UUID, task: Task<Void, Never>)] = [:]
     static let defaultMaxPendingFrameActions = 256

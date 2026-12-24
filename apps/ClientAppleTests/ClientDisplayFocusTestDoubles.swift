@@ -138,7 +138,7 @@ final class DisplayFocusTestSink: VideoSampleDisplaySink {
     private(set) var enqueuedCount = 0
     private(set) var flushRemoveCount = 0
 
-    func enqueue(_: CMSampleBuffer) {
+    func enqueue(_: ReadyVideoSample) {
         enqueuedCount += 1
         if autoReadyOnEnqueue {
             isReadyForDisplay = true

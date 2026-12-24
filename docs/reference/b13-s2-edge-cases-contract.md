@@ -16,7 +16,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 - `HardwareVideoRenderer.decodeFrame` calls `requestKeyframeIfNeeded()` when it drops a delta frame while `recoveryState != .streaming` (`apps/ClientApple/Video/HardwareVideoRenderer.swift`).
 - `shouldDropForSurfaceRevision` exits before `requestKeyframeIfNeeded()` when the surface is unavailable, so unavailable surfaces send zero requests.
-- `keyframeRequestInFlight` keeps the count at one request until `enqueueDecodedSample` enqueues a keyframe.
+- `keyframeRequestInFlight` keeps the count at one request until `enqueueDecodedSample` enqueues a keyframe or the app becomes active again.
 - `HardwareVideoRendererKeyframeTests` tests initial delta drops, surface revision change drops, unavailable surface drops, and reset after a keyframe (`apps/ClientAppleTests/HardwareVideoRendererKeyframeTests.swift`).
 
 ## Host relay global flow limit

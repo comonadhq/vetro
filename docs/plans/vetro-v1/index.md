@@ -14,7 +14,7 @@ terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cur
 
 # Vetro ships as a secure open-source Mac remote control suite
 
-Vetro spans four milestones across macOS 26, iOS 26, four encrypted transports, OS shortcuts, wake and unlock, and App Store distribution. Pure Swift 6 packages, official Noise vectors, and parser fuzzing back each milestone.
+Vetro spans four milestones across macOS 27, iOS 27, four encrypted transports, OS shortcuts, wake and unlock, and App Store distribution. Pure Swift 6 packages, official Noise vectors, and parser fuzzing back each milestone.
 
 ## Goal
 
@@ -24,7 +24,7 @@ Done when. iPhone and iPad Clients control the macOS Host across LAN, Tailscale,
 
 ## Scope
 
-- In. Native macOS 26 Host (`ScreenCaptureKit`, `VideoToolbox`, `CGEvent`, `Vetro Display`, menu bar HUD) and iOS/iPadOS 26 Client with trackpad, Mac keyboard, and `Predicted Cursor`.
+- In. Native macOS 27 Host (`ScreenCaptureKit`, `VideoToolbox`, `CGEvent`, `Vetro Display`, menu bar HUD) and iOS/iPadOS 27 Client with trackpad, Mac keyboard, and `Predicted Cursor`.
 - In. Drag haptics, physical keyboard and mouse, on-device dictation, iOS 27.1+ foldable poses, Device Groups, and StoreKit 2 plus `VETRO_DISABLE_BILLING`.
 - In. Noise across LAN, Tailscale, and BYO Cloudflare Named or Quick Tunnel (`Dual-WSS` + JWKS) in `v1.0`, with notarized DMG and Homebrew Cask. The open-source Go Comonad E2EE relay (`B07`, `#18`) moves to `M4` after `v1.0` (`D34`).
 - In. Gate health, Mac keep-awake, lock, sleep and care, Mac trackpad gestures, VoiceOver, nine languages, app rename, and 1.0 manifest/notices (B13 to B16, B19, D21, D30).

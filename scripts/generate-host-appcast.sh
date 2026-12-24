@@ -14,7 +14,7 @@ ED_KEY_FILE=""
 SIGN_UPDATE_BIN=""
 ED_SIGNATURE=""
 SIGNED_SNAPSHOT_APPCAST=""
-MIN_OS_VERSION="26.0"
+MIN_OS_VERSION="27.0"
 MAX_ITEMS_PER_CHANNEL="10"
 PUB_DATE=""
 
@@ -408,7 +408,7 @@ rss = ET.Element("rss", {"version": "2.0"})
 rss_channel = ET.SubElement(rss, "channel")
 ET.SubElement(rss_channel, "title").text = "Vetro for Mac Updates"
 ET.SubElement(rss_channel, "link").text = "https://github.com/comonadhq/vetro"
-ET.SubElement(rss_channel, "description").text = "Signed releases for Vetro for Mac on macOS 26."
+ET.SubElement(rss_channel, "description").text = "Signed releases for Vetro for Mac on macOS 27."
 ET.SubElement(rss_channel, "language").text = "en"
 for item in merged_items:
     rss_channel.append(item)

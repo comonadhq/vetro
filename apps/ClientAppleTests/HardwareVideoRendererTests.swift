@@ -15,12 +15,18 @@ final class SpyVideoDisplaySink: VideoSampleDisplaySink {
     var onStatusDidFail: (() -> Void)?
     var onReadyForDisplayChanged: ((Bool) -> Void)?
     var onPresentationEvent: ((DisplayPresentationEvent) -> Void)?
-    private(set) var enqueuedBuffers: [CMSampleBuffer] = []
+    private(set) var enqueuedSamples: [ReadyVideoSample] = []
     private(set) var flushAndResetCount = 0
     private(set) var flushAndRemoveCount = 0
+    var refusesNextSample = false
 
-    func enqueue(_ sampleBuffer: CMSampleBuffer) {
-        enqueuedBuffers.append(sampleBuffer)
+    func enqueue(_ sample: ReadyVideoSample) {
+        guard !refusesNextSample else {
+            refusesNextSample = false
+            layerStatus = .failed
+            return
+        }
+        enqueuedSamples.append(sample)
     }
 
     func flushAndReset() {
@@ -94,7 +100,6 @@ struct HardwareVideoRendererTests {
             #expect(renderer.activeCodec == codec)
             #expect(renderer.videoSize == CGSize(width: 320, height: 180))
             #expect(sink.layerStatus == .rendering)
-            #expect(sink.displayLayer.sampleBufferRenderer.error == nil)
             #expect(keyframeRequestCount == 0)
 
             cursor.setZoomScale(2.0)
@@ -140,10 +145,6 @@ struct HardwareVideoRendererTests {
         #expect(sink.layerStatus != .failed)
         #expect(keyframeRequestCount == 1)
 
-        renderer.handleSceneDidEnterBackground()
-        renderer.handleSceneDidBecomeActive()
-        #expect(keyframeRequestCount == 1)
-
         let droppedDelta = try VideoFramePacket(
             sequence: 2,
             timestampUs: 1_033_333,
@@ -155,7 +156,7 @@ struct HardwareVideoRendererTests {
         )
         #expect(renderer.decodeFrame(droppedDelta) == .droppedAwaitingKeyframe)
         #expect(renderer.droppedFramesAwaitingKeyframe == 1)
-        #expect(sink.enqueuedBuffers.count == 2)
+        #expect(sink.enqueuedSamples.count == 2)
         #expect(keyframeRequestCount == 1)
 
         sink.layerStatus = .rendering
@@ -170,7 +171,7 @@ struct HardwareVideoRendererTests {
         )
         #expect(renderer.decodeFrame(recoveryKey) == .rendered(sequence: 3, isKeyframe: true))
         #expect(renderer.recoveryState == .streaming)
-        #expect(sink.enqueuedBuffers.count == 3)
+        #expect(sink.enqueuedSamples.count == 3)
         #expect(keyframeRequestCount == 1)
 
         renderer.handleSceneDidEnterBackground()

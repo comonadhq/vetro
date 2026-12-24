@@ -11,6 +11,8 @@ enum VideoDecodeError: Error, Equatable, Sendable {
     case sampleBufferFailed(OSStatus)
 }
 
+typealias ReadyVideoSample = CMReadySampleBuffer<CMSampleBuffer.DynamicContent>
+
 final class AnnexBToSampleBufferConverter {
     private var formatDescription: CMVideoFormatDescription?
     private var activeCodec: VideoCodec?
@@ -20,7 +22,7 @@ final class AnnexBToSampleBufferConverter {
         activeCodec = nil
     }
 
-    func convert(_ packet: VideoFramePacket) throws(VideoDecodeError) -> CMSampleBuffer {
+    func convert(_ packet: VideoFramePacket) throws(VideoDecodeError) -> ReadyVideoSample {
         let nalUnits = Self.extractNALUnits(from: packet.payload)
         guard !nalUnits.isEmpty else {
             throw .emptyPayload
@@ -199,7 +201,7 @@ final class AnnexBToSampleBufferConverter {
         return output
     }
 
-    private static func makeBlockBuffer(from data: Data) throws(VideoDecodeError) -> CMBlockBuffer {
+    private static func makeBlockBuffer(from data: Data) throws(VideoDecodeError) -> sending CMBlockBuffer {
         var blockOut: CMBlockBuffer?
         let createStatus = CMBlockBufferCreateWithMemoryBlock(
             allocator: kCFAllocatorDefault,
@@ -233,12 +235,12 @@ final class AnnexBToSampleBufferConverter {
     }
 
     private static func makeSampleBuffer(
-        blockBuffer: CMBlockBuffer,
+        blockBuffer: sending CMBlockBuffer,
         formatDescription: CMVideoFormatDescription,
         byteCount: Int,
         timestampUs: UInt64,
         isKeyframe: Bool
-    ) throws(VideoDecodeError) -> CMSampleBuffer {
+    ) throws(VideoDecodeError) -> ReadyVideoSample {
         guard let signedTimestamp = Int64(exactly: timestampUs) else {
             throw .invalidTimestamp
         }
@@ -280,6 +282,6 @@ final class AnnexBToSampleBufferConverter {
                 )
             }
         }
-        return sampleBuffer
+        return ReadyVideoSample(unsafeBuffer: sampleBuffer)
     }
 }
