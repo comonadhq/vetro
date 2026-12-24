@@ -125,10 +125,14 @@ struct CarePreview: Equatable, Sendable {
 }
 
 struct CarePreviewLedger: Equatable, Sendable {
-    private(set) var latestPreview: CarePreview?
+    static let previewLifetime: Duration = .seconds(10 * 60)
 
-    mutating func record(_ preview: CarePreview) {
+    private(set) var latestPreview: CarePreview?
+    private var recordedAt: ContinuousClock.Instant?
+
+    mutating func record(_ preview: CarePreview, at now: ContinuousClock.Instant) {
         latestPreview = preview
+        recordedAt = now
     }
 
     mutating func clear(forSession sessionID: UUID? = nil) {
@@ -140,7 +144,21 @@ struct CarePreviewLedger: Equatable, Sendable {
         }
     }
 
-    mutating func consumeIfNewest(
+    mutating func confirmIfNewest(
+        previewID: UUID,
+        sessionID: UUID,
+        expectedKind: CareOperationKind? = nil,
+        at now: ContinuousClock.Instant
+    ) -> CarePreview? {
+        guard let preview = cancelIfNewest(previewID: previewID, sessionID: sessionID, expectedKind: expectedKind),
+              let recordedAt, now - recordedAt < Self.previewLifetime
+        else {
+            return nil
+        }
+        return preview
+    }
+
+    mutating func cancelIfNewest(
         previewID: UUID,
         sessionID: UUID,
         expectedKind: CareOperationKind? = nil
@@ -154,14 +172,6 @@ struct CarePreviewLedger: Equatable, Sendable {
         }
         latestPreview = nil
         return current
-    }
-
-    mutating func cancelIfNewest(
-        previewID: UUID,
-        sessionID: UUID,
-        expectedKind: CareOperationKind? = nil
-    ) -> CarePreview? {
-        consumeIfNewest(previewID: previewID, sessionID: sessionID, expectedKind: expectedKind)
     }
 }
 

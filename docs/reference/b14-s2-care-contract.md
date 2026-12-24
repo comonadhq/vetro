@@ -32,7 +32,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - Cleanup denies Documents, Desktop, Pictures, Movies, iCloud Drive, app containers, `com.apple` paths, the audit log directory, and symbolic links or symlink ancestors.
 - Uninstall allows only closed third-party `.app` bundles with a non-empty name under `/Applications` or `~/Applications`. Each bundle must have a valid `Info.plist` and a regular executable basename in `Contents/MacOS` with zero slash or NUL bytes.
 - Uninstall denies `/System`, Apple `com.apple` bundles, restricted bundles, Vetro for Mac, open apps, non-bundles, symlinks, and unwritable bundles.
-- `CarePreviewLedger` stores only the newest `CarePreview` for the active Session. It validates preview ID, Session ID, and `CareOperationKind` on confirm and cancel.
+- `CarePreviewLedger` stores only the newest `CarePreview` for the active Session. It validates preview ID, Session ID, and `CareOperationKind` on confirm and cancel. A confirm also needs a preview that is younger than 10 minutes.
 
 ## Host cleanup and uninstall execution
 

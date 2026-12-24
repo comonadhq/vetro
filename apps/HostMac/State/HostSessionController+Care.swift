@@ -176,10 +176,11 @@ extension HostSessionController {
         ) else {
             return
         }
-        guard let preview = care.previewLedger.consumeIfNewest(
+        guard let preview = care.previewLedger.confirmIfNewest(
             previewID: previewID,
             sessionID: peer.sessionID,
-            expectedKind: kind
+            expectedKind: kind,
+            at: care.now()
         ) else {
             await refuseAndAuditCareAction(
                 action: pendingAction,

@@ -328,6 +328,7 @@
     "apps/HostMacTests/HostPairDeviceSheetTests.swift",
     "apps/ClientAppleTests/ClientPlanAccessTests.swift",
     "apps/HostMacTests/CareDirectorySizeTests.swift",
+    "apps/HostMacTests/HostUninstallPreviewAgeTests.swift",
     "apps/HostMacTests/HostSessionEndTests.swift",
     "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
     "apps/ClientAppleTests/ClientSessionEndCardTests.swift",
@@ -2706,6 +2707,12 @@
       "criterion": "CLEAN-SIZE-1",
       "controls": [
         "care-size-descriptor"
+      ]
+    },
+    {
+      "criterion": "CLEAN-AGE-1",
+      "controls": [
+        "care-preview-age"
       ]
     },
     {

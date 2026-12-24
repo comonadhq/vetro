@@ -140,7 +140,8 @@ extension HostUninstallTests {
     func makeUninstallController(
         fixture: TempAppsFixture,
         auditLog: any CareAuditLogging,
-        runningApps: any RunningApplicationsPort
+        runningApps: any RunningApplicationsPort,
+        clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) throws -> HostSessionController {
         let display = DisplayDescriptor(id: 1, name: "Main", width: 1920, height: 1080, scaleFactor: 2)
         return try HostSessionController(
@@ -161,7 +162,8 @@ extension HostUninstallTests {
                 hostBundlePath: fixture.vetroHostApp.path,
                 filePort: CareFiles(trashDirectoryOverride: fixture.trashDir),
                 runningAppsPort: runningApps,
-                auditLog: auditLog
+                auditLog: auditLog,
+                clock: clock
             )
         )
     }

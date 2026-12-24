@@ -202,6 +202,7 @@ struct HostCareState {
     let cleanup: HostCleanup
     let uninstall: HostUninstall
     let authorityGate = HostCareAuthorityGate()
+    let now: @Sendable () -> ContinuousClock.Instant
     var previewLedger = CarePreviewLedger()
 
     init(services: HostCareServices = HostCareServices(), enableBonjour: Bool = false) {
@@ -224,6 +225,7 @@ struct HostCareState {
         let resolvedRunningApps: any RunningApplicationsPort = services.runningAppsPort ?? (
             enableBonjour ? WorkspaceRunningApplicationsPort() : StubRunningApplicationsPort()
         )
+        now = services.clock
         auditLog = resolvedAuditLog
         auditWriter = CareAuditWriter(auditLog: resolvedAuditLog)
         unlockAuditWriter = CareAuditWriter(auditLog: resolvedUnlockAuditLog)

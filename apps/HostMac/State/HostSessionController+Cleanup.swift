@@ -122,7 +122,7 @@ extension HostSessionController {
             return
         }
         if let preview = context.preview {
-            care.previewLedger.record(preview)
+            care.previewLedger.record(preview, at: care.now())
         }
         let capturedRevocation = Mutex<CareActionStatus?>(nil)
         let sendAuthorization = makeCareSendAuthorization(

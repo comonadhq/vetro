@@ -34,15 +34,16 @@ struct CarePolicyTests {
         let oldPreview = CarePreview(previewID: oldID, sessionID: sessionA, kind: .cleanup([]))
         let newPreview = CarePreview(previewID: newID, sessionID: sessionA, kind: .cleanup([]))
 
-        ledger.record(oldPreview)
-        ledger.record(newPreview)
+        let now = ContinuousClock.now
+        ledger.record(oldPreview, at: now)
+        ledger.record(newPreview, at: now)
 
-        #expect(ledger.consumeIfNewest(previewID: oldID, sessionID: sessionA) == nil)
-        #expect(ledger.consumeIfNewest(previewID: newID, sessionID: sessionB) == nil)
-        #expect(ledger.consumeIfNewest(previewID: newID, sessionID: sessionA) == newPreview)
-        #expect(ledger.consumeIfNewest(previewID: newID, sessionID: sessionA) == nil)
+        #expect(ledger.confirmIfNewest(previewID: oldID, sessionID: sessionA, at: now) == nil)
+        #expect(ledger.confirmIfNewest(previewID: newID, sessionID: sessionB, at: now) == nil)
+        #expect(ledger.confirmIfNewest(previewID: newID, sessionID: sessionA, at: now) == newPreview)
+        #expect(ledger.confirmIfNewest(previewID: newID, sessionID: sessionA, at: now) == nil)
 
-        ledger.record(newPreview)
+        ledger.record(newPreview, at: now)
         #expect(ledger.cancelIfNewest(previewID: oldID, sessionID: sessionA) == nil)
         #expect(ledger.cancelIfNewest(previewID: newID, sessionID: sessionA) == newPreview)
         #expect(ledger.latestPreview == nil)
