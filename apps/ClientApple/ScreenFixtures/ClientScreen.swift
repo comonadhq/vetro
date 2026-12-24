@@ -36,6 +36,7 @@
         case settings
         case settingsDeviceGroups = "settings-device-groups"
         case settingsGeneral = "settings-general"
+        case settingsStart = "settings-start"
         case settingsKeyboardTrackpad = "settings-keyboard-trackpad"
         case settingsSecurity = "settings-security"
         case settingsPlan = "settings-plan"
@@ -163,6 +164,7 @@
             case .settings: SettingsFixture.root
             case .settingsDeviceGroups: SettingsFixture.deviceGroups
             case .settingsGeneral: SettingsFixture.general
+            case .settingsStart: SettingsFixture.start
             case .settingsKeyboardTrackpad: SettingsFixture.keyboardTrackpad
             case .settingsSecurity: SettingsFixture.security
             case .settingsPlan: SettingsFixture.plan

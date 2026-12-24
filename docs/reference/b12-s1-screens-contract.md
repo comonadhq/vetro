@@ -46,6 +46,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `failover-banner` | W1 | The failover banner as rounded glass. |
 | Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, and close button. |
 | Client | `settings-general` | P1 | The General page with Appearance options for System, Light and Dark. |
+| Client | `settings-start` | P1 | The Start page with its sentence and three choices. |
 | Client | `settings-keyboard-trackpad` | P3 | The Keyboard and Trackpad page with Arrange Keys and Gestures. |
 | Client | `settings-security` | P1 | The Security page with the App Lock switch and session protection rows. |
 | Client | `settings-plan` | P1 | The Plan page with the current plan, See Prices and the legal links. |
@@ -158,7 +159,7 @@ The references are input only. This document uses a neutral key for each referen
 - An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" lists General only, and "zzz" lists 0 panes and one empty line [criterion:PANES-1].
 - 0 keys share a keycode outside the paired modifiers, and the 4 arrows send 0x7B to 0x7E [criterion:KEYS-1].
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
-- Settings has 8 rows in 3 cards. About holds 0 web addresses [criterion:SETTINGS-1].
+- Settings has 9 rows in 3 cards. About holds 0 web addresses [criterion:SETTINGS-1].
 - Face ID, Touch ID, Optic ID and no biometry map to their own label and glyph. The overlay and the messages read that function [criterion:BIOMETRY-1].
 - The trackpad stays blank at rest, lights a dot matrix under touches, pulls dots on springs, and fades to idle on lift. Its display link stops when idle or detached, and Reduced Motion clears displacement [criterion:TRACKPAD-DOTS-1].
 
@@ -173,7 +174,7 @@ The references are input only. This document uses a neutral key for each referen
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |
 | QR-1 | `pair-qr-decodes` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A QR detector reads the pairing URI back from the tile with the Vetro mark" |
 | QR-1 | `pair-qr-blank-tile` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A blank tile with the Vetro mark decodes to nothing" |
-| SETTINGS-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Settings has eight rows in three cards" |
+| SETTINGS-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Settings has nine rows in three cards" |
 | BIOMETRY-1 | `biometry-presentation-maps-all-types` | `apps/ClientAppleTests/BiometryPresentationTests.swift` | "Biometry types map to their own labels and glyphs" |
 | TRACKPAD-DOTS-1 | `trackpad-dot-matrix` | `apps/ClientAppleTests/TrackpadDotFieldTests.swift` | "Idle field renders zero dots and touch illuminates a smooth radial gradient" |
 

@@ -23,6 +23,7 @@ struct ActivePowerActionTask {
 extension WorkspaceStore {
     func handleOSSurfacePowerRequest(_ request: OSSurfacePowerRequest) async -> OSSurfacePowerExecutionResult {
         if request.source == .controlCenter {
+            skipStart()
             if faceIDLockController.isLocked || !isSceneActive {
                 pendingControlCenterPowerRequest = PendingControlCenterPowerRequest(
                     request: request,

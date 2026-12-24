@@ -183,6 +183,10 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(connect.frame.height, Self.minTargetPoints)
         try performStrictAudit(on: app, screen: "connection-check")
 
+        try show("settings-start", in: app)
+        XCTAssertTrue(app.staticTexts["Start"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "settings-start")
+
         try show("settings-device-groups", in: app)
         XCTAssertTrue(app.staticTexts["Device Groups"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.textFields["Name"].exists)

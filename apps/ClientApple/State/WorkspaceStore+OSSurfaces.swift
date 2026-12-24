@@ -38,6 +38,7 @@ extension WorkspaceStore {
             return await self.handleOSSurfacePowerRequest(request)
         }
         if let bufferedPower {
+            skipStart()
             pendingControlCenterPowerRequest = PendingControlCenterPowerRequest(
                 request: bufferedPower,
                 lockGeneration: faceIDLockController.lockGeneration

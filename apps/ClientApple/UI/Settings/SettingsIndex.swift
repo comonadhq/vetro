@@ -5,6 +5,7 @@ enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable
     case tailscale
     case deviceGroups
     case general
+    case start
     case keyboardTrackpad
     case security
     case plan
@@ -20,6 +21,7 @@ enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable
         case .tailscale: "Tailscale"
         case .deviceGroups: "Device Groups"
         case .general: "General"
+        case .start: "Start"
         case .keyboardTrackpad: "Keyboard & Trackpad"
         case .security: "Security"
         case .plan: "Plan"
@@ -142,6 +144,7 @@ enum SettingsIndex {
             tint: .indigo
         ),
         SettingsRow(destination: .general, section: .preferences, systemImage: "gearshape.fill", tint: .gray),
+        SettingsRow(destination: .start, section: .preferences, systemImage: "play.fill", tint: .green),
         SettingsRow(
             destination: .keyboardTrackpad,
             section: .preferences,

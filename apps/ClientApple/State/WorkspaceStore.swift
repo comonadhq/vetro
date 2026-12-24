@@ -183,6 +183,7 @@ final class WorkspaceStore {
     var openPage: WorkspacePage?
     var shownFunction: VetroFunction?
     var firstScreen = FirstScreenRuntime()
+    var start = StartRuntime()
     @ObservationIgnored var screenHolds: Set<ScreenHold> = []
     var tailnetSignInPhase: TailnetSignInPhase = .idle
     var tailnetSignInSheet: TailnetSignInSheet?
@@ -324,6 +325,7 @@ final class WorkspaceStore {
         productivity = ClientProductivityState(from: resolvedProductivity)
         touchAndToolbar = ClientTouchAndToolbarState.initial(from: resolvedProductivity)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
+        start.choices = StartPreference.load(from: resolvedProductivity.toolbarDefaults)
         installInitialObservers()
     }
 }
@@ -355,6 +357,9 @@ extension WorkspaceStore {
         await refreshEntitlement()
         await enqueueTailnetPolicy().value
         await reconcileWidgetSnapshotsOnStartup()
+        startNetworkPathMonitoring()
+        startNearbySearch()
+        openAtStart()
         markSurfaceLaunchHydratedAndDrainIfReady()
         if entitlementAdapter.entitlementMode.requiresSubscriptionCheck {
             await entitlementAdapter.startObservingUpdates { [weak self] updated in
@@ -368,7 +373,9 @@ extension WorkspaceStore {
                 }
             }
         }
-        startNetworkPathMonitoring()
+    }
+
+    private func startNearbySearch() {
         guard enableBonjour, bonjourBrowser == nil else {
             return
         }

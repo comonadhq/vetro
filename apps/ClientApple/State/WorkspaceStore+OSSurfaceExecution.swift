@@ -164,7 +164,13 @@ extension WorkspaceStore {
             lastErrorMessage = "Finish pairing before launching another Mac."
             return .refusedWhilePairing
         }
-        triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false)
+        if request.source == .start {
+            guard canStartOpen else {
+                return .cancelled
+            }
+        } else {
+            triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false)
+        }
         if connectionState.isConnected, activeConnectedHostPublicKeyHex == host.publicKeyHex {
             return .alreadyConnected(hostID: hostUUID)
         }
@@ -193,6 +199,13 @@ extension WorkspaceStore {
             if !handedOffPendingWelcome, inFlightSurfaceLaunchToken?.sequence == request.sequence {
                 inFlightSurfaceLaunchToken = nil
             }
+        }
+        await waitForRoute(to: host)
+        guard inFlightSurfaceLaunchToken?.token == requestToken,
+              isSurfaceLaunchStillAllowed(request, cancelEpoch: cancelEpoch),
+              request.source != .start || canStartOpen
+        else {
+            return .cancelled
         }
         do {
             try await connect(to: host, replacePendingConnect: true, connectToken: requestToken)

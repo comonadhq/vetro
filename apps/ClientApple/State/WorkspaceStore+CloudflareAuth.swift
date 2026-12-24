@@ -158,6 +158,9 @@ extension WorkspaceStore {
         pairedHosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
         KeptMenuCommands.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
         DeviceDisplayPreference.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
+        ScreenSetupPreference.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
+        MacDeviceKind.forget(record)
+        changeStart { $0.forget(record.publicKeyHex) }
         cancelPendingWake(forHostPublicKeyHex: record.publicKeyHex)
         cancelPowerActions(forHostPublicKeyHex: record.publicKeyHex)
         if failoverTargetHost?.publicKeyHex == record.publicKeyHex { cancelFailover() }

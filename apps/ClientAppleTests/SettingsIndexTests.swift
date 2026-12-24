@@ -4,14 +4,14 @@ import Testing
 
 @Suite("Settings Index")
 struct SettingsIndexTests {
-    @Test("Settings has eight rows in three cards [control:settings-rows]")
-    func settingsHasEightRows() {
+    @Test("Settings has nine rows in three cards [control:settings-rows]")
+    func settingsHasNineRows() {
         #expect(SettingsIndex.rows.map(\.destination) == [
-            .tailscale, .deviceGroups, .general, .keyboardTrackpad, .security, .plan, .diagnostics, .about
+            .tailscale, .deviceGroups, .general, .start, .keyboardTrackpad, .security, .plan, .diagnostics, .about
         ])
         #expect(SettingsIndex.rows.map(\.destination) == SettingsDestination.allCases)
         #expect(SettingsSectionKind.allCases.map { kind in SettingsIndex.rows.filter { $0.section == kind }.count }
-            == [2, 3, 3])
+            == [2, 4, 3])
     }
 
     @Test("About page contains zero web addresses")

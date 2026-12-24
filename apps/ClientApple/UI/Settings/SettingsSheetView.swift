@@ -102,7 +102,7 @@ struct SettingsSheetView: View {
         case .general:
             Text(appearance.title)
                 .foregroundStyle(palette.textSecondary.color)
-        case .keyboardTrackpad:
+        case .start, .keyboardTrackpad:
             EmptyView()
         case .security:
             Text(store.faceIDLockController.isLockEnabled ? "On" : "Off")
@@ -129,6 +129,8 @@ struct SettingsSheetView: View {
             DeviceGroupsPageView(store: store)
         case .general:
             GeneralSettingsView()
+        case .start:
+            StartSettingsView(store: store)
         case .keyboardTrackpad:
             KeyboardTrackpadSettingsView(store: store)
         case .security:

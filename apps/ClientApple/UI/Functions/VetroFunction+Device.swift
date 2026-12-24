@@ -2,10 +2,11 @@ import Foundation
 
 extension VetroFunction {
     static let ofOneMac = [
-        connect, pairing, connectionCheck, cloudflareSignIn, wakeMac, macKind, deviceGroupOfMac, removeMac
+        connect, pairing, connectionCheck, cloudflareSignIn, wakeMac, macKind, startOfMac, deviceGroupOfMac, removeMac
     ]
     static let settings = [
-        remoteAccess, tailscaleAccount, deviceName, deviceGroups, appearance, arrangeKeys, gestures,
+        remoteAccess, tailscaleAccount, deviceName, deviceGroups, appearance, startOpen, startFinger, startView,
+        arrangeKeys, gestures,
         appLock, vetroPlan, restorePurchases, legalTexts, inputCheck, recordTiming, licenses
     ]
 
@@ -54,6 +55,14 @@ extension VetroFunction {
         title: "Mac Kind",
         sentence: "Changes the symbol of this Mac.",
         glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .blue)
+    )
+    static let startOfMac = VetroFunction(
+        id: "startOfMac",
+        place: .macDetails,
+        title: "Start of This Mac",
+        sentence: "Gives this Mac its own start.",
+        glyph: KitRowGlyph(systemImage: "play.fill", tint: .green),
+        words: ["Pointer", "Touch", "Split View"]
     )
     static let deviceGroupOfMac = VetroFunction(
         id: "deviceGroupOfMac",
@@ -112,6 +121,30 @@ extension VetroFunction {
         sentence: "Makes Vetro light or dark.",
         glyph: KitRowGlyph(systemImage: "circle.lefthalf.filled", tint: .gray),
         words: ["Theme", "Light", "Dark"]
+    )
+    static let startOpen = VetroFunction(
+        id: "startOpen",
+        place: .settings(.start),
+        title: "What Opens First",
+        sentence: "Chooses the Mac or the list that Vetro opens.",
+        glyph: KitRowGlyph(systemImage: "play.fill", tint: .green),
+        words: ["Start"]
+    )
+    static let startFinger = VetroFunction(
+        id: "startFinger",
+        place: .settings(.start),
+        title: "Finger at the Start",
+        sentence: "Chooses how your finger works when a Mac opens.",
+        glyph: KitRowGlyph(systemImage: "hand.point.up.left.fill", tint: .blue),
+        words: ["Pointer", "Touch"]
+    )
+    static let startView = VetroFunction(
+        id: "startView",
+        place: .settings(.start),
+        title: "Screen at the Start",
+        sentence: "Chooses Split View or the full picture when a Mac opens.",
+        glyph: KitRowGlyph(systemImage: "rectangle.split.1x2.fill", tint: .orange),
+        words: ["Split View", "Full Picture"]
     )
     static let arrangeKeys = VetroFunction(
         id: "arrangeKeys",

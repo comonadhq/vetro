@@ -62,10 +62,7 @@ extension WorkspaceRootView {
                 guard observesHardwareInput else {
                     return
                 }
-                store.hardwareKeyboardChanged(isConnected: hasKeyboard)
-                if isPadIdiom {
-                    store.hardwareInputChanged(isConnected: isConnected)
-                }
+                store.hardwareChanged(hasInput: isConnected, hasKeyboard: hasKeyboard, isPad: isPadIdiom)
             }
         )
         .background(

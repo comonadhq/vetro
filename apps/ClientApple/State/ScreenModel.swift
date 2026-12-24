@@ -97,4 +97,8 @@ enum ScreenSetupPreference {
         let keyboard = setup.isKeyboardShown ? "keyboard" : "none"
         defaults?.set("\(setup.model.rawValue).\(setup.view.rawValue).\(keyboard)", forKey: keyPrefix + hostKey)
     }
+
+    static func remove(hostKey: String, from defaults: UserDefaults?) {
+        defaults?.removeObject(forKey: keyPrefix + hostKey)
+    }
 }

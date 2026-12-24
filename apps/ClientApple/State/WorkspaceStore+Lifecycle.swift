@@ -12,6 +12,7 @@ extension WorkspaceStore {
         case .active:
             enqueueTailnetPolicy(presence: .foreground)
             isSceneActive = true
+            clearLeftOpenMac()
             faceIDLockController.handleSceneDidBecomeActive()
             reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
             let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
@@ -62,8 +63,10 @@ extension WorkspaceStore {
         didEnterBackground: Bool,
         targetWindows: [UIWindow]?
     ) -> Task<Void, Never>? {
+        rememberOpenMac()
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
         if didEnterBackground {
+            saveLeftOpenMac()
             cancelPendingMacUnlockFlow(clearNotice: false)
             if pendingHostUpdateReconnect != nil {
                 cancelFailover()

@@ -59,7 +59,8 @@
     "docs/reference/b20-s8-function-homes-contract.md",
     "docs/reference/b20-s9-function-search-contract.md",
     "docs/reference/b20-s10-first-screen-macs-contract.md",
-    "docs/reference/b20-s11-open-window-contract.md"
+    "docs/reference/b20-s11-open-window-contract.md",
+    "docs/reference/b20-s12-start-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -325,6 +326,7 @@
     "apps/ClientAppleTests/MacStateTests.swift",
     "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
     "apps/ClientAppleTests/RecentWindowTests.swift",
+    "apps/ClientAppleTests/StartTests.swift",
     "apps/HostMacTests/HostPeerRemovalTests.swift",
     "apps/HostMacTests/HostPowerAnswerTests.swift",
     "apps/ClientAppleTests/QuickSleepMacStateTests.swift",
@@ -2712,6 +2714,49 @@
         "recent-windows-forget",
         "recent-windows-other-mac",
         "recent-windows-other-wait"
+      ]
+    },
+    {
+      "criterion": "START-1",
+      "controls": [
+        "start-setup-table",
+        "start-hardware-full"
+      ]
+    },
+    {
+      "criterion": "START-2",
+      "controls": [
+        "start-every-session",
+        "start-reconnect-keeps",
+        "start-early-change"
+      ]
+    },
+    {
+      "criterion": "START-3",
+      "controls": [
+        "start-sentence-table",
+        "start-page-says"
+      ]
+    },
+    {
+      "criterion": "START-4",
+      "controls": [
+        "start-open-left-mac",
+        "start-waits-for-route",
+        "start-reconnect-counts",
+        "start-launch-waits"
+      ]
+    },
+    {
+      "criterion": "START-5",
+      "controls": [
+        "start-widget-wins"
+      ]
+    },
+    {
+      "criterion": "START-6",
+      "controls": [
+        "start-forget-mac"
       ]
     },
     {

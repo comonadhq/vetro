@@ -65,7 +65,11 @@ struct SessionPhone {
     let laptop: PairedHostRecord
     private let keychain: InMemoryClientKeychainBackend
 
-    static func start(isLocked: Bool = false, hasPlan: Bool = true) async throws -> Self {
+    static func start(
+        isLocked: Bool = false,
+        hasPlan: Bool = true,
+        reconnects: Bool = false
+    ) async throws -> Self {
         let keychain = InMemoryClientKeychainBackend()
         let studio = mac("Studio Mac", key: NoisePrivateKey().publicKey.hexString)
         let laptop = mac("MacBook Pro", key: NoisePrivateKey().publicKey.hexString)
@@ -78,12 +82,17 @@ struct SessionPhone {
             keychain: keychain,
             defaults: defaults,
             isLocked: isLocked,
-            hasPlan: hasPlan
+            hasPlan: hasPlan,
+            reconnects: reconnects
         )
     }
 
-    func launchedAgain() async throws -> Self {
-        try await Self.launch(macs: (studio, laptop), keychain: keychain, defaults: defaults)
+    func launchedAgain(isLocked: Bool = false) async throws -> Self {
+        try await Self.launch(macs: (studio, laptop), keychain: keychain, defaults: defaults, isLocked: isLocked)
+    }
+
+    func save(_ mac: PairedHostRecord) async throws {
+        try await PairedHostStore(backend: keychain).saveHost(mac)
     }
 
     func stop() async {
@@ -117,7 +126,8 @@ struct SessionPhone {
         keychain: InMemoryClientKeychainBackend,
         defaults: UserDefaults,
         isLocked: Bool = false,
-        hasPlan: Bool = true
+        hasPlan: Bool = true,
+        reconnects: Bool = false
     ) async throws -> Self {
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
         let frames = try TestVideoEncoderHelper.makeWelcomeAndInitialSurfaceFrames(hostName: "Mac", display: display)
@@ -140,7 +150,12 @@ struct SessionPhone {
             enableBonjour: false,
             clock: { clock.now },
             transportFactory: { _ in shelf.next(with: frames) },
-            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut },
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
+                guard reconnects else {
+                    throw .requestTimedOut
+                }
+                return 5
+            },
             tailnetSettings: makeIsolatedTailnetSettings(),
             networkPathMonitor: nil,
             productivityConfig: ClientProductivityConfiguration(

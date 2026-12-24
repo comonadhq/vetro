@@ -63,6 +63,10 @@ enum MacDeviceKind: String, CaseIterable, Identifiable, Sendable {
     ) {
         defaults.set(kind.rawValue, forKey: storagePrefix + host.publicKeyHex)
     }
+
+    static func forget(_ host: PairedHostRecord, defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storagePrefix + host.publicKeyHex)
+    }
 }
 
 struct MacRouteStatusRow: Equatable, Identifiable, Sendable {

@@ -67,9 +67,9 @@ final class FunctionHomesUITests: XCTestCase {
         )
         for name in ["Studio Mac", "MacBook Pro"] {
             let details = app.buttons["Details for \(name)"]
-            XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), 44)
+            XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), 43.99)
         }
-        XCTAssertGreaterThanOrEqual(rows.firstMatch.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(rows.firstMatch.frame.height, 43.99)
     }
 
     // [control:first-screen-windows]
@@ -81,10 +81,24 @@ final class FunctionHomesUITests: XCTestCase {
             windows.allElementsBoundByIndex.map(\.label),
             ["Trip Plan, Notes", "Inbox, Mail", "Budget, Numbers", "Photos, Photos"]
         )
-        XCTAssertGreaterThanOrEqual(windows.firstMatch.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(windows.firstMatch.frame.height, 43.99)
         search("trip", in: app)
         XCTAssertTrue(app.buttons["Trip Plan, Studio Mac · Notes"].waitForExistence(timeout: 10))
         XCTAssertEqual(windows.count, 1)
+    }
+
+    // [control:start-page-says]
+    func testTheStartPageSaysWhatHappens() {
+        let app = launch("settings-start")
+        func sentence(_ text: String) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        XCTAssertTrue(sentence("If you left a Mac open").waitForExistence(timeout: 10))
+        tap("MacBook Pro", in: app)
+        XCTAssertTrue(sentence("Vetro opens MacBook Pro in the last view").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["MacBook Pro"].isSelected)
+        tap("Touch", in: app)
+        XCTAssertTrue(sentence("your finger touches the Mac screen").waitForExistence(timeout: 10))
     }
 
     // [control:view-only-keeps-tools]

@@ -188,7 +188,8 @@ extension WorkspaceStore {
         try? sessionStateMachine.setInputEnabled(welcome.inputEnabled)
         screenState.reportedBlock = nil
         activeDisplayID = welcome.displays.first?.id
-        if activeConnectToken == token {
+        let isNewSession = activeConnectToken == token
+        if isNewSession {
             activeConnectToken = nil
             pendingConnectAttempt = nil
             if operationState == .connecting {
@@ -209,7 +210,7 @@ extension WorkspaceStore {
             cancelDictationSynchronously(reason: .viewOnly)
             await releaseHeldInputsWithoutPause()
         }
-        restoreScreenSetup()
+        startScreen()
         loadDeviceDisplayChoice()
         startPracticeIfNeeded()
         await sendInitialProductivityStateOnWelcome()

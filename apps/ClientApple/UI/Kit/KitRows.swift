@@ -193,6 +193,25 @@ extension KitRow where Trailing == EmptyView {
     }
 }
 
+struct KitChoiceRow: View {
+    let glyph: KitRowGlyph
+    let title: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        KitRow(glyph: glyph, verbatimTitle: title, verbatimSubtitle: nil, action: action) {
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(palette.textAction.color)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+}
+
 struct KitChevron: View {
     var body: some View {
         Image(systemName: "chevron.forward")

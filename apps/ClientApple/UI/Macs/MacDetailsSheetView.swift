@@ -64,6 +64,7 @@ struct MacDetailsSheetView: View {
                     routesSection(routes)
                     connectionSection(host: activeHost)
                     detailsSection(host: activeHost)
+                    MacStartSection(store: store, host: activeHost)
                     removeSection(host: activeHost)
                 }
             }

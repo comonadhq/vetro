@@ -140,6 +140,7 @@ struct FunctionStart {
         Self(".cloudflareSignIn(hostname:", in: "MacDetailsSheetView.swift", of: ["cloudflareSignIn"]),
         Self("wakeHost(", in: "MacDetailsSheetView.swift", of: ["wakeMac"]),
         Self("MacDeviceKind.save(", in: "MacDetailsSheetView.swift", of: ["macKind"]),
+        Self("MacStartSection(", in: "MacDetailsSheetView.swift", of: ["startOfMac"]),
         Self("assignHost(", in: "MacDetailsSheetView.swift", of: ["deviceGroupOfMac"]),
         Self("removeHost(", in: "MacDetailsSheetView.swift", of: ["removeMac"])
     ]
@@ -152,6 +153,9 @@ struct FunctionStart {
         Self("deleteDeviceGroup(", in: "DeviceGroupsPageView.swift", of: ["deviceGroups"]),
         Self("appearanceRawValue = option", in: "GeneralSettingsView.swift", of: ["appearance"]),
         Self("ToolbarEditorSheetView(", in: "KeyboardTrackpadSettingsView.swift", of: ["arrangeKeys"]),
+        Self("$0.open = open", in: "StartSettingsView.swift", of: ["startOpen"]),
+        Self("$0.setup.finger = finger", in: "StartSettingsView.swift", of: ["startFinger"]),
+        Self("$0.setup.view = view", in: "StartSettingsView.swift", of: ["startView"]),
         Self("GestureGuideSheetView", in: "KeyboardTrackpadSettingsView.swift", of: ["gestures"]),
         Self("enableLock(", in: "SecuritySettingsView.swift", of: ["appLock"]),
         Self("store.purchasePersonal(", in: "PersonalUpgradeSheetView.swift", of: ["vetroPlan"]),
@@ -174,7 +178,7 @@ private extension FunctionPlace {
         case .macKeyboard: ["MacKeyboardView.swift"]
         case .macPicture: ["WorkspaceMacUnlockBannerView.swift"]
         case .firstScreen: ["WorkspaceLobbyView.swift"]
-        case .macDetails: ["MacDetailsSheetView.swift"]
+        case .macDetails: ["MacDetailsSheetView.swift", "MacStartSection.swift"]
         case .paymentPage: ["PersonalUpgradeSheetView.swift"]
         case let .settings(page): [page.file]
         }
@@ -187,6 +191,7 @@ private extension SettingsDestination {
         case .tailscale: "TailnetPageView.swift"
         case .deviceGroups: "DeviceGroupsPageView.swift"
         case .general: "GeneralSettingsView.swift"
+        case .start: "StartSettingsView.swift"
         case .keyboardTrackpad: "KeyboardTrackpadSettingsView.swift"
         case .security: "SecuritySettingsView.swift"
         case .plan: "PlanSettingsView.swift"

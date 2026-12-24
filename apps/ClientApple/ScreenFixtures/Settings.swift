@@ -7,6 +7,7 @@
         case root
         case deviceGroups
         case general
+        case start
         case keyboardTrackpad
         case security
         case plan
@@ -55,6 +56,7 @@
             case .root: nil
             case .deviceGroups: .deviceGroups
             case .general: .general
+            case .start: .start
             case .keyboardTrackpad: .keyboardTrackpad
             case .security: .security
             case .plan: .plan

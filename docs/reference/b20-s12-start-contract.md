@@ -1,0 +1,60 @@
+# B20/S12 Start Contract
+
+This document gives what Vetro opens first and how a Mac opens (`#265`).
+
+## Choices
+
+- Settings, Start holds three choices: what opens first, how the finger works and which screen shows (`StartChoices` in `apps/ClientApple/State/StartChoice.swift`).
+- Each choice starts with Last Used. The first Session with a Mac uses the default of the device. An iPhone opens in Split View. An iPad opens with the full picture and Touch.
+- Mac Details gives one Mac its own finger and its own screen. As in Settings gives the general choice back.
+- One sentence at the top of the page says what happens at the next start (`StartSentence`). When the first Mac has its own start, the sentence uses it. Mac Details shows the sentence of its Mac.
+- The phone reads the saved choices before the first screen shows, so an early change deletes nothing.
+- With a hardware keyboard, or on an iPhone in landscape, Split View opens with the full picture. The sentence says so.
+
+## Each new Session
+
+- The start of the Mac applies to each new Session, and the phone saves the result as the last used screen (`WorkspaceStore.startScreen(isPad:)`).
+- An automatic reconnect changes nothing.
+- A hardware keyboard opens the full picture on each device. On an iPad, a mouse or a trackpad does the same. The old screen returns when the person removes the hardware.
+
+## The Mac that opens first
+
+- When the app goes to the background, the phone keeps the Mac of the open Session. A Session that reconnects counts as open, also with App Lock on. End Session keeps no Mac.
+- The return to the app removes this mark, and the next launch reads it one time. A crash thus never repeats a connection. Before the launch reads the mark, a short visit to another app does not remove it.
+- A launch opens at most one Mac by itself (`WorkspaceStore.openAtStart()`). It uses the launch slot of the widgets, and only when the slot is empty.
+- A widget, Siri, a tap, a wake or an open page wins over the start. This holds also while the start waits for its route. A Lock or Sleep control in Control Center uses up the start of this launch.
+- With App Lock on, the start waits for the unlock. A cancelled Face ID ends it.
+- With no plan, the start opens no Mac and no payment page.
+- Before a launch dials over Tailscale, it waits at most 3 seconds for the node or for the Mac on the network. Widgets use the same wait. A phone with no Tailscale sign-in does not wait.
+
+## End of a Pairing
+
+The phone deletes the screen, the own start and the Mac Kind of this Mac. When this Mac was the first choice, Last Used returns.
+
+## Limits
+
+- The choices stay on this device.
+- No person set a start and opened Vetro 3 times on a real device yet.
+
+## Acceptance criteria
+
+- Given each choice and each last screen, then a Mac opens with 1 exact screen [criterion:START-1].
+- Given a set start, then it applies to each new Session, and one Mac can have its own [criterion:START-2].
+- Given any set of choices, then 1 sentence says what happens at the next start [criterion:START-3].
+- Given a Mac that the person left open, then the next launch opens it 1 time [criterion:START-4].
+- Given a widget, an open page, App Lock or no plan, then the start never wins [criterion:START-5].
+- Given a removed Pairing, then 0 stored values of this Mac stay [criterion:START-6].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| START-1 | `start-setup-table`, `start-hardware-full` | `apps/ClientAppleTests/StartTests.swift` |
+| START-2 | `start-every-session`, `start-reconnect-keeps`, `start-early-change` | `apps/ClientAppleTests/StartTests.swift` |
+| START-3 | `start-sentence-table` | `apps/ClientAppleTests/StartTests.swift` |
+| START-3 | `start-page-says` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| START-4 | `start-open-left-mac`, `start-reconnect-counts`, `start-waits-for-route`, `start-launch-waits` | `apps/ClientAppleTests/StartTests.swift` |
+| START-5 | `start-widget-wins` | `apps/ClientAppleTests/StartTests.swift` |
+| START-6 | `start-forget-mac` | `apps/ClientAppleTests/StartTests.swift` |
+
+`formal/StartChoice.tla` holds the mark, the lock, the widget and the launch.

@@ -9,7 +9,6 @@ enum TypingView: Equatable, Sendable {
 
 struct ClientScreenState {
     var setup = ScreenSetup.firstUse(isPad: false)
-    var setupHostKey: String?
     var hasHardwareInput = false
     var hasHardwareKeyboard = false
     var setupBeforeHardwareInput: ScreenSetup?
@@ -140,23 +139,9 @@ extension WorkspaceStore {
         }
     }
 
-    func restoreScreenSetup(isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad) {
-        screenState.typingView = .idle
-        let hostKey = activeConnectedHostPublicKeyHex
-        guard hostKey == nil || hostKey != screenState.setupHostKey else {
-            return
-        }
-        screenState.setupHostKey = hostKey
-        let saved = hostKey.flatMap {
-            ScreenSetupPreference.load(hostKey: $0, from: productivityConfig.toolbarDefaults)
-        }
-        let setup = saved ?? .firstUse(isPad: isPad)
-        if screenState.hasHardwareInput {
-            screenState.setupBeforeHardwareInput = setup
-            applyScreenSetup(setup.forHardwareInput)
-        } else {
-            applyScreenSetup(setup)
-        }
+    func hardwareChanged(hasInput: Bool, hasKeyboard: Bool, isPad: Bool) {
+        hardwareKeyboardChanged(isConnected: hasKeyboard)
+        hardwareInputChanged(isConnected: isPad ? hasInput : hasKeyboard)
     }
 
     func hardwareKeyboardChanged(isConnected: Bool) {
