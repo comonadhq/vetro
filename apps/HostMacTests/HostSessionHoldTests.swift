@@ -118,6 +118,31 @@ struct HostSessionHoldTests {
         await controller.stopHosting()
     }
 
+    @Test("A release during the start of a hold sees the full hold or none [control:hold-one-step]")
+    func releaseDuringTheStartSeesTheFullHold() async throws {
+        let sessionID = UUID()
+        let port = InterruptedAssertionPort()
+        let hold = HostSessionHold(port: port)
+        let released = Mutex<Task<[UUID: HostReleasedHold], Never>?>(nil)
+        port.runDuringFirstCreation {
+            let finished = DispatchSemaphore(value: 0)
+            released.withLock {
+                $0 = Task.detached {
+                    defer { finished.signal() }
+                    return hold.releaseAllSessions()
+                }
+            }
+            _ = finished.wait(timeout: .now() + 0.2)
+        }
+
+        hold.acquire(for: sessionID)
+
+        let release = try #require(released.withLock { $0 })
+        #expect(await release.value == [sessionID: HostReleasedHold(system: true, display: true)])
+        #expect(port.activeKinds().isEmpty)
+        #expect(hold.activeAssertionCount == 0)
+    }
+
     @Test("Unauthenticated pre-handshake peer acquires zero power assertions")
     func preHandshakePeerTakesZeroAssertions() async throws {
         let port = RecordingPowerAssertionPort()
@@ -149,6 +174,32 @@ struct HostSessionHoldTests {
             tailnetSettings: makeIsolatedHostTailnetSettings(),
             powerServices: HostPowerServices(assertionPort: assertionPort)
         )
+    }
+}
+
+private final class InterruptedAssertionPort: PowerAssertionPort {
+    private let recorder = RecordingPowerAssertionPort()
+    private let interruption = Mutex<(@Sendable () -> Void)?>(nil)
+
+    func runDuringFirstCreation(_ interruption: @escaping @Sendable () -> Void) {
+        self.interruption.withLock { $0 = interruption }
+    }
+
+    func createAssertion(kind: HostPowerAssertionKind, name: String) -> UInt32? {
+        let interrupt = interruption.withLock { current in
+            defer { current = nil }
+            return current
+        }
+        interrupt?()
+        return recorder.createAssertion(kind: kind, name: name)
+    }
+
+    func releaseAssertion(id: UInt32) {
+        recorder.releaseAssertion(id: id)
+    }
+
+    func activeKinds() -> Set<HostPowerAssertionKind> {
+        recorder.activeKinds()
     }
 }
 

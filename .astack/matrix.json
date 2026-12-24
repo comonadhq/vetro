@@ -2368,7 +2368,8 @@
         "power-call-one-step",
         "quick-sleep-holds",
         "quick-sleep-late-session",
-        "quick-sleep-view-only"
+        "quick-sleep-view-only",
+        "hold-one-step"
       ]
     },
     {

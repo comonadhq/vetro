@@ -96,8 +96,8 @@ final class HostSessionHold: Sendable {
         var systemAssertionID: UInt32?
         var displayAssertionID: UInt32?
 
-        var isEmpty: Bool {
-            systemAssertionID == nil && displayAssertionID == nil
+        var assertionIDs: [UInt32] {
+            [displayAssertionID, systemAssertionID].compactMap(\.self)
         }
     }
 
@@ -115,66 +115,19 @@ final class HostSessionHold: Sendable {
     }
 
     func acquire(for sessionID: UUID, includeSystem: Bool = true, includeDisplay: Bool = true) {
-        let staleIDsToRelease = holds.withLock { state -> [UInt32] in
-            var released: [UInt32] = []
-            for (existingSessionID, handles) in state where existingSessionID != sessionID {
-                if let displayID = handles.displayAssertionID {
-                    released.append(displayID)
-                }
-                if let systemID = handles.systemAssertionID {
-                    released.append(systemID)
-                }
+        let staleIDs = holds.withLock { state -> [UInt32] in
+            let stale = state.filter { $0.key != sessionID }.values.flatMap(\.assertionIDs)
+            var handles = state[sessionID] ?? SessionAssertionHandles()
+            if includeSystem, handles.systemAssertionID == nil {
+                handles.systemAssertionID = port.createAssertion(kind: .systemIdleSleep, name: assertionName)
             }
-            let current = state[sessionID] ?? SessionAssertionHandles()
-            state = [sessionID: current]
-            return released
+            if includeDisplay, handles.displayAssertionID == nil {
+                handles.displayAssertionID = port.createAssertion(kind: .displayIdleSleep, name: assertionName)
+            }
+            state = handles.assertionIDs.isEmpty ? [:] : [sessionID: handles]
+            return stale
         }
-        for id in staleIDsToRelease {
-            port.releaseAssertion(id: id)
-        }
-
-        let missingKinds = holds.withLock { state -> (needSystem: Bool, needDisplay: Bool) in
-            let current = state[sessionID] ?? SessionAssertionHandles()
-            return (
-                includeSystem && current.systemAssertionID == nil,
-                includeDisplay && current.displayAssertionID == nil
-            )
-        }
-
-        let createdSystemID = missingKinds.needSystem
-            ? port.createAssertion(kind: .systemIdleSleep, name: assertionName)
-            : nil
-        let createdDisplayID = missingKinds.needDisplay
-            ? port.createAssertion(kind: .displayIdleSleep, name: assertionName)
-            : nil
-
-        let redundantIDs = holds.withLock { state -> [UInt32] in
-            guard var current = state[sessionID] else {
-                return [createdDisplayID, createdSystemID].compactMap(\.self)
-            }
-            var extra: [UInt32] = []
-            if let createdSystemID {
-                if current.systemAssertionID == nil {
-                    current.systemAssertionID = createdSystemID
-                } else {
-                    extra.append(createdSystemID)
-                }
-            }
-            if let createdDisplayID {
-                if current.displayAssertionID == nil {
-                    current.displayAssertionID = createdDisplayID
-                } else {
-                    extra.append(createdDisplayID)
-                }
-            }
-            if current.isEmpty {
-                state.removeValue(forKey: sessionID)
-            } else {
-                state[sessionID] = current
-            }
-            return extra
-        }
-        for id in redundantIDs {
+        for id in staleIDs {
             port.releaseAssertion(id: id)
         }
     }
@@ -186,7 +139,7 @@ final class HostSessionHold: Sendable {
             }
             let removed = current.displayAssertionID
             current.displayAssertionID = nil
-            if current.isEmpty {
+            if current.assertionIDs.isEmpty {
                 state.removeValue(forKey: sessionID)
             } else {
                 state[sessionID] = current
@@ -200,10 +153,7 @@ final class HostSessionHold: Sendable {
 
     func releaseAll(for sessionID: UUID) {
         let idsToRelease = holds.withLock { state -> [UInt32] in
-            guard let removed = state.removeValue(forKey: sessionID) else {
-                return []
-            }
-            return [removed.displayAssertionID, removed.systemAssertionID].compactMap(\.self)
+            state.removeValue(forKey: sessionID)?.assertionIDs ?? []
         }
         for id in idsToRelease {
             port.releaseAssertion(id: id)
@@ -216,7 +166,7 @@ final class HostSessionHold: Sendable {
             defer { state.removeAll() }
             return state
         }
-        for id in released.values.flatMap({ [$0.displayAssertionID, $0.systemAssertionID].compactMap(\.self) }) {
+        for id in released.values.flatMap(\.assertionIDs) {
             port.releaseAssertion(id: id)
         }
         return released.mapValues { handles in
@@ -234,10 +184,7 @@ final class HostSessionHold: Sendable {
 
     func hasHold(for sessionID: UUID) -> Bool {
         holds.withLock { state in
-            guard let handles = state[sessionID] else {
-                return false
-            }
-            return !handles.isEmpty
+            state[sessionID]?.assertionIDs.isEmpty == false
         }
     }
 
@@ -247,9 +194,7 @@ final class HostSessionHold: Sendable {
 
     var activeAssertionCount: Int {
         holds.withLock { state in
-            state.values.reduce(0) { count, handles in
-                count + (handles.systemAssertionID != nil ? 1 : 0) + (handles.displayAssertionID != nil ? 1 : 0)
-            }
+            state.values.flatMap(\.assertionIDs).count
         }
     }
 }

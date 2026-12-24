@@ -17,6 +17,7 @@ ADR 0012 defines the short connection that a quick action uses.
 ## Holds of an open Session
 
 - A quick Sleep releases the holds of the open Session only after the check, in the same step as the call to macOS.
+- The Host takes both holds of a Session in one step (`apps/HostMac/Power/HostSessionHold.swift`). So a quick Sleep at the same time finds the two holds or none.
 - A refused quick Sleep does not touch the holds. When macOS rejects the sleep, the Host takes exactly the released holds again.
 
 ## One Lock at a time
@@ -50,6 +51,7 @@ ADR 0012 defines the short connection that a quick action uses.
 |---|---|---|
 | POWER-REQ-1 | `session-lock-authority` | `apps/HostMacTests/HostPowerAuthorityTests.swift` |
 | POWER-REQ-2 | `quick-lock-authority`, `power-call-one-step`, `quick-sleep-holds`, `quick-sleep-late-session`, `quick-sleep-view-only` | `apps/HostMacTests/HostPowerAuthorityTests.swift` |
+| POWER-REQ-2 | `hold-one-step` | `apps/HostMacTests/HostSessionHoldTests.swift` |
 | POWER-REQ-3 | `quick-lock-once`, `quick-lock-after-refusal`, `quick-lock-fresh` | `apps/HostMacTests/HostPowerAuthorityTests.swift` |
 | POWER-REQ-4 | `handshake-write-limit` | `Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift` |
 | POWER-REQ-5 | `removed-phone-no-lock`, `stalled-phone-removed` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
