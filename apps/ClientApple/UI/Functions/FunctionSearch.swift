@@ -33,12 +33,12 @@ struct FunctionResults: Equatable, Sendable {
             FunctionResult(match.function, macs: macs, facts: facts).map { (isNamed: match.rank == .name, result: $0) }
         }
         let others = found.filter { !$0.isNamed }.map(\.result)
-        let working = others.filter { $0.block == nil }
-        let ordered = working.filter { !$0.function.removesSomething } + working.filter(\.function.removesSomething)
+        let ordered = others.filter { !$0.function.removesSomething } + others.filter(\.function.removesSomething)
+        let working = ordered.filter { $0.block == nil }
         let needsMac = { (result: FunctionResult) in result.function.place.needsSession && !facts.isConnected }
-        now = found.filter(\.isNamed).map(\.result) + ordered.filter { !needsMac($0) }
-        inSession = ordered.filter(needsMac)
-        blocked = others.filter { $0.block != nil }
+        now = found.filter(\.isNamed).map(\.result) + working.filter { !needsMac($0) }
+        inSession = working.filter(needsMac)
+        blocked = ordered.filter { $0.block != nil }
     }
 
     var all: [FunctionResult] {
