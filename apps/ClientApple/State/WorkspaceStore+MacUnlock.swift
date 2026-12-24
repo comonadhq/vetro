@@ -66,6 +66,11 @@ extension WorkspaceStore {
         else {
             return nil
         }
+        if let refusal = biometricStateRefusal {
+            macUnlockState.noticeMessage = refusal
+            macUnlockState.isFailureNotice = true
+            return nil
+        }
         let requestID = UUID()
         macUnlockState.activeRequestID = requestID
         macUnlockState.activeRequestSessionToken = activeSessionToken
@@ -77,6 +82,14 @@ extension WorkspaceStore {
         scheduleMacUnlockTimeout(for: requestID, sessionToken: activeSessionToken)
         await sendControlMessage(.requestUnlockChallenge(requestID: requestID))
         return requestID
+    }
+
+    private var biometricStateRefusal: LocalizedStringResource? {
+        guard let current = macUnlockAuthenticator.biometricState() else {
+            return Self.macUnlockNotice(for: .refusedBiometryFailed)
+        }
+        let paired = pairedHosts.first { $0.publicKeyHex == activeConnectedHostPublicKeyHex }?.biometricState
+        return current == paired ? nil : Self.biometricsChangedNotice
     }
 
     func handleIncomingHostLockState(_ state: HostLockStatePayload, token: UUID) {
@@ -265,6 +278,9 @@ extension WorkspaceStore {
         }
         return "Mac"
     }
+
+    static let biometricsChangedNotice: LocalizedStringResource =
+        "Face ID or Touch ID changed on this iPhone. Pair this Mac again to unlock it from here."
 
     static func macUnlockNotice(for status: UnlockActionStatus) -> LocalizedStringResource {
         switch status {

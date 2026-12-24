@@ -195,6 +195,7 @@ extension WorkspaceStore {
             identityStore: identityStore,
             clientName: clientDeviceName,
             nowUnixSeconds: clock(),
+            biometricState: macUnlockAuthenticator.biometricState(),
             hostAllowance: { [weak self] hostKey in
                 await MainActor.run {
                     self?.hostAllowance(forHostPublicKeyHex: hostKey.hexString) ?? .free(.extra)

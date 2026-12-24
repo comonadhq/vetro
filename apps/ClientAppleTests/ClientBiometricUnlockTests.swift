@@ -22,7 +22,8 @@ struct ClientBiometricUnlockTests {
             evaluateBiometrics: { reason in
                 biometricCalls.withLock { $0.append(reason) }
                 return .authenticated
-            }
+            },
+            readBiometricState: { pairedBiometrics }
         )
         let (store, transport) = try await makeConnectedStore(
             lockController: lockController,
@@ -76,7 +77,8 @@ struct ClientBiometricUnlockTests {
         for expectedOutcome in [BiometricUnlockClientOutcome.cancelled, .failed, .unavailable] {
             let authenticator = MacUnlockBiometricAuthenticator(
                 isPhoneIdiom: { true },
-                evaluateBiometrics: { _ in expectedOutcome }
+                evaluateBiometrics: { _ in expectedOutcome },
+                readBiometricState: { pairedBiometrics }
             )
             let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
             defer { Task { await store.disconnect(reason: "test cleanup") } }
@@ -121,7 +123,8 @@ struct ClientBiometricUnlockTests {
             evaluateBiometrics: { _ in
                 promptCount.withLock { $0 += 1 }
                 return .authenticated
-            }
+            },
+            readBiometricState: { pairedBiometrics }
         )
         let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
         defer { Task { await store.disconnect(reason: "test cleanup") } }
@@ -156,7 +159,8 @@ struct ClientBiometricUnlockTests {
         let gate = BiometricContinuationGate()
         let authenticator = MacUnlockBiometricAuthenticator(
             isPhoneIdiom: { true },
-            evaluateBiometrics: { _ in await gate.wait() }
+            evaluateBiometrics: { _ in await gate.wait() },
+            readBiometricState: { pairedBiometrics }
         )
         let (store, transport) = try await makeConnectedStore(
             lockController: lockController,
@@ -198,7 +202,8 @@ struct ClientBiometricUnlockTests {
     func failedUnlockNoticeTakesPriorityOverLockedBanner() async throws {
         let authenticator = MacUnlockBiometricAuthenticator(
             isPhoneIdiom: { true },
-            evaluateBiometrics: { _ in .authenticated }
+            evaluateBiometrics: { _ in .authenticated },
+            readBiometricState: { pairedBiometrics }
         )
         let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
         defer { Task { await store.disconnect(reason: "test cleanup") } }
@@ -232,7 +237,8 @@ struct ClientBiometricUnlockTests {
     func lockTransitionsClearStaleUnlockNotices() async throws {
         let authenticator = MacUnlockBiometricAuthenticator(
             isPhoneIdiom: { true },
-            evaluateBiometrics: { _ in .authenticated }
+            evaluateBiometrics: { _ in .authenticated },
+            readBiometricState: { pairedBiometrics }
         )
         let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
         defer { Task { await store.disconnect(reason: "test cleanup") } }
@@ -282,7 +288,8 @@ extension ClientBiometricUnlockTests {
                     return n
                 }
                 return idx == 1 ? await firstGate.wait() : await secondGate.wait()
-            }
+            },
+            readBiometricState: { pairedBiometrics }
         )
         let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
         defer { Task { await store.disconnect(reason: "test cleanup") } }
@@ -334,7 +341,8 @@ extension ClientBiometricUnlockTests {
         let gate = BiometricContinuationGate()
         let authenticator = MacUnlockBiometricAuthenticator(
             isPhoneIdiom: { true },
-            evaluateBiometrics: { _ in await gate.wait() }
+            evaluateBiometrics: { _ in await gate.wait() },
+            readBiometricState: { pairedBiometrics }
         )
         let (store, transport) = try await makeConnectedStore(
             lockController: lockController,

@@ -8,6 +8,7 @@ struct PairingExecutionContext: Sendable {
     let identityStore: ClientIdentityStore
     let clientName: String
     let nowUnixSeconds: Int64
+    let biometricState: Data?
     let hostAllowance: @Sendable (NoisePublicKey) async -> HostAllowance
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
     let tailnetDialEndpoint: TailnetDialEndpointResolver
@@ -20,6 +21,7 @@ struct PairingExecutionContext: Sendable {
         identityStore: ClientIdentityStore,
         clientName: String,
         nowUnixSeconds: Int64,
+        biometricState: Data? = nil,
         hostAllowance: @escaping @Sendable (NoisePublicKey) async -> HostAllowance,
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
@@ -37,6 +39,7 @@ struct PairingExecutionContext: Sendable {
         self.identityStore = identityStore
         self.clientName = clientName
         self.nowUnixSeconds = nowUnixSeconds
+        self.biometricState = biometricState
         self.hostAllowance = hostAllowance
         self.hostAddressResolver = hostAddressResolver
         self.tailnetDialEndpoint = tailnetDialEndpoint

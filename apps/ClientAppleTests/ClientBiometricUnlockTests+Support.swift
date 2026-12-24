@@ -7,6 +7,8 @@ import Testing
 import TransportCore
 @testable import VetroClient
 
+let pairedBiometrics = Data("faces of the owner".utf8)
+
 extension ClientBiometricUnlockTests {
     static let lockedHostState = HostLockStatePayload(
         isScreenLocked: true, isRemoteUnlockEnabled: true, isRemoteUnlockConfigured: true
@@ -27,6 +29,7 @@ extension ClientBiometricUnlockTests {
     func makeConnectedStore(
         lockController: FaceIDLockController? = nil,
         authenticator: MacUnlockBiometricAuthenticator,
+        biometricState: Data? = pairedBiometrics,
         billingClient: CountingStoreKitClient? = nil
     ) async throws -> (WorkspaceStore, ScriptedHostUpdateTransport) {
         let keychain = InMemoryClientKeychainBackend()
@@ -40,7 +43,8 @@ extension ClientBiometricUnlockTests {
                 publicKeyHex: hostKey.hexString,
                 endpoints: ["lan://192.168.1.20:51234"],
                 pairedAtUnixSeconds: 1000,
-                lastConnectedAtUnixSeconds: 1000
+                lastConnectedAtUnixSeconds: 1000,
+                biometricState: biometricState
             )
         )
         if billingClient != nil {

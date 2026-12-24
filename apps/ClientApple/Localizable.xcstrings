@@ -17118,6 +17118,65 @@
         }
       }
     },
+    "Face ID or Touch ID changed on this iPhone. Pair this Mac again to unlock it from here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID oder Touch ID wurde auf diesem iPhone geändert. Kopple diesen Mac erneut, um ihn von hier zu entsperren."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID or Touch ID changed on this iPhone. Pair this Mac again to unlock it from here."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID o Touch ID ha cambiado en este iPhone. Vuelve a vincular este Mac para desbloquearlo desde aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID ou Touch ID a changé sur cet iPhone. Jumelez à nouveau ce Mac pour le déverrouiller d’ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID o Touch ID è cambiato su questo iPhone. Abbina di nuovo questo Mac per sbloccarlo da qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone の Face ID または Touch ID が変更されました。ここからロックを解除するには、この Mac をもう一度ペアリングしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone의 Face ID 또는 Touch ID가 변경되었습니다. 여기에서 잠금 해제하려면 이 Mac을 다시 페어링하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Face ID ou Touch ID mudou neste iPhone. Emparelhe este Mac novamente para desbloqueá-lo daqui."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 iPhone 的面容 ID 或触控 ID 已更改。请重新配对此 Mac，以便从这里解锁。"
+          }
+        }
+      }
+    },
     "Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture." : {
       "extractionState" : "manual",
       "localizations" : {

@@ -1,7 +1,17 @@
 import CoreProtocol
+import CryptoNoise
 import Foundation
+import Synchronization
 import Testing
 @testable import VetroClient
+
+private let changedNotice = "Face ID or Touch ID changed on this iPhone. Pair this Mac again to unlock it from here."
+
+struct OtherBiometrics: Sendable {
+    let paired: Data?
+    let current: Data?
+    let notice: String
+}
 
 extension ClientBiometricUnlockTests {
     @Test(
@@ -19,7 +29,8 @@ extension ClientBiometricUnlockTests {
             lockController: lock,
             authenticator: MacUnlockBiometricAuthenticator(
                 isPhoneIdiom: { true },
-                evaluateBiometrics: { _ in await gate.wait() }
+                evaluateBiometrics: { _ in await gate.wait() },
+                readBiometricState: { pairedBiometrics }
             )
         )
         try await startPrompt(store: store, transport: transport)
@@ -41,6 +52,79 @@ extension ClientBiometricUnlockTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test(
+        "An iPhone with other biometrics than at the Pairing asks for no unlock [control:unlock-pairing-biometrics]",
+        arguments: [
+            OtherBiometrics(paired: pairedBiometrics, current: Data("one more face".utf8), notice: changedNotice),
+            OtherBiometrics(paired: nil, current: pairedBiometrics, notice: changedNotice),
+            OtherBiometrics(
+                paired: pairedBiometrics,
+                current: nil,
+                notice: "Biometric approval was not completed."
+            )
+        ]
+    )
+    func otherBiometricsAskForNoUnlock(biometrics: OtherBiometrics) async throws {
+        let prompts = Mutex(0)
+        let (store, transport) = try await makeConnectedStore(
+            authenticator: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                evaluateBiometrics: { _ in
+                    prompts.withLock { $0 += 1 }
+                    return .authenticated
+                },
+                readBiometricState: { biometrics.current }
+            ),
+            biometricState: biometrics.paired
+        )
+        try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
+        try await waitForCondition { store.canOfferBiometricMacUnlock }
+
+        #expect(await store.requestBiometricMacUnlock() == nil)
+
+        #expect(store.macUnlockState.noticeMessage?.key == biometrics.notice)
+        #expect(store.macUnlockState.isFailureNotice)
+        #expect(prompts.withLock { $0 } == 0)
+        #expect(await !transport.sentControlMessages.contains {
+            if case .requestUnlockChallenge = $0 { true } else { false }
+        })
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("Each Pairing saves the biometrics of that moment [control:unlock-pairing-saves-biometrics]")
+    func eachPairingSavesTheBiometrics() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let current = Mutex(pairedBiometrics)
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            macUnlockAuthenticator: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                readBiometricState: { current.withLock { $0 } }
+            ),
+            enableBonjour: false,
+            clock: { 1500 },
+            transportFactory: { _ in RecordingRouteTransport() }
+        )
+        let uri = try PairingPayload(
+            hostPublicKey: NoisePrivateKey().publicKey,
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: 2000,
+            endpoints: ["lan://192.168.1.20:54321"],
+            hostName: "Studio Mac"
+        ).encodeURI()
+
+        _ = try await store.pairWithQRURI(uri)
+        let first = try await PairedHostStore(backend: keychain).loadHosts().map(\.biometricState)
+        current.withLock { $0 = Data("one more face".utf8) }
+        _ = try await store.pairWithQRURI(uri)
+        let second = try await PairedHostStore(backend: keychain).loadHosts().map(\.biometricState)
+
+        #expect(first == [pairedBiometrics])
+        #expect(second == [Data("one more face".utf8)])
+    }
+
     @Test("A plan that ends stops an open unlock prompt [control:unlock-plan-ends]")
     func planThatEndsStopsTheUnlock() async throws {
         let billing = CountingStoreKitClient()
@@ -49,7 +133,8 @@ extension ClientBiometricUnlockTests {
         let (store, transport) = try await makeConnectedStore(
             authenticator: MacUnlockBiometricAuthenticator(
                 isPhoneIdiom: { true },
-                evaluateBiometrics: { _ in await gate.wait() }
+                evaluateBiometrics: { _ in await gate.wait() },
+                readBiometricState: { pairedBiometrics }
             ),
             billingClient: billing
         )

@@ -182,6 +182,7 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
     let stableNodeID: String?
     let signerLoginName: String?
     var wakeMACAddresses: [String]
+    let biometricState: Data?
 
     init(
         hostName: String,
@@ -192,7 +193,8 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
         groupID: String? = nil,
         stableNodeID: String? = nil,
         signerLoginName: String? = nil,
-        wakeMACAddresses: [String] = []
+        wakeMACAddresses: [String] = [],
+        biometricState: Data? = nil
     ) {
         self.hostName = hostName
         self.publicKeyHex = publicKeyHex
@@ -203,6 +205,7 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
         self.stableNodeID = stableNodeID
         self.signerLoginName = signerLoginName
         self.wakeMACAddresses = Self.normalizeWakeMACStrings(wakeMACAddresses)
+        self.biometricState = biometricState
     }
 
     func noisePublicKey() throws(NoiseError) -> NoisePublicKey {
@@ -321,7 +324,8 @@ actor PairedHostStore {
                 groupID: record.groupID ?? firstPairing.groupID,
                 stableNodeID: record.stableNodeID,
                 signerLoginName: record.signerLoginName,
-                wakeMACAddresses: mergedMACs
+                wakeMACAddresses: mergedMACs,
+                biometricState: record.biometricState
             )
         } ?? record
         hosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
