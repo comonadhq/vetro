@@ -136,14 +136,7 @@ import TransportCore
                 throw .cloudflaredUnavailable("loopback Dual-WSS listener port must be bound before Quick Tunnel")
             }
             let (startGeneration, binaryURL) = try await prepareLaunchBinary(startEpoch: startEpoch)
-            let launch = CloudflaredProcessLaunch(
-                executableURL: binaryURL,
-                arguments: [
-                    "tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://127.0.0.1:\(localPort)"
-                ],
-                environment: [:]
-            )
-            let handle = try processRunner.launch(launch)
+            let handle = try processRunner.launch(Self.quickTunnelLaunch(binaryURL: binaryURL, localPort: localPort))
             activeHandle = handle
             activeHandleGeneration = startGeneration
             let route = try await awaitQuickTunnelRouteOrFail(handle: handle, startGeneration: startGeneration)
@@ -184,6 +177,17 @@ import TransportCore
                 policyGuard: policyGuard
             )
             return route
+        }
+
+        private static func quickTunnelLaunch(binaryURL: URL, localPort: UInt16) -> CloudflaredProcessLaunch {
+            CloudflaredProcessLaunch(
+                executableURL: binaryURL,
+                arguments: [
+                    "tunnel", "--no-autoupdate", "--protocol", "http2", "--config", "/dev/null",
+                    "--url", "http://127.0.0.1:\(localPort)"
+                ],
+                environment: [:]
+            )
         }
 
         private func awaitQuickTunnelRouteOrFail(
