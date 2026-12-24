@@ -138,6 +138,27 @@ struct HostCloudflareTeardownTests {
         await controller.shutdownForTermination()
     }
 
+    @Test("A tunnel that the owner turned off stays off at the next start [control:host-cf-tunnel-stays-off]")
+    func tunnelThatTheOwnerTurnedOffStaysOff() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = try makeSignInController(
+            runner: runner,
+            configStore: makeStoreWithASavedTunnel(),
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .failure(.signInCancelled))
+        )
+        try await controller.startHosting(port: 0)
+        await controller.turnTunnelOff()
+        await controller.stopHosting()
+
+        try await controller.startHosting(port: 0)
+        let launchesAfterTheNextStart = runner.launches.count
+        await controller.startSavedCloudflareTunnel()
+
+        #expect(launchesAfterTheNextStart == 1)
+        #expect(runner.launches.count == 2)
+        await controller.shutdownForTermination()
+    }
+
     private func makeStoreWithASavedTunnel() throws -> HostCloudflareConfigStore {
         let credentials = try CloudflareTunnelCredentials(
             accountTag: "acct-network",

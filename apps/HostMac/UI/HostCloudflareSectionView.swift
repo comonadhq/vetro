@@ -169,7 +169,7 @@ struct HostCloudflareSectionView: View {
                     .buttonStyle(.kit(.prominent))
                 }
                 Button("Stop") {
-                    Task { await controller.stopCloudflareTunnel() }
+                    Task { await controller.turnTunnelOff() }
                 }
                 .buttonStyle(.kit(.destructive))
             }

@@ -65,6 +65,11 @@ extension HostSessionController {
         await stopHosting()
     }
 
+    func turnTunnelOff() async {
+        sharing.settings.setIsTunnelOff(true)
+        await stopCloudflareTunnel()
+    }
+
     func beginSharingSetupWork(_ work: SharingSetupWork) async {
         sharing.setupWork.insert(work)
         await reconcileSharing()

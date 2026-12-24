@@ -69,10 +69,12 @@ struct HostSharingState {
 struct HostSharingSettings: Sendable {
     static let wishKey = "uk.co.comonad.vetro.host.sharing.wish"
     static let isViewOnlyKey = "uk.co.comonad.vetro.host.viewOnly.isWanted"
+    static let isTunnelOffKey = "uk.co.comonad.vetro.host.cloudflare.isTunnelOff"
 
     private struct Values {
         var wish = SharingWish.notSet
         var isViewOnly = false
+        var isTunnelOff = false
     }
 
     private final class Memory: Sendable {
@@ -115,6 +117,24 @@ struct HostSharingSettings: Sendable {
             defaults.set(wish.rawValue, forKey: Self.wishKey)
         case let .inMemory(memory):
             memory.values.withLock { $0.wish = wish }
+        }
+    }
+
+    var isTunnelOff: Bool {
+        switch storage {
+        case let .userDefaults(defaults):
+            defaults.bool(forKey: Self.isTunnelOffKey)
+        case let .inMemory(memory):
+            memory.values.withLock { $0.isTunnelOff }
+        }
+    }
+
+    func setIsTunnelOff(_ isTunnelOff: Bool) {
+        switch storage {
+        case let .userDefaults(defaults):
+            defaults.set(isTunnelOff, forKey: Self.isTunnelOffKey)
+        case let .inMemory(memory):
+            memory.values.withLock { $0.isTunnelOff = isTunnelOff }
         }
     }
 

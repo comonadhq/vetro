@@ -25,6 +25,7 @@ extension HostSessionController {
     ) async {
         clearError(in: .tunnel)
         cloudflareState.signOutConfirmation = nil
+        sharing.settings.setIsTunnelOff(false)
         do {
             _ = try optionalDraftAccessSnapshot()
         } catch {
@@ -152,6 +153,7 @@ extension HostSessionController {
     func startSavedCloudflareTunnel(loopbackPort: UInt16? = nil) async {
         clearError(in: .tunnel)
         cloudflareState.signOutConfirmation = nil
+        sharing.settings.setIsTunnelOff(false)
         if !isHosting {
             let expectedHostingEpoch = hostingEpoch &+ 1
             let beforeCloudflareEpoch = cloudflareEpoch
@@ -180,6 +182,7 @@ extension HostSessionController {
         guard isHosting,
               hostingEpoch == epoch,
               cloudflareState.activeRoute == nil,
+              !sharing.settings.isTunnelOff,
               cloudflaredSupervisor != nil
         else {
             return
