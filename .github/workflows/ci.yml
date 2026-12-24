@@ -1,9 +1,10 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -36,7 +37,6 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-          BEFORE_SHA: ${{ github.event_name == 'push' && github.event.before || '' }}
         run: .github/workflows/app-path-filter.sh from-event
 
   package:
@@ -127,7 +127,7 @@ jobs:
 
   host:
     name: VetroHost and DMG (Xcode 27.2)
-    needs: changes
+    needs: [changes, ios-client-latest]
     if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
     runs-on: xcode-27
     timeout-minutes: 30
@@ -178,7 +178,7 @@ jobs:
 
   ios-client-latest:
     name: VetroClient iOS Tests (Xcode 27.2)
-    needs: changes
+    needs: [changes, package]
     if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
     runs-on: xcode-27
     timeout-minutes: 40
@@ -232,7 +232,7 @@ jobs:
 
   ios-client-release:
     name: VetroClient Archive and Self-Build (Xcode 27.2)
-    needs: changes
+    needs: [changes, host]
     if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
     runs-on: xcode-27
     timeout-minutes: 40

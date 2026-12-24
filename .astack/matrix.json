@@ -253,6 +253,7 @@
     "apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift",
     "apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift",
     "scripts/build-tailnet-xcframework.test.sh",
+    ".github/workflows/app-path-filter.test.sh",
     "Tests/NetworkAdaptersTests/TailnetPeerRecheckTests.swift",
     "Tests/NetworkAdaptersTests/TailnetStateKeyRenewalTests.swift",
     "Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetWhoisFailureMappingTests.swift",
@@ -1742,6 +1743,12 @@
         "host-stop-ends-picture",
         "capture-user-stop-first",
         "client-stop-reason-stays"
+      ]
+    },
+    {
+      "criterion": "CI-MAC-1",
+      "controls": [
+        "ci-one-mac-at-a-time"
       ]
     },
     {

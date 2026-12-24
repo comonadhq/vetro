@@ -8,7 +8,14 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - `host` runs the Xcode Cloud setup, the Host tests and the DMG packaging.
 - `ios-client-latest` runs all unit tests and UI tests of the Client on the newest iPhone simulator.
 - `ios-client-release` builds the Client in the self-build mode and checks the Release archive.
-- Each job starts by itself, so one failure does not hide another.
+- The four jobs run one after the other: `package`, `ios-client-latest`, `host`, `ios-client-release`. A failed job does not stop the next one, so one failure does not hide another.
+
+## Macs of GitHub
+
+- The checks use the free Macs of GitHub. With Xcode 27, about one Mac at a time is free for this repository.
+- GitHub stops a job that finds no Mac in about 15 minutes: `The job was not acquired by Runner of type hosted even after multiple attempts`. Four jobs at the same time then stop each other.
+- `#280` needed 6 attempts and 158 minutes. Its four jobs ran 84 minutes. One job after the other needs one attempt.
+- A push to `main` starts no Mac job, because the pull request tested the same files. The checks run on `main` each night, and by hand with `workflow_dispatch`. The run at night also keeps the stored Go library.
 
 ## Go library
 
@@ -27,10 +34,12 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 
 ## Acceptance criteria
 
+- Given a pull request, then at most one job at a time asks GitHub for a Mac. A push to `main` asks for none [criterion:CI-MAC-1].
 - Given a stored, a changed or a missing library, then a job uses it only when its checksum is the committed one [criterion:CI-LIBRARY-1].
 
 ## Tests
 
 | Criterion | Control | Test file |
 |---|---|---|
+| CI-MAC-1 | `ci-one-mac-at-a-time` | `.github/workflows/app-path-filter.test.sh` |
 | CI-LIBRARY-1 | `ci-library-check` | `scripts/build-tailnet-xcframework.test.sh` |

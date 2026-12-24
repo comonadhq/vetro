@@ -2,12 +2,12 @@
 
 | Workflow | File | Trigger | Filter |
 | --- | --- | --- | --- |
-| CI | `ci.yml` | Push to `main`, and every pull request | App jobs run unless the diff is website-only. `paths-ignore` is not used. A skipped job reports success, so a required check does not stay pending. |
+| CI | `ci.yml` | Every pull request, each night on `main`, and `workflow_dispatch` | App jobs run unless the diff is website-only. `paths-ignore` is not used. A skipped job reports success, so a required check does not stay pending. |
 | Website | `website.yml` | Push to `main` and pull requests that touch `apps/website/**` or `.github/workflows/**` | Lint, type-check, test, and build in `apps/website`. |
 | Relay Perf | `relay-perf.yml` | Push to `main`. Pull requests that touch `Packages/VetroTailnet/go/relay/**`, the Go module files, `build-tags`, or `.github/workflows/**` | On push, the perf job is skipped when the diff is website-only. On a pull request the path list above is the filter. |
 | Release VetroHost | `release-host-dmg.yml` | Push of a `v*` tag, and `workflow_dispatch` | None. Appcast generation and the Homebrew cask step stay in this workflow. |
 
-Nothing is scheduled.
+Only the CI workflow has a schedule.
 
 ## CI jobs
 
@@ -18,7 +18,7 @@ Nothing is scheduled.
 | VetroClient iOS Tests | All unit tests and UI tests of the Client |
 | VetroClient Archive and Self-Build | The Release archive, and the Client in the self-build mode |
 
-Each job reports by itself, so one failure does not hide another.
+The jobs run one after the other, because GitHub gives about one free Mac at a time. A failed job does not stop the next one, so one failure does not hide another.
 
 - `.github/actions/tailnet-xcframework` restores the Go library when its sources did not change. Each job checks it against the committed checksum before use.
 - The self-build mode changes 3 source files. Each app builds in that mode, but only the suites that read the mode run a second time.

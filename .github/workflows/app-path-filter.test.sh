@@ -204,6 +204,14 @@ grep -F -q '.github/workflows/**' "$root/.github/workflows/website.yml" || fail 
 grep -F -q 'Packages/VetroTailnet/go/relay/**' "$root/.github/workflows/relay-perf.yml" || fail "relay perf PR filter lost the relay tree"
 grep -F -q '.github/workflows/**' "$root/.github/workflows/relay-perf.yml" || fail "relay perf must run when workflows change"
 grep -F -q 'needs: changes' "$root/.github/workflows/ci.yml" || fail "app jobs must depend on change detection"
+# [control:ci-one-mac-at-a-time]
+for link in 'needs: [changes, package]' 'needs: [changes, ios-client-latest]' 'needs: [changes, host]'; do
+  [ "$(grep -F -c "$link" "$root/.github/workflows/ci.yml")" -eq 1 ] || fail "want one Mac job with $link"
+done
+[ "$(grep -c 'runs-on: xcode-27' "$root/.github/workflows/ci.yml")" -eq 4 ] || fail "each Mac job must have a place in the row"
+if grep -n '^  push:' "$root/.github/workflows/ci.yml"; then
+  fail "a push to main must not start the Mac jobs again"
+fi
 grep -F -q "needs.changes.outputs.app != 'false'" "$root/.github/workflows/ci.yml" || fail "app jobs must run unless detection says app=false"
 
 echo "app-path-filter tests passed"
