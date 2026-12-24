@@ -47,6 +47,7 @@ struct AppSwitcherCoverTests {
     func waitingMacGetsTheCover() async throws {
         let store = try await Self.makeStore()
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            window.isHidden = false
             _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
             #expect(!store.privacyCoverCoordinator.hasInstalledCover)
             store.pendingTailnetPairing = try PendingTailnetPairing(
@@ -72,6 +73,7 @@ struct AppSwitcherCoverTests {
         store.firstScreen.isCameraQuestionDue = { isCameraQuestionDue }
         store.pairingEntry = PairingEntry()
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            window.isHidden = false
             _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
             #expect(store.privacyCoverCoordinator.hasInstalledCover == !isCameraQuestionDue)
         }
