@@ -102,12 +102,9 @@ public enum TailscalePeerPolicy: Equatable, Sendable {
     case allowedTags(Set<String>)
 
     public func authorize(_ peer: TailscalePeerIdentity) throws(AccessPolicyError) {
-        guard peer.isOnline else {
-            throw .tailscalePeerOffline
-        }
         switch self {
         case .anyOnlineTailnetPeer:
-            return
+            break
         case let .allowedLogins(logins):
             let normalized = Set(logins.map { $0.lowercased() })
             guard !normalized.isEmpty, normalized.contains(peer.loginName) else {
@@ -118,6 +115,9 @@ public enum TailscalePeerPolicy: Equatable, Sendable {
             guard !normalized.isEmpty, !peer.tags.isDisjoint(with: normalized) else {
                 throw .tailscalePeerDenied
             }
+        }
+        guard peer.isOnline else {
+            throw .tailscalePeerOffline
         }
     }
 }
@@ -136,11 +136,12 @@ public struct TailnetSignerPolicy: Equatable, Sendable {
         self.otherPeersOptIn = otherPeersOptIn
     }
 
+    /// A denied peer that is also offline fails as `tailscalePeerDenied`. Only an allowed peer fails as offline.
     public func authorize(_ peer: TailscalePeerIdentity) throws(AccessPolicyError) {
-        guard peer.isOnline else {
-            throw .tailscalePeerOffline
-        }
         if let signerLoginName, peer.tags.isEmpty, peer.loginName == signerLoginName {
+            guard peer.isOnline else {
+                throw .tailscalePeerOffline
+            }
             return
         }
         guard let otherPeersOptIn else {

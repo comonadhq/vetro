@@ -22,7 +22,11 @@ struct LiveTailnetRenameTests {
                 peerStore: peerStore,
                 tailscalePeerPolicy: .allowedLogins(["user-2@\(TestControl.tailnetName)"])
             )
-            let tailnet = HostTailnet(driver: pair.host, configuration: pair.hostConfiguration)
+            let tailnet = HostTailnet(
+                driver: pair.host,
+                configuration: pair.hostConfiguration,
+                renewStateKey: freshStateKey
+            )
             let relayServer = HostQuicServer(arbiter: arbiter, tailnetRelay: tailnet)
             var failure: (any Error)?
             do {

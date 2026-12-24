@@ -191,7 +191,8 @@ func makeFakeHostTailnet(
             nodeName: .vetroNode(deviceName: "Studio Mac"),
             stateDirectory: stateDirectory,
             stateKey: SymmetricKey(size: .bits256)
-        )
+        ),
+        renewStateKey: { SymmetricKey(size: .bits256) }
     )
 }
 

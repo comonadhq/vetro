@@ -25,8 +25,9 @@ The B10/S1 contract in `docs/reference/b10-s1-tailnet-node-contract.md` gives th
 
 ## Node loss
 
-- A node state ends each tailnet Session when it is `stopped`, `signedOut`, `awaitingLogin` or `failed` (`endsTailnetSessions` in `Sources/NetworkAdapters/TailnetNodeRuntime.swift`).
-- The states `starting`, `awaitingApproval` and `running` keep each tailnet Session.
+- A node state ends each tailnet Session when it is `stopped`, `signedOut`, `awaitingLogin`, `awaitingApproval` or `failed` (`endsTailnetSessions` in `Sources/NetworkAdapters/TailnetNodeRuntime.swift`).
+- The states `starting` and `running` keep each tailnet Session.
+- The library gives `awaitingApproval` only when the network map says that an admin did not approve the node. A slow start does not give it.
 - The runtime reads the node status each 2 s. One failed read keeps the last state.
 - The second failed read in a row publishes the failure (`failedReadsInARowThatLoseTheNode` in `TailnetNodeRuntime.swift`). A successful read sets the count to 0 again.
 - `signedOut` and `awaitingLogin` carry a `TailnetSignedOutReason` (`Sources/TransportCore/TailnetNodeState.swift`).
@@ -38,10 +39,21 @@ The B10/S1 contract in `docs/reference/b10-s1-tailnet-node-contract.md` gives th
 - The Host shows the `keyExpired` reason when it holds a stored sign-in (`expiredWhenSignInIsStored` in `apps/HostMac/State/HostRemoteSetupState.swift`).
 - The Client shows `signedOut(.keyExpired)` for a sign-in URL that the user did not ask for (`ClientTailnet.presented` in `Sources/NetworkAdapters/ClientTailnet.swift`).
 
+## Peer check at each status read
+
+- While the node runs, each status read makes the Host run whois again for the peer of each tailnet Session (`recheckTailnetPeers` in `Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift`).
+- A new tag, another user, an expired key or a device that is not in the tailnet can fail the policy. That peer loses its Session at once, also when it is offline (`TailnetSignerPolicy.authorize` in `Sources/TransportCore/AccessPolicy.swift`).
+- The online flag tells only if the peer has a connection to the coordination server. A phone that changes its network can lose that connection for a moment, and its Session still works.
+- So an offline peer that the policy allows, or a failed whois, ends the Session only after 15 checks in a row (`unprovenTailnetChecksThatEndASession`). That is about 30 s. When each lookup reaches its limit of 3 s, the Host skips each second status read, and the time is about 60 s. One good check sets the count to 0.
+- The check runs in its own task (`checkPeers` in `Sources/NetworkAdapters/HostTailnet.swift`). So a node loss and a Sign Out end the Session also while a lookup waits.
+- A change of the Host policy is stricter. An offline peer or a failed whois then ends the Session at once.
+- A whois reply with no online flag means that the server does not tell it. The Host then uses the peer as online.
+- A dial from an offline peer fails before Noise, as before.
+
 ## Sign Out
 
 - Host Sign Out first ends each tailnet Session. It closes the relays, clears the peer verifier and waits for each node ID write to end (`HostTailnet.signOut` in `Sources/NetworkAdapters/HostTailnet.swift`).
-- Then the node logs out, stops and removes each file in its state directory (`TailnetNodeRuntime.signOut`).
+- Then the node logs out, stops, replaces the state key and removes each file in its state directory (`TailnetNodeRuntime.signOut`).
 - Then the Host clears the node ID of each Pairing (`clearTailnetNodeIDs` in `Sources/NetworkAdapters/PeerStore.swift` and `apps/HostMac/Security/KeychainPeerStore.swift`). Each Pairing keeps its key.
 - Each step runs when an earlier step fails. The first failure is the result: `logoutFailed`, `stateFilesRemain` or `nodeIDsRemain` (`TailnetSignOutError`).
 - A failed logout means that the admin console still lists the device. Remote Setup then tells the owner to remove it there.
@@ -50,7 +62,14 @@ The B10/S1 contract in `docs/reference/b10-s1-tailnet-node-contract.md` gives th
 - Client Sign Out logs the node out, stops it with each packet path and removes its state files (`ClientTailnet.signOut`).
 - Before Client Sign Out or Use another account, the confirmation names each paired Host with a tailnet route (`TailnetAccountChangeConfirmation` in `apps/ClientApple/State/TailnetPage.swift`).
 - That list comes from the saved Pairings, so a stopped node gives the same list (`tailnetAccountChangeConfirmation` in `apps/ClientApple/State/WorkspaceStore+TailnetAccount.swift`).
-- Sign Out keeps the Keychain key, each Pairing and each LAN route. After Sign Out, the next sign-in makes a new node with a new stable node ID.
+- Sign Out keeps each Pairing and each LAN route. After Sign Out, the next sign-in makes a new node with a new stable node ID.
+- Sign Out and a state reset replace the state key in the Keychain (`replaceKey` in `HostTailnetStateKeyStore.swift` and `ClientTailnetStateKeyStore.swift`). A backup or a disk snapshot of the old state file then stays closed.
+- When the Keychain keeps the old key, the state files still go, and the result is `stateFilesRemain`. The user then signs out again. That second Sign Out makes no logout and replaces the key.
+- The app keeps this open step only in memory. After a new launch, the old key stays until the next Sign Out.
+- A Stop Hosting while the node closes does not stop the change of the key. A new sign-in waits for the end of the Sign Out, so it uses the new key (`untilNodeChangeEnds` in `HostTailnet.swift`).
+- Use another account keeps the state key, because the node writes its state file again.
+- The state folder of the Host has mode `0700` and stays out of backups (`HostTailnetStateKeyStore.stateDirectory`). The Host sets both at each launch, also for a folder from an earlier version.
+- A backup from before this change can hold the old state file. The next Sign Out closes it.
 
 ## Rename
 
@@ -168,4 +187,6 @@ After run 6, set device approval back to its value before the walk.
 - The approval URL check passes only `https://login.tailscale.com/a/<code>` with no query or fragment. `http`, a longer host, user info, a port, a lookalike host, `/admin/settings/keys`, a `next_url` query and a fragment fail [criterion:APPROVE-PATH-1].
 - An owner click opens only the request that its prompt shows. A tailnet request, a URL that fails the check and no click each open 0 pages. A second request before the click closes the old prompt with 0 pages [criterion:APPROVE-BIND-1].
 - Signed out, awaiting sign-in, stopped, or two failed status reads in a row end the tailnet Session on the Host and the Client. One failed read keeps it, and each Pairing stays [criterion:NODELOSS-1].
+- A node that waits for approval ends each tailnet Session. A peer that the policy denies loses its Session at the next status read. An unproven peer loses it after 15 checks in a row [criterion:NODELOSS-2].
+- The state folder of the Host is private and stays out of backups. After a Sign Out or a state reset, no saved key opens an old state file [criterion:STATE-KEY-1].
 - A returned node name unlike the saved name shows one line on the admin console setting. A saved Host name wins at the next launch [criterion:RENAME-2].

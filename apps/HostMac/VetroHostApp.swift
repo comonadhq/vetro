@@ -118,26 +118,25 @@ enum HostAppBootstrap {
         settings: HostTailnetSettings,
         driver: any TailnetNodeDriver = LiveTailnetNodeDriver(),
         deviceName: String = Host.current().localizedName ?? "Mac",
+        supportDirectory: URL = .applicationSupportDirectory,
         bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "uk.co.comonad.vetro.host"
     ) -> HostTailnet? {
-        guard let stateKey = try? stateKeyStore.loadOrCreateKey(),
-              let supportDirectory = FileManager.default.urls(
-                  for: .applicationSupportDirectory,
-                  in: .userDomainMask
-              ).first
+        guard let stateDirectory = try? HostTailnetStateKeyStore.stateDirectory(
+                  in: supportDirectory,
+                  bundleIdentifier: bundleIdentifier
+              ),
+              let stateKey = try? stateKeyStore.loadOrCreateKey()
         else {
             return nil
         }
-        let stateDirectory = supportDirectory
-            .appendingPathComponent(bundleIdentifier, isDirectory: true)
-            .appendingPathComponent("tailnet", isDirectory: true)
         return HostTailnet(
             driver: driver,
             configuration: TailnetNodeConfiguration(
                 nodeName: settings.nodeName ?? .vetroNode(deviceName: deviceName),
                 stateDirectory: stateDirectory,
                 stateKey: stateKey
-            )
+            ),
+            renewStateKey: { try stateKeyStore.replaceKey() }
         )
     }
 

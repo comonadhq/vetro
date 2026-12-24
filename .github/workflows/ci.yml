@@ -123,7 +123,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Run VetroTailnet package tests with the Go test control
-        run: swift test --package-path Packages/VetroTailnet -Xswiftc -warnings-as-errors
+        run: swift test --no-parallel --package-path Packages/VetroTailnet -Xswiftc -warnings-as-errors
 
   host:
     name: VetroHost and DMG (Xcode 27.2)

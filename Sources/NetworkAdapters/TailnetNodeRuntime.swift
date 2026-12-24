@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import TransportCore
 
@@ -10,16 +11,19 @@ public enum TailnetSignOutError: Error, Equatable, Sendable {
 }
 
 public extension TailnetNodeState {
-    /// A node that starts again or waits on device approval keeps each tailnet Session.
+    /// A node that starts again keeps each tailnet Session. A node that waits on device approval ends it.
     var endsTailnetSessions: Bool {
         switch self {
-        case .stopped, .signedOut, .awaitingLogin, .failed:
+        case .stopped, .signedOut, .awaitingLogin, .awaitingApproval, .failed:
             true
-        case .starting, .awaitingApproval, .running:
+        case .starting, .running:
             false
         }
     }
 }
+
+/// Makes a new state key and saves it in place of the last one, so that a copy of old state files stays unreadable.
+public typealias TailnetStateKeyRenewal = @Sendable () throws -> SymmetricKey
 
 struct TailnetStatusPolling: Sendable {
     static let standard = TailnetStatusPolling(interval: .seconds(2), maxBackoff: .seconds(60))
@@ -71,6 +75,7 @@ actor TailnetNodeRuntime {
 
     private let driver: any TailnetNodeDriver
     private var configuration: TailnetNodeConfiguration
+    private let renewStateKey: TailnetStateKeyRenewal
     private let polling: TailnetStatusPolling
     private let now: @Sendable () -> Date
     private(set) var state: TailnetNodeState = .stopped
@@ -78,6 +83,8 @@ actor TailnetNodeRuntime {
     private var statusSubscribers: [UUID: AsyncStream<TailnetNodeStatus>.Continuation] = [:]
     private var pollTask: Task<Void, Never>?
     private var generation: UInt64 = 0
+    private var lastStartGeneration: UInt64 = 0
+    private var isLoggedOutSinceLastStart = false
     private var failedReadsInARow = 0
     private static let failedReadsInARowThatLoseTheNode = 2
 
@@ -85,10 +92,12 @@ actor TailnetNodeRuntime {
         driver: any TailnetNodeDriver,
         configuration: TailnetNodeConfiguration,
         polling: TailnetStatusPolling,
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() },
+        renewStateKey: @escaping TailnetStateKeyRenewal = { SymmetricKey(size: .bits256) }
     ) {
         self.driver = driver
         self.configuration = configuration
+        self.renewStateKey = renewStateKey
         self.polling = polling
         self.now = now
     }
@@ -125,6 +134,8 @@ actor TailnetNodeRuntime {
             return
         }
         let started = nextGeneration()
+        lastStartGeneration = started
+        isLoggedOutSinceLastStart = false
         try await driver.start(configuration)
         guard await readStatus(generation: started) != .superseded, pollTask == nil else {
             return
@@ -149,19 +160,7 @@ actor TailnetNodeRuntime {
     }
 
     func signOut() async throws(TailnetSignOutError) {
-        let logoutFailure: TailnetDriverError?
-        do throws(TailnetDriverError) {
-            if pollTask == nil {
-                guard mayHoldSavedState() else {
-                    throw .notStarted
-                }
-                try await driver.start(configuration)
-            }
-            try await driver.logout()
-            logoutFailure = nil
-        } catch {
-            logoutFailure = error
-        }
+        let logoutFailure = await logOutUnlessDone()
         let removalFailure: TailnetDriverError?
         do throws(TailnetDriverError) {
             try await reset()
@@ -174,6 +173,25 @@ actor TailnetNodeRuntime {
         }
         if let removalFailure {
             throw .stateFilesRemain(removalFailure)
+        }
+    }
+
+    private func logOutUnlessDone() async -> TailnetDriverError? {
+        guard !isLoggedOutSinceLastStart else {
+            return nil
+        }
+        do throws(TailnetDriverError) {
+            if pollTask == nil {
+                guard mayHoldSavedState() else {
+                    throw .notStarted
+                }
+                try await driver.start(configuration)
+            }
+            try await driver.logout()
+            isLoggedOutSinceLastStart = true
+            return nil
+        } catch {
+            return error
         }
     }
 
@@ -202,11 +220,11 @@ actor TailnetNodeRuntime {
 
     func reset() async throws(TailnetDriverError) {
         let resetting = await stopDriver()
-        guard resetting == generation else {
-            return
+        guard lastStartGeneration < resetting else {
+            throw .stateUnreadable
         }
         do throws(TailnetDriverError) {
-            try removeStateFiles()
+            try eraseState()
         } catch {
             publish(tailnetNodeState(from: .failure(error), now: now()))
             throw error
@@ -241,6 +259,21 @@ actor TailnetNodeRuntime {
             ).isEmpty
         } catch {
             return true
+        }
+    }
+
+    private func eraseState() throws(TailnetDriverError) {
+        let nextKey = try? renewStateKey()
+        if let nextKey {
+            configuration = TailnetNodeConfiguration(
+                nodeName: configuration.nodeName,
+                stateDirectory: configuration.stateDirectory,
+                stateKey: nextKey
+            )
+        }
+        try removeStateFiles()
+        guard nextKey != nil else {
+            throw .stateUnreadable
         }
     }
 

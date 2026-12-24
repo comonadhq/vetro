@@ -186,6 +186,7 @@ public actor HostSessionArbiter {
         var tailscalePeerIdentity: TailscalePeerIdentity?
         var tailscalePolicyGeneration: UInt64
         var tailscaleLocalAPIGeneration: UInt64?
+        var unprovenTailnetChecksInARow = 0
     }
 
     struct PendingHandshake {

@@ -173,7 +173,7 @@ func signedInClientStatus(loginName: String = "alex@example.com") throws -> Tail
 }
 
 func makeTestClientTailnet(
-    driver: RecordingTailnetNodeDriver,
+    driver: any TailnetNodeDriver,
     stateDirectory: URL = FileManager.default.temporaryDirectory.appendingPathComponent("client-tailnet-tests")
 ) -> ClientTailnet {
     ClientTailnet(
@@ -182,7 +182,8 @@ func makeTestClientTailnet(
             nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
             stateDirectory: stateDirectory,
             stateKey: SymmetricKey(size: .bits256)
-        )
+        ),
+        renewStateKey: { SymmetricKey(size: .bits256) }
     )
 }
 

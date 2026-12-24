@@ -141,12 +141,15 @@ extension TailnetPingResult {
 
 extension TailscalePeerIdentity {
     init(_ whois: TailnetLibraryWhois) throws(NetworkAdapterError) {
+        guard !whois.isExpired else {
+            throw .tailscalePeerDenied("the key of the peer is expired")
+        }
         do throws(TailnetParseError) {
             try self.init(
                 nodeID: TailnetStableNodeID(validating: whois.stableNodeID).rawValue,
                 loginName: whois.loginName,
                 tags: Set(whois.tags),
-                isOnline: !whois.isExpired && (whois.isOnline ?? true)
+                isOnline: whois.isOnline ?? true
             )
         } catch {
             throw .tailscalePeerDenied("the whois reply holds \(error)")

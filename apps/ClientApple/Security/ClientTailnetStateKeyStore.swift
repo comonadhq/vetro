@@ -19,6 +19,10 @@ struct ClientTailnetStateKeyStore: Sendable {
             }
             return SymmetricKey(data: saved)
         }
+        return try replaceKey()
+    }
+
+    func replaceKey() throws(ClientKeychainError) -> SymmetricKey {
         let key = SymmetricKey(size: .bits256)
         let raw = key.withUnsafeBytes { Data($0) }
         try backend.writeData(raw, service: Self.defaultService, account: Self.defaultAccount)

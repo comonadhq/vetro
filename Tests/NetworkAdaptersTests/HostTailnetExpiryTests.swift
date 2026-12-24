@@ -68,6 +68,11 @@ struct HostTailnetExpiryTests {
                 reads: [.success(awaitingSignInStatus())],
                 endsSession: true
             ),
+            NodeLossRow(
+                testDescription: "waiting for device approval",
+                reads: [.success(awaitingApprovalStatus())],
+                endsSession: true
+            ),
             NodeLossRow(testDescription: "stopped", reads: [.success(stoppedStatus)], endsSession: true),
             NodeLossRow(
                 testDescription: "two failed status reads in a row",
@@ -113,7 +118,7 @@ struct HostTailnetExpiryTests {
             await driver.answerStatusRead(read)
         }
         if row.endsSession {
-            await sessionEnds.untilEnded()
+            await sessionEnds.untilEnded(within: .seconds(5))
         } else {
             await driver.untilStatusReadWaits()
         }
@@ -129,19 +134,16 @@ struct HostTailnetExpiryTests {
 
 private actor SessionEndWatch {
     private(set) var endedSessions = 0
-    private var waiter: CheckedContinuation<Void, Never>?
 
     func markEnded() {
         endedSessions += 1
-        waiter?.resume()
-        waiter = nil
     }
 
-    func untilEnded() async {
-        guard endedSessions == 0 else {
-            return
+    func untilEnded(within limit: Duration) async {
+        let deadline = ContinuousClock.now + limit
+        while endedSessions == 0, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
         }
-        await withCheckedContinuation { waiter = $0 }
     }
 }
 
@@ -186,6 +188,16 @@ private func keyExpiredStatus() throws -> TailnetNodeStatus {
         signInURL: nil,
         selfNode: hostNode(keyExpiry: Date(timeIntervalSince1970: 0)),
         homeRelayRegion: nil,
+        peers: []
+    )
+}
+
+private func awaitingApprovalStatus() throws -> TailnetNodeStatus {
+    try TailnetNodeStatus(
+        backendState: .needsMachineAuth,
+        signInURL: nil,
+        selfNode: hostNode(),
+        homeRelayRegion: "lhr",
         peers: []
     )
 }

@@ -1,9 +1,11 @@
+import CryptoKit
 import Foundation
 import Network
 import TransportCore
 
 /// The Tailnet Node of the Host. It relays tailnet port 47800 into a loopback QUIC listener.
 /// The served arbiter has a peer verifier while the node runs. A node loss ends each tailnet Session.
+/// Each later status read of a running node checks each tailnet peer again.
 public actor HostTailnet {
     private struct Served {
         let arbiter: HostSessionArbiter
@@ -31,16 +33,32 @@ public actor HostTailnet {
     private var served: Served?
     private var servingGeneration: UInt64 = 0
     private var followTask: Task<Void, Never>?
+    private var peerCheckTask: Task<Void, Never>?
     private var isChangingNode = false
     private var nodeChangeWaiters: [CheckedContinuation<Void, Never>] = []
 
-    public init(driver: any TailnetNodeDriver, configuration: TailnetNodeConfiguration) {
-        self.init(driver: driver, configuration: configuration, polling: .standard)
+    /// Each Sign Out and each state reset calls `renewStateKey`, so the next sign-in uses a new state key.
+    public init(
+        driver: any TailnetNodeDriver,
+        configuration: TailnetNodeConfiguration,
+        renewStateKey: @escaping TailnetStateKeyRenewal
+    ) {
+        self.init(driver: driver, configuration: configuration, polling: .standard, renewStateKey: renewStateKey)
     }
 
-    init(driver: any TailnetNodeDriver, configuration: TailnetNodeConfiguration, polling: TailnetStatusPolling) {
+    init(
+        driver: any TailnetNodeDriver,
+        configuration: TailnetNodeConfiguration,
+        polling: TailnetStatusPolling,
+        renewStateKey: @escaping TailnetStateKeyRenewal = { SymmetricKey(size: .bits256) }
+    ) {
         self.driver = driver
-        runtime = TailnetNodeRuntime(driver: driver, configuration: configuration, polling: polling)
+        runtime = TailnetNodeRuntime(
+            driver: driver,
+            configuration: configuration,
+            polling: polling,
+            renewStateKey: renewStateKey
+        )
     }
 
     public func stateUpdates() async -> AsyncStream<TailnetNodeState> {
@@ -53,7 +71,9 @@ public actor HostTailnet {
         await runtime.statusUpdates()
     }
 
+    /// A Sign Out or a state reset in progress ends before the sign-in starts, so the sign-in uses the new state key.
     public func signIn() async throws(TailnetDriverError) {
+        await untilNodeChangeEnds()
         try await runtime.signIn()
     }
 
@@ -61,6 +81,7 @@ public actor HostTailnet {
     /// the node ID of each Pairing in `pairings`. Each Pairing, its key and each LAN Session stay.
     /// A stopped node opens from its state for the logout, with no relay.
     /// A stopped node with no saved state makes no logout and throws `logoutFailed(.notStarted)`.
+    /// After a logout that passed, a second call only erases what stays and does not log out again.
     /// A tailnet node ID save in progress ends before the logout, and no later save can start.
     /// A restart of a Rename in progress ends before the Sign Out starts.
     public func signOut(pairings: any PeerStore) async throws(TailnetSignOutError) {
@@ -145,6 +166,10 @@ public actor HostTailnet {
         await detach()
         let generation = servingGeneration
         served = Served(arbiter: arbiter, loopbackPort: quicLoopbackPort, relayedNode: nil)
+        await untilNodeChangeEnds()
+        guard generation == servingGeneration else {
+            return
+        }
         do throws(TailnetDriverError) {
             try await runtime.start()
         } catch {
@@ -167,6 +192,10 @@ public actor HostTailnet {
     /// Stops the node and removes the files in its state directory. The node is then signed out,
     /// so the next sign-in makes a new node with a new stable node ID.
     public func resetState() async throws(TailnetDriverError) {
+        await beginNodeChange()
+        defer {
+            endNodeChange()
+        }
         await detach()
         try await runtime.reset()
     }
@@ -189,6 +218,11 @@ public actor HostTailnet {
             return
         }
         isChangingNode = false
+    }
+
+    private func untilNodeChangeEnds() async {
+        await beginNodeChange()
+        endNodeChange()
     }
 
     private func detach() async {
@@ -220,6 +254,16 @@ public actor HostTailnet {
         }
     }
 
+    private func checkPeers(of arbiter: HostSessionArbiter) {
+        guard peerCheckTask == nil else {
+            return
+        }
+        peerCheckTask = Task {
+            await arbiter.recheckTailnetPeers()
+            peerCheckTask = nil
+        }
+    }
+
     private func follow(_ state: TailnetNodeState, generation: UInt64) async {
         guard generation == servingGeneration,
               let current = served,
@@ -229,6 +273,9 @@ public actor HostTailnet {
         }
         let target = RelayedNode(state)
         guard target != current.relayedNode else {
+            if target != nil {
+                checkPeers(of: current.arbiter)
+            }
             return
         }
         await driver.closeRelays()
