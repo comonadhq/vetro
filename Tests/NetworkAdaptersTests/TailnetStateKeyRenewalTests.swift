@@ -52,6 +52,52 @@ struct TailnetStateKeyRenewalTests {
         try FileManager.default.removeItem(at: stateDirectory)
     }
 
+    @Test("A Stop Hosting while the node closes does not stop the erase of a Sign Out [control:state-erase-completes]")
+    func stopHostingDuringASignOutKeepsTheErase() async throws {
+        let stateDirectory = try makeStateDirectory()
+        let driver = FakeTailnetNodeDriver()
+        let nextKey = SymmetricKey(size: .bits256)
+        let tailnet = HostTailnet(
+            driver: driver,
+            configuration: configuration(stateDirectory),
+            polling: Self.slowPolling
+        ) { nextKey }
+        await driver.holdNext(.stop)
+        let signingOut = Task { try await tailnet.signOut(pairings: InMemoryPeerStore()) }
+        await driver.untilHeld(.stop)
+
+        await tailnet.stopServing()
+        await driver.releaseHeld(.stop)
+        try await signingOut.value
+        try await tailnet.signIn()
+
+        #expect(await driver.lastStartedStateKey == nextKey)
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
+
+    @Test("A sign-in while the node closes makes the Sign Out report saved state [control:state-erase-cut-short]")
+    func signInDuringASignOutReportsSavedState() async throws {
+        let stateDirectory = try makeStateDirectory()
+        let driver = FakeTailnetNodeDriver()
+        let tailnet = HostTailnet(
+            driver: driver,
+            configuration: configuration(stateDirectory),
+            polling: Self.slowPolling
+        )
+        await driver.holdNext(.stop)
+        let signingOut = Task { try await tailnet.signOut(pairings: InMemoryPeerStore()) }
+        await driver.untilHeld(.stop)
+
+        try await tailnet.signIn()
+        await driver.releaseHeld(.stop)
+
+        await #expect(throws: TailnetSignOutError.stateFilesRemain(.stateUnreadable)) {
+            try await signingOut.value
+        }
+        await tailnet.stopServing()
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
+
     private func erase(
         _ erasure: Erasure,
         driver: FakeTailnetNodeDriver,

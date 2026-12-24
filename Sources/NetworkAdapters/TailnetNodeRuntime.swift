@@ -83,6 +83,7 @@ actor TailnetNodeRuntime {
     private var statusSubscribers: [UUID: AsyncStream<TailnetNodeStatus>.Continuation] = [:]
     private var pollTask: Task<Void, Never>?
     private var generation: UInt64 = 0
+    private var lastStartGeneration: UInt64 = 0
     private var failedReadsInARow = 0
     private static let failedReadsInARowThatLoseTheNode = 2
 
@@ -132,6 +133,7 @@ actor TailnetNodeRuntime {
             return
         }
         let started = nextGeneration()
+        lastStartGeneration = started
         try await driver.start(configuration)
         guard await readStatus(generation: started) != .superseded, pollTask == nil else {
             return
@@ -209,8 +211,8 @@ actor TailnetNodeRuntime {
 
     func reset() async throws(TailnetDriverError) {
         let resetting = await stopDriver()
-        guard resetting == generation else {
-            return
+        guard lastStartGeneration < resetting else {
+            throw .stateUnreadable
         }
         do throws(TailnetDriverError) {
             try eraseState()
