@@ -309,7 +309,9 @@
     "apps/ClientAppleTests/FunctionBlockTests.swift",
     "apps/ClientAppleTests/MacStateTests.swift",
     "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
-    "apps/ClientAppleTests/RecentWindowTests.swift"
+    "apps/ClientAppleTests/RecentWindowTests.swift",
+    "apps/ClientAppleTests/OpenWindowTests.swift",
+    "apps/ClientAppleTests/MacCheckTests.swift"
   ],
   "links": [
     {

@@ -60,9 +60,11 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 
 | Criterion | Control | Test file |
 |---|---|---|
-| MACS-1 | `mac-state-table`, `mac-answer`, `battery-one-sample`, `battery-age`, `mac-order` | `apps/ClientAppleTests/MacStateTests.swift` |
-| MACS-2 | `mac-check-scope`, `mac-check-pull`, `mac-check-route` | `apps/ClientAppleTests/MacStateTests.swift` |
-| MACS-3 | `session-end-state`, `mac-state-restart` | `apps/ClientAppleTests/MacStateTests.swift` |
+| MACS-1 | `mac-state-table`, `mac-answer`, `battery-one-sample`, `mac-order` | `apps/ClientAppleTests/MacStateTests.swift` |
+| MACS-1 | `battery-age` | `apps/ClientAppleTests/MacCheckTests.swift` |
+| MACS-2 | `mac-check-scope`, `mac-check-pull`, `mac-check-route` | `apps/ClientAppleTests/MacCheckTests.swift` |
+| MACS-3 | `session-end-state` | `apps/ClientAppleTests/MacStateTests.swift` |
+| MACS-3 | `mac-state-restart` | `apps/ClientAppleTests/MacCheckTests.swift` |
 | MACS-4 | `app-switcher-cover` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
 | MACS-4 | `app-switcher-no-mac` | `apps/ClientAppleUITests/PrivacySnapshotUITests.swift` |
 | MACS-5 | `session-screen-on`, `session-screen-off` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |

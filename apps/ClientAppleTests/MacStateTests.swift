@@ -64,7 +64,7 @@ struct MacStateTests {
 
     @Test("A Mac that waits is first, then the recent Sessions, then the paired order [control:mac-order]")
     func waitingAndRecentMacsComeFirst() {
-        let macs = ["a", "b", "c", "d", "e"].map { Self.mac("Mac \($0)", key: $0) }
+        let macs = ["a", "b", "c", "d", "e"].map { MacCheckTests.mac("Mac \($0)", key: $0) }
         func key(_ index: Int) -> String {
             macs[index].publicKeyHex
         }
@@ -121,118 +121,6 @@ struct MacStateTests {
         }
     }
 
-    @Test("A Mac with a fresh fact gets no check, and each other one gets one [control:mac-check-scope]")
-    func onlyMacsWithNoFactGetACheck() async throws {
-        let checks = CheckedAddresses(answering: [Self.address("c")])
-        let time = Mutex<Int64>(10000)
-        let (fresh, silent, answering) = (Self.mac("A", key: "a"), Self.mac("B", key: "b"), Self.mac("C", key: "c"))
-        let store = try await Self.makeStore(macs: [fresh, silent, answering], checks: checks) { time.withLock { $0 } }
-        store.recordWidgetHostPowerState(forHostPublicKeyHex: fresh.publicKeyHex, powerState: .locked)
-        await store.checkMacs()
-        #expect(await checks.all.sorted() == [Self.address("b"), Self.address("c")])
-        #expect(store.macState(of: fresh) == .known(.locked, battery: nil))
-        #expect(store.macState(of: silent) == .missed(.noAnswer))
-        #expect(store.macState(of: answering) == .known(.awake, battery: nil))
-
-        for wait in [30, 60, 120, 300, 300] as [Int64] {
-            store.recordWidgetHostPowerState(forHostPublicKeyHex: fresh.publicKeyHex, powerState: .locked)
-            store.recordWidgetHostPowerState(forHostPublicKeyHex: answering.publicKeyHex, powerState: .awake)
-            let before = await checks.all.count
-            time.withLock { $0 += wait - 1 }
-            await store.checkMacs()
-            #expect(await checks.all.count == before)
-            time.withLock { $0 += 1 }
-            store.recordWidgetHostPowerState(forHostPublicKeyHex: fresh.publicKeyHex, powerState: .locked)
-            store.recordWidgetHostPowerState(forHostPublicKeyHex: answering.publicKeyHex, powerState: .awake)
-            await store.checkMacs()
-            #expect(await checks.all.dropFirst(before) == [Self.address("b")])
-        }
-
-        await store.removeHost(fresh)
-        #expect(store.firstScreen.facts[fresh.publicKeyHex] == nil)
-    }
-
-    @Test("A saved state returns after a new start, and an old one does not [control:mac-state-restart]")
-    func savedStateReturnsAfterANewStart() async throws {
-        let time = Mutex<Int64>(10000)
-        let (first, second) = (Self.mac("A", key: "a"), Self.mac("B", key: "b"))
-        let store = try await Self.makeStore(macs: [first, second], checks: CheckedAddresses()) { time.withLock { $0 } }
-        store.recordWidgetHostPowerState(forHostPublicKeyHex: first.publicKeyHex, powerState: .locked)
-        let id = WidgetHostSnapshot.stableHostID(forPublicKeyHex: first.publicKeyHex)
-        try await waitForClientCondition(label: "the saved state") {
-            store.widgetSnapshotStore.loadRecovering().hosts.first { $0.id == id }?.powerState == .locked
-        }
-        store.firstScreen = FirstScreenRuntime()
-        store.restoreMacFacts()
-        #expect(store.macState(of: first) == .known(.locked, battery: nil))
-        #expect(store.macState(of: second) == .checking)
-
-        time.withLock { $0 += 300 }
-        store.firstScreen = FirstScreenRuntime()
-        store.restoreMacFacts()
-        #expect(store.macState(of: first) == .checking)
-    }
-
-    @Test("A pull checks each Mac, and an answer keeps the lock and the battery [control:mac-check-pull]")
-    func pullChecksEachMac() async throws {
-        let checks = CheckedAddresses(answering: [Self.address("a")])
-        let (locked, asleep, silent) = (Self.mac("A", key: "a"), Self.mac("B", key: "b"), Self.mac("C", key: "c"))
-        let store = try await Self.makeStore(macs: [locked, asleep, silent], checks: checks) { 10000 }
-        store.recordWidgetHostPowerState(forHostPublicKeyHex: locked.publicKeyHex, powerState: .locked)
-        store.recordWidgetHostPowerState(forHostPublicKeyHex: asleep.publicKeyHex, powerState: .asleep)
-        store.recordWidgetHostPowerState(forHostPublicKeyHex: silent.publicKeyHex, powerState: .awake)
-        store.firstScreen.facts[locked.publicKeyHex]?.sample = BatterySample(battery: battery, atUnixSeconds: 9900)
-
-        await store.checkMacsAgain()
-        #expect(await checks.all.count == 3)
-        #expect(store.macState(of: locked) == .known(.locked, battery: battery))
-        #expect(store.macState(of: asleep) == .known(.asleep, battery: nil))
-        #expect(store.macState(of: silent) == .missed(.noAnswer))
-    }
-
-    @Test("A Mac nearby answers at its new address, and a phone with no network asks nobody [control:mac-check-route]")
-    func nearbyMacAnswersAtItsNewAddress() async throws {
-        let checks = CheckedAddresses()
-        let mac = Self.mac("A", key: "a")
-        let store = try await Self.makeStore(macs: [mac], checks: checks) { 10000 }
-        let firstReason = store.macCheckReason
-        await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied))
-        #expect(store.macCheckReason != firstReason)
-        await store.checkMacs()
-        #expect(store.macState(of: mac) == .missed(.noNetwork))
-        #expect(await checks.all.isEmpty)
-
-        await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
-        store.setDiscoveredHostsForTesting([
-            DiscoveredLocalHost(
-                serviceName: "A",
-                domain: "local.",
-                hostPublicKeyFingerprint: String(mac.publicKeyHex.prefix(16)),
-                port: 47800,
-                endpoint: .hostPort(host: "10.0.0.7", port: 47800)
-            )
-        ])
-        await store.checkMacsAgain()
-        #expect(await checks.all == ["nearby A"])
-        #expect(store.macState(of: mac) == .known(.awake, battery: nil))
-    }
-
-    @Test("A battery sample leaves five minutes after the Mac sent it [control:battery-age]")
-    func batterySampleHasItsOwnAge() async throws {
-        let time = Mutex<Int64>(10000)
-        let mac = Self.mac("A", key: "a")
-        let store = try await Self.makeStore(macs: [mac], checks: CheckedAddresses()) { time.withLock { $0 } }
-        store.activeConnectedHostPublicKeyHex = mac.publicKeyHex
-        store.recordWidgetHostPowerState(forHostPublicKeyHex: mac.publicKeyHex, powerState: .awake)
-        try store.noteBattery(HostBatteryState(percent: 82, isCharging: false))
-        time.withLock { $0 += 299 }
-        store.recordWidgetHostPowerState(forHostPublicKeyHex: mac.publicKeyHex, powerState: .awake)
-        #expect(store.macState(of: mac) == .known(.awake, battery: battery))
-        time.withLock { $0 += 1 }
-        await store.checkMacs()
-        #expect(store.macState(of: mac) == .known(.awake, battery: nil))
-    }
-
     @Test("One battery sample ends the watch, and an open sheet keeps it [control:battery-one-sample]")
     func oneBatterySampleEndsTheWatch() async throws {
         let phone = try await makeDisplayFocusClientFixture()
@@ -275,50 +163,6 @@ struct MacStateTests {
         )
         return try WireFrame(channel: .control, payload: ControlMessage.resourceSnapshot(snapshot).encode())
     }
-
-    private static func address(_ key: Character) -> String {
-        "192.168.1.\(key.asciiValue ?? 0)"
-    }
-
-    private static func mac(_ name: String, key: String) -> PairedHostRecord {
-        PairedHostRecord(
-            hostName: name,
-            publicKeyHex: String(repeating: key, count: 64),
-            endpoints: ["lan://\(address(Character(key))):47800"],
-            pairedAtUnixSeconds: 1_800_000_000,
-            lastConnectedAtUnixSeconds: nil
-        )
-    }
-
-    private static func makeStore(
-        macs: [PairedHostRecord],
-        checks: CheckedAddresses,
-        clock: @escaping @Sendable () -> Int64
-    ) async throws -> WorkspaceStore {
-        let keychain = InMemoryClientKeychainBackend()
-        let hostStore = PairedHostStore(backend: keychain)
-        for mac in macs {
-            try await hostStore.saveHost(mac)
-        }
-        let store = try WorkspaceStore(
-            hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
-            enableBonjour: false,
-            clock: clock,
-            connectionCheckProber: { host, _, _, _ throws(NetworkAdapterError) in try await checks.check(host) },
-            bonjourCheckProber: { mac, _, _ throws(NetworkAdapterError) in
-                try await checks.check("nearby \(mac.serviceName)")
-            },
-            tailnetSettings: makeIsolatedTailnetSettings(),
-            networkPathMonitor: nil
-        )
-        await store.loadPairedHosts()
-        await store.reconcileWidgetSnapshotsOnStartup()
-        return store
-    }
 }
 
 private enum SessionStop {
@@ -326,23 +170,6 @@ private enum SessionStop {
     case macSleeps
     case connectionDrops
     case networkGoes
-}
-
-private actor CheckedAddresses {
-    private let answering: Set<String>
-    private(set) var all: [String] = []
-
-    init(answering: Set<String> = []) {
-        self.answering = answering.union(["nearby A"])
-    }
-
-    func check(_ address: String) throws(NetworkAdapterError) -> Int {
-        all.append(address)
-        guard answering.contains(address) else {
-            throw .requestTimedOut
-        }
-        return 4
-    }
 }
 
 private struct StateCase: Sendable {

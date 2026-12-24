@@ -52,10 +52,10 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 |---|---|---|
 | WINDOW-1 | `recent-windows-four`, `recent-windows-requests`, `first-screen-search-windows` | `apps/ClientAppleTests/RecentWindowTests.swift` |
 | WINDOW-1 | `first-screen-windows` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
-| WINDOW-2 | `open-window-exact`, `open-window-two-lists`, `open-function-after-connect` | `apps/ClientAppleTests/RecentWindowTests.swift` |
-| WINDOW-3 | `open-window-closed`, `open-window-blocked` | `apps/ClientAppleTests/RecentWindowTests.swift` |
-| WINDOW-4 | `open-window-locked` | `apps/ClientAppleTests/RecentWindowTests.swift` |
-| WINDOW-5 | `open-window-token`, `connect-tap-replaces`, `open-window-other-request`, `open-window-app-lock` | `apps/ClientAppleTests/RecentWindowTests.swift` |
+| WINDOW-2 | `open-window-exact`, `open-window-two-lists`, `open-function-after-connect` | `apps/ClientAppleTests/OpenWindowTests.swift` |
+| WINDOW-3 | `open-window-closed`, `open-window-blocked` | `apps/ClientAppleTests/OpenWindowTests.swift` |
+| WINDOW-4 | `open-window-locked` | `apps/ClientAppleTests/OpenWindowTests.swift` |
+| WINDOW-5 | `open-window-token`, `connect-tap-replaces`, `open-window-other-request`, `open-window-app-lock` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-6 | `recent-windows-expire`, `recent-windows-other-mac`, `recent-windows-forget` | `apps/ClientAppleTests/RecentWindowTests.swift` |
 
 `formal/OpenWindow.tla` holds the tap, the token, the lock and the list.
