@@ -87,6 +87,7 @@ extension WorkspaceStore {
     ) {
         let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: publicKeyHex)
         let now = clock()
+        noteMac(publicKeyHex, is: powerState, at: now)
         Task { @MainActor [weak self] in
             guard let self else {
                 return
@@ -194,6 +195,7 @@ extension WorkspaceStore {
                 )
             },
             updatePowerStateSnapshot: { [weak self] hostID, powerState, nowUnixSeconds in
+                await self?.noteMac(withWidgetID: hostID, is: powerState, at: nowUnixSeconds)
                 await self?.updateWidgetHostPowerStateSerialized(
                     hostID: hostID,
                     powerState: powerState,

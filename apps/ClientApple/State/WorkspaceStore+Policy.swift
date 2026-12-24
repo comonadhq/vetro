@@ -141,10 +141,10 @@ extension WorkspaceStore {
         }
         cancelFailover()
         operationState = .pairing
-        setScreenStaysOn(true)
+        holdScreen(for: .pairing, true)
         defer {
             operationState = .idle
-            setScreenStaysOn(false)
+            holdScreen(for: .pairing, false)
         }
         lastErrorMessage = nil
         connectionState = .pairing(provisionalSAS: nil)

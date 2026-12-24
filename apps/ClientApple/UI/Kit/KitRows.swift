@@ -12,10 +12,6 @@ struct KitRowGlyph: Sendable {
 }
 
 struct KitRow<Trailing: View>: View {
-    private static var largestTile: CGFloat {
-        48
-    }
-
     private let glyph: KitRowGlyph?
     private let titleText: Text
     private let subtitleText: Text?
@@ -107,7 +103,7 @@ struct KitRow<Trailing: View>: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if glyph != nil || Trailing.self != EmptyView.self {
                         HStack(spacing: KitMetrics.tileGap) {
-                            tile(size: min(tileSize, Self.largestTile))
+                            tile(size: min(tileSize, KitMetrics.largestTile))
                             Spacer(minLength: 0)
                             trailing
                         }

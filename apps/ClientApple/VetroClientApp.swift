@@ -22,6 +22,7 @@ enum ClientAppBootstrap {
     #if DEBUG
         static let privacySnapshotUITestArgument = "--vetro-ui-test-privacy-snapshot"
         static let privacySnapshotLockDisabledArgument = "--vetro-ui-test-lock-disabled"
+        static let pairedMacUITestArgument = "--vetro-ui-test-paired-mac"
         static let coldLaunchLockedUITestArgument = "--vetro-ui-test-cold-launch-locked"
 
         static func isRunningUnderTests(environment: [String: String]) -> Bool {
@@ -71,6 +72,9 @@ enum ClientAppBootstrap {
                 if !arguments.contains(privacySnapshotLockDisabledArgument) {
                     lockController.enableLock()
                 }
+                if arguments.contains(pairedMacUITestArgument) {
+                    savePairedMac(named: "Snapshot Mac", in: memoryBackend)
+                }
                 let store = WorkspaceStore(
                     hostStore: PairedHostStore(backend: memoryBackend),
                     identityStore: ClientIdentityStore(backend: memoryBackend),
@@ -108,23 +112,27 @@ enum ClientAppBootstrap {
             )
         }
 
-        @MainActor
-        private static func makeColdLaunchLockedUITestStore() -> WorkspaceStore {
-            let memoryBackend = InMemoryClientKeychainBackend()
-            let seededHost = PairedHostRecord(
-                hostName: "Secret Studio Mac",
+        private static func savePairedMac(named name: String, in backend: InMemoryClientKeychainBackend) {
+            let host = PairedHostRecord(
+                hostName: name,
                 publicKeyHex: String(repeating: "a", count: 64),
                 endpoints: ["lan://192.168.1.24:47800"],
                 pairedAtUnixSeconds: 1_796_558_400,
                 lastConnectedAtUnixSeconds: nil
             )
-            if let encoded = try? JSONEncoder().encode([seededHost]) {
-                try? memoryBackend.writeData(
+            if let encoded = try? JSONEncoder().encode([host]) {
+                try? backend.writeData(
                     encoded,
                     service: PairedHostStore.defaultService,
                     account: PairedHostStore.defaultAccount
                 )
             }
+        }
+
+        @MainActor
+        private static func makeColdLaunchLockedUITestStore() -> WorkspaceStore {
+            let memoryBackend = InMemoryClientKeychainBackend()
+            savePairedMac(named: "Secret Studio Mac", in: memoryBackend)
             let preferences = InMemoryClientPreferenceBackend()
             preferences.set(true, forKey: FaceIDLockController.preferenceKey)
             let lockController = FaceIDLockController(

@@ -65,6 +65,7 @@ extension WorkspaceStore {
                 forHostname: hostname
             )
         }
+        checkMacsAfterSignIn()
     }
 
     func saveCloudflareAccessJWT(_ jwt: String, forHostname hostname: String) async throws(ClientKeychainError) {
@@ -76,6 +77,7 @@ extension WorkspaceStore {
             }
             try await self.cloudflareAuthStore.saveAccessJWT(jwt, forHostname: hostname)
         }
+        checkMacsAfterSignIn()
     }
 
     func clearCloudflareAuth(forHostname hostname: String) async throws(ClientKeychainError) {
@@ -102,6 +104,7 @@ extension WorkspaceStore {
                 throw .sessionFailed("Could not save Cloudflare Access token to Keychain.")
             }
         }
+        checkMacsAfterSignIn()
         return jwt
     }
 
@@ -115,6 +118,7 @@ extension WorkspaceStore {
         if activeConnectedHostPublicKeyHex == record.publicKeyHex {
             await disconnect(reason: "host removed")
         }
+        forgetMac(record.publicKeyHex)
         if let attempt = pendingConnectAttempt, attempt.hostPublicKeyHex == record.publicKeyHex {
             await cancelPendingConnect(token: attempt.token, reason: "host removed")
         }

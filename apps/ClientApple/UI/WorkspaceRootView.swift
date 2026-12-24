@@ -229,6 +229,9 @@ struct WorkspaceRootView: View {
             }
         }
         .showingFunctions(of: store)
+        .onChange(of: store.isMacPictureShown, initial: true) { _, isShown in
+            store.holdScreen(for: .session, isShown)
+        }
         .onChange(of: isAnyModalPresented) { _, modalPresented in
             if !modalPresented {
                 store.shownFunction = nil

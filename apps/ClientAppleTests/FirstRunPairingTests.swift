@@ -201,6 +201,12 @@ struct FirstRunPairingTests {
         #expect(lines.contains { $0.contains("Send to Mac") }, "\(lines)")
     }
 
+    @Test("The steps for the first Mac fit an iPhone at each text size", arguments: DynamicTypeSize.allCases)
+    func stepsForTheFirstMacFitTheScreen(_ size: DynamicTypeSize) {
+        let steps = UIHostingController(rootView: MacSetupCard().dynamicTypeSize(size))
+        #expect(steps.sizeThatFits(in: CGSize(width: 361, height: 4000)).width <= 361)
+    }
+
     @Test("A found Mac shows until it is paired [control:client-nearby-macs]")
     func foundMacShowsUntilItIsPaired() async throws {
         let store = Self.makeStore(transport: CodeWatchingTransport())

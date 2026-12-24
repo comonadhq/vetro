@@ -1,0 +1,101 @@
+import CoreProtocol
+import Foundation
+import NetworkAdapters
+import SwiftUI
+import Testing
+import UIKit
+@testable import VetroClient
+
+@MainActor
+@Suite("Only a person at the device sees the Mac", .serialized)
+struct AppSwitcherCoverTests {
+    @Test("Each inactive moment covers a paired Mac, also with App Lock off [control:app-switcher-cover]")
+    func eachInactiveMomentCoversTheWindow() async throws {
+        let store = try await Self.makeStoreWithOneMac()
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            window.rootViewController = UIViewController()
+            window.makeKeyAndVisible()
+            _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
+            #expect(window.subviews.last?.accessibilityIdentifier == "vetro.windowPrivacyCover")
+            _ = store.applyScenePhaseChangeSynchronously(.active, targetWindows: [window])
+            #expect(!store.privacyCoverCoordinator.hasInstalledCover)
+
+            store.macUnlockState.isAwaitingHostResult = true
+            _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
+            #expect(store.privacyCoverCoordinator.hasInstalledCover)
+            _ = store.applyScenePhaseChangeSynchronously(.active, targetWindows: [window])
+
+            store.macUnlockState.isAuthenticating = true
+            _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
+            #expect(!store.privacyCoverCoordinator.hasInstalledCover)
+            store.macUnlockState.isAuthenticating = false
+            store.endMacUnlockPrompt(nil, ownerApproved: true)
+            #expect(!store.privacyCoverCoordinator.hasInstalledCover)
+            store.endMacUnlockPrompt(nil, ownerApproved: false)
+            #expect(store.privacyCoverCoordinator.hasInstalledCover)
+        }
+    }
+
+    @Test("The screen stays on only while the Mac picture shows [control:session-screen-on]")
+    func screenStaysOnWhileTheMacShows() async throws {
+        let lock = FaceIDLockController(
+            authPort: FixedBiometryFixturePort(biometry: .faceID),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        lock.enableLock()
+        let phone = try await makeDisplayFocusClientFixture(lock: lock)
+        let store = phone.store
+        var requests: [Bool] = []
+        store.setScreenStaysOn = { requests.append($0) }
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.makeKeyAndVisible()
+            try await waitForClientCondition(label: "on") { requests == [true] }
+            store.holdScreen(for: .pairing, true)
+            store.holdScreen(for: .pairing, false)
+            #expect(requests == [true])
+
+            await store.handleScenePhaseChange(.background)
+            try await waitForClientCondition(label: "off behind App Lock") { requests == [true, false] }
+        }
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("The end of a Session gives the screen back to iOS [control:session-screen-off]")
+    func endOfASessionGivesTheScreenBack() async throws {
+        let store = try await makeDisplayFocusClientFixture().store
+        var requests: [Bool] = []
+        store.setScreenStaysOn = { requests.append($0) }
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.makeKeyAndVisible()
+            try await waitForClientCondition(label: "on") { requests == [true] }
+            await store.disconnect(reason: "test complete")
+            try await waitForClientCondition(label: "off after the Session") { requests == [true, false] }
+        }
+    }
+
+    private static func makeStoreWithOneMac() async throws -> WorkspaceStore {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        try await hostStore.saveHost(PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: String(repeating: "a", count: 64),
+            endpoints: ["lan://192.168.1.97:47800"],
+            pairedAtUnixSeconds: 1_800_000_000,
+            lastConnectedAtUnixSeconds: nil
+        ))
+        let store = try WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            enableBonjour: false,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            networkPathMonitor: nil
+        )
+        await store.loadPairedHosts()
+        return store
+    }
+}

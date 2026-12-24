@@ -21,6 +21,14 @@ extension WorkspaceStore {
         }
     }
 
+    func askForOneResourceSample() async {
+        guard connectionState.isConnected, !productivity.isResourceWatchActive else {
+            return
+        }
+        productivity.isResourceWatchActive = true
+        await sendControlMessage(.setResourceWatch(enabled: true))
+    }
+
     func closeResourceSheet() async {
         productivity.isResourceSheetPresented = false
         guard productivity.isResourceWatchActive else {
@@ -32,7 +40,12 @@ extension WorkspaceStore {
         }
     }
 
-    func handleIncomingResourceSnapshot(_ snapshot: HostResourceSnapshot) {
+    func handleIncomingResourceSnapshot(_ snapshot: HostResourceSnapshot) async {
         productivity.latestResourceSnapshot = snapshot
+        noteBattery(snapshot.battery)
+        if productivity.isResourceWatchActive, !isResourceSheetPresented {
+            productivity.isResourceWatchActive = false
+            await sendControlMessage(.setResourceWatch(enabled: false))
+        }
     }
 }

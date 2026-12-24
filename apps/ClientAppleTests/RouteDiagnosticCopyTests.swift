@@ -28,6 +28,7 @@ struct RouteDiagnosticCopyTests {
             .dualWSSProberNotConfigured,
             .tailscaleLocalAPIUnavailable(detail: "socket closed"),
             .hostBusy,
+            .differentAppVersion,
             .connectionFailed(detail: "ECONNREFUSED"),
             .connectionClosedBeforeHandshake,
             .cloudflareJWKSUnavailable(detail: "offline"),
@@ -40,6 +41,7 @@ struct RouteDiagnosticCopyTests {
         var statuses: [RouteDiagnosticStatus] = [
             .reachable(latencyMs: 12),
             .authFailed(.hostRejectedClientKey),
+            .authFailed(.hostIdentityMismatch),
             .authFailed(.cloudflareAccessSignInRequired),
             .authFailed(.cloudflareAccessDenied),
             .authFailed(.quickTunnelApprovalDenied),

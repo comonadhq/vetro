@@ -4,6 +4,7 @@ import TransportCore
 
 public enum RouteAuthFailureReason: Equatable, Sendable {
     case hostRejectedClientKey
+    case hostIdentityMismatch
     case cloudflareAccessSignInRequired
     case cloudflareAccessDenied
     case quickTunnelApprovalDenied
@@ -16,6 +17,7 @@ public enum RouteUnreachableReason: Equatable, Sendable {
     case dualWSSProberNotConfigured
     case tailscaleLocalAPIUnavailable(detail: String)
     case hostBusy
+    case differentAppVersion
     case connectionFailed(detail: String)
     case connectionClosedBeforeHandshake
     case cloudflareJWKSUnavailable(detail: String)
@@ -200,7 +202,7 @@ private extension ConnectionCheckEngine {
                 using: hostAddressResolver
             )
         } catch {
-            return RouteDiagnosticResult(route: route, status: mapProbeError(error))
+            return RouteDiagnosticResult(route: route, status: Self.routeStatus(of: error))
         }
         guard let target = TailscaleAddressClassifier.resolveDialTarget(
             for: route,
@@ -250,7 +252,7 @@ private extension ConnectionCheckEngine {
                 return await runner.run()
             }
         } catch {
-            return mapProbeError(error)
+            return Self.routeStatus(of: error)
         }
     }
 
@@ -266,7 +268,7 @@ private extension ConnectionCheckEngine {
             return ProbeAttemptOutcome(status: .reachable(latencyMs: max(0, latencyMs)), settlesRoute: true)
         } catch {
             return ProbeAttemptOutcome(
-                status: mapProbeError(error),
+                status: Self.routeStatus(of: error),
                 settlesRoute: !error.isAddressReachabilityFailure
             )
         }
@@ -293,7 +295,7 @@ private extension ConnectionCheckEngine {
         } catch {
             return RouteDiagnosticResult(
                 route: route,
-                status: mapProbeError(error)
+                status: Self.routeStatus(of: error)
             )
         }
     }
@@ -304,8 +306,8 @@ private extension ConnectionCheckEngine {
             + Double(diff.components.attoseconds) / 1_000_000_000_000_000_000.0
     }
 
-    func mapProbeError(_ error: NetworkAdapterError) -> RouteDiagnosticStatus {
-        if let tunnelStatus = mapCloudflareProbeError(error) {
+    static func routeStatus(of error: NetworkAdapterError) -> RouteDiagnosticStatus {
+        if let tunnelStatus = cloudflareStatus(of: error) {
             return tunnelStatus
         }
         switch error {
@@ -313,8 +315,12 @@ private extension ConnectionCheckEngine {
             return .peerDeniedByHost(detail: reason)
         case let .tailscaleLocalAPIUnavailable(reason):
             return .unreachable(.tailscaleLocalAPIUnavailable(detail: reason))
-        case .unauthorizedPeer, .noise:
+        case .unauthorizedPeer:
             return .authFailed(.hostRejectedClientKey)
+        case .noise:
+            return .authFailed(.hostIdentityMismatch)
+        case .protocolViolation(.unsupportedProtocolVersion):
+            return .unreachable(.differentAppVersion)
         case .hostBusy:
             return .unreachable(.hostBusy)
         case .requestTimedOut:
@@ -328,7 +334,7 @@ private extension ConnectionCheckEngine {
         }
     }
 
-    func mapCloudflareProbeError(_ error: NetworkAdapterError) -> RouteDiagnosticStatus? {
+    static func cloudflareStatus(of error: NetworkAdapterError) -> RouteDiagnosticStatus? {
         switch error {
         case .cloudflareAccessUnauthorized:
             .authFailed(.cloudflareAccessSignInRequired)
@@ -349,5 +355,11 @@ private extension ConnectionCheckEngine {
         default:
             nil
         }
+    }
+}
+
+public extension ConnectionCheckEngine {
+    static func status(of error: NetworkAdapterError) -> RouteDiagnosticStatus {
+        routeStatus(of: error)
     }
 }

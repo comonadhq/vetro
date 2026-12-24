@@ -244,6 +244,7 @@ extension WorkspaceStore {
                 return await client.wakeHost(request)
             },
             updatePowerStateSnapshot: { [weak self] hostID, powerState, nowUnixSeconds in
+                await self?.noteMac(withWidgetID: hostID, is: powerState, at: nowUnixSeconds)
                 await self?.updateWidgetHostPowerStateSerialized(
                     hostID: hostID,
                     powerState: powerState,

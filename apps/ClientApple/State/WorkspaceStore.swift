@@ -167,7 +167,7 @@ final class WorkspaceStore {
     @ObservationIgnored var failoverTask: Task<Void, Never>?
     @ObservationIgnored var failoverTargetHost: PairedHostRecord?
     @ObservationIgnored var pendingHostUpdateReconnect: PendingHostUpdateReconnect?
-    @ObservationIgnored var lastNetworkPathSnapshot: NetworkPathSnapshot?
+    var lastNetworkPathSnapshot: NetworkPathSnapshot?
     @ObservationIgnored var networkPathTask: Task<Void, Never>?
     var activeSessionToken = UUID()
     var tailnetNodeState: TailnetNodeState = .stopped
@@ -182,6 +182,8 @@ final class WorkspaceStore {
     var pairingEntry: PairingEntry?
     var openPage: WorkspacePage?
     var shownFunction: VetroFunction?
+    var firstScreen = FirstScreenRuntime()
+    @ObservationIgnored var screenHolds: Set<ScreenHold> = []
     var tailnetSignInPhase: TailnetSignInPhase = .idle
     var tailnetSignInSheet: TailnetSignInSheet?
     var tailnetSignOutFailure: TailnetSignOutError?
@@ -346,6 +348,7 @@ extension WorkspaceStore {
 
     func startDiscoveryAndLoad() async {
         await loadPairedHosts()
+        restoreMacFacts()
         await loadDeviceGroups()
         await refreshEntitlement()
         await enqueueTailnetPolicy().value

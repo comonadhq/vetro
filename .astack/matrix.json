@@ -53,7 +53,8 @@
     "docs/reference/b20-s3-first-run-contract.md",
     "docs/reference/b20-s7-practice-contract.md",
     "docs/reference/b20-s8-function-homes-contract.md",
-    "docs/reference/b20-s9-function-search-contract.md"
+    "docs/reference/b20-s9-function-search-contract.md",
+    "docs/reference/b20-s10-first-screen-macs-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -300,7 +301,9 @@
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
     "apps/ClientAppleUITests/FunctionHomesUITests.swift",
     "apps/ClientAppleTests/VetroFunctionTests.swift",
-    "apps/ClientAppleTests/FunctionBlockTests.swift"
+    "apps/ClientAppleTests/FunctionBlockTests.swift",
+    "apps/ClientAppleTests/MacStateTests.swift",
+    "apps/ClientAppleTests/AppSwitcherCoverTests.swift"
   ],
   "links": [
     {
@@ -2413,6 +2416,51 @@
         "wake-blocks",
         "function-stays",
         "view-only-keeps-tools"
+      ]
+    },
+    {
+      "criterion": "MACS-1",
+      "controls": [
+        "mac-state-table",
+        "mac-answer",
+        "battery-one-sample",
+        "battery-age",
+        "mac-order"
+      ]
+    },
+    {
+      "criterion": "MACS-2",
+      "controls": [
+        "mac-check-scope",
+        "mac-check-pull",
+        "mac-check-route"
+      ]
+    },
+    {
+      "criterion": "MACS-3",
+      "controls": [
+        "session-end-state",
+        "mac-state-restart"
+      ]
+    },
+    {
+      "criterion": "MACS-4",
+      "controls": [
+        "app-switcher-cover",
+        "app-switcher-no-mac"
+      ]
+    },
+    {
+      "criterion": "MACS-5",
+      "controls": [
+        "session-screen-on",
+        "session-screen-off"
+      ]
+    },
+    {
+      "criterion": "MACS-6",
+      "controls": [
+        "first-screen-voice"
       ]
     }
   ],

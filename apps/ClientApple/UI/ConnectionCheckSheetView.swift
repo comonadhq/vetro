@@ -177,17 +177,29 @@ private struct ConnectionCheckRouteRow: View {
     let onConfigureCloudflare: (String) -> Void
 
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: KitMetrics.tileGap) {
-            KitGlyphTile(systemImage: glyphName, tint: glyphTint, size: tileSize)
-                .padding(.top, 2)
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let row = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: KitMetrics.tileGap))
+        let nameLine = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        row {
+            KitGlyphTile(
+                systemImage: glyphName,
+                tint: glyphTint,
+                size: isStacked ? min(tileSize, KitMetrics.largestTile) : tileSize
+            )
+            .padding(.top, 2)
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                nameLine {
                     Text(result.route.localizedDisplayName)
                         .font(.body)
                         .foregroundStyle(palette.textPrimary.color)
-                    Spacer(minLength: 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     statusBadge
                 }
                 Text(verbatim: result.route.canonicalString)
@@ -219,7 +231,10 @@ private struct ConnectionCheckRouteRow: View {
         }
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 12)
-        .containerValue(\.kitDividerLeading, KitMetrics.rowInset + tileSize + KitMetrics.tileGap)
+        .containerValue(
+            \.kitDividerLeading,
+            isStacked ? KitMetrics.rowInset : KitMetrics.rowInset + tileSize + KitMetrics.tileGap
+        )
     }
 
     private var glyphName: String {

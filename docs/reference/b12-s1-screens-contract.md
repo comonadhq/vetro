@@ -121,7 +121,7 @@ The references are input only. This document uses a neutral key for each referen
 - `docs/reference/b20-s8-function-homes-contract.md` gives the place of each function. It replaces the Macs page and the Cloudflare page of this contract.
 - `MacDetailsSheetView` and `MacDetailsModel` show each saved route, Mac Kind, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
 - `TailnetPageView`, `TailnetJoinCardView`, `PersonalUpgradeSheetView` and `ConnectionCheckSheetView` use the grouped kit cards and system glyphs (`apps/ClientApple/UI/`).
-- `WorkspaceLobbyView` shows Settings and Add Mac buttons, one card of Macs and the found Macs. With no paired Mac, it shows two steps and Scan the Code (`apps/ClientApple/UI/WorkspaceLobbyView.swift`).
+- `WorkspaceLobbyView` shows Settings and Add Mac buttons, one card for each Mac and the found Macs. `docs/reference/b20-s10-first-screen-macs-contract.md` gives the state of a Mac. With no paired Mac, it shows two steps and Scan the Code (`apps/ClientApple/UI/WorkspaceLobbyView.swift`).
 - `RemoteAccessSection.swift` is deleted, and `WorkspaceRootView` presents Settings and Mac Details sheets cleanly (`apps/ClientApple/UI/WorkspaceRootView.swift`).
 - `FoldGeometryAdapter` resolves `.fullScreen` on an iPad with a hardware keyboard or pointer, so the video fills the safe area (`apps/ClientApple/Layout/FoldGeometryAdapter.swift`).
 - `HardwareInputObserverModifier` tracks connected keyboards and pointers, and `WorkspaceRootView` keeps `More` on screen in a dark overlay bar (`apps/ClientApple/Layout/WorkspaceLayoutObservers.swift`).

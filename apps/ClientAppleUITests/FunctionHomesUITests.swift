@@ -48,6 +48,22 @@ final class FunctionHomesUITests: XCTestCase {
         XCTAssertFalse(lock.isEnabled)
     }
 
+    // [control:first-screen-voice]
+    func testEachMacSpeaksItsNameItsStateAndItsBattery() {
+        let app = launch("lobby")
+        let rows = app.buttons.matching(identifier: "lobby.mac")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(
+            rows.allElementsBoundByIndex.map(\.label),
+            ["Studio Mac, Awake, Battery 82%, Charging", "MacBook Pro, Asleep"]
+        )
+        for name in ["Studio Mac", "MacBook Pro"] {
+            let details = app.buttons["Details for \(name)"]
+            XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), 44)
+        }
+        XCTAssertGreaterThanOrEqual(rows.firstMatch.frame.height, 44)
+    }
+
     // [control:view-only-keeps-tools]
     func testThisMacKeepsItsToolsInViewOnlyAndSaysWhy() {
         let app = launch("workspace-mac-panel-view-only")

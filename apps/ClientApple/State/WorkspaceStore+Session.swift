@@ -228,6 +228,7 @@ extension WorkspaceStore {
         waitForHostPublicKeyHex: String? = nil
     ) async {
         let token = activeSessionToken
+        noteSessionEnd(.closed)
         cancelPendingMacUnlockFlow(clearNotice: true)
         let hasEstablishedSession: Bool = if case .active = sessionStateMachine.phase {
             sessionStateMachine.isNegotiated
@@ -351,6 +352,7 @@ extension WorkspaceStore {
             (productivity.hostUpdate.relaunchingSessionToken == token ? productivity.hostUpdate
                 .relaunchingTarget : nil)
         let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
+        noteSessionEnd(suppressAutoFailoverForSleep ? .macSleeps : allowAutoFailover ? .lost : .closed)
         let effectiveAllowAutoFailover = allowAutoFailover && !suppressAutoFailoverForSleep
         let droppedHostKey = activeConnectedHostPublicKeyHex
         let droppedHostRecord = droppedHostKey.flatMap { key in

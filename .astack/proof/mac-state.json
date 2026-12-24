@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "change": "mac-state",
+  "base": "b0764fc72c09e75c0b6ff9921cf131c42ab91ebf",
+  "scope": [
+    {
+      "path": "Sources/**",
+      "obligation": "MACS-1"
+    },
+    {
+      "path": "Tests/**",
+      "obligation": "MACS-1"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "MACS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "MACS-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "MACS-4"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "MACS-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "MACS-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "MACS-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/WorkspaceStore+FirstScreen.swift",
+      "symbol": "FirstScreenRuntime"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "The app switcher shows no Mac.",
+        "modelRef": "TheAppSwitcherShowsNoMac"
+      },
+      {
+        "name": "Only the Mac itself says that it sleeps.",
+        "modelRef": "OnlyTheMacSaysThatItSleeps"
+      },
+      {
+        "name": "A lost Session makes no claim about the Mac.",
+        "modelRef": "ALostSessionClaimsNothing"
+      },
+      {
+        "name": "The screen stays on only while the Mac picture shows.",
+        "modelRef": "TheScreenStaysOnOnlyForThePicture"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "MACS-1",
+        "MACS-2",
+        "MACS-3",
+        "MACS-4",
+        "MACS-5",
+        "MACS-6"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "One state for one Mac, from its last fact, its missed checks and the time."
+    },
+    "objects": [
+      {
+        "name": "Fact",
+        "link": {
+          "path": "apps/ClientApple/State/MacState.swift",
+          "symbol": "MacFact"
+        }
+      },
+      {
+        "name": "State",
+        "link": {
+          "path": "apps/ClientApple/State/MacState.swift",
+          "symbol": "MacState"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "of",
+        "from": "Fact",
+        "to": "State",
+        "link": {
+          "path": "apps/ClientApple/State/MacState.swift",
+          "symbol": "of"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two states are equal when they have the same condition and the same battery.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/MacStateTests.swift"
+  },
+  "abstraction": {
+    "hides": "The runtime hides the source of a fact, its age and the wait between two checks.",
+    "callersKnow": [
+      "A row reads one state.",
+      "A source writes one fact or one missed check."
+    ],
+    "deletionTest": "Without the type, the row, the widget and the check loop hold their own age rules.",
+    "alternatives": [
+      {
+        "name": "Ask each Mac again and again while the screen is open",
+        "rejectedBecause": "It uses the battery of the phone and can wake a sleeping Mac."
+      },
+      {
+        "name": "A new status message of the Mac",
+        "rejectedBecause": "It needs a new protocol version. B21/S3 owns it."
+      },
+      {
+        "name": "Show the saved address in the row",
+        "rejectedBecause": "It does not say if the Mac answers."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+FirstScreen.swift",
+          "symbol": "noteSessionEnd"
+        },
+        "modelAction": "EndSession"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+FirstScreen.swift",
+          "symbol": "checkMacs"
+        },
+        "modelAction": "StartCheck"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+FirstScreen.swift",
+          "symbol": "check"
+        },
+        "modelAction": "EndCheck"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Lifecycle.swift",
+          "symbol": "applyScenePhaseChangeSynchronously"
+        },
+        "modelAction": "LeaveTheApp"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Lifecycle.swift",
+          "symbol": "endMacUnlockPrompt"
+        },
+        "modelAction": "LeaveDuringPrompt"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+ScreenHold.swift",
+          "symbol": "holdScreen"
+        },
+        "modelAction": "Unlock"
+      }
+    ],
+    "omitted": [
+      "The model has one Mac. A table test holds the order of more Macs.",
+      "The model has one age step. A table test holds each limit in seconds.",
+      "The model does not hold the battery, the route of a check or the Cloudflare sign-in.",
+      "The model joins a good Face ID and the return to the app in one step."
+    ]
+  },
+  "model": {
+    "module": "formal/FirstScreenMacs.tla",
+    "config": "formal/FirstScreenMacs.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One Mac, one phone and two age steps."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "TheAppSwitcherShowsNoMac",
+      "TheScreenStaysOnOnlyForThePicture",
+      "AHiddenScreenChecksNothing",
+      "OnlyTheMacSaysThatItSleeps",
+      "ALostSessionClaimsNothing"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/FirstScreenMacs.tla",
+      "action": "LeaveTheApp",
+      "original": "    /\\ active' = FALSE\n    /\\ cover' = TRUE\n",
+      "replacement": "    /\\ active' = FALSE\n    /\\ cover' = appLock\n",
+      "defect": "With App Lock off, the app switcher shows the Mac picture.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheAppSwitcherShowsNoMac"
+      }
+    },
+    {
+      "file": "formal/FirstScreenMacs.tla",
+      "action": "LeaveDuringPrompt",
+      "original": "    /\\ prompt' = FALSE\n    /\\ cover' = TRUE\n",
+      "replacement": "    /\\ prompt' = FALSE\n    /\\ cover' = cover\n",
+      "defect": "A person leaves during the Face ID prompt, and the app switcher shows the Mac picture.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheAppSwitcherShowsNoMac"
+      }
+    },
+    {
+      "file": "formal/FirstScreenMacs.tla",
+      "action": "LeaveTheApp",
+      "original": "    /\\ screenOn' = (session /\\ ~appLock)\n    /\\ checking' = FALSE\n",
+      "replacement": "    /\\ screenOn' = (session /\\ ~appLock)\n    /\\ checking' = checking\n",
+      "defect": "A check continues behind the app switcher.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AHiddenScreenChecksNothing"
+      }
+    },
+    {
+      "file": "formal/FirstScreenMacs.tla",
+      "action": "EndSession",
+      "original": "    /\\ screenOn' = FALSE\n    /\\ fact' = CASE",
+      "replacement": "    /\\ screenOn' = screenOn\n    /\\ fact' = CASE",
+      "defect": "The screen stays on after the end of the Session.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheScreenStaysOnOnlyForThePicture"
+      }
+    },
+    {
+      "file": "formal/FirstScreenMacs.tla",
+      "action": "EndSession",
+      "original": "[] OTHER -> \"none\"\n    /\\ age' = 0\n    /\\ lastWord' = word",
+      "replacement": "[] OTHER -> \"asleep\"\n    /\\ age' = 0\n    /\\ lastWord' = word",
+      "defect": "A lost Session shows the Mac as asleep.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyTheMacSaysThatItSleeps"
+      }
+    }
+  ],
+  "limits": [
+    "No person measured the Auto-Lock time on a real device yet.",
+    "Nobody measured if a check can wake a sleeping Mac on a home network."
+  ]
+}

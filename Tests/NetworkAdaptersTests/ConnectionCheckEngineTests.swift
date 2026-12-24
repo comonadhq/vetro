@@ -56,6 +56,17 @@ struct ConnectionCheckEngineTests {
         #expect(combinedResult.status == .unreachable(.timedOut))
     }
 
+    @Test("A probe error says if the Mac answered, if another Mac answered, or if nobody did", arguments: [
+        (NetworkAdapterError.unauthorizedPeer, RouteDiagnosticStatus.authFailed(.hostRejectedClientKey)),
+        (.noise(.authenticationFailed), .authFailed(.hostIdentityMismatch)),
+        (.protocolViolation(.unsupportedProtocolVersion(9)), .unreachable(.differentAppVersion)),
+        (.hostBusy, .unreachable(.hostBusy)),
+        (.requestTimedOut, .unreachable(.timedOut))
+    ])
+    func probeErrorSaysWhoAnswered(error: NetworkAdapterError, status: RouteDiagnosticStatus) {
+        #expect(ConnectionCheckEngine.status(of: error) == status)
+    }
+
     @Test("ConnectionCheckEngine resumes caller at deadline before slow synchronous cancellation handler finishes")
     func deadlineReturnsBeforeSlowSynchronousCancellationHandler() async {
         let hostKey = NoisePrivateKey().publicKey

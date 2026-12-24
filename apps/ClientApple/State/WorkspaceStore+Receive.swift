@@ -66,6 +66,7 @@ extension WorkspaceStore {
                 await tearDownForHostUpdateRelaunch(targetVersion: target, token: token)
             } else {
                 cancelFailover()
+                noteSessionEnd(reason == .hostSleeping ? .macSleeps : .closed)
                 await tearDownDroppedSession(reason: reason.clientMessage, token: token, allowAutoFailover: false)
             }
         case .acceptInput, .acceptMedia:
@@ -153,7 +154,7 @@ extension WorkspaceStore {
             handleIncomingPowerActionResult(result, token: token)
             return true
         case let .resourceSnapshot(snapshot):
-            handleIncomingResourceSnapshot(snapshot)
+            await handleIncomingResourceSnapshot(snapshot)
             return true
         case let .careAppList(appList):
             handleIncomingCareAppList(appList)
@@ -208,6 +209,7 @@ extension WorkspaceStore {
         loadDeviceDisplayChoice()
         startPracticeIfNeeded()
         await sendInitialProductivityStateOnWelcome()
+        await askForOneResourceSample()
     }
 
     private func validateWelcomeActivation(token: UUID) async -> Bool {

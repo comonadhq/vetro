@@ -54,6 +54,7 @@ struct ClientFailoverTests {
         try await waitUntilFailoverCondition {
             store.connectionState.isConnected && store.activeTransportRoute == tailnetRoute
         }
+        #expect(store.macState(of: record) == .known(.awake, battery: nil))
         try await verifyClickAndWiFiReturn(
             store: store,
             lanReachable: lanReachable,

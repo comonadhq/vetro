@@ -139,6 +139,7 @@ extension WorkspaceStore {
         let token = activeSessionToken
         let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
         let expectedGeneration = failoverGeneration
+        noteSessionEnd(suppressAutoFailoverForSleep ? .macSleeps : .lost)
         await tearDownDroppedSession(
             reason: dropReason,
             token: token,
@@ -417,6 +418,7 @@ extension WorkspaceStore {
             displays: session.welcome.displays,
             hostInputEnabled: session.welcome.inputEnabled
         )
+        recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .awake)
         lastErrorMessage = nil
         armPostHostUpdateVerification(resolvedHostName: resolvedHostName, token: token)
         receiveLoopTask = Task { @MainActor [weak self] in
@@ -428,7 +430,10 @@ extension WorkspaceStore {
             )
         }
         loadDeviceDisplayChoice()
-        Task { @MainActor [weak self] in await self?.sendInitialProductivityStateOnWelcome() }
+        Task { @MainActor [weak self] in
+            await self?.sendInitialProductivityStateOnWelcome()
+            await self?.askForOneResourceSample()
+        }
     }
 
     private func exhaustFailover(

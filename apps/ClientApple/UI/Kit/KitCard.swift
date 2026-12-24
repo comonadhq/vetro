@@ -5,6 +5,7 @@ private let palette = KitPalette.standard
 enum KitMetrics {
     static let cardRadius: CGFloat = 26
     static let rowInset: CGFloat = 16
+    static let largestTile: CGFloat = 48
     static let tileGap: CGFloat = 14
     static let sheetWidth: CGFloat = 600
 }

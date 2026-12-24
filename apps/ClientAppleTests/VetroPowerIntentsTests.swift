@@ -68,6 +68,7 @@ struct VetroPowerIntentsTests {
         #expect(fixture.store.connectionState == .disconnected)
         let asleepSnap = try #require(try fixture.snapshotStore.load().host(withID: fixture.hostID))
         #expect(asleepSnap.powerState == .asleep)
+        #expect(fixture.store.firstScreen.facts[hostKey.publicKey.hexString]?.condition == .asleep)
         #expect(asleepSnap.powerStateUpdatedAtUnixSeconds == 1_800_000_050)
         #expect(reloadCount.withLock { $0 } >= 2)
 

@@ -3,37 +3,6 @@ import TransportCore
 
 private let palette = KitPalette.standard
 
-struct LobbyMacChunk: Equatable, Identifiable, Sendable {
-    let hosts: [PairedHostRecord]
-    let reachCardHost: PairedHostRecord?
-    let reachCardState: TailnetReach?
-
-    var id: String {
-        hosts.map(\.publicKeyHex).joined(separator: ",")
-    }
-
-    static func build(
-        hosts: [PairedHostRecord],
-        reach: (PairedHostRecord) -> TailnetReach
-    ) -> [Self] {
-        var chunks: [Self] = []
-        var buffer: [PairedHostRecord] = []
-        for host in hosts {
-            buffer.append(host)
-            let hostReach = reach(host)
-            if hostReach != .ready,
-               TailnetJoinCard(reach: hostReach, hostName: host.hostName, isStalled: false) != nil {
-                chunks.append(Self(hosts: buffer, reachCardHost: host, reachCardState: hostReach))
-                buffer = []
-            }
-        }
-        if !buffer.isEmpty {
-            chunks.append(Self(hosts: buffer, reachCardHost: nil, reachCardState: nil))
-        }
-        return chunks
-    }
-}
-
 struct WorkspaceLobbyView: View {
     let store: WorkspaceStore
     let onOpenSettings: () -> Void
@@ -112,6 +81,12 @@ struct WorkspaceLobbyView: View {
             }
         }
         .background(palette.canvas.color.ignoresSafeArea())
+        .task(id: store.macCheckReason) {
+            await store.followMacs()
+        }
+        .refreshable {
+            await store.checkMacsAgain()
+        }
     }
 
     @ViewBuilder
@@ -140,7 +115,14 @@ struct WorkspaceLobbyView: View {
         }
         if !found.macs.isEmpty {
             KitSection(header: "Macs") {
-                ForEach(found.macs) { pairedMacRow($0) }
+                ForEach(found.macs) { host in
+                    LobbyMacRow(
+                        host: host,
+                        state: store.macState(of: host),
+                        onConnect: { connect(to: host) },
+                        onOpenDetails: { onOpenMacDetails(host) }
+                    )
+                }
             }
         }
         if !found.functions.isEmpty {
@@ -204,7 +186,7 @@ struct WorkspaceLobbyView: View {
 
     @ViewBuilder
     private var pairedMacsCard: some View {
-        let visibleHosts = store.hosts(inGroupID: store.selectedGroupID)
+        let visibleHosts = store.orderedMacs(inGroupID: store.selectedGroupID)
         if visibleHosts.isEmpty {
             KitCard {
                 KitRow(
@@ -213,60 +195,22 @@ struct WorkspaceLobbyView: View {
                 )
             }
         } else {
-            let chunks = LobbyMacChunk.build(hosts: visibleHosts) { store.tailnetReach(for: $0) }
             VStack(spacing: 12) {
-                ForEach(chunks) { chunk in
-                    KitCard {
-                        ForEach(chunk.hosts) { host in
-                            pairedMacRow(host)
-                        }
-                    }
-                    if let reachHost = chunk.reachCardHost, let reach = chunk.reachCardState {
-                        TailnetJoinCardView(
-                            store: store,
-                            reach: reach,
-                            hostName: reachHost.hostName,
-                            retryHost: reachHost,
-                            onOpenSignIn: onOpenTailnetSignIn
-                        )
-                    }
+                ForEach(visibleHosts) { host in
+                    LobbyMacCard(
+                        store: store,
+                        host: host,
+                        onConnect: { connect(to: host) },
+                        onOpenDetails: { onOpenMacDetails(host) },
+                        onOpenTailnetSignIn: onOpenTailnetSignIn
+                    )
                 }
             }
         }
     }
 
-    private func pairedMacRow(_ host: PairedHostRecord) -> some View {
-        let reach = store.tailnetReach(for: host)
-        let kind = MacDeviceKind.resolve(for: host)
-        let address = host.tailnetRoute?.magicDNSName ?? host.endpoints.first ?? String(localized: "Local Network")
-        let statusWord = TailnetReachSummary(reach: reach, hostName: host.hostName).word
-
-        return KitRow(
-            glyph: KitRowGlyph(systemImage: kind.systemImage, tint: .blue),
-            verbatimTitle: host.hostName,
-            verbatimSubtitle: address,
-            action: { Task { try? await store.connect(to: host) } },
-            trailing: {
-                HStack(spacing: 4) {
-                    Text(statusWord)
-                        .font(.subheadline)
-                        .foregroundStyle(palette.textSecondary.color)
-                        .lineLimit(1)
-                    Button {
-                        onOpenMacDetails(host)
-                    } label: {
-                        Image(systemName: "info.circle")
-                            .font(.title3)
-                            .foregroundStyle(palette.textAction.color)
-                            .frame(width: 44, height: 44)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, -6)
-                    .accessibilityLabel("Details for \(host.hostName)")
-                }
-            }
-        )
+    private func connect(to host: PairedHostRecord) {
+        Task { try? await store.connect(to: host) }
     }
 
     private func connectingCard(attempt: PendingConnectAttempt) -> some View {

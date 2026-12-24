@@ -35,6 +35,8 @@ extension RouteAuthFailureReason {
         switch self {
         case .hostRejectedClientKey:
             "Host rejected this Client key. Re-pair if this device was revoked."
+        case .hostIdentityMismatch:
+            "Another Mac answers at this address, or Vetro on the Mac is new. If this is your Mac, pair it again."
         case .cloudflareAccessSignInRequired:
             "Cloudflare Access sign-in is required."
         case .cloudflareAccessDenied:
@@ -60,6 +62,8 @@ extension RouteUnreachableReason {
             "Tailscale LocalAPI unavailable: \(detail)"
         case .hostBusy:
             "Host is busy with another active Client."
+        case .differentAppVersion:
+            "The Mac has another version of Vetro. Update Vetro on the Mac and on this device."
         case let .connectionFailed(detail):
             "Connection failed: \(detail)"
         case .connectionClosedBeforeHandshake:
@@ -102,6 +106,8 @@ extension RouteDiagnosticStatus {
             "Auth Failed"
         case .peerDeniedByHost:
             "Denied"
+        case .unreachable(.differentAppVersion):
+            "Needs Update"
         case .unreachable:
             "Unreachable"
         }

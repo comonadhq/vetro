@@ -27,6 +27,7 @@ struct FirstMacView: View {
 struct MacSetupCard: View {
     private static let downloadAddress = "vetro.comonad.co.uk/mac"
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         KitSection(header: "Set Up Your Mac") {
@@ -57,7 +58,9 @@ struct MacSetupCard: View {
     }
 
     private var textInset: CGFloat {
-        KitMetrics.rowInset + tileSize + KitMetrics.tileGap
+        dynamicTypeSize.isAccessibilitySize
+            ? KitMetrics.rowInset
+            : KitMetrics.rowInset + tileSize + KitMetrics.tileGap
     }
 
     private var address: some View {
@@ -74,7 +77,6 @@ struct MacSetupCard: View {
                 Label("Send to Mac", systemImage: "square.and.arrow.up")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(palette.textAction.color)
-                    .fixedSize()
                     .frame(minHeight: 44)
                     .contentShape(.rect)
             }

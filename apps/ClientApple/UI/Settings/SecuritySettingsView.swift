@@ -15,7 +15,7 @@ struct SecuritySettingsView: View {
     var body: some View {
         KitScrollPage {
             KitSection(
-                footer: "When enabled, Vetro hides the Mac preview in the App Switcher and asks to unlock on return."
+                footer: "The app switcher never shows your Macs, also when App Lock is off."
             ) {
                 FunctionSwitch(
                     .appLock,

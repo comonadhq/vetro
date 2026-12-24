@@ -99,6 +99,17 @@
                 _ = try? await hostStore.saveHost(studioHost)
                 _ = try? await hostStore.saveHost(laptopHost)
                 await store.loadPairedHosts()
+                store.firstScreen.facts = [
+                    Self.studioKey: MacFact(
+                        condition: .awake,
+                        atUnixSeconds: Self.fixtureNow,
+                        sample: BatterySample(
+                            battery: MacBattery(percent: 82, isCharging: true),
+                            atUnixSeconds: Self.fixtureNow
+                        )
+                    ),
+                    Self.bookKey: MacFact(condition: .asleep, atUnixSeconds: Self.fixtureNow)
+                ]
             }
         }
 
@@ -132,6 +143,7 @@
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
                 clock: { now },
+                connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut },
                 tailnetSettings: settings,
                 networkPathMonitor: nil
             )
