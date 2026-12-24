@@ -153,7 +153,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows:
             return .acceptControl(message)
         }
     }
@@ -212,6 +213,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             message.isFromClient
         case let .openApps(message):
             message.isFromClient
+        case let .windows(message):
+            message.isFromClient
         }
     }
 
@@ -238,6 +241,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             !message.isFromClient
         case let .openApps(message):
             !message.isFromClient
+        case let .windows(message):
+            !message.isFromClient
         }
     }
 
@@ -256,7 +261,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -274,6 +280,16 @@ public struct SessionStateMachine: Equatable, Sendable {
         }
         guard negotiatedFeatures?.contains(required.feature) == true else {
             throw .invalidState(expected: required.name, actual: "featureNotNegotiated")
+        }
+    }
+
+    private func requiredMacToolFeature(
+        for message: ControlMessage
+    ) -> (feature: ProtocolFeatureSet, name: String)? {
+        switch message {
+        case .cleanup, .openApps: (.groupedCleanup, "groupedCleanup")
+        case .windows: (.windowArrangement, "windowArrangement")
+        default: nil
         }
     }
 
@@ -300,8 +316,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.textEntry, "textEntry")
         case .hostAddresses:
             (.newAddresses, "newAddresses")
-        case .cleanup, .openApps:
-            (.groupedCleanup, "groupedCleanup")
+        case .cleanup, .openApps, .windows:
+            requiredMacToolFeature(for: message)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,

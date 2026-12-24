@@ -114,7 +114,7 @@ extension WorkspaceStore {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus:
+             .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus, .windows:
             break
         }
     }

@@ -84,6 +84,7 @@ public enum ControlMessage: Equatable, Sendable {
     case cleanup(CleanupMessage)
     case openApps(OpenAppsMessage)
     case hostStatus(HostStatusMessage)
+    case windows(WindowsMessage)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -146,6 +147,7 @@ public enum ControlMessage: Equatable, Sendable {
         case cleanup = 60
         case openApps = 61
         case hostStatus = 62
+        case windows = 63
     }
 
     public func encode() throws(ProtocolError) -> Data {

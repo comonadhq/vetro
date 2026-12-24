@@ -2,6 +2,9 @@ import Foundation
 
 extension ControlMessage {
     func encodeInto(_ writer: inout BinaryWriter) throws(ProtocolError) {
+        if case let .windows(message) = self {
+            return try Self.encodeWindows(message, into: &writer)
+        }
         if try encodeCoreMessage(&writer) {
             return
         }
@@ -72,7 +75,8 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows:
             return false
         }
         return true
@@ -125,7 +129,8 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows:
             break
         }
     }
@@ -164,15 +169,22 @@ extension ControlMessage {
         if let focus = try decodeTextFocus(tag: tag, reader: &reader) {
             return focus
         }
-        if let hostAddresses = try decodeHostAddressBody(tag: tag, reader: &reader) {
-            return hostAddresses
+        if let macTool = try decodeMacToolBody(tag: tag, reader: &reader) {
+            return macTool
         }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
 
-    private static let noInputBlock: UInt8 = 0
+    private static func decodeMacToolBody(tag: Tag, reader: inout BinaryReader) throws(ProtocolError) -> Self? {
+        switch tag {
+        case .windows: try .windows(decodeWindows(&reader))
+        default: try decodeHostAddressBody(tag: tag, reader: &reader)
+        }
+    }
 
-    private static func decodeInputBlockReason(
+    static let noInputBlock: UInt8 = 0
+
+    static func decodeInputBlockReason(
         _ reader: inout BinaryReader
     ) throws(ProtocolError) -> InputBlockReason? {
         let raw = try reader.readUInt8()
@@ -220,7 +232,8 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows:
             return nil
         }
     }
@@ -256,7 +269,8 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows:
             throw .unknownMessageTag(tag.rawValue)
         }
     }
@@ -312,13 +326,13 @@ extension ControlMessage {
         )
     }
 
-    private static func encodeWindowIdentity(_ identity: WindowIdentity, into writer: inout BinaryWriter) {
+    static func encodeWindowIdentity(_ identity: WindowIdentity, into writer: inout BinaryWriter) {
         writer.writeUInt32(identity.windowID)
         writer.writeInt32(identity.ownerPID)
         writer.writeUInt64(identity.catalogRevision)
     }
 
-    private static func decodeWindowIdentity(_ reader: inout BinaryReader) throws(ProtocolError) -> WindowIdentity {
+    static func decodeWindowIdentity(_ reader: inout BinaryReader) throws(ProtocolError) -> WindowIdentity {
         let windowID = try reader.readUInt32()
         let ownerPID = try reader.readInt32()
         let catalogRevision = try reader.readUInt64()
@@ -342,14 +356,7 @@ extension ControlMessage {
         writer.writeUInt64(catalogRevision)
         writer.writeUInt8(UInt8(windows.count))
         for window in windows {
-            encodeWindowIdentity(window.identity, into: &writer)
-            try writer.writeString(window.title, maxBytes: WindowDescriptor.maxTitleBytes)
-            try writer.writeString(window.applicationName, maxBytes: WindowDescriptor.maxApplicationNameBytes)
-            writer.writeBool(window.bundleID != nil)
-            if let bundleID = window.bundleID {
-                try writer.writeString(bundleID, maxBytes: WindowDescriptor.maxBundleIDBytes)
-            }
-            writer.writeUInt8(window.availability.rawValue)
+            try encodeWindow(window, into: &writer)
         }
     }
 
@@ -366,23 +373,7 @@ extension ControlMessage {
         var windows: [WindowDescriptor] = []
         windows.reserveCapacity(count)
         for _ in 0 ..< count {
-            let identity = try decodeWindowIdentity(&reader)
-            let title = try reader.readString(maxBytes: WindowDescriptor.maxTitleBytes)
-            let appName = try reader.readString(maxBytes: WindowDescriptor.maxApplicationNameBytes)
-            let bundleID = try reader.readBool()
-                ? reader.readString(maxBytes: WindowDescriptor.maxBundleIDBytes)
-                : nil
-            let rawAvailability = try reader.readUInt8()
-            guard let availability = WindowAvailability(rawValue: rawAvailability) else {
-                throw .valueOutOfRange("unknown window availability \(rawAvailability)")
-            }
-            try windows.append(WindowDescriptor(
-                identity: identity,
-                title: title,
-                applicationName: appName,
-                bundleID: bundleID,
-                availability: availability
-            ))
+            try windows.append(decodeWindow(&reader))
         }
         return .windowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows)
     }
