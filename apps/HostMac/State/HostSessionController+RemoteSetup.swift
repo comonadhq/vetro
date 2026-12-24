@@ -135,11 +135,17 @@ extension HostSessionController {
             tailnetSettings.setHasStoredSignIn(true)
             Task { await refreshTailscaleRoute() }
         }
+        if sharing.setupWork.contains(.remoteAccess) {
+            Task { await endRemoteAccessSetupIfDone() }
+        }
     }
 
     func remoteSetupDidOpen() async {
         remoteSetup.isWindowVisible = true
         openPendingSignInURLIfVisible()
+        if sharing.isManaged {
+            await beginSharingSetupWork(.remoteAccess)
+        }
         if let savedPeers = try? await peerStore.loadPeers() {
             pairedPeers = savedPeers
         }
@@ -161,7 +167,7 @@ extension HostSessionController {
 
     func remoteSetupDidClose() async {
         remoteSetup.isWindowVisible = false
-        await endSharingSetupWork(.remoteSignIn)
+        await endRemoteAccessSetupIfDone()
         let watch = remoteSetupWatch
         remoteSetupWatch = nil
         watch?.cancel()

@@ -40,7 +40,7 @@ struct HostSharingTests {
                 input: .init(
                     wish: .off,
                     devices: .loaded(count: 2),
-                    setupWork: [.pairing, .remoteSignIn, .updateResume],
+                    setupWork: [.pairing, .remoteAccess, .updateResume],
                     hasSession: true
                 ),
                 goal: .stop
@@ -115,6 +115,39 @@ struct HostSharingTests {
         #expect([atLaunch, whilePairing, afterPairing] == [false, true, false])
         #expect(pairingPort != nil)
         #expect(portWithOneDevice == pairingPort)
+        #expect(!controller.isHosting)
+    }
+
+    @Test("After an update from the phone, the setup ends the one-time start [control:host-share-update-resume]")
+    func setupEndsTheStartAfterAnUpdate() async throws {
+        let peer = try makePeer()
+        let controller = makeController(settings: .inMemory(), peers: [peer])
+        await controller.startManagingSharing(networkPaths: NoNetworkUpdates())
+        await controller.beginSharingSetupWork(.updateResume)
+        let sharesBeforeTheSetup = controller.isHosting
+
+        await controller.turnSharingOn()
+        let sharesAfterTheSetup = controller.isHosting
+        try await controller.revokePeer(peer)
+
+        #expect([sharesBeforeTheSetup, sharesAfterTheSetup] == [true, true])
+        #expect(!controller.isHosting)
+    }
+
+    @Test("With no phone, an open sign-in keeps the listener when its pane closes [control:host-share-sign-in]")
+    func openSignInKeepsTheListener() async {
+        let controller = makeController(settings: .inMemory(wish: .on), peers: [])
+        await controller.startManagingSharing(networkPaths: NoNetworkUpdates())
+        await controller.remoteSetupDidOpen()
+        let sharesWithThePane = controller.isHosting
+        controller.cloudflareSignInAttemptID = UUID()
+
+        await controller.remoteSetupDidClose()
+        let sharesDuringTheSignIn = controller.isHosting
+        controller.cloudflareSignInAttemptID = nil
+        await controller.endRemoteAccessSetupIfDone()
+
+        #expect([sharesWithThePane, sharesDuringTheSignIn] == [true, true])
         #expect(!controller.isHosting)
     }
 

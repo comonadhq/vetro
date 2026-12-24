@@ -9,7 +9,7 @@ enum SharingWish: String, Equatable, Sendable {
 
 enum SharingSetupWork: Hashable, Sendable {
     case pairing
-    case remoteSignIn
+    case remoteAccess
     case updateResume
 }
 

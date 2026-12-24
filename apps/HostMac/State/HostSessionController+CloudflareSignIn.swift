@@ -63,6 +63,7 @@ extension HostSessionController {
         if cloudflareSignInAttemptID == attemptID {
             cloudflareSignInAttemptID = nil
         }
+        await endRemoteAccessSetupIfDone()
     }
 
     func cancelCloudflareSignIn() {

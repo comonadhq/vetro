@@ -34,9 +34,28 @@ extension HostSessionController {
         sharingNetworkTask?.cancel()
     }
 
+    var canSetUpRemoteAccess: Bool {
+        !sharing.isManaged || sharing.wish == .on
+    }
+
+    func shutdownForTermination() async {
+        stopManagingSharing()
+        let deadline = ContinuousClock.now + .milliseconds(750)
+        let signInTask = cloudflareSignInTask
+        let tunnelStopTask = Task { await stopCloudflareTunnel() }
+        await stopHosting(teardownDeadline: deadline)
+        await awaitPriorHostingStop(tunnelStopTask, deadline: deadline)
+        await awaitPriorHostingStop(signInTask, deadline: deadline)
+    }
+
     func turnSharingOn() async {
-        setSharingWish(.on)
+        saveSharingOn()
         await reconcileSharing()
+    }
+
+    func saveSharingOn() {
+        setSharingWish(.on)
+        sharing.setupWork.remove(.updateResume)
     }
 
     func turnSharingOff() async {
@@ -66,9 +85,27 @@ extension HostSessionController {
         guard sharing.wish == .on else {
             throw NetworkAdapterError.connectionFailed("Sharing is off")
         }
-        await beginSharingSetupWork(.remoteSignIn)
+        await beginSharingSetupWork(.remoteAccess)
         guard isHosting else {
             throw NetworkAdapterError.connectionFailed("Sharing did not start")
+        }
+    }
+
+    func endRemoteAccessSetupIfDone() async {
+        guard !remoteSetup.isWindowVisible, !isRemoteSignInInProgress else {
+            return
+        }
+        await endSharingSetupWork(.remoteAccess)
+    }
+
+    private var isRemoteSignInInProgress: Bool {
+        guard cloudflareSignInAttemptID == nil else {
+            return true
+        }
+        return switch remoteSetup.nodeState {
+        case let .awaitingLogin(signInURL, _): signInURL == remoteSetup.openedSignInURL
+        case .starting: !tailnetSettings.hasStoredSignIn
+        case .stopped, .signedOut, .awaitingApproval, .running, .failed: false
         }
     }
 
@@ -173,7 +210,7 @@ extension HostSessionController {
             return
         }
         await reconcileSharing()
-        if isHosting, cloudflareState.activeRoute == nil {
+        if case .failed(.tunnelStartFailed) = cloudflareState.signInState {
             await restoreSavedCloudflareTunnelIfConfigured(expectedEpoch: hostingEpoch)
         }
     }

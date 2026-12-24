@@ -81,16 +81,6 @@ extension HostSessionController {
         surfaceState.displayObserver = nil
     }
 
-    func shutdownForTermination() async {
-        stopManagingSharing()
-        let deadline = ContinuousClock.now + .milliseconds(750)
-        let signInTask = cloudflareSignInTask
-        let tunnelStopTask = Task { await stopCloudflareTunnel() }
-        await stopHosting(teardownDeadline: deadline)
-        await awaitPriorHostingStop(tunnelStopTask, deadline: deadline)
-        await awaitPriorHostingStop(signInTask, deadline: deadline)
-    }
-
     func markHostingStopped() -> StoppedHostingSnapshot {
         power.sleepGate.disarm()
         disarmAndCancelRemoteUpdate()
