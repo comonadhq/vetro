@@ -287,7 +287,8 @@ enum CareAuditFormatter {
         case .auditLogProtected: "audit_log_protected"
         case .permissionDenied: "permission_denied"
         case .systemProtected, .restrictedBundle, .vetroHostProtected,
-             .runningApp, .notAppBundle, .disappeared, .walkTimedOut, .removalFailed:
+             .runningApp, .notAppBundle, .disappeared, .walkTimedOut, .removalFailed,
+             .inUse, .inCloud, .interrupted:
             extendedDenialReasonLabel(reason)
         }
     }
@@ -298,6 +299,9 @@ enum CareAuditFormatter {
         case .restrictedBundle: "restricted_bundle"
         case .vetroHostProtected: "vetro_host_protected"
         case .runningApp: "running_app"
+        case .inUse: "in_use"
+        case .inCloud: "in_cloud"
+        case .interrupted: "interrupted"
         case .notAppBundle: "not_app_bundle"
         case .disappeared: "disappeared"
         case .walkTimedOut: "walk_timed_out"

@@ -43,7 +43,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps:
             return false
         }
         return true
@@ -97,7 +97,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps:
             return nil
         }
     }

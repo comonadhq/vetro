@@ -153,7 +153,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps:
             return .acceptControl(message)
         }
     }
@@ -207,6 +207,10 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
              .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses:
             false
+        case let .cleanup(message):
+            message.isFromClient
+        case let .openApps(message):
+            message.isFromClient
         }
     }
 
@@ -229,6 +233,10 @@ public struct SessionStateMachine: Equatable, Sendable {
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
              .setOnlyThisDisplay:
             false
+        case let .cleanup(message):
+            !message.isFromClient
+        case let .openApps(message):
+            !message.isFromClient
         }
     }
 
@@ -247,7 +255,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -291,6 +299,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.textEntry, "textEntry")
         case .hostAddresses:
             (.newAddresses, "newAddresses")
+        case .cleanup, .openApps:
+            (.groupedCleanup, "groupedCleanup")
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,

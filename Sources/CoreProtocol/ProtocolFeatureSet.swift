@@ -27,6 +27,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let macCursorChoice = Self(rawValue: 1 << 23)
     public static let newAddresses = Self(rawValue: 1 << 24)
     public static let onlyThisDisplay = Self(rawValue: 1 << 32)
+    public static let groupedCleanup = Self(rawValue: 1 << 16)
 
     public static let v1Baseline: Self = [
         .virtualDisplay,
@@ -48,7 +49,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .quitReason,
         .macCursorChoice,
         .newAddresses,
-        .onlyThisDisplay
+        .onlyThisDisplay, .groupedCleanup
     ]
 
     public static func negotiateFeatures(_ local: Self, _ remote: Self) -> Self {

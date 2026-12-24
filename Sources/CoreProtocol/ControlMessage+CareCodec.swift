@@ -25,6 +25,10 @@ extension ControlMessage {
             writer.writeUInt8(kind.rawValue)
         case let .careActionResult(result):
             try Self.encodeCareActionResult(result, into: &writer)
+        case let .cleanup(message):
+            try Self.encodeCleanup(message, into: &writer)
+        case let .openApps(message):
+            try Self.encodeOpenApps(message, into: &writer)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
@@ -76,6 +80,12 @@ extension ControlMessage {
         case .careActionResult:
             try ensureCarePayloadWithinLimit(reader)
             return try .careActionResult(decodeCareActionResult(&reader))
+        case .cleanup:
+            try ensureCarePayloadWithinLimit(reader)
+            return try .cleanup(decodeCleanup(&reader))
+        case .openApps:
+            try ensureCarePayloadWithinLimit(reader)
+            return try .openApps(decodeOpenApps(&reader))
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
@@ -374,10 +384,7 @@ extension ControlMessage {
         guard let action = CareActionKind(rawValue: rawAction) else {
             throw .valueOutOfRange("unknown care action kind \(rawAction)")
         }
-        let rawStatus = try reader.readUInt8()
-        guard let status = CareActionStatus(rawValue: rawStatus) else {
-            throw .valueOutOfRange("unknown care action status \(rawStatus)")
-        }
+        let status = try decodeCareStatus(&reader)
         let removedCount = try reader.readUInt32()
         let freedBytes = try reader.readUInt64()
         let skippedEntries = try decodeSkippedEntries(&reader)
@@ -394,7 +401,15 @@ extension ControlMessage {
         )
     }
 
-    private static func encodeSkippedEntries(
+    static func decodeCareStatus(_ reader: inout BinaryReader) throws(ProtocolError) -> CareActionStatus {
+        let raw = try reader.readUInt8()
+        guard let status = CareActionStatus(rawValue: raw) else {
+            throw .valueOutOfRange("unknown care action status \(raw)")
+        }
+        return status
+    }
+
+    static func encodeSkippedEntries(
         _ entries: [CareSkippedEntry],
         into writer: inout BinaryWriter
     ) throws(ProtocolError) {
@@ -408,7 +423,7 @@ extension ControlMessage {
         }
     }
 
-    private static func decodeSkippedEntries(_ reader: inout BinaryReader) throws(ProtocolError) -> [CareSkippedEntry] {
+    static func decodeSkippedEntries(_ reader: inout BinaryReader) throws(ProtocolError) -> [CareSkippedEntry] {
         let count = try Int(reader.readUInt16())
         guard count <= CareWireLimits.maxSkippedEntries else {
             throw .valueOutOfRange("skipped entry count exceeds \(CareWireLimits.maxSkippedEntries)")

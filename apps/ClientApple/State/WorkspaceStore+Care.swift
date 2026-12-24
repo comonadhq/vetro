@@ -73,7 +73,8 @@ enum ClientCareCopy {
         case .appContainer: "App container kept"
         case .symlink: "Symbolic link skipped"
         case .outsideAllowlist, .notRegularFile, .auditLogProtected,
-             .notAppBundle, .disappeared, .walkTimedOut, .removalFailed:
+             .notAppBundle, .disappeared, .walkTimedOut, .removalFailed,
+             .inUse, .inCloud, .interrupted:
             extendedDenialLabel(reason)
         }
     }
@@ -153,7 +154,8 @@ enum ClientCareCopy {
         case .walkTimedOut: "Scan time limit reached"
         case .removalFailed: "Could not remove item"
         case .vetroHostProtected, .runningApp, .systemProtected, .restrictedBundle,
-             .permissionDenied, .appleOwnedPath, .appContainer, .symlink:
+             .permissionDenied, .appleOwnedPath, .appContainer, .symlink,
+             .inUse, .inCloud, .interrupted:
             "Protected item"
         }
     }

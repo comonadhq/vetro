@@ -229,7 +229,8 @@ struct HostUninstall: Sendable {
         case .systemProtected, .restrictedBundle: .refusedProtected
         case .outsideAllowlist, .appContainer, .appleOwnedPath, .symlink,
              .notRegularFile, .auditLogProtected, .permissionDenied,
-             .notAppBundle, .disappeared, .walkTimedOut, .removalFailed:
+             .notAppBundle, .disappeared, .walkTimedOut, .removalFailed,
+             .inUse, .inCloud, .interrupted:
             .refusedPolicy
         }
     }

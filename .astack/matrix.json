@@ -329,6 +329,7 @@
     "apps/ClientAppleTests/ClientPlanAccessTests.swift",
     "apps/HostMacTests/CareDirectorySizeTests.swift",
     "apps/HostMacTests/HostUninstallPreviewAgeTests.swift",
+    "Tests/CoreProtocolTests/CleanupProtocolTests.swift",
     "apps/HostMacTests/HostSessionEndTests.swift",
     "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
     "apps/ClientAppleTests/ClientSessionEndCardTests.swift",
@@ -2713,6 +2714,20 @@
       "criterion": "CLEAN-AGE-1",
       "controls": [
         "care-preview-age"
+      ]
+    },
+    {
+      "criterion": "CLEAN-WIRE-1",
+      "controls": [
+        "cleanup-wire",
+        "cleanup-wire-limits",
+        "cleanup-direction"
+      ]
+    },
+    {
+      "criterion": "CLEAN-DEFAULT-1",
+      "controls": [
+        "cleanup-default-groups"
       ]
     },
     {
