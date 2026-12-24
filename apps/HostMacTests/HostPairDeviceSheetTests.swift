@@ -95,31 +95,32 @@ struct HostPairDeviceSheetTests {
     }
 
     @Test(
-        "The sheet names a missing permission, and its button asks macOS [control:host-pair-permission-ask]",
+        "The sheet names a missing permission, and its button asks macOS first [control:host-pair-permission-ask]",
         arguments: [
-            PermissionCase(line: "Allow Screen Recording", hasScreen: false, asks: [.screen]),
-            PermissionCase(line: "Allow Accessibility", hasScreen: true, asks: [.control])
+            PermissionCase(line: "Allow Screen Recording", permission: .screenRecording, list: "Privacy_ScreenCapture"),
+            PermissionCase(line: "Allow Accessibility", permission: .accessibility, list: "Privacy_Accessibility")
         ]
     )
-    func sheetNamesTheMissingPermission(permission: PermissionCase) async throws {
-        let asked = PermissionRecorder(hasScreen: permission.hasScreen)
+    func sheetNamesTheMissingPermission(missing: PermissionCase) async throws {
+        let asked = PermissionRecorder(hasScreen: missing.permission == .accessibility)
         let controller = makeRemoteSetupHost(
             hostTailnet: nil,
+            openURL: { asked.record(.opened($0.query() ?? "")) },
             accessibilityChecker: asked,
             screenRecordingChecker: asked
         )
-        await controller.recheckPermissions()
-        let text = try visibleText(
-            of: MissingPermissionCard(controller: controller),
-            size: CGSize(width: 420, height: 90),
-            expecting: [permission.line, "Open System Settings"]
-        )
-        #expect(text.contains(permission.line))
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        let (sheet, window) = show(controller)
+        defer { window.orderOut(nil) }
+        let text = try await waitForVisibleText(missing.line, "Open System Settings", in: sheet)
+        #expect(text.contains(missing.line))
         #expect(text.contains("Open System Settings"))
-        #expect(asked.requests.isEmpty)
+        #expect(controller.missingPermission?.step == missing.permission.connectStep)
+        #expect(asked.steps.isEmpty)
 
-        try controller.requestPermission(for: #require(controller.missingPermission?.step))
-        #expect(asked.requests == permission.asks)
+        controller.openSystemSettings(for: missing.permission.connectStep)
+        #expect(asked.steps == [.asked(missing.permission), .opened(missing.list)])
     }
 
     @Test("A Mac with both permissions shows no line [control:host-pair-permission]")
@@ -168,27 +169,31 @@ struct HostPairDeviceSheetTests {
     }
 }
 
-enum AskedPermission: Equatable, Sendable {
-    case screen
-    case control
+enum PermissionStep: Equatable, Sendable {
+    case asked(HostPermission)
+    case opened(String)
 }
 
 struct PermissionCase: Sendable {
     let line: String
-    let hasScreen: Bool
-    let asks: [AskedPermission]
+    let permission: HostPermission
+    let list: String
 }
 
 private final class PermissionRecorder: AccessibilityPermissionChecking, ScreenRecordingPermissionChecking {
     private let hasScreen: Bool
-    private let asked = Mutex<[AskedPermission]>([])
+    private let recorded = Mutex<[PermissionStep]>([])
 
     init(hasScreen: Bool) {
         self.hasScreen = hasScreen
     }
 
-    var requests: [AskedPermission] {
-        asked.withLock { $0 }
+    var steps: [PermissionStep] {
+        recorded.withLock { $0 }
+    }
+
+    func record(_ step: PermissionStep) {
+        recorded.withLock { $0.append(step) }
     }
 
     func isAccessibilityTrusted() -> Bool {
@@ -200,10 +205,10 @@ private final class PermissionRecorder: AccessibilityPermissionChecking, ScreenR
     }
 
     func requestAccessibility() {
-        asked.withLock { $0.append(.control) }
+        record(.asked(.accessibility))
     }
 
     func requestScreenRecording() {
-        asked.withLock { $0.append(.screen) }
+        record(.asked(.screenRecording))
     }
 }

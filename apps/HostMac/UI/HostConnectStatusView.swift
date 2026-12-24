@@ -63,7 +63,7 @@ extension HostSessionController {
     func openSystemSettings(for step: HostConnectStep) {
         requestPermission(for: step)
         if let settingsURL = step.settingsURL.flatMap(URL.init(string:)) {
-            NSWorkspace.shared.open(settingsURL)
+            openURL(settingsURL)
         }
     }
 }
