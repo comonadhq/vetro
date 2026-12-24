@@ -230,9 +230,9 @@ extension HostSessionController {
             refused(.care(.cleanupPreview), requestID, nil, nil)
         case let .requestCarePreview(requestID, .uninstall(bundlePath)):
             refused(.care(.uninstallPreview), requestID, nil, bundlePath)
-        case let .confirmCarePreview(requestID, previewID, _):
+        case let .confirmCarePreview(requestID, previewID):
             refused(.care(.uninstallConfirm), requestID, previewID, nil)
-        case let .cancelCarePreview(requestID, previewID, _):
+        case let .cancelCarePreview(requestID, previewID):
             refused(.care(.uninstallCancel), requestID, previewID, nil)
         case let .cleanup(.clean(requestID, previewID, _)):
             refused(.care(.cleanupConfirm), requestID, previewID, nil)

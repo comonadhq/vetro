@@ -54,7 +54,7 @@ struct ClientCareTests {
         let previewReq = try #require(await store.requestUninstallPreview(for: sketch))
         let previewID = UUID()
         let preview = try makeSketchUninstallPreview(requestID: previewReq, previewID: previewID)
-        try await enqueueControl(.carePreview(.uninstall(preview)), on: transport)
+        try await enqueueControl(.carePreview(preview), on: transport)
         try await waitUntilCareCondition { store.careState.uninstallPreview?.previewID == previewID }
 
         let notice = String(localized: ClientCareCopy.preservedDataNotice(for: preview.preservedData))
@@ -66,15 +66,14 @@ struct ClientCareTests {
         let sentAfterCancel = await sentControlMessages(on: transport)
         #expect(sentAfterCancel.contains(.cancelCarePreview(
             requestID: cancelReq,
-            previewID: previewID,
-            kind: .uninstall
+            previewID: previewID
         )))
         #expect(store.careState.uninstallPreview == nil)
 
         let previewReq2 = try #require(await store.requestUninstallPreview(for: sketch))
         let previewID2 = UUID()
         let preview2 = try makeSketchUninstallPreview(requestID: previewReq2, previewID: previewID2)
-        try await enqueueControl(.carePreview(.uninstall(preview2)), on: transport)
+        try await enqueueControl(.carePreview(preview2), on: transport)
         try await waitUntilCareCondition { store.careState.uninstallPreview?.previewID == previewID2 }
 
         #expect(await store.confirmUninstallPreview(previewID: previewID) == nil)
@@ -82,8 +81,7 @@ struct ClientCareTests {
         let sentAfterConfirm = await sentControlMessages(on: transport)
         #expect(sentAfterConfirm.contains(.confirmCarePreview(
             requestID: confirmReq,
-            previewID: previewID2,
-            kind: .uninstall
+            previewID: previewID2
         )))
 
         let doneResult = try CareActionResult(
@@ -107,7 +105,7 @@ struct ClientCareTests {
         let closedReq = try #require(await store.openRemoveAppSheet())
         await store.closeCareSheet()
         let latePreview = try makeSketchUninstallPreview(requestID: closedReq, previewID: UUID())
-        try await enqueueControl(.carePreview(.uninstall(latePreview)), on: transport)
+        try await enqueueControl(.carePreview(latePreview), on: transport)
         try await ClientCareTestSupport.waitUntilEarlierFramesHandled(on: transport, pingTimestamp: 901)
         #expect(store.careState.uninstallPreview == nil)
 
@@ -119,7 +117,7 @@ struct ClientCareTests {
             action: .uninstallConfirm,
             status: .failed
         )
-        try await enqueueControl(.carePreview(.uninstall(wrongPreview)), on: transport)
+        try await enqueueControl(.carePreview(wrongPreview), on: transport)
         try await enqueueControl(.careActionResult(unrelatedResult), on: transport)
         try await ClientCareTestSupport.waitUntilEarlierFramesHandled(on: transport, pingTimestamp: 902)
         #expect(store.careState.uninstallPreview == nil)

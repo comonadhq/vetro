@@ -23,7 +23,7 @@ extension ClientCareTests {
             requestID: previewReq,
             previewID: previewID
         )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.uninstall(preview)), on: transport)
+        try await ClientCareTestSupport.enqueueControl(.carePreview(preview), on: transport)
         try await ClientCareTestSupport.waitUntilCareCondition {
             store.careState.uninstallPreview?.previewID == previewID
         }
@@ -114,8 +114,8 @@ extension ClientCareTests {
         #expect(store.activeCareSheet == nil)
         let sentAfterCurrent = await ClientCareTestSupport.sentControlMessages(on: transport)
         #expect(sentAfterCurrent.contains { msg in
-            if case let .cancelCarePreview(_, id, kind) = msg {
-                return id == preview2ID && kind == .uninstall
+            if case let .cancelCarePreview(_, id) = msg {
+                return id == preview2ID
             }
             return false
         })
@@ -193,7 +193,7 @@ extension ClientCareTests {
             requestID: req,
             previewID: previewID
         )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.uninstall(preview)), on: transport)
+        try await ClientCareTestSupport.enqueueControl(.carePreview(preview), on: transport)
         try await ClientCareTestSupport.waitUntilCareCondition {
             store.careState.uninstallPreview?.previewID == previewID
         }
@@ -249,8 +249,8 @@ extension ClientCareTests {
 
         let sent = await ClientCareTestSupport.sentControlMessages(on: transport)
         #expect(sent.contains { msg in
-            if case let .cancelCarePreview(_, id, kind) = msg {
-                return id == previewID && kind == .uninstall
+            if case let .cancelCarePreview(_, id) = msg {
+                return id == previewID
             }
             return false
         })
@@ -276,7 +276,7 @@ extension ClientCareTests {
             requestID: uninstallReq,
             previewID: uninstallID
         )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.uninstall(uninstallPreview)), on: transport)
+        try await ClientCareTestSupport.enqueueControl(.carePreview(uninstallPreview), on: transport)
         try await ClientCareTestSupport.waitUntilCareCondition {
             store.careState.uninstallPreview?.previewID == uninstallID
         }

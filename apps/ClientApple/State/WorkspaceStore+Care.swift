@@ -238,7 +238,7 @@ extension WorkspaceStore {
         productivity.care.pendingRequest = pending
         productivity.care.statusMessage = nil
         guard await sendCareControlMessageChecked(
-            .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall),
+            .confirmCarePreview(requestID: requestID, previewID: previewID),
             generation: generation
         ) else {
             resolveFailedCareSend(expectedPending: pending)
@@ -263,7 +263,7 @@ extension WorkspaceStore {
         let pending = PendingCareRequest.cancel(requestID: requestID, previewID: previewID)
         productivity.care.pendingRequest = pending
         guard await sendCareControlMessageChecked(
-            .cancelCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall),
+            .cancelCarePreview(requestID: requestID, previewID: previewID),
             generation: generation
         ) else {
             resolveFailedCareSend(expectedPending: pending)
@@ -291,7 +291,7 @@ extension WorkspaceStore {
             return true
         }
         _ = await sendCareControlMessageChecked(
-            .cancelCarePreview(requestID: UUID(), previewID: cancelledID, kind: .uninstall),
+            .cancelCarePreview(requestID: UUID(), previewID: cancelledID),
             generation: cancelGeneration
         )
         return true
@@ -340,11 +340,10 @@ extension WorkspaceStore {
         productivity.care.installedApps = list
     }
 
-    func handleIncomingCarePreview(_ preview: CarePreviewPayload) {
-        guard case let .uninstall(payload) = preview,
-              canControlHostCare,
+    func handleIncomingCarePreview(_ preview: UninstallPreviewPayload) {
+        guard canControlHostCare,
               productivity.care.isSheetOpen,
-              productivity.care.pendingRequest == .uninstallPreview(requestID: payload.requestID)
+              productivity.care.pendingRequest == .uninstallPreview(requestID: preview.requestID)
         else {
             return
         }
@@ -353,7 +352,7 @@ extension WorkspaceStore {
         productivity.care.isConfirming = false
         productivity.care.lastResult = nil
         productivity.care.statusMessage = nil
-        productivity.care.uninstallPreview = payload
+        productivity.care.uninstallPreview = preview
     }
 
     func handleIncomingCareActionResult(_ result: CareActionResult) {

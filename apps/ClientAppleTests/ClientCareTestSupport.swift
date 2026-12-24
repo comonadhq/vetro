@@ -148,7 +148,7 @@ enum ClientCareTestSupport {
         let requestID = try #require(await store.requestUninstallPreview(for: sketch))
         let previewID = UUID()
         let preview = try makeSketchUninstallPreview(requestID: requestID, previewID: previewID)
-        try await enqueueControl(.carePreview(.uninstall(preview)), on: transport)
+        try await enqueueControl(.carePreview(preview), on: transport)
         try await waitUntilCareCondition { store.careState.uninstallPreview?.previewID == previewID }
         return previewID
     }

@@ -5,7 +5,6 @@ public enum CareWireLimits {
     public static let maxPathBytes = 1024
     public static let maxAppNameBytes = 256
     public static let maxBundleIDBytes = 256
-    public static let maxPreviewEntries = 4096
     public static let maxSkippedEntries = 1024
     public static let maxAppDescriptors = 2048
 
@@ -29,11 +28,6 @@ public enum CareWireLimits {
             throw .valueOutOfRange("\(label) exceeds \(maxBytes) UTF-8 bytes")
         }
     }
-}
-
-public enum CareCleanupCategory: UInt8, CaseIterable, Equatable, Sendable {
-    case userCaches = 1
-    case userLogs = 2
 }
 
 public enum CareDenialReason: UInt8, CaseIterable, Error, Equatable, Sendable {
@@ -68,19 +62,6 @@ public enum CarePreviewTarget: Equatable, Sendable {
     case uninstall(bundlePath: String)
 }
 
-public struct CleanupPreviewEntry: Equatable, Sendable {
-    public let path: String
-    public let sizeBytes: UInt64
-    public let category: CareCleanupCategory
-
-    public init(path: String, sizeBytes: UInt64, category: CareCleanupCategory) throws(ProtocolError) {
-        try CareWireLimits.validateNonEmptyPath(path)
-        self.path = path
-        self.sizeBytes = sizeBytes
-        self.category = category
-    }
-}
-
 public struct CareSkippedEntry: Equatable, Sendable {
     public let path: String
     public let reason: CareDenialReason
@@ -89,73 +70,6 @@ public struct CareSkippedEntry: Equatable, Sendable {
         try CareWireLimits.validateNonEmptyPath(path)
         self.path = path
         self.reason = reason
-    }
-}
-
-public struct CleanupPreviewPayload: Equatable, Sendable {
-    public let requestID: UUID
-    public let previewID: UUID
-    public let entries: [CleanupPreviewEntry]
-    public let skippedEntries: [CareSkippedEntry]
-    public let totalBytes: UInt64
-    public let omittedEntryCount: UInt32
-    public let omittedSkippedCount: UInt32
-    public let didHitTimeLimit: Bool
-
-    public init(
-        requestID: UUID,
-        previewID: UUID,
-        entries: [CleanupPreviewEntry],
-        skippedEntries: [CareSkippedEntry],
-        totalBytes: UInt64,
-        omittedEntryCount: UInt32,
-        omittedSkippedCount: UInt32,
-        didHitTimeLimit: Bool
-    ) throws(ProtocolError) {
-        guard entries.count <= CareWireLimits.maxPreviewEntries else {
-            throw .valueOutOfRange("cleanup preview entry count exceeds \(CareWireLimits.maxPreviewEntries)")
-        }
-        guard skippedEntries.count <= CareWireLimits.maxSkippedEntries else {
-            throw .valueOutOfRange("cleanup preview skipped count exceeds \(CareWireLimits.maxSkippedEntries)")
-        }
-        var expectedTotal: UInt64 = 0
-        for entry in entries {
-            let (next, overflow) = expectedTotal.addingReportingOverflow(entry.sizeBytes)
-            guard !overflow else {
-                throw .valueOutOfRange("cleanup preview total bytes overflow")
-            }
-            expectedTotal = next
-        }
-        guard totalBytes == expectedTotal else {
-            throw .valueOutOfRange("cleanup preview totalBytes does not match entry sizes")
-        }
-        self.requestID = requestID
-        self.previewID = previewID
-        self.entries = entries
-        self.skippedEntries = skippedEntries
-        self.totalBytes = totalBytes
-        self.omittedEntryCount = omittedEntryCount
-        self.omittedSkippedCount = omittedSkippedCount
-        self.didHitTimeLimit = didHitTimeLimit
-    }
-}
-
-public enum CareOperationKind: UInt8, CaseIterable, Equatable, Sendable {
-    case cleanup = 1
-    case uninstall = 2
-
-    public var confirmAction: CareActionKind {
-        switch self {
-        case .cleanup: .cleanupConfirm
-        case .uninstall: .uninstallConfirm
-        }
-    }
-
-    public var cancelAction: CareActionKind {
-        switch self {
-        case .cleanup: .cleanupCancel
-        case .uninstall: .uninstallCancel
-        }
     }
 }
 
@@ -209,25 +123,6 @@ public struct UninstallPreviewPayload: Equatable, Sendable {
         self.bundleSizeBytes = bundleSizeBytes
         self.partialSizeReason = partialSizeReason
         self.preservedData = preservedData
-    }
-}
-
-public enum CarePreviewPayload: Equatable, Sendable {
-    case cleanup(CleanupPreviewPayload)
-    case uninstall(UninstallPreviewPayload)
-
-    public var requestID: UUID {
-        switch self {
-        case let .cleanup(payload): payload.requestID
-        case let .uninstall(payload): payload.requestID
-        }
-    }
-
-    public var previewID: UUID {
-        switch self {
-        case let .cleanup(payload): payload.previewID
-        case let .uninstall(payload): payload.previewID
-        }
     }
 }
 

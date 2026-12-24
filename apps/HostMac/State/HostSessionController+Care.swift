@@ -49,10 +49,10 @@ extension HostSessionController {
                 await handleRequestUninstallPreview(requestID: requestID, bundlePath: bundlePath, peer: peer)
             }
             return true
-        case let .confirmCarePreview(requestID, previewID, _):
+        case let .confirmCarePreview(requestID, previewID):
             await handleConfirmUninstall(requestID: requestID, previewID: previewID, peer: peer)
             return true
-        case let .cancelCarePreview(requestID, previewID, _):
+        case let .cancelCarePreview(requestID, previewID):
             await handleCancelUninstall(requestID: requestID, previewID: previewID, peer: peer)
             return true
         case let .cleanup(message):

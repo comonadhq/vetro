@@ -30,7 +30,7 @@ extension HostUninstallTests {
 
         elapsed.withLock { $0 = age }
         try await sendControl(
-            .confirmCarePreview(requestID: UUID(), previewID: preview.previewID, kind: .uninstall),
+            .confirmCarePreview(requestID: UUID(), previewID: preview.previewID),
             on: client
         )
         let result = try await receiveCareActionResult(on: client)

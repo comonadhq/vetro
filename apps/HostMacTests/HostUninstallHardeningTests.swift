@@ -167,14 +167,14 @@ extension HostUninstallTests {
 
         let preview = try await requestUninstallPreview(path: fixture.sketchApp.path, on: client)
         try await sendControl(
-            .cancelCarePreview(requestID: UUID(), previewID: preview.previewID, kind: .uninstall),
+            .cancelCarePreview(requestID: UUID(), previewID: preview.previewID),
             on: client
         )
         _ = try await receiveCareActionResult(on: client)
 
         let staleReq = UUID()
         try await sendControl(
-            .confirmCarePreview(requestID: staleReq, previewID: preview.previewID, kind: .uninstall),
+            .confirmCarePreview(requestID: staleReq, previewID: preview.previewID),
             on: client
         )
         let staleResult = try await receiveCareActionResult(on: client)

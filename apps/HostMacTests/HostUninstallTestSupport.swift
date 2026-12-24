@@ -211,7 +211,7 @@ extension HostUninstallTests {
         for _ in 0 ..< 8 {
             let frame = try await client.receiveFrame()
             if frame.channel == .control,
-               case let .carePreview(.uninstall(payload)) = try? ControlMessage.decode(frame.payload) {
+               case let .carePreview(payload) = try? ControlMessage.decode(frame.payload) {
                 return payload
             }
         }

@@ -97,7 +97,7 @@
             }
             store.productivity.care.isSheetOpen = true
             store.productivity.care.pendingRequest = .uninstallPreview(requestID: requestID)
-            store.handleIncomingCarePreview(.uninstall(preview))
+            store.handleIncomingCarePreview(preview)
         }
     }
 
