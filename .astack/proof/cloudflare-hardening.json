@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "change": "cloudflare-hardening",
+  "base": "b89f96882e830d4a140119b948e8a737dcc216ff",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "CF-PROCESS-1"
+    },
+    {
+      "path": "Sources/TransportCore/**",
+      "obligation": "CF-REQUEST-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "CF-PROCESS-1"
+    },
+    {
+      "path": "Tests/TransportCoreTests/**",
+      "obligation": "CF-REQUEST-1"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "CF-CALLBACK-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "CF-CALLBACK-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "CF-PROCESS-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "CF-PROCESS-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "CF-CALLBACK-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "CF-PROCESS-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "CF-PROCESS-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+      "symbol": "CloudflaredSignInProvisioner"
+    },
+    "terms": [
+      "Host",
+      "Client"
+    ],
+    "invariants": [
+      {
+        "name": "No secret file stays when no sign-in runs.",
+        "modelRef": "NoSecretStaysAfterASignIn"
+      },
+      {
+        "name": "A sign-in that runs keeps its folder, also when a second copy of the app starts.",
+        "modelRef": "ARunningSignInKeepsItsFolder"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D4"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CF-CALLBACK-1",
+        "CF-PROCESS-1",
+        "CF-REQUEST-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The staging folder of a sign-in and the secret file in it."
+    },
+    "objects": [
+      {
+        "name": "RunningProgram",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredProcess.swift",
+          "symbol": "SystemCloudflaredProcessHandle"
+        }
+      },
+      {
+        "name": "EndedProgram",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredProcess.swift",
+          "symbol": "waitUntilExit"
+        }
+      },
+      {
+        "name": "CleanDisk",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+          "symbol": "removeStagingDirectory"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "endProgram",
+        "from": "RunningProgram",
+        "to": "EndedProgram",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredProcess.swift",
+          "symbol": "terminate"
+        },
+        "effects": [
+          "spawn",
+          "clock"
+        ]
+      },
+      {
+        "name": "cleanDisk",
+        "from": "EndedProgram",
+        "to": "CleanDisk",
+        "link": {
+          "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+          "symbol": "signInAndProvision"
+        },
+        "effects": [
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two ends are equal when the list of files in the staging parent and the exit status are equal.",
+    "laws": [],
+    "typedWitness": "Tests/NetworkAdaptersTests/CloudflaredProcessTests.swift"
+  },
+  "abstraction": {
+    "hides": "The handle hides the signal, the force after 500 ms and the pipe.",
+    "callersKnow": [
+      "After terminate, the program does not run.",
+      "waitUntilExit gives the same status to each caller."
+    ],
+    "deletionTest": "Without the handle, the tunnel and the sign-in each repeat the start, the signal and the wait.",
+    "alternatives": [
+      {
+        "name": "Refuse each callback from another site",
+        "rejectedBecause": "The return from the login page comes from another site, so each sign-in with a login page fails."
+      },
+      {
+        "name": "Remove old folders by their age",
+        "rejectedBecause": "A sign-in can take five minutes, and a clock change can make a new folder look old."
+      },
+      {
+        "name": "Refuse each redirect, also for the download",
+        "rejectedBecause": "GitHub answers the download with a redirect to another server."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+          "symbol": "createStagingDirectory"
+        },
+        "modelAction": "StartSignIn"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+          "symbol": "runBrowserSignIn"
+        },
+        "modelAction": "WriteSecret"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredProcess.swift",
+          "symbol": "terminate"
+        },
+        "modelAction": "EndProgram"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+          "symbol": "runWithTimeout"
+        },
+        "modelAction": "EndSignIn"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+          "symbol": "removeStagingDirectory"
+        },
+        "modelAction": "RemoveFolder"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+          "symbol": "lockDirectory"
+        },
+        "modelAction": "Crash"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/VetroHostApp.swift",
+          "symbol": "removeStaleStagingDirectories"
+        },
+        "modelAction": "StartApp"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+          "symbol": "removeStaleStagingDirectories"
+        },
+        "modelAction": "StartSecondCopy"
+      }
+    ],
+    "omitted": [
+      "The callback and the limits of each request are in CloudflareAuthCallbackTests and CloudflareRequestTests.",
+      "The model has one folder and one program."
+    ]
+  },
+  "model": {
+    "module": "formal/CloudflareSignInCleanup.tla",
+    "config": "formal/CloudflareSignInCleanup.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One folder, one program, one crash state and one second copy of the app."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoSecretStaysAfterASignIn",
+      "ARunningSignInKeepsItsFolder"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/CloudflareSignInCleanup.tla",
+      "action": "RemoveFolder",
+      "original": "    /\\ signIn = \"ends\"\n    /\\ program = \"none\"\n",
+      "replacement": "    /\\ signIn = \"ends\"\n",
+      "defect": "The Host removes the folder while the program runs, and the program writes the secret again.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSecretStaysAfterASignIn"
+      }
+    },
+    {
+      "file": "formal/CloudflareSignInCleanup.tla",
+      "action": "StartApp",
+      "original": "    /\\ app' = \"on\"\n    /\\ folder' = \"none\"\n    /\\ secret' = FALSE\n    /\\ UNCHANGED <<signIn, program, locked>>",
+      "replacement": "    /\\ app' = \"on\"\n    /\\ UNCHANGED <<signIn, program, locked, folder, secret>>",
+      "defect": "The Host starts after a crash and keeps the abandoned folder.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSecretStaysAfterASignIn"
+      }
+    },
+    {
+      "file": "formal/CloudflareSignInCleanup.tla",
+      "action": "StartSecondCopy",
+      "original": "    /\\ folder' = IF locked THEN folder ELSE \"none\"",
+      "replacement": "    /\\ folder' = \"none\"",
+      "defect": "A second copy of the app ignores the lock and removes the folder of a sign-in that runs.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ARunningSignInKeepsItsFolder"
+      }
+    }
+  ],
+  "limits": [
+    "The model lets the Host start after a crash only when the old program ended. The program ends when it writes to its closed output, and the next start of the Host removes a file that came later.",
+    "A test cannot show the browser sheet of iOS. A person must sign in two times on a real iPhone.",
+    "A page of an attacker that opens the callback itself looks the same to the Host as the return from the login page. The private browser session stops that case."
+  ]
+}

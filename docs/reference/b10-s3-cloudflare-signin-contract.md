@@ -14,10 +14,35 @@ It also holds the owner live spike and device walk script for B10/S3 step 6.
 ## Provisioner, local tunnel and Access enforcement
 
 - `CloudflaredSignInProvisioner` runs `cloudflared tunnel login`, `create` and `route dns` inside an isolated `0o700` staging directory (`Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift`).
-- A `defer` block removes that staging directory and its `cert.pem` on success, failure and cancellation.
+- A `defer` block removes that staging directory and its `cert.pem` on success, failure and cancellation, after the exit of `cloudflared`.
 - The provisioner runs a read-only `GET /accounts/{id}/access/apps?per_page=1` check with the ephemeral token during sign-in.
 - `CloudflaredSupervisor.startLocallyManagedNamedTunnel` writes a non-secret `config.yml` and passes tunnel credentials only through `TUNNEL_CRED_CONTENTS` (`Sources/NetworkAdapters/CloudflaredSupervisor+LocalNamedTunnel.swift`).
 - `HostDualWebSocketServer.setRouteMode` disconnects active `cloudflareNamedTunnel` Sessions and invalidates pending pre-policy handshakes when a non-nil Access validator applies (`Sources/NetworkAdapters/HostDualWebSocketServer.swift`).
+
+## Sign-in callback
+
+- The phone signs in with a private browser session. Safari keeps no cookie, so a page in Safari cannot use the callback. A person signs in again when the token ends.
+- The return from the login page is a request from another site. The Host accepts it, and a check of `Sec-Fetch-Site` would break each sign-in that shows a login page.
+- The Host refuses a callback when `Sec-Fetch-Dest` names another purpose than `document`. This stops an image, a frame or a script. It does not stop a page of an attacker that opens the callback itself. The private session stops that case.
+- The Host compares its policy number after the token check. After a policy change or a stop, it closes the connection and sends no redirect.
+- The phone reads the token only from the fragment, and it always compares the nonce.
+
+## `cloudflared` process
+
+- Each start passes only its own variables. The Quick Tunnel gets none, the token tunnel gets `TUNNEL_TOKEN`, and the sign-in gets `HOME` and `PATH=/usr/bin:/bin` (`Sources/NetworkAdapters/CloudflaredProcess.swift`).
+- The Quick Tunnel and the token tunnel name `/dev/null` as the settings file, so a file of the user has no effect.
+- `terminate()` returns after the exit of the program. After 500 ms, the Host ends it by force.
+- Each sign-in locks its staging folder. When the Host starts, it removes each `vetro-cf-signin-` folder that has no lock. It skips links and other names.
+- A stop closes the connection of the phone at the same time as `cloudflared`. A quit waits for the cleanup of a sign-in, up to 750 ms.
+- `formal/CloudflareSignInCleanup.tla` models the folder, the lock, a crash and a second copy of the app.
+
+## Requests to Cloudflare
+
+- `BoundedHTTPSLoader` uses a private web session with no cookie and no cache. It has a limit for the bytes and for the time.
+- The request for the signing keys stops at 64 KiB, and the API request stops at 1 MiB. Both refuse a redirect.
+- The download of `cloudflared` stops at 64 MiB. It follows a redirect only to HTTPS, because GitHub sends the file from another server. The fixed checksums protect the content.
+- The team domain must be a plain host name. The zone ID and the account ID have only letters, digits, `-` and `_`.
+- Two token headers whose names differ only in case give no token. The Host measures an RSA key without its leading zeros. The 503 answer has one fixed text.
 
 ## Host Remote Setup and Client Settings
 
@@ -41,6 +66,8 @@ The owner runs this script in B10/S3 step 6 with a Cloudflare account, a zone an
 7. Run Connection Check with no Access credentials and make sure it reports an Access auth failure.
 8. Save a Service Token or complete Access sign-in on the iPhone.
 9. Start a Session over cellular and record click latency under 100 ms on issue #27.
+10. Complete the Access sign-in on the iPhone with an email code, clear the credentials and sign in again. Make sure that the login page appears again.
+11. Sign out of Cloudflare on the Mac and sign in again. Make sure that the browser opens.
 
 ## Acceptance criteria
 
@@ -48,3 +75,16 @@ The owner runs this script in B10/S3 step 6 with a Cloudflare account, a zone an
 - `CloudflaredSignInProvisioner` deletes `cert.pem` on success, failure and cancel. Locally-managed tunnels pass credentials through `TUNNEL_CRED_CONTENTS`, and Access apply disconnects pre-policy Named Tunnel Sessions [criterion:CF-SIGNIN-2].
 - Host signs in to Cloudflare from Remote Access and starts `cf://`. Pair Device QR includes `cf://`. Access values apply live, Sign Out keeps Pairings and 0 API tokens stay [criterion:CF-HOST-SIGNIN-1].
 - Client Settings places Cloudflare after Tailscale and matches Cloudflare search queries. The page shows paired tunnel states, prompts Personal on Free and surfaces Access errors in Connection Check [criterion:CF-CLIENT-SETTINGS-1].
+- A callback gives no redirect after a policy change, after a stop or for a request that is no page load. The return from the login page gets the redirect. The phone uses a private session and only the fragment [criterion:CF-CALLBACK-1].
+- `cloudflared` gets only its own variables and no settings of the user. No secret file and no program stay after a cancel, a quit or a new start of the Host [criterion:CF-PROCESS-1].
+- A request to Cloudflare has a limit, refuses an unsafe redirect and refuses an unsafe name, ID, header or key [criterion:CF-REQUEST-1].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| CF-CALLBACK-1 | `cf-callback-policy-change`, `cf-callback-stop`, `cf-callback-page-load`, `cf-callback-503` | `Tests/NetworkAdaptersTests/CloudflareAuthCallbackTests.swift` |
+| CF-CALLBACK-1 | `client-cf-fragment-token`, `client-cf-private-session` | `apps/ClientAppleTests/CloudflareAccessWebSignInTests.swift` |
+| CF-PROCESS-1 | `cfd-exact-environment`, `cfd-exit-wait`, `cfd-cancel-leaves-nothing`, `cfd-stale-folders` | `Tests/NetworkAdaptersTests/CloudflaredProcessTests.swift` |
+| CF-PROCESS-1 | `host-cf-stop-order`, `host-cf-quit-cleanup` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
+| CF-REQUEST-1 | `cf-jwks-bounds`, `cf-api-bounds`, `cfd-download-redirect`, `cf-team-domain`, `cf-duplicate-headers`, `cf-rsa-length` | `Tests/NetworkAdaptersTests/CloudflareRequestTests.swift` |
