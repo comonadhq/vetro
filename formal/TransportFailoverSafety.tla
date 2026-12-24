@@ -1,45 +1,15 @@
 ------------------------- MODULE TransportFailoverSafety -------------------------
 EXTENDS Integers, FiniteSets
 
-(*
- * Finite safety and liveness model for Vetro failover, per-Host routeAccess
- * gating, cancelled-probe safety, symmetric Dual-WSS lane teardown, serialized
- * Host held-input release, and owner/epoch-fenced tunnel congestion adaptation:
- * 1) Each Host has an allowed route set derived from routeAccess:
- *    Free included -> {1, 2} (LAN, Tailscale; Cloudflare {3, 4} denied),
- *    Free extra -> {1} (LAN only; Tailscale and Cloudflare denied),
- *    Personal and self-built -> {1, 2, 3, 4} (all routes allowed).
- *    Failover filters disallowed routes pre-dial and pre-install.
- * 2) OrderedRouteProbe selects the highest-priority succeeding route
- *    (1 = LAN, 2 = Tailscale, 3 = Cloudflare Named, 4 = Cloudflare Quick)
- *    only after all eligible higher-priority probes fail, and cancels losers
- *    with zero duplicate or cancelled-loser installations.
- * 3) Any control or media drop on Dual-WSS closes both lanes symmetrically
- *    and schedules Host held-input release before replacement input.
- * 4) Congestion rate updates start and commit in separate steps with observable
- *    applied state; same-session capture replacement or session turnover fences
- *    stale in-flight updates so they never mutate the active capture epoch.
- *)
-
 Routes == {1, 2, 3, 4}
 TunnelRoutes == {3, 4}
-Hosts == {"included", "extra"}
-Tiers == {"free", "personal", "selfBuilt"}
-AllowedRouteSets == {{1}, {1, 2}, {1, 2, 3, 4}}
 Epochs == {1, 2}
 SubEpochs == {0, 1}
 AvailabilitySets == {{1, 2, 3, 4}, {2, 3, 4}, {3, 4}, {4}}
 ProbeStates == {"idle", "running", "succeeded", "failed", "cancelled"}
 
-AllowedRoutesFor(t, h) ==
-    IF t \in {"personal", "selfBuilt"} THEN {1, 2, 3, 4}
-    ELSE IF h = "included" THEN {1, 2}
-    ELSE {1}
-
 VARIABLES
-    tier,
-    activeHost,
-    allowedRoutes,
+    hasPlan,
     available,
     probeState,
     installedRoute,
@@ -54,15 +24,12 @@ VARIABLES
     inFlightUpdateSubEpoch,
     appliedRateSession,
     appliedRateSubEpoch,
-    disallowedDialViolations,
     priorityViolations,
     duplicateInstallViolations,
     inputBeforeFlushViolations
 
 vars == <<
-    tier,
-    activeHost,
-    allowedRoutes,
+    hasPlan,
     available,
     probeState,
     installedRoute,
@@ -77,19 +44,13 @@ vars == <<
     inFlightUpdateSubEpoch,
     appliedRateSession,
     appliedRateSubEpoch,
-    disallowedDialViolations,
     priorityViolations,
     duplicateInstallViolations,
     inputBeforeFlushViolations
 >>
 
-EligibleRoute(r) ==
-    r \in allowedRoutes[activeHost]
-
 TypeOK ==
-    /\ tier \in Tiers
-    /\ activeHost \in Hosts
-    /\ allowedRoutes \in [Hosts -> AllowedRouteSets]
+    /\ hasPlan \in BOOLEAN
     /\ available \in AvailabilitySets
     /\ probeState \in [Routes -> ProbeStates]
     /\ installedRoute \in ({0} \cup Routes)
@@ -104,15 +65,12 @@ TypeOK ==
     /\ inFlightUpdateSubEpoch \in SubEpochs
     /\ appliedRateSession \in 0..2
     /\ appliedRateSubEpoch \in SubEpochs
-    /\ disallowedDialViolations \in 0..2
     /\ priorityViolations \in 0..2
     /\ duplicateInstallViolations \in 0..2
     /\ inputBeforeFlushViolations \in 0..2
 
 Init ==
-    /\ tier \in Tiers
-    /\ activeHost \in Hosts
-    /\ allowedRoutes = [h \in Hosts |-> AllowedRoutesFor(tier, h)]
+    /\ hasPlan \in BOOLEAN
     /\ available \in AvailabilitySets
     /\ probeState = [r \in Routes |-> "idle"]
     /\ installedRoute = 0
@@ -127,7 +85,6 @@ Init ==
     /\ inFlightUpdateSubEpoch = 0
     /\ appliedRateSession = 0
     /\ appliedRateSubEpoch = 0
-    /\ disallowedDialViolations = 0
     /\ priorityViolations = 0
     /\ duplicateInstallViolations = 0
     /\ inputBeforeFlushViolations = 0
@@ -136,14 +93,10 @@ StartProbe(r) ==
     /\ r \in Routes
     /\ installedRoute = 0
     /\ probeState[r] = "idle"
-    /\ EligibleRoute(r)
-    /\ disallowedDialViolations' =
-        IF (r \notin allowedRoutes[activeHost] /\ disallowedDialViolations < 2)
-        THEN disallowedDialViolations + 1
-        ELSE disallowedDialViolations
+    /\ hasPlan
     /\ probeState' = [probeState EXCEPT ![r] = "running"]
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, installedRoute,
+        hasPlan, available, installedRoute,
         installedEpoch, captureSubEpoch, nextEpoch, controlOpen, mediaOpen,
         heldInputs, pendingRelease, inFlightUpdateSession,
         inFlightUpdateSubEpoch, appliedRateSession, appliedRateSubEpoch,
@@ -158,11 +111,11 @@ ProbeSucceed(r) ==
     /\ r \in available
     /\ probeState' = [probeState EXCEPT ![r] = "succeeded"]
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, installedRoute,
+        hasPlan, available, installedRoute,
         installedEpoch, captureSubEpoch, nextEpoch, controlOpen, mediaOpen,
         heldInputs, pendingRelease, inFlightUpdateSession,
         inFlightUpdateSubEpoch, appliedRateSession, appliedRateSubEpoch,
-        disallowedDialViolations, priorityViolations,
+        priorityViolations,
         duplicateInstallViolations, inputBeforeFlushViolations
        >>
 
@@ -173,11 +126,11 @@ ProbeFail(r) ==
     /\ r \notin available
     /\ probeState' = [probeState EXCEPT ![r] = "failed"]
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, installedRoute,
+        hasPlan, available, installedRoute,
         installedEpoch, captureSubEpoch, nextEpoch, controlOpen, mediaOpen,
         heldInputs, pendingRelease, inFlightUpdateSession,
         inFlightUpdateSubEpoch, appliedRateSession, appliedRateSubEpoch,
-        disallowedDialViolations, priorityViolations,
+        priorityViolations,
         duplicateInstallViolations, inputBeforeFlushViolations
        >>
 
@@ -186,10 +139,9 @@ InstallWinner(r) ==
     /\ installedRoute = 0
     /\ nextEpoch \in Epochs
     /\ probeState[r] = "succeeded"
-    /\ EligibleRoute(r)
-    /\ \A h \in Routes : (h < r /\ EligibleRoute(h)) => probeState[h] = "failed"
+    /\ \A h \in Routes : h < r => probeState[h] = "failed"
     /\ priorityViolations' =
-        IF (\E h \in Routes : h < r /\ EligibleRoute(h) /\ probeState[h] # "failed")
+        IF (\E h \in Routes : h < r /\ probeState[h] # "failed")
            /\ priorityViolations < 2
         THEN priorityViolations + 1
         ELSE priorityViolations
@@ -207,9 +159,9 @@ InstallWinner(r) ==
     /\ appliedRateSession' = 0
     /\ appliedRateSubEpoch' = 0
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, heldInputs, pendingRelease,
+        hasPlan, available, heldInputs, pendingRelease,
         inFlightUpdateSession, inFlightUpdateSubEpoch,
-        disallowedDialViolations, inputBeforeFlushViolations
+        inputBeforeFlushViolations
        >>
 
 HoldInput ==
@@ -223,10 +175,10 @@ HoldInput ==
         ELSE inputBeforeFlushViolations
     /\ heldInputs' = 1
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, probeState, installedRoute,
+        hasPlan, available, probeState, installedRoute,
         installedEpoch, captureSubEpoch, nextEpoch, controlOpen, mediaOpen,
         pendingRelease, inFlightUpdateSession, inFlightUpdateSubEpoch,
-        appliedRateSession, appliedRateSubEpoch, disallowedDialViolations,
+        appliedRateSession, appliedRateSubEpoch,
         priorityViolations, duplicateInstallViolations
        >>
 
@@ -241,9 +193,9 @@ DropControlLane ==
     /\ appliedRateSession' = 0
     /\ appliedRateSubEpoch' = 0
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, installedEpoch,
+        hasPlan, available, installedEpoch,
         captureSubEpoch, nextEpoch, heldInputs, inFlightUpdateSession,
-        inFlightUpdateSubEpoch, disallowedDialViolations, priorityViolations,
+        inFlightUpdateSubEpoch, priorityViolations,
         duplicateInstallViolations, inputBeforeFlushViolations
        >>
 
@@ -258,9 +210,9 @@ DropMediaLane ==
     /\ appliedRateSession' = 0
     /\ appliedRateSubEpoch' = 0
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, installedEpoch,
+        hasPlan, available, installedEpoch,
         captureSubEpoch, nextEpoch, heldInputs, inFlightUpdateSession,
-        inFlightUpdateSubEpoch, disallowedDialViolations, priorityViolations,
+        inFlightUpdateSubEpoch, priorityViolations,
         duplicateInstallViolations, inputBeforeFlushViolations
        >>
 
@@ -269,10 +221,10 @@ FlushPendingRelease ==
     /\ heldInputs' = 0
     /\ pendingRelease' = FALSE
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, probeState, installedRoute,
+        hasPlan, available, probeState, installedRoute,
         installedEpoch, captureSubEpoch, nextEpoch, controlOpen, mediaOpen,
         inFlightUpdateSession, inFlightUpdateSubEpoch, appliedRateSession,
-        appliedRateSubEpoch, disallowedDialViolations, priorityViolations,
+        appliedRateSubEpoch, priorityViolations,
         duplicateInstallViolations, inputBeforeFlushViolations
        >>
 
@@ -283,10 +235,10 @@ StartCongestionUpdate ==
     /\ inFlightUpdateSession' = installedEpoch
     /\ inFlightUpdateSubEpoch' = captureSubEpoch
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, probeState, installedRoute,
+        hasPlan, available, probeState, installedRoute,
         installedEpoch, captureSubEpoch, nextEpoch, controlOpen, mediaOpen,
         heldInputs, pendingRelease, appliedRateSession, appliedRateSubEpoch,
-        disallowedDialViolations, priorityViolations,
+        priorityViolations,
         duplicateInstallViolations, inputBeforeFlushViolations
        >>
 
@@ -298,10 +250,10 @@ ReplaceCaptureEpoch ==
     /\ appliedRateSession' = 0
     /\ appliedRateSubEpoch' = 0
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, probeState, installedRoute,
+        hasPlan, available, probeState, installedRoute,
         installedEpoch, nextEpoch, controlOpen, mediaOpen, heldInputs,
         pendingRelease, inFlightUpdateSession, inFlightUpdateSubEpoch,
-        disallowedDialViolations, priorityViolations,
+        priorityViolations,
         duplicateInstallViolations, inputBeforeFlushViolations
        >>
 
@@ -320,53 +272,51 @@ CommitCongestionUpdate ==
     /\ inFlightUpdateSession' = 0
     /\ inFlightUpdateSubEpoch' = 0
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, probeState, installedRoute,
+        hasPlan, available, probeState, installedRoute,
         installedEpoch, captureSubEpoch, nextEpoch, controlOpen, mediaOpen,
-        heldInputs, pendingRelease, disallowedDialViolations,
+        heldInputs, pendingRelease,
         priorityViolations, duplicateInstallViolations,
         inputBeforeFlushViolations
        >>
 
 ResetCycleOnPathChange ==
     /\ installedRoute = 0
-    /\ \A r \in Routes : EligibleRoute(r) => probeState[r] \in {"failed", "cancelled"}
+    /\ \A r \in Routes : probeState[r] \in {"failed", "cancelled"}
     /\ probeState' = [r \in Routes |-> "idle"]
     /\ UNCHANGED <<
-        tier, activeHost, allowedRoutes, available, installedRoute,
+        hasPlan, available, installedRoute,
         installedEpoch, captureSubEpoch, nextEpoch, controlOpen, mediaOpen,
         heldInputs, pendingRelease, inFlightUpdateSession,
         inFlightUpdateSubEpoch, appliedRateSession, appliedRateSubEpoch,
-        disallowedDialViolations, priorityViolations,
+        priorityViolations,
         duplicateInstallViolations, inputBeforeFlushViolations
        >>
 
-ChangeEntitlement ==
-    /\ installedRoute = 0
-    /\ tier' \in Tiers
-    /\ allowedRoutes' = [h \in Hosts |-> AllowedRoutesFor(tier', h)]
-    /\ probeState' = [r \in Routes |->
-        IF r \notin allowedRoutes'[activeHost] THEN "cancelled" ELSE probeState[r]]
+BuyPlan ==
+    /\ ~hasPlan
+    /\ hasPlan' = TRUE
     /\ UNCHANGED <<
-        activeHost, available, installedRoute, installedEpoch, captureSubEpoch,
+        available, probeState, installedRoute, installedEpoch, captureSubEpoch,
         nextEpoch, controlOpen, mediaOpen, heldInputs, pendingRelease,
         inFlightUpdateSession, inFlightUpdateSubEpoch, appliedRateSession,
-        appliedRateSubEpoch, disallowedDialViolations, priorityViolations,
-        duplicateInstallViolations, inputBeforeFlushViolations
+        appliedRateSubEpoch, priorityViolations, duplicateInstallViolations,
+        inputBeforeFlushViolations
        >>
 
-SwitchHost(h) ==
-    /\ installedRoute = 0
-    /\ h \in Hosts
-    /\ h # activeHost
-    /\ activeHost' = h
-    /\ probeState' = [r \in Routes |-> "idle"]
+EndPlan ==
+    /\ hasPlan
+    /\ hasPlan' = FALSE
+    /\ probeState' = [r \in Routes |-> "cancelled"]
+    /\ installedRoute' = 0
+    /\ controlOpen' = FALSE
+    /\ mediaOpen' = FALSE
+    /\ pendingRelease' = (heldInputs = 1)
+    /\ appliedRateSession' = 0
+    /\ appliedRateSubEpoch' = 0
     /\ UNCHANGED <<
-        tier, allowedRoutes, available, installedRoute, installedEpoch,
-        captureSubEpoch, nextEpoch, controlOpen, mediaOpen, heldInputs,
-        pendingRelease, inFlightUpdateSession, inFlightUpdateSubEpoch,
-        appliedRateSession, appliedRateSubEpoch, disallowedDialViolations,
-        priorityViolations, duplicateInstallViolations,
-        inputBeforeFlushViolations
+        available, installedEpoch, captureSubEpoch, nextEpoch, heldInputs,
+        inFlightUpdateSession, inFlightUpdateSubEpoch, priorityViolations,
+        duplicateInstallViolations, inputBeforeFlushViolations
        >>
 
 Next ==
@@ -382,21 +332,15 @@ Next ==
     \/ ReplaceCaptureEpoch
     \/ CommitCongestionUpdate
     \/ ResetCycleOnPathChange
-    \/ ChangeEntitlement
-    \/ \E h \in Hosts : SwitchHost(h)
+    \/ BuyPlan
+    \/ EndPlan
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(FlushPendingRelease)
 
-DisallowedRoutesNeverDialed ==
-    /\ disallowedDialViolations = 0
-    /\ (tier = "free") =>
-        (/\ allowedRoutes["included"] = {1, 2}
-         /\ allowedRoutes["extra"] = {1})
-    /\ (tier \in {"personal", "selfBuilt"}) =>
-        (allowedRoutes = [h \in Hosts |-> Routes])
-    /\ (installedRoute = 0 \/ installedRoute \in allowedRoutes[activeHost])
-    /\ \A r \in Routes :
-        (r \notin allowedRoutes[activeHost]) => probeState[r] \notin {"running", "succeeded"}
+SessionNeedsPlan ==
+    ~hasPlan =>
+        (/\ installedRoute = 0
+         /\ \A r \in Routes : probeState[r] \notin {"running", "succeeded"})
 
 OrderedRoutePriority ==
     /\ priorityViolations = 0

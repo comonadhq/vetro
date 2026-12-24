@@ -187,7 +187,7 @@ extension WorkspaceStore {
             }
             if surfaceLaunchCoordinator.awaitingWelcomeRequest == request {
                 if isSceneActive, !faceIDLockController.shouldBlockVideoFrames {
-                    triggerSurfaceLaunchSheetDismissal(preserveUpgradePrompt: false)
+                    triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false)
                 }
                 return surfaceLaunchCoordinator.outcome(for: request.sequence) ?? .deferred(request)
             }
@@ -252,10 +252,10 @@ extension WorkspaceStore {
         }
     }
 
-    func triggerSurfaceLaunchSheetDismissal(preserveUpgradePrompt: Bool) {
+    func triggerSurfaceLaunchSheetDismissal(keepsPlanPage: Bool) {
         surfaceLaunchSheetDismissal = SurfaceLaunchSheetDismissal(
             epoch: surfaceLaunchSheetDismissal.epoch &+ 1,
-            preserveUpgradePrompt: preserveUpgradePrompt
+            keepsPlanPage: keepsPlanPage
         )
     }
 
@@ -273,6 +273,9 @@ extension WorkspaceStore {
             return nil
         }
         activeConnectToken = nil
+        if let launch = inFlightSurfaceLaunchToken, launch.token == token {
+            surfaceLaunchCoordinator.cancelInFlight(sequence: launch.sequence)
+        }
         clearInFlightSurfaceLaunchToken(ifMatching: token)
         pendingConnectAttempt = nil
         if operationState == .connecting {

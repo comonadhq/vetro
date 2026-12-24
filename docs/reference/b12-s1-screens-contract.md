@@ -51,14 +51,14 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `settings-general` | P1 | The General page with Appearance options for System, Light and Dark. |
 | Client | `settings-keyboard-trackpad` | P3 | The Keyboard and Trackpad page with grouped Input Check value rows. |
 | Client | `settings-security` | P1 | The Security page with the device biometry lock switch and session protection rows. |
-| Client | `settings-plan` | P1 | The Plan page with current tier rows, Upgrade button and Restore Purchases action. |
+| Client | `settings-plan` | P1 | The Plan page with the current plan, See Prices and Restore Purchases. |
 | Client | `settings-diagnostics` | P3 | The Diagnostics page with build mode, protocol, session and video decoder rows. |
 | Client | `settings-about` | P1 | The About page with version, build mode and open-source licenses, with 0 web addresses. |
 | Client | `macs` | P2 | The Macs page with paired Mac rows, info buttons, Add Mac and Device Groups. |
 | Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Mac Kind, group and Remove Mac. |
 | Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, remote access switch, device name, Connection, Paired Macs and Sign Out. |
 | Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
-| Client | `upgrade` | P1 | The Vetro Personal sheet with StoreKit plan prices, country line and Restore Purchases. |
+| Client | `upgrade` | P1 | The payment page with the plan prices of the App Store, the country line and Restore Purchases. |
 | Client | `connection-check` | P5 | The Connection Check sheet with the Tailnet reach card, grouped route diagnostics and Run Again. |
 | Client | `lobby` | P2 | The lobby with Settings and Add Mac buttons and one card of Macs. |
 | Client | `lobby-found` | `#241` | The first screen with a Mac that the Client finds on the network. |

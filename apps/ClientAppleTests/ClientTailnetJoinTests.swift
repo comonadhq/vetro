@@ -33,24 +33,26 @@ struct ClientTailnetJoinTests {
         #expect(store.tailnetReach(for: record) == .signIn)
     }
 
-    @Test("Away from Wi-Fi, a failed LAN Pairing of the first Host keeps the QR for a tailnet Pairing on each tier")
+    @Test(
+        "Away from Wi-Fi, a failed LAN Pairing of the first Host keeps the QR for a tailnet Pairing, also with no plan"
+    )
     func failedLANPairingKeepsPendingTailnetPairing() async throws {
         let uri = try Self.pairingURI(version: PairingPayload.currentVersion)
         let unreachableLAN = ["192.168.1.20": NetworkAdapterError.connectionFailed("timed out")]
-        let personal = try makeJoinStore(
+        let selfBuilt = try makeJoinStore(
             driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
             billing: nil,
             tailnetSettings: makeIsolatedTailnetSettings(),
             transport: RecordingRouteTransport(failHosts: unreachableLAN)
         )
-        let free = try makeJoinStore(
+        let noPlan = try makeJoinStore(
             driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
             billing: CountingStoreKitClient(),
             tailnetSettings: makeIsolatedTailnetSettings(),
             transport: RecordingRouteTransport(failHosts: unreachableLAN)
         )
 
-        for store in [personal, free] {
+        for store in [selfBuilt, noPlan] {
             await #expect(throws: ClientPairingError.self) {
                 try await store.pairWithQRURI(uri)
             }
@@ -65,7 +67,7 @@ struct ClientTailnetJoinTests {
             expiresAtUnixSeconds: 2000,
             deniedNodeLoginName: nil
         )
-        for store in [personal, free] {
+        for store in [selfBuilt, noPlan] {
             #expect(store.pendingTailnetPairing == expected)
             #expect(store.pendingTailnetPairingStep() == .waitForReach(.signIn))
         }

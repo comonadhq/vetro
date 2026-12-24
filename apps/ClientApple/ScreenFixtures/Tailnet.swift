@@ -65,16 +65,9 @@
                 case .joinCard:
                     joinCardSheet
                 case .upgrade:
-                    PersonalUpgradeSheetView(
-                        store: store,
-                        reason: .additionalHost(includedHostName: "Studio Mac")
-                    )
+                    PersonalUpgradeSheetView(store: store)
                 case .connectionCheck:
-                    ConnectionCheckSheetView(
-                        store: store,
-                        host: primaryHost,
-                        onUpgrade: { _ in }
-                    )
+                    ConnectionCheckSheetView(store: store, host: primaryHost)
                 }
             }
             .task {
@@ -97,8 +90,7 @@
                             store: store,
                             reach: .signIn,
                             hostName: "Studio Mac",
-                            retryHost: primaryHost,
-                            onUpgrade: { _ in }
+                            retryHost: primaryHost
                         )
                     }
                     VStack(alignment: .leading, spacing: 8) {
@@ -107,8 +99,7 @@
                             store: store,
                             reach: .wrongAccount(mismatch),
                             hostName: "Studio Mac",
-                            retryHost: primaryHost,
-                            onUpgrade: { _ in }
+                            retryHost: primaryHost
                         )
                     }
                     VStack(alignment: .leading, spacing: 8) {
@@ -117,8 +108,7 @@
                             store: store,
                             reach: .ready,
                             hostName: "Studio Mac",
-                            retryHost: primaryHost,
-                            onUpgrade: { _ in }
+                            retryHost: primaryHost
                         )
                     }
                 }

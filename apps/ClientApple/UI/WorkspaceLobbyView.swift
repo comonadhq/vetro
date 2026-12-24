@@ -41,7 +41,6 @@ struct WorkspaceLobbyView: View {
     let onOpenMacDetails: (PairedHostRecord) -> Void
     let onOpenConnectionCheck: (PairedHostRecord) -> Void
     let onOpenCloudflareAuth: (String) -> Void
-    let onOpenUpgrade: (UpgradePromptReason) -> Void
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
 
     @ScaledMetric(relativeTo: .body) private var barButtonDiameter: CGFloat = 44
@@ -195,7 +194,6 @@ struct WorkspaceLobbyView: View {
                             reach: reach,
                             hostName: reachHost.hostName,
                             retryHost: reachHost,
-                            onUpgrade: onOpenUpgrade,
                             onOpenSignIn: onOpenTailnetSignIn
                         )
                     }
@@ -209,7 +207,6 @@ struct WorkspaceLobbyView: View {
         let kind = MacDeviceKind.resolve(for: host)
         let address = host.tailnetRoute?.magicDNSName ?? host.endpoints.first ?? String(localized: "Local Network")
         let statusWord = TailnetReachSummary(reach: reach, hostName: host.hostName).word
-        let isReadOnly = store.accessLevel(for: host) == .readOnlyDueToTierLimit
 
         return KitRow(
             glyph: KitRowGlyph(systemImage: kind.systemImage, tint: .blue),
@@ -218,17 +215,10 @@ struct WorkspaceLobbyView: View {
             action: { Task { try? await store.connect(to: host) } },
             trailing: {
                 HStack(spacing: 10) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(statusWord)
-                            .font(.subheadline)
-                            .foregroundStyle(palette.textSecondary.color)
-                            .lineLimit(1)
-                        if isReadOnly {
-                            Text("Read-Only")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(KitTint.orange.color)
-                        }
-                    }
+                    Text(statusWord)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textSecondary.color)
+                        .lineLimit(1)
                     Button {
                         onOpenMacDetails(host)
                     } label: {
@@ -267,7 +257,7 @@ struct WorkspaceLobbyView: View {
         }
         if let lanRoute = host.localNetworkRoute {
             Button("Connect via LAN") {
-                Task { try? await store.connect(to: host, preferredRoute: lanRoute, replacePendingConnect: true) }
+                connect(to: host, over: lanRoute)
             }
         }
         if let tailscaleRoute = host.tailscaleRoute {
@@ -303,12 +293,7 @@ struct WorkspaceLobbyView: View {
     }
 
     private func connect(to host: PairedHostRecord, over route: TransportRoute) {
-        switch store.access(to: host, over: route) {
-        case .allowed:
-            Task { try? await store.connect(to: host, preferredRoute: route, replacePendingConnect: true) }
-        case let .needsPersonal(denial):
-            onOpenUpgrade(store.upgradeReason(for: denial))
-        }
+        Task { try? await store.connect(to: host, preferredRoute: route, replacePendingConnect: true) }
     }
 
     private func connectingCard(attempt: PendingConnectAttempt) -> some View {

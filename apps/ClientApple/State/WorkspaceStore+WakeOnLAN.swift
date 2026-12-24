@@ -139,7 +139,7 @@ extension WorkspaceStore {
             }
             return result
         case let .failed(error):
-            if isStillCurrent, error != .cancelled {
+            if isStillCurrent, error != .cancelled, error != .needsPlan {
                 lastErrorMessage = OSSurfaceWakeDialogCopy.message(for: result, hostName: host.hostName)
             }
             return result
@@ -218,6 +218,9 @@ extension WorkspaceStore {
                     throw ClientKeychainError.readFailed("WorkspaceStore unavailable")
                 }
                 return try await self.loadLiveHostsForWake()
+            },
+            hasPlan: { [weak self] in
+                await self?.hasPlanToStart() ?? false
             },
             loadIdentityKey: { [weak self] in
                 guard let self else {

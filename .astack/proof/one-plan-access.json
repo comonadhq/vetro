@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "change": "one-plan-access",
+  "base": "9de40699e3242f5bcc686a59526f03ef6efcbfbb",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "PLAN-2"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "PLAN-2"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "PLAN-5"
+    },
+    {
+      "path": "Sources/TransportCore/**",
+      "obligation": "PLAN-3"
+    },
+    {
+      "path": "Tests/TransportCoreTests/**",
+      "obligation": "PLAN-3"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "PLAN-1"
+    },
+    {
+      "path": "CONTEXT.md",
+      "obligation": "PLAN-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "PLAN-2"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "PLAN-2"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "PLAN-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift",
+      "symbol": "ClientEntitlementSnapshot"
+    },
+    "terms": [
+      "Client",
+      "Pairing",
+      "Session",
+      "Vetro Plan",
+      "Entitlement Mode"
+    ],
+    "invariants": [
+      {
+        "name": "No Session is open with no plan.",
+        "modelRef": "SessionNeedsPlan"
+      },
+      {
+        "name": "No power command goes out with no plan.",
+        "modelRef": "CommandNeedsPlan"
+      },
+      {
+        "name": "A person can always pair and remove a Mac.",
+        "modelRef": "PairingAndRemovalNeedNoPlan"
+      },
+      {
+        "name": "A self-build never asks the App Store.",
+        "modelRef": "SelfBuiltNeverCallsStoreKit"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "PLAN-1",
+        "PLAN-2",
+        "PLAN-3",
+        "PLAN-4",
+        "PLAN-5",
+        "PLAN-6",
+        "PLAN-7",
+        "PLAN-8"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The mode, the plan and the time, and the one answer that opens a start path."
+    },
+    "objects": [
+      {
+        "name": "Plan",
+        "link": {
+          "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift",
+          "symbol": "PlanState"
+        }
+      },
+      {
+        "name": "Access",
+        "link": {
+          "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift",
+          "symbol": "PlanAccess"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "planAccess",
+        "from": "Plan",
+        "to": "Access",
+        "link": {
+          "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift",
+          "symbol": "planAccess"
+        },
+        "effects": []
+      },
+      {
+        "name": "hasPlanToStart",
+        "from": "Plan",
+        "to": "Access",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+          "symbol": "hasPlanToStart"
+        },
+        "effects": [
+          "network"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two answers are equal when both open the start path or both need a plan.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/ClientPlanAccessTests.swift"
+  },
+  "abstraction": {
+    "hides": "The rule hides the products, the end dates and the self-build from each start path.",
+    "callersKnow": [
+      "A start path asks one question and starts nothing after a refusal.",
+      "A refusal opens the payment page."
+    ],
+    "deletionTest": "Without the rule, each of 9 start paths reads the products, the dates and the build mode.",
+    "alternatives": [
+      {
+        "name": "A limit for each Mac, route and group",
+        "rejectedBecause": "The owner sells one plan, so each limit has the same answer."
+      },
+      {
+        "name": "A check before the start of the app",
+        "rejectedBecause": "A person pairs a Mac and tests the connection before the payment."
+      },
+      {
+        "name": "A check only at the payment page",
+        "rejectedBecause": "Siri, a widget and a reconnect start with no page."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+          "symbol": "applyEntitlementSnapshot"
+        },
+        "modelAction": "AskAppStore"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+          "symbol": "endSessionWithoutPlan"
+        },
+        "modelAction": "EndPlan"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+          "symbol": "connect"
+        },
+        "modelAction": "OpenSession"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+          "symbol": "performPairing"
+        },
+        "modelAction": "PairHost"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Intents/VetroPowerIntents.swift",
+          "symbol": "runPowerIntent"
+        },
+        "modelAction": "SendPowerCommand"
+      }
+    ],
+    "omitted": [
+      "The model has no clock. Tests hold the 60 seconds after a payment and the end date.",
+      "The routes and the reconnect are in two other models, and scripts/verify-plan-tla.sh runs them."
+    ]
+  },
+  "model": {
+    "module": "formal/ClientSecurityAndBillingSafety.tla",
+    "config": "formal/ClientSecurityAndBillingSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One phone, 2 Macs and 2 answers of the App Store."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "SessionNeedsPlan",
+      "CommandNeedsPlan",
+      "PairingAndRemovalNeedNoPlan",
+      "SelfBuiltNeverCallsStoreKit",
+      "FaceIDBlanksBeforeSnapshot",
+      "NoVideoRenderedWhileLockedOrBlanked",
+      "NoInputWhileLockedOrWithoutPlan"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/ClientSecurityAndBillingSafety.tla",
+      "action": "OpenSession",
+      "original": "    /\\ PlanIsOpen\n    /\\ sessionOpen' = TRUE\n",
+      "replacement": "    /\\ sessionOpen' = TRUE\n",
+      "defect": "A tap opens a Session with no plan.",
+      "expect": {
+        "kind": "invariant",
+        "name": "SessionNeedsPlan"
+      }
+    },
+    {
+      "file": "formal/ClientSecurityAndBillingSafety.tla",
+      "action": "AskAppStore",
+      "original": "    /\\ sessionOpen' = (sessionOpen /\\ answer)\n",
+      "replacement": "    /\\ sessionOpen' = sessionOpen\n",
+      "defect": "The end of a plan leaves the Session open.",
+      "expect": {
+        "kind": "invariant",
+        "name": "SessionNeedsPlan"
+      }
+    },
+    {
+      "file": "formal/ClientSecurityAndBillingSafety.tla",
+      "action": "SendPowerCommand",
+      "original": "    /\\ PlanIsOpen\n    /\\ commandSentWithoutPlan'",
+      "replacement": "    /\\ commandSentWithoutPlan'",
+      "defect": "Siri locks a Mac with no plan.",
+      "expect": {
+        "kind": "invariant",
+        "name": "CommandNeedsPlan"
+      }
+    },
+    {
+      "file": "formal/ClientSecurityAndBillingSafety.tla",
+      "action": "RemoveHost",
+      "original": "    /\\ pairedHostCount > 0\n    /\\ pairedHostCount' = pairedHostCount - 1\n",
+      "replacement": "    /\\ pairedHostCount > 0\n    /\\ PlanIsOpen\n    /\\ pairedHostCount' = pairedHostCount - 1\n",
+      "defect": "A person with no plan cannot remove a Mac.",
+      "expect": {
+        "kind": "invariant",
+        "name": "PairingAndRemovalNeedNoPlan"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody bought the plan in the sandbox with this build yet.",
+    "Nobody held a Session open over a real renewal."
+  ]
+}

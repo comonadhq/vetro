@@ -307,6 +307,7 @@ struct WalkTraceTests {
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             videoRenderer: renderer,
             enableBonjour: false,
             transportFactory: { _ in transport }

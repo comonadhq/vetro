@@ -53,8 +53,7 @@ final class WorkspaceStore {
     var selectedGroupID: String?
     var entitlementSnapshot = ClientEntitlementSnapshot.initial()
     var productLoad: StoreProductLoad?
-    var upgradePromptReason: UpgradePromptReason?
-    var activeHostAccessLevel: HostAccessLevel = .fullControl
+    var isPlanPagePresented = false
     var activeConnectedHostPublicKeyHex: String?
     var activeTransportRoute: TransportRoute?
     var diagnosticHost: PairedHostRecord?
@@ -83,18 +82,15 @@ final class WorkspaceStore {
 
     var isEffectiveInputEnabled: Bool {
         guard connectionState.isHostInputEnabled,
-              activeHostAccessLevel == .fullControl,
+              planAccess == .open,
               !faceIDLockController.shouldBlockVideoFrames
         else {
             return false
         }
-        if let activeHostKey = activeConnectedHostPublicKeyHex {
-            guard let host = pairedHosts.first(where: { $0.publicKeyHex == activeHostKey }) else {
-                return false
-            }
-            return accessLevel(for: host) == .fullControl
+        guard let activeHostKey = activeConnectedHostPublicKeyHex else {
+            return true
         }
-        return true
+        return pairedHosts.contains { $0.publicKeyHex == activeHostKey }
     }
 
     var activeShortAuthenticationString: String?
@@ -348,6 +344,7 @@ extension WorkspaceStore {
         await loadPairedHosts()
         await loadDeviceGroups()
         await refreshEntitlement()
+        await enqueueTailnetPolicy().value
         await reconcileWidgetSnapshotsOnStartup()
         markSurfaceLaunchHydratedAndDrainIfReady()
         if entitlementAdapter.entitlementMode.requiresSubscriptionCheck {
@@ -395,7 +392,6 @@ extension WorkspaceStore {
 
     func pairWithQRURI(_ uri: String) async throws(ClientPairingError) -> PairedHostRecord {
         let payload = try QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: clock())
-        try await ensurePairingAllowed(forHostPublicKeyHex: payload.hostPublicKey.hexString)
         pendingTailnetPairing = nil
         do {
             return try await performPairing(request: .qr(payload))
@@ -409,7 +405,6 @@ extension WorkspaceStore {
 
     func pairWithManualInput(_ input: ManualPairingInput) async throws(ClientPairingError) -> PairedHostRecord {
         let parsed = try QRScannerAdapter.parseManualInput(input)
-        try await ensurePairingAllowed(forHostPublicKeyHex: parsed.hostPublicKey.hexString)
         return try await performPairing(request: .manual(parsed))
     }
 

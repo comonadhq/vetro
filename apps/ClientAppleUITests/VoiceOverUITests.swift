@@ -133,14 +133,6 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertFalse(viewOnly.buttons["workspace.pushClipboardButton"].isEnabled)
         XCTAssertTrue(viewOnly.buttons["workspace.shortcut.copy"].isEnabled)
         try performStrictAudit(on: viewOnly, screen: "workspace-split-view-only")
-
-        let readOnly = launch("workspace-mac-panel", extraArguments: ["--vetro-ui-test-read-only"])
-        XCTAssertTrue(readOnly.buttons["workspace.readOnlyBadgeButton"].waitForExistence(timeout: 10))
-        expandSheet(in: readOnly)
-        try performStrictAudit(on: readOnly, screen: "workspace-mac-panel-read-only")
-
-        readOnly.buttons["workspace.readOnlyBadgeButton"].tap()
-        XCTAssertTrue(readOnly.staticTexts["Vetro Personal"].waitForExistence(timeout: 10))
     }
 
     func testPracticeAndSessionSheetsVoiceOverAudit() throws {

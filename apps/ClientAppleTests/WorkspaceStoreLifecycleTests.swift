@@ -64,6 +64,7 @@ struct WorkspaceStoreLifecycleTests {
         let store = WorkspaceStore(
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             enableBonjour: false,
             transportFactory: { _ in transport }
         )
@@ -155,7 +156,7 @@ struct WorkspaceStoreLifecycleTests {
         keychain: InMemoryClientKeychainBackend,
         hostStore: PairedHostStore,
         transports: [any ClientTransportSession],
-        entitlementAdapter: StoreKitEntitlementAdapter = StoreKitEntitlementAdapter()
+        entitlementAdapter: StoreKitEntitlementAdapter = StoreKitEntitlementAdapter(entitlementMode: .selfBuilt)
     ) -> WorkspaceStore {
         let nextIndex = Mutex(0)
         return WorkspaceStore(
@@ -305,8 +306,8 @@ extension WorkspaceStoreLifecycleTests {
         await store.disconnect(reason: "test cleanup")
     }
 
-    @Test("Superseded connect failure does not publish upgrade prompt or throw routeNeedsPersonal")
-    func supersededConnectDoesNotPublishTierUpgradePromptOrThrowRouteNeedsPersonal() async throws {
+    @Test("A plan that ends during a held dial closes the dial with no error, and a new plan connects again")
+    func planThatEndsDuringADialClosesTheDial() async throws {
         let dialGate = LifecycleGate()
         let closeGate = LifecycleGate()
         let firstTransport = try GatedCloseSessionTransport(
@@ -314,7 +315,7 @@ extension WorkspaceStoreLifecycleTests {
             dialGate: dialGate,
             closeGate: closeGate
         )
-        let secondTransport = try GatedCloseSessionTransport(hostName: "Studio Mac")
+        let secondTransport = try GatedCloseSessionTransport(hostName: "Studio Mac", priorTransport: firstTransport)
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
         let (billingClient, adapter) = makePersonalBillingAdapter()
@@ -340,25 +341,23 @@ extension WorkspaceStoreLifecycleTests {
         }
         await dialGate.waitUntilEntered()
         billingClient.setVerifiedEntitlements([])
-        await store.refreshEntitlement()
-        await dialGate.release()
+        let planEnd = Task { @MainActor in await store.refreshEntitlement() }
         await closeGate.waitUntilEntered()
-
-        let firstSessionToken = store.activeSessionToken
-        let lanRoute = TransportRoute.localNetwork(host: "127.0.0.1", port: 54321)
-        let replacementAttempt = Task { @MainActor in
-            try await store.connect(to: host, preferredRoute: lanRoute, replacePendingConnect: true)
-        }
-        try await waitUntilMainActor { store.activeSessionToken != firstSessionToken }
+        await dialGate.release()
         await closeGate.release()
+        await planEnd.value
 
-        let firstError = await firstAttempt.value
-        try await replacementAttempt.value
+        #expect(await firstAttempt.value == nil)
+        #expect(store.connectionState == .disconnected)
+        #expect(store.operationState == .idle)
+        #expect(store.lastErrorMessage == nil)
+        #expect(store.isPlanPagePresented)
+
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        try await store.connect(to: host, preferredRoute: cfRoute)
         try await waitUntilMainActor { store.connectionState.isConnected }
-
-        #expect(firstError == nil)
-        #expect(store.upgradePromptReason == nil)
-        #expect(store.activeTransportRoute == lanRoute)
+        #expect(!store.isPlanPagePresented)
+        #expect(await secondTransport.startedBeforePriorCloseCompleted == false)
         await store.disconnect(reason: "test cleanup")
     }
 

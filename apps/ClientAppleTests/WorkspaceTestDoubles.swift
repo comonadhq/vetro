@@ -308,7 +308,12 @@ final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
 
     func setVerifiedProductIDs(_ ids: Set<String>) {
         state.withLock {
-            $0.verifiedEntitlements = ids.map { VerifiedEntitlement(productID: $0, expirationDate: nil) }
+            $0.verifiedEntitlements = ids.map { id in
+                VerifiedEntitlement(
+                    productID: id,
+                    expirationDate: id == StoreKitProductID.personalYearly.rawValue ? .distantFuture : nil
+                )
+            }
         }
     }
 

@@ -27,7 +27,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 - Direct Host launches read only `PairedHostStore`, and every launch rechecks pairing, scene, and lock state before lobby updates or activation.
 - `WorkspaceStore+Policy.swift` blocks video frame delivery while `shouldBlockVideoFrames || !isSceneActive` holds.
 - Backgrounding, lock generation changes, and Face ID cancellation clear pending launches, increment `cancelEpoch`, and cancel the bound connect token.
-- Same-Host launches keep active Sessions and dismiss prior sheets. Denied Free-tier launches preserve `upgradePromptReason` while dismissing prior sheets.
+- Same-Host launches keep active Sessions and dismiss prior sheets. A launch with no plan opens the payment page and closes the other sheets.
 - Active `.pairing` sessions refuse launches cleanly. Single-Host groups dial directly, and multi-Host groups filter the lobby to `selectedGroupID`.
 
 ## Widgets, Control Center, App Intents, and release compliance
@@ -51,7 +51,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 - While `shouldBlockVideoFrames || !isSceneActive` holds, zero desktop frames render and zero Sessions activate before active unlock [criterion:OSSURF-5].
 - Backgrounding, lock changes, and Face ID cancellation clear pending launches and cancel only the bound connect token [criterion:OSSURF-6].
 - Same-Host launches keep active Sessions, dismiss prior sheets, and refuse while `.pairing` is active [criterion:OSSURF-7].
-- Live Keychain lookup enforces removed Hosts, empty or multi-Host Device Group lobby filtering, and Free tier limits [criterion:OSSURF-8].
+- Live Keychain lookup enforces removed Hosts, empty or multi-Host Device Group lobby filtering, also with no plan [criterion:OSSURF-8].
 - A single monotonic slot deduplicates repeats, applies latest-wins across `A -> B -> A`, and returns locked `AppIntent.perform()` promptly [criterion:OSSURF-9].
 - Disallowed routes, uppercase schemes, extra query items, and invalid URLs fail with typed errors and start zero dials [criterion:OSSURF-10].
 - Lock Screen and Control Center text plus VoiceOver emit generic `"Vetro"` only, and Home Screen names use `.privacySensitive()` [criterion:OSSURF-11].
@@ -73,7 +73,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 | OSSURF-5 | `os-surface-faceid-gating` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Locked launch defers across Face ID prompt until active unlock" |
 | OSSURF-6 | `os-surface-background-cancel` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Background and Face ID cancel clear pending launches and abort dials" |
 | OSSURF-7 | `os-surface-same-host-and-pairing` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Same-Host launch keeps Session, dismisses sheets, refuses pairing" |
-| OSSURF-8 | `os-surface-live-keychain-and-tier` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Live Keychain enforces removed Host, group filter, and Free tier" |
+| OSSURF-8 | `os-surface-live-keychain-and-tier` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Live Keychain enforces removed Host and group filter with no plan" |
 | OSSURF-9 | `os-surface-monotonic-latest-wins` | `apps/ClientAppleTests/OSSurfaceLaunchCoordinatorTests.swift` | "Single monotonic slot deduplicates and applies latest-wins" |
 | OSSURF-9 | `os-surface-intent-locked-prompt-return` | `apps/ClientAppleTests/VetroAppIntentsTests.swift` | "Locked AppIntent.perform returns promptly" |
 | OSSURF-10 | `widget-invalid-launch-refused` | `apps/ClientAppleTests/WidgetSnapshotStoreTests.swift` | "Launch URL allowlist refuses bad or disallowed routes" |

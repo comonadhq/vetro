@@ -81,11 +81,6 @@ struct PairingCloudflareAuthState: Equatable, Sendable {
     }
 }
 
-enum PairingEnd: Equatable, Sendable {
-    case paired(PairedHostRecord)
-    case needsPersonal
-}
-
 struct PairingEntry: Equatable, Identifiable, Sendable {
     let id = UUID()
     var macName: String?
@@ -111,18 +106,18 @@ final class PairingAttempt {
     func scanned(
         _ code: String,
         in store: WorkspaceStore,
-        onEnd: @escaping @MainActor (PairingEnd) -> Void
+        onPaired: @escaping @MainActor (PairedHostRecord) -> Void
     ) {
         guard scan == .looking, !needsTap(in: store), !deadCodes.contains(code) else {
             return
         }
-        start(.qrURI(code), in: store, onEnd: onEnd)
+        start(.qrURI(code), in: store, onPaired: onPaired)
     }
 
     func start(
         _ source: PairingAuthRetrySource,
         in store: WorkspaceStore,
-        onEnd: @escaping @MainActor (PairingEnd) -> Void
+        onPaired: @escaping @MainActor (PairedHostRecord) -> Void
     ) {
         guard !isRunning else {
             return
@@ -140,8 +135,7 @@ final class PairingAttempt {
             }
             task = nil
             switch result {
-            case let .success(record): onEnd(.paired(record))
-            case .failure(.tierLimitReached), .failure(.routeNeedsPersonal): onEnd(.needsPersonal)
+            case let .success(record): onPaired(record)
             case let .failure(error): show(error, after: source)
             }
         }

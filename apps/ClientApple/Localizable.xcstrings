@@ -1,6 +1,65 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "Yearly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jährlich"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yearly"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuel"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "年額"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연간"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anual"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "年度"
+          }
+        }
+      }
+    },
     "%@ %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1059,65 +1118,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 在 Tailnet 上处于离线状态。"
-          }
-        }
-      }
-    },
-    "%@ is read-only. Free includes 1 Mac on the local network or Tailscale." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ist schreibgeschützt. Kostenlos umfasst 1 Mac im lokalen Netzwerk oder über Tailscale."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ is read-only. Free includes 1 Mac on the local network or Tailscale."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ es de solo lectura. El plan gratuito incluye 1 Mac en la red local o Tailscale."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ est en lecture seule. L’offre gratuite inclut 1 Mac sur le réseau local ou Tailscale."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ è in sola lettura. Il piano gratuito include 1 Mac sulla rete locale o Tailscale."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@は読み取り専用です。無料プランにはローカルネットワークまたはTailscale上のMac 1台が含まれます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@은(는) 읽기 전용입니다. 무료 플랜에는 로컬 네트워크 또는 Tailscale의 Mac 1대가 포함됩니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ está somente leitura. O plano gratuito inclui 1 Mac na rede local ou no Tailscale."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 为只读状态。免费版包含 1 台本地网络或 Tailscale 上的 Mac。"
           }
         }
       }
@@ -2309,124 +2309,6 @@
         }
       }
     },
-    "1 Mac on the local network or Tailscale." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 Mac im lokalen Netzwerk oder über Tailscale."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 Mac on the local network or Tailscale."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 Mac en la red local o Tailscale."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 Mac sur le réseau local ou Tailscale."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 Mac sulla rete locale o Tailscale."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ローカルネットワークまたはTailscale上のMac 1台。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로컬 네트워크 또는 Tailscale의 Mac 1대."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 Mac na rede local ou no Tailscale."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 台本地网络或 Tailscale 上的 Mac。"
-          }
-        }
-      }
-    },
-    "1 included" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 enthalten"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 included"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 incluido"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 inclus"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 incluso"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1台含む"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1대 포함"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 incluído"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "包含 1 台"
-          }
-        }
-      }
-    },
     "A password field is open on the Mac." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3367,6 +3249,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有重连尝试均失败。"
+          }
+        }
+      }
+    },
+    "All your Macs, on iPhone and iPad" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle deine Macs, auf iPhone und iPad"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All your Macs, on iPhone and iPad"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos tus Mac, en iPhone y iPad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous vos Mac, sur iPhone et iPad"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i tuoi Mac, su iPhone e iPad"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのMacを、iPhoneとiPadで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 Mac을 iPhone과 iPad에서"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os seus Macs, no iPhone e no iPad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iPhone 和 iPad 上控制你的所有 Mac"
           }
         }
       }
@@ -10274,65 +10215,6 @@
         }
       }
     },
-    "Cloudflare Tunnel requires Vetro Personal" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloudflare Tunnel erfordert Vetro Personal"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloudflare Tunnel requires Vetro Personal"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloudflare Tunnel requiere Vetro Personal"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloudflare Tunnel nécessite Vetro Personal"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloudflare Tunnel richiede Vetro Personal"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloudflare TunnelにはVetro Personalが必要です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloudflare Tunnel을 사용하려면 Vetro Personal이 필요합니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloudflare Tunnel requer Vetro Personal"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloudflare Tunnel 需要 Vetro Personal"
-          }
-        }
-      }
-    },
     "Command" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12866,65 +12748,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Control"
-          }
-        }
-      }
-    },
-    "Control unlimited Macs, organise them into Device Groups and use your own Cloudflare Tunnel." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Steuere beliebig viele Macs, ordne sie in Gerätegruppen und nutze deinen eigenen Cloudflare Tunnel."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Control unlimited Macs, organise them into Device Groups and use your own Cloudflare Tunnel."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Controla Macs ilimitados, organízalos en grupos de dispositivos y usa tu propio Cloudflare Tunnel."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contrôlez un nombre illimité de Mac, organisez-les en groupes d’appareils et utilisez votre propre Cloudflare Tunnel."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Controlla Mac illimitati, organizzali in Gruppi di dispositivi e usa il tuo Cloudflare Tunnel."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "台数無制限でMacを操作し、デバイスグループで整理し、独自のCloudflare Tunnelを利用できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "무제한으로 Mac을 제어하고 기기 그룹으로 정리하며 직접 설정한 Cloudflare Tunnel을 사용하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Controle Macs ilimitados, organize-os em Grupos de Dispositivos e use seu próprio Cloudflare Tunnel."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "控制不限数量的 Mac，将其整理到设备分组中，并使用你自己的 Cloudflare Tunnel。"
           }
         }
       }
@@ -20127,183 +19950,6 @@
         }
       }
     },
-    "Free includes 1 Mac on the local network or Tailscale. Upgrade to Vetro Personal for unlimited Macs." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die kostenlose Version umfasst 1 Mac im lokalen Netzwerk oder über Tailscale. Upgrade auf Vetro Personal für unbegrenzte Macs."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Free includes 1 Mac on the local network or Tailscale. Upgrade to Vetro Personal for unlimited Macs."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El plan gratuito incluye 1 Mac en la red local o Tailscale. Mejora a Vetro Personal para Mac ilimitados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La version gratuite inclut 1 Mac sur le réseau local ou Tailscale. Passez à Vetro Personal pour un nombre illimité de Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il piano gratuito include 1 Mac sulla rete locale o Tailscale. Passa a Vetro Personal per Mac illimitati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無料プランではローカルネットワークまたはTailscale上のMac 1台を利用できます。台数無制限にするにはVetro Personalにアップグレードしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "무료 플랜에는 로컬 네트워크 또는 Tailscale의 Mac 1대가 포함됩니다. 무제한 Mac을 사용하려면 Vetro Personal로 업그레이드하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O plano gratuito inclui 1 Mac na rede local ou Tailscale. Faça upgrade para o Vetro Personal para Macs ilimitados."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "免费版包含局域网或 Tailscale 上的 1 台 Mac。升级到 Vetro Personal 即可不限 Mac 数量。"
-          }
-        }
-      }
-    },
-    "Free includes 1 Mac on the local network or Tailscale. Vetro Personal adds unlimited Macs." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kostenlos umfasst 1 Mac im lokalen Netzwerk oder über Tailscale. Vetro Personal schaltet unbegrenzt viele Macs frei."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Free includes 1 Mac on the local network or Tailscale. Vetro Personal adds unlimited Macs."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El plan gratuito incluye 1 Mac en la red local o Tailscale. Vetro Personal añade Macs ilimitados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’offre gratuite inclut 1 Mac sur le réseau local ou Tailscale. Vetro Personal ajoute un nombre illimité de Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il piano gratuito include 1 Mac sulla rete locale o Tailscale. Vetro Personal aggiunge Mac illimitati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無料プランにはローカルネットワークまたはTailscale上のMac 1台が含まれます。Vetro PersonalではMacの台数制限がなくなります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "무료 플랜에는 로컬 네트워크 또는 Tailscale의 Mac 1대가 포함됩니다. Vetro Personal은 무제한 Mac을 지원합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O plano gratuito inclui 1 Mac na rede local ou no Tailscale. O Vetro Personal adiciona Macs ilimitados."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "免费版包含 1 台本地网络或 Tailscale 上的 Mac。Vetro Personal 支持无限台 Mac。"
-          }
-        }
-      }
-    },
-    "Free includes 1 Mac on the local network or Tailscale. Your included Mac is %@. Vetro Personal adds unlimited Macs." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kostenlos enthält 1 Mac im lokalen Netzwerk oder über Tailscale. Dein enthaltener Mac ist %@. Vetro Personal bietet beliebig viele Macs."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Free includes 1 Mac on the local network or Tailscale. Your included Mac is %@. Vetro Personal adds unlimited Macs."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El plan gratuito incluye 1 Mac en la red local o Tailscale. Tu Mac incluido es %@. Vetro Personal añade Macs ilimitados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’offre gratuite inclut 1 Mac sur le réseau local ou Tailscale. Votre Mac inclus est %@. Vetro Personal ajoute un nombre illimité de Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il piano gratuito include 1 Mac sulla rete locale o su Tailscale. Il tuo Mac incluso è %@. Vetro Personal aggiunge Mac illimitati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無料プランには、ローカルネットワークまたはTailscale上のMac 1台が含まれます。含まれているMacは %@ です。Vetro PersonalではMacを台数無制限で利用できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "무료 플랜에는 로컬 네트워크 또는 Tailscale의 Mac 1대가 포함됩니다. 포함된 Mac은 %@입니다. Vetro Personal에서는 무제한으로 Mac을 사용할 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O plano gratuito inclui 1 Mac na rede local ou no Tailscale. Seu Mac incluído é %@. O Vetro Personal adiciona Macs ilimitados."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "免费版包含本地网络或 Tailscale 上的 1 台 Mac。你包含的 Mac 是 %@。Vetro Personal 支持不限数量的 Mac。"
-          }
-        }
-      }
-    },
     "Free includes Tailscale for 1 Mac. Remote access to this Mac requires Vetro Personal. Your local network pairings stay active." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22791,65 +22437,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "空闲"
-          }
-        }
-      }
-    },
-    "Included" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enthalten"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Included"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Incluido"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inclus"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Incluso"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "含む"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "포함됨"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Incluído"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已包含"
           }
         }
       }
@@ -30583,6 +30170,124 @@
         }
       }
     },
+    "No Plan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Tarif"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Plan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin plan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune offre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun piano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランなし"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플랜 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem Plano"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无方案"
+          }
+        }
+      }
+    },
+    "No plan yet. You can pair a Mac and check the connection." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Tarif. Du kannst einen Mac koppeln und die Verbindung prüfen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No plan yet. You can pair a Mac and check the connection."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no tienes un plan. Puedes enlazar un Mac y comprobar la conexión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore d’offre. Vous pouvez jumeler un Mac et vérifier la connexion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non hai ancora un piano. Puoi abbinare un Mac e controllare la connessione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランはまだありません。Macのペアリングと接続の確認はできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 플랜이 없습니다. Mac을 페어링하고 연결을 확인할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você ainda não tem um plano. Você pode emparelhar um Mac e verificar a conexão."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你还没有方案。你可以配对 Mac 并检查连接。"
+          }
+        }
+      }
+    },
     "No reachable host endpoints." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -33297,65 +33002,6 @@
         }
       }
     },
-    "Organise Macs with Device Groups in Vetro Personal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Organisiere Macs mit Gerätegruppen in Vetro Personal."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Organise Macs with Device Groups in Vetro Personal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Organiza tus Mac con grupos de dispositivos en Vetro Personal."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Organisez vos Mac par groupes d’appareils avec Vetro Personal."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Organizza i tuoi Mac con i gruppi di dispositivi in Vetro Personal."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro Personal のデバイスグループで Mac を整理できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro Personal의 기기 그룹으로 Mac을 정리하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Organize seus Macs com Grupos de Dispositivos no Vetro Personal."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 Vetro Personal 中的设备分组来整理 Mac。"
-          }
-        }
-      }
-    },
     "Other Hold Actions" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34886,124 +34532,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Personal"
-          }
-        }
-      }
-    },
-    "Personal Lifetime" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal Lebenslang"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal Lifetime"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal de por vida"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal à vie"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal a vita"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal 買い切り"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal 평생 이용권"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal Vitalício"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal 终身版"
-          }
-        }
-      }
-    },
-    "Personal Yearly" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal (jährlich)"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal Yearly"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal anual"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal annuel"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal annuale"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal 年額"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal 연간"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal anual"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personal 年度方案"
           }
         }
       }
@@ -37895,65 +37423,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可达 · %lld ms"
-          }
-        }
-      }
-    },
-    "Read-Only" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur Lesen"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Read-Only"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo lectura"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lecture seule"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo lettura"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "読み取り専用"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "읽기 전용"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Somente leitura"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只读"
           }
         }
       }
@@ -44092,6 +43561,65 @@
         }
       }
     },
+    "See Prices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preise ansehen"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See Prices"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver precios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir les prix"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vedi i prezzi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "価格を見る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver Preços"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看价格"
+          }
+        }
+      }
+    },
     "Select All (⌘A)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -46505,65 +46033,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在此设备上登录一次即可加入 %@ 的 tailnet。"
-          }
-        }
-      }
-    },
-    "Sign in once on this device. Vetro then reaches %@ from anywhere." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Melde dich einmal auf diesem Gerät an. Danach erreicht Vetro %@ von überall."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in once on this device. Vetro then reaches %@ from anywhere."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inicia sesión una vez en este dispositivo. Luego Vetro podrá llegar a %@ desde cualquier lugar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connectez-vous une fois sur cet appareil. Vetro peut ensuite joindre %@ de n’importe où."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accedi una sola volta su questo dispositivo. Vetro potrà poi raggiungere %@ da qualsiasi luogo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデバイスで一度サインインすると、Vetroはどこからでも %@ にアクセスできます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 기기에서 한 번만 로그인하면 Vetro가 어디서나 %@에 연결할 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inicie sessão uma vez neste dispositivo. Depois, o Vetro alcança %@ de qualquer lugar."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在此设备上登录一次，之后 Vetro 即可从任何位置访问 %@。"
           }
         }
       }
@@ -53556,65 +53025,6 @@
         }
       }
     },
-    "This Mac is read-only." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Mac ist schreibgeschützt."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Mac is read-only."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Mac es de solo lectura."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce Mac est en lecture seule."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo Mac è in sola lettura."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このMacは読み出し専用です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Mac은 읽기 전용입니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Mac é somente leitura."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这台 Mac 为只读。"
-          }
-        }
-      }
-    },
     "This Mac revoked access for this device. Pair again to reconnect." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -56506,65 +55916,6 @@
         }
       }
     },
-    "Turn on remote access to reach %@ from anywhere." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktiviere den Fernzugriff, um %@ von überall zu erreichen."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Turn on remote access to reach %@ from anywhere."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activa el acceso remoto para llegar a %@ desde cualquier lugar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activez l’accès à distance pour atteindre %@ de partout."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attiva l’accesso remoto per raggiungere %@ ovunque ti trovi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リモートアクセスをオンにして、どこからでも%@に接続しましょう。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "어디서나 %@에 연결하려면 원격 접근을 켜세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ative o acesso remoto para acessar %@ de qualquer lugar."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开启远程访问，随时随地连接 %@。"
-          }
-        }
-      }
-    },
     "Turn on remote access to reach your Macs from anywhere." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -56974,124 +56325,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未知的 StoreKit 购买结果。"
-          }
-        }
-      }
-    },
-    "Unlimited" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unbegrenzt"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlimited"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ilimitado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Illimité"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Illimitato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無制限"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "무제한"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ilimitado"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无限制"
-          }
-        }
-      }
-    },
-    "Unlimited Macs, Device Groups, and Cloudflare Tunnel." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unbegrenzte Macs, Gerätegruppen und Cloudflare Tunnel."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlimited Macs, Device Groups, and Cloudflare Tunnel."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac ilimitados, grupos de dispositivos y Cloudflare Tunnel."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac illimités, groupes d’appareils et Cloudflare Tunnel."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac illimitati, gruppi di dispositivi e Cloudflare Tunnel."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無制限の Mac、デバイスグループ、Cloudflare Tunnel。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "무제한 Mac, 기기 그룹 및 Cloudflare Tunnel."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macs ilimitados, Grupos de Dispositivos e Cloudflare Tunnel."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不限数量的 Mac、设备分组以及 Cloudflare Tunnel。"
           }
         }
       }
@@ -57564,65 +56797,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请先解锁此设备以访问已配对主机。"
-          }
-        }
-      }
-    },
-    "Unlock unlimited Macs, Device Groups and your own Cloudflare Tunnel." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schalte beliebig viele Macs, Gerätegruppen und deinen eigenen Cloudflare Tunnel frei."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlock unlimited Macs, Device Groups and your own Cloudflare Tunnel."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desbloquea Macs ilimitados, grupos de dispositivos y tu propio Cloudflare Tunnel."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Débloquez un nombre illimité de Mac, les groupes d’appareils et votre propre Cloudflare Tunnel."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sblocca Mac illimitati, Gruppi di dispositivi e il tuo Cloudflare Tunnel."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "台数無制限のMac、デバイスグループ、独自のCloudflare Tunnelをアンロックします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "무제한 Mac, 기기 그룹 및 직접 설정한 Cloudflare Tunnel을 잠금 해제하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desbloqueie Macs ilimitados, Grupos de Dispositivos e seu próprio Cloudflare Tunnel."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "解锁不限数量的 Mac、设备分组和你自己的 Cloudflare Tunnel。"
           }
         }
       }
@@ -59039,124 +58213,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "升级"
-          }
-        }
-      }
-    },
-    "Upgrade to Vetro Personal" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upgrade auf Vetro Personal"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upgrade to Vetro Personal"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualizar a Vetro Personal"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passer à Vetro Personal"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passa a Vetro Personal"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro Personalにアップグレード"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vetro Personal로 업그레이드"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fazer upgrade para Vetro Personal"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "升级到 Vetro Personal"
-          }
-        }
-      }
-    },
-    "Upgrade to connect over your Cloudflare domain and manage Access credentials." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upgrade, um über deine Cloudflare-Domain zu verbinden und Access-Daten zu verwalten."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upgrade to connect over your Cloudflare domain and manage Access credentials."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mejora tu plan para conectar con tu dominio de Cloudflare y gestionar credenciales de Access."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passez à l’offre supérieure pour vous connecter via votre domaine Cloudflare et gérer vos identifiants Access."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passa al piano superiore per connetterti tramite il tuo dominio Cloudflare e gestire le credenziali Access."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アップグレードすると、独自の Cloudflare ドメイン経由で接続し、Access 認証情報を管理できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "업그레이드하여 Cloudflare 도메인으로 연결하고 Access 자격 증명을 관리하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Faça upgrade para conectar pelo seu domínio Cloudflare e gerenciar credenciais do Access."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "升级即可通过你的 Cloudflare 域名连接并管理 Access 凭据。"
           }
         }
       }
@@ -63114,6 +62170,124 @@
         }
       }
     },
+    "You need the Vetro plan for this action. Open Vetro to see the price." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Aktion brauchst du den Vetro-Tarif. Öffne Vetro, um den Preis zu sehen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You need the Vetro plan for this action. Open Vetro to see the price."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesitas el plan de Vetro para esta acción. Abre Vetro para ver el precio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il vous faut l’offre Vetro pour cette action. Ouvrez Vetro pour voir le prix."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ti serve il piano Vetro per questa azione. Apri Vetro per vedere il prezzo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この操作にはVetroプランが必要です。Vetroを開いて価格を確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 동작을 실행하려면 Vetro 플랜이 필요합니다. Vetro를 열어 가격을 확인하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você precisa do plano Vetro para esta ação. Abra o Vetro para ver o preço."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此操作需要 Vetro 方案。打开 Vetro 查看价格。"
+          }
+        }
+      }
+    },
+    "You need the Vetro plan to control your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du brauchst den Vetro-Tarif, um deinen Mac zu steuern."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You need the Vetro plan to control your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesitas el plan de Vetro para controlar tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il vous faut l’offre Vetro pour contrôler votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ti serve il piano Vetro per controllare il tuo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macを操作するには、Vetroプランが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac을 제어하려면 Vetro 플랜이 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você precisa do plano Vetro para controlar seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要 Vetro 方案才能控制你的 Mac。"
+          }
+        }
+      }
+    },
     "Your Mac Keychain is locked. Unlock your Mac directly." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63405,65 +62579,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用手指触控 Mac 屏幕。"
-          }
-        }
-      }
-    },
-    "Your own Cloudflare Tunnel needs Vetro Personal. Free still reaches 1 Mac on the local network or Tailscale." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein eigener Cloudflare Tunnel erfordert Vetro Personal. Die kostenlose Version erreicht weiterhin 1 Mac im lokalen Netzwerk oder über Tailscale."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your own Cloudflare Tunnel needs Vetro Personal. Free still reaches 1 Mac on the local network or Tailscale."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu propio Cloudflare Tunnel requiere Vetro Personal. El plan gratuito sigue accediendo a 1 Mac en la red local o Tailscale."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre propre Cloudflare Tunnel nécessite Vetro Personal. La version gratuite accède toujours à 1 Mac sur le réseau local ou Tailscale."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il tuo Cloudflare Tunnel richiede Vetro Personal. Il piano gratuito raggiunge comunque 1 Mac sulla rete locale o su Tailscale."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "独自のCloudflare TunnelにはVetro Personalが必要です。無料プランでもローカルネットワークまたはTailscale上のMac 1台に接続できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자체 Cloudflare Tunnel을 사용하려면 Vetro Personal이 필요합니다. 무료 플랜에서도 로컬 네트워크 또는 Tailscale의 Mac 1대에 연결할 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seu próprio Cloudflare Tunnel requer o Vetro Personal. O plano gratuito continua acessando 1 Mac na rede local ou Tailscale."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自建 Cloudflare Tunnel 需要 Vetro Personal。免费版仍可连接局域网或 Tailscale 上的 1 台 Mac。"
           }
         }
       }
@@ -64880,6 +63995,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "p95 输入到下一帧"
+          }
+        }
+      }
+    },
+    "Paid Once" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einmalig bezahlt"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid Once"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pago único"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payé une fois"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagato una volta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "買い切り"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 번 결제"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pago uma Vez"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一次性付款"
           }
         }
       }

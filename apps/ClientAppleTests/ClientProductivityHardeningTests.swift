@@ -174,6 +174,7 @@ struct ClientProductivityHardeningTests {
         let store = WorkspaceStore(
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             enableBonjour: false,
             transportFactory: { _ in
                 let index = nextIndex.withLock { current in

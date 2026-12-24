@@ -3,7 +3,7 @@ import Observation
 
 struct SurfaceLaunchSheetDismissal: Equatable, Sendable {
     var epoch: UInt64 = 0
-    var preserveUpgradePrompt = false
+    var keepsPlanPage = false
 }
 
 struct PendingSurfaceConnect: Equatable, Sendable {
@@ -35,7 +35,7 @@ enum OSSurfaceLaunchOutcome: Equatable, Sendable {
     case groupNotFound(UUID)
     case groupEmpty(UUID)
     case keychainLocked
-    case tierLimitBlocked(UpgradePromptReason)
+    case needsPlan
     case invalidURL(WidgetLaunchError)
     case cancelled
     case connectFailed(String)
@@ -220,6 +220,14 @@ final class OSSurfaceLaunchCoordinator {
         if state.awaitingWelcomeRequest?.sequence == sequence {
             clearAwaitingWelcomeState()
         }
+    }
+
+    func cancelInFlight(sequence: UInt64) {
+        guard state.inFlightRequest?.sequence == sequence else {
+            return
+        }
+        state.inFlightRequest = nil
+        recordOutcome(.cancelled, for: sequence)
     }
 
     func markHydrated() -> Bool {

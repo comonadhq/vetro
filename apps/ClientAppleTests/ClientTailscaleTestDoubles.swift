@@ -192,6 +192,14 @@ actor RecordingRouteTransport: ClientTransportSession {
         return "123-456"
     }
 
+    func connect(
+        dualWSSEndpoint: DualWebSocketEndpoint,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        onAttemptHost?(dualWSSEndpoint.baseURL.host() ?? "")
+        return "123-456"
+    }
+
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
         sentFrames.append(frame)
     }

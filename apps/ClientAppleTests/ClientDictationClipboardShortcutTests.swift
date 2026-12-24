@@ -375,6 +375,7 @@ private extension ClientDictationClipboardShortcutTests {
         let store = WorkspaceStore(
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             videoRenderer: HardwareVideoRenderer(sink: DisplayFocusTestSink()),
             faceIDLockController: faceIDLockController,
             enableBonjour: false,

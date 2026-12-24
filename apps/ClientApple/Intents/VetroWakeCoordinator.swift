@@ -11,6 +11,7 @@ enum OSSurfaceWakeError: Error, Equatable, Sendable {
     case keychainLocked
     case busyPairing
     case hostNotFound
+    case needsPlan
     case missingEntitlement
     case localNetworkPermissionDenied
     case missingMACAddress
@@ -59,6 +60,7 @@ struct OSSurfaceWakeCoordinator: Sendable {
     let authorizationState: @Sendable () async -> PowerAuthorizationState
     let isPairing: @Sendable () async -> Bool
     let loadHosts: @Sendable () async throws -> [PairedHostRecord]
+    let hasPlan: @Sendable () async -> Bool
     let loadIdentityKey: @Sendable () async throws -> NoisePrivateKey?
     let entitlementStatus: @Sendable () -> WakeOnLANEntitlementStatus
     let hasLocalNetwork: @Sendable () async -> Bool
@@ -174,6 +176,9 @@ struct OSSurfaceWakeCoordinator: Sendable {
             await onHostMissing()
             return .failure(.hostNotFound)
         }
+        guard await hasPlan() else {
+            return .failure(.needsPlan)
+        }
         let identityKey: NoisePrivateKey
         do {
             guard let existingKey = try await loadIdentityKey() else {
@@ -273,6 +278,7 @@ struct FallbackWakeDependencies {
     let authorizationState: @Sendable () async -> PowerAuthorizationState
     let hostStore: PairedHostStore
     let identityStore: ClientIdentityStore
+    let entitlementAdapter: StoreKitEntitlementAdapter
     let snapshotStore: WidgetSnapshotStore
     let reloadTimelines: @Sendable () -> Void
     let entitlementStatus: @Sendable () -> WakeOnLANEntitlementStatus
@@ -295,6 +301,7 @@ struct FallbackWakeDependencies {
             },
             hostStore: PairedHostStore(),
             identityStore: ClientIdentityStore(),
+            entitlementAdapter: StoreKitEntitlementAdapter(),
             snapshotStore: WidgetSnapshotStoreRegistry.activeStore(),
             reloadTimelines: { WorkspaceStore.defaultReloadWidgetTimelines() },
             entitlementStatus: { WakeOnLANEntitlementChecker.status() },
@@ -310,12 +317,14 @@ extension OSSurfaceWakeCoordinator {
     static func makeLiveFallback(dependencies: FallbackWakeDependencies = .live()) -> Self {
         let hostStore = dependencies.hostStore
         let identityStore = dependencies.identityStore
+        let entitlementAdapter = dependencies.entitlementAdapter
         let snapshotStore = dependencies.snapshotStore
         let reloadTimelines = dependencies.reloadTimelines
         return Self(
             authorizationState: dependencies.authorizationState,
             isPairing: { false },
             loadHosts: { try await hostStore.loadHosts() },
+            hasPlan: { await entitlementAdapter.hasPlan() },
             loadIdentityKey: { try identityStore.loadExistingStaticKey() },
             entitlementStatus: dependencies.entitlementStatus,
             hasLocalNetwork: dependencies.hasLocalNetwork,
@@ -359,7 +368,7 @@ enum OSSurfaceWakeDialogCopy {
         hostName: String
     ) -> LocalizedStringResource {
         switch error {
-        case .appLocked, .keychainLocked, .busyPairing, .hostNotFound,
+        case .appLocked, .keychainLocked, .busyPairing, .hostNotFound, .needsPlan,
              .missingEntitlement, .localNetworkPermissionDenied, .missingMACAddress:
             localErrorMessage(for: error, hostName: hostName)
         case .notOnLocalNetwork, .authFailed, .protocolVersionMismatch,
@@ -381,6 +390,8 @@ enum OSSurfaceWakeDialogCopy {
             "Finish pairing before waking a Host."
         case .hostNotFound:
             "\(hostName) is no longer paired."
+        case .needsPlan:
+            PersonalUpgradeCopy.actionNeedsPlan
         case .missingEntitlement:
             "Wake-on-LAN is unavailable until multicast networking is enabled for Vetro."
         case .localNetworkPermissionDenied:
@@ -408,7 +419,7 @@ enum OSSurfaceWakeDialogCopy {
             "\(hostName) did not wake up before the timeout."
         case .broadcastFailed:
             "Could not send Wake-on-LAN packet to \(hostName)."
-        case .cancelled, .appLocked, .keychainLocked, .busyPairing, .hostNotFound,
+        case .cancelled, .appLocked, .keychainLocked, .busyPairing, .hostNotFound, .needsPlan,
              .missingEntitlement, .localNetworkPermissionDenied, .missingMACAddress:
             "Wake cancelled for \(hostName)."
         }

@@ -7,14 +7,12 @@ struct MacPanelActions {
     let openFileImporter: () -> Void
     let openInputCheck: () -> Void
     let openConnectionCheck: (() -> Void)?
-    let openReadOnlyOptions: () -> Void
     let performTailnetAction: (TailnetJoinAction) -> Void
 }
 
 struct MacPanelView: View {
     let store: WorkspaceStore
     let hostName: String
-    let isReadOnlyMac: Bool
     let actions: MacPanelActions
     let closeThen: (@escaping () -> Void) -> Void
 
@@ -69,19 +67,6 @@ struct MacPanelView: View {
                     .foregroundStyle(palette.textSecondary.color)
             }
             Spacer(minLength: 8)
-            if isReadOnlyMac {
-                Button {
-                    perform(actions.openReadOnlyOptions)
-                } label: {
-                    Text("Read-Only")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(palette.textAction.color)
-                        .frame(minHeight: 44)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("workspace.readOnlyBadgeButton")
-            }
             KitBarButton(kind: .close) { closeThen {} }
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }

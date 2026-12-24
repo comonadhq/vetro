@@ -6,11 +6,10 @@ private let palette = KitPalette.standard
 
 struct TailnetPageView: View {
     let store: WorkspaceStore
-    let onUpgrade: (UpgradePromptReason) -> Void
 
     var body: some View {
         TailnetStallScope(phase: store.reachNodeState) { isStalled, onRetry in
-            TailnetActionScope(store: store, retryHost: nil, onUpgrade: onUpgrade, onRetry: onRetry) { perform in
+            TailnetActionScope(store: store, retryHost: nil, onRetry: onRetry) { perform in
                 KitScrollPage {
                     statusSection(isStalled: isStalled, perform: perform)
                     deviceNameSection

@@ -9,7 +9,7 @@ struct SettingsSheetView: View {
     var onOpenGroupManager: () -> Void = {}
     var onOpenConnectionCheck: (PairedHostRecord) -> Void = { _ in }
     var onOpenCloudflareAuth: (String) -> Void = { _ in }
-    var onOpenUpgrade: (UpgradePromptReason) -> Void = { _ in }
+    var onOpenPlanPage: () -> Void = {}
     var onOpenTailnetSignIn: (TailnetSignInSheet) -> Void = { _ in }
     var aboutContent: AboutSettingsContent = .live()
 
@@ -31,7 +31,7 @@ struct SettingsSheetView: View {
         onOpenGroupManager: @escaping () -> Void = {},
         onOpenConnectionCheck: @escaping (PairedHostRecord) -> Void = { _ in },
         onOpenCloudflareAuth: @escaping (String) -> Void = { _ in },
-        onOpenUpgrade: @escaping (UpgradePromptReason) -> Void = { _ in },
+        onOpenPlanPage: @escaping () -> Void = {},
         onOpenTailnetSignIn: @escaping (TailnetSignInSheet) -> Void = { _ in }
     ) {
         self.store = store
@@ -41,7 +41,7 @@ struct SettingsSheetView: View {
         self.onOpenGroupManager = onOpenGroupManager
         self.onOpenConnectionCheck = onOpenConnectionCheck
         self.onOpenCloudflareAuth = onOpenCloudflareAuth
-        self.onOpenUpgrade = onOpenUpgrade
+        self.onOpenPlanPage = onOpenPlanPage
         self.onOpenTailnetSignIn = onOpenTailnetSignIn
         _query = State(initialValue: initialQuery)
         _activeDestination = State(initialValue: initialDestination)
@@ -151,13 +151,8 @@ struct SettingsSheetView: View {
             Text(store.tailnetPageStatus().word)
                 .foregroundStyle(palette.textSecondary.color)
         case .cloudflare:
-            Text(
-                CloudflareSettingsSummary.localizedRowStatusWord(
-                    hosts: store.pairedHosts,
-                    isCloudflareUnlocked: store.entitlementSnapshot.hasUnlimitedHosts
-                )
-            )
-            .foregroundStyle(palette.textSecondary.color)
+            Text(CloudflareSettingsSummary.localizedRowStatusWord(hosts: store.pairedHosts))
+                .foregroundStyle(palette.textSecondary.color)
         case .general:
             Text(appearance.title)
                 .foregroundStyle(palette.textSecondary.color)
@@ -167,11 +162,8 @@ struct SettingsSheetView: View {
             Text(store.faceIDLockController.isLockEnabled ? "On" : "Off")
                 .foregroundStyle(palette.textSecondary.color)
         case .plan:
-            if let localizedTier = store.entitlementSnapshot.tier.localizedDisplayName {
-                Text(localizedTier)
-                    .foregroundStyle(palette.textSecondary.color)
-            } else {
-                Text(verbatim: store.entitlementSnapshot.tier.displayName)
+            if store.entitlementSnapshot.mode.requiresSubscriptionCheck {
+                Text(store.entitlementSnapshot.plan.title)
                     .foregroundStyle(palette.textSecondary.color)
             }
         case .diagnostics:
@@ -193,18 +185,16 @@ struct SettingsSheetView: View {
                 onOpenGroupManager: onOpenGroupManager,
                 onOpenConnectionCheck: onOpenConnectionCheck,
                 onOpenCloudflareAuth: onOpenCloudflareAuth,
-                onOpenUpgrade: onOpenUpgrade,
                 onOpenTailnetSignIn: onOpenTailnetSignIn
             )
         case .tailscale:
-            TailnetPageView(store: store, onUpgrade: onOpenUpgrade)
+            TailnetPageView(store: store)
         case .cloudflare:
             CloudflareSettingsView(
                 store: store,
                 onOpenCloudflareAuth: onOpenCloudflareAuth,
                 onOpenConnectionCheck: onOpenConnectionCheck,
-                onOpenPairing: onOpenPairing,
-                onUpgrade: onOpenUpgrade
+                onOpenPairing: onOpenPairing
             )
         case .general:
             GeneralSettingsView(store: store)
@@ -213,7 +203,7 @@ struct SettingsSheetView: View {
         case .security:
             SecuritySettingsView(store: store)
         case .plan:
-            PlanSettingsView(store: store, onOpenUpgrade: onOpenUpgrade)
+            PlanSettingsView(store: store, onOpenPlanPage: onOpenPlanPage)
         case .diagnostics:
             DiagnosticsSettingsView(store: store)
         case .about:

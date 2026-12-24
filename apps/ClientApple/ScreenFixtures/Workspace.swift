@@ -44,13 +44,11 @@
     }
 
     private struct WorkspaceFixtureFlags {
-        let isReadOnly: Bool
         let isViewOnly: Bool
         let showShortcutBar: Bool
         let showsUnlabeledButtonControl: Bool
 
         init(arguments: [String]) {
-            isReadOnly = arguments.contains("--vetro-ui-test-read-only")
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
             showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
@@ -116,16 +114,6 @@
             .environment(\.trackpadPreviewTouch, fixture.previewTouch)
             .environment(\.keyboardPreviewLayer, fixture == .functionKeys ? .function : nil)
             .task {
-                if flags.isReadOnly {
-                    let primaryHost = PairedHostRecord(
-                        hostName: "Office Mac",
-                        publicKeyHex: String(repeating: "b", count: 64),
-                        endpoints: ["192.168.1.25:47800"],
-                        pairedAtUnixSeconds: 500,
-                        lastConnectedAtUnixSeconds: 1500
-                    )
-                    _ = try? await hostStore.saveHost(primaryHost)
-                }
                 _ = try? await hostStore.saveHost(studioHost)
                 await store.loadPairedHosts()
             }
@@ -169,9 +157,7 @@
                 hostStore: hostStore,
                 identityStore: ClientIdentityStore(backend: backend),
                 groupStore: DeviceGroupStore(backend: backend),
-                entitlementAdapter: StoreKitEntitlementAdapter(
-                    entitlementMode: flags.isReadOnly ? .storeKitManaged : .selfBuilt
-                ),
+                entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
                 networkPathMonitor: nil,
@@ -185,9 +171,6 @@
                 hostInputEnabled: !flags.isViewOnly
             )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
-            if flags.isReadOnly {
-                store.activeHostAccessLevel = .readOnlyDueToTierLimit
-            }
             if flags.showShortcutBar {
                 store.setShortcutBarVisible(true)
             }

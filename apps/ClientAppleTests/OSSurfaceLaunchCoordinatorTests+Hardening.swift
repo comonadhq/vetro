@@ -186,6 +186,7 @@ extension OSSurfaceLaunchCoordinatorTests {
         let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: host.publicKeyHex)
 
         let defaultInactiveStore = WorkspaceStore(
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             enableBonjour: false,
             networkPathMonitor: nil,
             initialSceneActive: false

@@ -60,7 +60,7 @@ struct ClientPowerControlTests {
         #expect(store.canControlHostPower == false)
 
         store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: true)
-        store.activeHostAccessLevel = .readOnlyDueToTierLimit
+        store.entitlementSnapshot = .initial(for: .storeKitManaged)
         #expect(store.canControlHostPower == false)
         #expect(await store.requestLockMac() == nil)
         #expect(await store.requestSleepMac() == nil)

@@ -108,6 +108,9 @@ extension WorkspaceStore {
         if activeConnectedHostPublicKeyHex == record.publicKeyHex {
             await disconnect(reason: "host removed")
         }
+        if let attempt = pendingConnectAttempt, attempt.hostPublicKeyHex == record.publicKeyHex {
+            await cancelPendingConnect(token: attempt.token, reason: "host removed")
+        }
         await loadPairedHosts()
         await syncWidgetSnapshotsSerialized()
     }

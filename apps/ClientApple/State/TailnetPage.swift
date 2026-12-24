@@ -32,35 +32,25 @@ struct TailnetPageStatus: Equatable, Sendable {
         self.showsProgress = showsProgress
     }
 
-    init(
-        isRemoteAccessOn: Bool,
-        node: TailnetNodeState,
-        isStalled: Bool = false,
-        onlyReachableMacName: String? = nil
-    ) {
+    init(isRemoteAccessOn: Bool, node: TailnetNodeState, isStalled: Bool = false) {
         guard isRemoteAccessOn else {
-            let line: LocalizedStringResource = if let macName = onlyReachableMacName {
-                "Turn on remote access to reach \(macName) from anywhere."
-            } else {
-                "Turn on remote access to reach your Macs from anywhere."
-            }
             self.init(
                 tone: .neutral,
                 word: "Off",
                 title: "Remote access is off",
-                line: line,
+                line: "Turn on remote access to reach your Macs from anywhere.",
                 action: .turnOn,
                 showsProgress: false
             )
             return
         }
-        self.init(node: node, isStalled: isStalled, onlyReachableMacName: onlyReachableMacName)
+        self.init(node: node, isStalled: isStalled)
     }
 
-    private init(node: TailnetNodeState, isStalled: Bool, onlyReachableMacName: String?) {
+    private init(node: TailnetNodeState, isStalled: Bool) {
         switch node {
         case .stopped, .signedOut(.notSignedIn):
-            self.init(signedOutOnlyReachableMacName: onlyReachableMacName)
+            self = Self.signedOut
         case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired):
             let renew = TailnetReachSummary.renew
             self.init(
@@ -125,25 +115,17 @@ struct TailnetPageStatus: Equatable, Sendable {
                 showsProgress: false
             )
         case .stopped, .signedOut, .awaitingLogin:
-            self.init(signedOutOnlyReachableMacName: nil)
+            self = Self.signedOut
         }
     }
 
-    private init(signedOutOnlyReachableMacName macName: String?) {
-        let line: LocalizedStringResource = if let macName {
-            "Sign in once on this device. Vetro then reaches \(macName) from anywhere."
-        } else {
-            "Sign in once on this device. Vetro then reaches your paired Macs from anywhere."
-        }
-        self.init(
-            tone: .neutral,
-            word: "Signed out",
-            title: "Sign in to your tailnet",
-            line: line,
-            action: .signIn,
-            showsProgress: false
-        )
-    }
+    private static let signedOut = TailnetPageStatus(
+        word: "Signed out",
+        title: "Sign in to your tailnet",
+        line: "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
+        action: .signIn,
+        showsProgress: false
+    )
 }
 
 func tailnetDeviceNameFooter(

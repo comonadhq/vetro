@@ -10,7 +10,6 @@ struct MacsPageView: View {
     let onOpenGroupManager: () -> Void
     let onOpenConnectionCheck: (PairedHostRecord) -> Void
     let onOpenCloudflareAuth: (String) -> Void
-    let onOpenUpgrade: (UpgradePromptReason) -> Void
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
 
     @State private var selectedHostForDetails: PairedHostRecord?
@@ -40,7 +39,7 @@ struct MacsPageView: View {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "square.stack.3d.up.fill", tint: .indigo),
                     title: "Device Groups",
-                    action: openDeviceGroups,
+                    action: onOpenGroupManager,
                     trailing: {
                         HStack(spacing: 8) {
                             Text(verbatim: "\(store.deviceGroups.count)")
@@ -74,10 +73,6 @@ struct MacsPageView: View {
                     selectedHostForDetails = nil
                     onOpenCloudflareAuth(hostname)
                 },
-                onOpenUpgrade: { reason in
-                    selectedHostForDetails = nil
-                    onOpenUpgrade(reason)
-                },
                 onOpenTailnetSignIn: { sheet in
                     selectedHostForDetails = nil
                     onOpenTailnetSignIn(sheet)
@@ -91,7 +86,6 @@ struct MacsPageView: View {
         let kind = MacDeviceKind.resolve(for: host)
         let address = host.tailnetRoute?.magicDNSName ?? host.endpoints.first ?? String(localized: "Local Network")
         let statusWord = TailnetReachSummary(reach: reach, hostName: host.hostName).word
-        let isReadOnly = store.accessLevel(for: host) == .readOnlyDueToTierLimit
 
         return KitRow(
             glyph: KitRowGlyph(systemImage: kind.systemImage, tint: .blue),
@@ -100,17 +94,10 @@ struct MacsPageView: View {
             action: { onConnectHost(host) },
             trailing: {
                 HStack(spacing: 10) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(statusWord)
-                            .font(.subheadline)
-                            .foregroundStyle(palette.textSecondary.color)
-                            .lineLimit(1)
-                        if isReadOnly {
-                            Text("Read-Only")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(KitTint.orange.color)
-                        }
-                    }
+                    Text(statusWord)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textSecondary.color)
+                        .lineLimit(1)
                     Button {
                         selectedHostForDetails = host
                     } label: {
@@ -125,13 +112,5 @@ struct MacsPageView: View {
                 }
             }
         )
-    }
-
-    private func openDeviceGroups() {
-        if store.entitlementSnapshot.canManageDeviceGroups {
-            onOpenGroupManager()
-        } else {
-            onOpenUpgrade(.deviceGroups)
-        }
     }
 }

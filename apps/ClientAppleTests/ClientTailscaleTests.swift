@@ -55,9 +55,9 @@ struct ClientTailscaleTests {
     }
 
     @Test(
-        "Connection Check gates a Free extra Host, probes real Host, drops stale [control:client-connection-check-ui]"
+        "Connection Check needs no plan, probes the real Host, drops stale [control:client-connection-check-ui]"
     )
-    func connectionCheckFreeGateRealProbesAndStaleCancellation() async throws {
+    func connectionCheckNeedsNoPlanAndDropsStaleResults() async throws {
         let fixture = try await LoopbackLANHostFixture.start(hostName: "Check Mac")
         let server = fixture.server
         defer { Task { await server.stop() } }
@@ -86,7 +86,7 @@ struct ClientTailscaleTests {
             groupID: paired.groupID
         )
 
-        let freeProbeStore = makeStore(
+        let noPlanStore = makeStore(
             entitlementMode: .storeKitManaged,
             billingClient: billingClient,
             now: { Date() },
@@ -100,19 +100,15 @@ struct ClientTailscaleTests {
                     hostPublicKey: key,
                     timeoutSeconds: timeout
                 ).latencyMs
-            }
+            },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "::1", port: port)
         )
-        await freeProbeStore.refreshEntitlement()
-        let includedHost = makePairedHost(name: "Included Mac", endpoints: ["lan://10.0.0.9:1"])
-        try await freeProbeStore.hostStore.saveHost(includedHost)
-        await freeProbeStore.loadPairedHosts()
-        await freeProbeStore.runConnectionCheck(for: mixedHost, timeoutSeconds: 3.0)
+        await noPlanStore.refreshEntitlement()
+        await noPlanStore.runConnectionCheck(for: mixedHost, timeoutSeconds: 3.0)
 
-        #expect(probedHosts.withLock { $0 } == ["127.0.0.1"])
-        #expect(freeProbeStore.diagnosticResults.count == 2)
-        #expect(freeProbeStore.diagnosticResults[0].status.isReachable)
-        let extraHostDenied = ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost)
-        #expect(freeProbeStore.diagnosticResults[1].status == extraHostDenied)
+        #expect(probedHosts.withLock { $0.sorted() } == ["127.0.0.1", "::1"])
+        #expect(noPlanStore.diagnosticResults.map(\.status.isReachable) == [true, true])
+        #expect(!noPlanStore.isPlanPagePresented)
 
         try await verifyStaleConnectionCheckCancellation(hostA: mixedHost, port: port)
     }

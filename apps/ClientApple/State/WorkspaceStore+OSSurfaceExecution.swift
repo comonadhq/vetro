@@ -164,7 +164,7 @@ extension WorkspaceStore {
             lastErrorMessage = "Finish pairing before launching another Mac."
             return .refusedWhilePairing
         }
-        triggerSurfaceLaunchSheetDismissal(preserveUpgradePrompt: false)
+        triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false)
         if connectionState.isConnected, activeConnectedHostPublicKeyHex == host.publicKeyHex {
             return .alreadyConnected(hostID: hostUUID)
         }
@@ -229,9 +229,8 @@ extension WorkspaceStore {
             return .cancelled
         }
         if let pairingError = error as? ClientPairingError {
-            if case let .routeNeedsPersonal(denial) = pairingError {
-                triggerSurfaceLaunchSheetDismissal(preserveUpgradePrompt: true)
-                return .tierLimitBlocked(upgradeReason(for: denial))
+            if pairingError == .needsPlan {
+                return .needsPlan
             }
             lastErrorMessage = pairingError.userMessage
             return .connectFailed(String(localized: pairingError.userMessage))
@@ -247,11 +246,6 @@ extension WorkspaceStore {
         request: OSSurfaceLaunchRequest,
         cancelEpoch: UInt64
     ) async -> OSSurfaceLaunchOutcome {
-        guard effectiveEntitlement().canManageDeviceGroups else {
-            upgradePromptReason = .deviceGroups
-            triggerSurfaceLaunchSheetDismissal(preserveUpgradePrompt: true)
-            return .tierLimitBlocked(.deviceGroups)
-        }
         guard let group = liveGroups.first(where: { UUID(uuidString: $0.id) == groupUUID }) else {
             lastErrorMessage = "That Device Group is no longer available."
             await syncWidgetSnapshotsSerialized()
@@ -271,7 +265,7 @@ extension WorkspaceStore {
                 cancelEpoch: cancelEpoch
             )
         }
-        triggerSurfaceLaunchSheetDismissal(preserveUpgradePrompt: false)
+        triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false)
         if connectionState.isConnected || operationState == .connecting {
             await disconnect(reason: "Opening Device Group lobby")
         }

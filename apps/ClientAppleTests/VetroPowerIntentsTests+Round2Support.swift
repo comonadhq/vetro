@@ -419,7 +419,7 @@ extension VetroPowerIntentsTests {
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                 snapshotStore: snapshotStore,
                 reloadTimelines: {},
-                shortPowerSender: { action, record, _, _, _, _ in
+                shortPowerSender: { action, record, _, _, _ in
                     .completed(
                         result: PowerActionResult(requestID: UUID(), action: action, status: .done),
                         route: record.parsedRoutes[0]

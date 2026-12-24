@@ -224,6 +224,7 @@ func makeDisplayFocusClientFixture(
         identityStore: ClientIdentityStore(backend: InMemoryClientKeychainBackend()),
         groupStore: DeviceGroupStore(backend: InMemoryClientKeychainBackend()),
         cloudflareAuthStore: CloudflareAuthStore(backend: InMemoryClientKeychainBackend()),
+        entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
         videoRenderer: renderer,
         enableBonjour: false,
         transportFactory: { _ in transport },

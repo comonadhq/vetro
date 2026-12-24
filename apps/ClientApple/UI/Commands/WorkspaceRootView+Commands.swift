@@ -24,8 +24,7 @@ extension WorkspaceRootView {
     func commandsSheet(canSplit: Bool) -> some View {
         CommandsSheetView(
             store: store,
-            actions: searchableActions(canSplit: canSplit),
-            isReadOnlyMac: isReadOnlyMac
+            actions: searchableActions(canSplit: canSplit)
         ) { action in
             afterMacPanel = action
             store.closeMenuSearch()
