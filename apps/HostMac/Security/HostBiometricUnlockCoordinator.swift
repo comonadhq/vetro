@@ -343,6 +343,7 @@ final class HostBiometricUnlockCoordinator {
             )
         }
         isEvaluationInFlight = true
+        hasLogFailure = false
         defer { isEvaluationInFlight = false }
         let now = monotonicNow()
         let isValid = takeChallenge(matching: approval, from: peer, now: now)
