@@ -65,7 +65,7 @@ extension HostSessionController {
         on host: HostSessionArbiter? = nil
     ) async {
         guard surfaceState.pendingSurfaceActivationTokens.isEmpty,
-              !surfaceState.isUnlockCaptureRestartInFlight,
+              !surfaceState.isAutomaticRestartInFlight,
               surfaceState.hasDeferredUnlockRecovery
         else {
             return
@@ -134,7 +134,7 @@ extension HostSessionController {
             return
         }
         if power.powerControlPort.isScreenLocked()
-            || surfaceState.isUnlockCaptureRestartInFlight
+            || surfaceState.isAutomaticRestartInFlight
             || surfaceState.hasDeferredUnlockRecovery {
             surfaceState.activeWindowStreamID = nil
             isCaptureActive = false
@@ -163,7 +163,10 @@ extension HostSessionController {
         streamID: UUID,
         reason: DisplayStreamInactiveReason
     ) async {
-        guard isHosting, activeSessionID == ownerID, surfaceState.activeDisplayStreamID == streamID else {
+        let isStoppedRestart = reason == .userStopped && surfaceState.isAutomaticRestartInFlight
+        guard isHosting, activeSessionID == ownerID,
+              surfaceState.activeDisplayStreamID == streamID || isStoppedRestart
+        else {
             return
         }
         surfaceState.activeDisplayStreamID = nil
@@ -177,7 +180,7 @@ extension HostSessionController {
            let arbiter = sessionArbiter,
            activeSessionWelcomeSent {
             if surfaceState.pendingSurfaceActivationTokens.isEmpty,
-               !surfaceState.isUnlockCaptureRestartInFlight {
+               !surfaceState.isAutomaticRestartInFlight {
                 if consumeInactiveFollowUpBudget() {
                     await restartCaptureAfterUnlock(sessionID: ownerID, on: arbiter)
                 }
@@ -293,7 +296,7 @@ extension HostSessionController {
             if surfaceState.isCaptureSuppressedByUserStop {
                 surfaceState.hasDeferredUnlockRecovery = false
             } else if !surfaceState.pendingSurfaceActivationTokens.isEmpty || surfaceState
-                .isUnlockCaptureRestartInFlight {
+                .isAutomaticRestartInFlight {
                 surfaceState.hasDeferredUnlockRecovery = true
             } else {
                 surfaceState.hasDeferredUnlockRecovery = false
@@ -350,17 +353,20 @@ extension HostSessionController {
               !power.powerControlPort.isScreenLocked(),
               !surfaceState.isCaptureSuppressedByUserStop,
               surfaceState.pendingSurfaceActivationTokens.isEmpty,
-              !surfaceState.isUnlockCaptureRestartInFlight
+              !surfaceState.isAutomaticRestartInFlight
         else {
             return
         }
-        surfaceState.isUnlockCaptureRestartInFlight = true
         await restartActiveSurface(sessionID: sessionID, on: host)
-        surfaceState.isUnlockCaptureRestartInFlight = false
         await drainDeferredUnlockRecoveryIfNeeded(sessionID: sessionID, on: host)
     }
 
     func restartActiveSurface(sessionID: UUID, on host: HostSessionArbiter) async {
+        guard !surfaceState.isCaptureSuppressedByUserStop else {
+            return
+        }
+        surfaceState.isAutomaticRestartInFlight = true
+        defer { surfaceState.isAutomaticRestartInFlight = false }
         acquireSessionHold(for: sessionID, includeSystem: true, includeDisplay: true)
         let previousOutcome = surfaceState.activeOutcome
         let previousWindow = surfaceState.activeWindowEntry

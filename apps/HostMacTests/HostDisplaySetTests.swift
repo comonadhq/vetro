@@ -37,18 +37,43 @@ struct HostDisplaySetTests {
         defer { Task { await harness.stop() } }
         let first = try await harness.awaitNextSurfaceOutcome()
 
-        let resized = DisplayDescriptor(id: 1, name: "Built-in", width: 1440, height: 900, scaleFactor: 2)
-        await harness.captureSource.setDisplays([resized, Self.external])
+        await harness.captureSource.setDisplays([Self.resized, Self.external])
         await harness.controller.handleSystemDisplaysReconfigured()
 
         let next = try await harness.awaitNextSurfaceOutcome()
         #expect(next.surfaceRevision == first.surfaceRevision + 1)
-        #expect(try next.surface == (Self.surface(of: resized)))
+        #expect(try next.surface == (Self.surface(of: Self.resized)))
         await harness.controller.handleSystemDisplaysReconfigured()
         #expect(harness.controller.activeSurfaceOutcome?.surfaceRevision == next.surfaceRevision)
     }
 
+    @Test("A stop at the Mac during a new start keeps the picture off [control:host-display-set-stop]")
+    func stopDuringANewStartKeepsThePictureOff() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        let first = try await harness.awaitNextSurfaceOutcome()
+        let controller = harness.controller
+        let session = try #require(controller.activeSessionID)
+        let oldPicture = try #require(controller.surfaceState.activeDisplayStreamID)
+
+        await harness.captureSource.setDisplays([Self.resized, Self.external])
+        await harness.captureSource.holdNextStart()
+        let change = Task { await controller.handleSystemDisplaysReconfigured() }
+        await harness.captureSource.awaitHeldStart()
+        await controller.handleDisplayInactiveEvent(ownerID: session, streamID: oldPicture, reason: .userStopped)
+        await harness.captureSource.releaseHeldStart()
+        await change.value
+
+        #expect(!controller.isCaptureActive)
+        #expect(controller.surfaceState.isCaptureSuppressedByUserStop)
+        #expect(controller.activeSurfaceOutcome == first)
+        let starts = await harness.captureSource.startCallCount()
+        try await controller.restartActiveSurface(sessionID: session, on: #require(controller.sessionArbiter))
+        #expect(await harness.captureSource.startCallCount() == starts)
+    }
+
     private static let builtIn = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+    private static let resized = DisplayDescriptor(id: 1, name: "Built-in", width: 1440, height: 900, scaleFactor: 2)
     private static let external = DisplayDescriptor(id: 2, name: "External", width: 1920, height: 1080, scaleFactor: 2)
 
     private static func surface(of display: DisplayDescriptor) throws -> SurfaceDescriptor {

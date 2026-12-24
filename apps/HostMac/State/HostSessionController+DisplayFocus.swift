@@ -24,7 +24,7 @@ struct HostDisplaySurfaceState {
     var pendingSurfaceActivationTokens: Set<UUID> = []
     var hasDeferredDisplayCheck = false
     var hasDeferredUnlockRecovery = false
-    var isUnlockCaptureRestartInFlight = false
+    var isAutomaticRestartInFlight = false
     var observedLockCycle: UInt64 = 0
     var recoveredLockCycle: UInt64?
     var inactiveFollowUpLockCycleUsed: UInt64?
