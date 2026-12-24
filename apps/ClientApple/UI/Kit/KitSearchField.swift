@@ -55,14 +55,26 @@ struct KitSearchField: View {
         .padding(.top, 8)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
-        .background {
-            LinearGradient(
-                colors: [palette.canvas.color.opacity(0), palette.canvas.color],
-                startPoint: .top,
-                endPoint: UnitPoint(x: 0.5, y: 0.4)
-            )
+        .background { KitBottomEdge() }
+    }
+}
+
+struct KitBottomEdge: View {
+    private let fadeHeight: CGFloat = 28
+
+    var body: some View {
+        palette.canvas.color
+            .overlay(alignment: .top) {
+                LinearGradient(
+                    colors: [palette.canvas.color.opacity(0), palette.canvas.color],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: fadeHeight)
+                .offset(y: -fadeHeight)
+            }
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
-        }
+            .accessibilityHidden(true)
     }
 }

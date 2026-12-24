@@ -34,7 +34,7 @@ Add a function in four steps:
 - In Commands, a function with an action runs at the tap. Each other function opens its place.
 - Commands shows three functions at most, because the menu commands of the Mac are its first purpose. Commands and Keep as Key are not in its results.
 - Return opens nothing.
-- No text shows below a search field. The field of Commands and of the licenses has the system glass over a fade to the color of the page.
+- No letter shows behind or below a search field. The page fades to its color above the field, and it stays plain from there to the bottom edge (`KitBottomEdge`).
 
 ## Functions that cannot work
 
@@ -57,6 +57,7 @@ Add a function in four steps:
 - Given the name of a function, then a search finds it first and opens its place [criterion:FIND-2].
 - Given more than one Mac, then each function has 1 result, and a tap asks which Mac [criterion:FIND-3].
 - Given a function that cannot work, then its place gives the exact reason and 1 next step, and a tap sends nothing [criterion:FIND-4].
+- Given a page that scrolls below a search field, then the light behind and below the field differs by less than 4 percent [criterion:FIND-5].
 
 ## Controls
 
@@ -73,3 +74,4 @@ Add a function in four steps:
 | FIND-4 | `function-stays` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-4 | `unlock-open-mac` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | FIND-4 | `view-only-keeps-tools` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| FIND-5 | `search-field-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |

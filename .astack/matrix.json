@@ -321,6 +321,7 @@
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
     "apps/ClientAppleUITests/FunctionHomesUITests.swift",
+    "apps/ClientAppleUITests/SearchFieldEdgeUITests.swift",
     "apps/ClientAppleTests/VetroFunctionTests.swift",
     "apps/ClientAppleTests/FunctionBlockTests.swift",
     "apps/ClientAppleTests/MacStateTests.swift",
@@ -2613,6 +2614,12 @@
         "view-only-keeps-tools",
         "unlock-open-mac",
         "unlock-older-mac"
+      ]
+    },
+    {
+      "criterion": "FIND-5",
+      "controls": [
+        "search-field-edge"
       ]
     },
     {

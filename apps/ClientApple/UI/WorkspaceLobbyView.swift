@@ -294,6 +294,11 @@ private struct FirstScreenSearchBar: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .overlay(alignment: .bottom) {
+                if sizeClass == .compact {
+                    KitBottomEdge().frame(height: 0)
+                }
+            }
             .searchable(text: $query, prompt: "Search Macs and Functions")
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
