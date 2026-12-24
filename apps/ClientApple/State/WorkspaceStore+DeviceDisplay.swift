@@ -2,7 +2,7 @@ import CoreProtocol
 import Foundation
 import UIKit
 
-struct AcceptedDeviceDisplay: Equatable, Sendable {
+struct SentDeviceDisplay: Equatable, Sendable {
     let request: VirtualDisplayRequest
     let textSize: MacTextSize
 }
@@ -10,8 +10,8 @@ struct AcceptedDeviceDisplay: Equatable, Sendable {
 struct ClientDeviceDisplay: Equatable, Sendable {
     var choice = DeviceDisplayChoice.firstUse(isPad: false)
     var fit: DisplayFit?
-    var sentRequest: VirtualDisplayRequest?
-    var accepted: AcceptedDeviceDisplay?
+    var sent: SentDeviceDisplay?
+    var accepted: SentDeviceDisplay?
     var vetroDisplayID: UInt32?
     var isFirstRequestDue = false
 
@@ -20,7 +20,7 @@ struct ClientDeviceDisplay: Equatable, Sendable {
     }
 
     func automaticRequest(isShown: Bool) -> VirtualDisplayRequest? {
-        guard isShown || isFirstRequestDue, wantedRequest != sentRequest else {
+        guard isShown || isFirstRequestDue, wantedRequest != sent?.request else {
             return nil
         }
         return wantedRequest
@@ -96,10 +96,10 @@ extension WorkspaceStore {
         }
     }
 
-    func vetroDisplayAnswered(_ request: VirtualDisplayRequest, rejection: SurfaceRejectionReason?) {
+    func vetroDisplayAnswered(rejection: SurfaceRejectionReason?) {
         switch rejection {
         case nil:
-            deviceDisplay.accepted = AcceptedDeviceDisplay(request: request, textSize: deviceDisplay.choice.textSize)
+            deviceDisplay.accepted = deviceDisplay.sent
         case .virtualDisplayUnavailable where !isVirtualDisplayActive:
             saveDeviceDisplayChoice { $0.isOn = false }
         case .some:
@@ -112,7 +112,7 @@ extension WorkspaceStore {
             return
         }
         saveDeviceDisplayChoice { $0.textSize = accepted.textSize }
-        deviceDisplay.sentRequest = accepted.request
+        deviceDisplay.sent = accepted
     }
 
     func resetDeviceDisplayForSessionEnd() {
@@ -134,7 +134,7 @@ extension WorkspaceStore {
         guard connectionState.isConnected else {
             return
         }
-        deviceDisplay.sentRequest = request
+        deviceDisplay.sent = request.map { SentDeviceDisplay(request: $0, textSize: deviceDisplay.choice.textSize) }
         let requestID = UUID()
         await sendSurfaceRequest(
             .configureVirtualDisplay(requestID: requestID, request: request),

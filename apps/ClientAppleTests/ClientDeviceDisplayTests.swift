@@ -176,6 +176,22 @@ struct ClientDeviceDisplayTests {
         await phone.stop()
     }
 
+    @Test("A text size chosen during a turn goes back to the size of the Mac [control:device-display-text-turn]")
+    func textSizeDuringATurnGoesBack() async throws {
+        let phone = try await DisplayPhone.start()
+        await phone.turnOn()
+        try await phone.answer(with: phone.vetroDisplay, revision: 2)
+        phone.show(width: 1010)
+        try await phone.wait { await phone.requests().count == 2 }
+        await phone.store.chooseMacTextSize(.moreSpace)
+        try await phone.answer(with: phone.vetroDisplay, revision: 3)
+        try await phone.wait { await phone.requests().last == phone.request(width: 1010, size: .moreSpace) }
+
+        try await phone.answer(with: phone.vetroDisplay, revision: 3, rejection: .modeApplyRejected)
+        #expect(phone.saved == DeviceDisplayChoice(isOn: true, textSize: .standard))
+        await phone.stop()
+    }
+
     @Test("The switch shows the display that the Mac has [control:device-display-switch]")
     func switchShowsTheDisplayOfTheMac() async throws {
         let phone = try await DisplayPhone.start()
