@@ -65,44 +65,20 @@ enum CloudflareAccessWebSignInParser {
 
     static func extractJWT(
         from callbackURL: URL,
-        expectedNonce: String? = nil
+        expectedNonce: String
     ) throws(CloudflareWebSignInError) -> String {
-        guard let components = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false) else {
+        guard let fragment = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false)?.fragment,
+              let items = URLComponents(string: "https://fragment.invalid?\(fragment)")?.queryItems
+        else {
             throw .missingToken
         }
-        let items: [URLQueryItem] = if let fragment = components.fragment,
-                                       let fragmentComponents = URLComponents(
-                                           string: "https://fragment.invalid?\(fragment)"
-                                       ),
-                                       let fragmentItems = fragmentComponents.queryItems {
-            fragmentItems
-        } else {
-            components.queryItems ?? []
+        guard items.first(where: { $0.name == "nonce" })?.value == expectedNonce else {
+            throw .nonceMismatch
         }
-        if let expectedNonce {
-            let returnedNonce = items.first(where: { $0.name.lowercased() == "nonce" })?.value
-            guard returnedNonce == expectedNonce else {
-                throw .nonceMismatch
-            }
-        }
-        guard let token = extractToken(from: items) else {
+        guard let token = items.first(where: { $0.name == "cf_authorization" })?.value, isPlausibleJWT(token) else {
             throw .missingToken
         }
         return token
-    }
-
-    private static func extractToken(from queryItems: [URLQueryItem]) -> String? {
-        let candidateNames: Set = ["cf_authorization", "token", "jwt"]
-        for item in queryItems {
-            guard candidateNames.contains(item.name.lowercased()),
-                  let value = item.value?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  isPlausibleJWT(value)
-            else {
-                continue
-            }
-            return value
-        }
-        return nil
     }
 
     static func isPlausibleJWT(_ value: String) -> Bool {
