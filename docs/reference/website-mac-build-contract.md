@@ -30,7 +30,8 @@ It maps the criteria of that change to automated controls.
 ## One plan
 
 - The site offers one plan at $24.99 a year after 3 free days, or $49.99 once. `docs/reference/b11-s1-pricing-contract.md` gives the places.
-- The copy test makes sure that no source text names a free Mac or the older plan. The price stands before each download button [criterion:SITE-PLAN-1].
+- The copy test makes sure that no source text names a free Mac or the older plan. In the hero and in the download section of the home page, the price stands before the download button [criterion:SITE-PLAN-1].
+- The first step of the install guide gives the price before its download link. The download buttons in the header and at the end of a guide have no price of their own.
 - The privacy policy still names the older plan and waits for the approval of the owner.
 
 ## Pages that the App Store app opens

@@ -411,7 +411,7 @@ export const guides: readonly Guide[] = [
     documentTitle: "Install Vetro on a Mac | Vetro for Mac",
     description:
       "Download Vetro for Mac, or install it with Homebrew. It needs macOS 26 or later, and it runs on Apple silicon and Intel.",
-    updated: "2026-12-10",
+    updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
@@ -426,7 +426,7 @@ export const guides: readonly Guide[] = [
         items: [
           [
             text(
-              `Download Vetro for Mac. It's free. This is the public beta, version ${site.version}, and it needs macOS 26 or later, on Apple silicon or Intel. `,
+              `Download Vetro for Mac. It's free. This is the public beta, version ${site.version}, and it needs macOS 26 or later, on Apple silicon or Intel. The iPhone and iPad app has one plan: $24.99 a year after 3 free days, or $49.99 once. `,
             ),
             link("Download for Mac", site.dmgUrl),
             text("."),

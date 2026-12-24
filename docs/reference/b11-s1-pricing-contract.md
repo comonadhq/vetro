@@ -39,7 +39,8 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 
 ## Website and docs
 
-- The website shows one plan at $24.99 a year after 3 free days, or $49.99 once (`apps/website/src/lib/`). The price stands before each download button.
+- The website shows one plan at $24.99 a year after 3 free days, or $49.99 once (`apps/website/src/lib/`).
+- In the hero and in the download section of the home page, the price stands before the download button. The first step of the install guide gives the price before its download link.
 - Each text about the free days says that they come with the yearly plan.
 - The JSON-LD offers give the prices 0, 24.99 and 49.99 in US dollars (`apps/website/src/lib/json-ld.ts`).
 - The website shows no Tunnels price. It keeps the line "A hosted relay from Comonad is planned for later".

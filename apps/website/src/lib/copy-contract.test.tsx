@@ -508,8 +508,9 @@ test("the site offers one plan and no free Mac [control:site-one-plan]", () => {
   }
 });
 
-test("the price stands before the download button [control:site-price-first]", () => {
-  for (const section of [<Hero key="hero" />, <DownloadBand key="download" />]) {
+test("the price stands before the download button [control:site-price-first]", async () => {
+  const installGuide = await GuidePage({ params: Promise.resolve({ slug: "install-vetro-on-mac" }) });
+  for (const section of [<Hero key="hero" />, <DownloadBand key="download" />, installGuide]) {
     const visible = visibleText(renderToStaticMarkup(section));
     const price = visible.indexOf("$24.99 a year");
     assert.ok(price >= 0, visible);
