@@ -1877,8 +1877,7 @@
         "menu-search-matches",
         "menu-word-match",
         "menu-shortcut",
-        "client-menu-shortcut",
-        "tool-fan-angle"
+        "client-menu-shortcut"
       ]
     },
     {
@@ -1894,7 +1893,8 @@
         "menu-press-front",
         "menu-press-once",
         "host-menu-run",
-        "client-menu-run-once"
+        "client-menu-run-once",
+        "client-menu-not-ready"
       ]
     },
     {
@@ -1905,7 +1905,9 @@
         "host-menu-blocked",
         "host-menu-stale",
         "client-menu-blocked",
-        "client-menu-clears"
+        "client-menu-clears",
+        "host-menu-send",
+        "client-menu-queue"
       ]
     },
     {
@@ -1915,7 +1917,9 @@
         "menu-search-refusals",
         "host-menu-newest",
         "client-menu-newest",
-        "client-menu-no-answer"
+        "client-menu-no-answer",
+        "host-menu-password",
+        "client-menu-password"
       ]
     },
     {

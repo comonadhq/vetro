@@ -8,15 +8,17 @@ The plan in `docs/plans/vetro-v1/B23.md` holds the decisions. `docs/adr/0011-pro
 - `Sources/AccessibilityReader` is the one place that reads other apps through Accessibility. It runs on its own serial queue, so a slow app does not hold the Host.
 - Each search reads the menus again. The reader keeps no menu name.
 - The reader never opens a menu. It skips the Apple menu and a menu with more than 200 items.
-- A search stops after 700 ms or 3000 items. It then sends the matches of the part that it read, and it says that more can match.
+- A search stops after 700 ms or 3000 items. The limit holds for each item. The search then sends the matches of the menus that it read, and it says that more can match. With no match, it says that the app does not respond.
 - `MenuRules.offered` decides what one menu gives. The search and the press both use it, so a hidden command cannot run.
 - A title that starts with the text comes first, then a title with all words, then a command whose menu has the word.
 
 ## Personal names
 
 - The Mac sends 20 matches or fewer, and no other menu name.
-- Recent documents, recent folders, windows, history and bookmarks stay on the Mac. The reader knows them by the action name of the menu item, which does not change with the language.
+- Recent documents, recent folders, windows, tabs, profiles, history and bookmarks stay on the Mac. The reader knows them by the action name of the menu item, which does not change with the language.
 - In a browser, a command in the first level needs a letter shortcut or an action that no other item of the menu has. A command in a submenu needs a letter shortcut.
+- One action is an exception: `commandDispatch:`. The open-source base of several browsers gives it to its fixed commands. Its tabs, profiles, history and bookmarks have other actions.
+- An answer that waits for the network goes out only while the Mac is not blocked. Else the phone gets the reason and no names.
 - When one item of a menu gives no answer, the reader drops the menu.
 - Limit: some apps use one action name for each item. A recent file of such an app can be in an answer when it matches the word. The paired phone sees and controls the same screen, so this gives it no new right.
 
@@ -26,16 +28,19 @@ The plan in `docs/plans/vetro-v1/B23.md` holds the decisions. `docs/adr/0011-pro
 - Two items with one path are one command only when they share an action that no other item has. Else the row is not available.
 - `InputEngine.performWhenInputAllowed` runs the press directly after the gate of a key press. The gate reads view-only, the lock, Secure Input, the Accessibility permission, the Session and the surface revision.
 - Held keys go up first. When a release fails, the press does not run.
-- The last look reads the title, the action and the state one more time. The Host then sends one press and never repeats it.
+- The second look for the command stops after 300 ms, so a slow app holds the input for about 1 second at most.
+- The last look reads the title, the action and the state one more time. The Host then reads the gate again, sends one press and never repeats it.
 - An app that gives no answer to the press gives `unconfirmed`, because a dialog can hold the answer.
 
 ## Phone
 
 - Commands is a tool of the fan (`apps/ClientApple/UI/Deck/ToolFanView.swift`). It opens one sheet with the field above the keyboard.
-- A search starts 150 ms after the last letter. Only the answer to the newest search shows. After 3 seconds with no answer, the sheet says so and gives Try Again.
+- A search starts 150 ms after the last letter. Only the answer to the newest search shows. The rows before it stay until it comes, and a tap on one runs the command of that row. After 3 seconds with no answer, the sheet says so and gives Try Again.
 - A tap on a row is the only way to run a command. Return runs nothing.
-- The phone sends one run at a time. A run that waits behind another message goes away when the Mac is blocked or the Session ends.
+- The phone sends one run at a time. A run that waits behind another message goes away when the Mac was blocked in that time or the Session ends.
+- After a password field, the phone still asks the Mac, because the Mac tells the end of that block only after the next request.
 - `VetroAction` is the one definition of each Vetro action. The This Mac panel and the list both use it.
+- The sheet shows the kept commands before the first letter, because the Full view shows the bar only with the keyboard.
 - A pin keeps a command as a key in the bar. The phone saves the kept commands for each Mac and deletes them with the Pairing.
 
 ## Measurements
@@ -71,17 +76,17 @@ Nobody measured an older Mac, or a browser with a history.
 |---|---|---|
 | MENU-FIND-1 | `menu-search-matches` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
 | MENU-FIND-1 | `menu-word-match`, `menu-shortcut` | `Tests/AccessibilityReaderTests/MenuRulesTests.swift` |
-| MENU-FIND-1 | `client-menu-shortcut`, `tool-fan-angle` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-FIND-1 | `client-menu-shortcut` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
 | MENU-NAMES-1 | `menu-personal-names` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
 | MENU-RUN-1 | `menu-press-exact`, `menu-press-front`, `menu-press-once` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
 | MENU-RUN-1 | `host-menu-run` | `apps/HostMacTests/HostMenuCommandTests.swift` |
-| MENU-RUN-1 | `client-menu-run-once` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-RUN-1 | `client-menu-run-once`, `client-menu-not-ready` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
 | MENU-GATE-1 | `gated-action-blocked`, `gated-action-release` | `Tests/InputEngineTests/GatedActionTests.swift` |
-| MENU-GATE-1 | `host-menu-blocked`, `host-menu-stale` | `apps/HostMacTests/HostMenuCommandTests.swift` |
-| MENU-GATE-1 | `client-menu-blocked`, `client-menu-clears` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-GATE-1 | `host-menu-blocked`, `host-menu-stale`, `host-menu-send` | `apps/HostMacTests/HostMenuCommandTests.swift` |
+| MENU-GATE-1 | `client-menu-blocked`, `client-menu-clears`, `client-menu-queue` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
 | MENU-SLOW-1 | `menu-search-limits`, `menu-search-refusals` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
-| MENU-SLOW-1 | `host-menu-newest` | `apps/HostMacTests/HostMenuCommandTests.swift` |
-| MENU-SLOW-1 | `client-menu-newest`, `client-menu-no-answer` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-SLOW-1 | `host-menu-newest`, `host-menu-password` | `apps/HostMacTests/HostMenuCommandTests.swift` |
+| MENU-SLOW-1 | `client-menu-newest`, `client-menu-no-answer`, `client-menu-password` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
 | MENU-KEEP-1 | `client-menu-kept` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
 | MENU-WIRE-1 | `menu-command-wire`, `menu-command-limits`, `menu-command-direction` | `Tests/CoreProtocolTests/MenuCommandProtocolTests.swift` |
 

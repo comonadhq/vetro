@@ -14,7 +14,7 @@ enum OutboundFrameEntry {
     case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
     case careControl(WireFrame, generation: UInt64, onResult: (@MainActor (Bool) -> Void)?)
     case clipboardEnableControl(WireFrame, generation: UInt64)
-    case controlWhile(WireFrame, isWanted: @MainActor () -> Bool)
+    case controlWhile(WireFrame, isWanted: @MainActor () -> Bool, onResult: @MainActor (Bool) -> Void)
     case ordinaryInput(OutboundOrdinaryInput)
     case dictatedInput(InputEvent, WireFrame, surfaceRevision: UInt64, dictationEpoch: UInt64)
     case releaseInput(InputEvent, surfaceRevision: UInt64)
@@ -57,15 +57,21 @@ extension WorkspaceStore {
         return didSend
     }
 
-    func sendControlMessage(_ message: ControlMessage, while isWanted: @escaping @MainActor () -> Bool) async {
+    @discardableResult
+    func sendControlMessage(
+        _ message: ControlMessage,
+        while isWanted: @escaping @MainActor () -> Bool
+    ) async -> Bool {
         guard let transport = activeTransport,
               let payload = try? message.encode(),
               let frame = try? WireFrame(channel: .control, payload: payload)
         else {
-            return
+            return false
         }
-        let entry = OutboundFrameEntry.controlWhile(frame, isWanted: isWanted)
+        var didSend = false
+        let entry = OutboundFrameEntry.controlWhile(frame, isWanted: isWanted) { didSend = $0 }
         await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
+        return didSend
     }
 
     func makeClipboardEnableEntry(generation: UInt64) -> OutboundFrameEntry? {
@@ -229,10 +235,9 @@ extension WorkspaceStore {
                 return
             }
             try? await transport.sendFrame(frame)
-        case let .controlWhile(frame, isWanted):
-            if isWanted() {
-                try? await transport.sendFrame(frame)
-            }
+        case let .controlWhile(frame, isWanted, onResult):
+            let didSend = isWanted() ? await deliver(frame, over: transport) : false
+            onResult(didSend)
         case let .ordinaryInput(ordinary):
             await sendOrdinaryInput(ordinary, over: transport)
         case let .dictatedInput(event, frame, surfaceRevision, dictationEpoch):

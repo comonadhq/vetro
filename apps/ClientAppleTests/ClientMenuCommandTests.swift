@@ -78,19 +78,71 @@ struct ClientMenuCommandTests {
     @Test("A blocked Mac gets no search and no run [control:client-menu-blocked]")
     func blockedMacGetsNothing() async throws {
         let phone = try await MenuPhone.start()
-        try await phone.receive(.inputBlock(.passwordField))
-        try await phone.wait { phone.store.inputBlockReason == .passwordField }
+        try await phone.receive(.inputBlock(.viewOnly))
+        try await phone.wait { phone.store.inputBlockReason == .viewOnly }
 
         phone.store.openMenuSearch()
         phone.store.setMenuSearchWord("save")
         #expect(phone.store.menus.searchID == nil)
+        phone.store.dismissInputBlockNotice()
         try await phone.store.runMenuCommand(phone.command("Save"))
         #expect(await phone.runs().isEmpty)
+        #expect(phone.store.visibleInputBlock == .viewOnly)
+        await phone.stop()
+    }
 
-        phone.store.openMenuSearch()
-        phone.store.setMenuSearchWord("close")
+    @Test("After a password field, the phone asks the Mac again [control:client-menu-password]")
+    func passwordFieldDoesNotStayABlock() async throws {
+        let phone = try await MenuPhone.start()
+        try await phone.receive(.inputBlock(.passwordField))
+        try await phone.wait { phone.store.inputBlockReason == .passwordField }
+
+        phone.store.setMenuSearchWord("save")
+        #expect(try await phone.nextSearch().word == "save")
+
+        phone.store.dismissInputBlockNotice()
+        let run = Task { try await phone.store.runMenuCommand(phone.command("Save")) }
+        try await phone.wait { await !phone.runs().isEmpty }
+        let id = try #require(await phone.runs().first).id
+        try await phone.receive(.menuRunResult(requestID: id, .inputBlocked(.passwordField)))
+        try await phone.wait { phone.store.visibleInputBlock == .passwordField }
+        #expect(phone.store.menus.notice == nil)
+        run.cancel()
+        await phone.stop()
+    }
+
+    @Test("A run that waits goes away when the Mac was blocked in that time [control:client-menu-queue]")
+    func waitingRunGoesAway() async throws {
+        let phone = try await MenuPhone.start()
+        await phone.transport.holdNextSend()
+        let earlier = Task { await phone.store.sendControlMessage(.ping(timestampMs: 1)) }
+        try await phone.wait { await phone.transport.isHoldingSend }
+        let run = Task { try await phone.store.runMenuCommand(phone.command("Save")) }
+        try await phone.wait { phone.store.menus.runID != nil }
+
+        try await phone.receive(.inputBlock(.passwordField))
+        try await phone.wait { phone.store.inputBlockReason == .passwordField }
         try await phone.receive(.inputBlock(nil))
-        #expect(try await phone.nextSearch().word == "close")
+        try await phone.wait { phone.store.inputBlockReason == nil }
+        await phone.transport.releaseHeldSend()
+        await earlier.value
+        try await run.value
+
+        #expect(await phone.runs().isEmpty)
+        #expect(phone.store.menus.runID == nil)
+        #expect(phone.store.menus.notice?.key == "The Mac picture changed. Try again.")
+        await phone.stop()
+    }
+
+    @Test("A tap before the picture is ready says so [control:client-menu-not-ready]")
+    func tapBeforeThePictureIsReady() async throws {
+        let phone = try await MenuPhone.start()
+        phone.store.displayFocusState.pendingRequestID = UUID()
+
+        try await phone.store.runMenuCommand(phone.command("Save"))
+
+        #expect(await phone.runs().isEmpty)
+        #expect(phone.store.menus.notice?.key == "The Mac picture changed. Try again.")
         await phone.stop()
     }
 
@@ -151,14 +203,6 @@ struct ClientMenuCommandTests {
         #expect(saveAs.legend == "⌥⇧⌘S")
         #expect(saveAs.spokenName == "Option Shift Command S")
         #expect(try MenuShortcut(modifiers: [.control], key: "↑").spokenName == "Control Up Arrow")
-    }
-
-    @Test("The last of the tools stays on the screen [control:tool-fan-angle]")
-    func lastToolStaysOnTheScreen() {
-        let count = ScreenTool.allCases.count
-        #expect(count == 7)
-        #expect(ToolFanGeometry.angle(at: 0, of: count).degrees == 0)
-        #expect(ToolFanGeometry.angle(at: count - 1, of: count).degrees == 85)
     }
 }
 

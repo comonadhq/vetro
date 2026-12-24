@@ -36,9 +36,9 @@ extension MenuShortcut {
 
     private var spokenKey: String {
         let names: [String: LocalizedStringResource] = [
-            "↩": "Return", "⌤": "Return", "⌫": "Delete", "⌦": "Delete", "⇥": "Tab", "Space": "Space",
+            "↩": "Return", "⌤": "Return", "⌫": "Delete", "⌦": "Forward Delete", "⇥": "Tab", "Space": "Space",
             "↑": "Up Arrow", "↓": "Down Arrow", "←": "Left Arrow", "→": "Right Arrow",
-            "⇞": "Page Up", "⇟": "Page Down"
+            "⇞": "Page Up", "⇟": "Page Down", "↖": "Home", "↘": "End", "⎋": "Escape", "⌧": "Clear", "⏏": "Eject"
         ]
         return names[key].map { String(localized: $0) } ?? key
     }

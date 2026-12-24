@@ -29,8 +29,12 @@ extension WorkspaceStore {
         productivity.menus
     }
 
+    var menuBlockReason: InputBlockReason? {
+        inputBlockReason == .passwordField ? nil : inputBlockReason
+    }
+
     var canUseMenuCommands: Bool {
-        isEffectiveInputEnabled && inputBlockReason == nil && isMenuSearchKnownToMac
+        isEffectiveInputEnabled && menuBlockReason == nil && isMenuSearchKnownToMac
     }
 
     var isMenuSearchKnownToMac: Bool {
@@ -104,16 +108,27 @@ extension WorkspaceStore {
         }
         closeMenuSearch()
         guard canUseMenuCommands, let revision = readyInputSurfaceRevision else {
-            showInputBlockNotice()
+            showMenuRefusal()
             return
         }
         let id = UUID()
+        let blockCount = screenState.blockCount
         productivity.menus.runID = id
         productivity.menus.notice = nil
-        await sendControlMessage(
+        let isSent = await sendControlMessage(
             .runMenuCommand(requestID: id, surfaceRevision: revision, command),
-            while: { [weak self] in self?.menus.runID == id && self?.canUseMenuCommands == true }
+            while: { [weak self] in
+                self?.menus.runID == id && self?.canUseMenuCommands == true && self?.screenState
+                    .blockCount == blockCount
+            }
         )
+        guard isSent else {
+            if menus.runID == id {
+                productivity.menus.runID = nil
+                showMenuRefusal()
+            }
+            return
+        }
         try? await Task.sleep(for: productivityConfig.menuAnswerLimit)
         if menus.runID == id {
             handleIncomingMenuRunResult(requestID: id, outcome: .unconfirmed)
@@ -125,12 +140,30 @@ extension WorkspaceStore {
             return
         }
         productivity.menus.runID = nil
-        if outcome == .pressed {
+        switch outcome {
+        case .pressed:
             productivity.menus.pressCount += 1
             AccessibilityNotification.Announcement(String(localized: "Command sent")).post()
-        } else {
-            productivity.menus.notice = Self.menuRunNotice(for: outcome)
+        case .inputBlocked where inputBlockReason != nil:
+            showInputBlockNotice()
+        default:
+            showMenuNotice(Self.menuRunNotice(for: outcome))
         }
+    }
+
+    private func showMenuRefusal() {
+        if inputBlockReason != nil {
+            showInputBlockNotice()
+        } else {
+            showMenuNotice(
+                isEffectiveInputEnabled ? Self.menuRunNotice(for: .notReady) : "This Mac is read-only."
+            )
+        }
+    }
+
+    private func showMenuNotice(_ notice: LocalizedStringResource) {
+        productivity.menus.notice = notice
+        AccessibilityNotification.Announcement(String(localized: notice)).post()
     }
 
     func dismissMenuNotice() {

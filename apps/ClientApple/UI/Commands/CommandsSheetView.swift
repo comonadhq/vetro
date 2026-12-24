@@ -49,6 +49,7 @@ struct CommandsSheetView: View {
             }
         }
         .onAppear { isFieldFocused = true }
+        .onChange(of: store.canUseMenuCommands) { store.searchMenus() }
         .accessibilityIdentifier("workspace.commands")
     }
 
@@ -76,15 +77,17 @@ struct CommandsSheetView: View {
             } else {
                 KitCard { ForEach(matches.rows) { commandRow($0) } }
             }
-            if matches.hasMore {
+            if matches.hasMore, !matches.rows.isEmpty {
                 Text("More commands match. Type one more word.")
                     .font(.footnote)
                     .foregroundStyle(palette.textSecondary.color)
                     .frame(maxWidth: .infinity)
             }
-        } else {
+        } else if store.menus.searchID != nil {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 96)
+        } else {
+            messageCard("No menu command matches.")
         }
     }
 
@@ -139,8 +142,17 @@ struct CommandsSheetView: View {
             glyph: KitRowGlyph(systemImage: action.systemImage, tint: .blue),
             title: action.title,
             verbatimSubtitle: "Vetro",
-            action: { closeThen { Task { await action.run() } } }
+            action: { closeThen { Task { await action.run() } } },
+            trailing: {
+                if action.isChecked {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(KitTint.blue.color)
+                        .accessibilityHidden(true)
+                }
+            }
         )
+        .accessibilityAddTraits(action.isOn ? [.isSelected] : [])
         .accessibilityIdentifier("commands.action.\(action.id)")
     }
 
@@ -183,7 +195,7 @@ struct CommandsSheetView: View {
     }
 
     private var notice: CommandsNotice? {
-        if let reason = store.inputBlockReason {
+        if let reason = store.menuBlockReason {
             return CommandsNotice(title: reason.title, nextStep: reason.nextStep)
         }
         if isReadOnlyMac {
