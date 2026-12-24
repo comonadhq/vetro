@@ -1,0 +1,256 @@
+{
+  "version": 1,
+  "change": "small-gaps",
+  "base": "63aab630338c581076ed171ffaca5b2a4bb8cc17",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "MENU-KEEP-1"
+    },
+    {
+      "path": "Sources/AccessibilityReader/**",
+      "obligation": "MENU-KEEP-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "CF-PROCESS-1"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/**",
+      "obligation": "MENU-KEEP-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "CF-PROCESS-1"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "MENU-KEEP-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "MENU-KEEP-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "MENU-KEEP-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "CF-PROCESS-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "SELF-SETUP-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "SELF-STATUS-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "MENU-KEEP-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "MENU-KEEP-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/WorkspaceStore+MenuCommands.swift",
+      "symbol": "ClientMenuState"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "The Client asks one question at a time.",
+        "modelRef": "OneQuestionAtATime"
+      },
+      {
+        "name": "A question for a kept command never stops a typed search.",
+        "modelRef": "ATypedSearchContinues"
+      },
+      {
+        "name": "A closed sheet keeps no state of a kept command.",
+        "modelRef": "AClosedSheetKeepsNoState"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "MENU-KEEP-1",
+        "CF-PROCESS-1",
+        "SELF-SETUP-1",
+        "SELF-STATUS-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The full path of a kept command gives one row with its state, or no row."
+    },
+    "objects": [
+      {
+        "name": "Command",
+        "link": {
+          "path": "Sources/CoreProtocol/MenuCommands.swift",
+          "symbol": "MenuCommandName"
+        }
+      },
+      {
+        "name": "Row",
+        "link": {
+          "path": "Sources/CoreProtocol/MenuCommands.swift",
+          "symbol": "MenuCommandMatch"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "keptRow",
+        "from": "Command",
+        "to": "Row",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore+MenuCommands.swift",
+          "symbol": "keptRow"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two rows are equal when they name the same command with the same state.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/ClientMenuCommandTests.swift"
+  },
+  "abstraction": {
+    "hides": "The store hides the chain of questions from the sheet.",
+    "callersKnow": [
+      "A command with no answer shows as on.",
+      "The Host still decides at the tap."
+    ],
+    "deletionTest": "Without the chain, the sheet must ask, match the answers and stop at each typed letter by itself.",
+    "alternatives": [
+      {
+        "name": "A new message with the state of each kept command",
+        "rejectedBecause": "The search message already carries the state of each row."
+      },
+      {
+        "name": "Search only the title",
+        "rejectedBecause": "The answer then has the names of other commands, and the limit of 20 rows can hide the kept one."
+      },
+      {
+        "name": "Ask again on a timer",
+        "rejectedBecause": "Each question reads the full menus of the app in front."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+MenuCommands.swift",
+          "symbol": "checkKeptCommands"
+        },
+        "modelAction": "OpenSheet"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+MenuCommands.swift",
+          "symbol": "finishKeptCheck"
+        },
+        "modelAction": "AnswerQuestion"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+MenuCommands.swift",
+          "symbol": "setMenuSearchWord"
+        },
+        "modelAction": "TypeAWord"
+      },
+      {
+        "concrete": {
+          "path": "Sources/AccessibilityReader/MenuWordMatch.swift",
+          "symbol": "rank"
+        },
+        "modelAction": "AnswerQuestion"
+      }
+    ],
+    "omitted": [
+      "The model has no secret files and no setup window. Tests hold them.",
+      "The model has no app that changes in front. It has the same step as an empty word."
+    ]
+  },
+  "model": {
+    "module": "formal/KeptCommandCheck.tla",
+    "config": "formal/KeptCommandCheck.cfg",
+    "dependencies": [],
+    "bounds": [
+      "There are 3 kept commands, and the person types or closes the sheet 4 times at most."
+    ],
+    "fairness": [
+      "WF_vars(OpenSheet)",
+      "WF_vars(AnswerQuestion)",
+      "WF_vars(ClearTheWord)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "OneQuestionAtATime",
+      "ATypedSearchContinues",
+      "AClosedSheetKeepsNoState"
+    ],
+    "properties": [
+      "EachKeptCommandGetsItsState"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/KeptCommandCheck.tla",
+      "action": "OpenSheet",
+      "original": "    /\\ question' = {1}\n    /\\ sent' = sent \\cup {1}\n    /\\ UNCHANGED <<typed, rows, changes>>\n",
+      "replacement": "    /\\ question' = All\n    /\\ sent' = All\n    /\\ UNCHANGED <<typed, rows, changes>>\n",
+      "defect": "The Client asks for all commands at once, and the Host stops each earlier question.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OneQuestionAtATime"
+      }
+    },
+    {
+      "file": "formal/KeptCommandCheck.tla",
+      "action": "TypeAWord",
+      "original": "    /\\ question' = {}\n    /\\ typed' = \"running\"\n",
+      "replacement": "    /\\ question' = question\n    /\\ typed' = \"running\"\n",
+      "defect": "A late answer starts the next question and stops the typed search.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ATypedSearchContinues"
+      }
+    },
+    {
+      "file": "formal/KeptCommandCheck.tla",
+      "action": "CloseSheet",
+      "original": "    /\\ rows' = {}\n",
+      "replacement": "    /\\ rows' = rows\n",
+      "defect": "The next sheet shows an old state.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AClosedSheetKeepsNoState"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody used VoiceOver on a kept key of a real iPhone yet.",
+    "Nobody ran a real sign-in at Cloudflare with this version."
+  ]
+}
