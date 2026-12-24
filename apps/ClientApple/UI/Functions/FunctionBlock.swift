@@ -99,7 +99,10 @@ struct FunctionNeed: Sendable {
 
     static let nothing = Self { _, _ in nil }
     static let control = Self { facts, _ in facts.controlBlock }
-    static let typing = Self { facts, _ in facts.controlBlock ?? facts.macBlock.map(FunctionBlock.macRefuses) }
+    static let typing = Self { facts, _ in
+        facts.controlBlock ?? facts.lockBlock ?? facts.macBlock.map(FunctionBlock.macRefuses)
+    }
+
     static let roomToSplit = Self { facts, _ in facts.canSplit ? nil : .noRoomToSplit }
     static let noOtherFile = Self { facts, _ in facts.controlBlock ?? (facts.isSendingFile ? .fileIsOnItsWay : nil) }
     static let sharing = Self { facts, _ in facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) }
@@ -234,6 +237,10 @@ extension WorkspaceStore {
             hasFullPlan: !entitlementSnapshot.mode.requiresSubscriptionCheck || entitlementSnapshot.plan == .once,
             connectedMacKey: activeConnectedHostPublicKeyHex
         )
+    }
+
+    var menuBlock: FunctionBlock? {
+        menuBlockReason.map { functionFacts.lockBlock ?? .macRefuses($0) }
     }
 
     private var macTextSizes: MacTextSizes {

@@ -39,6 +39,7 @@ struct FunctionBlockTests {
         BlockCase(.macAppUpdate, viewOnly, .macRefuses(.viewOnly)),
         BlockCase(.macSound, viewOnly, nil),
         BlockCase(.dictation, password, .macRefuses(.passwordField)),
+        BlockCase(.dictation, locked, .macIsLockedHere),
         BlockCase(.splitView, facts { $0.canSplit = false }, .noRoomToSplit),
         BlockCase(.splitView, FunctionFacts(canSplit: false), .needsSession)
     ])

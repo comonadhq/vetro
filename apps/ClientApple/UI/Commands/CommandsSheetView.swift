@@ -200,8 +200,8 @@ struct CommandsSheetView: View {
     }
 
     private var notice: CommandsNotice? {
-        if let reason = store.menuBlockReason {
-            return CommandsNotice(title: reason.title, nextStep: reason.nextStep)
+        if let block = store.menuBlock {
+            return CommandsNotice(title: block.reason, nextStep: block.nextStep)
         }
         if !store.isMenuSearchKnownToMac {
             return CommandsNotice(title: "Update Vetro on the Mac to search its menus.")
