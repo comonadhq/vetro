@@ -57,6 +57,7 @@ final class VoiceOverUITests: XCTestCase {
             "touch": "Touch",
             "split": "Split View",
             "keyboard": "Keyboard",
+            "commands": "Commands",
             "windows": "Windows",
             "mac": "This Mac"
         ]
@@ -86,6 +87,25 @@ final class VoiceOverUITests: XCTestCase {
         app.buttons["workspace.macPanel.help"].tap()
         app.buttons["Connection Check"].tap()
         XCTAssertTrue(app.staticTexts["Connection Check"].waitForExistence(timeout: 10))
+    }
+
+    func testCommandsNamesEachRowAndItsKey() throws {
+        let app = launch("workspace-commands")
+        let rows = app.buttons.matching(identifier: "commands.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(rows.element(boundBy: 0).label, "Save, File, Command S")
+        XCTAssertEqual(rows.element(boundBy: 1).label, "Save As…, File, Option Shift Command S")
+        XCTAssertEqual(rows.element(boundBy: 3).label, "Last Saved, File ▸ Revert To · Not available now")
+        XCTAssertFalse(rows.element(boundBy: 3).isEnabled)
+
+        let keep = app.buttons.matching(identifier: "commands.keep")
+        XCTAssertEqual(keep.element(boundBy: 0).label, "Remove Key")
+        XCTAssertEqual(keep.element(boundBy: 2).label, "Keep as Key")
+        try performStrictAudit(
+            on: app,
+            screen: "workspace-commands",
+            systemKeyboardTop: app.textFields["commands.searchField"].frame.maxY
+        )
     }
 
     func testFullSessionVoiceOverAudit() throws {
@@ -171,13 +191,17 @@ final class VoiceOverUITests: XCTestCase {
         on app: XCUIApplication,
         screen: String,
         types: XCUIAccessibilityAuditType = auditTypes,
-        plantedElement: String? = nil
+        plantedElement: String? = nil,
+        systemKeyboardTop: CGFloat = .infinity
     ) throws -> [XCUIAccessibilityAuditType] {
         var plantedIssues: [XCUIAccessibilityAuditType] = []
         var issues: [String] = []
         try app.performAccessibilityAudit(for: types) { issue in
             if let plantedElement, issue.element?.identifier == plantedElement {
                 plantedIssues.append(issue.auditType)
+                return true
+            }
+            if let element = issue.element, element.frame.minY > systemKeyboardTop {
                 return true
             }
             let place = issue.element.map { "\($0.label) at \($0.frame)" } ?? "no element"

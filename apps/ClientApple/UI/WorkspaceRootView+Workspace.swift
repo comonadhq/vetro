@@ -29,6 +29,9 @@ extension WorkspaceRootView {
             .background((layout.pose == .full ? .black : palette.canvas.color).ignoresSafeArea())
             .persistentSystemOverlays(layout.pose == .full ? .hidden : .automatic)
             .statusBarHidden(layout.pose == .full)
+            .sheet(isPresented: isCommandsSheetPresented, onDismiss: runAfterMacPanel) {
+                commandsSheet(canSplit: FoldGeometryAdapter.canSplit(snapshot))
+            }
             .onAppear {
                 store.pictureRegionChanged(to: layout.videoFrame.size)
                 store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
@@ -38,6 +41,7 @@ extension WorkspaceRootView {
                 store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
             }
         }
+        .sensoryFeedback(.success, trigger: store.menus.pressCount)
         .modifier(
             HingeStateObserverModifier { posture, angle in
                 observedHingePosture = posture
@@ -66,7 +70,7 @@ extension WorkspaceRootView {
         .defersSystemGestures(on: .all)
     }
 
-    private var isReadOnlyMac: Bool {
+    var isReadOnlyMac: Bool {
         store.activeHostAccessLevel == .readOnlyDueToTierLimit
     }
 
@@ -234,7 +238,7 @@ extension WorkspaceRootView {
         }
     }
 
-    private func runAfterMacPanel() {
+    func runAfterMacPanel() {
         let action = afterMacPanel
         afterMacPanel = nil
         if !isPrivacyLocked {
@@ -242,12 +246,14 @@ extension WorkspaceRootView {
         }
     }
 
-    private func selectTool(_ tool: ScreenTool) {
+    func selectTool(_ tool: ScreenTool) {
         switch tool {
         case .mac:
             isMacPanelPresented = true
         case .windows:
             store.displayFocusState.isDisplayFocusSheetPresented = true
+        case .commands:
+            store.openMenuSearch()
         case .pointer, .touch, .split, .keyboard:
             withAnimation(Self.layoutAnimation(reduceMotion: reduceMotion)) {
                 store.selectScreenTool(tool)
@@ -297,6 +303,8 @@ struct WorkspaceStatusBannersOverlay: View {
             bannerSlot { WorkspaceMacUnlockBannerView(store: store) }
         } else if let inputBlock = store.visibleInputBlock {
             bannerSlot { InputBlockBannerView(reason: inputBlock) { store.dismissInputBlockNotice() } }
+        } else if let menuNotice = store.menus.notice {
+            bannerSlot { dismissibleStatusBanner(menuNotice, systemImage: "command") { store.dismissMenuNotice() } }
         } else if let transferText = store.fileTransferProgress.summaryText,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot { fileTransferBanner(transferText) }
@@ -453,7 +461,7 @@ struct WorkspaceStatusBannersOverlay: View {
             Text(message)
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(palette.textPrimary.color)
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button("Dismiss", action: onDismiss)
                 .buttonStyle(.plain)
@@ -462,7 +470,7 @@ struct WorkspaceStatusBannersOverlay: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
+        .glassEffect(.regular.tint(palette.barButton.color), in: .rect(cornerRadius: 22, style: .continuous))
         .padding(.horizontal, 12)
         .padding(.top, 6)
     }

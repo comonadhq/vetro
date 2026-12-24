@@ -152,7 +152,10 @@ extension WorkspaceStore {
             )
             self.endMacUnlockPrompt(promptToken, ownerApproved: approval?.biometricOutcome == .authenticated)
             if let answer {
-                await self.sendUnlockAnswer(answer)
+                await self.sendControlMessage(.submitUnlockApproval(answer), while: { [weak self] in
+                    answer.biometricOutcome != .authenticated
+                        || self?.macUnlockState.activeRequestID == answer.requestID
+                })
             }
         }
     }

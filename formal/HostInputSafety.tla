@@ -18,9 +18,10 @@ VARIABLES
     pendingReleases,
     pendingInput,
     sharingBadgeVisible,
-    injectedWhileBlocked
+    injectedWhileBlocked,
+    pendingPress
 
-vars == <<
+inputVars == <<
     hosting,
     sessionActive,
     accessibilityTrusted,
@@ -36,6 +37,8 @@ vars == <<
     sharingBadgeVisible,
     injectedWhileBlocked
 >>
+
+vars == <<inputVars, pendingPress>>
 
 CanInjectInput ==
     sessionActive /\ inputEnabled /\ ~forcedViewOnly /\ accessibilityTrusted /\ ~screenLocked /\ ~secureEventInput
@@ -55,6 +58,7 @@ Init ==
     /\ pendingInput = FALSE
     /\ sharingBadgeVisible = FALSE
     /\ injectedWhileBlocked = FALSE
+    /\ pendingPress = FALSE
 
 StartHosting ==
     /\ ~hosting
@@ -228,11 +232,28 @@ StopHosting ==
     /\ heldButtons' = {}
     /\ UNCHANGED <<accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, injectedWhileBlocked>>
 
-Next ==
+PreparePress ==
+    /\ sessionActive
+    /\ ~pendingPress
+    /\ pendingPress' = TRUE
+    /\ UNCHANGED inputVars
+
+RunPreparedPress ==
+    /\ pendingPress
+    /\ pendingPress' = FALSE
+    /\ IF sessionActive /\ inputEnabled /\ ~forcedViewOnly /\ accessibilityTrusted /\ ~screenLocked /\ ~secureEventInput
+       THEN /\ heldKeys' = {}
+            /\ heldButtons' = {}
+            /\ osHeldInputs' = FALSE
+            /\ pendingReleases' = FALSE
+            /\ injectedWhileBlocked' = (injectedWhileBlocked \/ ~CanInjectInput)
+            /\ UNCHANGED <<hosting, sessionActive, accessibilityTrusted, forcedViewOnly, inputEnabled, screenLocked, secureEventInput, pendingInput, sharingBadgeVisible>>
+       ELSE UNCHANGED inputVars
+
+InputStep ==
     \/ StartHosting
     \/ ConnectSession
     \/ EnqueueClientInput
-    \/ \E k \in Keys : ProcessKeyPress(k)
     \/ \E k \in Keys : ReleaseKey(k)
     \/ \E b \in Buttons : PressButton(b)
     \/ \E b \in Buttons : ReleaseButton(b)
@@ -249,7 +270,17 @@ Next ==
     \/ RevokeActivePeer
     \/ StopHosting
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(\E k \in Keys : ProcessKeyPress(k))
+KeyPressStep ==
+    /\ \E k \in Keys : ProcessKeyPress(k)
+    /\ UNCHANGED pendingPress
+
+Next ==
+    \/ InputStep /\ UNCHANGED pendingPress
+    \/ KeyPressStep
+    \/ PreparePress
+    \/ RunPreparedPress
+
+Spec == Init /\ [][Next]_vars /\ WF_vars(KeyPressStep)
 
 TypeOK ==
     /\ hosting \in BOOLEAN
@@ -266,6 +297,7 @@ TypeOK ==
     /\ pendingInput \in BOOLEAN
     /\ sharingBadgeVisible \in BOOLEAN
     /\ injectedWhileBlocked \in BOOLEAN
+    /\ pendingPress \in BOOLEAN
 
 NoInjectionWhenBlocked ==
     ~injectedWhileBlocked

@@ -45,7 +45,8 @@
     "docs/reference/ci-checks-contract.md",
     "docs/reference/version-27-contract.md",
     "docs/reference/still-screen-contract.md",
-    "docs/reference/mac-self-start-contract.md"
+    "docs/reference/mac-self-start-contract.md",
+    "docs/reference/b23-s1-menu-search-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -262,7 +263,13 @@
     "apps/HostMacTests/HostMenuBarTests.swift",
     "apps/HostMacTests/HostKeeperTests.swift",
     "Tests/CapturePipelineTests/CaptureUserStopPropagationTests.swift",
-    "apps/HostMacTests/HostRemoteUpdateRelaunchTests.swift"
+    "apps/HostMacTests/HostRemoteUpdateRelaunchTests.swift",
+    "Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift",
+    "Tests/AccessibilityReaderTests/MenuRulesTests.swift",
+    "Tests/InputEngineTests/GatedActionTests.swift",
+    "Tests/CoreProtocolTests/MenuCommandProtocolTests.swift",
+    "apps/HostMacTests/HostMenuCommandTests.swift",
+    "apps/ClientAppleTests/ClientMenuCommandTests.swift"
   ],
   "links": [
     {
@@ -1862,6 +1869,71 @@
         "host-run-lock-child",
         "host-login-item",
         "host-dmg-packaging"
+      ]
+    },
+    {
+      "criterion": "MENU-FIND-1",
+      "controls": [
+        "menu-search-matches",
+        "menu-word-match",
+        "menu-shortcut",
+        "client-menu-shortcut"
+      ]
+    },
+    {
+      "criterion": "MENU-NAMES-1",
+      "controls": [
+        "menu-personal-names"
+      ]
+    },
+    {
+      "criterion": "MENU-RUN-1",
+      "controls": [
+        "menu-press-exact",
+        "menu-press-front",
+        "menu-press-once",
+        "host-menu-run",
+        "client-menu-run-once",
+        "client-menu-not-ready"
+      ]
+    },
+    {
+      "criterion": "MENU-GATE-1",
+      "controls": [
+        "gated-action-blocked",
+        "gated-action-release",
+        "host-menu-blocked",
+        "host-menu-stale",
+        "client-menu-blocked",
+        "client-menu-clears",
+        "host-menu-send",
+        "client-menu-queue"
+      ]
+    },
+    {
+      "criterion": "MENU-SLOW-1",
+      "controls": [
+        "menu-search-limits",
+        "menu-search-refusals",
+        "host-menu-newest",
+        "client-menu-newest",
+        "client-menu-no-answer",
+        "host-menu-password",
+        "client-menu-password"
+      ]
+    },
+    {
+      "criterion": "MENU-KEEP-1",
+      "controls": [
+        "client-menu-kept"
+      ]
+    },
+    {
+      "criterion": "MENU-WIRE-1",
+      "controls": [
+        "menu-command-wire",
+        "menu-command-limits",
+        "menu-command-direction"
       ]
     }
   ],

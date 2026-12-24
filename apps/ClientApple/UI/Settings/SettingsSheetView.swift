@@ -84,7 +84,11 @@ struct SettingsSheetView: View {
                 } else {
                     VStack(spacing: 0) {
                         indexScrollContent
-                        bottomSearchBar
+                        KitSearchField(
+                            prompt: "Search Settings",
+                            identifier: "settings.searchField",
+                            text: $query
+                        )
                     }
                 }
             }
@@ -113,39 +117,6 @@ struct SettingsSheetView: View {
                 }
             }
         }
-    }
-
-    private var bottomSearchBar: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.body.weight(.medium))
-                .foregroundStyle(palette.textSecondary.color)
-                .accessibilityHidden(true)
-            TextField("Search Settings", text: $query)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .foregroundStyle(palette.textPrimary.color)
-                .accessibilityIdentifier("settings.searchField")
-            if !query.isEmpty {
-                Button {
-                    query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(palette.textSecondary.color)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(palette.card.color, in: .capsule)
-        .frame(maxWidth: KitMetrics.sheetWidth)
-        .padding(.horizontal, KitMetrics.rowInset)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
-        .background(palette.canvas.color)
     }
 
     private func settingsRowView(_ row: SettingsRow) -> some View {

@@ -13,6 +13,8 @@
         case fullKeyboard
         case fan
         case macPanel
+        case commands
+        case commandsStart
         case tabletop
         case surfaceNotice
         case blocked
@@ -27,7 +29,8 @@
 
         fileprivate var setup: ScreenSetup {
             switch self {
-            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel:
+            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel,
+                 .commands, .commandsStart:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
             case .fullTouch: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
@@ -168,7 +171,8 @@
                 ),
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
-                networkPathMonitor: nil
+                networkPathMonitor: nil,
+                productivityConfig: ClientProductivityConfiguration(menuAnswerLimit: .seconds(3600))
             )
             store.activeConnectedHostPublicKeyHex = host.publicKeyHex
             let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
@@ -192,10 +196,67 @@
                 store.handleIncomingInputBlock(.passwordField)
             }
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
+            if fixture == .commands || fixture == .commandsStart {
+                store.setShortcutBarVisible(true)
+                store.productivity.menus = MenuFixture.state(hasWord: fixture == .commands)
+                store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
+                store.sessionStateMachine = (try? MenuFixture.agreedSession()) ?? store.sessionStateMachine
+            }
             if fixture == .surfaceNotice {
                 store.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
             }
             return store
+        }
+    }
+
+    private enum MenuFixture {
+        static let appID = "com.apple.TextEdit"
+
+        static func state(hasWord: Bool) -> ClientMenuState {
+            guard let bundleID = try? FrontmostAppBundleID(appID),
+                  let app = try? MenuApp(bundleID: bundleID, name: "TextEdit")
+            else {
+                return ClientMenuState()
+            }
+            let rows = [
+                row(app, ["File", "Save"], [.command], "S"),
+                row(app, ["File", "Save As…"], [.option, .shift, .command], "S"),
+                row(app, ["File", "Export as PDF…"], nil, nil),
+                row(app, ["File", "Revert To", "Last Saved"], nil, nil, isAvailable: false),
+                row(app, ["Edit", "Spelling and Grammar", "Check Document Now"], [.command], ";")
+            ].compactMap(\.self)
+            let matches = try? MenuMatches(app: app, rows: rows, hasMore: true)
+            return ClientMenuState(
+                isSheetPresented: true,
+                word: hasWord ? "sa" : "",
+                outcome: hasWord ? matches.map(MenuSearchOutcome.found) : nil,
+                kept: rows.prefix(2).map(\.command)
+            )
+        }
+
+        static func agreedSession() throws -> SessionStateMachine {
+            var session = SessionStateMachine(role: .client, requiresNegotiation: true)
+            try session.completeHandshake(peerID: "studio-mac", inputEnabled: true)
+            let welcome = WelcomePayload(hostName: "Studio Mac", displays: [], inputEnabled: true)
+            _ = try session.handleIncomingFrame(WireFrame(
+                channel: .control,
+                payload: ControlMessage.welcome(welcome).encode()
+            ))
+            return session
+        }
+
+        private static func row(
+            _ app: MenuApp,
+            _ path: [String],
+            _ modifiers: KeyModifiers?,
+            _ key: String?,
+            isAvailable: Bool = true
+        ) -> MenuCommandMatch? {
+            guard let command = try? MenuCommandName(app: app.bundleID, path: path) else {
+                return nil
+            }
+            let shortcut = modifiers.flatMap { held in key.flatMap { try? MenuShortcut(modifiers: held, key: $0) } }
+            return MenuCommandMatch(command: command, isAvailable: isAvailable, shortcut: shortcut)
         }
     }
 #endif

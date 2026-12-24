@@ -3,16 +3,17 @@ import SwiftUI
 private let palette = KitPalette.standard
 
 enum ToolFanGeometry {
-    static let bladeSize = CGSize(width: 212, height: 46)
+    static let bladeSize = CGSize(width: 244, height: 46)
+    static let nameWidth: CGFloat = 92
     static let bladeOverlap: CGFloat = 20
-    static let stepDegrees: Double = 17
+    static let highestDegrees: Double = 85
 
-    static func angle(at index: Int) -> Angle {
-        .degrees(Double(index) * stepDegrees)
+    static func angle(at index: Int, of count: Int) -> Angle {
+        .degrees(Double(index) * highestDegrees / Double(max(1, count - 1)))
     }
 
     static func reach(for tools: [ScreenTool]) -> CGFloat {
-        let steepest = angle(at: tools.count - 1).radians
+        let steepest = angle(at: tools.count - 1, of: tools.count).radians
         return bladeSize.width * sin(steepest) + bladeSize.height / 2 * cos(steepest)
     }
 }
@@ -28,6 +29,7 @@ extension ScreenTool {
         case .touch: "Touch"
         case .split: "Split View"
         case .keyboard: "Keyboard"
+        case .commands: "Commands"
         case .windows: "Windows"
         case .mac: "This Mac"
         }
@@ -39,6 +41,7 @@ extension ScreenTool {
         case .touch: "Your finger touches the Mac screen."
         case .split: "Shows the Mac above and the controls below."
         case .keyboard: "Shows or hides the Mac keyboard."
+        case .commands: "Finds and runs a menu command of the Mac app."
         case .windows: "Selects a window or a display."
         case .mac: "Opens sound, files, power and care."
         }
@@ -50,6 +53,7 @@ extension ScreenTool {
         case .touch: "hand.point.up.left.fill"
         case .split: "rectangle.split.1x2.fill"
         case .keyboard: "keyboard.fill"
+        case .commands: "command"
         case .windows: "macwindow.on.rectangle"
         case .mac: "desktopcomputer"
         }
@@ -61,6 +65,7 @@ extension ScreenTool {
         case .touch: KitRGB(hex: 0x1F5C99)
         case .split: KitRGB(hex: 0x6B5B3E)
         case .keyboard: KitRGB(hex: 0x4F5663)
+        case .commands: KitRGB(hex: 0x7A3E2B)
         case .windows: KitRGB(hex: 0x2F5D50)
         case .mac: KitRGB(hex: 0x5B2E5F)
         }
@@ -101,7 +106,7 @@ struct ToolFanView: View {
                     list
                 } else {
                     ForEach(Array(tools.enumerated()), id: \.element) { index, tool in
-                        let angle = ToolFanGeometry.angle(at: index)
+                        let angle = ToolFanGeometry.angle(at: index, of: tools.count)
                         blade(tool)
                             .rotationEffect(angle, anchor: .trailing)
                             .offset(x: -ToolFanGeometry.bladeOverlap)
@@ -181,7 +186,8 @@ struct ToolFanView: View {
                 Text(tool.title)
                     .font(.headline)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.5)
+                    .frame(width: ToolFanGeometry.nameWidth, alignment: .leading)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(.white)

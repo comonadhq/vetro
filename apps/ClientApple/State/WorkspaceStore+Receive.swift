@@ -102,6 +102,8 @@ extension WorkspaceStore {
             await handleIncomingHostWakeInfo(info, token: token)
         case .hostLockState, .inputBlock, .unlockChallenge, .unlockResult:
             await applyMacAccessControl(message, token: token)
+        case .menuSearchAnswer, .menuRunResult:
+            applyMenuControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
@@ -110,7 +112,7 @@ extension WorkspaceStore {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .requestUnlockChallenge, .submitUnlockApproval:
+             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand:
             break
         }
     }

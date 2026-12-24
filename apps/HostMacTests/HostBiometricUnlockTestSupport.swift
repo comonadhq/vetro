@@ -259,6 +259,7 @@ private struct HarnessControllerDeps {
     let auditLog: HostAuditLog
     let passwordStore: InMemoryHostUnlockPasswordStore
     let clockBox: MutableTestClockBox
+    let productivityServices: HostProductivityServices
 }
 
 private struct BiometricUnlockHarnessParts {
@@ -317,7 +318,8 @@ final class BiometricUnlockTestHarness {
             DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
         ],
         windows: [AdvertisedWindowEntry] = [],
-        sendHello: Bool = true
+        sendHello: Bool = true,
+        productivityServices: HostProductivityServices = HostProductivityServices()
     ) async throws -> BiometricUnlockTestHarness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
@@ -348,7 +350,8 @@ final class BiometricUnlockTestHarness {
                 powerPort: powerPort,
                 auditLog: auditLog,
                 passwordStore: passwordStore,
-                clockBox: clockBox
+                clockBox: clockBox,
+                productivityServices: productivityServices
             )
         )
         try await controller.startHosting(port: 0)
@@ -382,7 +385,8 @@ final class BiometricUnlockTestHarness {
         peers: [PairedPeer],
         parts: HarnessControllerDeps
     ) throws -> HostSessionController {
-        try HostSessionController(
+        let clockBox = parts.clockBox
+        return try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -393,7 +397,8 @@ final class BiometricUnlockTestHarness {
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
             tailnetSettings: makeIsolatedHostTailnetSettings(),
-            clock: { parts.clockBox.now() },
+            clock: { clockBox.now() },
+            productivityServices: parts.productivityServices,
             powerServices: HostPowerServices(powerControlPort: parts.powerPort),
             careServices: HostCareServices(auditLog: parts.auditLog),
             unlockServices: HostUnlockServices(
@@ -456,6 +461,13 @@ final class BiometricUnlockTestHarness {
         }
         Issue.record("Timed out waiting for surfaceChanged")
         return SurfaceOutcome.unavailable(.captureFailed)
+    }
+
+    func awaitMessage<Value>(_ match: (ControlMessage) -> Value?) async throws -> Value {
+        for _ in 0 ..< 16 {
+            if let value = try await match(nextControlMessage()) { return value }
+        }
+        throw ProtocolError.truncatedFrame
     }
 
     func awaitPong(timestampMs: UInt64) async throws {

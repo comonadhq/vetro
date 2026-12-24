@@ -183,6 +183,22 @@ targets:
       - target: CoreProtocol_macOS
         embed: false
 
+  AccessibilityReader:
+    type: framework
+    platform: macOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: Sources/AccessibilityReader
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: AccessibilityReader
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+    dependencies:
+      - target: CoreProtocol_macOS
+        embed: false
+
   VirtualDisplaySPI:
     type: framework
     platform: macOS
@@ -335,6 +351,8 @@ targets:
         embed: false
       - target: InputEngine
         embed: false
+      - target: AccessibilityReader
+        embed: false
       - target: VirtualDisplaySPI
         embed: false
       - target: VirtualDisplayRuntime
@@ -353,6 +371,7 @@ targets:
     deploymentTarget: "27.0"
     sources:
       - path: apps/HostMacTests
+      - path: Tests/AccessibilityReaderTests/FakeMenus.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -377,6 +396,9 @@ targets:
         embed: false
         link: false
       - target: InputEngine
+        embed: false
+        link: false
+      - target: AccessibilityReader
         embed: false
         link: false
       - target: VirtualDisplayRuntime

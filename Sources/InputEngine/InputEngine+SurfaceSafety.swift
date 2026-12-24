@@ -98,14 +98,7 @@ public extension InputEngine {
         sessionPhase: SessionPhase
     ) throws(InputEngineError) {
         try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
-        guard case let .ready(geometry) = surfaceState else {
-            throw .surfaceUnavailable
-        }
-        guard geometry.surface.sessionID == sessionID,
-              geometry.surface.revision == input.surfaceRevision
-        else {
-            throw .staleSurfaceToken
-        }
+        let geometry = try readySurface(revision: input.surfaceRevision, sessionID: sessionID)
         if case let .contentZoom(phase, magnificationDelta) = input.event {
             if case let .window(windowGeometry) = geometry, let checker = liveWindowChecker {
                 try validateLiveWindow(checker.validateWindow(windowGeometry, target: .frontmostApplication))
@@ -114,6 +107,16 @@ public extension InputEngine {
             return
         }
         try inject(translateForSurface(input.event, geometry: geometry))
+    }
+
+    func readySurface(revision: UInt64, sessionID: UUID) throws(InputEngineError) -> InputSurfaceGeometry {
+        guard case let .ready(geometry) = surfaceState else {
+            throw .surfaceUnavailable
+        }
+        guard geometry.surface.sessionID == sessionID, geometry.surface.revision == revision else {
+            throw .staleSurfaceToken
+        }
+        return geometry
     }
 
     private func translateForSurface(
@@ -176,7 +179,7 @@ public extension InputEngine {
         return tracker.translate(event, mappedPoint: mappedPoint)
     }
 
-    private func validateLiveWindow(_ status: WindowInputValidation) throws(InputEngineError) {
+    func validateLiveWindow(_ status: WindowInputValidation) throws(InputEngineError) {
         switch status {
         case .valid:
             return

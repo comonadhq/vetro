@@ -303,7 +303,8 @@ extension ClientRouteDialer {
                  .confirmCarePreview, .cancelCarePreview, .careActionResult,
                  .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
                  .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-                 .submitUnlockApproval, .unlockResult, .inputBlock:
+                 .submitUnlockApproval, .unlockResult, .inputBlock,
+                 .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
                 break
             }
         }

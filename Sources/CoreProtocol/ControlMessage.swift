@@ -72,6 +72,10 @@ public enum ControlMessage: Equatable, Sendable {
     case submitUnlockApproval(UnlockApprovalPayload)
     case unlockResult(UnlockResultPayload)
     case inputBlock(InputBlockReason?)
+    case searchMenuCommands(requestID: UUID, text: MenuSearchText)
+    case menuSearchAnswer(requestID: UUID, MenuSearchOutcome)
+    case runMenuCommand(requestID: UUID, surfaceRevision: UInt64, MenuCommandName)
+    case menuRunResult(requestID: UUID, MenuRunOutcome)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -122,6 +126,10 @@ public enum ControlMessage: Equatable, Sendable {
         case submitUnlockApproval = 49
         case unlockResult = 50
         case inputBlock = 51
+        case searchMenuCommands = 52
+        case menuSearchAnswer = 53
+        case runMenuCommand = 54
+        case menuRunResult = 55
     }
 
     public func encode() throws(ProtocolError) -> Data {

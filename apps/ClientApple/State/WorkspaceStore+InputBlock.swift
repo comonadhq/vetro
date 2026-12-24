@@ -18,6 +18,9 @@ extension WorkspaceStore {
 
     func handleIncomingInputBlock(_ reason: InputBlockReason?) {
         screenState.reportedBlock = reason
+        if reason != nil {
+            screenState.blockCount += 1
+        }
         if reason == .sharingStopped {
             displayFocusState.surfaceNoticeBanner = nil
         }

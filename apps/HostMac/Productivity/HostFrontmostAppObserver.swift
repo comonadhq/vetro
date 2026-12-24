@@ -1,10 +1,13 @@
+import AccessibilityReader
 import AppKit
+import CoreProtocol
 import Foundation
 import Synchronization
 
 @MainActor
 protocol FrontmostApplicationObserving: AnyObject {
     var frontmostBundleID: String? { get }
+    func frontApp() -> FrontApp?
     func startObserving(onChange: @escaping @MainActor (String?) -> Void)
     func stopObserving()
 }
@@ -35,6 +38,22 @@ final class SystemFrontmostApplicationObserver: FrontmostApplicationObserving {
 
     var frontmostBundleID: String? {
         NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    }
+
+    func frontApp() -> FrontApp? {
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+              let bundleID = front.bundleIdentifier.flatMap({ try? FrontmostAppBundleID($0) }),
+              let app = try? MenuApp(bundleID: bundleID, name: front.localizedName ?? bundleID.value)
+        else {
+            return nil
+        }
+        let browsers = URL(string: "https://example.com").map(NSWorkspace.shared.urlsForApplications(toOpen:)) ?? []
+        return FrontApp(
+            processID: front.processIdentifier,
+            app: app,
+            opensWebPages: front.bundleURL.map(browsers.contains) ?? false
+        )
     }
 
     func startObserving(onChange: @escaping @MainActor (String?) -> Void) {

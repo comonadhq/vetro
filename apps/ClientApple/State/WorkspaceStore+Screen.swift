@@ -14,6 +14,7 @@ struct ClientScreenState {
     var setupBeforeHardwareInput: ScreenSetup?
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
+    var blockCount = 0
     var typingView = TypingView.idle
     var pictureReturn: Task<Void, Never>?
     var pictureReturnDelay = Duration.seconds(DirectPictureTouchEngine.secondTapMaxIntervalSeconds)

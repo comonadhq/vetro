@@ -11,6 +11,9 @@ struct ShortcutBarView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 presetBadge
+                ForEach(store.keptCommandsOfFrontApp, id: \.self) { command in
+                    keptButton(command)
+                }
                 ForEach(store.activeShortcutBindings) { binding in
                     shortcutButton(binding)
                 }
@@ -30,6 +33,33 @@ struct ShortcutBarView: View {
             .frame(height: height)
             .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
             .accessibilityIdentifier("workspace.shortcutPresetBadge")
+    }
+
+    private func keptButton(_ command: MenuCommandName) -> some View {
+        Button {
+            Task { await store.runMenuCommand(command) }
+        } label: {
+            Label {
+                Text(verbatim: command.title)
+            } icon: {
+                Image(systemName: "pin.fill")
+                    .font(.caption2)
+                    .foregroundStyle(palette.textSecondary.color)
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(palette.textBarGlyph.color)
+            .padding(.horizontal, 12)
+            .frame(height: height)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
+        .contextMenu {
+            Button("Remove Key", systemImage: "pin.slash", role: .destructive) { store.setKept(false, command) }
+        }
+        .accessibilityLabel(Text(verbatim: "\(command.title), \(command.menuPath)"))
+        .accessibilityAction(named: "Remove Key") { store.setKept(false, command) }
+        .accessibilityIdentifier("workspace.keptCommand")
     }
 
     private func shortcutButton(_ binding: ShortcutBinding) -> some View {
@@ -120,7 +150,7 @@ extension ShortcutPreset {
         switch action {
         case .run: "Run"
         case .stop: "Stop"
-        case .commandPalette: "Commands"
+        case .commandPalette: "Command Palette"
         case .quickOpen: "Quick Open"
         case .reload: "Reload"
         case .addressBar: "Address"

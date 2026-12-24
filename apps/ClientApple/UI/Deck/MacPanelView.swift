@@ -38,26 +38,10 @@ struct MacPanelView: View {
                     columns: [GridItem(.adaptive(minimum: min(tileWidth, Self.widestTile)), spacing: 10)],
                     spacing: 10
                 ) {
-                    soundTile
-                    clipboardTile
-                    clipboardSyncTile
+                    ForEach(store.soundAndClipboardActions) { actionTile($0) }
                     fileTile
                     zoomTile
-                    shortcutTile
-                    tile("Mac Resources", systemImage: "gauge.with.dots.needle.33percent") {
-                        await store.openResourceSheet()
-                    }
-                    if store.canControlHostCare {
-                        tile("Clear Caches", systemImage: "trash") { _ = await store.openCleanupSheet() }
-                        tile("Remove App", systemImage: "app.badge.checkmark") { _ = await store.openRemoveAppSheet() }
-                    }
-                    if store.supportsHostRemoteUpdate {
-                        tile("Mac App Update", systemImage: "arrow.down.circle") { await store.openHostUpdateSheet() }
-                    }
-                    if store.canControlHostPower {
-                        tile("Lock Mac", systemImage: "lock") { _ = await store.requestLockMac() }
-                        tile("Sleep Mac", systemImage: "moon.zzz") { store.presentSleepConfirmation() }
-                    }
+                    ForEach(store.macToolActions) { actionTile($0) }
                     helpTile
                 }
                 endButton
@@ -116,35 +100,16 @@ struct MacPanelView: View {
         }
     }
 
-    private var soundTile: some View {
-        let isOn = store.isAudioEnabled
-        return tile(
-            isOn ? "Mute Mac Audio" : "Play Mac Audio",
-            systemImage: isOn ? "speaker.wave.2.fill" : "speaker.slash",
-            isOn: isOn,
-            closesPanel: false
-        ) {
-            await store.setAudioEnabled(!isOn)
-        }
-    }
-
-    private var clipboardTile: some View {
-        tile("Send Clipboard", systemImage: "doc.on.clipboard", isEnabled: store.isEffectiveInputEnabled) {
-            await store.pushClipboardToHost()
-        }
-    }
-
-    private var clipboardSyncTile: some View {
-        let isOn = store.isClipboardSyncEnabled
-        return tile(
-            "Clipboard Sync",
-            systemImage: "arrow.triangle.2.circlepath",
-            isOn: isOn,
-            isChecked: isOn,
-            closesPanel: false
-        ) {
-            await store.setClipboardSyncEnabled(!isOn)
-        }
+    private func actionTile(_ action: VetroAction) -> some View {
+        tile(
+            action.title,
+            systemImage: action.systemImage,
+            isOn: action.isOn,
+            isChecked: action.isChecked,
+            isEnabled: action.isEnabled,
+            closesPanel: action.closesPanel,
+            action: action.run
+        )
     }
 
     @ViewBuilder
@@ -172,18 +137,6 @@ struct MacPanelView: View {
             minHeight: minTileHeight,
             onZoomScaleChange: { store.setZoomScale($0, centeredAt: $1) }
         )
-    }
-
-    private var shortcutTile: some View {
-        tile(
-            "Shortcut Bar",
-            systemImage: "command",
-            isOn: store.isShortcutBarVisible,
-            isChecked: store.isShortcutBarVisible,
-            closesPanel: false
-        ) {
-            store.toggleShortcutBar()
-        }
     }
 
     private var helpTile: some View {

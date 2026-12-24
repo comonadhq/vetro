@@ -89,6 +89,7 @@ extension WorkspaceStore {
     }
 
     private func hideSessionForLock(in targetWindows: [UIWindow]?) {
+        clearMenuState()
         cancelActivePowerActionTasks()
         cancelPendingWake()
         invalidateFailoverForLock()

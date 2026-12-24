@@ -8,7 +8,7 @@ Vetro is an open-source, end-to-end encrypted suite for remote macOS control fro
 context Crypto shared : Sources/CryptoNoise/**
 context Protocol shared : Sources/CoreProtocol/**
 context Transport : Sources/TransportCore/**, Sources/RateControl/**, Sources/NetworkAdapters/**
-context Host : Sources/CapturePipeline/**, Sources/InputEngine/**, Sources/VirtualDisplaySPI/**, Sources/VirtualDisplayRuntime/**, apps/HostMac/**
+context Host : Sources/CapturePipeline/**, Sources/InputEngine/**, Sources/AccessibilityReader/**, Sources/VirtualDisplaySPI/**, Sources/VirtualDisplayRuntime/**, apps/HostMac/**
 context Client : apps/ClientApple/**, apps/ClientWeb/**
 pure Sources/CryptoNoise/**
 pure Sources/CoreProtocol/**
@@ -73,6 +73,11 @@ _Avoid_: Dummy screen, fake monitor
 A single macOS application window captured independently by the Host with window-local pointer coordinate mapping.
 _Avoid_: App stream, single-app mode
 _Code_: `WindowIdentity`
+
+**Menu Command**:
+One item in the menus of the front Mac app, named by the app and the full menu path. A person finds and runs it from the Client.
+_Avoid_: Menu item in UI text
+_Code_: `MenuCommandName`
 
 **Device Group**:
 A user-defined collection of paired Hosts (such as Home, Work, or Servers) organized in the Client workspace and governed by tier limits.
