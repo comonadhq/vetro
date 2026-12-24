@@ -292,7 +292,7 @@ extension HostSessionController {
         }
     }
 
-    private func verifiedUnlockPeer(sessionID: UUID, on host: HostSessionArbiter) async -> UnlockPeerContext? {
+    private func verifiedUnlockPeer(sessionID: UUID, on host: HostSessionArbiter) async -> SessionPeer? {
         guard isHosting,
               activeSessionID == sessionID,
               activeSessionWelcomeSent,
@@ -302,7 +302,7 @@ extension HostSessionController {
         else {
             return nil
         }
-        return UnlockPeerContext(
+        return SessionPeer(
             sessionID: sessionID,
             peerPublicKey: peerPublicKey,
             deviceName: activePeerName ?? "Paired iPhone"

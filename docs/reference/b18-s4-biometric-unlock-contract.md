@@ -59,6 +59,8 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 | UNLOCK-3 | `client-biometric-unlock` | `apps/ClientAppleTests/ClientBiometricUnlockTests.swift` | "Cancelled, failed, or unavailable biometry sends exact outcome to Host so challenge is consumed" |
 | UNLOCK-4 | `biometric-unlock-protocol` | `Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift` | "SessionStateMachine enforces direction, post-handshake phase, and bit 12 for tags 46 to 50" |
 | UNLOCK-4 | `host-biometric-unlock` | `apps/HostMacTests/HostBiometricUnlockTests.swift` | "Replay, expired nonce, wrong nonce, and 3-per-60s rate limit refuse with 0 keys" |
+| UNLOCK-4 | `challenge-match` | `Tests/CoreProtocolTests/SingleUseChallengeTests.swift` | "Only the same phone in the same Session with the same value matches" |
+| UNLOCK-4 | `sliding-window` | `Tests/CoreProtocolTests/SingleUseChallengeTests.swift` | "A window gives its places back one by one" |
 | UNLOCK-5 | `host-biometric-unlock` | `apps/HostMacTests/HostBiometricUnlockTests.swift` | "Disable and ANY paired iPhone revocation immediately erase Keychain password and active challenges" |
 | UNLOCK-5 | `host-tests-no-system-keychain` | `apps/HostMacTests/HostDefaultsCleanupTests.swift` | "Zero HostMacTests source files touch system Keychain by default" |
 | UNLOCK-6 | `biometric-unlock-protocol` | `Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift` | "Tags 46 to 50 round-trip cleanly with exact fixed wire lengths and 0 password fields" |
@@ -72,6 +74,7 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 | UNLOCK-9 | `unlock-waiting-approval` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "An approval that waits goes away with the plan or the Session" |
 | UNLOCK-10 | `host-unlock-monotonic-expiry` | `apps/HostMacTests/HostUnlockChallengeTests.swift` | "A Mac clock that goes back does not extend an unlock request" |
 | UNLOCK-10 | `host-unlock-monotonic-window` | `apps/HostMacTests/HostUnlockChallengeTests.swift` | "A Mac clock that jumps forward gives no fourth attempt" |
+| UNLOCK-10 | `challenge-lifetime` | `Tests/CoreProtocolTests/SingleUseChallengeTests.swift` | "A challenge lives for its lifetime and no longer" |
 | UNLOCK-11 | `host-unlock-wrong-answer` | `apps/HostMacTests/HostUnlockChallengeTests.swift` | "A wrong answer ends the unlock request and counts as an attempt" |
 | UNLOCK-11 | `host-unlock-log-first` | `apps/HostMacTests/HostUnlockChallengeTests.swift` | "A Mac that cannot write its log types nothing" |
 | UNLOCK-11 | `host-unlock-own-log` | `apps/HostMacTests/HostUnlockChallengeTests.swift` | "Lines about the clean-up of the Mac cannot push the unlock lines out" |

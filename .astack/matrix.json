@@ -373,6 +373,7 @@
     "apps/ClientAppleTests/MacStateTests.swift",
     "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
     "apps/ClientAppleTests/RecentWindowTests.swift",
+    "Tests/CoreProtocolTests/SingleUseChallengeTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -1879,7 +1880,9 @@
         "host-biometric-unlock",
         "host-unlock-console-guard",
         "host-unlock-prereturn-guard",
-        "input-engine-isolated-unicode"
+        "input-engine-isolated-unicode",
+        "challenge-match",
+        "sliding-window"
       ]
     },
     {
@@ -1925,7 +1928,8 @@
       "criterion": "UNLOCK-10",
       "controls": [
         "host-unlock-monotonic-expiry",
-        "host-unlock-monotonic-window"
+        "host-unlock-monotonic-window",
+        "challenge-lifetime"
       ]
     },
     {
