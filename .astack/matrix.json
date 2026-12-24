@@ -47,7 +47,8 @@
     "docs/reference/still-screen-contract.md",
     "docs/reference/mac-self-start-contract.md",
     "docs/reference/b23-s1-menu-search-contract.md",
-    "docs/reference/b20-s2-device-display-contract.md"
+    "docs/reference/b20-s2-device-display-contract.md",
+    "docs/reference/b20-s3-first-run-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -276,7 +277,10 @@
     "apps/ClientAppleTests/DisplayFitTests.swift",
     "apps/ClientAppleTests/ClientDeviceDisplayTests.swift",
     "apps/HostMacTests/HostVetroDisplayTests.swift",
-    "apps/ClientAppleTests/DeviceDisplayViewTests.swift"
+    "apps/ClientAppleTests/DeviceDisplayViewTests.swift",
+    "apps/ClientAppleTests/FirstRunPairingTests.swift",
+    "apps/ClientAppleTests/ClientTailnetJoinTests.swift",
+    "apps/HostMacTests/HostPairDeviceSheetTests.swift"
   ],
   "links": [
     {
@@ -2014,6 +2018,53 @@
         "host-vetro-stop",
         "host-vetro-stop-window",
         "host-vetro-stop-look"
+      ]
+    },
+    {
+      "criterion": "FIRST-OPEN-1",
+      "controls": [
+        "client-pair-opens-session",
+        "client-pair-scan-again",
+        "client-pair-root"
+      ]
+    },
+    {
+      "criterion": "FIRST-STOP-1",
+      "controls": [
+        "client-pair-close-no-session"
+      ]
+    },
+    {
+      "criterion": "FIRST-WORDS-1",
+      "controls": [
+        "client-setup-plain-words",
+        "client-setup-plain-texts"
+      ]
+    },
+    {
+      "criterion": "FIRST-DIGITS-1",
+      "controls": [
+        "client-code-only-when-asked"
+      ]
+    },
+    {
+      "criterion": "FIRST-TRUST-1",
+      "controls": [
+        "client-nearby-macs",
+        "client-pair-address"
+      ]
+    },
+    {
+      "criterion": "FIRST-PERMIT-1",
+      "controls": [
+        "host-pair-permission",
+        "host-pair-permission-ask"
+      ]
+    },
+    {
+      "criterion": "FIRST-CODE-1",
+      "controls": [
+        "host-pair-no-new-code"
       ]
     }
   ],

@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "change": "first-run",
+  "base": "71b0805274ab4e7a5b13b3dc9c47cefae3916d88",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "FIRST-OPEN-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "FIRST-OPEN-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "FIRST-OPEN-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "FIRST-CODE-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "FIRST-CODE-1"
+    },
+    {
+      "path": "Sources/InputEngine/**",
+      "obligation": "FIRST-PERMIT-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "FIRST-OPEN-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "FIRST-STOP-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "FIRST-OPEN-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Pairing/PairingAttempt.swift",
+      "symbol": "PairingAttempt"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "A sheet that the person closes opens no Session later.",
+        "modelRef": "AClosedSheetOpensNothing"
+      },
+      {
+        "name": "No Session opens behind App Lock.",
+        "modelRef": "NothingOpensBehindTheLock"
+      },
+      {
+        "name": "The Mac makes no code that nobody asked for.",
+        "modelRef": "NobodyGetsACodeByItself"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "FIRST-OPEN-1",
+        "FIRST-STOP-1",
+        "FIRST-WORDS-1",
+        "FIRST-DIGITS-1",
+        "FIRST-TRUST-1",
+        "FIRST-PERMIT-1",
+        "FIRST-CODE-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "One pairing, from the scan to the open Session."
+    },
+    "objects": [
+      {
+        "name": "Source",
+        "link": {
+          "path": "apps/ClientApple/Pairing/PairingAttempt.swift",
+          "symbol": "PairingAuthRetrySource"
+        }
+      },
+      {
+        "name": "End",
+        "link": {
+          "path": "apps/ClientApple/Pairing/PairingAttempt.swift",
+          "symbol": "PairingEnd"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "start",
+        "from": "Source",
+        "to": "End",
+        "link": {
+          "path": "apps/ClientApple/Pairing/PairingAttempt.swift",
+          "symbol": "start"
+        },
+        "effects": [
+          "network",
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two results are equal when the end and the saved Mac are equal.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/FirstRunPairingTests.swift"
+  },
+  "abstraction": {
+    "hides": "The attempt hides the two kinds of input, the cancel, the texts and the next scan.",
+    "callersKnow": [
+      "start gives one end, or none after cancel.",
+      "The root view opens the Session when the sheet is gone."
+    ],
+    "deletionTest": "Without the attempt, the view repeats the same steps for a code and for manual details, and no test can use them.",
+    "alternatives": [
+      {
+        "name": "Use the pairing connection as the Session",
+        "rejectedBecause": "It adds a second way to start a Session."
+      },
+      {
+        "name": "Pair with a found Mac by its network name",
+        "rejectedBecause": "Any device on the network can send the name."
+      },
+      {
+        "name": "Show the 6 digits always",
+        "rejectedBecause": "For a normal code the Mac shows none, so nobody can compare them."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Pairing/PairingAttempt.swift",
+          "symbol": "start"
+        },
+        "modelAction": "Scan"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Pairing/PairingAttempt.swift",
+          "symbol": "cancel"
+        },
+        "modelAction": "CloseSheet"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+          "symbol": "dismissAllSheetsForLock"
+        },
+        "modelAction": "Lock"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+          "symbol": "presentPendingSheet"
+        },
+        "modelAction": "OpenSession"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+RemoteSetup.swift",
+          "symbol": "keepPairingOfferFresh"
+        },
+        "modelAction": "MakeCode"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+PairingOffer.swift",
+          "symbol": "dismissPairingOffer"
+        },
+        "modelAction": "AskForCode"
+      }
+    ],
+    "omitted": [
+      "The texts, the digits and the found names have no steps in time. Tests hold them.",
+      "The expiry of a code is in HostRemoteSetupTests."
+    ]
+  },
+  "model": {
+    "module": "formal/FirstRun.tla",
+    "config": "formal/FirstRun.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One phone, one Mac and 5 events: a sheet, a lock or a wish for a code."
+    ],
+    "fairness": [
+      "WF_vars(PairingEnds)",
+      "WF_vars(OpenSession)",
+      "WF_vars(MakeCode)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "AClosedSheetOpensNothing",
+      "NothingOpensBehindTheLock",
+      "NobodyGetsACodeByItself"
+    ],
+    "properties": [
+      "AScanOpensTheSession"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/FirstRun.tla",
+      "action": "PairingEnds",
+      "original": "    /\\ waiting' = (pairing = \"running\")\n",
+      "replacement": "    /\\ waiting' = TRUE\n",
+      "defect": "A pairing that ends after the sheet closed still opens a Session.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AClosedSheetOpensNothing"
+      }
+    },
+    {
+      "file": "formal/FirstRun.tla",
+      "action": "OpenSession",
+      "original": "    /\\ session' = ~locked\n",
+      "replacement": "    /\\ session' = TRUE\n",
+      "defect": "A waiting Session opens behind App Lock.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingOpensBehindTheLock"
+      }
+    },
+    {
+      "file": "formal/FirstRun.tla",
+      "action": "MakeCode",
+      "original": "    /\\ asked\n",
+      "replacement": "",
+      "defect": "The Mac makes a new code after a device pairs.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NobodyGetsACodeByItself"
+      }
+    }
+  ],
+  "limits": [
+    "No automated test grants a macOS permission. The walk in the contract does this.",
+    "Nobody counted the taps with a new person yet."
+  ]
+}

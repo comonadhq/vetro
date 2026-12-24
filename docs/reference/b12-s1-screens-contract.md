@@ -61,7 +61,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `upgrade` | P1 | The Vetro Personal sheet with StoreKit plan prices, country line and Restore Purchases. |
 | Client | `connection-check` | P5 | The Connection Check sheet with the Tailnet reach card, grouped route diagnostics and Run Again. |
 | Client | `lobby` | P2 | The lobby with Settings and Pair buttons, one card of Macs and an Add Mac card. |
-| Client | `lobby-empty` | P2 | The empty lobby with the Vetro mark and one Pair a Mac button. |
+| Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
 | Host | `remote-access` | M2 | The Remote Access pane with the hosting card, the Remote Address row and the 6 groups. |
 | Host | `remote-access-signed-out` | M2 | The same pane before sign-in. |
@@ -136,6 +136,7 @@ The references are input only. This document uses a neutral key for each referen
 - `PairingCodeTile` asks `QRCodeRenderer` for correction level H and draws the Vetro mark on a white tile (`apps/HostMac/UI/RemoteSetupComponents.swift`, `apps/HostMac/Pairing/QRCodeRenderer.swift`).
 - `keepPairingOfferFresh` renews an expired QR code while the Host hosts, on the local network path and on the tailnet path. It renews a Manual Details key when the key expires, or when the Host denies its code or its Quick Tunnel pairing (`apps/HostMac/State/HostSessionController+RemoteSetup.swift`).
 - The sheet shows the manual details and the code prompt in place of the QR code.
+- `docs/reference/b20-s3-first-run-contract.md` holds the permission line and the page after a pairing.
 
 ## Menu bar panel
 
