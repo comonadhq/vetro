@@ -59,6 +59,7 @@ This document gives the rules of `Only This Display` (`#242`). It moves all Mac 
 | ONLY-RETURN-1 | `only-display-pipe`, `only-display-no-start`, `only-display-self-end`, `only-display-slow` | `Tests/VirtualDisplayRuntimeTests/MacScreensHoldTests.swift` |
 | ONLY-RETURN-1 | `only-display-kill` | `Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift` |
 | ONLY-RETURN-1 | `only-display-order`, `only-display-off`, `only-display-live`, `only-display-race`, `only-display-hold-end`, `only-display-release-waits` | `Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayDriverTests.swift` |
+| ONLY-RETURN-1 | `only-probe-verdict`, `only-probe-layout`, `only-probe-permission` | `Tests/VirtualDisplayRuntimeTests/ProbeVerdictTests.swift` |
 | ONLY-RETURN-1 | `host-only-display-ends` | `apps/HostMacTests/HostOnlyThisDisplayTests.swift` |
 | ONLY-OFFER-1 | `only-display-bytes`, `only-display-direction` | `Tests/CoreProtocolTests/OnlyThisDisplayProtocolTests.swift` |
 | ONLY-OFFER-1 | `host-only-off`, `host-only-display-gate` | `apps/HostMacTests/HostOnlyThisDisplayTests.swift` |

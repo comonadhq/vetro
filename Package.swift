@@ -92,6 +92,13 @@ let package = Package(
             ]
         ),
         .executableTarget(
+            name: "VetroDisplayProbe",
+            dependencies: ["VirtualDisplayRuntime", "CapturePipeline", "CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .executableTarget(
             name: "VetroFuzz",
             dependencies: ["CryptoNoise", "CoreProtocol", "RateControl", "TransportCore"],
             swiftSettings: [
@@ -167,7 +174,7 @@ let package = Package(
         ),
         .testTarget(
             name: "VirtualDisplayRuntimeTests",
-            dependencies: ["VirtualDisplayRuntime", "CapturePipeline", "CoreProtocol"],
+            dependencies: ["VirtualDisplayRuntime", "CapturePipeline", "CoreProtocol", "VetroDisplayProbe"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

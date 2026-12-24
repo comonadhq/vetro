@@ -321,6 +321,7 @@
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
     "Tests/VirtualDisplayRuntimeTests/MacScreensHoldTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayDriverTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/ProbeVerdictTests.swift",
     "apps/HostMacTests/HostOnlyThisDisplayTests.swift",
     "Tests/CoreProtocolTests/OnlyThisDisplayProtocolTests.swift",
     "apps/ClientAppleTests/ClientOnlyThisDisplayTests.swift",
@@ -2540,6 +2541,9 @@
         "only-display-live",
         "only-display-race",
         "only-display-hold-end",
+        "only-probe-verdict",
+        "only-probe-layout",
+        "only-probe-permission",
         "host-only-display-ends",
         "only-display-release-waits"
       ]
