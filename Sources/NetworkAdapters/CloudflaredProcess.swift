@@ -5,13 +5,14 @@ import Synchronization
     public final class SystemCloudflaredProcessHandle: CloudflaredProcessHandle, CloudflaredProvisioningProcessHandle {
         static let maxBufferedStderrLines = 256
         static let maxBufferedPartialLineBytes = 16384
+        static let terminationGrace: Duration = .milliseconds(500)
 
         public let stderrLines: AsyncStream<String>
         public var outputLines: AsyncStream<String> { stderrLines }
 
         private let stderrContinuation: AsyncStream<String>.Continuation
         private let process: Process
-        private let stderrPipe: Pipe
+        private let exit: Task<Int32, Never>
         private let terminatedState = Mutex<Bool>(false)
 
         static func launch(
@@ -25,17 +26,23 @@ import Synchronization
             process.environment = request.environment
             process.standardOutput = readsStandardOutput ? pipe : FileHandle.nullDevice
             process.standardError = pipe
+            let (exits, exitContinuation) = AsyncStream<Int32>.makeStream()
+            process.terminationHandler = { finished in
+                exitContinuation.yield(finished.terminationStatus)
+                exitContinuation.finish()
+            }
             do {
                 try process.run()
             } catch {
                 throw .cloudflaredUnavailable("failed to start cloudflared: \(error.localizedDescription)")
             }
-            return SystemCloudflaredProcessHandle(process: process, stderrPipe: pipe)
+            let exit = Task { await exits.first { _ in true } ?? -1 }
+            return SystemCloudflaredProcessHandle(process: process, stderrPipe: pipe, exit: exit)
         }
 
-        private init(process: Process, stderrPipe: Pipe) {
+        private init(process: Process, stderrPipe: Pipe, exit: Task<Int32, Never>) {
             self.process = process
-            self.stderrPipe = stderrPipe
+            self.exit = exit
             let (stream, continuation) = AsyncStream<String>.makeStream(
                 bufferingPolicy: .bufferingNewest(Self.maxBufferedStderrLines)
             )
@@ -79,33 +86,28 @@ import Synchronization
         }
 
         public func terminate() async {
-            let shouldTerminate = terminatedState.withLock { done -> Bool in
-                if done {
-                    return false
-                }
-                done = true
-                return true
+            stderrContinuation.finish()
+            let isFirstCall = terminatedState.withLock { isTerminated -> Bool in
+                defer { isTerminated = true }
+                return !isTerminated
             }
-            guard shouldTerminate else {
+            guard isFirstCall, process.isRunning else {
+                _ = await exit.value
                 return
             }
-            stderrPipe.fileHandleForReading.readabilityHandler = nil
-            stderrContinuation.finish()
-            if process.isRunning {
-                process.terminate()
+            process.terminate()
+            let forcedEnd = Task { [process] in
+                try await Task.sleep(for: Self.terminationGrace)
+                if process.isRunning {
+                    kill(process.processIdentifier, SIGKILL)
+                }
             }
+            _ = await exit.value
+            forcedEnd.cancel()
         }
 
         public func waitUntilExit() async -> Int32 {
-            await withCheckedContinuation { continuation in
-                if !process.isRunning {
-                    continuation.resume(returning: process.terminationStatus)
-                    return
-                }
-                process.terminationHandler = { finished in
-                    continuation.resume(returning: finished.terminationStatus)
-                }
-            }
+            await exit.value
         }
     }
 

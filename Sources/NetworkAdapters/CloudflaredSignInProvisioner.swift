@@ -195,20 +195,16 @@ import TransportCore
             )
             let exitCode: Int32
             do {
-                exitCode = try await withTaskCancellationHandler {
-                    try await runWithTimeout(seconds: signInTimeoutSeconds) {
-                        var reportedURL: URL?
-                        for await line in handle.outputLines {
-                            if reportedURL == nil, let parsed = extractCloudflaredSignInURL(fromOutputLine: line) {
-                                reportedURL = parsed
-                                await onSignInURL(parsed)
-                                await onPhaseChange(.awaitingBrowserSignIn(signInURL: parsed))
-                            }
+                exitCode = try await runWithTimeout(seconds: signInTimeoutSeconds) {
+                    var reportedURL: URL?
+                    for await line in handle.outputLines {
+                        if reportedURL == nil, let parsed = extractCloudflaredSignInURL(fromOutputLine: line) {
+                            reportedURL = parsed
+                            await onSignInURL(parsed)
+                            await onPhaseChange(.awaitingBrowserSignIn(signInURL: parsed))
                         }
-                        return await handle.waitUntilExit()
                     }
-                } onCancel: {
-                    Task { await handle.terminate() }
+                    return await handle.waitUntilExit()
                 }
             } catch NetworkAdapterError.requestTimedOut {
                 await handle.terminate()
@@ -311,17 +307,13 @@ import TransportCore
             let handle = try await launch(arguments: arguments, environment: environment, failureKind: failureKind)
             let result: (lines: [String], exitCode: Int32)
             do {
-                result = try await withTaskCancellationHandler {
-                    try await runWithTimeout(seconds: commandTimeoutSeconds) {
-                        var lines: [String] = []
-                        for await line in handle.outputLines {
-                            lines.append(line)
-                        }
-                        let exitCode = await handle.waitUntilExit()
-                        return (lines, exitCode)
+                result = try await runWithTimeout(seconds: commandTimeoutSeconds) {
+                    var lines: [String] = []
+                    for await line in handle.outputLines {
+                        lines.append(line)
                     }
-                } onCancel: {
-                    Task { await handle.terminate() }
+                    let exitCode = await handle.waitUntilExit()
+                    return (lines, exitCode)
                 }
             } catch {
                 await handle.terminate()
