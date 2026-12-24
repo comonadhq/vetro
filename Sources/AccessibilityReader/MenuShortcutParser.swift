@@ -14,7 +14,12 @@ enum MenuShortcutParser {
         "\u{F729}": "↖", "\u{F72B}": "↘", "\u{F72C}": "⇞", "\u{F72D}": "⇟"
     ]
 
+    private static let knownModifierBits = 0b1111
+
     static func shortcut(from raw: RawMenuShortcut) -> MenuShortcut? {
+        guard raw.modifiers & ~knownModifierBits == 0 else {
+            return nil
+        }
         let typed = raw.character.flatMap { characterKeys[$0] ?? $0.uppercased() }
         guard let key = raw.glyph.flatMap({ glyphKeys[$0] }) ?? typed else {
             return nil

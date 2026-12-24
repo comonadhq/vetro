@@ -25,10 +25,11 @@ struct MenuRulesTests {
             == MenuShortcut(modifiers: shortcut.modifiers, key: shortcut.key))
     }
 
-    @Test("A command with no key has no shortcut")
+    @Test("A command with no key, or with the Globe key, has no shortcut")
     func commandWithNoKey() {
         #expect(MenuShortcutParser.shortcut(from: RawMenuShortcut()) == nil)
         #expect(MenuShortcutParser.shortcut(from: RawMenuShortcut(character: "")) == nil)
+        #expect(MenuShortcutParser.shortcut(from: RawMenuShortcut(character: "F", modifiers: 24)) == nil)
     }
 
     @Test(

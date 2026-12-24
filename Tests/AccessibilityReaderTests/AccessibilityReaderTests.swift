@@ -57,6 +57,10 @@ struct AccessibilityReaderTests {
                     FakeItem("Other", action: "commandDispatch:")
                 ],
                 isBrowser: true
+            ),
+            PersonalMenu(
+                items: [FakeItem("Secret plan", action: "activateTab:"), FakeItem("Secret Mode", action: "mode:")],
+                isBrowser: true
             )
         ]
     )
@@ -182,7 +186,7 @@ struct AccessibilityReaderTests {
 
     @Test("A very large menu does not hide the next one [control:menu-search-limits]")
     func largeMenuIsSkipped() async throws {
-        let large = (0 ... MenuRules.maxLevelCount).map { FakeItem("Zoom \($0)") }
+        let large = (0 ... AccessibilityReader.maxLevelCount).map { FakeItem("Zoom \($0)") }
         let menus = FakeMenus([
             FakeItem("Places", items: large),
             FakeItem("Levels", items: Array(large.dropLast())),
@@ -211,8 +215,32 @@ struct AccessibilityReaderTests {
             return
         }
         #expect(matches.hasMore)
-        #expect(matches.rows.count == 15)
-        #expect(start.duration(to: menus.now) == .milliseconds(710))
+        #expect(matches.rows.count == 14)
+        #expect(start.duration(to: menus.now) == .milliseconds(700))
+    }
+
+    @Test("One item with no answer drops only its own menu")
+    func itemWithNoAnswerDropsItsMenu() async throws {
+        let menus = FakeMenus([
+            FakeItem("File", items: [FakeItem("Save")]),
+            FakeItem("Slow", items: [FakeItem("Save All"), FakeItem("Hangs")])
+        ])
+        menus.state.withLock { $0.silentTitles = ["Hangs"] }
+
+        #expect(try await rows(menus, "save").map(\.path.last) == ["Save"])
+        let nothing = try await reader(menus).searchMenus(for: MenuSearchText("close"), in: front())
+        #expect(try nothing == .notResponding(front().app))
+    }
+
+    @Test("A slow app gets no press after 300 ms")
+    func slowAppGetsNoPress() async throws {
+        let menus = FakeMenus([FakeItem("File", items: (0 ..< 60).map { FakeItem("Item \($0)") })])
+        menus.state.withLock { $0.readDuration = .milliseconds(10) }
+        let start = menus.now
+
+        #expect(try await press(menus, ["File", "Item 59"]) == .notResponding)
+        #expect(start.duration(to: menus.now) == .milliseconds(300))
+        #expect(menus.pressed.isEmpty)
     }
 
     @Test("A slow app blocks only the queue of the reader")
@@ -288,7 +316,7 @@ private extension AccessibilityReaderTests {
             return outcome
         case let .ready(press):
             beforeThePress()
-            return press.perform()
+            return press.refusal() ?? press.perform()
         }
     }
 

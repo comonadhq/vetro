@@ -4,20 +4,20 @@ struct OfferedMenuItem: Equatable {
 }
 
 enum MenuRules {
-    static let maxLevelCount = 200
-
     private static let recentDocumentsAction = "clearRecentDocuments:"
     private static let personalActions: Set<String> = [
         "makeKeyAndOrderFront:",
         "_openRecentDocument:",
         "cmdRecentFoldersItem:",
         "openHistoryMenuItem:",
-        "openBookmarkMenuItem:"
+        "openBookmarkMenuItem:",
+        "activateTab:",
+        "switchToProfileFromMenu:"
     ]
     private static let sharedCommandActions: Set<String> = ["commandDispatch:"]
 
     static func offered(_ level: [MenuNode], depth: Int, opensWebPages: Bool) -> [OfferedMenuItem] {
-        guard level.count <= maxLevelCount, !level.contains(where: { $0.action == recentDocumentsAction }) else {
+        guard !level.contains(where: { $0.action == recentDocumentsAction }) else {
             return []
         }
         let actions = Dictionary(grouping: level, by: \.action)

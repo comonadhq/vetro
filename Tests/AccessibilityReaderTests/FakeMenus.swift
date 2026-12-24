@@ -34,6 +34,7 @@ final class FakeMenus: AccessibilityPort {
         var barFailure: AccessibilityFailure?
         var pressFailure: AccessibilityFailure?
         var isFrontmost = true
+        var silentTitles: Set<String> = []
         var readDuration = Duration.zero
         var nextID: Int32 = 100_000
         var queues: Set<String> = []
@@ -75,6 +76,9 @@ final class FakeMenus: AccessibilityPort {
         onRead?()
         guard let node else {
             throw .gone
+        }
+        if state.withLock({ $0.silentTitles.contains(node.title) }) {
+            throw .noAnswer
         }
         return node
     }

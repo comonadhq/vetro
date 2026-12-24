@@ -14,7 +14,9 @@ public actor AccessibilityReader {
     }
 
     private static let searchBudget = Duration.milliseconds(700)
+    private static let prepareBudget = Duration.milliseconds(300)
     private static let maxItems = 3000
+    static let maxLevelCount = 200
 
     private let port: any AccessibilityPort
     private let queue = DispatchSerialQueue(label: "uk.co.comonad.vetro.host.accessibility", qos: .userInitiated)
@@ -30,6 +32,9 @@ public actor AccessibilityReader {
             }
             return try search(text, in: front, bar: bar)
         } catch {
+            guard !Task.isCancelled else {
+                return nil
+            }
             return switch error {
             case .notAllowed: .accessNeeded(front.app)
             case .noAnswer: .notResponding(front.app)
@@ -43,11 +48,10 @@ public actor AccessibilityReader {
             return .refused(.appNotInFront)
         }
         do {
-            guard let bar = try port.menuBar(of: front.processID), let found = try find(
-                command.path,
-                opensWebPages: front.opensWebPages,
-                bar: bar
-            ) else {
+            let deadline = port.now + Self.prepareBudget
+            guard let bar = try port.menuBar(of: front.processID),
+                  let found = try find(command.path, in: front, bar: bar, until: deadline)
+            else {
                 return .refused(.commandNotFound)
             }
             guard found.isAvailable else {
@@ -65,17 +69,16 @@ public actor AccessibilityReader {
         bar: AccessibilityElement
     ) throws(AccessibilityFailure) -> MenuSearchOutcome? {
         let deadline = port.now + Self.searchBudget
-        var waiting = try topMenus(of: bar)
+        var waiting = try topMenus(of: bar, until: deadline)
         var found: [FoundCommand] = []
         var readCount = 0
         var index = 0
-        while index < waiting.count, readCount < Self.maxItems, port.now < deadline {
-            guard !Task.isCancelled else {
-                return nil
-            }
+        while index < waiting.count, readCount < Self.maxItems, !Task.isCancelled {
             let menu = waiting[index]
+            guard let level = try itemsBeforeTheDeadline(of: menu.element, until: deadline) else {
+                break
+            }
             index += 1
-            let level = try items(of: menu.element)
             readCount += level.count
             for item in MenuRules.offered(level, depth: menu.path.count, opensWebPages: front.opensWebPages) {
                 let path = menu.path + [item.node.title]
@@ -94,6 +97,12 @@ public actor AccessibilityReader {
                     found.append(command)
                 }
             }
+        }
+        guard !Task.isCancelled else {
+            return nil
+        }
+        guard !found.isEmpty || index == waiting.count else {
+            return .notResponding(front.app)
         }
         let ranked = found.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }
         let rows = ranked.prefix(MenuWireLimits.maxMatches).map(\.element.match)
@@ -122,16 +131,17 @@ public actor AccessibilityReader {
 
     private func find(
         _ path: [String],
-        opensWebPages: Bool,
-        bar: AccessibilityElement
+        in front: FrontApp,
+        bar: AccessibilityElement,
+        until deadline: ContinuousClock.Instant
     ) throws(AccessibilityFailure) -> (node: MenuNode, isAvailable: Bool)? {
-        var menus = try topMenus(of: bar).filter { $0.path == [path[0]] }
+        var menus = try topMenus(of: bar, until: deadline).filter { $0.path == [path[0]] }
         for (depth, title) in path.enumerated().dropFirst() {
             guard menus.count == 1, let menu = menus.first else {
                 return nil
             }
-            let level = try items(of: menu.element)
-            let offered = MenuRules.offered(level, depth: depth, opensWebPages: opensWebPages)
+            let level = try items(of: menu.element, until: deadline)
+            let offered = MenuRules.offered(level, depth: depth, opensWebPages: front.opensWebPages)
             guard let item = offered.first(where: { $0.node.title == title }) else {
                 return nil
             }
@@ -146,10 +156,13 @@ public actor AccessibilityReader {
         return nil
     }
 
-    private func topMenus(of bar: AccessibilityElement) throws(AccessibilityFailure) -> [OpenMenu] {
+    private func topMenus(
+        of bar: AccessibilityElement,
+        until deadline: ContinuousClock.Instant
+    ) throws(AccessibilityFailure) -> [OpenMenu] {
         var menus: [OpenMenu] = []
         for title in try port.menuNode(bar).children.dropFirst() {
-            guard let node = try nodeUnlessGone(title), !node.title.isEmpty else {
+            guard let node = try node(title, until: deadline), !node.title.isEmpty else {
                 continue
             }
             menus += node.children.map { OpenMenu(path: [node.title], isReachable: node.isEnabled, element: $0) }
@@ -157,13 +170,29 @@ public actor AccessibilityReader {
         return menus
     }
 
-    private func items(of menu: AccessibilityElement) throws(AccessibilityFailure) -> [MenuNode] {
-        guard let children = try nodeUnlessGone(menu)?.children, children.count <= MenuRules.maxLevelCount else {
+    private func itemsBeforeTheDeadline(
+        of menu: AccessibilityElement,
+        until deadline: ContinuousClock.Instant
+    ) throws(AccessibilityFailure) -> [MenuNode]? {
+        do {
+            return try items(of: menu, until: deadline)
+        } catch .noAnswer {
+            return nil
+        } catch {
+            throw error
+        }
+    }
+
+    private func items(
+        of menu: AccessibilityElement,
+        until deadline: ContinuousClock.Instant
+    ) throws(AccessibilityFailure) -> [MenuNode] {
+        guard let children = try node(menu, until: deadline)?.children, children.count <= Self.maxLevelCount else {
             return []
         }
         var nodes: [MenuNode] = []
         for child in children {
-            guard let node = try nodeUnlessGone(child) else {
+            guard let node = try node(child, until: deadline) else {
                 return []
             }
             nodes.append(node)
@@ -171,7 +200,13 @@ public actor AccessibilityReader {
         return nodes
     }
 
-    private func nodeUnlessGone(_ element: AccessibilityElement) throws(AccessibilityFailure) -> MenuNode? {
+    private func node(
+        _ element: AccessibilityElement,
+        until deadline: ContinuousClock.Instant
+    ) throws(AccessibilityFailure) -> MenuNode? {
+        guard port.now < deadline, !Task.isCancelled else {
+            throw .noAnswer
+        }
         do {
             return try port.menuNode(element)
         } catch .gone {
