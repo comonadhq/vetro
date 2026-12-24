@@ -95,13 +95,13 @@ private struct PairedMediaKeys {
     }
 }
 
-private struct DualWSSHarness {
+struct DualWSSHarness {
     let server: HostDualWebSocketServer
     let client: ClientDualWebSocketTransport
     let arbiter: HostSessionArbiter
     let mediaGate: LaneWritePauseGate
-    let hostSentChannels: SentChannelRecorder
-    let bulkCounter: AtomicIntCounter
+    fileprivate let hostSentChannels: SentChannelRecorder
+    fileprivate let bulkCounter: AtomicIntCounter
 }
 
 private struct QuicHarness {
@@ -368,7 +368,7 @@ struct MediaLaneIntegrationTests {
     }
 }
 
-private extension MediaLaneIntegrationTests {
+extension MediaLaneIntegrationTests {
     func makeDualWSSPair() async throws -> DualWSSHarness {
         let keys = PairedMediaKeys()
         let server = HostDualWebSocketServer(hostStaticKey: keys.host, peerStore: keys.peerStore)

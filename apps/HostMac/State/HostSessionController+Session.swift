@@ -26,6 +26,9 @@ extension HostSessionController {
         await arbiter.setSessionEventHandler { [weak self] event in
             await self?.handleSessionEvent(event)
         }
+        await captureCoordinator.setSurfaceEndHandler { [weak arbiter] sessionID, revision in
+            await arbiter?.endSurface(revision, forSession: sessionID)
+        }
         await arbiter.setFrameHandler { [weak self] sessionID, action, hostArbiter in
             await self?.handleSessionAction(sessionID: sessionID, action: action, on: hostArbiter)
         }

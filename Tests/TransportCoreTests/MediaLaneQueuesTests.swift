@@ -166,4 +166,54 @@ struct MediaLaneQueuesTests {
         #expect(queues.dequeue()?.payload == Data([6]))
         #expect(queues.isEmpty)
     }
+
+    @Test(
+        "An ended surface leaves no picture, and the next one stays [control:lane-ended-surface]",
+        arguments: [VideoQueuePolicy.singleSlotKeyframeLatch, .boundedFIFO(maxFrames: 2)]
+    )
+    func endedSurfaceLeavesNoPicture(policy: VideoQueuePolicy) throws {
+        var queues = MediaLaneQueues(videoPolicy: policy)
+        let old = try picture(sequence: 1, surfaceRevision: 1)
+        let next = try picture(sequence: 2, surfaceRevision: 2)
+        let audio = try WireFrame(channel: .audio, payload: Data([10]))
+        let bulk = try WireFrame(channel: .bulk, payload: Data([20]))
+        for frame in [old, audio, bulk] {
+            #expect(queues.enqueue(frame, isKeyframe: frame.channel == .video) == .queued)
+        }
+
+        queues.endSurface(1)
+        let afterTheEnd = queues.snapshot
+        #expect(queues.enqueue(next, isKeyframe: true) == .queued)
+        queues.endSurface(1)
+        let videoLeft = (0 ..< 4).compactMap { _ in queues.dequeue() }.filter { $0.channel == .video }
+
+        #expect(afterTheEnd.pendingVideoFrames == 0)
+        #expect(afterTheEnd.videoLatch != .keyframeQueued)
+        #expect([afterTheEnd.droppedVideoFrames, afterTheEnd.droppedAudioPackets] == [0, 0])
+        #expect(afterTheEnd.pendingAudioPackets == 1)
+        #expect(afterTheEnd.pendingBulkFrames == 1)
+        #expect(videoLeft == [next])
+    }
+
+    @Test("A late end of an older surface opens no closed one [control:lane-ended-surface-order]")
+    func lateEndOpensNothing() {
+        var queues = MediaLaneQueues()
+        queues.endSurface(2)
+        queues.endSurface(1)
+
+        #expect([1, 2, 3].map { queues.refuses(surfaceRevision: $0) } == [true, true, false])
+    }
+
+    private func picture(sequence: UInt64, surfaceRevision: UInt64) throws -> WireFrame {
+        try WireFrame(channel: .video, payload: VideoFramePacket(
+            surfaceRevision: surfaceRevision,
+            sequence: sequence,
+            timestampUs: sequence,
+            codec: .hevc,
+            isKeyframe: true,
+            width: 64,
+            height: 64,
+            payload: Data([1])
+        ).encode())
+    }
 }

@@ -315,6 +315,8 @@
     "apps/HostMacTests/HostMacCursorTests.swift",
     "apps/ClientAppleTests/MacCursorChoiceTests.swift",
     "apps/ClientAppleTests/PointerArrowTests.swift",
+    "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
+    "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift",
     "apps/HostMacTests/HostPowerAuthorityTests.swift",
     "apps/ClientAppleTests/PhonePowerRequestTests.swift",
@@ -2000,6 +2002,18 @@
       "controls": [
         "quic-last-picture-waits",
         "quic-wait-ends-with-session"
+      ]
+    },
+    {
+      "criterion": "HOST-STILL-3",
+      "controls": [
+        "lane-ended-surface",
+        "lane-ended-surface-order",
+        "quic-ended-surface",
+        "wss-ended-surface",
+        "wss-ended-surface-session",
+        "host-surface-end",
+        "host-ended-surface"
       ]
     },
     {

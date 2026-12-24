@@ -381,6 +381,7 @@ private func launchDeferredReconnectCandidate(
 
 private final class StubArbiterMediaSender: HostSessionMediaSender {
     func enqueueMediaFrame(_: WireFrame) async {}
+    func endSurface(_: UInt64) async {}
     func closeMedia() async {}
 }
 

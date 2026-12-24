@@ -17,6 +17,9 @@ This contract gives the facts of issue #272: the phone shows the current Mac scr
 - On a local or Tailscale connection, the queue has space for 2 pictures (`Sources/NetworkAdapters/HostSessionArbiter+MediaLanes.swift`).
 - With a full queue, the next picture waits for space. Changes that come in this time become one newest picture. A full picture does not wait, because it replaces the older ones.
 - The end of the Session ends the wait.
+- The capture tells the queue the number of each surface that ends (`CaptureSessionCoordinator.setSurfaceEndHandler`). A surface ends at a stop, a new capture, a new window size and a lost display. The queue then removes each picture of that surface, refuses each later one, and ends the wait of a picture (`MediaLaneQueues.endSurface`).
+- At most the one picture that is already in the write can finish. The Host encrypted it, so a drop breaks the order of the encryption and ends the Session.
+- A removed picture does not count as a loss, so the bitrate stays.
 - On a Cloudflare tunnel, the queue drops a change and reports the gap. The Host then sends the newest picture as a full picture.
 
 ## Privacy
@@ -31,9 +34,11 @@ This contract gives the facts of issue #272: the phone shows the current Mac scr
 ## Formal model
 
 - `formal/VideoSinkRecovery.tla` has the stored picture of the Host. In the model, a request with a stored picture always gets an answer, and a new capture starts with no picture.
+- `formal/EndedSurface.tla` has the queue, the write and the end of a surface. No picture of an ended surface waits, and no old picture leaves after a new one.
 
 ## Acceptance criteria
 
+- Given pictures in the send queue, when the capture stops or changes, then only the picture in the write can still leave. The first picture of the next capture arrives [criterion:HOST-STILL-3].
 - Given a full send queue, then the last picture waits and arrives, and the end of the Session ends the wait [criterion:HOST-STILL-2].
 - Given a still Mac screen, then a request, the end of a send and a recovered connection send the newest picture. A new capture or a new surface sends none from before [criterion:HOST-STILL-1].
 
@@ -43,3 +48,8 @@ This contract gives the facts of issue #272: the phone shows the current Mac scr
 |---|---|---|
 | HOST-STILL-1 | `host-still-screen-request`, `host-last-change-arrives`, `host-still-screen-recovery`, `host-still-screen-no-repeat`, `host-encoder-drop`, `host-no-old-picture`, `host-last-window-size` | `Tests/CapturePipelineTests/CaptureStillScreenTests.swift` |
 | HOST-STILL-2 | `quic-last-picture-waits`, `quic-wait-ends-with-session` | `Tests/NetworkAdaptersTests/QuicLastPictureTests.swift` |
+| HOST-STILL-3 | `lane-ended-surface`, `lane-ended-surface-order` | `Tests/TransportCoreTests/MediaLaneQueuesTests.swift` |
+| HOST-STILL-3 | `quic-ended-surface` | `Tests/NetworkAdaptersTests/QuicLastPictureTests.swift` |
+| HOST-STILL-3 | `wss-ended-surface`, `wss-ended-surface-session` | `Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift` |
+| HOST-STILL-3 | `host-surface-end` | `Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift` |
+| HOST-STILL-3 | `host-ended-surface` | `apps/HostMacTests/HostDisplayAndFocusTests.swift` |

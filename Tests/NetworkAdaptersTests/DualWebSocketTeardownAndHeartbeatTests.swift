@@ -152,32 +152,7 @@ struct DualWebSocketTeardownAndHeartbeatTests {
 
     @Test("DualWebSocketMediaChannel preserves queued keyframe over deltas and latches recovery across gaps")
     func mediaChannelPreservesKeyframeAndLatchesGap() async throws {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        var initHS = try HandshakeState(
-            pattern: .ik,
-            role: .initiator,
-            localStatic: clientKey,
-            remoteStatic: hostKey.publicKey,
-            prologue: HostDualWebSocketServer.protocolPrologue
-        )
-        var respHS = try HandshakeState(
-            pattern: .ik,
-            role: .responder,
-            localStatic: hostKey,
-            remoteStatic: nil,
-            prologue: HostDualWebSocketServer.protocolPrologue
-        )
-        let m1 = try initHS.writeMessage()
-        _ = try respHS.readMessage(m1)
-        let m2 = try respHS.writeMessage()
-        _ = try initHS.readMessage(m2)
-        let respFin = try respHS.finalizeDualWebSocket(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
-
-        let channel = DualWebSocketMediaChannel(
-            sessionID: UUID(),
-            mediaTransport: respFin.mediaSubsession.mediaSession
-        )
+        let channel = try makeLooseMediaChannel()
         let kfPacket = try VideoFramePacket(
             sequence: 1,
             timestampUs: 100,

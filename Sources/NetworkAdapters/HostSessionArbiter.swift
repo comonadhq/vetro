@@ -69,6 +69,7 @@ public enum HostSessionEvent: Sendable {
 
 protocol HostSessionMediaSender: AnyObject, Sendable {
     func enqueueMediaFrame(_ frame: WireFrame) async
+    func endSurface(_ revision: UInt64) async
     func flushAudio() async
     func closeMedia() async
     func congestionSample() async -> TunnelCongestionSample

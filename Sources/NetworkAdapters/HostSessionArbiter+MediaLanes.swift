@@ -32,14 +32,14 @@ extension HostSessionArbiter {
             try await enqueueQuicBulkFrame(frame, forSession: sessionID)
             return
         }
-        let isKeyframe = frame.channel == .video ? Self.isVideoKeyframe(frame) : false
-        if frame.channel == .video, !isKeyframe {
-            while pendingQuicVideoFrames(for: sessionID) >= Self.maxQuicVideoFrames {
-                try await waitForQuicSpace(on: .video, for: sessionID)
+        let packet = frame.channel == .video ? try? VideoFramePacket.decode(frame.payload) : nil
+        if let packet {
+            guard try await waitForQuicVideoSpace(packet, forSession: sessionID) else {
+                return
             }
         }
         var queues = quicMediaQueues[sessionID] ?? Self.makeQuicMediaQueues()
-        let outcome = queues.enqueue(frame, isKeyframe: isKeyframe)
+        let outcome = queues.enqueue(frame, isKeyframe: packet?.isKeyframe == true)
         quicMediaQueues[sessionID] = queues
         if outcome == .frameTooLarge {
             throw .protocolViolation(
@@ -52,6 +52,24 @@ extension HostSessionArbiter {
         }
         if !queues.isEmpty {
             resumeControlSendWaiter(for: sessionID)
+        }
+    }
+
+    public func endSurface(_ revision: UInt64, forSession sessionID: UUID) async {
+        let connection = activeConnection.flatMap { $0.id == sessionID ? $0 : nil } ?? displacedConnections[sessionID]
+        guard let connection else {
+            return
+        }
+        if let mediaSender = connection.mediaSender {
+            await mediaSender.endSurface(revision)
+            return
+        }
+        var queues = quicMediaQueues[sessionID] ?? Self.makeQuicMediaQueues()
+        queues.endSurface(revision)
+        quicMediaQueues[sessionID] = queues
+        let lane = QuicLane(sessionID: sessionID, channel: .video)
+        for waiter in quicSpaceWaiters.removeValue(forKey: lane) ?? [] {
+            waiter.resume(returning: .success(()))
         }
     }
 
@@ -90,6 +108,27 @@ extension HostSessionArbiter {
             for waiter in quicSpaceWaiters.removeValue(forKey: lane) ?? [] {
                 waiter.resume(returning: .failure(cause))
             }
+        }
+    }
+
+    private func waitForQuicVideoSpace(
+        _ packet: VideoFramePacket,
+        forSession sessionID: UUID
+    ) async throws(NetworkAdapterError) -> Bool {
+        while true {
+            guard let active = activeConnection,
+                  active.id == sessionID,
+                  isTailscaleConnectionAllowedSynchronously(active)
+            else {
+                throw .connectionClosed
+            }
+            if quicMediaQueues[sessionID]?.refuses(surfaceRevision: packet.surfaceRevision) == true {
+                return false
+            }
+            if packet.isKeyframe || pendingQuicVideoFrames(for: sessionID) < Self.maxQuicVideoFrames {
+                return true
+            }
+            try await waitForQuicSpace(on: .video, for: sessionID)
         }
     }
 
@@ -162,12 +201,5 @@ extension HostSessionArbiter {
         let next = waiters.removeFirst()
         quicSpaceWaiters[lane] = waiters.isEmpty ? nil : waiters
         next.resume(returning: .success(()))
-    }
-
-    private static func isVideoKeyframe(_ frame: WireFrame) -> Bool {
-        guard frame.channel == .video, let packet = try? VideoFramePacket.decode(frame.payload) else {
-            return false
-        }
-        return packet.isKeyframe
     }
 }

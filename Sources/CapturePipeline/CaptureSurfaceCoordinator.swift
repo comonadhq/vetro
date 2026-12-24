@@ -36,7 +36,7 @@
         }
 
         @discardableResult
-        func updateSurfaceRevision(_ revision: UInt64, ownerID: UUID, streamID: UUID? = nil) -> Bool {
+        func updateSurfaceRevision(_ revision: UInt64, ownerID: UUID, streamID: UUID? = nil) async -> Bool {
             guard isCapturing,
                   activeOwnerID == ownerID,
                   revision > 0,
@@ -47,6 +47,7 @@
             activeSurfaceRevision = revision
             latestFrame = nil
             pendingForceKeyframe = true
+            await surfaceEndHandler?(ownerID, revision - 1)
             return true
         }
 
@@ -145,8 +146,7 @@
             let startedEpoch = captureEpoch
             let streamID = request.streamID
             lastInactiveReason = nil
-            let previous = detachActiveResources()
-            activeOwnerID = request.ownerID
+            let previous = await detachActiveResources(nextOwnerID: request.ownerID)
             if let previousStreamID = previous.streamID {
                 await captureSource.stopCapture(streamID: previousStreamID)
             }
@@ -395,12 +395,12 @@
                 return
             }
             captureEpoch &+= 1
-            let previous = detachActiveResources()
             lastInactiveReason = InactiveStreamRecord(
                 ownerID: context.ownerID,
                 streamID: context.streamID,
                 reason: reason
             )
+            let previous = await detachActiveResources()
             if reason == .userStopped {
                 await callbacks.onWindowInactiveWithReason?(context.ownerID, context.streamID, reason)
             }

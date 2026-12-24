@@ -4,8 +4,8 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import InputEngine
-import NetworkAdapters
 import Testing
+@testable import NetworkAdapters
 @testable import VetroHost
 
 @Suite("HostMac Vetro Display, Multi-Monitor, Focus Window, and View-Only Tests")
@@ -249,6 +249,54 @@ extension HostDisplayAndFocusTests {
         }
         #expect(info.displayID == 1)
 
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("After a new window size, no picture of the old size follows [control:host-ended-surface]")
+    func newWindowSizeLeavesNoOldPicture() async throws {
+        let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let captureDouble = try HostSurfaceCaptureDouble(
+            displays: [physical],
+            windows: [makeSampleWindowEntry(windowID: 55, ownerPID: 420)]
+        )
+        let hostKey = NoisePrivateKey()
+        let controller = try makeDisplayController(
+            hostKey: hostKey,
+            captureDouble: captureDouble,
+            vdProvider: StubVirtualDisplayProvider(captureDouble: captureDouble)
+        )
+        let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey)
+        let listReq = UUID()
+        try await sendControl(.listWindows(requestID: listReq), on: client)
+        let identity = try #require(await awaitWindowList(matching: listReq, on: client).first?.identity)
+        let focusReq = UUID()
+        try await sendControl(.focusWindow(requestID: focusReq, identity: identity), on: client)
+        _ = try await awaitSurfaceOutcome(matching: focusReq, on: client)
+        let old = try makeWindowGeom(x: 100, y: 100, width: 640, height: 400)
+        try await captureDouble.emitActiveWindowFrame(geometry: old, timestampUs: 1000)
+        _ = try await awaitVideoPacket(on: client)
+
+        let gate = HostTestPauseGate()
+        let arbiter = try #require(controller.sessionArbiter)
+        await arbiter.setControlWriteInterceptorForTesting { _, proceed throws(NetworkAdapterError) in
+            await gate.pauseOnce()
+            try await proceed()
+        }
+        for timestamp in [2000, 3000, 4000, 5000] as [UInt64] {
+            try await captureDouble.emitActiveWindowFrame(geometry: old, timestampUs: timestamp)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        await gate.waitUntilPaused()
+        try await captureDouble.emitActiveWindowFrame(
+            geometry: makeWindowGeom(x: 100, y: 100, width: 800, height: 500),
+            timestampUs: 6000
+        )
+        try await Task.sleep(for: .milliseconds(50))
+        await gate.release()
+
+        #expect(try await awaitVideoPacket(on: client).timestampUs == 2000)
+        #expect(try await awaitVideoPacket(on: client).timestampUs == 6000)
         await client.close()
         await controller.stopHosting()
     }
