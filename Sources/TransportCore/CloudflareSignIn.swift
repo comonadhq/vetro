@@ -307,11 +307,11 @@ public func parseOriginCertPEM(_ pem: String) -> Result<EphemeralCloudflareOrigi
         return .failure(.malformedJSON)
     }
     let zoneID = decoded.zoneID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    guard !zoneID.isEmpty else {
+    guard isCloudflareIdentifier(zoneID) else {
         return .failure(.missingField("zoneID"))
     }
     let accountID = decoded.accountID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    guard !accountID.isEmpty else {
+    guard isCloudflareIdentifier(accountID) else {
         return .failure(.missingField("accountID"))
     }
     let apiToken = decoded.apiToken?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

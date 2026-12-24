@@ -14,10 +14,7 @@ public struct CloudflareTunnelCredentials: Codable, Equatable, Sendable, CustomS
 
     public init(accountTag: String, tunnelSecret: String, tunnelID: String) throws(CloudflareOriginCertError) {
         let trimmedTag = accountTag.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedTag.isEmpty,
-              trimmedTag.count <= 128,
-              trimmedTag.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
-        else {
+        guard isCloudflareIdentifier(trimmedTag) else {
             throw .missingField("AccountTag")
         }
         let trimmedID = tunnelID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -223,4 +220,10 @@ private func isValidDNSLabel(_ label: String) -> Bool {
         return false
     }
     return label.unicodeScalars.allSatisfy { isASCIIAlnum($0) || $0 == "-" }
+}
+
+func isCloudflareIdentifier(_ value: String) -> Bool {
+    !value.isEmpty
+        && value.count <= 128
+        && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
 }
