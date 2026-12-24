@@ -225,7 +225,7 @@ import TransportCore
             onPhaseChange: @escaping @Sendable (CloudflareSignInState) async -> Void
         ) async throws(CloudflareSignInFailure) {
             let handle = try await launch(
-                arguments: ["tunnel", "--no-autoupdate", "login"],
+                arguments: ["tunnel", "--no-autoupdate", "--config", "/dev/null", "login"],
                 environment: ["HOME": stagingDir.path, "PATH": "/usr/bin:/bin"],
                 failureKind: .cloudflaredUnavailable
             )
@@ -290,7 +290,7 @@ import TransportCore
                 let credURL = staged.stagingDir.appendingPathComponent("cred-\(candidate.rawValue).json")
                 let result = try await runCommand(
                     arguments: [
-                        "tunnel", "--no-autoupdate", "--origincert", staged.certURL.path,
+                        "tunnel", "--no-autoupdate", "--config", "/dev/null", "--origincert", staged.certURL.path,
                         "create", "--cred-file", credURL.path, "--output", "json", candidate.rawValue
                     ],
                     environment: ["HOME": staged.stagingDir.path],
@@ -322,7 +322,7 @@ import TransportCore
                 attemptedAny = true
                 let result = try await runCommand(
                     arguments: [
-                        "tunnel", "--no-autoupdate", "--origincert", staged.certURL.path,
+                        "tunnel", "--no-autoupdate", "--config", "/dev/null", "--origincert", staged.certURL.path,
                         "route", "dns", tunnelID, candidate.rawValue
                     ],
                     environment: ["HOME": staged.stagingDir.path],

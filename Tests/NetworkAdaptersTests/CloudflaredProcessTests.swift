@@ -53,7 +53,7 @@ import TransportCore
             zmodload -F zsh/files b:zf_mkdir
             zmodload zsh/zselect
             trap '' TERM
-            { /usr/bin/env; echo "mode $(/usr/bin/stat -f %Lp "$HOME")"; } > "$HOME/../../seen.txt"
+            { /usr/bin/env; echo "mode $(/usr/bin/stat -f %Lp "$HOME")"; echo "arguments $*"; } > "$HOME/../../seen.txt"
             echo "https://dash.cloudflare.com/argotunnel?callback=https%3A%2F%2Flogin.cloudflareaccess.org%2Fx"
             while :; do
               zf_mkdir -p "$HOME/.cloudflared"
@@ -86,6 +86,7 @@ import TransportCore
                 .split(separator: "\n").map(String.init)
             #expect(seen.contains("PATH=/usr/bin:/bin"))
             #expect(seen.contains("mode 700"))
+            #expect(seen.contains("arguments tunnel --no-autoupdate --config /dev/null login"))
             #expect(seen.contains { $0.hasPrefix("HOME=\(staging.path)/vetro-cf-signin-") })
             #expect(!seen.contains { $0.hasPrefix("USER=") })
         }
