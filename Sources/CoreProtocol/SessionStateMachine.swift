@@ -109,7 +109,21 @@ public struct SessionStateMachine: Equatable, Sendable {
             if frame.channel == .bulk, !isNegotiated {
                 throw .invalidState(expected: "negotiated", actual: "awaitingNegotiation")
             }
-            return try .acceptMedia(MediaFrameDecoder.decode(frame, receiver: role))
+            let action = try MediaFrameDecoder.decode(frame, receiver: role)
+            if case let .acceptBulk(bulk) = action {
+                try validateBulkFeature(bulk)
+            }
+            return .acceptMedia(action)
+        }
+    }
+
+    private func validateBulkFeature(_ frame: BulkFrame) throws(ProtocolError) {
+        var needsImages = role == .client
+        if case .imageOffer = frame {
+            needsImages = true
+        }
+        guard !needsImages || negotiatedFeatures?.contains(.clipboardImages) == true else {
+            throw .invalidState(expected: "negotiated clipboardImages", actual: "missing feature")
         }
     }
 
@@ -154,7 +168,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows:
+             .windows, .clipboard:
             return .acceptControl(message)
         }
     }
@@ -215,6 +229,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             message.isFromClient
         case let .windows(message):
             message.isFromClient
+        case let .clipboard(message):
+            message.isFromClient
         }
     }
 
@@ -243,6 +259,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             !message.isFromClient
         case let .windows(message):
             !message.isFromClient
+        case let .clipboard(message):
+            !message.isFromClient
         }
     }
 
@@ -262,7 +280,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows:
+             .windows, .clipboard:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -289,6 +307,7 @@ public struct SessionStateMachine: Equatable, Sendable {
         switch message {
         case .cleanup, .openApps: (.groupedCleanup, "groupedCleanup")
         case .windows: (.windowArrangement, "windowArrangement")
+        case .clipboard: (.clipboardImages, "clipboardImages")
         default: nil
         }
     }
@@ -316,7 +335,7 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.textEntry, "textEntry")
         case .hostAddresses:
             (.newAddresses, "newAddresses")
-        case .cleanup, .openApps, .windows:
+        case .cleanup, .openApps, .windows, .clipboard:
             requiredMacToolFeature(for: message)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,

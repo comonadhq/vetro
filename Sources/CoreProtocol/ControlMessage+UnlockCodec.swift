@@ -44,7 +44,7 @@ extension ControlMessage {
              .hostWakeInfo, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows:
+             .windows, .clipboard:
             return false
         }
     }
@@ -103,7 +103,7 @@ extension ControlMessage {
              .hostWakeInfo, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows:
+             .windows, .clipboard:
             return nil
         }
     }

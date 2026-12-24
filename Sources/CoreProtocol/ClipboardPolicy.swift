@@ -14,6 +14,10 @@ public struct HostClipboardEchoGuard: Equatable, Sendable {
         lastWrittenChangeCount = changeCount
     }
 
+    public mutating func lookAgain() {
+        lastSentChangeCount = nil
+    }
+
     public mutating func shouldSend(changeCount: Int, syncEnabled: Bool, activity: ClientActivity) -> Bool {
         guard syncEnabled else {
             return false

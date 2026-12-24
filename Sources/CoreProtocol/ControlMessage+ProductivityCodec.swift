@@ -30,7 +30,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows:
+             .windows, .clipboard:
             return false
         }
         return true
@@ -64,7 +64,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows:
+             .windows, .clipboard:
             return nil
         }
     }
@@ -119,7 +119,7 @@ extension ControlMessage {
         }
     }
 
-    private static func encodeFileTransferStatus(
+    static func encodeFileTransferStatus(
         _ status: FileTransferStatus,
         into writer: inout BinaryWriter
     ) throws(ProtocolError) {
@@ -145,7 +145,7 @@ extension ControlMessage {
         }
     }
 
-    private static func decodeFileTransferStatus(
+    static func decodeFileTransferStatus(
         _ reader: inout BinaryReader
     ) throws(ProtocolError) -> FileTransferStatus {
         let kind = try reader.readUInt8()

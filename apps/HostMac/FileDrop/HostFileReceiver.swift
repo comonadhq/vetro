@@ -24,6 +24,10 @@ actor HostFileReceiver {
         self.sendStatus = sendStatus
     }
 
+    var isIdle: Bool {
+        ledger.activeTransferID == nil
+    }
+
     func receive(
         _ frame: BulkFrame,
         sessionID: UUID,

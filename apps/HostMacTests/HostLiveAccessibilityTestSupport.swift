@@ -15,9 +15,14 @@ final class RecordingHostPasteboard: HostPasteboardAccessing {
     private var storedText: String?
     private(set) var writeCount = 0
 
-    func readString() -> String? {
-        storedText
+    var isReadable: Bool { true }
+    var itemTypes: [[String]] { storedText == nil ? [] : [[ClipboardTypes.text]] }
+
+    func read(_ type: String) async -> Data? {
+        type == ClipboardTypes.text ? storedText.map { Data($0.utf8) } : nil
     }
+
+    func writeItem(_: [ClipboardRepresentation]) -> Int? { nil }
 
     func writeString(_ text: String) -> Int? {
         writeCount += 1

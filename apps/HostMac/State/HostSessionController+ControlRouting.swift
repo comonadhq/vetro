@@ -44,6 +44,10 @@ extension HostSessionController {
         if await handleMenuControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
+        if case let .clipboard(message) = message {
+            await handleClipboardMessage(message)
+            return true
+        }
         if handleWindowsControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }

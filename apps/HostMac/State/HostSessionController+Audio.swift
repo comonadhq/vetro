@@ -63,6 +63,10 @@ struct HostProductivityState {
     var audioLeaseTask: Task<Void, Never>?
     var audioPipeline: SystemAudioPipeline?
     var fileReceiver: HostFileReceiver?
+    var clipboardImages: HostClipboardImages?
+    let clipboardImageSender = ClipboardImageSender()
+    var clipboardImageTask: Task<Void, Never>?
+    var clipboardDenialSessionID: UUID?
     var fileWriteAuthorityGate: (sessionID: UUID, gate: CommitAuthorityGate)?
     var bulkQueue: [PendingBulkDispatch] = []
     var bulkDispatchTask: Task<Void, Never>?

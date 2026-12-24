@@ -20,11 +20,21 @@ struct MediaProductivityFuzz {
             digest: FileSHA256Digest(Data(repeating: 0x3C, count: FileSHA256Digest.byteCount))
         )
         let chunk = try FileChunk(transferID: id, offset: 0, bytes: Data(repeating: 0x11, count: 64))
+        let image = try ClipboardImageOffer(
+            transferID: id,
+            copy: ClipboardRevision(generation: 1, revision: 2),
+            type: .png,
+            width: 640,
+            height: 480,
+            size: FileByteCount(4096),
+            digest: offer.digest
+        )
         bulkSeeds = try [
             BulkFrame.offer(offer).encode(),
             BulkFrame.chunk(chunk).encode(),
             BulkFrame.complete(id).encode(),
-            BulkFrame.cancel(id, .creditTimeout).encode()
+            BulkFrame.cancel(id, .creditTimeout).encode(),
+            BulkFrame.imageOffer(image).encode()
         ].map { Array($0) }
 
         let requestID = UUID(uuidString: "00000000-0000-4000-8000-000000000503") ?? UUID()
@@ -45,7 +55,9 @@ struct MediaProductivityFuzz {
             ControlMessage.clipboardPushResult(requestID: requestID, .applied).encode(),
             ControlMessage.clipboardPushResult(requestID: requestID, .viewOnly).encode(),
             ControlMessage.frontmostApp(terminalBundle).encode(),
-            ControlMessage.frontmostApp(nil).encode()
+            ControlMessage.frontmostApp(nil).encode(),
+            ControlMessage.clipboard(.imageStatus(.credit(id, creditLimit: 4096))).encode(),
+            ControlMessage.clipboard(.notice(ClipboardRevision(generation: 1, revision: 2), .textTooLarge)).encode()
         ].map { Array($0) }
     }
 

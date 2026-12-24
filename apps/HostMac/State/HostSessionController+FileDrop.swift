@@ -72,11 +72,13 @@ extension HostSessionController {
         }
         detachedGate?.markRevokedSynchronously()
         clearPendingBulkQueue(forSession: sessionID)
-        let receiver = productivity.fileReceiver
+        let receivers = bulkReceivers
         let revokeTask: Task<Void, Never>? = detachedGate.map { gate in
             Task.detached(priority: .userInitiated) {
                 gate.revoke()
-                receiver?.revokeActiveCommitSynchronously(matching: gate)
+                for receiver in receivers {
+                    receiver.revokeActiveCommitSynchronously(matching: gate)
+                }
             }
         }
         return DetachedFileWriteGrant(gate: detachedGate, revokeTask: revokeTask)
@@ -92,15 +94,14 @@ extension HostSessionController {
             return
         }
         await revokedGrant?.revokeTask?.value
-        guard let receiver = productivity.fileReceiver else {
-            return
+        for receiver in bulkReceivers {
+            await receiver.revoke(
+                sessionID: sessionID,
+                failure: failure,
+                notifyClient: notifyClient,
+                expectedGate: revokedGate
+            )
         }
-        await receiver.revoke(
-            sessionID: sessionID,
-            failure: failure,
-            notifyClient: notifyClient,
-            expectedGate: revokedGate
-        )
     }
 
     func stopProductivity(
@@ -185,8 +186,8 @@ extension HostSessionController {
                 }
             }
             let authority: FileWriteAuthority = matchedGate != nil ? .interactive(sessionID: item.sessionID) : .blocked
-            let receiver = ensureFileReceiver(on: item.host)
-            await receiver.receive(item.frame, sessionID: item.sessionID, authority: authority, commitGate: matchedGate)
+            let (receiver, frame) = await receiver(for: item.frame, on: item.host)
+            await receiver.receive(frame, sessionID: item.sessionID, authority: authority, commitGate: matchedGate)
             if let candidateGate,
                isHosting,
                activeSessionID == item.sessionID,
@@ -197,11 +198,21 @@ extension HostSessionController {
         }
     }
 
-    private func ensureFileReceiver(on host: HostSessionArbiter) -> HostFileReceiver {
+    private var bulkReceivers: [HostFileReceiver] {
+        [productivity.fileReceiver, productivity.clipboardImages?.receiver].compactMap(\.self)
+    }
+
+    func ensureFileReceiver(on host: HostSessionArbiter) -> HostFileReceiver {
         if let existing = productivity.fileReceiver {
             return existing
         }
-        let receiver = HostFileReceiver(staging: downloadsStaging) { status, targetSessionID in
+        let receiver = makeFileReceiver(staging: downloadsStaging, on: host)
+        productivity.fileReceiver = receiver
+        return receiver
+    }
+
+    func makeFileReceiver(staging: any DownloadsStaging, on host: HostSessionArbiter) -> HostFileReceiver {
+        HostFileReceiver(staging: staging) { status, targetSessionID in
             guard let payload = try? ControlMessage.fileTransfer(status).encode(),
                   let frame = try? WireFrame(channel: .control, payload: payload)
             else {
@@ -209,7 +220,5 @@ extension HostSessionController {
             }
             try? await host.sendFrame(frame, forSession: targetSessionID)
         }
-        productivity.fileReceiver = receiver
-        return receiver
     }
 }

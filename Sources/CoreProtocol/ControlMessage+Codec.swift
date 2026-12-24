@@ -5,6 +5,9 @@ extension ControlMessage {
         if case let .windows(message) = self {
             return try Self.encodeWindows(message, into: &writer)
         }
+        if case let .clipboard(message) = self {
+            return try Self.encodeClipboard(message, into: &writer)
+        }
         if try encodeCoreMessage(&writer) {
             return
         }
@@ -76,7 +79,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows:
+             .windows, .clipboard:
             return false
         }
         return true
@@ -130,7 +133,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows:
+             .windows, .clipboard:
             break
         }
     }
@@ -178,6 +181,7 @@ extension ControlMessage {
     private static func decodeMacToolBody(tag: Tag, reader: inout BinaryReader) throws(ProtocolError) -> Self? {
         switch tag {
         case .windows: try .windows(decodeWindows(&reader))
+        case .clipboard: try .clipboard(decodeClipboard(&reader))
         default: try decodeHostAddressBody(tag: tag, reader: &reader)
         }
     }
@@ -233,7 +237,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows:
+             .windows, .clipboard:
             return nil
         }
     }
@@ -270,7 +274,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows:
+             .windows, .clipboard:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

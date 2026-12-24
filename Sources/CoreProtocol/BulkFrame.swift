@@ -129,12 +129,23 @@ public enum BulkFrame: Equatable, Sendable {
         case chunk = 2
         case complete = 3
         case cancel = 4
+        case imageOffer = 5
     }
 
     case offer(FileOffer)
     case chunk(FileChunk)
     case complete(FileTransferID)
     case cancel(FileTransferID, FileTransferFailure)
+    case imageOffer(ClipboardImageOffer)
+
+    public var transferID: FileTransferID {
+        switch self {
+        case let .offer(offer): offer.transferID
+        case let .chunk(chunk): chunk.transferID
+        case let .complete(id), let .cancel(id, _): id
+        case let .imageOffer(offer): offer.transferID
+        }
+    }
 
     public func encode() throws(ProtocolError) -> Data {
         var writer = BinaryWriter(capacity: 64)
@@ -157,6 +168,9 @@ public enum BulkFrame: Equatable, Sendable {
             writer.writeUInt8(Tag.cancel.rawValue)
             writer.writeUUID(transferID.rawValue)
             writer.writeUInt8(failure.rawValue)
+        case let .imageOffer(offer):
+            writer.writeUInt8(Tag.imageOffer.rawValue)
+            offer.encode(into: &writer)
         }
         return writer.data
     }
@@ -189,6 +203,8 @@ public enum BulkFrame: Equatable, Sendable {
                 throw .valueOutOfRange("unknown file transfer failure \(rawFailure)")
             }
             frame = .cancel(transferID, failure)
+        case .imageOffer:
+            frame = try .imageOffer(ClipboardImageOffer.decode(&reader))
         }
         try reader.ensureEmpty()
         return frame
