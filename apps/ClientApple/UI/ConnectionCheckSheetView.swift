@@ -264,25 +264,19 @@ private struct ConnectionCheckRouteRow: View {
     }
 
     private var routeAction: ConnectionCheckRouteAction? {
-        switch result.status {
-        case .reachable:
-            ConnectionCheckRouteAction(
+        if case .reachable = result.status {
+            return ConnectionCheckRouteAction(
                 title: isConnectingThisRoute ? "Connecting..." : "Connect via \(result.route.localizedDisplayName)",
                 disabled: isConnectingAnyRoute,
                 perform: onConnect
             )
-        case .authFailed:
-            if case let .cloudflareNamedTunnel(hostname) = result.route {
-                ConnectionCheckRouteAction(
-                    title: "Configure Cloudflare Access",
-                    disabled: isConnectingAnyRoute,
-                    perform: { onConfigureCloudflare(hostname) }
-                )
-            } else {
-                nil
-            }
-        case .peerDeniedByHost, .unreachable:
-            nil
+        }
+        return result.cloudflareSignInHostname.map { hostname in
+            ConnectionCheckRouteAction(
+                title: VetroFunction.cloudflareSignIn.title,
+                disabled: isConnectingAnyRoute,
+                perform: { onConfigureCloudflare(hostname) }
+            )
         }
     }
 

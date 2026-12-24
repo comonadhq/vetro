@@ -84,6 +84,17 @@ extension RouteUnreachableReason {
     }
 }
 
+extension RouteDiagnosticResult {
+    var cloudflareSignInHostname: String? {
+        guard case let .cloudflareNamedTunnel(hostname) = route,
+              [.authFailed(.cloudflareAccessSignInRequired), .authFailed(.cloudflareAccessDenied)].contains(status)
+        else {
+            return nil
+        }
+        return hostname
+    }
+}
+
 extension RouteDiagnosticStatus {
     var localizedDetail: LocalizedStringResource? {
         switch self {

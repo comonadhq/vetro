@@ -57,6 +57,21 @@ struct RouteDiagnosticCopyTests {
         }
     }
 
+    @Test("Only a Cloudflare reason offers the Cloudflare sign-in [control:check-cloudflare-step]", arguments: [
+        (RouteDiagnosticStatus.authFailed(.cloudflareAccessSignInRequired), true),
+        (.authFailed(.cloudflareAccessDenied), true),
+        (.authFailed(.hostIdentityMismatch), false),
+        (.authFailed(.hostRejectedClientKey), false),
+        (.authFailed(.quickTunnelApprovalDenied), false),
+        (.unreachable(.timedOut), false)
+    ])
+    func onlyACloudflareReasonOffersTheSignIn(status: RouteDiagnosticStatus, offersSignIn: Bool) {
+        let tunnel = RouteDiagnosticResult(route: .cloudflareNamedTunnel(hostname: "mac.example.com"), status: status)
+        #expect(tunnel.cloudflareSignInHostname == (offersSignIn ? "mac.example.com" : nil))
+        let lan = RouteDiagnosticResult(route: .localNetwork(host: "192.168.1.24", port: 47800), status: status)
+        #expect(lan.cloudflareSignInHostname == nil)
+    }
+
     @Test("Cloudflare Access failures produce complete localized sentences without English adapter detail")
     func cloudflareAccessFailuresOmitEnglishAdapterDetail() throws {
         let frLocale = Locale(identifier: "fr")

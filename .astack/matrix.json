@@ -1334,7 +1334,8 @@
       "controls": [
         "mac-details-one-mac",
         "cf-sign-in-answer",
-        "client-cf-auth-and-wss"
+        "client-cf-auth-and-wss",
+        "check-cloudflare-step"
       ]
     },
     {

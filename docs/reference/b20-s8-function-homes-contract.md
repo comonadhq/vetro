@@ -51,6 +51,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 
 - Connection Check and Cloudflare Sign-In open inside the same sheet, with a Back button.
 - Connection Check tests each route and connects with the route that the person selects. It replaces the four route entries of the long-press menu.
+- A route offers Cloudflare Sign-In only for a missing sign-in or a refusal by Cloudflare. A route with another problem gives its own next step.
 - The row of Cloudflare Sign-In says if this device is signed in to the address of this Mac. A Mac with no such address has no row.
 
 - Wake Mac is off for the Mac of the open Session. The row says that this Mac is awake only when the build can wake a Mac.
