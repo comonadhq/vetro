@@ -88,4 +88,55 @@ struct PairingCodeLifeTests {
             )
         }
     }
+
+    @Test(
+        "Only the phone that knows the secret of a code uses it up [control:pairing-code-needs-proof]",
+        .loopbackNetwork,
+        arguments: [true, false]
+    )
+    func copiedTicketDoesNotSpendTheCode(isValidMessage: Bool) async throws {
+        let hostKey = NoisePrivateKey()
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: InMemoryPeerStore())
+        let server = HostQuicServer(arbiter: arbiter)
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+        let ticket = await server.beginPairing(mode: .qrCode)
+        let listenerID = UUID()
+        await arbiter.registerListenerEpoch(1, for: listenerID)
+        var attacker = try HandshakeState(
+            pattern: .ikPSK2,
+            role: .initiator,
+            localStatic: NoisePrivateKey(),
+            remoteStatic: hostKey.publicKey,
+            prologue: HostQuicConfiguration.protocolPrologue,
+            preSharedKey: .generate()
+        )
+        let message1 = try isValidMessage ? attacker.writeMessage() : Data(repeating: 0x41, count: 96)
+
+        await #expect(throws: NetworkAdapterError.self) {
+            _ = try await arbiter.authenticateClientMessage(
+                .pairing(ticketID: ticket.ticketID, noiseMessage1: message1),
+                routeContext: PeerRouteContext(
+                    listenerID: listenerID,
+                    acceptedEpoch: 1,
+                    transportKind: .localNetwork,
+                    remoteAddress: nil,
+                    tailscalePeerIdentity: nil,
+                    tailscaleLocalAPIGeneration: nil,
+                    requiresQuickTunnelApproval: false
+                ),
+                on: UnusedPowerActionWireChannel()
+            )
+        }
+        let phone = ClientQuicTransport()
+        _ = try await phone.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: ticket.preSharedKey
+        )
+
+        #expect(await arbiter.activePeerPublicKey != nil)
+        await phone.close()
+    }
 }

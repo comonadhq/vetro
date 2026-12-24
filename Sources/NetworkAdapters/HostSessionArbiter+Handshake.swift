@@ -29,20 +29,13 @@ extension HostSessionArbiter {
         }
         switch clientMessage {
         case let .pairing(ticketID, noiseMessage1):
-            let ticket = try await pairingRegistry.consume(ticketID: ticketID, nowUnixSeconds: clock())
-            await sessionEventHandler?(.pairingStarted(offerID: ticket.offerID))
-            do throws(NetworkAdapterError) {
-                return try await authenticatePairingPeer(
-                    ticket: ticket,
-                    noiseMessage1: noiseMessage1,
-                    routeContext: routeContext,
-                    on: channel,
-                    mediaRegistrar: mediaHooks.sessionRegistrar
-                )
-            } catch {
-                await sessionEventHandler?(.pairingFailed(offerID: ticket.offerID))
-                throw error
-            }
+            return try await authenticatePairingPeer(
+                ticket: pairingRegistry.activeTicket(ticketID: ticketID, nowUnixSeconds: clock()),
+                noiseMessage1: noiseMessage1,
+                routeContext: routeContext,
+                on: channel,
+                mediaRegistrar: mediaHooks.sessionRegistrar
+            )
         case let .reconnect(noiseMessage1):
             return try await authenticateReconnectPeer(
                 noiseMessage1: noiseMessage1,
@@ -93,37 +86,47 @@ extension HostSessionArbiter {
             )
         } catch {
             if error.isDecisionOfTheHost {
-                await sendAuthenticatedPreConfirmRejection(error.rejectionCode, responder: responderResult, on: channel)
+                await sendAuthenticatedPreConfirmRejection(
+                    error.rejectionCode,
+                    responder: responderResult,
+                    spending: ticket,
+                    on: channel
+                )
             }
             throw error
         }
 
-        var transport = try await sendMessage2AndConfirm(responder: responderResult, on: channel)
+        var transport = try await sendMessage2AndConfirm(responder: responderResult, spending: ticket, on: channel)
         let confirmedContext = ConfirmedHandshakeContext(
             remoteKey: remoteKey,
             routeContext: routeContext,
             expectedRevocationGeneration: attemptRevocationGeneration,
             channel: channel
         )
-        return try await withConfirmedHandshakeSlot(
-            confirmedContext,
-            transport: &transport
-        ) { attemptID, session throws(NetworkAdapterError) in
-            try await verifyPairingApprovals(
-                attemptID: attemptID,
-                ticket: ticket,
-                responderResult: responderResult,
-                routeContext: routeContext,
-                on: channel
-            )
-            let persistContext = PairingPersistContext(
-                attemptID: attemptID,
-                responderResult: responderResult,
-                routeContext: routeContext,
-                channel: channel,
-                mediaRegistrar: mediaRegistrar
-            )
-            return try await persistAndInstallPairedPeer(persistContext, transport: &session)
+        do throws(NetworkAdapterError) {
+            return try await withConfirmedHandshakeSlot(
+                confirmedContext,
+                transport: &transport
+            ) { attemptID, session throws(NetworkAdapterError) in
+                try await verifyPairingApprovals(
+                    attemptID: attemptID,
+                    ticket: ticket,
+                    responderResult: responderResult,
+                    routeContext: routeContext,
+                    on: channel
+                )
+                let persistContext = PairingPersistContext(
+                    attemptID: attemptID,
+                    responderResult: responderResult,
+                    routeContext: routeContext,
+                    channel: channel,
+                    mediaRegistrar: mediaRegistrar
+                )
+                return try await persistAndInstallPairedPeer(persistContext, transport: &session)
+            }
+        } catch {
+            await sessionEventHandler?(.pairingFailed(offerID: ticket.offerID))
+            throw error
         }
     }
 
@@ -338,6 +341,7 @@ extension HostSessionArbiter {
 
     private func sendMessage2AndConfirm(
         responder: ResponderHandshakeOutput,
+        spending ticket: PairingTicket? = nil,
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) -> TransportSession {
         let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responder.message2).encode()
@@ -345,6 +349,9 @@ extension HostSessionArbiter {
         var transport = responder.transport
         let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
         try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
+        if let ticket {
+            try await spend(ticket, transport: &transport, on: channel)
+        }
         return transport
     }
 

@@ -62,6 +62,7 @@ extension HostSessionArbiter {
         _ code: HandshakeRejectionCode,
         responder: ResponderHandshakeOutput,
         expectedClientTag: Data = HandshakeConfirmation.clientTag,
+        spending ticket: PairingTicket? = nil,
         on channel: any HostSessionWireChannel
     ) async {
         guard let message2Bytes = try? HandshakeServerResponse.accepted(noiseMessage2: responder.message2).encode()
@@ -78,10 +79,28 @@ extension HostSessionArbiter {
                 expectedTag: expectedClientTag,
                 transport: &transport
             )
+            if let ticket {
+                try await spend(ticket, transport: &transport, on: channel)
+                await sessionEventHandler?(.pairingFailed(offerID: ticket.offerID))
+            }
             await sendAuthenticatedFinalRejection(code, transport: &transport, on: channel)
         } catch {
             await channel.close()
         }
+    }
+
+    func spend(
+        _ ticket: PairingTicket,
+        transport: inout TransportSession,
+        on channel: any HostSessionWireChannel
+    ) async throws(NetworkAdapterError) {
+        do throws(NetworkAdapterError) {
+            _ = try await pairingRegistry.consume(ticketID: ticket.ticketID, nowUnixSeconds: clock())
+        } catch {
+            await sendAuthenticatedFinalRejection(error.rejectionCode, transport: &transport, on: channel)
+            throw error
+        }
+        await sessionEventHandler?(.pairingStarted(offerID: ticket.offerID))
     }
 
     func sendAuthenticatedFinalRejection(

@@ -161,31 +161,40 @@ public struct PairingRegistryState: Equatable, Sendable {
         return next
     }
 
+    func activeTicket(
+        ticketID: Data,
+        nowUnixSeconds: Int64,
+        monotonicNow: ContinuousClock.Instant
+    ) -> Result<PairingTicket, NetworkAdapterError> {
+        guard ticketID.count == PairingTicket.ticketIDByteCount else {
+            return .failure(.invalidHandshakeHeader)
+        }
+        switch records[ticketID] {
+        case .none:
+            return .failure(.pairingNotActive)
+        case .consumed:
+            return .failure(.pairingTokenReplayed)
+        case let .active(ticket):
+            let isLive = ticket.secondsLeft(nowUnixSeconds: nowUnixSeconds, monotonicNow: monotonicNow) > 0
+            return isLive ? .success(ticket) : .failure(.pairingTokenExpired)
+        }
+    }
+
     public func consuming(
         ticketID: Data,
         nowUnixSeconds: Int64,
         monotonicNow: ContinuousClock.Instant
     ) -> (result: Result<PairingTicket, NetworkAdapterError>, next: Self) {
-        guard ticketID.count == PairingTicket.ticketIDByteCount else {
-            return (.failure(.invalidHandshakeHeader), self)
+        let result = activeTicket(ticketID: ticketID, nowUnixSeconds: nowUnixSeconds, monotonicNow: monotonicNow)
+        guard case let .active(ticket) = records[ticketID] else {
+            return (result, self)
         }
-        guard let existing = records[ticketID] else {
-            return (.failure(.pairingNotActive), self)
+        var next = self
+        next.records[ticketID] = .consumed
+        if case .failure = result, next.activeOfferID == ticket.offerID {
+            next.activeOfferID = nil
         }
-        switch existing {
-        case .consumed:
-            return (.failure(.pairingTokenReplayed), self)
-        case let .active(ticket):
-            var next = self
-            next.records[ticketID] = .consumed
-            guard ticket.secondsLeft(nowUnixSeconds: nowUnixSeconds, monotonicNow: monotonicNow) > 0 else {
-                if next.activeOfferID == ticket.offerID {
-                    next.activeOfferID = nil
-                }
-                return (.failure(.pairingTokenExpired), next)
-            }
-            return (.success(ticket), next)
-        }
+        return (result, next)
     }
 
     public func isOfferCurrent(_ offerID: UUID) -> Bool {
@@ -264,6 +273,15 @@ public actor PairingRegistry {
         state.withLock { current in
             current = current.invalidatingActiveTicket(matchingOfferID: offerID)
         }
+    }
+
+    nonisolated func activeTicket(
+        ticketID: Data,
+        nowUnixSeconds: Int64
+    ) throws(NetworkAdapterError) -> PairingTicket {
+        try state.withLock {
+            $0.activeTicket(ticketID: ticketID, nowUnixSeconds: nowUnixSeconds, monotonicNow: monotonicNow())
+        }.get()
     }
 
     public func consume(ticketID: Data, nowUnixSeconds: Int64) throws(NetworkAdapterError) -> PairingTicket {

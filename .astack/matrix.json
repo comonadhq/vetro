@@ -2455,7 +2455,8 @@
       "controls": [
         "forged-rejection-is-a-route",
         "forged-rejection-next",
-        "forged-first-address"
+        "forged-first-address",
+        "pairing-code-needs-proof"
       ]
     },
     {
