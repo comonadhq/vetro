@@ -17,6 +17,7 @@ extension HostSessionController {
     func dismissPairingOffer() {
         pairingOfferEpoch &+= 1
         activePairingOffer = nil
+        hasPairedNewDevice = false
         resolvePendingManualSAS(false)
         if quickTunnelApprovalWaiter != nil {
             resolvePendingQuickTunnelApproval(false)

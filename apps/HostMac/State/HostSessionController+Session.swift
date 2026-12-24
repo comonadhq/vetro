@@ -329,6 +329,7 @@ extension HostSessionController {
         activeShortAuthenticationString = session.shortAuthenticationString
         if activePairingOffer != nil {
             activePairingOffer = nil
+            hasPairedNewDevice = session.wasNewlyPaired
             sessionClearedPairingOfferCount &+= 1
         }
         return (previousSessionID, previousGrant)

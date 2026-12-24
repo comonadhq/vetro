@@ -34,7 +34,7 @@ struct HostErrorPlacementTests {
         window.contentView = sheet
         window.orderFront(nil)
         defer { window.orderOut(nil) }
-        let reason = "No reachable LAN or Tailscale address is available for pairing."
+        let reason = "This Mac has no network that a phone can reach. Connect it to Wi-Fi."
 
         let text = try await waitForVisibleText(reason, in: sheet)
 

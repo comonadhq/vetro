@@ -205,7 +205,7 @@ extension HostSessionController {
     }
 
     func keepPairingOfferFresh(preferredMode: PairingChannelMode? = nil) async throws {
-        while !Task.isCancelled, isHosting {
+        while !Task.isCancelled, isHosting, !hasPairedNewDevice {
             let mode = preferredMode ?? activePairingOffer?.mode ?? .qrCode
             let current = try activePairingOffer.flatMap { offer in
                 try offer.mode == mode && isPairingOfferCurrent(offer) ? offer : nil

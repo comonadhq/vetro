@@ -63,7 +63,7 @@ struct PairDeviceSheet: View {
                 .frame(width: 52)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Pair Device")
+                Text(controller.hasPairedNewDevice ? "Your Device Is Paired" : "Pair Device")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(palette.textPrimary.color)
                 Text(instruction)
@@ -77,7 +77,10 @@ struct PairDeviceSheet: View {
     }
 
     private var instruction: String {
-        switch offer?.mode {
+        guard !controller.hasPairedNewDevice else {
+            return "It can connect to this Mac from now on."
+        }
+        return switch offer?.mode {
         case .manualDetails:
             "Enter these details in Vetro on your iPhone or iPad."
         case .qrCode, nil:
@@ -103,6 +106,7 @@ struct PairDeviceSheet: View {
                 if let pairingFailure {
                     KitErrorText(text: pairingFailure)
                 }
+                MissingPermissionCard(controller: controller)
                 PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
                 offerContent
             }
@@ -119,6 +123,16 @@ struct PairDeviceSheet: View {
                 }
             case .manualDetails:
                 manualDetails(offer)
+            }
+        } else if controller.hasPairedNewDevice {
+            VStack(spacing: 16) {
+                KitGlyphTile(systemImage: "checkmark", tint: .green, size: 56)
+                    .accessibilityHidden(true)
+                Button("Pair Another Device") {
+                    controller.dismissPairingOffer()
+                    showOffer(.qrCode)
+                }
+                .buttonStyle(.kit())
             }
         } else if isRenewingOffer {
             ProgressView()
@@ -235,8 +249,8 @@ struct PairDeviceSheet: View {
 
     private static func failureLine(for error: any Error) -> String {
         if case TransportError.noAvailableRoutes = error {
-            return "No reachable LAN or Tailscale address is available for pairing."
+            return "This Mac has no network that a phone can reach. Connect it to Wi-Fi."
         }
-        return "Vetro could not make a pairing code: \(error)"
+        return "Vetro could not make a code. Close this window, then open Pair Device again."
     }
 }

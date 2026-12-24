@@ -9,11 +9,13 @@ import TransportCore
 enum PairDeviceFixture: View {
     case qrCode
     case manualDetails
+    case missingPermission
+    case paired
     case signInApproval
 
     var body: some View {
         switch self {
-        case .qrCode, .manualDetails:
+        case .qrCode, .manualDetails, .missingPermission, .paired:
             PairDeviceScreen(fixture: self)
         case .signInApproval:
             SignInApprovalPromptView(
@@ -36,11 +38,15 @@ enum PairDeviceFixture: View {
         let host = makeRemoteSetupHost(
             hostTailnet: makeFakeHostTailnet(
                 driver: HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: node)))
-            )
+            ),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: self != .missingPermission)
         )
         host.isHosting = true
         host.remoteSetup.nodeState = .running(node)
-        host.activePairingOffer = try makeOffer(mode: self == .manualDetails ? .manualDetails : .qrCode)
+        host.hasPairedNewDevice = self == .paired
+        host.activePairingOffer = self == .paired
+            ? nil
+            : try makeOffer(mode: self == .manualDetails ? .manualDetails : .qrCode)
         return host
     }
 

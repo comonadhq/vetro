@@ -1,5 +1,6 @@
 import CryptoNoise
 import Foundation
+import InputEngine
 import NetworkAdapters
 import Synchronization
 import Testing
@@ -338,15 +339,17 @@ func makeRemoteSetupHost(
     clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
     remoteSetupClock: any Clock<Duration> = ContinuousClock(),
     openURL: @escaping @MainActor (URL) -> Void = { _ in },
-    cloudflareConfigStore: HostCloudflareConfigStore? = nil
+    cloudflareConfigStore: HostCloudflareConfigStore? = nil,
+    accessibilityChecker: any AccessibilityPermissionChecking = StubAccessibilityChecker(trusted: true),
+    screenRecordingChecker: any ScreenRecordingPermissionChecking = StubScreenRecordingChecker(granted: true)
 ) -> HostSessionController {
     HostSessionController(
         hostStaticKey: NoisePrivateKey(),
         hostName: "Studio Mac",
         enableBonjour: false,
         peerStore: peerStore,
-        accessibilityChecker: StubAccessibilityChecker(trusted: true),
-        screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+        accessibilityChecker: accessibilityChecker,
+        screenRecordingChecker: screenRecordingChecker,
         lanAddressResolver: { "192.168.1.42" },
         hostTailnet: hostTailnet,
         tailnetSettings: tailnetSettings,

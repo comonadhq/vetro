@@ -149,6 +149,7 @@ final class HostSessionController {
     var pairedPeers: [PairedPeer] = []
     var activePairingOffer: ActivePairingOffer?
     var sessionClearedPairingOfferCount: UInt64 = 0
+    var hasPairedNewDevice = false
     var lastError: HostErrorNotice?
 
     init(
