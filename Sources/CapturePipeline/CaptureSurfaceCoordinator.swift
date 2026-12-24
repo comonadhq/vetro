@@ -198,7 +198,7 @@
                 height: launch.dimensions.height,
                 targetBitrateBps: controller.currentBitrateBps,
                 targetFPS: controller.currentFPS
-            )
+            ).showingCursor(showsCursor)
             let callbacks = launch.request.callbacks
             let context = launch.context
             let reportedReason = Mutex<DisplayStreamInactiveReason?>(nil)
@@ -242,6 +242,7 @@
                     fallbackError: .userStopped
                 )
             }
+            captureDidStart(streamID: streamID, configuration: config)
         }
 
         private func abortWindowStart(

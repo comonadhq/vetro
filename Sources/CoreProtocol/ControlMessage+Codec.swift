@@ -60,7 +60,7 @@ extension ControlMessage {
             try writer.writeString(url, maxBytes: Self.maxSignInURLBytes)
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
@@ -112,7 +112,7 @@ extension ControlMessage {
             writer.writeUUID(requestID)
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
@@ -197,7 +197,7 @@ extension ControlMessage {
             return try .clientSignInRequest(url: reader.readString(maxBytes: maxSignInURLBytes))
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
@@ -232,7 +232,7 @@ extension ControlMessage {
             return try .requestSurfaceSync(requestID: reader.readUUID())
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,

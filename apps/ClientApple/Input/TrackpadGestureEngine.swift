@@ -165,6 +165,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         guard !samples.isEmpty else {
             return .empty
         }
+        cursor.pointerMover = .trackpad
         if activeTouches.isEmpty {
             hasTypedDuringTouch = false
         }

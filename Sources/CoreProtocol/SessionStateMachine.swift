@@ -143,7 +143,7 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .selectDisplay, .focusWindow, .requestKeyframe, .ping, .pong,
              .clipboardFromHost, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientSignInRequest, .clientActivity, .setAudioEnabled,
+             .clientSignInRequest, .clientActivity, .setAudioEnabled, .setMacCursorShown,
              .audioState, .fileTransfer, .setClipboardSync, .clipboardPush,
              .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
@@ -192,7 +192,7 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe,
              .ping, .pong, .revokeSession, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
              .lockMac, .sleepMac, .setResourceWatch,
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
@@ -220,7 +220,7 @@ public struct SessionStateMachine: Equatable, Sendable {
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
              .lockMac, .sleepMac, .setResourceWatch,
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
@@ -235,7 +235,7 @@ public struct SessionStateMachine: Equatable, Sendable {
             true
         case let .revokeSession(reason):
             reason.requiredFeature == nil || hasExchangedHello
-        case .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+        case .clientSignInRequest, .clientActivity, .setAudioEnabled, .setMacCursorShown, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
@@ -279,6 +279,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.menuCommands, "menuCommands")
         case .revokeSession(reason: .hostQuit):
             (.quitReason, "quitReason")
+        case .setMacCursorShown:
+            (.macCursorChoice, "macCursorChoice")
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,

@@ -9,6 +9,9 @@ extension ControlMessage {
         case let .setAudioEnabled(enabled):
             writer.writeUInt8(Tag.setAudioEnabled.rawValue)
             writer.writeBool(enabled)
+        case let .setMacCursorShown(isShown):
+            writer.writeUInt8(Tag.setMacCursorShown.rawValue)
+            writer.writeBool(isShown)
         case let .audioState(state):
             writer.writeUInt8(Tag.audioState.rawValue)
             try Self.encodeAudioStreamState(state, into: &writer)
@@ -41,6 +44,8 @@ extension ControlMessage {
             return .clientActivity(activity)
         case .setAudioEnabled:
             return try .setAudioEnabled(reader.readBool())
+        case .setMacCursorShown:
+            return try .setMacCursorShown(reader.readBool())
         case .audioState:
             return try .audioState(decodeAudioStreamState(&reader))
         case .fileTransfer:

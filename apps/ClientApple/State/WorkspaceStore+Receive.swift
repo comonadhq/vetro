@@ -109,7 +109,7 @@ extension WorkspaceStore {
             applyMenuControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,

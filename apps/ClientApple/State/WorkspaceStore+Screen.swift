@@ -38,6 +38,7 @@ extension WorkspaceStore {
     }
 
     func pictureTouched() {
+        cursorState.pointerMover = .picture
         screenState.pictureReturn?.cancel()
         if screenState.typingView == .typing {
             screenState.typingView = .touchedAfterTyping
@@ -184,6 +185,22 @@ extension WorkspaceStore {
             return
         }
         releaseHeldTouches()
+        guard previous.model != next.model else {
+            return
+        }
+        cursorState.forgetTrackpad()
+        sendMacCursorChoice()
+    }
+
+    func sendMacCursorChoice() {
+        guard negotiatedProtocolFeatures?.contains(.macCursorChoice) == true,
+              let transport = activeTransport,
+              let payload = try? ControlMessage.setMacCursorShown(screenSetup.model == .pointer).encode(),
+              let frame = try? WireFrame(channel: .control, payload: payload)
+        else {
+            return
+        }
+        enqueueOrderedFrames([.control(frame, onResult: nil)], transport: transport, token: activeSessionToken)
     }
 
     private func releaseHeldTouches() {

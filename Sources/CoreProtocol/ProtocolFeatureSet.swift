@@ -23,6 +23,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let inputBlockReasons = Self(rawValue: 1 << 13)
     public static let menuCommands = Self(rawValue: 1 << 14)
     public static let quitReason = Self(rawValue: 1 << 22)
+    public static let macCursorChoice = Self(rawValue: 1 << 23)
 
     public static let v1Baseline: Self = [
         .virtualDisplay,
@@ -40,7 +41,8 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .biometricLockScreenUnlock,
         .inputBlockReasons,
         .menuCommands,
-        .quitReason
+        .quitReason,
+        .macCursorChoice
     ]
 
     public static func negotiateFeatures(_ local: Self, _ remote: Self) -> Self {

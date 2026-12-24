@@ -264,6 +264,7 @@ extension WorkspaceStore {
     }
 
     func sendInitialProductivityStateOnWelcome() async {
+        sendMacCursorChoice()
         let sessionToken = activeSessionToken
         let policy = currentAudioPolicy
         audioController.setPlaybackAllowed(policy.shouldPlayAudio)

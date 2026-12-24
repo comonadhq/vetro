@@ -310,6 +310,11 @@
     "apps/HostMacTests/HostSessionEndTests.swift",
     "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
     "apps/ClientAppleTests/ClientSessionEndTests.swift",
+    "Tests/CoreProtocolTests/MacCursorChoiceTests.swift",
+    "Tests/CapturePipelineTests/CaptureCursorTests.swift",
+    "apps/HostMacTests/HostMacCursorTests.swift",
+    "apps/ClientAppleTests/MacCursorChoiceTests.swift",
+    "apps/ClientAppleTests/PointerArrowTests.swift",
     "Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift",
     "apps/HostMacTests/HostPowerAuthorityTests.swift",
     "apps/ClientAppleTests/PhonePowerRequestTests.swift",
@@ -1907,6 +1912,30 @@
         "picture-lift-stops-for-pencil",
         "picture-lift-moving-pointer",
         "picture-lift-mouse-click"
+      ]
+    },
+    {
+      "criterion": "SM-CURSOR-1",
+      "controls": [
+        "mac-cursor-wire",
+        "capture-cursor-config",
+        "capture-cursor-live",
+        "capture-cursor-next-start",
+        "capture-cursor-during-start",
+        "capture-cursor-latest",
+        "capture-cursor-refused",
+        "capture-cursor-held",
+        "host-cursor-start",
+        "host-cursor-live",
+        "host-cursor-input",
+        "host-cursor-refused",
+        "host-cursor-notice-ends",
+        "client-mac-cursor",
+        "client-mac-cursor-older",
+        "client-mac-cursor-failover",
+        "split-touch-arrow",
+        "host-cursor-window",
+        "client-arrow-view-only"
       ]
     },
     {

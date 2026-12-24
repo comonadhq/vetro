@@ -97,7 +97,7 @@ public struct ControlHeartbeat: Sendable {
              .setInputEnabled, .ping, .pong, .clipboardFromHost, .revokeSession,
              .configureVirtualDisplay, .displaysUpdated, .listWindows,
              .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .audioState, .fileTransfer,
              .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,

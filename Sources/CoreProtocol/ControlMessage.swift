@@ -43,6 +43,7 @@ public enum ControlMessage: Equatable, Sendable {
     case clientSignInRequest(url: String)
     case clientActivity(ClientActivity)
     case setAudioEnabled(Bool)
+    case setMacCursorShown(Bool)
     case audioState(AudioStreamState)
     case fileTransfer(FileTransferStatus)
     case setClipboardSync(enabled: Bool, generation: UInt64)
@@ -130,6 +131,7 @@ public enum ControlMessage: Equatable, Sendable {
         case menuSearchAnswer = 53
         case runMenuCommand = 54
         case menuRunResult = 55
+        case setMacCursorShown = 88
     }
 
     public func encode() throws(ProtocolError) -> Data {

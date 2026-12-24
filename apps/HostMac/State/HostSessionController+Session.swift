@@ -257,7 +257,7 @@ extension HostSessionController {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult, .setMacCursorShown:
             break
         }
     }
@@ -279,9 +279,11 @@ extension HostSessionController {
             return
         }
         let displays = await listAdvertisedDisplays(for: sessionID) ?? []
+        let features = await host.negotiatedFeatures(for: sessionID)
         guard isHosting, activeSessionID == sessionID else {
             return
         }
+        await showMacCursor(features?.contains(.macCursorChoice) != true)
         let welcomeGate = WelcomeFrameGate()
         let initialOutcome = await startInitialSurfaceForSession(
             sessionID: sessionID,
@@ -388,6 +390,7 @@ extension HostSessionController {
         let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         isSharingBadgeVisible = false
         isCaptureActive = false
+        forgetPointerNotice()
         endSignInApproval(of: activeSessionID)
         activeSessionID = nil
         activeTransportKind = .localNetwork

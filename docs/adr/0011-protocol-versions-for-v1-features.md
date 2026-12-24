@@ -70,6 +70,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-24: `#238` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 22 (`quitReason`) inside `v1Baseline`. `RevokeSessionReason` adds raw value 7 (`hostQuit`) on tag 10. The Host sends it when Vetro for Mac quits, and it sends `hostStopped` to a peer without bit 22. `SessionStateMachine` accepts `hostQuit` only after `hello` and `welcome`, and only with bit 22.
 
+> Amended 2026-12-24: `#237` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 23 (`macCursorChoice`) inside `v1Baseline`. `ControlMessage` allocates tag 88 (`setMacCursorShown`) with 1 byte. Byte 0 takes the Mac cursor out of the picture, byte 1 puts it in, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` accepts it only on the Host, after `hello`, and only with bit 23. With bit 23, the Host starts each Session with no cursor and waits for the choice. Without bit 23, the cursor stays in the picture.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

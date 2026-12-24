@@ -34,6 +34,11 @@ struct HostErrorNotice: Equatable, Sendable {
         message: "Vetro could not write its log of removed files. Free some disk space on this Mac."
     )
 
+    static let pointerChangeRefused = HostErrorNotice(
+        area: .session,
+        message: "This Mac could not change the pointer in the picture. Choose a display on the phone."
+    )
+
     static func cloudflareStop(hadTypedToken: Bool, status: Int32) -> HostErrorNotice {
         let cause = NetworkAdapterError.cloudflaredUnavailable("exit status \(status)")
         return hadTypedToken

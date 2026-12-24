@@ -33,6 +33,10 @@
         var newestCaptureTimestampUs: UInt64 = 0
         var heldWindowFrame: WindowFrameEvent?
         var lastInactiveReason: InactiveStreamRecord?
+        var showsCursor = true
+        var runningConfiguration: VideoEncoderConfiguration?
+        var cursorUpdateStreamID: UUID?
+        var onCursorUpdateFailure: (@Sendable (CaptureError) async -> Void)?
 
         public internal(set) var activeDisplay: DisplayDescriptor?
         public internal(set) var isCapturing = false
@@ -104,7 +108,7 @@
                 height: Int(selected.height) * pixelsPerPoint,
                 targetBitrateBps: controller.currentBitrateBps,
                 targetFPS: controller.currentFPS
-            )
+            ).showingCursor(showsCursor)
             let newEncoder = try encoderFactory(config)
             installActivePipeline(ActivePipelineSetup(
                 ownerID: ownerID,
@@ -245,6 +249,7 @@
             heldWindowFrame = nil
             packetHandler = nil
             rateController = nil
+            runningConfiguration = nil
             activeOwnerID = nil
             let currentStreamID = activeStreamID
             activeStreamID = nil
@@ -319,6 +324,7 @@
             guard captureEpoch == launch.startedEpoch, !userStopped else {
                 try await abortDisplayStart(launch, reportedReason: reported, fallback: .encoderInvalidated)
             }
+            captureDidStart(streamID: launch.streamID, configuration: launch.config)
         }
 
         private func abortDisplayStart(
