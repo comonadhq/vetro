@@ -6,9 +6,9 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 
 ## A phone that locks
 
-- `DeviceLockWatch` listens for the lock of the phone while a quick action or a wake runs (`apps/ClientApple/Security/DeviceLockWatch.swift`). At the lock it stops the request at once.
+- `DeviceLockWatch` listens for the lock of the phone while a quick action or a wake runs (`apps/ClientApple/Security/DeviceLockWatch.swift`). When iOS closes the protected data after the lock, it stops the request at once.
 - The watch is a part of each request. So it also works with no app window and with no app process before the request.
-- After the lock, the person reads "Unlock this device to access paired Hosts.".
+- The person then reads "Unlock this device to access paired Hosts.". When the phone already sent the quick action, the person reads that no confirmation came.
 - A quick action that fails its handshake looks for an older Host with a second connection. The phone asks for its permission again before that (`Sources/NetworkAdapters/ClientQuicTransport+PowerAction.swift`, `Sources/NetworkAdapters/ClientDualWebSocketTransport+PowerAction.swift`).
 
 ## A Mac that a person removes
@@ -45,9 +45,13 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - An earlier app names no kind, and an earlier Host does not read it. So the kind stops no earlier build, and the protocol version stays 11.
 - A device between the two sides can still change the kind of a message from an earlier app, until the person updates the app.
 
+## Formal model
+
+- `formal/PhoneRequestSafety.tla` has three requests of one phone, a lock, a removed Mac and a reconnect.
+
 ## Acceptance criteria
 
-- Given a phone that locks during a quick action or a wake, then the phone sends nothing more [criterion:PHONE-REQ-1].
+- Given a phone that closes its protected data during a quick action or a wake, then it sends nothing more [criterion:PHONE-REQ-1].
 - Given a phone that locks after a failed handshake, then it opens no second connection [criterion:PHONE-REQ-2].
 - Given a Mac that a person removes, then its requests end and requests for other Macs stay [criterion:PHONE-REQ-3].
 - Given a quick Sleep during a reconnect to that Mac, then the reconnect stops. A refused Sleep starts it again [criterion:PHONE-REQ-4].
