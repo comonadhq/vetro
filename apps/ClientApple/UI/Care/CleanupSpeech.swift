@@ -30,8 +30,8 @@ enum CleanupSpeech {
             }
             let freed = model.freedSize.bytes
             return freed == 0 ? CleanupCopy.bytes(0) : String(localized: "About \(CleanupCopy.bytes(freed))")
-        case let .cleaning(progress):
-            return CleanupCopy.bytes(progress?.removedBytes ?? 0)
+        case .cleaning:
+            return CleanupCopy.bytes(model.cleanedSize.bytes)
         case let .finished(result):
             return CleanupCopy.bytes(result.movedOnly ? result.movedBytes : result.freedBytes)
         }
@@ -50,14 +50,6 @@ enum CleanupSpeech {
         }
         if result.end == .auditFailed {
             notes.append(String(localized: "The Mac could not finish this. Try again."))
-        }
-        if result.freedBytes > 0 {
-            let now = CleanupCopy.bytes(result.diskAfter.availableBytes)
-            let before = CleanupCopy.bytes(result.diskBefore.availableBytes)
-            notes.append(String(localized: "The Mac has \(now) free now. Before, it had \(before)."))
-            if result.isSpaceLate {
-                notes.append(String(localized: "macOS can take some time to free all of this space."))
-            }
         }
         return notes
     }
@@ -78,11 +70,28 @@ enum CleanupSpeech {
 
 extension CleanupResult {
     var freedBytes: UInt64 {
-        groups.filter { $0.kind.ending == .deleted }.reduce(0) { $0 &+ $1.removedBytes }
+        shownBytes { $0.ending == .deleted }
     }
 
     var movedBytes: UInt64 {
-        groups.filter { $0.kind.ending == .movedToTrash }.reduce(0) { $0 &+ $1.removedBytes }
+        shownBytes { $0.ending == .movedToTrash }
+    }
+
+    var freeSpace: LocalizedStringResource? {
+        guard freedBytes > 0 else {
+            return nil
+        }
+        let now = CleanupCopy.bytes(diskAfter.availableBytes)
+        let before = CleanupCopy.bytes(diskBefore.availableBytes)
+        return now == before
+            ? "\(now) free of \(CleanupCopy.bytes(diskAfter.totalBytes))"
+            : "The Mac has \(now) free now. Before, it had \(before)."
+    }
+
+    private func shownBytes(where isWanted: (CleanupGroupKind) -> Bool) -> UInt64 {
+        groups.filter { isWanted($0.kind) }
+            .reduce(CleanupSize()) { $0 + CleanupSize(bytes: $1.removedBytes).shown }
+            .shown.bytes
     }
 
     var movedOnly: Bool {
@@ -108,6 +117,10 @@ extension CleanupResult {
 extension CleanupModel {
     var isCleaning: Bool {
         if case .cleaning = phase { true } else { false }
+    }
+
+    var presentKind: CleanupGroupKind? {
+        if case let .cleaning(progress) = phase { progress?.kind } else { nil }
     }
 
     var isComplete: Bool {

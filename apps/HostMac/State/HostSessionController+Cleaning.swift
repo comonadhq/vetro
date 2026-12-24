@@ -115,19 +115,10 @@ extension HostSessionController {
             for: group,
             inStep: makeCleanupStepGate(plan: plan)
         )
+        await sendProgress(of: groupTally, in: group.kind, plan: plan, tally: tally)
         for await step in steps {
             groupTally.note(step)
-            let progress = try? CleanupProgress(
-                doneItems: tally.doneItems + groupTally.doneItems,
-                totalItems: plan.totalItems,
-                removedBytes: tally.freedBytes.saturatingAdd(groupTally.freedBytes)
-            )
-            if let progress {
-                await sendCareMessage(
-                    .cleanup(.progress(requestID: plan.lane.requestID, progress)),
-                    peer: plan.lane.peer
-                )
-            }
+            await sendProgress(of: groupTally, in: group.kind, plan: plan, tally: tally)
         }
         _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
         let didRecord = await completeConfirmCareAudit(
@@ -144,6 +135,23 @@ extension HostSessionController {
             tally.end = plan.lane.stop.reason == .person ? .stoppedByPerson : .lostControl
         } else if !didRecord {
             tally.end = .auditFailed
+        }
+    }
+
+    private func sendProgress(
+        of groupTally: CleanupGroupTally,
+        in kind: CleanupGroupKind,
+        plan: CleaningPlan,
+        tally: CleaningTally
+    ) async {
+        let progress = try? CleanupProgress(
+            kind: kind,
+            doneItems: tally.doneItems + groupTally.doneItems,
+            totalItems: plan.totalItems,
+            removedBytes: tally.freedBytes.saturatingAdd(groupTally.freedBytes)
+        )
+        if let progress {
+            await sendCareMessage(.cleanup(.progress(requestID: plan.lane.requestID, progress)), peer: plan.lane.peer)
         }
     }
 

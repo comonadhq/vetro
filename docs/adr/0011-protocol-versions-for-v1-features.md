@@ -90,6 +90,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `B22/S1` (`#162`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 19 (`largeFiles`) inside `v1Baseline`. A file offer has 2 GB (2,147,483,648 bytes) at most with bit 19, and 100 MB without it. `ControlMessage` tag 21 (`fileTransfer`) adds kind 4 (`needsSpace`). It carries the transfer ID and the number of bytes that are missing on the disk of the Mac, and it needs bit 19. Without bit 19, a Host sends the failure `storage` in its place. `SessionStateMachine` checks the size of the offer and bit 19.
 
+> Amended 2026-12-24: `B21/S3` (`#244`) stays on protocol version 11. In `ControlMessage` tag 60, the kind `progress` has one more byte after the request ID. It names the group that the Host cleans now. No release has the older form.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

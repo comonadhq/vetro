@@ -8,7 +8,7 @@ enum CleanupCopy {
         formatter.countStyle = .file
         formatter.allowsNonnumericFormatting = false
         formatter.allowedUnits = bytes == 0 ? .useGB : [.useKB, .useMB, .useGB, .useTB]
-        return formatter.string(fromByteCount: Int64(min(bytes, UInt64(Int64.max))))
+        return formatter.string(fromByteCount: Int64(min(CleanupSize.shown(bytes), UInt64(Int64.max))))
     }
 
     static func size(_ size: CleanupSize) -> Text {

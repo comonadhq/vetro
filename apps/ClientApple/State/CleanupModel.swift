@@ -11,9 +11,52 @@ struct CleanupSize: Equatable, Sendable {
     var bytes: UInt64 = 0
     var isPartial = false
 
+    var shown: Self {
+        Self(bytes: Self.shown(bytes), isPartial: isPartial)
+    }
+
+    static func shown(_ bytes: UInt64) -> UInt64 {
+        let step: UInt64 = switch bytes {
+        case 1_000_000_000_000...: 100_000_000_000
+        case 10_000_000_000...: 100_000_000
+        case 1_000_000_000...: 10_000_000
+        case 1_000_000...: 100_000
+        case 1000...: 1000
+        default: 1
+        }
+        return (min(bytes, UInt64(Int64.max)) + step / 2) / step * step
+    }
+
     static func + (lhs: Self, rhs: Self) -> Self {
         let (sum, overflow) = lhs.bytes.addingReportingOverflow(rhs.bytes)
         return Self(bytes: overflow ? .max : sum, isPartial: lhs.isPartial || rhs.isPartial)
+    }
+}
+
+private struct CleanedBytes: Equatable, Sendable {
+    private var closedGroups = CleanupSize()
+    private var closedBytes: UInt64 = 0
+    private var last: CleanupProgress?
+
+    var shown: CleanupSize {
+        allGroups.shown
+    }
+
+    private var allGroups: CleanupSize {
+        closedGroups + presentGroup
+    }
+
+    private var presentGroup: CleanupSize {
+        let (bytes, underflow) = (last?.removedBytes ?? 0).subtractingReportingOverflow(closedBytes)
+        return CleanupSize(bytes: underflow ? 0 : bytes).shown
+    }
+
+    mutating func note(_ progress: CleanupProgress) {
+        if let last, last.kind != progress.kind {
+            closedGroups = allGroups
+            closedBytes = last.removedBytes
+        }
+        last = progress
     }
 }
 
@@ -33,6 +76,7 @@ struct CleanupModel: Equatable, Sendable {
     private(set) var chosen: [CleanupGroupKind: Set<Int>] = [:]
     private var memory: [CleanupGroupKind: [String: Bool]] = [:]
     private var didStartCleaning = false
+    private var cleaned = CleanedBytes()
 
     private var isWaitingForResult: Bool {
         didStartCleaning && (isCleaning || phase == .failed(.noAnswer))
@@ -94,6 +138,10 @@ struct CleanupModel: Equatable, Sendable {
         chosenSize { $0.ending == .movedToTrash }
     }
 
+    var cleanedSize: CleanupSize {
+        cleaned.shown
+    }
+
     var hasChoice: Bool {
         chosen.values.contains { !$0.isEmpty }
     }
@@ -122,14 +170,14 @@ struct CleanupModel: Equatable, Sendable {
     }
 
     func fullSize(of kind: CleanupGroupKind) -> CleanupSize {
-        (findings(of: kind)?.items ?? []).reduce(CleanupSize()) { $0 + CleanupSize(item: $1) }
+        (findings(of: kind)?.items ?? []).reduce(CleanupSize()) { $0 + CleanupSize(item: $1).shown }.shown
     }
 
     func chosenSize(of kind: CleanupGroupKind) -> CleanupSize {
         guard let items = findings(of: kind)?.items else {
             return CleanupSize()
         }
-        return (chosen[kind] ?? []).reduce(CleanupSize()) { $0 + CleanupSize(item: items[$1]) }
+        return (chosen[kind] ?? []).reduce(CleanupSize()) { $0 + CleanupSize(item: items[$1]).shown }.shown
     }
 
     mutating func startScan() {
@@ -195,11 +243,13 @@ struct CleanupModel: Equatable, Sendable {
 
     mutating func startCleaning() {
         didStartCleaning = true
+        cleaned = CleanedBytes()
         phase = .cleaning(nil)
     }
 
     mutating func receive(_ progress: CleanupProgress) {
         if isWaitingForResult {
+            cleaned.note(progress)
             phase = .cleaning(progress)
         }
     }
@@ -223,7 +273,7 @@ struct CleanupModel: Equatable, Sendable {
     }
 
     private func chosenSize(where isWanted: (CleanupGroupKind) -> Bool) -> CleanupSize {
-        chosenKinds.filter(isWanted).reduce(CleanupSize()) { $0 + chosenSize(of: $1) }
+        chosenKinds.filter(isWanted).reduce(CleanupSize()) { $0 + chosenSize(of: $1) }.shown
     }
 }
 

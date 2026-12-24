@@ -65,7 +65,15 @@ struct CleanupResultSections: View {
     let open: (CleanupGroupKind) -> Void
 
     var body: some View {
-        card(result.groups.filter { $0.kind.ending == .deleted }, header: nil, footer: nil)
+        let deleted = result.groups.filter { $0.kind.ending == .deleted }
+        if !deleted.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                card(deleted, header: nil, footer: result.freeSpace)
+                if result.isSpaceLate {
+                    KitFooter(text: "macOS can take some time to free all of this space.")
+                }
+            }
+        }
         card(
             result.groups.filter { $0.kind.ending == .movedToTrash },
             header: result.movedOnly ? nil : "Moved to the Trash",

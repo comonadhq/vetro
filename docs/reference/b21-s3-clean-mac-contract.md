@@ -68,6 +68,10 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 
 - `CleanupModel` holds the groups and the choice (`apps/ClientApple/State/CleanupModel.swift`). `FreeUpSpaceSheetView` shows one large number, one button and the groups (`apps/ClientApple/UI/Care/FreeUpSpaceSheetView.swift`).
 - The number has only bytes that leave the disk. A line above the button names the bytes that go to the Trash.
+- A size of 10 GB or more has one decimal at most. Each sum adds the sizes that the page shows, so it agrees with its parts. The number that grows while the Mac cleans follows the same rule.
+- A cache has the name of its tool, for example npm or Go, with the path below it. `CleanupTool` is the one list for the Mac and the phone (`Sources/CoreProtocol/CleanupTool.swift`).
+- While the Mac removes files, the page shows the name of the present group below the number. The Mac sends this group with the progress.
+- The free space before and after is the footer of the list of the result. When both texts are equal, the footer gives the free space and the size of the disk.
 - Delete is the only red text and the only question. It names the size, the Mac and each group.
 - Large Files shows no circle until the person selects a file. A tap on that circle only clears the choice, so one tap cannot select all personal files.
 - A new scan keeps the choice for each path, also after a clean and after the sheet closed.
@@ -126,7 +130,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-SIM-1 | `clean-simulators` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-SIM-1 | `clean-simulator-program` | `apps/HostMacTests/SimulatorControlTests.swift` |
 | CLEAN-LOG-1 | `clean-audit`, `clean-audit-first` | `apps/HostMacTests/HostCleanMacTests.swift` |
-| CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-result` | `apps/ClientAppleTests/CleanupModelTests.swift` |
+| CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-result`, `client-clean-sizes`, `client-clean-tool-names`, `client-clean-present-group` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-PHONE-1 | `client-clean-flow`, `client-clean-early`, `client-clean-close`, `client-clean-lock`, `client-clean-time`, `client-clean-older-mac` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | CLEAN-PHONE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 | OPEN-APPS-1 | `open-apps-memory`, `open-apps-quit`, `open-apps-listed`, `open-apps-view-only` | `apps/HostMacTests/HostOpenAppsTests.swift` |

@@ -237,6 +237,13 @@ struct CleanupHeadline: View {
                 .font(.subheadline)
                 .foregroundStyle(palette.textSecondary.color)
             value
+            if model.isCleaning {
+                (model.presentKind.map { Text(CleanupCopy.name(of: $0)) } ?? Text(verbatim: " "))
+                    .font(.headline)
+                    .foregroundStyle(palette.textSecondary.color)
+                    .contentTransition(.opacity)
+                    .animation(.easeInOut(duration: 0.4), value: model.presentKind)
+            }
             ForEach(CleanupSpeech.notes(for: model), id: \.self) { note in
                 Text(verbatim: note)
                     .font(.subheadline)

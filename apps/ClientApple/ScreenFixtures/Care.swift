@@ -131,7 +131,12 @@
                 model.ageOut()
             case .cleaning:
                 model.startCleaning()
-                try model.receive(CleanupProgress(doneItems: 5, totalItems: 12, removedBytes: 6_400_000_000))
+                try model.receive(CleanupProgress(
+                    kind: .buildData,
+                    doneItems: 5,
+                    totalItems: 12,
+                    removedBytes: 6_400_000_000
+                ))
             case .result, .partialResult:
                 model.startCleaning()
                 try model.finish(result(isPartial: kind == .partialResult))

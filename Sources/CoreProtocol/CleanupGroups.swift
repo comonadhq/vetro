@@ -167,14 +167,21 @@ public struct CleanupSelection: Equatable, Sendable {
 }
 
 public struct CleanupProgress: Equatable, Sendable {
+    public let kind: CleanupGroupKind
     public let doneItems: UInt32
     public let totalItems: UInt32
     public let removedBytes: UInt64
 
-    public init(doneItems: UInt32, totalItems: UInt32, removedBytes: UInt64) throws(ProtocolError) {
+    public init(
+        kind: CleanupGroupKind,
+        doneItems: UInt32,
+        totalItems: UInt32,
+        removedBytes: UInt64
+    ) throws(ProtocolError) {
         guard doneItems <= totalItems else {
             throw .valueOutOfRange("cleanup progress exceeds the total")
         }
+        self.kind = kind
         self.doneItems = doneItems
         self.totalItems = totalItems
         self.removedBytes = removedBytes

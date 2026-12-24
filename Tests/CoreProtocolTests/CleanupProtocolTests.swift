@@ -44,7 +44,9 @@ struct CleanupProtocolTests {
         #expect(throws: ProtocolError.self) { _ = try CleanupSelection([]) }
         let choice = try CleanupChoice(kind: .trash, itemIndexes: [0])
         #expect(throws: ProtocolError.self) { _ = try CleanupSelection([choice, choice]) }
-        #expect(throws: ProtocolError.self) { _ = try CleanupProgress(doneItems: 2, totalItems: 1, removedBytes: 0) }
+        #expect(throws: ProtocolError.self) {
+            _ = try CleanupProgress(kind: .trash, doneItems: 2, totalItems: 1, removedBytes: 0)
+        }
         #expect(throws: ProtocolError.self) { _ = try CleanupDiskSpace(availableBytes: 2, totalBytes: 1) }
 
         let items = try (0 ... CleanupWireLimits.maxItemsPerGroup).map { try item("~/Library/Caches/\($0)") }
@@ -130,7 +132,9 @@ struct CleanupProtocolTests {
             .scanEvent(requestID: requestID, .group(CleanupGroup(kind: .trash, content: .needsFullDiskAccess))),
             .scanEvent(requestID: requestID, .ready(previewID: requestID, disk: disk)),
             .clean(requestID: requestID, previewID: requestID, selection),
-            .progress(requestID: requestID, CleanupProgress(doneItems: 1, totalItems: 2, removedBytes: 5)),
+            .progress(requestID: requestID, CleanupProgress(
+                kind: .buildData, doneItems: 1, totalItems: 2, removedBytes: 5
+            )),
             .result(requestID: requestID, CleanupResult(
                 previewID: requestID,
                 end: .stoppedByPerson,

@@ -197,13 +197,18 @@ struct CleanupModelTests {
         model.startCleaning()
         try model.finish(CleanupSamples.result(freed: 12_000_000_000, moved: 3_000_000_000, grown: 12_000_000_000))
         #expect(CleanupSpeech.value(for: model) == "12 GB")
-        #expect(CleanupSpeech.notes(for: model) == ["The Mac has 112 GB free now. Before, it had 100 GB."])
+        #expect(CleanupSpeech.notes(for: model).isEmpty)
+        #expect(freeSpace(in: model) == "The Mac has 112 GB free now. Before, it had 100 GB.")
         #expect(model.isComplete)
 
         var late = try CleanupSamples.model()
         late.startCleaning()
         try late.finish(CleanupSamples.result(freed: 12_000_000_000, moved: 0, grown: 1_000_000_000, kept: 2))
-        #expect(CleanupSpeech.notes(for: late).last == "macOS can take some time to free all of this space.")
+        guard case let .finished(result) = late.phase else {
+            Issue.record("Expected a result")
+            return
+        }
+        #expect(result.isSpaceLate)
         #expect(!late.isComplete)
         #expect(CleanupSpeech.announcement(for: late.phase, model: late)?.contains("2 items stay on the Mac.") == true)
 
@@ -212,7 +217,89 @@ struct CleanupModelTests {
         try moved.finish(CleanupSamples.result(freed: 0, moved: 3_000_000_000, grown: 0))
         #expect(String(localized: CleanupSpeech.caption(for: moved)) == "Moved to the Trash")
         #expect(CleanupSpeech.value(for: moved) == "3 GB")
-        #expect(CleanupSpeech.notes(for: moved).isEmpty)
+        #expect(freeSpace(in: moved) == nil)
+
+        var large = try CleanupSamples.model()
+        large.startCleaning()
+        try large.finish(CleanupSamples.result(freed: 12_000_000_000, moved: 0, grown: 12_000_000_000, terabytes: 2))
+        #expect(freeSpace(in: large) == "1.4 TB free of 2 TB")
+    }
+
+    private func freeSpace(in model: CleanupModel) -> String? {
+        guard case let .finished(result) = model.phase else {
+            return nil
+        }
+        return result.freeSpace.map { String(localized: $0) }
+    }
+}
+
+extension CleanupModelTests {
+    @Test("Large sizes have one decimal, and each sum agrees with its parts [control:client-clean-sizes]")
+    func sizesAgree() throws {
+        let texts: [(UInt64, String)] = [
+            (12_449_000_000, "12.4 GB"), (212_000_000_000, "212 GB"), (1_423_000_000_000, "1.4 TB"),
+            (4_214_000_000, "4.21 GB"), (452_340_000, "452.3 MB"), (0, "0 GB")
+        ]
+        for (bytes, text) in texts {
+            #expect(CleanupCopy.bytes(bytes) == text)
+        }
+        #expect(CleanupSize.shown(.max) <= UInt64(Int64.max))
+
+        var model = CleanupModel()
+        model.startScan()
+        try model.receive(.group(CleanupSamples.group(.cachesAndLogs, names: ["a"], bytes: [10_040_000_000])))
+        try model.receive(.group(CleanupSamples.group(.buildData, names: ["b"], bytes: [10_040_000_000])))
+        try model.receive(.group(CleanupSamples.group(.packageCaches, names: ["c"], bytes: [10_040_000_000])))
+        #expect(CleanupCopy.bytes(model.chosenSize(of: .buildData).bytes) == "10 GB")
+        #expect(CleanupSpeech.value(for: model) == "About 30 GB")
+        #expect(String(localized: CleanupCopy.mainButton(model)) == "Free Up 30 GB")
+
+        let kinds = [CleanupGroupKind.cachesAndLogs, .buildData, .packageCaches]
+        model.startCleaning()
+        for (index, kind) in kinds.enumerated() {
+            for groups in index ... index + 1 {
+                try model.receive(CleanupProgress(
+                    kind: kind,
+                    doneItems: UInt32(groups),
+                    totalItems: 3,
+                    removedBytes: UInt64(groups) * 10_040_000_000
+                ))
+            }
+        }
+        #expect(CleanupSpeech.value(for: model) == "30 GB")
+
+        var small = CleanupModel()
+        small.startScan()
+        let names = (1 ... 7).map(String.init)
+        try small.receive(.group(CleanupSamples.group(.cachesAndLogs, names: names, bytes: [4096])))
+        #expect(CleanupCopy.bytes(small.fullSize(of: .cachesAndLogs).bytes) == "28 KB")
+    }
+
+    @Test("A cache has the name of its tool, and the path stays on the second line [control:client-clean-tool-names]")
+    func toolsHaveNames() throws {
+        let npm = try CleanupItem(path: "~/.npm/_cacache", sizeBytes: 1, changedAtSeconds: 1)
+        #expect(npm.name == "npm" && npm.place == "~/.npm/_cacache")
+        let go = try CleanupItem(path: "~/go/pkg/mod", sizeBytes: 1, changedAtSeconds: 1)
+        #expect(go.name == "Go" && go.place == "~/go/pkg/mod")
+        let other = try CleanupItem(path: "~/Library/Caches/com.example.music", sizeBytes: 1, changedAtSeconds: 1)
+        #expect(other.name == "com.example.music" && other.place == "~/Library/Caches")
+        #expect(CleanupItem.name(of: "~/Library/Caches/pip") == "pip")
+        let cargo = try CareSkippedEntry(path: "~/.cargo/git/db", reason: .inUse)
+        #expect(cargo.cleanupDetail.hasPrefix("~/.cargo/git/db\n"))
+        let music = try CareSkippedEntry(path: "~/Library/Caches/com.example.music", reason: .inUse)
+        #expect(cargo.cleanupDetail.hasSuffix("\n\(music.cleanupDetail)"))
+    }
+
+    @Test("While the Mac removes files, the page names the present group [control:client-clean-present-group]")
+    func presentGroupShows() throws {
+        var model = try CleanupSamples.model()
+        #expect(model.presentKind == nil)
+        model.startCleaning()
+        #expect(model.presentKind == nil)
+        try model.receive(CleanupProgress(kind: .packageCaches, doneItems: 1, totalItems: 6, removedBytes: 5))
+        #expect(model.presentKind == .packageCaches)
+        try model.finish(CleanupSamples.result(freed: 1, moved: 0, grown: 1))
+        #expect(model.presentKind == nil)
     }
 }
 
@@ -242,7 +329,15 @@ enum CleanupSamples {
         return model
     }
 
-    static func result(freed: UInt64, moved: UInt64, grown: UInt64, kept: Int = 0) throws -> CleanupResult {
+    static func result(
+        freed: UInt64,
+        moved: UInt64,
+        grown: UInt64,
+        kept: Int = 0,
+        terabytes: UInt64? = nil
+    ) throws -> CleanupResult {
+        let total = terabytes.map { $0 * 1_000_000_000_000 } ?? 500_000_000_000
+        let free: UInt64 = terabytes == nil ? 100_000_000_000 : 1_423_000_000_000
         var groups: [CleanupGroupResult] = []
         if freed > 0 {
             try groups.append(CleanupGroupResult(
@@ -259,8 +354,8 @@ enum CleanupSamples {
             previewID: UUID(),
             end: .finished,
             groups: groups,
-            diskBefore: CleanupDiskSpace(availableBytes: 100_000_000_000, totalBytes: 500_000_000_000),
-            diskAfter: CleanupDiskSpace(availableBytes: 100_000_000_000 + grown, totalBytes: 500_000_000_000)
+            diskBefore: CleanupDiskSpace(availableBytes: free, totalBytes: total),
+            diskAfter: CleanupDiskSpace(availableBytes: free + grown, totalBytes: total)
         )
     }
 }

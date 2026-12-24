@@ -258,10 +258,12 @@ extension HostCleanMacTests {
         }
         let scan = try await mac.scan()
         let moved = try await mac.progress(scan, [.largeFiles: ["~/Documents/holiday.mov"]])
-        #expect(!moved.isEmpty && moved.allSatisfy { $0.removedBytes == 0 })
+        #expect(moved.map(\.doneItems) == [0, 1] && moved.allSatisfy { $0.kind == .largeFiles && $0.removedBytes == 0 })
         let second = try await mac.scan()
         let freed = try await mac.progress(second, [.cachesAndLogs: ["~/Library/Caches/com.example.tool"]])
         #expect(freed.last?.removedBytes == 8192 + 1500 * 4096)
+        let start = try CleanupProgress(kind: .cachesAndLogs, doneItems: 0, totalItems: 1, removedBytes: 0)
+        #expect(freed.first == start && freed.allSatisfy { $0.kind == .cachesAndLogs })
         #expect(freed.count < 40)
         await mac.end()
     }

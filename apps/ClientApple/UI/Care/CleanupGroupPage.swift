@@ -79,11 +79,18 @@ struct CleanupGroupPage: View {
             ForEach(entries, id: \.path) { entry in
                 KitRow(
                     verbatimTitle: CleanupItem.name(of: entry.path),
-                    subtitle: ClientCareCopy.denialReasonLabel(entry.reason)
+                    verbatimSubtitle: entry.cleanupDetail
                 )
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+}
+
+extension CareSkippedEntry {
+    var cleanupDetail: String {
+        let reason = String(localized: ClientCareCopy.denialReasonLabel(reason))
+        return CleanupTool(displayPath: path) == nil ? reason : "\(path)\n\(reason)"
     }
 }
 
@@ -93,10 +100,13 @@ extension CleanupItem {
     }
 
     var place: String {
-        label == nil ? String(path.dropLast(Self.name(of: path).count + 1)) : path
+        guard label == nil, CleanupTool(displayPath: path) == nil else {
+            return path
+        }
+        return String(path.dropLast(Self.name(of: path).count + 1))
     }
 
     static func name(of path: String) -> String {
-        path.split(separator: "/").last.map(String.init) ?? path
+        CleanupTool(displayPath: path)?.name ?? path.split(separator: "/").last.map(String.init) ?? path
     }
 }

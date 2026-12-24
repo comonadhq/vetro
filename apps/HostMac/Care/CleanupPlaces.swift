@@ -31,21 +31,7 @@ enum CleanupPlaces {
     static let trash = [".Trash"]
 
     private static let xcode = ["Library", "Developer", "Xcode"]
-    private static let packageCacheNames = ["org.swift.swiftpm", "Homebrew", "Yarn", "pnpm", "pip", "CocoaPods"]
-    private static let buildCacheNames = ["go-build"]
     private static let sharedCacheNames = ["Google"]
-    private static let packageFolders = [
-        [".npm", "_cacache"],
-        [".bun", "install", "cache"],
-        [".gradle", "caches"],
-        [".gradle", "wrapper", "dists"],
-        [".cargo", "registry", "cache"],
-        [".cargo", "registry", "src"],
-        [".cargo", "registry", "index"],
-        [".cargo", "git", "db"],
-        [".cargo", "git", "checkouts"],
-        ["go", "pkg", "mod"]
-    ]
     private static let deviceSupportNames = [
         "iOS DeviceSupport",
         "watchOS DeviceSupport",
@@ -66,9 +52,9 @@ enum CleanupPlaces {
         case .cachesAndLogs:
             each(caches) + sharedCacheNames.flatMap { each(caches + [$0]) } + each(["Library", "Logs"])
         case .buildData:
-            each(xcode + ["DerivedData"]) + buildCacheNames.map(cacheFolder)
+            each(xcode + ["DerivedData"]) + CleanupTool.buildCaches.map { folder($0.folder) }
         case .packageCaches:
-            packageCacheNames.map(cacheFolder) + packageFolders.map(folder) + restsOfPackageFolders
+            CleanupTool.packageCaches.map { folder($0.folder) } + restsOfPackageFolders
         case .deviceSupport:
             deviceSupportNames.flatMap { each(xcode + [$0]) }
         case .simulators:
@@ -84,7 +70,9 @@ enum CleanupPlaces {
         }
     }
 
-    private static let restsOfPackageFolders = Set(packageFolders.map { Array($0.dropLast()) }).map {
+    private static let restsOfPackageFolders = Set(
+        CleanupTool.packageCaches.filter { !isInCaches($0.folder) }.map { Array($0.folder.dropLast()) }
+    ).map {
         CleanupPlace(folder: $0, reach: .restOfARemoval)
     }
 
@@ -95,7 +83,13 @@ enum CleanupPlaces {
     }
 
     static func isListedAsAnotherItem(_ relativeParts: [String]) -> Bool {
-        (packageCacheNames + buildCacheNames + sharedCacheNames).contains { relativeParts == caches + [$0] }
+        let tools = CleanupTool.packageCaches + CleanupTool.buildCaches
+        let listed = tools.map(\.folder).filter(isInCaches) + sharedCacheNames.map { caches + [$0] }
+        return listed.contains(relativeParts)
+    }
+
+    private static func isInCaches(_ folder: [String]) -> Bool {
+        folder.dropLast() == caches[...]
     }
 
     private static func each(_ parts: [String]) -> [CleanupPlace] {
@@ -104,9 +98,5 @@ enum CleanupPlaces {
 
     private static func folder(_ parts: [String]) -> CleanupPlace {
         CleanupPlace(folder: parts, reach: .folderItself)
-    }
-
-    private static func cacheFolder(_ name: String) -> CleanupPlace {
-        folder(caches + [name])
     }
 }

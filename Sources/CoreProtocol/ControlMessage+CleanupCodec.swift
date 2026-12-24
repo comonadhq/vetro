@@ -36,6 +36,7 @@ extension ControlMessage {
         case let .progress(requestID, progress):
             writer.writeUInt8(CleanupMessageKind.progress.rawValue)
             writer.writeUUID(requestID)
+            writer.writeUInt8(progress.kind.rawValue)
             writer.writeUInt32(progress.doneItems)
             writer.writeUInt32(progress.totalItems)
             writer.writeUInt64(progress.removedBytes)
@@ -72,6 +73,7 @@ extension ControlMessage {
             return try .clean(requestID: requestID, previewID: previewID, decodeSelection(&reader))
         case .progress:
             return try .progress(requestID: requestID, CleanupProgress(
+                kind: decodeGroupKind(&reader),
                 doneItems: reader.readUInt32(),
                 totalItems: reader.readUInt32(),
                 removedBytes: reader.readUInt64()
