@@ -24,7 +24,7 @@ struct HostDisplaySurfaceState {
     var pendingSurfaceActivationTokens: Set<UUID> = []
     var hasDeferredDisplayCheck = false
     var hasDeferredUnlockRecovery = false
-    var isAutomaticRestartInFlight = false
+    var isUnlockCaptureRestartInFlight = false
     var observedLockCycle: UInt64 = 0
     var recoveredLockCycle: UInt64?
     var inactiveFollowUpLockCycleUsed: UInt64?
@@ -254,6 +254,7 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         guard isHosting, activeSessionID == sessionID else { return }
+        let endsUserStop = surfaceState.isCaptureSuppressedByUserStop
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
             let opEpoch = beginSurfaceOperation()
             let virtualID = await virtualDisplayManager.activeVirtualDisplayID(for: sessionID)
@@ -265,7 +266,8 @@ extension HostSessionController {
                 isVirtual: isVirtual,
                 aspect: aspect,
                 codec: surfaceState.activeCodec,
-                welcomeGate: gate
+                welcomeGate: gate,
+                endsUserStop: endsUserStop
             )
             let result = await activateDisplaySurface(options, sessionID: sessionID)
             guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }

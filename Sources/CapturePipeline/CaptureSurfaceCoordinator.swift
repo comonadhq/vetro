@@ -388,6 +388,9 @@
                   activeOwnerID == context.ownerID,
                   activeStreamID == context.streamID
             else {
+                if reason == .userStopped {
+                    await callbacks.onWindowInactiveWithReason?(context.ownerID, context.streamID, reason)
+                }
                 return
             }
             captureEpoch &+= 1

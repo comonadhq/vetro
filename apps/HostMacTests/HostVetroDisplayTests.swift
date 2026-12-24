@@ -9,6 +9,54 @@ import Testing
 @Suite("Host Vetro Display")
 @MainActor
 struct HostVetroDisplayTests {
+    @Test(
+        "A stop at the Mac during a display request keeps the picture off [control:host-vetro-stop]",
+        arguments: [false, true]
+    )
+    func stopDuringADisplayRequestHolds(isUnavailable: Bool) async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        #expect(try await ask(harness, width: 1920).rejection == nil)
+        let starts = await harness.captureSource.startCallCount()
+
+        await harness.virtualDisplays.setUnavailable(isUnavailable)
+        await harness.virtualDisplays.armConfigurePause()
+        let request = UUID()
+        try await harness.send(Self.configure(request, width: 2400))
+        await harness.virtualDisplays.waitForConfigureEntry()
+        await harness.captureSource.simulateDisplayInactive(reason: .userStopped)
+        try await waitUntilMain { harness.controller.surfaceState.isCaptureSuppressedByUserStop }
+        await harness.virtualDisplays.resumePausedConfigure()
+
+        let answer = try await harness.answer(to: request)
+        #expect(answer.surfaceRevision == 0)
+        #expect(answer.rejection == (isUnavailable ? .virtualDisplayUnavailable : .captureFailed))
+        #expect(await harness.captureSource.startCallCount() == starts)
+        #expect(harness.controller.surfaceState.isCaptureSuppressedByUserStop)
+    }
+
+    @Test("A stop at the Mac during the start of a window keeps the window off [control:host-vetro-stop-window]")
+    func stopDuringAWindowStartHolds() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        let window = try await firstWindow(harness)
+
+        await harness.captureSource.blockNextWindowStart()
+        let request = UUID()
+        try await harness.send(.focusWindow(requestID: request, identity: window))
+        await harness.captureSource.awaitWindowStartEntered()
+        await harness.captureSource.simulateDisplayInactive(reason: .userStopped)
+        try await waitUntilMain { harness.controller.surfaceState.isCaptureSuppressedByUserStop }
+        await harness.captureSource.releaseBlockedWindowStart()
+
+        let answer = try await harness.answer(to: request)
+        #expect(answer.surfaceRevision == 0)
+        #expect(answer.rejection == .captureFailed)
+        #expect(harness.controller.surfaceState.isCaptureSuppressedByUserStop)
+        #expect(!harness.controller.isCaptureActive)
+    }
+
     @Test("The end of a display that is not on the screen keeps the picture [control:host-vetro-off-unseen]")
     func endOfAnUnseenDisplayKeepsThePicture() async throws {
         let harness = try await start()

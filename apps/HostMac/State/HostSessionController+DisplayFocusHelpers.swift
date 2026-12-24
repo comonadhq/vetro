@@ -97,6 +97,12 @@ extension HostSessionController {
                         streamID: receipt.streamID,
                         token: receipt.token
                     )
+                    await handleWindowSurfaceStartFailure(
+                        .encoderInvalidated,
+                        activation: activation,
+                        streamID: streamID,
+                        on: host
+                    )
                     return
                 }
                 surfaceState.activeWindowEntry = entry
@@ -295,8 +301,8 @@ extension HostSessionController {
         _ options: DisplayActivationOptions,
         sessionID: UUID
     ) async -> Result<CaptureSurfaceReceipt, CaptureError> {
-        guard isHosting, activeSessionID == sessionID, let arbiter = sessionArbiter else {
-            return .failure(.encoderInvalidated)
+        guard isHosting, activeSessionID == sessionID, let arbiter = sessionArbiter, mayStart(options) else {
+            return .failure(surfaceState.isCaptureSuppressedByUserStop ? .userStopped : .encoderInvalidated)
         }
         let streamID = UUID()
         surfaceState.activeDisplayStreamID = streamID
@@ -357,6 +363,10 @@ extension HostSessionController {
         }
     }
 
+    private func mayStart(_ options: DisplayActivationOptions) -> Bool {
+        options.endsUserStop || !surfaceState.isCaptureSuppressedByUserStop
+    }
+
     private func handleDisplayActivationError(
         _ error: CaptureError,
         options: DisplayActivationOptions,
@@ -382,7 +392,8 @@ extension HostSessionController {
                 isVirtual: options.isVirtual,
                 aspect: options.aspect,
                 codec: .h264,
-                welcomeGate: options.welcomeGate
+                welcomeGate: options.welcomeGate,
+                endsUserStop: options.endsUserStop
             )
             return await activateDisplaySurface(fallbackOptions, sessionID: sessionID)
         }

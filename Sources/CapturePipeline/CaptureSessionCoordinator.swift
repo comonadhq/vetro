@@ -379,8 +379,12 @@
             reason: DisplayStreamInactiveReason,
             onInactive: (@Sendable (UUID, UUID, DisplayStreamInactiveReason) async -> Void)?
         ) async {
-            guard isCapturing, captureEpoch == epoch, activeOwnerID == ownerID,
-                  activeStreamID == streamID else { return }
+            guard isCapturing, captureEpoch == epoch, activeOwnerID == ownerID, activeStreamID == streamID else {
+                if reason == .userStopped, let ownerID {
+                    await onInactive?(ownerID, streamID, reason)
+                }
+                return
+            }
             captureEpoch &+= 1
             let previous = detachActiveResources()
             lastInactiveReason = InactiveStreamRecord(ownerID: ownerID, streamID: streamID, reason: reason)
