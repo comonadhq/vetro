@@ -283,10 +283,11 @@ final class VoiceOverUITests: XCTestCase {
     }
 
     private func expandSheet(in app: XCUIApplication) {
-        let grabber = app.buttons["Sheet Grabber"]
-        XCTAssertTrue(grabber.waitForExistence(timeout: 5))
-        grabber.tap()
         XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
+        let grabber = app.buttons["Sheet Grabber"]
+        if grabber.exists {
+            grabber.tap()
+        }
     }
 
     private func show(_ screen: String, in app: XCUIApplication) throws {
@@ -338,5 +339,18 @@ extension VoiceOverUITests {
             XCTAssertTrue(app.staticTexts["Windows"].waitForExistence(timeout: 10))
             try performStrictAudit(on: app, screen: "display-focus-\(name)")
         }
+    }
+
+    func testPhotosAndImagesVoiceOverAudit() throws {
+        let app = launch("send-photos")
+        XCTAssertTrue(app.buttons["photos.cancel"].waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(app.buttons["photos.cancel"].frame.height, Self.minTargetPoints)
+        try performStrictAudit(on: app, screen: "send-photos")
+        try show("send-photos-result", in: app)
+        XCTAssertTrue(app.buttons["photos.done"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "send-photos-result")
+        try show("clipboard-large-image", in: app)
+        XCTAssertTrue(app.buttons["Send as File"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "clipboard-large-image")
     }
 }

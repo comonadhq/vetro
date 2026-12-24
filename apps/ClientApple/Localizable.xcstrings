@@ -1,6 +1,183 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "A copied image is on its way." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kopiertes Bild ist unterwegs."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A copied image is on its way."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya se está enviando una imagen copiada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une image copiée est en cours d’envoi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È già in corso l’invio di un’immagine copiata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーした画像を送信中です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "복사한 이미지를 보내는 중입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma imagem copiada já está sendo enviada."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在发送拷贝的图像。"
+          }
+        }
+      }
+    },
+    "Verifying" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geprüft"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인 중"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在验证"
+          }
+        }
+      }
+    },
+    "Waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartet"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En espera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In attesa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待機中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대기 중"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguardando"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待中"
+          }
+        }
+      }
+    },
     "Has a message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -646,6 +823,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请等待，或在“这台 Mac”中取消。"
+          }
+        }
+      }
+    },
+    "Wait until the Mac has it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warte, bis der Mac es hat."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wait until the Mac has it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espera a que el Mac la tenga."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendez que le Mac l’ait reçue."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendi che il Mac l’abbia ricevuta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macに届くまでお待ちください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 받을 때까지 기다리세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguarde até o Mac recebê-la."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请等待 Mac 收到它。"
           }
         }
       }
@@ -6094,6 +6330,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此地址上响应的是另一台 Mac，或者两个 Vetro App 的版本不匹配。请先更新这两个 App，然后在 Mac 上的 Vetro 中打开“Devices”，查找这台设备。"
+          }
+        }
+      }
+    },
+    "Another transfer is on its way. Wait for it, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine andere Übertragung läuft. Warte darauf und versuche es dann erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another transfer is on its way. Wait for it, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya hay otra transferencia en curso. Espera a que termine e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre transfert est en cours. Attendez qu’il finisse, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È già in corso un altro trasferimento. Attendi che finisca, poi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の転送が進行中です。終わってから、もう一度試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 전송이 진행 중입니다. 끝난 다음 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outra transferência está em andamento. Aguarde e tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一项传输正在进行。请等待完成，然后重试。"
           }
         }
       }
@@ -19432,6 +19727,124 @@
         }
       }
     },
+    "Getting %@ from Photos (%lld%%)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird aus Fotos geholt (%lld %%)"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getting %@ from Photos (%lld%%)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obteniendo %@ de Fotos (%lld %%)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récupération de %@ depuis Photos (%lld %%)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recupero di %@ da Foto (%lld%%)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を写真から取得中（%lld%%）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 앱에서 %@ 가져오는 중(%lld%%)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtendo %@ do Fotos (%lld%%)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在从“照片”获取 %@（%lld%%）"
+          }
+        }
+      }
+    },
+    "Getting it from Photos, %lld%%" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird aus Fotos geholt, %lld %%"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getting it from Photos, %lld%%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obteniéndolo de Fotos, %lld %%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récupération depuis Photos, %lld %%"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recupero da Foto, %lld%%"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真から取得中、%lld%%"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 앱에서 가져오는 중, %lld%%"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtendo do Fotos, %lld%%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在从“照片”获取，%lld%%"
+          }
+        }
+      }
+    },
     "Gives a sound and a light tap for each Mac key." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21493,6 +21906,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保留为按键"
+          }
+        }
+      }
+    },
+    "Keep Vetro open until all items are on the Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass Vetro geöffnet, bis alle Objekte auf dem Mac sind."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Vetro open until all items are on the Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén Vetro abierto hasta que todos los ítems estén en el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardez Vetro ouvert jusqu’à ce que tous les éléments soient sur le Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni Vetro aperto finché tutti gli elementi non sono sul Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての項目がMacに届くまで、Vetroを開いたままにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 항목이 Mac에 도착할 때까지 Vetro를 열어 두세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha o Vetro aberto até que todos os itens estejam no Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在所有项目到达 Mac 之前，请保持 Vetro 打开。"
           }
         }
       }
@@ -37250,6 +37722,65 @@
         }
       }
     },
+    "Saved to Downloads" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Downloads“ gesichert"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved to Downloads"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado en Descargas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré dans Téléchargements"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvato in Download"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ダウンロード」に保存しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다운로드에 저장됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvo em Transferências"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已存到“下载”"
+          }
+        }
+      }
+    },
     "Saves a file in Downloads on the Mac." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37364,6 +37895,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仅在此设备上保存画面响应轻点的速度。"
+          }
+        }
+      }
+    },
+    "Saves photos and videos in Downloads on the Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichert Fotos und Videos in Downloads auf dem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves photos and videos in Downloads on the Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda fotos y vídeos en Descargas en el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistre des photos et des vidéos dans Téléchargements sur le Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva foto e video in Download sul Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真やビデオをMacの「ダウンロード」に保存します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진과 비디오를 Mac의 다운로드 폴더에 저장합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva fotos e vídeos em Transferências no Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将照片和视频保存到 Mac 的“下载”文件夹。"
           }
         }
       }
@@ -38797,6 +39387,65 @@
         }
       }
     },
+    "Send as File" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Datei senden"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send as File"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar como archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer en fichier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invia come file"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルとして送信"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일로 보내기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar como Arquivo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作为文件发送"
+          }
+        }
+      }
+    },
     "Send Clipboard" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -38911,6 +39560,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发送文件"
+          }
+        }
+      }
+    },
+    "Send Photos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos senden"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Photos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar fotos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer des photos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invia foto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を送信"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 보내기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar Fotos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送照片"
           }
         }
       }
@@ -39092,6 +39800,65 @@
         }
       }
     },
+    "Sending, %lld%%" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gesendet, %lld %%"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending, %lld%%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando, %lld %%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi, %lld %%"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invio, %lld%%"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信中、%lld%%"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내는 중, %lld%%"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando, %lld%%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在发送，%lld%%"
+          }
+        }
+      }
+    },
     "Sent clipboard to Mac." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39206,6 +39973,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已发送到 %@"
+          }
+        }
+      }
+    },
+    "Sent. Check Downloads on the Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesendet. Sieh in „Downloads“ auf dem Mac nach."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent. Check Downloads on the Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado. Mira en Descargas en el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyé. Vérifiez Téléchargements sur le Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviato. Controlla Download sul Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信しました。Macの「ダウンロード」を確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보냈습니다. Mac의 다운로드를 확인하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado. Confira Transferências no Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已发送。请查看 Mac 的“下载”文件夹。"
           }
         }
       }
@@ -47201,6 +48027,65 @@
         }
       }
     },
+    "Text and images that you copy on the Mac are also ready here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text und Bilder, die du auf dem Mac kopierst, sind auch hier bereit."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text and images that you copy on the Mac are also ready here."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto y las imágenes que copias en el Mac también están listos aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte et les images que vous copiez sur le Mac sont aussi disponibles ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il testo e le immagini che copi sul Mac sono pronti anche qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macでコピーしたテキストや画像をここでも使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에서 복사한 텍스트와 이미지를 여기서도 사용할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O texto e as imagens que você copia no Mac também ficam prontos aqui."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Mac 上拷贝的文本和图像在这里也可以使用。"
+          }
+        }
+      }
+    },
     "Text for the Mac" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47315,65 +48200,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字大小"
-          }
-        }
-      }
-    },
-    "Text that you copy on the Mac is also ready here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text, den du auf dem Mac kopierst, ist auch hier bereit."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text that you copy on the Mac is also ready here."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El texto que copias en el Mac también está listo aquí."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le texte que vous copiez sur le Mac est aussi disponible ici."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il testo che copi sul Mac è pronto anche qui."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macでコピーしたテキストをここでも使えます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac에서 복사한 텍스트를 여기서도 사용할 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O texto que você copia no Mac também fica pronto aqui."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Mac 上拷贝的文本在这里也可以使用。"
           }
         }
       }
@@ -49089,6 +49915,65 @@
         }
       }
     },
+    "The clipboard takes images up to 16 MB and 50 megapixels. Send this image as a file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zwischenablage nimmt Bilder bis 16 MB und 50 Megapixel. Sende dieses Bild als Datei."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The clipboard takes images up to 16 MB and 50 megapixels. Send this image as a file."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El portapapeles admite imágenes de hasta 16 MB y 50 megapíxeles. Envía esta imagen como archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le presse-papiers accepte des images jusqu’à 16 Mo et 50 mégapixels. Envoyez cette image comme fichier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli appunti accettano immagini fino a 16 MB e 50 megapixel. Invia questa immagine come file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリップボードで送信できる画像は16MB、5,000万画素までです。この画像はファイルとして送信してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클립보드는 16MB, 5천만 화소 이하의 이미지를 지원합니다. 이 이미지는 파일로 보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A área de transferência aceita imagens de até 16 MB e 50 megapixels. Envie esta imagem como arquivo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剪贴板支持最大 16 MB、5000 万像素的图像。请将此图像作为文件发送。"
+          }
+        }
+      }
+    },
     "The connection ended. Connect, then send the file again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49439,6 +50324,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文件大于 100 MB。请选择较小的文件。"
+          }
+        }
+      }
+    },
+    "The image on the Mac clipboard is over 16 MB or 50 megapixels. Copy a smaller image on the Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Bild in der Zwischenablage des Mac hat mehr als 16 MB oder 50 Megapixel. Kopiere auf dem Mac ein kleineres Bild."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image on the Mac clipboard is over 16 MB or 50 megapixels. Copy a smaller image on the Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La imagen del portapapeles del Mac supera los 16 MB o los 50 megapíxeles. Copia una imagen más pequeña en el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’image du presse-papiers du Mac dépasse 16 Mo ou 50 mégapixels. Copiez une image plus petite sur le Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’immagine negli appunti del Mac supera 16 MB o 50 megapixel. Copia un’immagine più piccola sul Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macのクリップボードの画像が16MBまたは5,000万画素を超えています。Macで小さい画像をコピーしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 클립보드의 이미지가 16MB 또는 5천만 화소를 초과합니다. Mac에서 더 작은 이미지를 복사하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A imagem da área de transferência do Mac passa de 16 MB ou 50 megapixels. Copie uma imagem menor no Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 剪贴板中的图像超过 16 MB 或 5000 万像素。请在 Mac 上拷贝较小的图像。"
           }
         }
       }
@@ -50383,6 +51327,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac 无法显示此内容。请选择其他显示器或窗口。"
+          }
+        }
+      }
+    },
+    "The Mac could not take the image. Copy it again, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac konnte das Bild nicht übernehmen. Kopiere es erneut und versuche es dann noch einmal."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac could not take the image. Copy it again, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac no pudo recibir la imagen. Cópiala de nuevo e inténtalo otra vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac n’a pas pu recevoir l’image. Copiez-la à nouveau, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac non ha potuto ricevere l’immagine. Copiala di nuovo, poi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macが画像を受け取れませんでした。もう一度コピーしてから試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에서 이미지를 받지 못했습니다. 다시 복사한 다음 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac não conseguiu receber a imagem. Copie-a de novo e tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 无法接收该图像。请重新拷贝，然后重试。"
           }
         }
       }
@@ -52924,6 +53927,65 @@
         }
       }
     },
+    "The text on the Mac clipboard is larger than 32 KB. Copy a shorter part on the Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text in der Zwischenablage des Mac ist größer als 32 KB. Kopiere auf dem Mac einen kürzeren Teil."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text on the Mac clipboard is larger than 32 KB. Copy a shorter part on the Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto del portapapeles del Mac supera los 32 KB. Copia una parte más corta en el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte du presse-papiers du Mac dépasse 32 Ko. Copiez une partie plus courte sur le Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il testo negli appunti del Mac supera 32 KB. Copia una parte più corta sul Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macのクリップボードのテキストが32KBを超えています。Macで短い部分をコピーしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 클립보드의 텍스트가 32KB보다 큽니다. Mac에서 더 짧은 부분을 복사하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O texto da área de transferência do Mac tem mais de 32 KB. Copie uma parte menor no Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 剪贴板中的文本超过 32 KB。请在 Mac 上拷贝较短的一段。"
+          }
+        }
+      }
+    },
     "The times stay on this device until you export them." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53746,6 +54808,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "还没有分组。"
+          }
+        }
+      }
+    },
+    "There is nothing here that the Mac can paste. Copy a text or an image, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier ist nichts, was der Mac einsetzen kann. Kopiere einen Text oder ein Bild und versuche es dann erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is nothing here that the Mac can paste. Copy a text or an image, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí no hay nada que el Mac pueda pegar. Copia un texto o una imagen e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n’y a rien ici que le Mac puisse coller. Copiez un texte ou une image, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui non c’è nulla che il Mac possa incollare. Copia un testo o un’immagine, poi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macにペーストできるものがありません。テキストか画像をコピーしてから、もう一度試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에 붙여넣을 수 있는 것이 없습니다. 텍스트나 이미지를 복사한 다음 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não há nada aqui que o Mac possa colar. Copie um texto ou uma imagem e tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里没有 Mac 可以粘贴的内容。请拷贝文本或图像，然后重试。"
           }
         }
       }
@@ -64960,6 +66081,65 @@
         }
       }
     },
+    "Vetro on the Mac is too old for images. Update Vetro on the Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro auf dem Mac ist zu alt für Bilder. Aktualisiere Vetro auf dem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro on the Mac is too old for images. Update Vetro on the Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro en el Mac es demasiado antiguo para imágenes. Actualiza Vetro en el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro sur le Mac est trop ancien pour les images. Mettez à jour Vetro sur le Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro sul Mac è troppo vecchio per le immagini. Aggiorna Vetro sul Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MacのVetroが古いため、画像を扱えません。MacのVetroをアップデートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac의 Vetro가 오래되어 이미지를 처리할 수 없습니다. Mac의 Vetro를 업데이트하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro no Mac é antigo demais para imagens. Atualize o Vetro no Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 上的 Vetro 版本过旧，无法处理图像。请更新 Mac 上的 Vetro。"
+          }
+        }
+      }
+    },
     "Vetro on the Mac is too old for this." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -72807,6 +73987,65 @@
         }
       }
     },
+    "macOS does not let Vetro read the clipboard. Allow Vetro in System Settings on the Mac, in Paste from Other Apps." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS lässt Vetro die Zwischenablage nicht lesen. Erlaube Vetro auf dem Mac in den Systemeinstellungen unter „Einsetzen aus anderen Apps“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS does not let Vetro read the clipboard. Allow Vetro in System Settings on the Mac, in Paste from Other Apps."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS no permite que Vetro lea el portapapeles. Permite Vetro en Ajustes del Sistema en el Mac, en Pegar desde otras apps."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ne laisse pas Vetro lire le presse-papiers. Autorisez Vetro dans Réglages Système sur le Mac, dans Coller depuis d’autres apps."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS non permette a Vetro di leggere gli appunti. Consenti Vetro in Impostazioni di Sistema sul Mac, in Incolla da altre app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSがVetroによるクリップボードの読み取りを許可していません。Macのシステム設定の「ほかのAppからペースト」でVetroを許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 Vetro의 클립보드 읽기를 허용하지 않습니다. Mac의 시스템 설정에서 다른 앱에서 붙여넣기 항목에 Vetro를 허용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS não deixa o Vetro ler a área de transferência. Permita o Vetro nos Ajustes do Sistema no Mac, em Colar de Outros Apps."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 不允许 Vetro 读取剪贴板。请在 Mac 的系统设置“从其他 App 粘贴”中允许 Vetro。"
+          }
+        }
+      }
+    },
     "macOS protects this app. Choose another app." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -76347,6 +77586,183 @@
         }
       }
     },
+    "Photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片"
+          }
+        }
+      }
+    },
+    "Photos did not give this item. Open it in Photos, then send it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos hat dieses Objekt nicht geliefert. Öffne es in Fotos und sende es dann erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos did not give this item. Open it in Photos, then send it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos no entregó este ítem. Ábrelo en Fotos y envíalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos n’a pas fourni cet élément. Ouvrez-le dans Photos, puis renvoyez-le."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto non ha fornito questo elemento. Aprilo in Foto, poi invialo di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真アプリからこの項目を取得できませんでした。写真アプリで開いてから、もう一度送信してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 앱에서 이 항목을 가져오지 못했습니다. 사진 앱에서 연 다음 다시 보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Fotos não forneceu este item. Abra-o no Fotos e envie-o novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“照片”未提供此项目。请先在“照片”中打开，然后重新发送。"
+          }
+        }
+      }
+    },
+    "Photos go to Downloads on the Mac. A Live Photo arrives as a photo and a video." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos kommen in den Ordner „Downloads“ auf dem Mac. Ein Live Photo kommt als Foto und Video an."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos go to Downloads on the Mac. A Live Photo arrives as a photo and a video."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las fotos van a Descargas en el Mac. Una Live Photo llega como foto y vídeo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les photos vont dans Téléchargements sur le Mac. Une Live Photo arrive en photo et en vidéo."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le foto vanno in Download sul Mac. Una Live Photo arriva come foto e video."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真はMacの「ダウンロード」に保存されます。Live Photosは写真とビデオとして届きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진은 Mac의 다운로드 폴더에 저장됩니다. Live Photo는 사진과 비디오로 도착합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As fotos vão para Transferências no Mac. Uma Live Photo chega como foto e vídeo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片会存到 Mac 的“下载”文件夹。实况照片会以照片和视频两个文件送达。"
+          }
+        }
+      }
+    },
     "Plays for each key of the Mac keyboard on this screen. Silent mode stops the sound." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -77645,61 +79061,61 @@
         }
       }
     },
-    "Puts your copied text on the Mac." : {
+    "Puts your copied text or image on the Mac." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Überträgt deinen kopierten Text auf den Mac."
+            "value" : "Legt deinen kopierten Text oder dein Bild auf dem Mac ab."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puts your copied text on the Mac."
+            "value" : "Puts your copied text or image on the Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pone en el Mac el texto que copiaste."
+            "value" : "Pone en el Mac el texto o la imagen que copiaste."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Place sur le Mac le texte que vous avez copié."
+            "value" : "Met sur le Mac le texte ou l’image que vous avez copié."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mette sul Mac il testo che hai copiato."
+            "value" : "Mette sul Mac il testo o l’immagine che hai copiato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コピーしたテキストをMacに送ります。"
+            "value" : "コピーしたテキストや画像をMacに入れます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "복사한 텍스트를 Mac에 보냅니다."
+            "value" : "복사한 텍스트나 이미지를 Mac에 넣습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Coloca no Mac o texto que você copiou."
+            "value" : "Coloca no Mac o texto ou a imagem que você copiou."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将你拷贝的文本放到 Mac 上。"
+            "value" : "将你拷贝的文本或图像放到 Mac 上。"
           }
         }
       }

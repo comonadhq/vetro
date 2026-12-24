@@ -399,6 +399,8 @@ actor ProductivityTransportDouble: ClientTransportSession {
         case let .offer(offer):
             let initial = min(offer.size.value, FileReceiveLedger.creditWindowBytes)
             enqueueStatus(.credit(offer.transferID, creditLimit: initial))
+        case let .imageOffer(offer):
+            enqueueStatus(.credit(offer.transferID, creditLimit: offer.size.value))
         case let .chunk(chunk):
             guard !stopCreditAfterInitial else {
                 return

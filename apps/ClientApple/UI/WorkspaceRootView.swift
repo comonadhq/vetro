@@ -147,6 +147,7 @@ struct WorkspaceRootView: View {
                 store.closeHostUpdateSheet()
             }
         }
+        .modifier(PhotoSheets(store: store, isPrivacyLocked: isPrivacyLocked))
         .sheet(item: careSheetBinding) { sheet in
             careSheetView(for: sheet)
         }
@@ -274,6 +275,7 @@ extension WorkspaceRootView {
                 || showingFileImporter
                 || store.tailnetSignInSheet != nil
                 || store.displayFocusState.isDisplayFocusSheetPresented
+                || store.productivity.photos.isShown
                 || store.isResourceSheetPresented
                 || store.isHostUpdateSheetPresented
                 || store.isSleepConfirmationPresented
@@ -370,7 +372,8 @@ private extension WorkspaceRootView {
     }
 
     func dismissAllSheetsForLock() {
-        dismissSheets(keepsPlanPage: false)
+        store.pairingEntry = nil
+        dismissSheetsExceptPairing(keepsPlanPage: false, keepsPhotos: true)
     }
 
     func dismissSheets(keepsPlanPage: Bool, keepsCleanup: Bool = false) {
@@ -378,12 +381,15 @@ private extension WorkspaceRootView {
         dismissSheetsExceptPairing(keepsPlanPage: keepsPlanPage, keepsCleanup: keepsCleanup)
     }
 
-    func dismissSheetsExceptPairing(keepsPlanPage: Bool, keepsCleanup: Bool = false) {
+    func dismissSheetsExceptPairing(keepsPlanPage: Bool, keepsCleanup: Bool = false, keepsPhotos: Bool = false) {
         store.openPage = nil
         isToolFanOpen = false
         isMacPanelPresented = false
         store.closeMenuSearch()
         store.closeShortcutEditor()
+        if !keepsPhotos {
+            store.closePhotos()
+        }
         pendingSheet = nil
         showingFileImporter = false
         store.tailnetSignInSheet = nil

@@ -20,6 +20,7 @@ enum FunctionBlock: Equatable, Sendable {
     case unlockIsOff(LockedMacStep)
     case noRoomToSplit
     case fileIsOnItsWay
+    case imageIsOnItsWay
     case hasFullPlan
     case hardwareKeyboardIsOn
     case macDoesNotAnswer
@@ -44,6 +45,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .unlockIsOff: "This Mac does not let your phone unlock it."
         case .noRoomToSplit: "The screen is too low for this."
         case .fileIsOnItsWay: "Another file is on its way."
+        case .imageIsOnItsWay: "A copied image is on its way."
         case .hasFullPlan: "You already have the full plan."
         case .hardwareKeyboardIsOn: "A hardware keyboard is connected."
         case .macDoesNotAnswer: "This Mac does not answer now."
@@ -70,6 +72,7 @@ enum FunctionBlock: Equatable, Sendable {
         case let .unlockIsOff(step): step.sentence
         case .noRoomToSplit: "Turn the device upright."
         case .fileIsOnItsWay: "Wait for it, or cancel it in This Mac."
+        case .imageIsOnItsWay: "Wait until the Mac has it."
         case .hasFullPlan: "Open Settings, then Plan, to see it."
         case .hardwareKeyboardIsOn: "Disconnect it to use this keyboard."
         case .macDoesNotAnswer: "Open This Mac to see the reason."
@@ -108,7 +111,7 @@ struct FunctionNeed: Sendable {
     }
 
     static let roomToSplit = Self { facts, _ in facts.canSplit ? nil : .noRoomToSplit }
-    static let noOtherFile = Self { facts, _ in facts.controlBlock ?? (facts.isSendingFile ? .fileIsOnItsWay : nil) }
+    static let noOtherFile = Self { facts, _ in facts.controlBlock ?? facts.transferBlock }
     static let sharing = Self { facts, _ in facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) }
     static let textSizes = Self { facts, _ in
         facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped, .screenLocked]) ?? facts.textSizes.block
@@ -174,6 +177,7 @@ struct FunctionFacts: Equatable, Sendable {
     var isUnlockOn = true
     var canSplit = true
     var isSendingFile = false
+    var isSendingImage = false
     var hasFullPlan = false
     var connectedMacKey: String?
     var silentMacs: Set<String> = []
@@ -195,6 +199,10 @@ extension VetroFunction {
 }
 
 private extension FunctionFacts {
+    var transferBlock: FunctionBlock? {
+        isSendingImage ? .imageIsOnItsWay : isSendingFile ? .fileIsOnItsWay : nil
+    }
+
     var controlBlock: FunctionBlock? {
         guard hasPlan else {
             return .needsPlan
@@ -268,6 +276,7 @@ extension WorkspaceStore {
             isUnlockKnown: negotiatedProtocolFeatures?.contains(.biometricLockScreenUnlock) == true,
             isUnlockOn: isMacUnlockReady,
             isSendingFile: fileTransferMenuMode != .send,
+            isSendingImage: productivity.isClipboardImageOnItsWay,
             hasFullPlan: !entitlementSnapshot.mode.requiresSubscriptionCheck || entitlementSnapshot.plan == .once,
             connectedMacKey: activeConnectedHostPublicKeyHex,
             silentMacs: Set(macChoices.filter { !$0.canSwitch && !$0.isPresent }.map(\.id))

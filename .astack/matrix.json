@@ -65,6 +65,7 @@
     "docs/reference/b20-s9-function-search-contract.md",
     "docs/reference/b20-s10-first-screen-macs-contract.md",
     "docs/reference/b20-s11-open-window-contract.md",
+    "docs/reference/b22-s1-photos-and-images-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
@@ -397,6 +398,10 @@
     "apps/ClientAppleTests/MacStateTests.swift",
     "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
     "apps/ClientAppleTests/RecentWindowTests.swift",
+    "Tests/CoreProtocolTests/ClipboardImageProtocolTests.swift",
+    "apps/ClientAppleTests/ClientClipboardImageTests.swift",
+    "apps/ClientAppleTests/ClientPhotoTests.swift",
+    "apps/HostMacTests/HostClipboardImageTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -3982,6 +3987,90 @@
         "recent-windows-forget",
         "recent-windows-other-mac",
         "recent-windows-other-wait"
+      ]
+    },
+    {
+      "criterion": "PHOTO-1",
+      "controls": [
+        "client-photos-order"
+      ]
+    },
+    {
+      "criterion": "PHOTO-2",
+      "controls": [
+        "client-photos-live"
+      ]
+    },
+    {
+      "criterion": "PHOTO-3",
+      "controls": [
+        "client-photos-icloud",
+        "client-photos-cancel",
+        "client-photos-verifying",
+        "client-file-early-cancel",
+        "client-file-cancel-window"
+      ]
+    },
+    {
+      "criterion": "PHOTO-4",
+      "controls": [
+        "client-photos-session",
+        "client-photos-refused",
+        "client-photos-lock",
+        "client-photos-lock-sheet",
+        "client-photos-lost"
+      ]
+    },
+    {
+      "criterion": "IMAGE-1",
+      "controls": [
+        "client-image-push",
+        "client-image-second-tap",
+        "host-clipboard-image-push"
+      ]
+    },
+    {
+      "criterion": "IMAGE-2",
+      "controls": [
+        "clipboard-choice",
+        "clipboard-picture",
+        "host-clipboard-image-copy",
+        "host-clipboard-image-newest",
+        "host-clipboard-image-push-wins",
+        "host-clipboard-image-stop",
+        "client-image-receive"
+      ]
+    },
+    {
+      "criterion": "IMAGE-3",
+      "controls": [
+        "clipboard-private",
+        "clipboard-private-real",
+        "host-clipboard-private",
+        "host-clipboard-late-mark"
+      ]
+    },
+    {
+      "criterion": "IMAGE-4",
+      "controls": [
+        "host-clipboard-notice",
+        "client-image-large",
+        "client-clipboard-notice"
+      ]
+    },
+    {
+      "criterion": "IMAGE-5",
+      "controls": [
+        "clipboard-image-wire",
+        "clipboard-image-limits",
+        "clipboard-image-direction",
+        "clipboard-image-start",
+        "host-clipboard-image-refused",
+        "clipboard-staging",
+        "clipboard-own-receiver",
+        "client-image-refused",
+        "client-image-late",
+        "client-image-alone"
       ]
     },
     {

@@ -24,6 +24,7 @@ struct FunctionBlockTests {
         BlockCase(.sendFile, locked, nil),
         BlockCase(.sendFile, facts { ($0.hasPlan, $0.isInputOpen) = (false, false) }, .needsPlan),
         BlockCase(.sendFile, facts { $0.isSendingFile = true }, .fileIsOnItsWay),
+        BlockCase(.sendFile, facts { $0.isSendingImage = true }, .imageIsOnItsWay),
         BlockCase(.freeUpSpace, password, nil),
         BlockCase(
             .freeUpSpace,

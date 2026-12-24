@@ -57,6 +57,9 @@
         case appPreview = "app-preview"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
+        case sendPhotos = "send-photos"
+        case sendPhotosResult = "send-photos-result"
+        case clipboardLargeImage = "clipboard-large-image"
         case settings
         case settingsDeviceGroups = "settings-device-groups"
         case settingsGeneral = "settings-general"
@@ -214,6 +217,9 @@
             case .appPreview: CareFixture.appPreview
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock
+            case .sendPhotos: PhotosFixture.sending
+            case .sendPhotosResult: PhotosFixture.finished
+            case .clipboardLargeImage: PhotosFixture.largeImage
             case .settings: SettingsFixture.root
             case .settingsDeviceGroups: SettingsFixture.deviceGroups
             case .settingsGeneral: SettingsFixture.general

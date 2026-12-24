@@ -102,6 +102,14 @@ final class ClientProductivityState {
     @ObservationIgnored var lastAppliedHostClipboardRevision: UInt64 = 0
     var droppedHostClipboardCount = 0
     var clipboardPushStatus: ClientClipboardPushStatus = .idle
+    var hostClipboardNotice: LocalizedStringResource?
+    @ObservationIgnored var incomingImage = IncomingClipboardImage()
+    var photos = ClientPhotoQueue()
+    @ObservationIgnored var photoLoad: FileLoad?
+    let transferFolder = WorkspaceStore.transferFolders.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    var isClipboardImageOnItsWay = false
+    @ObservationIgnored var phoneCopyCount = 0
+    @ObservationIgnored var sentCopyCount = 0
     var frontmostAppBundleID: FrontmostAppBundleID?
     @ObservationIgnored var hasFrontmostAppReport = false
     var activeShortcutPreset: ShortcutPreset = .universal
@@ -266,7 +274,7 @@ extension WorkspaceStore {
             if isDictationQuestionOpen {
                 dismissDictationDownload()
             }
-            productivity.clipboardPushStatus = .idle
+            clearClipboardPush()
             productivity.activeClipboardSyncGeneration = 0
         } else if !isSceneActive {
             cancelDictationSynchronously(reason: .backgrounded)
@@ -344,6 +352,8 @@ extension WorkspaceStore {
         productivity.activeClipboardSyncGeneration = 0
         productivity.lastAppliedHostClipboardRevision = 0
         productivity.clipboardPushStatus = .idle
+        endClipboardImagesWithSession()
+        endPhotosWithSession()
         productivity.frontmostAppBundleID = nil
         productivity.hasFrontmostAppReport = false
         productivity.activeShortcutPreset = .universal
@@ -372,6 +382,8 @@ extension WorkspaceStore {
             productivity.fileTransferProgress = .unconfirmed(fileName: fileName)
         case let .preparing(fileName), let .sending(_, fileName, _, _):
             productivity.fileTransferProgress = .failed(fileName: fileName, failure: .disconnected)
+        case .loading:
+            productivity.fileTransferProgress = .idle
         case .idle, .saved, .unconfirmed, .failed, .unsent:
             break
         }

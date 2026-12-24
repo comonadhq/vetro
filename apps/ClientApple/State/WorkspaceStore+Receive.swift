@@ -57,6 +57,8 @@ extension WorkspaceStore {
             renderVideoPacket(packet)
         case let .acceptMedia(.acceptAudio(packet)):
             handleIncomingAudioPacket(packet)
+        case let .acceptMedia(.acceptBulk(frame)):
+            await handleIncomingBulk(frame, token: token)
         case let .terminate(reason):
             if reason == .hostUpdating,
                hadHostRemoteUpdate,
@@ -69,7 +71,7 @@ extension WorkspaceStore {
                 cancelFailover()
                 await tearDownDroppedSession(end: SessionEnd(reason), token: token, allowAutoFailover: false)
             }
-        case .acceptInput, .acceptMedia:
+        case .acceptInput:
             break
         }
     }
@@ -101,7 +103,7 @@ extension WorkspaceStore {
             await handleIncomingAddresses(list, token: token)
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult:
             await applyMacAccessControl(message, token: token)
-        case .menuSearchAnswer, .menuRunResult, .windows:
+        case .menuSearchAnswer, .menuRunResult, .windows, .clipboard:
             await applyToolControl(message)
         case .pong:
             macAnsweredPing()
@@ -138,10 +140,10 @@ extension WorkspaceStore {
     }
 
     private func applyToolControl(_ message: ControlMessage) async {
-        if case let .windows(windows) = message {
-            await handleIncomingWindows(windows)
-        } else {
-            applyMenuControl(message)
+        switch message {
+        case let .windows(message): await handleIncomingWindows(message)
+        case let .clipboard(message): handleIncomingClipboard(message)
+        default: applyMenuControl(message)
         }
     }
 

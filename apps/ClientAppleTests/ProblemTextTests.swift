@@ -283,6 +283,12 @@ struct ProblemTextTests {
 
     private static let textsOfFiles = FileTransferFailure.allCases.filter { $0 != .cancelledByClient }
         .map(ClientFileTransferProgress.failureMessage) + UnsentFileReason.allCases.map(\.message)
+        + clipboard.compactMap(\.noticeText) + ClipboardNotice.allCases.map(\.message)
+        + [ClientPhotoQueue.State.notLoaded.text]
+
+    private static let clipboard: [ClientClipboardPushStatus] = [
+        .empty, .tooLarge, .imageTooLarge(URL(filePath: "/a.png")), .imageRefused, .macTooOld, .busy
+    ]
 
     private static let textsOfTheMac = UnlockActionStatus.allCases
         .filter { ![.unlocked, .refusedNotLocked].contains($0) }

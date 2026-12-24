@@ -241,6 +241,7 @@ extension WorkspaceRootView {
                         openMacDetails: activeHost.map { host in { store.openPage = .macDetails(host) } },
                         openSettings: { store.openPage = .settings }
                     ),
+                    screenHeight: screen.height - places.snapshot.safeArea.top - places.snapshot.safeArea.bottom,
                     closeThen: { action in
                         afterMacPanel = action
                         isMacPanelPresented = false

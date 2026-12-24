@@ -7,8 +7,8 @@ extension VetroFunction {
     ]
     static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, arrangeWindows]
     static let thisMac = [
-        switchMac, macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, trackingSpeed, macResources,
-        freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac, endSession
+        switchMac, macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, sendPhotos, zoom, trackingSpeed,
+        macResources, freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac, endSession
     ]
 
     static let pointer = VetroFunction(
@@ -153,7 +153,7 @@ extension VetroFunction {
         id: "clipboardSync",
         place: .thisMac,
         title: "Clipboard Sync",
-        sentence: "Text that you copy on the Mac is also ready here.",
+        sentence: "Text and images that you copy on the Mac are also ready here.",
         glyph: KitRowGlyph(systemImage: "arrow.triangle.2.circlepath", tint: .blue),
         words: ["Copy", "Paste"]
     )
@@ -168,7 +168,7 @@ extension VetroFunction {
         id: "sendClipboard",
         place: .thisMac,
         title: "Send Clipboard",
-        sentence: "Puts your copied text on the Mac.",
+        sentence: "Puts your copied text or image on the Mac.",
         glyph: KitRowGlyph(systemImage: "doc.on.clipboard", tint: .blue),
         words: ["Copy", "Paste"],
         need: .control
@@ -179,6 +179,14 @@ extension VetroFunction {
         title: "Send File",
         sentence: "Saves a file in Downloads on the Mac.",
         glyph: KitRowGlyph(systemImage: "arrow.up.doc", tint: .blue),
+        need: .noOtherFile
+    )
+    static let sendPhotos = VetroFunction(
+        id: "sendPhotos",
+        place: .thisMac,
+        title: "Send Photos",
+        sentence: "Saves photos and videos in Downloads on the Mac.",
+        glyph: KitRowGlyph(systemImage: "photo.on.rectangle", tint: .blue),
         need: .noOtherFile
     )
     static let zoom = VetroFunction(

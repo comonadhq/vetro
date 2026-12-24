@@ -127,6 +127,7 @@ struct FunctionStart {
         Self("store.sendClipboardAction", in: "MacPanelView.swift", of: ["sendClipboard"]),
         Self("pushClipboardToHost(", in: "VetroAction.swift", of: ["sendClipboard"]),
         Self("showingFileImporter = true", in: "WorkspaceRootView+Workspace.swift", of: ["sendFile"]),
+        Self("store.openPhotoPicker(", in: "MacPanelView.swift", of: ["sendPhotos"]),
         Self("ZoomScaleControlView(", in: "MacPanelView.swift", of: ["zoom"]),
         Self(
             "store.macToolActions",

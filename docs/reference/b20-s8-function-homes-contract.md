@@ -20,7 +20,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The first item of the Shortcut Bar |
 | Arrange Windows, Displays, Vetro Display, Text Size, Only This Display | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
-| Send Clipboard, Send File, Zoom | This Mac |
+| Send Clipboard, Send File, Send Photos, Zoom | This Mac |
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |
 | Mac Resources, Free Up Space, Remove App, Mac App Update | This Mac |
 | Lock Mac, Sleep Mac, End Session | This Mac |

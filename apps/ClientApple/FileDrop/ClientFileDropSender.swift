@@ -20,6 +20,7 @@ enum UnsentFileReason: CaseIterable, Equatable, Sendable {
 enum ClientFileTransferProgress: Equatable, Sendable {
     case idle
     case preparing(fileName: String)
+    case loading(fileName: String, fraction: Double)
     case sending(transferID: FileTransferID, fileName: String, bytesSent: UInt64, totalBytes: UInt64)
     case verifying(transferID: FileTransferID, fileName: String)
     case saved(fileName: String)
@@ -29,7 +30,7 @@ enum ClientFileTransferProgress: Equatable, Sendable {
 
     var isActive: Bool {
         switch self {
-        case .preparing, .sending, .verifying:
+        case .preparing, .loading, .sending, .verifying:
             true
         case .idle, .saved, .unconfirmed, .failed, .unsent:
             false
@@ -38,7 +39,7 @@ enum ClientFileTransferProgress: Equatable, Sendable {
 
     var canCancel: Bool {
         switch self {
-        case .preparing, .sending:
+        case .preparing, .loading, .sending:
             true
         case .idle, .verifying, .saved, .unconfirmed, .failed, .unsent:
             false
@@ -53,7 +54,7 @@ enum ClientFileTransferProgress: Equatable, Sendable {
         switch self {
         case .unconfirmed, .failed(_, .disconnected):
             true
-        case .idle, .preparing, .sending, .verifying, .saved, .failed, .unsent:
+        case .idle, .preparing, .loading, .sending, .verifying, .saved, .failed, .unsent:
             false
         }
     }
@@ -62,6 +63,8 @@ enum ClientFileTransferProgress: Equatable, Sendable {
         switch self {
         case .idle, .preparing, .sending, .verifying:
             "arrow.up.doc"
+        case .loading:
+            "photo.on.rectangle"
         case .saved:
             "checkmark.circle"
         case .unconfirmed:
@@ -77,6 +80,8 @@ enum ClientFileTransferProgress: Equatable, Sendable {
             return nil
         case let .preparing(name):
             return "Preparing \(name) for \(macName)…"
+        case let .loading(name, fraction):
+            return "Getting \(name) from Photos (\(Int(fraction * 100))%)"
         case let .sending(_, name, sent, total):
             let pct = total > 0 ? Int((Double(sent) / Double(total)) * 100.0) : 0
             return "Sending \(name) to \(macName) (\(pct)%)"
@@ -143,6 +148,7 @@ actor ClientFileDropSender {
 
     func sendFile(
         at url: URL,
+        image: ClientImageShape? = nil,
         sendBulk: @escaping BulkSender,
         onProgress: @escaping ProgressSink
     ) async {
@@ -151,33 +157,43 @@ actor ClientFileDropSender {
             await onProgress(.failed(fileName: rawName, failure: .busy))
             return
         }
+        let transferID = FileTransferID(UUID())
+        active = ActiveTransfer(id: transferID, fileName: rawName)
+        defer {
+            clearActiveIfMatches(transferID)
+        }
         await onProgress(.preparing(fileName: rawName))
+        if let failure = active?.localFailure {
+            await onProgress(.failed(fileName: rawName, failure: failure))
+            return
+        }
         let didStartScope = url.startAccessingSecurityScopedResource()
         defer {
             if didStartScope {
                 url.stopAccessingSecurityScopedResource()
             }
         }
-        guard let prepared = prepareOffer(at: url, rawName: rawName) else {
+        guard let offer = prepareOffer(at: url, rawName: rawName, transferID: transferID) else {
             await onProgress(progressForPreparationError(at: url, rawName: rawName))
             return
         }
-        let transferID = prepared.offer.transferID
-        active = ActiveTransfer(id: transferID, fileName: prepared.offer.name.value)
-        defer {
-            clearActiveIfMatches(transferID)
-        }
         do {
-            try await sendBulk(.offer(prepared.offer))
+            let imageOffer = try image?.offer(for: offer)
+            try await sendBulk(imageOffer.map(BulkFrame.imageOffer) ?? .offer(offer))
+            if let failure = active?.localFailure {
+                try await sendBulk(.cancel(transferID, failure))
+                await onProgress(.failed(fileName: offer.name.value, failure: failure))
+                return
+            }
             let outcome = await streamChunks(
                 url: url,
-                offer: prepared.offer,
+                offer: offer,
                 sendBulk: sendBulk,
                 onProgress: onProgress
             )
             await onProgress(outcome)
         } catch {
-            await onProgress(.failed(fileName: prepared.offer.name.value, failure: .disconnected))
+            await onProgress(.failed(fileName: offer.name.value, failure: .disconnected))
         }
     }
 
@@ -278,6 +294,7 @@ actor ClientFileDropSender {
         sendBulk: @escaping BulkSender,
         onProgress: @escaping ProgressSink
     ) async -> ClientFileTransferProgress {
+        await onProgress(.verifying(transferID: offer.transferID, fileName: offer.name.value))
         guard var current = active, current.id == offer.transferID else {
             return .failed(fileName: offer.name.value, failure: .disconnected)
         }
@@ -289,7 +306,6 @@ actor ClientFileDropSender {
         }
         current.hasCommittedComplete = true
         active = current
-        await onProgress(.verifying(transferID: offer.transferID, fileName: offer.name.value))
         do {
             try await sendBulk(.complete(offer.transferID))
         } catch {
@@ -413,7 +429,7 @@ actor ClientFileDropSender {
 }
 
 private extension ClientFileDropSender {
-    func prepareOffer(at url: URL, rawName: String) -> (offer: FileOffer, totalBytes: UInt64)? {
+    func prepareOffer(at url: URL, rawName: String, transferID: FileTransferID) -> FileOffer? {
         guard let basename = try? TransferBasename(rawName),
               let handle = try? FileHandle(forReadingFrom: url)
         else {
@@ -443,8 +459,7 @@ private extension ClientFileDropSender {
         else {
             return nil
         }
-        let offer = FileOffer(transferID: FileTransferID(UUID()), name: basename, size: byteCount, digest: digest)
-        return (offer, totalBytes)
+        return FileOffer(transferID: transferID, name: basename, size: byteCount, digest: digest)
     }
 
     func progressForPreparationError(at url: URL, rawName: String) -> ClientFileTransferProgress {
