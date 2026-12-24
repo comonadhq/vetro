@@ -1,7 +1,19 @@
 import type { NextConfig } from "next";
 
+import { site } from "./src/lib/site";
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async redirects() {
+    return [
+      {
+        source: "/mac",
+        has: [{ type: "header", key: "user-agent", value: ".*Macintosh.*" }],
+        destination: site.dmgUrl,
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

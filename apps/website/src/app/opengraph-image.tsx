@@ -6,5 +6,5 @@ export const size = ogSize;
 export const contentType = ogContentType;
 
 export default function OpenGraphImage() {
-  return openGraphImage(site.h1, "MIT-licensed. One Mac is free.");
+  return openGraphImage(site.h1, "MIT-licensed. Try everything for 3 days.");
 }

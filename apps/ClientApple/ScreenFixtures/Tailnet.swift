@@ -161,6 +161,7 @@
                 connectionCheckProber: { host, _, _, _ in
                     host == "192.168.1.24" ? 8 : 24
                 },
+                dualWSSCheckProber: { _, _, _, _ in 41 },
                 tailnetDialEndpoint: { _ in
                     QuicDialEndpoint(host: "127.0.0.1", port: 47800)
                 },

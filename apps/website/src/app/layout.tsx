@@ -4,8 +4,6 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import { PlausibleAnalytics } from "@/components/plausible-analytics";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { site } from "@/lib/site";
 
@@ -65,9 +63,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
           >
             Skip to content
           </a>
-          <SiteHeader />
           {children}
-          <SiteFooter />
         </ThemeProvider>
         <PlausibleAnalytics />
       </body>

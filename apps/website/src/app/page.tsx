@@ -11,6 +11,7 @@ import { Specs } from "@/components/home/specs";
 import { Steps } from "@/components/home/steps";
 import { WhereSection } from "@/components/home/where-section";
 import { JsonLd } from "@/components/json-ld";
+import { SiteFrame } from "@/components/site-frame";
 import { homeJsonLd } from "@/lib/json-ld";
 import { socialMetadata } from "@/lib/metadata";
 import { site } from "@/lib/site";
@@ -23,20 +24,22 @@ export const metadata = socialMetadata({
 
 export default function HomePage() {
   return (
-    <main className="overflow-x-clip" id="content">
-      <JsonLd data={homeJsonLd()} />
-      <Hero />
-      <CodeSection />
-      <RoutesSection />
-      <Showcase />
-      <WhereSection />
-      <MacSpotlight />
-      <Steps />
-      <Plans />
-      <Specs />
-      <Faq />
-      <GuidesSection />
-      <DownloadBand />
-    </main>
+    <SiteFrame>
+      <main className="overflow-x-clip" id="content">
+        <JsonLd data={homeJsonLd()} />
+        <Hero />
+        <CodeSection />
+        <RoutesSection />
+        <Showcase />
+        <WhereSection />
+        <MacSpotlight />
+        <Steps />
+        <Plans />
+        <Specs />
+        <Faq />
+        <GuidesSection />
+        <DownloadBand />
+      </main>
+    </SiteFrame>
   );
 }

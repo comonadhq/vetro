@@ -65,7 +65,7 @@ export function llmsTxt(): string {
     `- Name: Vetro for Mac on the Mac. The iPhone and iPad app will be listed as ${site.appStoreName}. Subtitle: ${site.appStoreSubtitle}. It isn't on the App Store yet.`,
     "- Maker: Comonad Limited. Licence: MIT.",
     `- Source: ${site.githubUrl}`,
-    `- Price: free for one Mac on Wi-Fi and over Tailscale. Vetro Personal is $15.99 a year or $39.99 once, in US dollars. No Vetro account.`,
+    `- Price: Vetro for Mac is free. The iPhone and iPad app has one plan for all your Macs. 3 free days, then $24.99 a year, or $49.99 once, in US dollars. No Vetro account.`,
     "- Security: every frame and keystroke is encrypted on the Mac with the Noise protocol before it leaves, on every route. Vetro does not bypass the Lock Screen, Secure Input or FileVault.",
     `- Requirements: macOS 26 or later on Apple silicon or Intel. iOS 26 or iPadOS 26 or later. Current Mac download: ${site.version}.`,
     `- Website: ${websiteAnalyticsNote}`,

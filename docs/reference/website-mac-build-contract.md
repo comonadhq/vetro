@@ -26,8 +26,20 @@ It maps the criteria of that change to automated controls.
 - The footer shows that line under its columns (`apps/website/src/components/site-footer.tsx`).
 - The copy test renders the footer and finds each known mark that the site copy names. It makes sure that the credit line names each of them [criterion:SITE-CREDIT-1].
 
+## One plan
+
+- The site offers one plan at $24.99 a year after 3 free days, or $49.99 once. `docs/reference/b11-s1-pricing-contract.md` gives the places.
+- The copy test makes sure that no source text names a free Mac or the older plan. The price stands before each download button [criterion:SITE-PLAN-1].
+- The privacy policy still names the older plan and waits for the approval of the owner.
+
+## Pages that the App Store app opens
+
+- The iPhone app opens `/privacy`, and `/mac` is the address that it names. Both use `PlainFrame` (`apps/website/src/components/site-frame.tsx`), which has no guide list and no source link.
+- On a Mac, `/mac` starts the download of `site.dmgUrl` (`apps/website/next.config.ts`). On each other device, it shows its page.
+- The copy test renders both pages and reads each address on them. None leads to a guide, to the source or to a self-build [criterion:SITE-APP-PAGES-1].
+
 ## Model
 
 - `formal/WebsiteCopyContract.tla` models a site publish behind the copy test.
-- A publish needs an offer with the Client protocol version, the required label of each feature and a credit for each named mark.
+- A publish needs an offer with the Client protocol version, the required label of each feature and a credit for each named mark. It also needs one plan and clean pages for the app.
 - The model has 2 protocol versions, 2 features and 2 marks. It has no git, no release files and no rendered markup.
