@@ -68,7 +68,8 @@ The references are input only. This document uses a neutral key for each referen
 | Host | `remote-access-signed-out` | M2 | The same pane before sign-in. |
 | Host | `remote-access-expiring` | M2 | The same pane with a key that expires soon. |
 | Host | `pair-device` | M1 | The Pair Device sheet with the QR on a white tile with the Vetro mark. |
-| Host | `pair-device-manual` | M1 | The same sheet with the manual details and the code prompt. |
+| Host | `pair-device-manual` | M1 | The same sheet with the manual details. |
+| Host | `pair-device-approval` | `#241` | The same sheet with the question of an approval and no code. |
 | Host | `pair-device-permission` | `#241` | The same sheet with the line for a missing permission. |
 | Host | `pair-device-done` | `#241` | The same sheet after a pairing, with the device that controls the Mac. |
 | Host | `sign-in-approval` | M1 | The sign-in approval panel with a header glyph, a title, one line and 2 buttons. |

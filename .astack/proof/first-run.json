@@ -32,6 +32,10 @@
       "obligation": "FIRST-RETRY-1"
     },
     {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "FIRST-RETRY-1"
+    },
+    {
       "path": "apps/website/**",
       "obligation": "FIRST-OPEN-1"
     },
@@ -231,7 +235,7 @@
     "omitted": [
       "The texts, the digits and the found names have no steps in time. Tests hold them.",
       "The expiry of a code is in HostRemoteSetupTests.",
-      "The Mac shows the code while its pairing runs. The model has no step for this time.",
+      "The Mac shows the code while a pairing with no approval runs, for less than one second. With an approval it hides the code. A test holds this.",
       "The rule for one device that controls the Mac is in the arbiter. A test holds the line that names it."
     ]
   },
@@ -274,10 +278,10 @@
     },
     {
       "file": "formal/FirstRun.tla",
-      "action": "OpenSession",
-      "original": "    /\\ session' = ~locked\n",
-      "replacement": "    /\\ session' = TRUE\n",
-      "defect": "A waiting Session opens behind App Lock.",
+      "action": "Lock",
+      "original": "    /\\ waiting' = FALSE\n",
+      "replacement": "    /\\ waiting' = waiting\n",
+      "defect": "A Session that waited before App Lock opens after the unlock.",
       "expect": {
         "kind": "invariant",
         "name": "NothingOpensBehindTheLock"

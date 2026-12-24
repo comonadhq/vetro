@@ -281,6 +281,7 @@
     "apps/ClientAppleTests/PairingSheetTests.swift",
     "apps/ClientAppleTests/FirstRunPairingTests.swift",
     "apps/ClientAppleTests/ClientTailnetJoinTests.swift",
+    "apps/HostMacTests/HostPairingApprovalTests.swift",
     "apps/HostMacTests/HostPairDeviceSheetTests.swift"
   ],
   "links": [
@@ -2043,7 +2044,8 @@
         "client-setup-plain-texts",
         "client-typed-words",
         "client-mac-button-name",
-        "client-pair-answer"
+        "client-pair-answer",
+        "client-pair-reason-shows"
       ]
     },
     {
@@ -2065,14 +2067,16 @@
       "controls": [
         "host-pair-permission",
         "host-pair-permission-ask",
-        "host-pair-return"
+        "host-pair-return",
+        "host-pair-quit"
       ]
     },
     {
       "criterion": "FIRST-CODE-1",
       "controls": [
         "host-pair-no-new-code",
-        "host-pair-status"
+        "host-pair-status",
+        "host-pair-late-success"
       ]
     },
     {
@@ -2080,7 +2084,9 @@
       "controls": [
         "client-pair-scan-again",
         "client-pair-dead-code",
-        "host-pair-refused-code"
+        "client-pair-waiting-camera",
+        "host-pair-refused-code",
+        "host-pair-hides-used"
       ]
     },
     {
