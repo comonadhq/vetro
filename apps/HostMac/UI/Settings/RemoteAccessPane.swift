@@ -94,21 +94,21 @@ private struct HostingCard: View {
             HStack(spacing: 12) {
                 KitGlyphTile(
                     systemImage: "desktopcomputer",
-                    tint: controller.isHosting ? .green : .gray,
+                    tint: controller.sharing.wish == .on ? .green : .gray,
                     size: 36
                 )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(controller.hostDisplayName)
                         .font(.headline)
                         .foregroundStyle(palette.textPrimary.color)
-                    Text(controller.hostingStatusLine)
+                    Text(controller.sharing.wish == .on ? "Sharing is on." : "Sharing is off.")
                         .font(.subheadline)
                         .foregroundStyle(palette.textSecondary.color)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if controller.isHosting {
-                    Button("Stop Hosting", role: .destructive) {
-                        Task { await controller.stopHosting() }
+                if controller.sharing.wish == .on {
+                    Button("Stop Sharing", role: .destructive) {
+                        Task { await controller.turnSharingOff() }
                     }
                     .buttonStyle(.kit(.destructive))
                 } else {

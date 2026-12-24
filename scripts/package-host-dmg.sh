@@ -179,6 +179,9 @@ sign_sparkle_inside_out() {
   test -f "$sparkle_ver/Sparkle"
   codesign_hardened "$sparkle_ver/Sparkle" "no"
   codesign_hardened "$sparkle_fw" "no"
+  keeper="$app_bundle/Contents/Library/LoginItems/VetroKeeper.app"
+  test -d "$keeper"
+  codesign_hardened "$keeper" "no"
   codesign_hardened "$app_bundle" "no"
 
   codesign --verify --deep --strict --verbose=2 "$app_bundle"
@@ -188,6 +191,7 @@ sign_sparkle_inside_out() {
     "$sparkle_ver/Autoupdate" \
     "$sparkle_ver/Updater.app" \
     "$sparkle_fw" \
+    "$keeper" \
     "$app_bundle"; do
     verify_hardened_signature "$target"
   done

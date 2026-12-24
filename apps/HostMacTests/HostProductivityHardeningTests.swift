@@ -307,8 +307,9 @@ struct HostProductivityHardeningTests {
             await rig.controller.setViewOnly(true)
         }
         await discardGate.waitUntilEntered()
-        let releasedBeforeDiscardFinishes = rig.injector.recordedActions()
-            .contains(.key(scancode: 0, isDown: false, modifiers: []))
+        let releasedBeforeDiscardFinishes = await waitUntilTrue(timeout: .seconds(2)) {
+            rig.injector.recordedActions().contains(.key(scancode: 0, isDown: false, modifiers: []))
+        }
         #expect(releasedBeforeDiscardFinishes)
 
         await discardGate.release()

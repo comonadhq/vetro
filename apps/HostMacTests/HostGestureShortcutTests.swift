@@ -184,7 +184,7 @@ struct HostGestureShortcutTests {
         let dismissedMenuText = try visibleText(
             of: HostMenuBarView(
                 controller: controller,
-                version: "v1.0.0 (1)",
+                lifecycleStore: makeTestLifecycleStore(),
                 settingsRoute: .constant(.remoteAccess)
             ),
             expecting: ["Show"]
@@ -227,7 +227,7 @@ struct HostGestureShortcutTests {
         let menuText = try visibleText(
             of: HostMenuBarView(
                 controller: controller,
-                version: "v1.0.0 (1)",
+                lifecycleStore: makeTestLifecycleStore(),
                 settingsRoute: .constant(.remoteAccess)
             ),
             expecting: ["shortcut"]

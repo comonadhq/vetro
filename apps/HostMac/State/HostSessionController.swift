@@ -95,6 +95,13 @@ final class HostSessionController {
     @ObservationIgnored var tailscalePolicyInstallTask: Task<InstalledTailscalePeerPolicy?, Never>?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
+    @ObservationIgnored var sharingPassTask: Task<Void, Never>?
+    @ObservationIgnored var needsAnotherSharingPass = false
+    @ObservationIgnored var sharingRetryTask: Task<Void, Never>?
+    @ObservationIgnored var sharingRetryDelay: Duration = .seconds(10)
+    @ObservationIgnored var sharingNetworkTask: Task<Void, Never>?
+
+    var sharing: HostSharingState
     var isHosting = false
     var listeningPort: UInt16?
     var tailscaleRoute: TransportRoute?
@@ -175,6 +182,7 @@ final class HostSessionController {
         tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
         hostTailnet: HostTailnet? = nil,
         tailnetSettings: HostTailnetSettings,
+        sharingSettings: HostSharingSettings = .inMemory(),
         tailscalePeerPolicy: TailscalePeerPolicy? = nil,
         remoteAddressExtractor: (@Sendable (NWConnection) -> String?)? = nil,
         cloudflaredSupervisor: CloudflaredSupervisor? = nil,
@@ -206,6 +214,7 @@ final class HostSessionController {
         self.wakeMACResolver = Self.resolveWakeMACResolver(wakeMACResolver, enableBonjour: enableBonjour)
         self.tailnetPeerVerifier = tailnetPeerVerifier
         self.hostTailnet = hostTailnet
+        sharing = HostSharingState(settings: sharingSettings)
         self.tailnetSettings = tailnetSettings
         self.openURL = openURL
         self.tailscalePeerPolicy = tailscalePeerPolicy
@@ -315,6 +324,7 @@ extension HostSessionController {
 
     private func finishInitialization(hostStaticKey: NoisePrivateKey?, identityStore: HostIdentityStore?) {
         syncTailscalePolicyDraft(from: tailscalePeerPolicy)
+        isViewOnly = sharing.settings.isViewOnly
         loadSavedCloudflareDraft()
         if let hostStaticKey {
             installServer(with: hostStaticKey)

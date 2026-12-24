@@ -402,3 +402,14 @@ final class HostManualClock: Clock {
         }
     }
 }
+
+@MainActor
+func makeTestLifecycleStore(
+    startsWithMac: any HostLaunchAtStartupManaging = InertLaunchAtStartupManager()
+) -> HostAppLifecycleStore {
+    HostAppLifecycleStore(
+        releaseVersion: HostReleaseVersion(marketingVersion: "1.0.0", buildNumber: "42"),
+        updateController: HostAppBootstrap.makeInitialUpdateController(userDefaults: nil),
+        launchAtStartupManager: startsWithMac
+    )
+}

@@ -4,4 +4,5 @@ public enum InputBlockReason: UInt8, CaseIterable, Equatable, Hashable, Sendable
     case screenRecordingMissing = 3
     case screenLocked = 4
     case passwordField = 5
+    case sharingStopped = 6
 }

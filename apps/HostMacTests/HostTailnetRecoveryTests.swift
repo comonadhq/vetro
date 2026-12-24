@@ -37,7 +37,7 @@ struct HostTailnetRecoveryTests {
         #expect(step == RemoteSetupStep(line: "Not signed in", action: .signIn, showsProgress: false))
     }
 
-    @Test("After a relaunch with a stored sign-in, Start Hosting in Remote Setup starts hosting and the node")
+    @Test("After a relaunch with a stored sign-in, Start Sharing in Remote Setup starts sharing and the node")
     func storedSignInWithHostingOffOffersStartHosting() async throws {
         let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
         let controller = try makeRemoteSetupHost(
@@ -45,6 +45,8 @@ struct HostTailnetRecoveryTests {
             tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
         )
         let offered = controller.remoteSetupStep
+        await controller.startManagingSharing(networkPaths: NoNetworkUpdates())
+        await controller.beginSharingSetupWork(.pairing)
 
         await controller.performRemoteSetupAction(.startHosting)
 
@@ -56,7 +58,7 @@ struct HostTailnetRecoveryTests {
 }
 
 private let startHostingStep = RemoteSetupStep(
-    line: "Starts when hosting starts",
+    line: "Starts when a phone can connect",
     action: .startHosting,
     showsProgress: false
 )

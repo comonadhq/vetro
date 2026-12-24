@@ -173,6 +173,9 @@ test "$DMG_BUILD" = "200201"
 DMG_MINIMUM=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$MOUNT_POINT/VetroHost.app/Contents/Info.plist")
 test "$DMG_MINIMUM" = "27.0"
 test "$(lipo -archs "$MOUNT_POINT/VetroHost.app/Contents/MacOS/VetroHost")" = "arm64"
+KEEPER="$MOUNT_POINT/VetroHost.app/Contents/Library/LoginItems/VetroKeeper.app"
+test "$(lipo -archs "$KEEPER/Contents/MacOS/VetroKeeper")" = "arm64"
+test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$KEEPER/Contents/Info.plist")" = "uk.co.comonad.vetro.host.keeper"
 
 ditto -x -k "$TMP_OUT/VetroHost-0.2.0-beta.1.zip" "$UNZIP_DIR"
 test -d "$UNZIP_DIR/VetroHost.app/Contents/Frameworks/Sparkle.framework"

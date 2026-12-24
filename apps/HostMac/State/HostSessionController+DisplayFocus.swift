@@ -36,7 +36,8 @@ struct HostDisplaySurfaceState {
             activeCodec: activeCodec,
             lastReleaseReceipt: lastReleaseReceipt,
             displayObserver: displayObserver,
-            surfaceOperationEpoch: surfaceOperationEpoch &+ 1
+            surfaceOperationEpoch: surfaceOperationEpoch &+ 1,
+            isCaptureSuppressedByUserStop: isCaptureSuppressedByUserStop
         )
     }
 }
@@ -81,15 +82,6 @@ extension HostSessionController {
         surfaceState.displayObserver = nil
     }
 
-    func shutdownForTermination() async {
-        let deadline = ContinuousClock.now + .milliseconds(750)
-        let signInTask = cloudflareSignInTask
-        let tunnelStopTask = Task { await stopCloudflareTunnel() }
-        await stopHosting(teardownDeadline: deadline)
-        await awaitPriorHostingStop(tunnelStopTask, deadline: deadline)
-        await awaitPriorHostingStop(signInTask, deadline: deadline)
-    }
-
     func markHostingStopped() -> StoppedHostingSnapshot {
         power.sleepGate.disarm()
         disarmAndCancelRemoteUpdate()
@@ -100,6 +92,8 @@ extension HostSessionController {
         let retiringSessionID = activeSessionID
         isHosting = false
         listeningPort = nil
+        surfaceState.activeWelcomeGate?.close()
+        surfaceState.isCaptureSuppressedByUserStop = false
         clearTailnetAdvert(summary: "Stopped")
         activePairingOffer = nil
         resolvePendingManualSAS(false)
@@ -201,6 +195,11 @@ extension HostSessionController {
         let opEpoch = beginSurfaceOperation()
         surfaceState.activeCodec = codec
         surfaceState.activeWelcomeGate = welcomeGate
+        guard !surfaceState.isCaptureSuppressedByUserStop else {
+            let stopped = SurfaceOutcome.unavailable(.captureFailed)
+            applyLocalSurfaceOutcome(stopped)
+            return stopped
+        }
         let initialDisplayID = await listAdvertisedDisplays(for: sessionID)?.first?.id
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
             return SurfaceOutcome.unavailable(.captureFailed)

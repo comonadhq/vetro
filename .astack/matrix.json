@@ -44,7 +44,8 @@
     "docs/reference/website-mac-build-contract.md",
     "docs/reference/ci-checks-contract.md",
     "docs/reference/version-27-contract.md",
-    "docs/reference/still-screen-contract.md"
+    "docs/reference/still-screen-contract.md",
+    "docs/reference/mac-self-start-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -253,7 +254,14 @@
     "Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetWhoisFailureMappingTests.swift",
     "Packages/VetroTailnet/Tests/VetroTailnetTests/LiveTailnetSignOutTests.swift",
     "apps/HostMacTests/HostTailnetStateTests.swift",
-    "apps/ClientAppleTests/ClientTailnetStateKeyTests.swift"
+    "apps/ClientAppleTests/ClientTailnetStateKeyTests.swift",
+    "apps/HostMacTests/HostSetupViewTests.swift",
+    "apps/HostMacTests/HostSharingTests.swift",
+    "apps/HostMacTests/HostConnectStatusTests.swift",
+    "apps/HostMacTests/HostMenuBarTests.swift",
+    "apps/HostMacTests/HostKeeperTests.swift",
+    "Tests/CapturePipelineTests/CaptureUserStopPropagationTests.swift",
+    "apps/HostMacTests/HostRemoteUpdateRelaunchTests.swift"
   ],
   "links": [
     {
@@ -778,8 +786,7 @@
     {
       "criterion": "PANES-1",
       "controls": [
-        "settings-pane-search",
-        "settings-first-launch"
+        "settings-pane-search"
       ]
     },
     {
@@ -1685,6 +1692,18 @@
       ]
     },
     {
+      "criterion": "SM-STOP-1",
+      "controls": [
+        "host-user-stop-input",
+        "host-user-stop-display-change",
+        "host-user-stop-reconnect",
+        "host-user-stop-new-surface",
+        "host-stop-ends-picture",
+        "capture-user-stop-first",
+        "client-stop-reason-stays"
+      ]
+    },
+    {
       "criterion": "CI-LIBRARY-1",
       "controls": [
         "ci-library-check"
@@ -1774,6 +1793,54 @@
         "host-state-folder-private",
         "host-state-key-replaced",
         "client-state-key-replaced"
+      ]
+    },
+    {
+      "criterion": "SELF-SETUP-1",
+      "controls": [
+        "host-setup-screen",
+        "host-setup-confirm"
+      ]
+    },
+    {
+      "criterion": "SELF-SHARE-1",
+      "controls": [
+        "host-share-goal",
+        "host-share-launch",
+        "host-share-owner-stop",
+        "host-share-read-retry",
+        "host-share-view-only",
+        "host-view-only-returns",
+        "host-share-failed-update",
+        "host-cf-network-return",
+        "host-cf-tunnel-stays-off"
+      ]
+    },
+    {
+      "criterion": "SELF-SHARE-2",
+      "controls": [
+        "host-share-no-device",
+        "host-share-sign-in",
+        "host-share-update-resume",
+        "host-share-same-page"
+      ]
+    },
+    {
+      "criterion": "SELF-STATUS-1",
+      "controls": [
+        "host-status-line",
+        "host-status-first"
+      ]
+    },
+    {
+      "criterion": "SELF-START-1",
+      "controls": [
+        "host-keeper-delays",
+        "host-keeper-quit",
+        "host-run-lock",
+        "host-run-lock-child",
+        "host-login-item",
+        "host-dmg-packaging"
       ]
     }
   ],

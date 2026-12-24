@@ -8,7 +8,7 @@ enum HostErrorArea: Sendable {
 struct HostErrorNotice: Equatable, Sendable {
     static let identityLoadFailure = HostErrorNotice(
         area: .hosting,
-        message: "Failed to load persisted host identity from Keychain. Retry Start Hosting."
+        message: "Failed to load persisted host identity from Keychain. Start sharing again."
     )
 
     let area: HostErrorArea

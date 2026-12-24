@@ -164,7 +164,7 @@ struct HostSessionControllerTests {
         try await controller.startHosting(port: 0)
         #expect(controller.isForcedViewOnly)
         #expect(controller.isViewOnly)
-        #expect(controller.accessibilityBannerMessage != nil)
+        #expect(controller.accessibilityPermission == .notAllowed)
         #expect(accessChecker.checkCount() == 1)
 
         await controller.setViewOnly(false)
@@ -199,7 +199,7 @@ struct HostSessionControllerTests {
         accessChecker.setTrusted(true)
         await controller.recheckPermissions()
         #expect(controller.isForcedViewOnly == false)
-        #expect(controller.accessibilityBannerMessage == nil)
+        #expect(controller.accessibilityPermission == .allowed)
         #expect(accessChecker.checkCount() == 2)
 
         await controller.stopHosting()

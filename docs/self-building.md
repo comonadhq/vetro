@@ -106,7 +106,7 @@ The generated project includes `SelfHostedDebug` and `SelfHostedRelease` build c
 ### Build in Xcode
 
 1. Open `apps/Vetro.xcodeproj` in Xcode.
-2. Select your Apple Developer team on `VetroHost` and `VetroClient`.
+2. Select your Apple Developer team on `VetroHost`, `VetroKeeper` and `VetroClient`.
 3. Set your own bundle identifier prefix such as `com.yourname.vetro.host` and `com.yourname.vetro.client`.
 4. Choose the `VetroHostSelfHosted` or `VetroClientSelfHosted` scheme.
 5. Build the app on your Mac, iPhone, or iPad.

@@ -1,0 +1,80 @@
+import AppKit
+import SwiftUI
+
+private let palette = KitPalette.standard
+
+struct HostConnectStatusView: View {
+    let controller: HostSessionController
+    let lifecycleStore: HostAppLifecycleStore
+    var stepsOnThisScreen: Set<HostConnectStep> = []
+    let openRoute: (HostSettingsRoute) -> Void
+
+    private var status: HostConnectStatus {
+        controller.connectStatus(needsLoginItemApproval: lifecycleStore.needsStartupApprovalGuidance)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: KitMetrics.tileGap) {
+                KitGlyphTile(systemImage: status.systemImage, tint: status.tint, size: 30)
+                Text(status.line)
+                    .font(.headline)
+                    .foregroundStyle(palette.textPrimary.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            }
+            if let step = status.step, !stepsOnThisScreen.contains(step) {
+                Button(step.title) { perform(step) }
+                    .buttonStyle(.kit(.prominent))
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("host.connectStatus")
+        .task {
+            await refresh()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await refresh() }
+        }
+    }
+
+    private func refresh() async {
+        lifecycleStore.refreshLaunchAtStartupStatus()
+        await controller.recheckPermissions()
+    }
+
+    private func perform(_ step: HostConnectStep) {
+        switch step {
+        case .startSharing:
+            Task { await controller.turnSharingOn() }
+        case .tryAgain:
+            Task { await controller.reconcileSharing() }
+        case .pairDevice:
+            openRoute(.pairDevice)
+        case .openSetup:
+            openRoute(.remoteAccess)
+        case .openNetworkSettings, .openScreenRecording, .openAccessibility, .openLoginItems:
+            if let settingsURL = step.settingsURL.flatMap(URL.init(string:)) {
+                NSWorkspace.shared.open(settingsURL)
+            }
+        }
+    }
+}
+
+extension HostConnectStatus {
+    var tint: KitTint {
+        switch tone {
+        case .ready: .green
+        case .limited: .orange
+        case .blocked: .gray
+        }
+    }
+
+    var systemImage: String {
+        switch tone {
+        case .ready: "checkmark"
+        case .limited: "exclamationmark.triangle.fill"
+        case .blocked: "iphone.slash"
+        }
+    }
+}

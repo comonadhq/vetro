@@ -161,7 +161,9 @@ extension HostProductivityHardeningTests {
             await rig.controller.retireSessionSurface(sessionID, releaseInputReason: .disconnect)
         }
         await audioStopGate.waitUntilEntered()
-        #expect(rig.injector.recordedActions().contains(.key(scancode: 0, isDown: false, modifiers: [])))
+        #expect(await waitUntilTrue(timeout: .seconds(2)) {
+            rig.injector.recordedActions().contains(.key(scancode: 0, isDown: false, modifiers: []))
+        })
 
         await audioStopGate.release()
         await retireTask.value

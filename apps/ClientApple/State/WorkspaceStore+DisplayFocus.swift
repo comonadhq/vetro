@@ -436,6 +436,7 @@ extension WorkspaceStore {
     }
 
     private func applySurfaceNotice(outcome: SurfaceOutcome, previousSurface: SurfaceDescriptor?) {
+        guard !keepsStopReason(for: outcome) else { return showInputBlockNotice() }
         if let rejection = outcome.rejection {
             displayFocusState.surfaceNoticeBanner = rejectionMessage(for: rejection)
             if rejection == .virtualDisplayUnavailable || rejection == .viewOnlyBlocked, !isVirtualDisplayActive {

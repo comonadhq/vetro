@@ -1,0 +1,318 @@
+{
+  "version": 1,
+  "change": "mac-self-start",
+  "base": "fb9ee564bbff2360dd87642927025e7b5950208a",
+  "scope": [
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "SELF-SHARE-1"
+    },
+    {
+      "path": "apps/HostKeeper/**",
+      "obligation": "SELF-START-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "SELF-SHARE-1"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "SM-STOP-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "SM-STOP-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "SM-STOP-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "SM-STOP-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "SELF-START-1"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "SELF-START-1"
+    },
+    {
+      "path": "CONTEXT.md",
+      "obligation": "SELF-SHARE-1"
+    },
+    {
+      "path": "Sources/CapturePipeline/**",
+      "obligation": "SM-STOP-1"
+    },
+    {
+      "path": "Tests/CapturePipelineTests/**",
+      "obligation": "SM-STOP-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "SELF-SHARE-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "SELF-SHARE-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "SELF-SHARE-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/State/HostSharingState.swift",
+      "symbol": "HostSharingState"
+    },
+    "terms": [
+      "Host",
+      "Sharing",
+      "Pairing",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "A stop by the owner leaves no listener.",
+        "modelRef": "NoListenerWithoutTheOwner"
+      },
+      {
+        "name": "With no paired device and no open setup step, the Host has no listener.",
+        "modelRef": "NoListenerForNobody"
+      },
+      {
+        "name": "After a quit, the Mac app stays closed until the owner opens it or signs in.",
+        "modelRef": "AQuitStaysClosed"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0016-host-keeper-and-automatic-sharing.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0016-host-keeper-and-automatic-sharing.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0016-host-keeper-and-automatic-sharing.md",
+        "decision": "D3"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "SELF-SETUP-1",
+        "SELF-SHARE-1",
+        "SELF-SHARE-2",
+        "SELF-STATUS-1",
+        "SELF-START-1",
+        "SM-STOP-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The saved choice of the owner, the listener and the run lock of the Mac app."
+    },
+    "objects": [
+      {
+        "name": "OwnerChoice",
+        "link": {
+          "path": "apps/HostMac/State/HostSharingState.swift",
+          "symbol": "SharingWish"
+        }
+      },
+      {
+        "name": "Goal",
+        "link": {
+          "path": "apps/HostMac/State/HostSharingState.swift",
+          "symbol": "SharingGoal"
+        }
+      },
+      {
+        "name": "Listener",
+        "link": {
+          "path": "apps/HostMac/State/HostSessionController+Sharing.swift",
+          "symbol": "startListening"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "chooseGoal",
+        "from": "OwnerChoice",
+        "to": "Goal",
+        "link": {
+          "path": "apps/HostMac/State/HostSharingState.swift",
+          "symbol": "sharingGoal"
+        },
+        "effects": []
+      },
+      {
+        "name": "reachGoal",
+        "from": "Goal",
+        "to": "Listener",
+        "link": {
+          "path": "apps/HostMac/State/HostSessionController+Sharing.swift",
+          "symbol": "startManagingSharing"
+        },
+        "effects": [
+          "fs-read",
+          "network"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two results are equal when the saved choice, the open port and the run lock are equal.",
+    "laws": [],
+    "typedWitness": "apps/HostMacTests/HostSharingTests.swift"
+  },
+  "abstraction": {
+    "hides": "The pass hides the port, the next try and the order of triggers.",
+    "callersKnow": [
+      "turnSharingOn and turnSharingOff save the choice first.",
+      "A setup step begins and ends with one call each."
+    ],
+    "deletionTest": "Without the pass, the launch, the setup, a removed device and the network each repeat the rule of when to listen.",
+    "alternatives": [
+      {
+        "name": "Keep the main application as the login item",
+        "rejectedBecause": "macOS does not open it after a fault."
+      },
+      {
+        "name": "Run the Mac app from a LaunchAgent",
+        "rejectedBecause": "Each update changes the program, and macOS may not launch it before a new registration."
+      },
+      {
+        "name": "Listen always",
+        "rejectedBecause": "A Mac with no paired phone has no reason to listen."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Sharing.swift",
+          "symbol": "turnSharingOn"
+        },
+        "modelAction": "TurnOn"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Sharing.swift",
+          "symbol": "turnSharingOff"
+        },
+        "modelAction": "TurnOff"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Sharing.swift",
+          "symbol": "beginSharingSetupWork"
+        },
+        "modelAction": "ChangeWork"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Sharing.swift",
+          "symbol": "startListening"
+        },
+        "modelAction": "BeginStart"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController.swift",
+          "symbol": "startHosting"
+        },
+        "modelAction": "FinishStart"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Sharing.swift",
+          "symbol": "runSharingPass"
+        },
+        "modelAction": "StopWithoutGoal"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Keeper/HostRunLock.swift",
+          "symbol": "markQuit"
+        },
+        "modelAction": "End"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostKeeper/main.swift",
+          "symbol": "openHost"
+        },
+        "modelAction": "KeeperOpens"
+      }
+    ],
+    "omitted": [
+      "The one start after an update from the phone, before the setup, is in HostSharingTests.",
+      "A sign-in on the Mac and the removal of a device come from outside of the pass.",
+      "The delays of the helper are in HostKeeperTests."
+    ]
+  },
+  "model": {
+    "module": "formal/HostSelfStart.tla",
+    "config": "formal/HostSelfStart.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One Mac app, 0 or 1 paired device, 2 setup steps and 4 hosting numbers."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoListenerWithoutTheOwner",
+      "NoListenerForNobody",
+      "AQuitStaysClosed"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/HostSelfStart.tla",
+      "action": "FinishStart",
+      "original": "    /\\ listening' = (startEpoch = epoch \\/ listening)",
+      "replacement": "    /\\ listening' = TRUE",
+      "defect": "A start that ends after a stop by the owner keeps its listener.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoListenerWithoutTheOwner"
+      }
+    },
+    {
+      "file": "formal/HostSelfStart.tla",
+      "action": "StopWithoutGoal",
+      "original": "    /\\ listening' = FALSE\n    /\\ passPending' = FALSE",
+      "replacement": "    /\\ passPending' = FALSE\n    /\\ UNCHANGED listening",
+      "defect": "The pass keeps the listener after the last paired device goes away.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoListenerForNobody"
+      }
+    },
+    {
+      "file": "formal/HostSelfStart.tla",
+      "action": "KeeperOpens",
+      "original": "    /\\ app = \"fault\" \\/ (app = \"quit\" /\\ signedInAgain)",
+      "replacement": "    /\\ app # \"runs\"",
+      "defect": "The helper opens the Mac app after a quit by the owner.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AQuitStaysClosed"
+      }
+    }
+  ],
+  "limits": [
+    "No automated test registers the helper with macOS. A person must do the walk in the contract with a signed build.",
+    "The status line does not see a firewall or a router that blocks the phone."
+  ]
+}

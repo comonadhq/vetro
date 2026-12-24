@@ -25,6 +25,7 @@ extension HostSessionController {
     ) async {
         clearError(in: .tunnel)
         cloudflareState.signOutConfirmation = nil
+        sharing.settings.setIsTunnelOff(false)
         do {
             _ = try optionalDraftAccessSnapshot()
         } catch {
@@ -63,6 +64,7 @@ extension HostSessionController {
         if cloudflareSignInAttemptID == attemptID {
             cloudflareSignInAttemptID = nil
         }
+        await endRemoteAccessSetupIfDone()
     }
 
     func cancelCloudflareSignIn() {
@@ -151,11 +153,12 @@ extension HostSessionController {
     func startSavedCloudflareTunnel(loopbackPort: UInt16? = nil) async {
         clearError(in: .tunnel)
         cloudflareState.signOutConfirmation = nil
+        sharing.settings.setIsTunnelOff(false)
         if !isHosting {
             let expectedHostingEpoch = hostingEpoch &+ 1
             let beforeCloudflareEpoch = cloudflareEpoch
             do {
-                try await startHosting()
+                try await startHostingForRemoteSignIn()
             } catch {
                 if hostingEpoch == expectedHostingEpoch,
                    cloudflareEpoch == beforeCloudflareEpoch,
@@ -179,6 +182,7 @@ extension HostSessionController {
         guard isHosting,
               hostingEpoch == epoch,
               cloudflareState.activeRoute == nil,
+              !sharing.settings.isTunnelOff,
               cloudflaredSupervisor != nil
         else {
             return
@@ -229,7 +233,7 @@ extension HostSessionController {
     ) async {
         if !isHosting {
             do {
-                try await startHosting()
+                try await startHostingForRemoteSignIn()
             } catch {
                 if isSignInAttemptCurrent(attemptID) {
                     cloudflareState.signInState = .failed(.cloudflaredUnavailable)

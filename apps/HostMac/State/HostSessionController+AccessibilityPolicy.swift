@@ -27,12 +27,16 @@ final class WelcomeFrameGate: Sendable {
         var welcomeSent = false
         var waitingForKeyframe = true
         var droppedBeforeWelcome = false
+        var isClosed = false
     }
 
     private let state = Mutex<GateState>(GateState())
 
     func shouldForwardPacket(isKeyframe: Bool) -> Bool {
         state.withLock { current in
+            guard !current.isClosed else {
+                return false
+            }
             guard current.welcomeSent else {
                 current.droppedBeforeWelcome = true
                 return false
@@ -52,6 +56,10 @@ final class WelcomeFrameGate: Sendable {
             current.welcomeSent = true
             return current.droppedBeforeWelcome
         }
+    }
+
+    func close() {
+        state.withLock { $0.isClosed = true }
     }
 }
 

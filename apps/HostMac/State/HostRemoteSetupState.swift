@@ -15,7 +15,7 @@ enum RemoteSetupAction: Equatable, Sendable {
     var title: String {
         switch self {
         case .startHosting:
-            "Start Hosting"
+            "Start Sharing"
         case .signIn:
             "Sign in to your tailnet"
         case .renew:
@@ -48,7 +48,7 @@ func remoteSetupStep(
 ) -> RemoteSetupStep {
     switch state {
     case .stopped where hasStoredSignIn && !isHosting:
-        RemoteSetupStep(line: "Starts when hosting starts", action: .startHosting, showsProgress: false)
+        RemoteSetupStep(line: "Starts when a phone can connect", action: .startHosting, showsProgress: false)
     case let .awaitingLogin(signInURL, _) where signInURL == openedSignInURL:
         RemoteSetupStep(line: "Finish sign-in in your browser", action: .cancel, showsProgress: true)
     case .stopped, .signedOut(.notSignedIn), .awaitingLogin(_, reason: .notSignedIn):

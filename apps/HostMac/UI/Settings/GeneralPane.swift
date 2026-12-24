@@ -45,9 +45,9 @@ struct GeneralPane: View {
             }
             KitSectionHeader(title: "Launch")
             KitCard {
-                KitRow(title: "Launch at Startup", subtitle: "Opens Vetro for Mac when you log in to this Mac.") {
+                KitRow(title: "Start With the Mac", subtitle: "Opens Vetro after you sign in.") {
                     Toggle(
-                        "Launch at Startup",
+                        "Start With the Mac",
                         isOn: Binding(
                             get: { lifecycleStore.isLaunchAtStartupEnabled },
                             set: { lifecycleStore.setLaunchAtStartup($0) }

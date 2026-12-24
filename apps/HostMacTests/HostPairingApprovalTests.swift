@@ -21,7 +21,7 @@ struct HostPairingApprovalTests {
                 try visibleText(
                     of: HostMenuBarView(
                         controller: host,
-                        version: "v1.0.0 (42)",
+                        lifecycleStore: makeTestLifecycleStore(),
                         settingsRoute: .constant(.remoteAccess)
                     ),
                     expecting: expected

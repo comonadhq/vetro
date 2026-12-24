@@ -56,6 +56,9 @@ struct TailnetGroup: View {
                 )
             }
         }
+        if !controller.canSetUpRemoteAccess {
+            KitFooter(text: "Start sharing to sign in to your tailnet.")
+        }
         if let failure = controller.remoteSetup.signOutFailure {
             KitFooter(text: tailnetSignOutFailureLine(failure))
         }
@@ -70,6 +73,7 @@ struct TailnetGroup: View {
             Task { await controller.performRemoteSetupAction(action) }
         }
         .buttonStyle(.kit(role))
+        .disabled(role == .prominent && action != .openAdminConsole && !controller.canSetUpRemoteAccess)
     }
 
     private func signOutConfirmationRow(_ confirmation: TailnetSignOutConfirmation) -> some View {

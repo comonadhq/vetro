@@ -382,9 +382,12 @@
             captureEpoch &+= 1
             let previous = detachActiveResources()
             lastInactiveReason = InactiveStreamRecord(ownerID: ownerID, streamID: streamID, reason: reason)
+            if reason == .userStopped, let ownerID, let onInactive {
+                await onInactive(ownerID, streamID, reason)
+            }
             await captureSource.stopCapture(streamID: streamID)
             await previous.encoder?.invalidate()
-            if let ownerID, let onInactive {
+            if reason != .userStopped, let ownerID, let onInactive {
                 await onInactive(ownerID, streamID, reason)
             }
         }

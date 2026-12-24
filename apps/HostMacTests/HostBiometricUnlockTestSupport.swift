@@ -54,7 +54,7 @@ final class UnlockVerifyingHIDInjector: HIDEventInjector, @unchecked Sendable {
 }
 
 actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
-    private let displays: [DisplayDescriptor]
+    private var displays: [DisplayDescriptor]
     private var windows: [AdvertisedWindowEntry]
     private var starts = 0
     private var windowStarts = 0
@@ -86,6 +86,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     func startCallCount() -> Int { starts }
     func windowStartCallCount() -> Int { windowStarts }
     func stopCallCount() -> Int { stopCalls }
+    func setDisplays(_ next: [DisplayDescriptor]) { displays = next }
     func setWindows(_ next: [AdvertisedWindowEntry]) { windows = next }
     func fireUserStopDuringNextWindowStart() { shouldUserStopNextWindowStart = true }
     func blockNextWindowStart(throwing error: CaptureError? = nil) async {

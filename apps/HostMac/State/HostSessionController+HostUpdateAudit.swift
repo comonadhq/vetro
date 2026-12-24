@@ -215,6 +215,7 @@ extension HostSessionController {
         }
         await arbiterToResume?.resumeAcceptingNewSessionsAfterFailedUpdate()
         await failureTask.value
+        await reconcileSharing()
     }
 
     func handleRemoteUpdateRelaunchHandoffFailed(_ reason: HostUpdateFailureReason) async {
@@ -239,9 +240,10 @@ extension HostSessionController {
                 peer: committedPeer
             )
         }
-        if let resume {
+        if let resume, sharing.wish != .off {
             _ = await restoreHosting(using: resume)
         }
+        await reconcileSharing()
     }
 
     @discardableResult

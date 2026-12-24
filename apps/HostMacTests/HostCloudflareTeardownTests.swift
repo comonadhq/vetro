@@ -107,6 +107,82 @@ struct HostCloudflareTeardownTests {
         second.cancel()
     }
 
+    @Test(
+        "When the network returns, only a tunnel that failed starts again [control:host-cf-network-return]",
+        arguments: [false, true]
+    )
+    func networkReturnRestartsOnlyAFailedTunnel(tunnelFailed: Bool) async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = try makeSignInController(
+            runner: runner,
+            configStore: makeStoreWithASavedTunnel(),
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .failure(.signInCancelled))
+        )
+        let (paths, network) = AsyncStream<NetworkPathSnapshot>.makeStream()
+        controller.saveSharingOn()
+        await controller.startManagingSharing(networkPaths: ScriptedNetworkPaths(paths: paths))
+        await controller.beginSharingSetupWork(.pairing)
+        try await waitUntilMain { controller.cloudflareState.activeRoute != nil }
+        await controller.stopCloudflareTunnel()
+        if tunnelFailed {
+            controller.cloudflareState.signInState = .failed(.tunnelStartFailed)
+        }
+
+        network.yield(NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied))
+        try await waitUntilMain { !controller.sharing.hasNetwork }
+        network.yield(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
+        try await waitUntilMain { controller.sharing.hasNetwork }
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(runner.launches.count == (tunnelFailed ? 2 : 1))
+        await controller.shutdownForTermination()
+    }
+
+    @Test("A tunnel that the owner turned off stays off at the next start [control:host-cf-tunnel-stays-off]")
+    func tunnelThatTheOwnerTurnedOffStaysOff() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = try makeSignInController(
+            runner: runner,
+            configStore: makeStoreWithASavedTunnel(),
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .failure(.signInCancelled))
+        )
+        try await controller.startHosting(port: 0)
+        await controller.turnTunnelOff()
+        await controller.stopHosting()
+
+        try await controller.startHosting(port: 0)
+        let launchesAfterTheNextStart = runner.launches.count
+        await controller.startSavedCloudflareTunnel()
+
+        #expect(launchesAfterTheNextStart == 1)
+        #expect(runner.launches.count == 2)
+        await controller.shutdownForTermination()
+    }
+
+    private func makeStoreWithASavedTunnel() throws -> HostCloudflareConfigStore {
+        let credentials = try CloudflareTunnelCredentials(
+            accountTag: "acct-network",
+            tunnelSecret: Data(repeating: 0x71, count: 32).base64EncodedString(),
+            tunnelID: "44444444-5555-6666-7777-888888888888"
+        )
+        let store = HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
+        try store.save(
+            config: HostCloudflareNamedConfig(
+                hostname: "studio-mac-vetro.example.com",
+                loopbackPort: 0,
+                accessTeamDomain: "",
+                accessAudience: "",
+                accessAllowedEmails: [],
+                tunnelID: credentials.tunnelID,
+                tunnelName: "studio-mac-vetro",
+                zoneName: "example.com",
+                authKind: .localCredentials
+            ),
+            localCredentials: credentials
+        )
+        return store
+    }
+
     private func startTunnel(on controller: HostSessionController) async throws {
         try await controller.startHosting(port: 0)
         _ = try await controller.startCloudflareNamedTunnel(
@@ -156,5 +232,13 @@ private final class SlowCleanupProvisioner: CloudflaredSignInProvisioning {
         await slowEnd.value
         cleanState.withLock { $0 = true }
         throw .signInCancelled
+    }
+}
+
+private struct ScriptedNetworkPaths: NetworkPathMonitoring {
+    let paths: AsyncStream<NetworkPathSnapshot>
+
+    func updates() -> AsyncStream<NetworkPathSnapshot> {
+        paths
     }
 }

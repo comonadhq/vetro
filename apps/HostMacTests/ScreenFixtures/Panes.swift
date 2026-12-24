@@ -97,7 +97,7 @@ private struct PaneScreen: View {
 
     init(fixture: PaneFixture) {
         self.fixture = fixture
-        let stores = Result { try (fixture.makeHost(), fixture.makeLifecycleStore()) }
+        let stores = Result { try (fixture.makeHost().sharingForScreens(), fixture.makeLifecycleStore()) }
         if case let .failure(error) = stores {
             Issue.record(error, Comment(rawValue: "the \(fixture) pane fixture failed"))
         }
