@@ -2477,7 +2477,8 @@
         "mac-check-scope",
         "mac-check-pull",
         "mac-check-route",
-        "mac-check-reconnect"
+        "mac-check-reconnect",
+        "mac-check-old"
       ]
     },
     {

@@ -124,6 +124,21 @@ struct MacCheckTests {
         #expect(await checks.all.count == 1)
     }
 
+    @Test("An old check with no answer keeps a newer state [control:mac-check-old]")
+    func oldCheckKeepsANewerState() async throws {
+        let time = Mutex<Int64>(10000)
+        let checks = CheckedAddresses(isSlow: true)
+        let mac = Self.mac("A", key: "a")
+        let store = try await Self.makeStore(macs: [mac], checks: checks) { time.withLock { $0 } }
+        let check = Task { await store.checkMacs() }
+        try await waitForClientCondition(label: "the check") { await checks.all.count == 1 }
+        time.withLock { $0 += 5 }
+        store.recordWidgetHostPowerState(forHostPublicKeyHex: mac.publicKeyHex, powerState: .awake)
+        await checks.finish()
+        await check.value
+        #expect(store.macState(of: mac) == .known(.awake, battery: nil))
+    }
+
     @Test("A battery sample leaves five minutes after the Mac sent it [control:battery-age]")
     func batterySampleHasItsOwnAge() async throws {
         let time = Mutex<Int64>(10000)
@@ -187,14 +202,23 @@ struct MacCheckTests {
 
 private actor CheckedAddresses {
     private let answering: Set<String>
+    private var isSlow: Bool
     private(set) var all: [String] = []
 
-    init(answering: Set<String> = []) {
+    init(answering: Set<String> = [], isSlow: Bool = false) {
         self.answering = answering.union(["nearby A"])
+        self.isSlow = isSlow
     }
 
-    func check(_ address: String) throws(NetworkAdapterError) -> Int {
+    func finish() {
+        isSlow = false
+    }
+
+    func check(_ address: String) async throws(NetworkAdapterError) -> Int {
         all.append(address)
+        while isSlow {
+            await Task.yield()
+        }
         guard answering.contains(address) else {
             throw .requestTimedOut
         }

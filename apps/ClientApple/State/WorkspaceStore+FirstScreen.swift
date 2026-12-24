@@ -116,6 +116,7 @@ extension WorkspaceStore {
     }
 
     private func check(_ host: PairedHostRecord) async {
+        let before = firstScreen.facts[host.publicKeyHex]?.atUnixSeconds
         let answer = await answer(of: host)
         guard !Task.isCancelled, pairedHosts.contains(where: { $0.publicKeyHex == host.publicKeyHex }) else {
             return
@@ -123,11 +124,14 @@ extension WorkspaceStore {
         let key = host.publicKeyHex
         let now = clock()
         firstScreen.now = now
+        let isOld = firstScreen.facts[key]?.atUnixSeconds != before
         let known = firstScreen.facts[key].flatMap { $0.isFresh(at: now) ? $0.condition : nil }
         switch (answer, known) {
         case (.awake, nil), (.awake, .asleep):
             recordWidgetHostPowerState(forHostPublicKeyHex: key, powerState: .awake)
         case (.awake, _), (.missed, .asleep):
+            break
+        case (.missed, _) where isOld:
             break
         case let (.missed(reason), _):
             if known != nil, reason == .noAnswer {
