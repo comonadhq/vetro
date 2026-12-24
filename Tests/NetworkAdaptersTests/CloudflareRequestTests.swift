@@ -1,0 +1,102 @@
+import Foundation
+import Synchronization
+import Testing
+import TransportCore
+@testable import NetworkAdapters
+
+@Suite("Requests to Cloudflare and their answers", .serialized, .timeLimit(.minutes(1)))
+struct CloudflareRequestTests {
+    @Test("The key request follows no redirect and stops at 64 KiB [control:cf-jwks-bounds]")
+    func keyRequestFollowsNoRedirectAndStopsAtItsLimit() async {
+        let stub = StubWeb([
+            "https://team.example/moved": .redirect(to: "https://other.example/keys"),
+            "https://other.example/keys": .body(Data("{}".utf8)),
+            "https://team.example/large": .bodyWithNoEnd(Data(count: 65537))
+        ])
+        var fetcher = URLSessionCloudflareJWKSFetcher(timeoutSeconds: 1)
+        fetcher.loader.configure = stub.install
+        await #expect(throws: NetworkAdapterError.cloudflareJWKSUnavailable(
+            "Cloudflare JWKS returned a non-200 status"
+        )) {
+            _ = try await fetcher.fetchJWKS(from: #require(URL(string: "https://team.example/moved")))
+        }
+        #expect(stub.requests == ["https://team.example/moved"])
+        await #expect(throws: NetworkAdapterError.cloudflareJWKSUnavailable(
+            "Cloudflare JWKS payload exceeds size limit"
+        )) {
+            _ = try await fetcher.fetchJWKS(from: #require(URL(string: "https://team.example/large")))
+        }
+    }
+}
+
+private struct StubWeb: Sendable {
+    init(_ answers: [String: StubURLProtocol.Answer]) {
+        StubURLProtocol.state.withLock { $0 = StubURLProtocol.State(answers: answers) }
+    }
+
+    var requests: [String] {
+        StubURLProtocol.state.withLock { $0.requests }
+    }
+
+    var install: @Sendable (URLSessionConfiguration) -> Void {
+        { $0.protocolClasses = [StubURLProtocol.self] }
+    }
+}
+
+private final class StubURLProtocol: URLProtocol {
+    enum Answer: Sendable {
+        case redirect(to: String)
+        case body(Data)
+        case bodyWithNoEnd(Data)
+    }
+
+    struct State: Sendable {
+        var answers: [String: Answer] = [:]
+        var requests: [String] = []
+    }
+
+    static let state = Mutex(State())
+
+    override static func canInit(with _: URLRequest) -> Bool {
+        true
+    }
+
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        guard let url = request.url, let answer = Self.state.withLock({ state in
+            state.requests.append(url.absoluteString)
+            return state.answers[url.absoluteString]
+        }) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
+        switch answer {
+        case let .redirect(target):
+            guard let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: nil, headerFields: nil),
+                  let targetURL = URL(string: target)
+            else {
+                return
+            }
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: targetURL), redirectResponse: response)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
+        case let .body(data):
+            send(data, for: url)
+            client?.urlProtocolDidFinishLoading(self)
+        case let .bodyWithNoEnd(data):
+            send(data, for: url)
+        }
+    }
+
+    override func stopLoading() {}
+
+    private func send(_ data: Data, for url: URL) {
+        if let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) {
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        }
+        client?.urlProtocol(self, didLoad: data)
+    }
+}

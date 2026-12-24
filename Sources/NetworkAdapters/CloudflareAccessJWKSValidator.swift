@@ -34,31 +34,32 @@ public protocol CloudflareJWKSFetcher: Sendable {
 public struct URLSessionCloudflareJWKSFetcher: CloudflareJWKSFetcher {
     public static let maxResponseBytes = 64 * 1024
 
-    private let timeoutSeconds: TimeInterval
+    var loader: BoundedHTTPSLoader
 
     public init(timeoutSeconds: TimeInterval = 5.0) {
-        self.timeoutSeconds = max(1.0, timeoutSeconds)
+        loader = BoundedHTTPSLoader(
+            redirects: .refuse,
+            maxBytes: Self.maxResponseBytes,
+            idleSeconds: max(1.0, timeoutSeconds),
+            totalSeconds: 10
+        )
     }
 
     public func fetchJWKS(from url: URL) async throws(NetworkAdapterError) -> Data {
         guard url.scheme?.lowercased() == "https" else {
             throw .cloudflareJWKSUnavailable("JWKS URL must use HTTPS")
         }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = timeoutSeconds
-        request.cachePolicy = .reloadIgnoringLocalCacheData
         let data: Data
-        let response: URLResponse
+        let response: HTTPURLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
+            (data, response) = try await loader.data(for: URLRequest(url: url))
+        } catch BoundedHTTPSLoader.LoadError.tooLarge {
+            throw .cloudflareJWKSUnavailable("Cloudflare JWKS payload exceeds size limit")
         } catch {
             throw .cloudflareJWKSUnavailable("failed to fetch Cloudflare JWKS: \(error.localizedDescription)")
         }
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+        guard response.statusCode == 200 else {
             throw .cloudflareJWKSUnavailable("Cloudflare JWKS returned a non-200 status")
-        }
-        guard data.count <= Self.maxResponseBytes else {
-            throw .cloudflareJWKSUnavailable("Cloudflare JWKS payload exceeds size limit")
         }
         return data
     }
