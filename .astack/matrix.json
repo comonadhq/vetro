@@ -309,6 +309,7 @@
     "apps/ClientAppleTests/ReplacedWakeTests.swift",
     "Tests/NetworkAdaptersTests/ForgedRejectionTests.swift",
     "apps/ClientAppleTests/ClientPairingTests+ForgedRejection.swift",
+    "Tests/NetworkAdaptersTests/FirstMessageLimitTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
@@ -2465,6 +2466,15 @@
       "criterion": "FIRST-MSG-3",
       "controls": [
         "silent-address-ends"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-4",
+      "controls": [
+        "http-request-limit",
+        "approval-message-limit",
+        "short-power-preauth-frame-bounds",
+        "short-power-unauth-connection-cap"
       ]
     },
     {

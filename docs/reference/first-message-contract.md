@@ -1,6 +1,6 @@
 # The first messages of a connection
 
-This contract gives the facts of issue #139.
+This contract gives the facts of issues #139 and #143.
 A Host reads these messages before it knows the Client, so each one has a limit.
 A Client reads the answers before it knows the Host, so it trusts only an answer inside the Noise channel.
 
@@ -12,11 +12,20 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - Without the Noise channel, the Host can only say that a code is old, that a message is damaged or that the Tailscale check failed.
 - A pairing over QUIC waits 10 seconds for each answer of the Host. A connection of a paired Client keeps its own limit. An address that stays silent then gives way to the next one. The question to the owner keeps its own limit of 130 seconds (`docs/reference/b03-s2-cloudflare-contract.md`).
 
+## Limits before the Host knows the Client
+
+- Each listener holds at most 32 connections that did not finish the handshake. The Host closes the next one before it starts it (`Sources/NetworkAdapters/HostQuicServer.swift`, `Sources/NetworkAdapters/HostDualWebSocketServer.swift`).
+- An HTTP request has at most 16 KiB, and the Host reads no byte after the limit (`Sources/NetworkAdapters/LoopbackWebSocketStream.swift`).
+- The first message has at most 65,554 bytes, the confirmation 128 bytes and a quick action 256 bytes.
+- While the owner decides, the Host accepts a message of 64 KiB at most. A larger one ends the question.
+- Each step has a time limit. The Host stores nothing for a device that is not paired.
+
 ## Acceptance criteria
 
 - Given a forged answer on one address, then the pairing uses the next address [criterion:FIRST-MSG-1].
 - Given a decision of the Host after the Noise channel exists, then the Client gets it inside the channel [criterion:FIRST-MSG-2].
 - Given an address that never answers, then the pairing leaves it after 10 seconds [criterion:FIRST-MSG-3].
+- Given a request or a message over its limit, then the Host stops to read it and ends the connection [criterion:FIRST-MSG-4].
 
 ## Tests
 
@@ -26,3 +35,5 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-1 | `forged-rejection-next`, `forged-first-address` | `apps/ClientAppleTests/ClientPairingTests+ForgedRejection.swift` |
 | FIRST-MSG-2 | `host-decision-is-signed` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |
 | FIRST-MSG-3 | `silent-address-ends` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |
+| FIRST-MSG-4 | `http-request-limit`, `approval-message-limit` | `Tests/NetworkAdaptersTests/FirstMessageLimitTests.swift` |
+| FIRST-MSG-4 | `short-power-preauth-frame-bounds`, `short-power-unauth-connection-cap` | `Tests/NetworkAdaptersTests/ShortNoisePowerActionDoSBoundsTests.swift` |
