@@ -59,6 +59,8 @@ import TransportCore
             let stagingDir: URL
         }
 
+        private static let stagingPrefix = "vetro-cf-signin-"
+
         private let binaryProvider: any CloudflaredBinaryProviding
         private let processRunner: any CloudflaredProvisioningProcessRunning
         private let apiClient: any CloudflareProvisioningAPIClient
@@ -91,7 +93,11 @@ import TransportCore
                 throw .signInCancelled
             }
             let stagingDir = try createStagingDirectory()
-            defer { removeStagingDirectory(stagingDir) }
+            let stagingLock = Self.lockDirectory(at: stagingDir)
+            defer {
+                removeStagingDirectory(stagingDir)
+                stagingLock.map { _ = close($0) }
+            }
 
             await onPhaseChange(.awaitingBrowserSignIn(signInURL: nil))
             try await runBrowserSignIn(
@@ -136,7 +142,7 @@ import TransportCore
 
         private func createStagingDirectory() throws(CloudflareSignInFailure) -> URL {
             let dir = stagingParentDirectory.appendingPathComponent(
-                "vetro-cf-signin-\(UUID().uuidString)",
+                "\(Self.stagingPrefix)\(UUID().uuidString)",
                 isDirectory: true
             )
             do {
@@ -149,6 +155,36 @@ import TransportCore
                 throw .cloudflaredUnavailable
             }
             return dir
+        }
+
+        public static func removeStaleStagingDirectories(
+            in parent: URL = FileManager.default.temporaryDirectory
+        ) {
+            let entries = (try? FileManager.default.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)) ??
+                []
+            for entry in entries {
+                let name = entry.lastPathComponent
+                guard name.hasPrefix(stagingPrefix),
+                      UUID(uuidString: String(name.dropFirst(stagingPrefix.count))) != nil,
+                      let lock = lockDirectory(at: entry)
+                else {
+                    continue
+                }
+                try? FileManager.default.removeItem(at: entry)
+                close(lock)
+            }
+        }
+
+        private static func lockDirectory(at url: URL) -> Int32? {
+            let descriptor = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard descriptor >= 0 else {
+                return nil
+            }
+            guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+                close(descriptor)
+                return nil
+            }
+            return descriptor
         }
 
         private func removeStagingDirectory(_ dir: URL) {

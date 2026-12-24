@@ -90,6 +90,53 @@ import TransportCore
             #expect(!seen.contains { $0.hasPrefix("USER=") })
         }
 
+        @Test("The start of the app removes only abandoned sign-in folders [control:cfd-stale-folders]")
+        func startRemovesOnlyAbandonedSignInFolders() async throws {
+            let root = try makeTempStagingRoot(prefix: "vetro-cfd-sweep")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let files = FileManager.default
+            func folder(_ name: String) throws -> URL {
+                let url = root.appendingPathComponent(name, isDirectory: true)
+                try files.createDirectory(at: url, withIntermediateDirectories: true)
+                try Data("secret".utf8).write(to: url.appendingPathComponent("cert.pem"))
+                return url
+            }
+            let abandoned = try folder("vetro-cf-signin-\(UUID().uuidString)")
+            let otherName = try folder("vetro-cf-signin-notes")
+            let otherPrefix = try folder("other-\(UUID().uuidString)")
+            let link = root.appendingPathComponent("vetro-cf-signin-\(UUID().uuidString)")
+            try files.createSymbolicLink(at: link, withDestinationURL: otherPrefix)
+
+            let running = BlockingLoginHandle()
+            let provisioner = makeTestProvisioner(
+                runner: BlockingLoginRunner(handle: running),
+                apiClient: FakeCloudflareAPIClient(
+                    zoneNameResult: .success("example.com"),
+                    accessProbeResult: .manualDashboardSetupRequired(httpStatus: 403, apiCode: 9109)
+                ),
+                stagingRoot: root
+            )
+            let name = try #require(CloudflareTunnelName(validating: "studio-mac"))
+            let before = try Set(files.contentsOfDirectory(atPath: root.path))
+            let signIn = Task {
+                try await provisioner.signInAndProvision(
+                    preferredSubdomain: name,
+                    onSignInURL: { _ in },
+                    onPhaseChange: { _ in }
+                )
+            }
+            await running.waitUntilLaunched()
+            let live = try #require(Set(files.contentsOfDirectory(atPath: root.path)).subtracting(before).first)
+
+            CloudflaredSignInProvisioner.removeStaleStagingDirectories(in: root)
+            let left = try Set(files.contentsOfDirectory(atPath: root.path))
+            #expect(left == [otherName, otherPrefix, link].reduce(into: [live]) { $0.insert($1.lastPathComponent) })
+            #expect(!left.contains(abandoned.lastPathComponent))
+            #expect(files.fileExists(atPath: otherPrefix.appendingPathComponent("cert.pem").path))
+            signIn.cancel()
+            _ = try? await signIn.value
+        }
+
         private func lines(of stream: AsyncStream<String>) async -> [String] {
             await stream.reduce(into: []) { $0.append($1) }
         }
