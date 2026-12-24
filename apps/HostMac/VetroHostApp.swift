@@ -121,11 +121,11 @@ enum HostAppBootstrap {
         supportDirectory: URL = .applicationSupportDirectory,
         bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "uk.co.comonad.vetro.host"
     ) -> HostTailnet? {
-        guard let stateKey = try? stateKeyStore.loadOrCreateKey(),
-              let stateDirectory = try? HostTailnetStateKeyStore.stateDirectory(
+        guard let stateDirectory = try? HostTailnetStateKeyStore.stateDirectory(
                   in: supportDirectory,
                   bundleIdentifier: bundleIdentifier
-              )
+              ),
+              let stateKey = try? stateKeyStore.loadOrCreateKey()
         else {
             return nil
         }
