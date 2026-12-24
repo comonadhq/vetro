@@ -19,6 +19,7 @@
         case tabletop
         case surfaceNotice
         case blocked
+        case locked
         case practice
         case practiceTouch
         case hint
@@ -33,7 +34,7 @@
 
         fileprivate var setup: ScreenSetup {
             switch self {
-            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel,
+            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
                  .macPanelViewOnly, .commands, .commandsStart, .practice:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
@@ -188,6 +189,15 @@
             }
             if fixture == .blocked {
                 store.handleIncomingInputBlock(.passwordField)
+            }
+            if fixture == .locked {
+                store.handleIncomingInputBlock(.screenLocked)
+                store.sessionStateMachine = (try? MenuFixture.agreedSession()) ?? store.sessionStateMachine
+                store.macUnlockState.hostLockState = HostLockStatePayload(
+                    isScreenLocked: true,
+                    isRemoteUnlockEnabled: false,
+                    isRemoteUnlockConfigured: false
+                )
             }
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
             if fixture == .commands || fixture == .commandsStart {

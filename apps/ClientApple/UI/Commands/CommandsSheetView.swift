@@ -200,8 +200,8 @@ struct CommandsSheetView: View {
     }
 
     private var notice: CommandsNotice? {
-        if let block = store.menuBlock {
-            return CommandsNotice(title: block.reason, nextStep: block.nextStep)
+        if let reason = store.menuBlockReason {
+            return CommandsNotice(title: reason.title, nextStep: store.nextStep(for: reason))
         }
         if !store.isMenuSearchKnownToMac {
             return CommandsNotice(title: "Update Vetro on the Mac to search its menus.")
@@ -209,7 +209,7 @@ struct CommandsSheetView: View {
         if store.menus.hasNoAnswer {
             return CommandsNotice(title: "The Mac gave no answer.", canTryAgain: true)
         }
-        return store.menus.outcome.flatMap(CommandsNotice.init)
+        return store.menus.outcome.flatMap { CommandsNotice($0, nextStep: store.nextStep(for:)) }
     }
 }
 
@@ -224,12 +224,12 @@ struct CommandsNotice {
         self.canTryAgain = canTryAgain
     }
 
-    init?(_ outcome: MenuSearchOutcome) {
+    init?(_ outcome: MenuSearchOutcome, nextStep: (InputBlockReason) -> LocalizedStringResource) {
         switch outcome {
         case .found:
             return nil
         case let .inputBlocked(reason):
-            self.init(title: reason.title, nextStep: reason.nextStep, canTryAgain: true)
+            self.init(title: reason.title, nextStep: nextStep(reason), canTryAgain: true)
         case .noMenus:
             self.init(title: "The app in front has no menus.")
         case let .accessNeeded(app):

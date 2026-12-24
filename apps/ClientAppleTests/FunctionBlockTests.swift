@@ -14,11 +14,11 @@ struct FunctionBlockTests {
         BlockCase(.lockMac, FunctionFacts(), .needsSession),
         BlockCase(.lockMac, session, nil),
         BlockCase(.lockMac, viewOnly, .macRefuses(.viewOnly)),
-        BlockCase(.lockMac, locked, .macIsLockedHere),
+        BlockCase(.lockMac, locked, .macRefuses(.screenLocked, lockedMac: .unlockHere)),
         BlockCase(
             .lockMac,
-            facts { ($0.macBlock, $0.isUnlockOn) = (.screenLocked, false) },
-            .macRefuses(.screenLocked)
+            noUnlock(.turnOnRemoteUnlock),
+            .macRefuses(.screenLocked, lockedMac: .turnOnRemoteUnlock)
         ),
         BlockCase(.sendFile, viewOnly, .macRefuses(.viewOnly)),
         BlockCase(.sendFile, locked, nil),
@@ -39,7 +39,7 @@ struct FunctionBlockTests {
         BlockCase(.macAppUpdate, viewOnly, .macRefuses(.viewOnly)),
         BlockCase(.macSound, viewOnly, nil),
         BlockCase(.dictation, password, .macRefuses(.passwordField)),
-        BlockCase(.dictation, locked, .macIsLockedHere),
+        BlockCase(.dictation, locked, .macRefuses(.screenLocked, lockedMac: .unlockHere)),
         BlockCase(.splitView, facts { $0.canSplit = false }, .noRoomToSplit),
         BlockCase(.splitView, FunctionFacts(canSplit: false), .needsSession)
     ])
@@ -51,8 +51,8 @@ struct FunctionBlockTests {
         BlockCase(.vetroDisplay, stopped, .macRefuses(.sharingStopped)),
         BlockCase(.vetroDisplay, locked, nil),
         BlockCase(.textSize, stopped, .macRefuses(.sharingStopped)),
-        BlockCase(.textSize, locked, .macIsLockedHere),
-        BlockCase(.textSize, facts { ($0.macBlock, $0.isIPhone) = (.screenLocked, false) }, .macRefuses(.screenLocked)),
+        BlockCase(.textSize, locked, .macRefuses(.screenLocked, lockedMac: .unlockHere)),
+        BlockCase(.textSize, noUnlock(.needsIPhone), .macRefuses(.screenLocked, lockedMac: .needsIPhone)),
         BlockCase(.textSize, facts { $0.textSizes = .none }, .noVetroDisplay),
         BlockCase(.textSize, facts { $0.textSizes = .notShown }, .vetroDisplayNotShown),
         BlockCase(.textSize, facts { $0.textSizes = .one }, .oneTextSize),
@@ -65,7 +65,8 @@ struct FunctionBlockTests {
     @Test("Unlock Mac names the first cause that a person can change [control:unlock-blocks]", arguments: [
         BlockCase(.unlockMac, session, .macIsUnlocked),
         BlockCase(.unlockMac, locked, nil),
-        BlockCase(.unlockMac, facts { ($0.macBlock, $0.isUnlockOn) = (.screenLocked, false) }, .unlockIsOff),
+        BlockCase(.unlockMac, noUnlock(.turnOnRemoteUnlock), .unlockIsOff(.turnOnRemoteUnlock)),
+        BlockCase(.unlockMac, noUnlock(.finishRemoteUnlock), .unlockIsOff(.finishRemoteUnlock)),
         BlockCase(.unlockMac, facts { ($0.macBlock, $0.isUnlockKnown) = (.screenLocked, false) }, .olderMacApp),
         BlockCase(
             .unlockMac,
@@ -100,6 +101,10 @@ struct FunctionBlockTests {
         #expect(VetroFunction.wakeMac.block(FunctionFacts(), mac: studio) == nil)
         #expect(VetroFunction.wakeMac.block(Self.session, mac: laptop) == .noWakeAddress)
         #expect(VetroFunction.wakeMac.block(FunctionFacts(canWake: false), mac: laptop) == .wakeNotApproved)
+    }
+
+    private static func noUnlock(_ step: LockedMacStep) -> FunctionFacts {
+        facts { ($0.macBlock, $0.isUnlockOn, $0.lockedMacStep) = (.screenLocked, false, step) }
     }
 
     private static func facts(_ change: (inout FunctionFacts) -> Void) -> FunctionFacts {

@@ -16,6 +16,26 @@ extension WorkspaceStore {
         screenState.isBlockNoticeVisible && !faceIDLockController.shouldBlockVideoFrames ? inputBlockReason : nil
     }
 
+    var lockedMacStep: LockedMacStep {
+        guard isEffectiveInputEnabled,
+              negotiatedProtocolFeatures?.contains(.biometricLockScreenUnlock) == true,
+              let lockState = macUnlockState.hostLockState
+        else {
+            return .unlockAtTheMac
+        }
+        guard macUnlockAuthenticator.isSupportedDevice else {
+            return .needsIPhone
+        }
+        if canOfferBiometricMacUnlock {
+            return .unlockHere
+        }
+        return lockState.isRemoteUnlockEnabled ? .finishRemoteUnlock : .turnOnRemoteUnlock
+    }
+
+    func nextStep(for reason: InputBlockReason) -> LocalizedStringResource {
+        reason.nextStep(lockedMac: lockedMacStep)
+    }
+
     func handleIncomingInputBlock(_ reason: InputBlockReason?) {
         screenState.reportedBlock = reason
         if reason != nil {

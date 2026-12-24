@@ -17,6 +17,7 @@
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
         case workspaceBlocked = "workspace-blocked"
+        case workspaceLocked = "workspace-locked"
         case workspacePractice = "workspace-practice"
         case workspacePracticeTouch = "workspace-practice-touch"
         case workspaceHint = "workspace-hint"
@@ -145,6 +146,7 @@
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked
+            case .workspaceLocked: WorkspaceFixture.locked
             case .workspacePractice: WorkspaceFixture.practice
             case .workspacePracticeTouch: WorkspaceFixture.practiceTouch
             case .workspaceHint: WorkspaceFixture.hint

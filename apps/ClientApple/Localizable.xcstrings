@@ -36658,6 +36658,65 @@
         }
       }
     },
+    "Set up Unlock With iPhone again in Vetro for Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richte „Unlock With iPhone“ in Vetro für Mac erneut ein."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up Unlock With iPhone again in Vetro for Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a configurar «Unlock With iPhone» en Vetro para Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurez à nouveau « Unlock With iPhone » dans Vetro pour Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura di nuovo “Unlock With iPhone” in Vetro per Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac用Vetroで「Unlock With iPhone」をもう一度設定してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac용 Vetro에서 ‘Unlock With iPhone’을 다시 설정하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure “Unlock With iPhone” novamente no Vetro para Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 Mac 版 Vetro 中重新设置“Unlock With iPhone”。"
+          }
+        }
+      }
+    },
     "Set Up Your Mac" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53849,6 +53908,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "三指向上轻扫"
+          }
+        }
+      }
+    },
+    "To unlock it with Vetro, use an iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwende ein iPhone, um ihn mit Vetro zu entsperren."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To unlock it with Vetro, use an iPhone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para desbloquearlo con Vetro, usa un iPhone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour le déverrouiller avec Vetro, utilisez un iPhone."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per sbloccarlo con Vetro, usa un iPhone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetroでロックを解除するには、iPhoneを使ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro로 잠금을 해제하려면 iPhone을 사용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para desbloqueá-lo com o Vetro, use um iPhone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要使用 Vetro 解锁，请使用 iPhone。"
           }
         }
       }

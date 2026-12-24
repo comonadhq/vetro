@@ -47,6 +47,7 @@
     "docs/reference/ci-checks-contract.md",
     "docs/reference/version-27-contract.md",
     "docs/reference/still-screen-contract.md",
+    "docs/reference/session-end-contract.md",
     "docs/reference/mac-self-start-contract.md",
     "docs/reference/b23-s1-menu-search-contract.md",
     "docs/reference/b20-s2-device-display-contract.md",
@@ -2391,6 +2392,13 @@
       "criterion": "PLAN-8",
       "controls": [
         "client-self-build-access"
+      ]
+    },
+    {
+      "criterion": "END-LOCK-1",
+      "controls": [
+        "client-locked-step",
+        "client-locked-words"
       ]
     },
     {

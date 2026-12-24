@@ -254,10 +254,10 @@ struct StringCatalogTests {
         let blocks: [FunctionBlock] = [
             .needsSession, .needsNoSession, .needsPlan, .olderMacApp, .macIsAwake, .wakeNotApproved, .noWakeAddress,
             .noGroups,
-            .noVetroDisplay, .vetroDisplayNotShown, .oneTextSize, .noBiometry, .macIsUnlocked, .macIsLockedHere,
+            .noVetroDisplay, .vetroDisplayNotShown, .oneTextSize, .noBiometry, .macIsUnlocked,
             .onlyOnIPhone,
-            .unlockIsOff, .noRoomToSplit, .fileIsOnItsWay, .hasFullPlan
-        ] + InputBlockReason.allCases.map(FunctionBlock.macRefuses)
+            .unlockIsOff(.turnOnRemoteUnlock), .noRoomToSplit, .fileIsOnItsWay, .hasFullPlan
+        ] + InputBlockReason.allCases.map { .macRefuses($0) }
         keys.append(contentsOf: blocks.flatMap { [$0.reason.key, $0.nextStep.key] })
 
         for key in keys {

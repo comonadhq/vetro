@@ -309,7 +309,11 @@ struct WorkspaceStatusBannersOverlay: View {
         } else if store.macUnlockBannerPresentation == .prompt {
             bannerSlot { WorkspaceMacUnlockBannerView(store: store) }
         } else if let inputBlock = store.visibleInputBlock {
-            bannerSlot { InputBlockBannerView(reason: inputBlock) { store.dismissInputBlockNotice() } }
+            bannerSlot {
+                InputBlockBannerView(reason: inputBlock, nextStep: store.nextStep(for: inputBlock)) {
+                    store.dismissInputBlockNotice()
+                }
+            }
         } else if let menuNotice = store.menus.notice {
             bannerSlot { dismissibleStatusBanner(menuNotice, systemImage: "command") { store.dismissMenuNotice() } }
         } else if let transferText = store.fileTransferProgress.summaryText,
