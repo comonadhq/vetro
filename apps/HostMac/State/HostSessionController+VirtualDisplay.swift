@@ -446,17 +446,17 @@ extension HostSessionController {
             surfaceState.activeVirtualAspect = nil
             surfaceState.activeVirtualRequest = nil
             guard isSurfaceOperationCurrent(context.opEpoch, sessionID: context.sessionID) else { return }
-            if error != .userStopped, !surfaceState.isCaptureSuppressedByUserStop {
-                let fallback = DisplayFallbackRequest(
-                    requestID: context.requestID,
-                    opEpoch: context.opEpoch,
-                    reason: .captureFailed,
-                    rejection: .captureFailed,
-                    sessionID: context.sessionID
-                )
-                await fallbackToAvailableDisplay(fallback, on: host)
-                return
-            }
+        }
+        if error != .userStopped, !surfaceState.isCaptureSuppressedByUserStop {
+            let fallback = DisplayFallbackRequest(
+                requestID: context.requestID,
+                opEpoch: context.opEpoch,
+                reason: .captureFailed,
+                rejection: context.hadVirtualBefore ? nil : .captureFailed,
+                sessionID: context.sessionID
+            )
+            await fallbackToAvailableDisplay(fallback, on: host)
+            return
         }
         let unavailable = unavailableOutcome(for: error, requestID: context.requestID, rejection: .captureFailed)
         await publishSurfaceOutcome(unavailable, sessionID: context.sessionID, on: host)

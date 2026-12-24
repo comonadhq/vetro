@@ -99,6 +99,26 @@ struct HostVetroDisplayTests {
         #expect(await harness.captureSource.startCallCount() == starts)
     }
 
+    @Test("A new size gets a second start after one failure [control:host-vetro-second-start]")
+    func newSizeGetsASecondStart() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        _ = try await ask(harness, width: 1920)
+
+        await harness.captureSource.failNextStarts(1)
+        let answer = try await ask(harness, width: 2400)
+        #expect(answer.rejection == nil)
+        guard case let .display(shown) = answer.surface else {
+            Issue.record("The answer has no display")
+            return
+        }
+        #expect(shown.isVirtual)
+        #expect(shown.width == 1200)
+
+        await harness.captureSource.failNextStarts(2)
+        #expect(try await ask(harness, width: 1920).surface == .unavailable(.captureFailed))
+    }
+
     private enum ControlMessageChoice {
         case display(UInt32)
         case window(WindowIdentity)
