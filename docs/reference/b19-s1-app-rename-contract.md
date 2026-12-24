@@ -24,7 +24,7 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 
 ## Acceptance criteria
 
-- Client `CFBundleDisplayName` is "Vetro", Host `CFBundleDisplayName` is "Vetro for Mac", and user-visible app, doc, script, and website files contain zero "Vetro Client" or "Vetro Host" strings. Internal glossary terms `Host` and `Client` stay unchanged [criterion:RENAME-UI-1].
+- Client `CFBundleDisplayName` is "Vetro", Host `CFBundleDisplayName` is "Vetro for Mac", and user-visible app, doc, script, and website files contain zero "Vetro Client" or "Vetro Host" strings [criterion:RENAME-UI-1].
 - DMG volume name, appcast title, release workflow titles, and Homebrew cask `name` and `desc` use the new names. The cask `desc` contains zero platform words, while cask tokens, download URLs, and `.app` filenames stay unchanged [criterion:RENAME-PKG-1].
 
 ## Controls

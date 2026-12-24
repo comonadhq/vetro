@@ -240,6 +240,7 @@ struct ClientFailoverEdgeRegressionTests {
         await store.startDiscoveryAndLoad()
         store.beginAutomaticFailover(for: oldHost, reason: "dropped")
         await probeGate.waitUntilEntered()
+        let failover = try #require(store.failoverTask)
         #expect(store.failoverStatus.isReconnecting)
 
         let newHostKey = NoisePrivateKey()
@@ -253,8 +254,8 @@ struct ClientFailoverEdgeRegressionTests {
         _ = try await store.pairWithQRURI(qrPayload.encodeURI())
         pairingCompleted.set(true)
         await probeGate.release()
-        monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
-        try await Task.sleep(for: .milliseconds(80))
+        await failover.value
+        await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
 
         #expect(store.failoverStatus == .idle)
         #expect(store.connectionState == .disconnected)
@@ -395,9 +396,13 @@ private extension ClientFailoverEdgeRegressionTests {
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
         #expect(store.activeConnectedHostPublicKeyHex == fixture.hostA.publicKeyHex)
 
+        let teardown: Task<Void, Never>
         if useLANLoss {
-            fixture.monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
+            teardown = Task {
+                await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
+            }
         } else {
+            teardown = try #require(store.receiveLoopTask)
             await fixture.firstTransport.triggerDrop()
         }
         await fixture.closeGate.waitUntilEntered()
@@ -409,7 +414,7 @@ private extension ClientFailoverEdgeRegressionTests {
             await store.disconnect(reason: "manual disconnect")
         }
         await fixture.closeGate.release()
-        try await Task.sleep(for: .milliseconds(80))
+        await teardown.value
 
         #expect(fixture.probeCallsForA.get() == 0)
         #expect(store.failoverStatus == .idle)

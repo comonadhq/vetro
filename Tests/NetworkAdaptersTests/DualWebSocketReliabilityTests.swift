@@ -7,7 +7,7 @@ import TransportCore
 @testable import NetworkAdapters
 
 @Suite(
-    "Dual-WSS Control FIFO Ordering, Production Heartbeat Budget, and Revocation Preservation",
+    "Dual-WSS Control FIFO Ordering, Heartbeat Teardown, and Revocation Preservation",
     .loopbackNetwork,
     .serialized,
     .timeLimit(.minutes(1))
@@ -68,12 +68,6 @@ struct DualWebSocketReliabilityTests {
         #expect(clientReceivedPongs == Set(1 ... 6))
         #expect(Set(receivedHostPings.withLock { $0 }) == Set(1 ... 6))
         #expect(await arbiter.activeSessionID == sessionID)
-    }
-
-    @Test("Production default heartbeat policy tears down a silent control drop and stalled control writes")
-    func productionDefaultHeartbeatTearsDownSilentDropAndStalledWrites() async throws {
-        try await assertDefaultPolicyTearsDown(stallControlWrites: false)
-        try await assertDefaultPolicyTearsDown(stallControlWrites: true)
     }
 
     @Test("Media-lane failure preserves already-received authenticated revokeSession frame")
@@ -381,6 +375,50 @@ extension DualWebSocketReliabilityTests {
     }
 }
 
+extension DualWebSocketReliabilityTests {
+    @Test("Heartbeat policy tears down stalled control writes")
+    func heartbeatTearsDownStalledControlWrites() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let heartbeat = ControlHeartbeatPolicy(interval: .milliseconds(40), timeout: .milliseconds(120))
+        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: heartbeat)
+        let (hostDisconnects, hostDisconnect) = AsyncStream<Void>.makeStream()
+        await arbiter.setSessionEventHandler { event in
+            if case .disconnected = event {
+                hostDisconnect.yield()
+            }
+        }
+        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        let port = try await server.listen(port: 0)
+        let stalledWrites = FrameStallGate()
+        defer {
+            Task {
+                await stalledWrites.release()
+                await server.stop()
+            }
+        }
+
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: heartbeat)
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
+        _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+        defer { Task { await client.close() } }
+
+        await arbiter.setControlWriteInterceptorForTesting { _, _ throws(NetworkAdapterError) in
+            await stalledWrites.enterAndBlock()
+            throw .requestTimedOut
+        }
+        await client.setControlWriteInterceptorForTesting { _, _ throws(NetworkAdapterError) in
+            await stalledWrites.enterAndBlock()
+            throw .requestTimedOut
+        }
+
+        while await (try? client.receiveFrame()) != nil {}
+        _ = await hostDisconnects.first { _ in true }
+        #expect(await arbiter.activeSessionID == nil)
+        #expect(await client.hasOpenLanes == false)
+    }
+}
+
 private extension DualWebSocketReliabilityTests {
     func makeArbiter(
         hostKey: NoisePrivateKey,
@@ -424,50 +462,6 @@ private extension DualWebSocketReliabilityTests {
             }
             try await submit()
         }
-    }
-
-    func assertDefaultPolicyTearsDown(stallControlWrites: Bool) async throws {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: .default)
-        let (hostDisconnects, hostDisconnect) = AsyncStream<Void>.makeStream()
-        await arbiter.setSessionEventHandler { event in
-            if case .disconnected = event {
-                hostDisconnect.yield()
-            }
-        }
-        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
-        let port = try await server.listen(port: 0)
-        let stalledWrites = FrameStallGate()
-        defer {
-            Task {
-                await stalledWrites.release()
-                await server.stop()
-            }
-        }
-
-        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: .default)
-        let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
-        _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
-        defer { Task { await client.close() } }
-
-        if stallControlWrites {
-            await arbiter.setControlWriteInterceptorForTesting { _, _ throws(NetworkAdapterError) in
-                await stalledWrites.enterAndBlock()
-                throw .requestTimedOut
-            }
-            await client.setControlWriteInterceptorForTesting { _, _ throws(NetworkAdapterError) in
-                await stalledWrites.enterAndBlock()
-                throw .requestTimedOut
-            }
-        } else {
-            await client.setDropOutboundHeartbeatPongsForTesting(true)
-        }
-
-        while await (try? client.receiveFrame()) != nil {}
-        _ = await hostDisconnects.first { _ in true }
-        #expect(await arbiter.activeSessionID == nil)
-        #expect(await client.hasOpenLanes == false)
     }
 
     func waitForCondition(

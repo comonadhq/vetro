@@ -87,16 +87,27 @@ actor DelayedStartTailnetDriver: TailnetNodeDriver {
 
 actor BlockedFirstStatusTailnetDriver: TailnetNodeDriver {
     private let readyStatus: TailnetNodeStatus
-    private let firstStatusDelay: Duration
+    private let firstStatusGate = LifecycleGate()
     private var openNodeSockets = 0
     private var statusCalls = 0
     private var firstStatusWaitTask: Task<Void, Never>?
     private(set) var completedFirstStatus = false
     var isStopped: Bool { openNodeSockets == 0 }
 
-    init(readyStatus: TailnetNodeStatus, firstStatusDelay: Duration) {
+    init(readyStatus: TailnetNodeStatus) {
         self.readyStatus = readyStatus
-        self.firstStatusDelay = firstStatusDelay
+    }
+
+    func waitUntilBlocked() async {
+        await firstStatusGate.waitUntilEntered()
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            await firstStatusGate.release()
+        }
+    }
+
+    func release() async {
+        await firstStatusGate.release()
     }
 
     func start(_: TailnetNodeConfiguration) async throws(TailnetDriverError) {
@@ -109,8 +120,8 @@ actor BlockedFirstStatusTailnetDriver: TailnetNodeDriver {
         }
         statusCalls += 1
         if statusCalls == 1 {
-            let delay = firstStatusDelay
-            let waitTask = Task<Void, Never> { try? await Task.sleep(for: delay) }
+            let gate = firstStatusGate
+            let waitTask = Task<Void, Never> { await gate.enterAndWait() }
             firstStatusWaitTask = waitTask
             await waitTask.value
             firstStatusWaitTask = nil

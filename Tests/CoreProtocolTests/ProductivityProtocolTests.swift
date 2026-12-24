@@ -12,10 +12,8 @@ struct ProductivityProtocolTests {
     )
     private static let fixedDigest = Data(repeating: 0x5A, count: FileSHA256Digest.byteCount)
 
-    @Test("Protocol v7 rejects v6 and round-trips tags 18 to 21 [control:wire-b05-s2-v7]")
-    func protocolV7ControlsRoundTripAndRejectV6() throws {
-        #expect(ControlMessage.currentProtocolVersion >= 7)
-
+    @Test("Protocol v7 round-trips tags 18 to 21 [control:wire-b05-s2-v7]")
+    func protocolV7ControlsRoundTrip() throws {
         let messages: [ControlMessage] = [
             .clientActivity(.foreground),
             .clientActivity(.background),
@@ -36,15 +34,6 @@ struct ProductivityProtocolTests {
             let encoded = try message.encode()
             #expect(try ControlMessage.decode(encoded) == message)
         }
-
-        let helloV6 = try ControlMessage.hello(
-            HelloPayload(protocolVersion: 6, deviceName: "iPhone", supportsHEVC: true)
-        ).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(6)) { _ = try ControlMessage.decode(helloV6) }
-        let welcomeV6 = try ControlMessage.welcome(
-            WelcomePayload(protocolVersion: 6, hostName: "Mac", displays: [], inputEnabled: true)
-        ).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(6)) { _ = try ControlMessage.decode(welcomeV6) }
     }
 
     @Test("Control tags 18 to 21 enforce role direction and negotiation phase")

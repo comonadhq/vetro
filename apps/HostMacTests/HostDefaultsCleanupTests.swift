@@ -63,24 +63,6 @@ struct HostDefaultsCleanupTests {
         #expect(second.nodeName == nil)
     }
 
-    @Test("Zero HostMacTests source files touch the standard defaults suite")
-    func zeroHostTestFilesReferenceStandardDefaults() throws {
-        let testsDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        let forbidden = "UserDefaults." + "standard"
-        let enumerator = try #require(FileManager.default.enumerator(
-            at: testsDirectory,
-            includingPropertiesForKeys: [.isRegularFileKey]
-        ))
-        var offenders: [String] = []
-        for case let fileURL as URL in enumerator where fileURL.pathExtension == "swift" {
-            let source = try String(contentsOf: fileURL, encoding: .utf8)
-            if source.contains(forbidden) {
-                offenders.append(fileURL.lastPathComponent)
-            }
-        }
-        #expect(offenders.isEmpty, "Host tests touching standard defaults: \(offenders)")
-    }
-
     @Test("Zero HostMacTests source files touch system Keychain by default [control:host-tests-no-system-keychain]")
     func zeroHostTestFilesTouchSystemKeychainByDefault() async throws {
         try assertSecurityKeychainChokepointInSources()

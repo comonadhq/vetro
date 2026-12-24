@@ -175,10 +175,6 @@ import TransportCore
             await waitForObserverCount(count, in: .completed)
         }
 
-        var terminationObserverCountForTesting: Int {
-            terminationWaiterObservers.count
-        }
-
         private func currentCount(for bucket: ObserverBucket) -> Int {
             switch bucket {
             case .waiters: activeTerminationWaiters

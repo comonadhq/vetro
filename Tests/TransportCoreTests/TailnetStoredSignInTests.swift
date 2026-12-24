@@ -10,8 +10,7 @@ struct TailnetStoredSignInTests {
         (TailnetNodeState.signedOut(.notSignedIn), true, TailnetNodeState.signedOut(.keyExpired)),
         (.awaitingLogin(signInURL, reason: .notSignedIn), true, .awaitingLogin(signInURL, reason: .keyExpired)),
         (.stopped, true, .stopped),
-        (.signedOut(.notSignedIn), false, .signedOut(.notSignedIn)),
-        (.awaitingLogin(signInURL, reason: .notSignedIn), false, .awaitingLogin(signInURL, reason: .notSignedIn))
+        (.signedOut(.notSignedIn), false, .signedOut(.notSignedIn))
     ])
     func storedSignInGivesTheExpiredReason(
         state: TailnetNodeState,

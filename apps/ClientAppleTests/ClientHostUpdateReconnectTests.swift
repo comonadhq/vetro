@@ -160,6 +160,7 @@ struct ClientHostUpdateReconnectTests {
             )
         )
 
+        let receiveLoop = try #require(store.receiveLoopTask)
         let current = try HostUpdateVersionInfo(version: "1.0.0", build: "10000999")
         let target = try HostUpdateVersionInfo(version: "1.0.1", build: "10001000")
         try await initialTransport.enqueueControl(
@@ -172,7 +173,7 @@ struct ClientHostUpdateReconnectTests {
         }
         _ = store.applyScenePhaseChangeSynchronously(.background)
         await initialTransport.releaseClose()
-        try await Task.sleep(for: .milliseconds(80))
+        await receiveLoop.value
 
         #expect(store.failoverStatus == .idle)
         #expect(store.pendingHostUpdateReconnect == nil)

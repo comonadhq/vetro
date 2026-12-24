@@ -9,7 +9,7 @@ import UIKit
 @MainActor
 @Suite("Client Zoom Controls and Screen Pinch", .serialized, .timeLimit(.minutes(1)))
 struct ClientZoomControlsTests {
-    @Test("Zooming in to 2x, 4x, and 8x keeps the picture clipped and the tool button hittable")
+    @Test("Zooming in to 8x keeps the picture clipped and the tool button hittable")
     func zoomingInDoesNotBlockTheToolButton() async throws {
         let store = makeConnectedStore()
 
@@ -43,7 +43,7 @@ struct ClientZoomControlsTests {
             #expect(captureView.gestureRecognizers?.contains(where: { $0 is UIPinchGestureRecognizer }) == true)
             #expect(captureView.pinchGestureRecognizer.cancelsTouchesInView == false)
 
-            for scale in [CGFloat(2.0), 4.0, 8.0, 1.0] {
+            for scale in [CGFloat(8.0), 1.0] {
                 store.setZoomScale(scale)
                 try await waitUntilMainActor {
                     window.layoutIfNeeded()

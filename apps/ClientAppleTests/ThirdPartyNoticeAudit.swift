@@ -1,12 +1,6 @@
 import Foundation
 @testable import VetroClient
 
-struct ParsedGoMod: Equatable, Sendable {
-    let goVersion: String?
-    let modules: [String: String]
-    let versionConflicts: [String: [String]]
-}
-
 struct SwiftPackageGraph: Equatable, Sendable {
     let directClientPackages: Set<String>
     let hostOnlyDirectPackages: Set<String>
@@ -35,18 +29,9 @@ struct SwiftPackageGraph: Equatable, Sendable {
 
 enum ThirdPartyNoticeViolation: Equatable, Sendable {
     case invalidSchemaVersion(Int)
-    case goVersionMismatch(expected: String, actual: String)
     case duplicateEntryID(String)
     case incompleteEntry(id: String)
     case missingGoRuntimeNotice
-    case goRuntimeVersionMismatch(expected: String, actual: String)
-    case missingGoModuleNotice(String)
-    case goModuleVersionMismatch(module: String, expected: String, actual: String)
-    case staleGoModuleNotice(String)
-    case conflictingGoModuleVersions(module: String, versions: [String])
-    case duplicateUnlinkedGoModule(String)
-    case overlappingGoModule(String)
-    case staleUnlinkedGoModule(String)
     case missingSwiftPackageNotice(String)
     case unresolvedSwiftPackage(String)
     case swiftPackageVersionMismatch(package: String, expected: String, actual: String)
@@ -62,8 +47,6 @@ enum ThirdPartyNoticeViolation: Equatable, Sendable {
 typealias ThirdPartyNoticeViolations = [ThirdPartyNoticeViolation]
 
 enum ThirdPartyNoticeAudit {
-    static let selfGoModulePath = "github.com/comonadhq/vetro/tailnet"
-
     private static let allowedVerbatimApacheURLs: Set<String> = [
         "http://www.apache.org/licenses/",
         "http://www.apache.org/licenses/LICENSE-2.0"
@@ -81,32 +64,16 @@ enum ThirdPartyNoticeAudit {
 
     static func audit(
         catalog: ThirdPartyNoticeCatalog,
-        goModVersion: String,
-        goModModules: [String: String],
-        goModVersionConflicts: [String: [String]] = [:],
         swiftPackageGraph: SwiftPackageGraph
     ) -> ThirdPartyNoticeViolations {
         var violations: [ThirdPartyNoticeViolation] = []
         if catalog.schemaVersion != 1 {
             violations.append(.invalidSchemaVersion(catalog.schemaVersion))
         }
-        if catalog.goVersion != goModVersion {
-            violations.append(.goVersionMismatch(expected: goModVersion, actual: catalog.goVersion))
-        }
-        for module in goModVersionConflicts.keys.sorted() {
-            let versions = goModVersionConflicts[module, default: []].sorted()
-            violations.append(.conflictingGoModuleVersions(module: module, versions: versions))
-        }
 
-        let indexed = indexEntries(catalog.entries, goModVersion: goModVersion, violations: &violations)
-        auditGoModules(
-            indexedGoModules: indexed.goModules,
-            unlinkedGoModules: catalog.unlinkedGoModules,
-            goModModules: goModModules,
-            violations: &violations
-        )
+        let indexedSwiftPackages = indexSwiftPackages(catalog.entries, violations: &violations)
         auditSwiftPackages(
-            indexedSwiftPackages: indexed.swiftPackages,
+            indexedSwiftPackages: indexedSwiftPackages,
             unlinkedSwiftPackages: catalog.unlinkedSwiftPackages,
             graph: swiftPackageGraph,
             violations: &violations
@@ -152,19 +119,13 @@ enum ThirdPartyNoticeAudit {
 }
 
 private extension ThirdPartyNoticeAudit {
-    struct IndexedEntries {
-        var goModules: [String: ThirdPartyNoticeEntry] = [:]
-        var swiftPackages: [String: ThirdPartyNoticeEntry] = [:]
-    }
-
-    static func indexEntries(
+    static func indexSwiftPackages(
         _ entries: [ThirdPartyNoticeEntry],
-        goModVersion: String,
         violations: inout [ThirdPartyNoticeViolation]
-    ) -> IndexedEntries {
+    ) -> [String: ThirdPartyNoticeEntry] {
         var seenIDs = Set<String>()
         var runtimeCount = 0
-        var indexed = IndexedEntries()
+        var indexed: [String: ThirdPartyNoticeEntry] = [:]
 
         for entry in entries {
             if !seenIDs.insert(entry.id).inserted {
@@ -181,58 +142,19 @@ private extension ThirdPartyNoticeAudit {
                 break
             case .goRuntime:
                 runtimeCount += 1
-                if entry.version != goModVersion {
-                    violations.append(.goRuntimeVersionMismatch(expected: goModVersion, actual: entry.version))
-                }
             case .goModule:
-                if let module = entry.sourceModule, !module.isEmpty {
-                    indexed.goModules[module] = entry
-                } else {
+                if entry.sourceModule?.isEmpty ?? true {
                     violations.append(.incompleteEntry(id: entry.id))
                 }
             case .swiftPackage:
                 let key = (entry.sourceModule ?? entry.id).lowercased()
-                indexed.swiftPackages[key] = entry
+                indexed[key] = entry
             }
         }
         if runtimeCount != 1 {
             violations.append(.missingGoRuntimeNotice)
         }
         return indexed
-    }
-
-    static func auditGoModules(
-        indexedGoModules: [String: ThirdPartyNoticeEntry],
-        unlinkedGoModules: [String],
-        goModModules: [String: String],
-        violations: inout [ThirdPartyNoticeViolation]
-    ) {
-        var unlinkedSet = Set<String>()
-        for module in unlinkedGoModules where !unlinkedSet.insert(module).inserted {
-            violations.append(.duplicateUnlinkedGoModule(module))
-        }
-        for module in goModModules.keys.sorted() {
-            let entry = indexedGoModules[module]
-            let isUnlinked = unlinkedSet.contains(module)
-            if entry != nil, isUnlinked {
-                violations.append(.overlappingGoModule(module))
-            } else if let entry {
-                let wantVersion = goModModules[module] ?? ""
-                if entry.version != wantVersion {
-                    violations.append(
-                        .goModuleVersionMismatch(module: module, expected: wantVersion, actual: entry.version)
-                    )
-                }
-            } else if !isUnlinked {
-                violations.append(.missingGoModuleNotice(module))
-            }
-        }
-        for module in indexedGoModules.keys.sorted() where goModModules[module] == nil {
-            violations.append(.staleGoModuleNotice(module))
-        }
-        for module in unlinkedSet.sorted() where goModModules[module] == nil {
-            violations.append(.staleUnlinkedGoModule(module))
-        }
     }
 
     static func resolveClientSwiftReachability(

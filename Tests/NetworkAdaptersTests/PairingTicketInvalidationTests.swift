@@ -74,7 +74,7 @@ struct PairingTicketInvalidationTests {
         "Superseding, dismissing, or stopping invalidates earlier QR tickets [control:pairing-supersede-invalidation]"
     )
     func supersedingDismissingOrStoppingInvalidatesEarlierQRTickets() async throws {
-        try await assertRegistrySingleActiveAndGenerationMonotonicity()
+        try await assertRegistryIgnoresStaleOwnerGenerations()
 
         let hostKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
@@ -263,26 +263,8 @@ struct PairingTicketInvalidationTests {
 }
 
 private extension PairingTicketInvalidationTests {
-    func assertRegistrySingleActiveAndGenerationMonotonicity() async throws {
+    func assertRegistryIgnoresStaleOwnerGenerations() async throws {
         let registry = PairingRegistry()
-        let first = await registry.issueTicket(mode: .qrCode, nowUnixSeconds: 1000, ttlSeconds: 120)
-        let second = await registry.issueTicket(mode: .manualDetails, nowUnixSeconds: 1001, ttlSeconds: 120)
-
-        await #expect(throws: NetworkAdapterError.pairingNotActive) {
-            _ = try await registry.consume(ticketID: first.ticketID, nowUnixSeconds: 1002)
-        }
-        let consumedSecond = try await registry.consume(ticketID: second.ticketID, nowUnixSeconds: 1002)
-        #expect(consumedSecond == second)
-
-        let third = await registry.issueTicket(mode: .qrCode, nowUnixSeconds: 1003, ttlSeconds: 120)
-        await registry.invalidateActiveTickets()
-        await #expect(throws: NetworkAdapterError.pairingNotActive) {
-            _ = try await registry.consume(ticketID: third.ticketID, nowUnixSeconds: 1004)
-        }
-        await #expect(throws: NetworkAdapterError.pairingTokenReplayed) {
-            _ = try await registry.consume(ticketID: second.ticketID, nowUnixSeconds: 1004)
-        }
-
         let ownerID = UUID()
         let gen2 = await registry.issueTicket(
             mode: .qrCode,

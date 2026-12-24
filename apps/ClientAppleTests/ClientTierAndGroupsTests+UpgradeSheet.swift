@@ -8,9 +8,11 @@ extension ClientTierAndGroupsTests {
     @Test("An extra-Host denial names the Free limit, and a Cloudflare denial names your own Tunnel and Personal")
     func eachRouteDenialOpensThePromptForItsLimit() {
         let extraHost = String(localized: UpgradePromptReason(.extraHost, includedHostName: nil).headline)
+        let studioExtraHost = UpgradePromptReason(.extraHost, includedHostName: "Studio Mac").headline
         let cloudflare = String(localized: UpgradePromptReason(.cloudflareTunnel, includedHostName: nil).headline)
 
         #expect(extraHost.hasPrefix("Free includes 1 Mac on the local network or Tailscale."))
+        #expect(String(localized: studioExtraHost).contains("Your included Mac is Studio Mac."))
         #expect(cloudflare.hasPrefix("Your own Cloudflare Tunnel needs Vetro Personal."))
     }
 

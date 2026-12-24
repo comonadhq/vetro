@@ -41,10 +41,10 @@ The plan in `docs/plans/vetro-v1/B15.md` and ADR 0011 record the decisions of th
 ## Acceptance criteria
 
 - Through `InputEngine.handleInput`, Mission Control posts key 126 with Control, and Spaces post 123 and 124 with Control. Spotlight posts 49 and `appSwitcher` posts 48, both with Command. `CGEventInjector.makeKeyEvent` preserves `maskSecondaryFn` and `maskNumericPad` on arrow and function shortcuts. `postSystemShortcut` and `InjectedHIDAction.systemShortcut` have 0 uses [criterion:SHORTCUT-1].
-- App Exposé posts key 125 with Control and 0 key 48 events. Show Desktop posts key 103 with `maskSecondaryFn`. The Apps action emits `.openAppsView` through the `InputEngine` gate. In view-only, forced view-only, and pre-handshake states, each new action injects 0 events [criterion:SHORTCUT-2].
+- App Exposé posts key 125 with Control and 0 key 48 events. Show Desktop posts key 103 with `maskSecondaryFn`. The Apps action emits `.openAppsView` through the `InputEngine` gate. In view-only, forced view-only, and pre-handshake states, the Apps action injects 0 events [criterion:SHORTCUT-2].
 - 3 fingers down, a fourth finger 200 pt away, and a 1 pt move emit 0 actions. A lift from 4 fingers to 3 and a 1 pt move also emit 0 actions. 3 remaining fingers that move 64 pt emit 1 action. Staggered finger contacts from pointer move or two-finger scroll promote to swipe and cancel any open scroll phase [criterion:SWIPE-1].
 - A three-finger swipe of 64 pt down emits `appExpose` and 0 `appSwitcher`. Up emits `missionControl`, left emits `spaceRight`, and right emits `spaceLeft`. Four fingers up emit `showApps`, down emit `showDesktop`, left emit `spaceRight`, and right emit `spaceLeft`. Each swipe emits at most 1 action and 0 haptics [criterion:SWIPE-2].
-- All eight `SystemAction` values round-trip on the wire, and raw values 0 and 9 fail with `valueOutOfRange`. A `hello` or `welcome` of version 3 fails with `unsupportedProtocolVersion(3)` [criterion:WIRE-1].
+- All 16 `SystemAction` values round-trip on the wire, and raw values 0 and 17 fail with `valueOutOfRange`. A `hello` or `welcome` of version 3 fails with `unsupportedProtocolVersion(3)` [criterion:WIRE-1].
 
 ## Controls
 
@@ -56,7 +56,7 @@ The plan in `docs/plans/vetro-v1/B15.md` and ADR 0011 record the decisions of th
 | SWIPE-1 | `swipe-restarts-on-finger-change` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Pending swipe restarts from the new centroid on finger change" |
 | SWIPE-1 | `swipe-staggered-landing` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Staggered finger landing promotes to swipe and cancels scroll" |
 | SWIPE-2 | `swipe-maps-each-direction` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Three- and four-finger swipes map each direction to one action" |
-| WIRE-1 | `wire-system-actions` | `Tests/CoreProtocolTests/MessageCodecLawTests.swift` | "All eight SystemAction values round-trip and raw values 0 and 9 fail" |
+| WIRE-1 | `wire-media-system-actions-v6` | `Tests/CoreProtocolTests/MessageCodecLawTests.swift` | "All 16 SystemAction values round-trip at v6 and 0 or 17 fail" |
 | WIRE-1 | `vd-proto-version` | `Tests/CoreProtocolTests/SessionStateMachineTests.swift` | "Unsupported protocol version is rejected on hello and welcome" |
 
 ## Formal model

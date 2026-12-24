@@ -9,6 +9,8 @@ struct PictureLiftTests {
     private static let screen = CGSize(width: 874, height: 402)
     private static let mac = CGSize(width: 2560, height: 1600)
     private static let band: ClosedRange<CGFloat> = 48 ... 149
+    private static let shortMotionSeconds: TimeInterval = 0.05
+    private static let interruptedMotionSeconds: TimeInterval = 5
 
     private func pointerY(_ cursor: PredictedCursorState) -> CGFloat {
         cursor.cursorPoint(in: Self.screen, videoSize: Self.mac).y.rounded()
@@ -106,7 +108,7 @@ struct PictureLiftTests {
         }
 
         func staysAway(from y: CGFloat) async -> Bool {
-            for _ in 0 ..< 10 {
+            for _ in 0 ..< 3 {
                 window.layoutIfNeeded()
                 try? await Task.sleep(for: .milliseconds(10))
             }
@@ -128,6 +130,7 @@ struct PictureLiftTests {
         )
         store.applyScreenSetup(ScreenSetup(model: model, view: .full, isKeyboardShown: true))
         store.cursorState = cursor
+        store.screenState.pictureMotionSeconds = Self.shortMotionSeconds
         try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: Self.screen)) { window in
             let host = UIHostingController(rootView: WorkspaceVideoRegionView(
                 store: store,
@@ -182,12 +185,14 @@ struct PictureLiftTests {
             store.screenState.typingView = .typing
             #expect(await region.settles(at: 149))
             let raised = store.cursorState.pictureLift
+            store.screenState.pictureMotionSeconds = Self.interruptedMotionSeconds
             store.screenState.typingView = .idle
             while store.cursorState.pictureLift == raised {
                 region.window.layoutIfNeeded()
                 try await Task.sleep(for: .milliseconds(4))
             }
             store.pausePictureMotion()
+            store.screenState.pictureMotionSeconds = Self.shortMotionSeconds
             store.pictureTouchEngine.activeTouches = [1: CGPoint(x: 400, y: 100)]
             let held = store.cursorState.pictureLift
             #expect(held > 0)
@@ -306,7 +311,7 @@ extension PictureLiftTests {
             let store = region.store
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 3440, height: 1000))
             let began = ContinuousClock.now
-            for step in 0 ..< 40 {
+            for step in 0 ..< 10 {
                 region.window.layoutIfNeeded()
                 let y = 0.9 + CGFloat(step % 2) * 0.004
                 store.cursorState.applyAbsolutePosition(normalizedX: 0.5, normalizedY: y, isFromMouse: false)
@@ -329,6 +334,7 @@ extension PictureLiftTests {
             store.screenState.typingView = .typing
             #expect(await region.settles(at: 149))
             let raised = store.cursorState.pictureLift
+            store.screenState.pictureMotionSeconds = Self.interruptedMotionSeconds
             store.screenState.typingView = .idle
             while store.cursorState.pictureLift == raised {
                 region.window.layoutIfNeeded()
@@ -337,6 +343,7 @@ extension PictureLiftTests {
             let picture = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: false)
             picture.frame = CGRect(origin: .zero, size: Self.screen)
             picture.hoverChanged(.began, at: CGPoint(x: 437, y: 120), isPencil: true)
+            store.screenState.pictureMotionSeconds = Self.shortMotionSeconds
             let held = store.cursorState.pictureLift
             #expect(held > 0)
             _ = await region.staysAway(from: 0)

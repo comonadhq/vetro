@@ -222,7 +222,7 @@
             }
             #expect(receipt2.token.revision == 3)
             try await source.emitDisplayFrame(makeTinyBuffer(), timestampUs: 1000)
-            try await Task.sleep(for: .milliseconds(30))
+            try await waitUntil { packets.withLock { !$0.isEmpty } }
             #expect(packets.withLock { $0.last?.surfaceRevision } == 3)
         }
 
@@ -288,8 +288,6 @@
             #expect(receiptB.token.revision > receiptA.token.revision)
 
             await source.fireInactive(streamID: streamA)
-            try await Task.sleep(for: .milliseconds(30))
-            #expect(inactiveStreams.withLock { $0 }.isEmpty)
 
             let initial = try CapturedWindowFrameGeometry(
                 windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 400),
@@ -298,7 +296,8 @@
                 videoSize: ViewportPixels(width: 1280, height: 800)
             )
             try await source.emitWindowFrame(makeTinyBuffer(), timestampUs: 1000, geometry: initial)
-            try await Task.sleep(for: .milliseconds(25))
+            try await waitUntil { await coordinator.encodedFrameCount == 1 }
+            #expect(await inputEngine.activeSurfaceToken == receiptB.token)
 
             let resized = try CapturedWindowFrameGeometry(
                 windowFrameGlobalPoints: SurfaceRect(x: 200, y: 150, width: 900, height: 700),
@@ -308,7 +307,8 @@
             )
             try await source.emitWindowFrame(makeTinyBuffer(), timestampUs: 2000, geometry: resized)
             await source.fireInactive(streamID: streamB)
-            try await Task.sleep(for: .milliseconds(40))
+            try await waitUntil { geometryUpdates.withLock { !$0.isEmpty } }
+            try await waitUntil { inactiveStreams.withLock { $0.contains(streamB) } }
             #expect(geometryUpdates.withLock { $0 } == [resized])
             #expect(inactiveStreams.withLock { $0 } == [streamB])
         }
@@ -398,7 +398,7 @@
             }
 
             try await source.emitWindowFrame(makeTinyBuffer(), timestampUs: 1000, geometry: nil)
-            try await Task.sleep(for: .milliseconds(20))
+            try await waitUntil { await coordinator.droppedFrameCount == 1 }
             #expect(await inputEngine.currentSurfaceState == .changing(receipt.token))
             #expect(packets.withLock { $0 }.isEmpty)
 
@@ -409,7 +409,7 @@
                 videoSize: ViewportPixels(width: 1280, height: 800)
             )
             try await source.emitWindowFrame(makeTinyBuffer(), timestampUs: 2000, geometry: padded)
-            try await Task.sleep(for: .milliseconds(30))
+            try await waitUntil { await coordinator.encodedFrameCount == 1 }
             #expect(await inputEngine.activeSurfaceToken == receipt.token)
             let resized = try CapturedWindowFrameGeometry(
                 windowFrameGlobalPoints: SurfaceRect(x: 160, y: 120, width: 800, height: 480),
@@ -418,7 +418,7 @@
                 videoSize: ViewportPixels(width: 1280, height: 800)
             )
             try await source.emitWindowFrame(makeTinyBuffer(), timestampUs: 3000, geometry: resized)
-            try await Task.sleep(for: .milliseconds(30))
+            try await waitUntil { await coordinator.droppedFrameCount == 2 }
             #expect(packets.withLock { $0.map(\.surfaceRevision) } == [receipt.token.revision])
             let paddingTap = try SurfaceInput(
                 surfaceRevision: receipt.token.revision,

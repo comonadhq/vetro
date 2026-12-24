@@ -4,15 +4,8 @@ import Network
 import Testing
 @testable import NetworkAdapters
 
-@Suite("Bonjour, Ephemeral Identity, and Single-Use Pairing Registry")
+@Suite("Bonjour and Single-Use Pairing Registry")
 struct AuthenticationAndPairingTests {
-    @Test("EphemeralQuicIdentity produces an in-memory SecIdentity and DER certificate")
-    func ephemeralQuicIdentityGeneratesInMemory() throws {
-        let identity = try EphemeralQuicIdentity.generate(commonName: "vetro-test.local")
-        #expect(!identity.certificateDER.isEmpty)
-        #expect(sec_identity_create(identity.secIdentity) != nil)
-    }
-
     @Test("BonjourHostAdvertisement TXT record round-trips host fingerprint and port")
     func bonjourTXTRecordRoundTrips() {
         let hostKey = NoisePrivateKey().publicKey
@@ -76,23 +69,5 @@ struct AuthenticationAndPairingTests {
         await #expect(throws: NetworkAdapterError.pairingTokenReplayed) {
             _ = try await registry.consume(ticketID: expiringTicket.ticketID, nowUnixSeconds: 2050)
         }
-    }
-
-    @Test("InMemoryPeerStore fails cleanly on injected persistence error without leaving partial peers")
-    func inMemoryPeerStoreRejectsWriteFailureCleanly() async throws {
-        let store = InMemoryPeerStore()
-        await store.setInjectedSaveError(.peerPersistenceFailed("disk full"))
-        let peer = PairedPeer(
-            id: "client-1",
-            name: "Alex iPhone",
-            publicKey: NoisePrivateKey().publicKey,
-            pairedAtUnixSeconds: 1700
-        )
-
-        await #expect(throws: NetworkAdapterError.peerPersistenceFailed("disk full")) {
-            try await store.savePeer(peer)
-        }
-        let saved = try await store.loadPeers()
-        #expect(saved.isEmpty)
     }
 }

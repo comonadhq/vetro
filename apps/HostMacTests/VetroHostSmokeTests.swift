@@ -16,14 +16,6 @@ struct VetroHostSmokeTests {
         #endif
     }
 
-    @Test
-    func hostInfoPlistDeclaresBonjourService() {
-        let services = Bundle.main.object(forInfoDictionaryKey: "NSBonjourServices") as? [String]
-        #expect(services == ["_vetro._udp"])
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        #expect(version == "0.2.0")
-    }
-
     @Test("VetroHost bundle includes macOS release icon and menu-bar metadata [control:host-release-metadata]")
     func hostBundleMeetsReleaseMetadataRequirements() throws {
         let infoURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist")
@@ -34,12 +26,13 @@ struct VetroHostSmokeTests {
 
         #expect(plist["CFBundleIdentifier"] as? String == "uk.co.comonad.vetro.host")
         #expect(plist["CFBundleDisplayName"] as? String == "Vetro for Mac")
+        #expect(plist["CFBundleExecutable"] as? String == "VetroHost")
         #expect(plist["CFBundleShortVersionString"] as? String == "0.2.0")
         #expect(plist["CFBundleIconName"] as? String == "AppIcon")
         #expect(plist["LSUIElement"] as? Bool == true)
         #expect(plist["LSApplicationCategoryType"] as? String == "public.app-category.utilities")
         #expect(plist["NSBonjourServices"] as? [String] == ["_vetro._udp"])
-        #expect((plist["NSLocalNetworkUsageDescription"] as? String)?.isEmpty == false)
+        #expect((plist["NSLocalNetworkUsageDescription"] as? String)?.contains("Vetro for Mac") == true)
         #expect(plist["SUEnableAutomaticChecks"] as? Bool == true)
         let feedURL = (plist["SUFeedURL"] as? String) ?? ""
         let publicKey = (plist["SUPublicEDKey"] as? String) ?? ""

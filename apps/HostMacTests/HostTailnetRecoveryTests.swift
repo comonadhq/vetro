@@ -30,17 +30,11 @@ struct HostTailnetRecoveryTests {
         try FileManager.default.removeItem(at: stateDirectory)
     }
 
-    @Test(
-        "A stopped node asks to start hosting only when a sign-in is stored and hosting is off",
-        arguments: [
-            (false, startHostingStep),
-            (true, RemoteSetupStep(line: "Not signed in", action: .signIn, showsProgress: false))
-        ] as [(Bool, RemoteSetupStep)]
-    )
-    func storedSignInAsksToStartHostingOnlyWhileHostingIsOff(isHosting: Bool, expected: RemoteSetupStep) {
-        let step = remoteSetupStep(for: .stopped, openedSignInURL: nil, hasStoredSignIn: true, isHosting: isHosting)
+    @Test("A stopped node with a stored sign-in does not ask to start hosting while hosting is on")
+    func storedSignInDoesNotAskToStartHostingWhileHostingIsOn() {
+        let step = remoteSetupStep(for: .stopped, openedSignInURL: nil, hasStoredSignIn: true, isHosting: true)
 
-        #expect(step == expected)
+        #expect(step == RemoteSetupStep(line: "Not signed in", action: .signIn, showsProgress: false))
     }
 
     @Test("After a relaunch with a stored sign-in, Start Hosting in Remote Setup starts hosting and the node")

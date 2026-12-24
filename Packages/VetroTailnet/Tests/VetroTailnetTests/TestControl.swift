@@ -13,6 +13,8 @@ final class TestControl {
     static let magicDNSSuffix = "tail-scale.ts.net"
     static let homeRelayRegion = "test"
 
+    private static let executable = Task { try await buildExecutable() }
+
     let url: URL
     private let input: Pipe
     private let exited: AsyncStream<Void>
@@ -24,15 +26,9 @@ final class TestControl {
     }
 
     static func start(keyExpiryHost: String, keyExpiry: Date, requiringSignIn: Bool) async throws -> TestControl {
-        let goModule = URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: "go")
         let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/env")
+        process.executableURL = try await executable.value
         process.arguments = [
-            "go", "-C", goModule.path(percentEncoded: false), "run", "./cmd/vetro-testcontrol",
             "-key-expiry-host", keyExpiryHost,
             "-key-expiry", keyExpiry.formatted(.iso8601),
             "-require-auth=\(requiringSignIn)"
@@ -49,6 +45,30 @@ final class TestControl {
             return TestControl(url: reply.controlURL, input: input, exited: exited)
         }
         throw TestControlFailure(description: "the test control closed its output before it printed its URL")
+    }
+
+    private static func buildExecutable() async throws -> URL {
+        let packageRoot = URL(filePath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let binary = packageRoot.appending(path: ".build/vetro-testcontrol")
+        let build = Process()
+        build.executableURL = URL(filePath: "/usr/bin/env")
+        build.arguments = [
+            "go", "-C", packageRoot.appending(path: "go").path(percentEncoded: false),
+            "build", "-buildvcs=false", "-o", binary.path(percentEncoded: false), "./cmd/vetro-testcontrol"
+        ]
+        let (exited, markExited) = AsyncStream<Void>.makeStream()
+        build.terminationHandler = { _ in markExited.finish() }
+        try build.run()
+        for await _ in exited {}
+        guard build.terminationStatus == 0 else {
+            throw TestControlFailure(
+                description: "go build of the test control gave exit code \(build.terminationStatus)"
+            )
+        }
+        return binary
     }
 
     func completeSignIn(_ signInURL: URL) async throws {

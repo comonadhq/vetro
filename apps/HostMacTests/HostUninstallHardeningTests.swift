@@ -27,7 +27,7 @@ extension HostUninstallTests {
             finished.withLock { $0 = true }
             return meta
         }
-        try await Task.sleep(for: .milliseconds(200))
+        try await waitUntilMain(timeout: .milliseconds(200)) { finished.withLock { $0 } }
         let completedInTime = finished.withLock { $0 }
         if !completedInTime {
             let unblocker = Darwin.open(plistPath, O_WRONLY | O_NONBLOCK)

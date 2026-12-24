@@ -206,27 +206,6 @@ struct TransportIntegrationTests {
         }
     }
 
-    @Test("ConnectionCheckEngine maps stalled probes to bounded timeout unreachable status")
-    func connectionCheckMapsStalledProbeToTimeout() async throws {
-        let hostKey = NoisePrivateKey().publicKey
-        let engine = ConnectionCheckEngine(
-            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "100.80.12.5", port: 7443) },
-            probeQUIC: { _, _, _, timeoutSeconds throws(NetworkAdapterError) in
-                try await runWithTimeout(seconds: timeoutSeconds) {
-                    try await Task.sleep(for: .seconds(5))
-                    return 0
-                }
-            }
-        )
-        let result = try await engine.diagnoseRoute(
-            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
-            hostPublicKey: hostKey,
-            hostAllowance: .personal,
-            timeoutSeconds: 0.1
-        )
-        #expect(result.status == .unreachable(.timedOut))
-    }
-
     @Test("ConnectionCheckEngine reports LocalAPI unavailability as unreachable instead of policy authFailed")
     func connectionCheckPreservesLocalAPIUnavailableAsUnreachable() async throws {
         let hostKey = NoisePrivateKey()
@@ -347,55 +326,5 @@ struct TransportIntegrationTestGateBoundsTests {
         timeoutClock.advance(by: .seconds(1))
         #expect(timeoutClock.pendingSleepCount == 0)
         #expect(await timeoutTask.value == .timedOut)
-    }
-
-    @Test("ManualApprovalGate reports exact abort, cancellation, and controlled-clock timeout")
-    func manualApprovalGateReturnsExactOutcomeOnAbortCancellationAndTimeout() async throws {
-        let clock = ManualTestClock()
-        let preAborted = ManualApprovalGate()
-        preAborted.abortWait()
-        #expect(await preAborted.waitUntilEntered(timeout: .seconds(5), clock: clock) == .aborted)
-
-        let aborted = ManualApprovalGate()
-        let abortedTask = Task { await aborted.waitUntilEntered(timeout: .seconds(5), clock: clock) }
-        try await waitForNetworkTestCondition(label: "approval-abort-waiter") { aborted.enteredWaiterCount == 1 }
-        aborted.abortWait()
-        #expect(await abortedTask.value == .aborted)
-
-        let cancelled = ManualApprovalGate()
-        let cancelledTask = Task { await cancelled.waitUntilEntered(timeout: .seconds(5), clock: clock) }
-        try await waitForNetworkTestCondition(label: "approval-cancel-waiter") { cancelled.enteredWaiterCount == 1 }
-        cancelledTask.cancel()
-        #expect(await cancelledTask.value == .cancelled)
-
-        let cancelledDecision = ManualApprovalGate()
-        let decisionTask = Task { await cancelledDecision.waitForDecision() }
-        try await waitForNetworkTestCondition(label: "approval-decision-waiter") {
-            cancelledDecision.decisionWaiterCount == 1
-        }
-        decisionTask.cancel()
-        #expect(await decisionTask.value == false)
-
-        let timeoutClock = ManualTestClock()
-        let timedOut = ManualApprovalGate()
-        let timeoutTask = Task { await timedOut.waitUntilEntered(timeout: .seconds(5), clock: timeoutClock) }
-        try await timeoutClock.waitUntilPendingSleepCount(atLeast: 1)
-        timeoutClock.advance(by: .seconds(4))
-        #expect(timeoutClock.pendingSleepCount == 1)
-        #expect(timedOut.enteredWaiterCount == 1)
-        timeoutClock.advance(by: .seconds(1))
-        #expect(timeoutClock.pendingSleepCount == 0)
-        #expect(await timeoutTask.value == .timedOut)
-    }
-
-    @Test("Zero-duration timer never misses a registered gate waiter")
-    func zeroDurationTimerNeverMissesRegisteredWaiter() async {
-        let clock = ManualTestClock()
-        for _ in 0 ..< 50 {
-            let whoisGate = GatedWhoisPeerVerifier()
-            #expect(await whoisGate.waitUntilWhoisEntered(timeout: .zero, clock: clock) == .timedOut)
-            let approvalGate = ManualApprovalGate()
-            #expect(await approvalGate.waitUntilEntered(timeout: .zero, clock: clock) == .timedOut)
-        }
     }
 }

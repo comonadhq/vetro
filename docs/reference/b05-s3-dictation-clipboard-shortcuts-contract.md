@@ -40,17 +40,17 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| PROD-DICT-1 | `wire-b05-s3-v8` | `Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift` | "Protocol v8 rejects v7 and round-trips tag 9 and tags 22 to 25" |
+| PROD-DICT-1 | `wire-b05-s3-v8` | `Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift` | "Protocol v8 round-trips tag 9 and tags 22 to 25" |
 | PROD-DICT-1 | `dictation-chunker-utf8-no-return` | `Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift` | "DictationChunker strips breaks into UTF-8 chunks" |
 | PROD-DICT-1 | `client-dictation-chunks-and-cancel` | `apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift` | "Dictation chunks UTF-8 without Return and cancels" |
-| PROD-CLIP-1 | `wire-b05-s3-v8` | `Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift` | "Protocol v8 rejects v7 and round-trips tag 9 and tags 22 to 25" |
+| PROD-CLIP-1 | `wire-b05-s3-v8` | `Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift` | "Protocol v8 round-trips tag 9 and tags 22 to 25" |
 | PROD-CLIP-1 | `clipboard-policy-echo-and-gate` | `Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift` | "Echo guard and push gate enforce clipboard policy" |
 | PROD-CLIP-1 | `host-clipboard-auto-sync-no-echo` | `apps/HostMacTests/HostClipboardAndShortcutTests.swift` | "Host auto-syncs NSPasteboard changes without echo loops" |
 | PROD-CLIP-1 | `host-clipboard-viewonly-blocked` | `apps/HostMacTests/HostClipboardAndShortcutTests.swift` | "Host blocks Client clipboard push in View-Only mode" |
 | PROD-CLIP-1 | `host-clipboard-privacy-lock-stop` | `apps/HostMacTests/HostClipboardAndShortcutTests.swift` | "Host suppresses clipboard sync during Privacy Lock" |
 | PROD-CLIP-1 | `client-clipboard-explicit-push-and-viewonly` | `apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift` | "Clipboard syncs, pushes on tap, blocks View-Only" |
 | PROD-CLIP-1 | `client-clipboard-privacy-lock-drops` | `apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift` | "Privacy Lock drops Host clipboard updates with zero queued items" |
-| PROD-SHORTCUT-1 | `wire-b05-s3-v8` | `Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift` | "Protocol v8 rejects v7 and round-trips tag 9 and tags 22 to 25" |
+| PROD-SHORTCUT-1 | `wire-b05-s3-v8` | `Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift` | "Protocol v8 round-trips tag 9 and tags 22 to 25" |
 | PROD-SHORTCUT-1 | `shortcut-presets-bundle-mapping` | `Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift` | "ShortcutPreset maps apps and fallback presets" |
 | PROD-SHORTCUT-1 | `host-frontmost-app-bundle-id-only` | `apps/HostMacTests/HostClipboardAndShortcutTests.swift` | "Host sends only frontmost bundle ID and gates shortcut keys" |
 | PROD-SHORTCUT-1 | `client-shortcut-presets-and-surface-gate` | `apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift` | "Shortcut presets switch and gate keys" |

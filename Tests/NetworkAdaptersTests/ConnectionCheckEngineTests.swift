@@ -8,7 +8,7 @@ import TransportCore
 @Suite("ConnectionCheckEngine Deadlines, Entitlement, and Staggered Probes")
 struct ConnectionCheckEngineTests {
     @Test("ConnectionCheckEngine bounds stalled DNS resolution to route timeout and honors cancellation")
-    func stalledDNSResolutionRespectsRouteTimeout() async {
+    func stalledDNSResolutionRespectsRouteTimeout() async throws {
         let hostKey = NoisePrivateKey().publicKey
         let dnsLatch = UncancellableReleaseLatch()
         defer { dnsLatch.release() }
@@ -25,7 +25,7 @@ struct ConnectionCheckEngineTests {
             .localNetwork(host: "stalled.local", port: 54321),
             hostPublicKey: hostKey,
             hostAllowance: .personal,
-            timeoutSeconds: 0.1
+            timeoutSeconds: 0.05
         )
         #expect(dnsReturned.withLock { $0 } == false)
         #expect(result.status == .unreachable(.timedOut))
@@ -50,14 +50,11 @@ struct ConnectionCheckEngineTests {
             .localNetwork(host: "slow-then-stall.local", port: 54321),
             hostPublicKey: hostKey,
             hostAllowance: .personal,
-            timeoutSeconds: 0.60
+            timeoutSeconds: 0.30
         )
         #expect(probeReturned.withLock { $0 } == false)
-        let recordedTimeout = observedProbeTimeout.withLock { $0 }
-        #expect(recordedTimeout != nil)
-        if let recordedTimeout {
-            #expect(recordedTimeout < 0.56)
-        }
+        let recordedTimeout = try #require(observedProbeTimeout.withLock { $0 })
+        #expect(recordedTimeout < 0.27)
         #expect(combinedResult.status == .unreachable(.timedOut))
     }
 
@@ -160,7 +157,7 @@ struct ConnectionCheckEngineTests {
     func staggeredProbesAllowSlowFirstAddressToSucceedWithinSharedDeadline() async {
         let hostKey = NoisePrivateKey().publicKey
         let secondaryFailedGate = ProbeCheckGate()
-        let slowPrimaryEngine = ConnectionCheckEngine(
+        var slowPrimaryEngine = ConnectionCheckEngine(
             hostAddressResolver: { host in
                 host == "slow-primary.local" ? ["192.168.1.99", "192.168.1.44"] : []
             },
@@ -177,6 +174,7 @@ struct ConnectionCheckEngineTests {
                 throw .connectionFailed("secondary down")
             }
         )
+        slowPrimaryEngine.maxStagger = 0.01
         let slowPrimaryResult = await slowPrimaryEngine.diagnoseRoute(
             .localNetwork(host: "slow-primary.local", port: 54321),
             hostPublicKey: hostKey,
@@ -188,7 +186,7 @@ struct ConnectionCheckEngineTests {
         let blackholeLatch = UncancellableReleaseLatch()
         defer { blackholeLatch.release() }
         let primaryFinished = Mutex(false)
-        let blackholedPrimaryEngine = ConnectionCheckEngine(
+        var blackholedPrimaryEngine = ConnectionCheckEngine(
             hostAddressResolver: { host in
                 host == "blackhole.local" ? ["192.168.1.99", "192.168.1.44"] : []
             },
@@ -201,6 +199,7 @@ struct ConnectionCheckEngineTests {
                 return 3
             }
         )
+        blackholedPrimaryEngine.maxStagger = 0.01
         let fallbackResult = await blackholedPrimaryEngine.diagnoseRoute(
             .localNetwork(host: "blackhole.local", port: 54321),
             hostPublicKey: hostKey,
@@ -222,7 +221,7 @@ struct ConnectionCheckConcurrencyTests {
         let authReleaseLatch = UncancellableReleaseLatch()
         defer { authReleaseLatch.release() }
         let authReturnedBeforeSuccess = Mutex(false)
-        let successEngine = ConnectionCheckEngine(
+        var successEngine = ConnectionCheckEngine(
             hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6"] },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 if host == "100.80.12.5" {
@@ -234,6 +233,7 @@ struct ConnectionCheckConcurrencyTests {
                 throw .connectionFailed("down")
             }
         )
+        successEngine.maxStagger = 0.01
         let successResult = try await successEngine.diagnoseRoute(
             tailnetRoute("slow-auth-vetro"),
             hostPublicKey: hostKey,
@@ -262,7 +262,7 @@ struct ConnectionCheckConcurrencyTests {
         defer { releaseAuthLatch.release() }
         let authReturnedBeforeSettle = Mutex(false)
         let probedHosts = Mutex<[String]>([])
-        let denialEngine = ConnectionCheckEngine(
+        var denialEngine = ConnectionCheckEngine(
             hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6"] },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 probedHosts.withLock { $0.append(host) }
@@ -276,6 +276,7 @@ struct ConnectionCheckConcurrencyTests {
                 return 3
             }
         )
+        denialEngine.maxStagger = 0.01
         let denialResult = try await denialEngine.diagnoseRoute(
             tailnetRoute("denied-vetro"),
             hostPublicKey: hostKey,
@@ -298,7 +299,7 @@ struct ConnectionCheckConcurrencyTests {
         releaseAuthLatch.release()
         let authCompleted = await authCompletedGate.waitUntilEntered(timeoutSeconds: 1.5)
         #expect(authCompleted == true)
-        let startedSecond = await secondProbeGate.waitUntilEntered(timeoutSeconds: 0.15)
+        let startedSecond = await secondProbeGate.waitUntilEntered(timeoutSeconds: 0.03)
         #expect(startedSecond == false)
         #expect(probedHosts.withLock { $0 } == ["100.80.12.5"])
     }
@@ -317,7 +318,7 @@ struct ConnectionCheckConcurrencyTests {
         }
         let firstCancelFinished = Mutex(false)
         let secondCancelledGate = ProbeCheckGate()
-        let engine = ConnectionCheckEngine(
+        var engine = ConnectionCheckEngine(
             hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6", "100.80.12.7"] },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 if host == "100.80.12.5" {
@@ -341,6 +342,7 @@ struct ConnectionCheckConcurrencyTests {
                 return 3
             }
         )
+        engine.maxStagger = 0.01
         let result = try await engine.diagnoseRoute(
             tailnetRoute("parallel-cancel-vetro"),
             hostPublicKey: hostKey,

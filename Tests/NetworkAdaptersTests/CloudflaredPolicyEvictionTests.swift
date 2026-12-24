@@ -65,9 +65,12 @@ import TransportCore
         }
     }
 
-    @Suite("Cloudflare Live Access Policy Eviction Scoping", .loopbackNetwork, .serialized, .timeLimit(.minutes(1)))
+    @Suite("Cloudflare Live Access Policy Eviction Scoping", .serialized, .timeLimit(.minutes(1)))
     struct CloudflaredPolicyEvictionTests {
-        @Test("Delayed live Access apply preserves a session already authenticated under the new policy")
+        @Test(
+            "Delayed live Access apply preserves a session already authenticated under the new policy",
+            .loopbackNetwork
+        )
         func delayedPolicyApplyPreservesSessionAuthenticatedUnderNewPolicy() async throws {
             let fixture = try await makePairedNamedTunnelTestServer()
             let (server, hostKey, clientKey) = (fixture.server, fixture.hostKey, fixture.clientKey)

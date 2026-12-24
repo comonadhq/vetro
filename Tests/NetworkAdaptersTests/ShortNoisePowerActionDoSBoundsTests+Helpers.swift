@@ -162,7 +162,12 @@ extension ShortNoisePowerActionDoSBoundsTests {
     ) async throws {
         let trackedLatch = EntryCounterLatch()
         defer { trackedLatch.release() }
-        let wssServer = HostDualWebSocketServer(arbiter: arbiter, handshakeTimeoutSeconds: 10.0)
+        let cap = 4
+        let wssServer = HostDualWebSocketServer(
+            arbiter: arbiter,
+            handshakeTimeoutSeconds: 10.0,
+            maxUnauthenticatedConnections: cap
+        )
         let wssPort = try await wssServer.listen(port: 0)
         defer { Task { await wssServer.stop() } }
         let endpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
@@ -182,7 +187,6 @@ extension ShortNoisePowerActionDoSBoundsTests {
         #expect(drainedActiveSlot)
 
         await wssServer.setStreamTrackedHook { _ in trackedLatch.recordEntryOnly() }
-        let cap = HostDualWebSocketServer.defaultMaxUnauthenticatedConnections
         var stalledSockets: [NWConnection] = []
         defer { stalledSockets.forEach { $0.cancel() } }
         for _ in 0 ..< cap {
@@ -224,9 +228,10 @@ extension ShortNoisePowerActionDoSBoundsTests {
             hostKey: hostKey,
             sessionKey: sessionKey
         )
+        let cap = 4
         let quicServer = HostQuicServer(
             arbiter: arbiter,
-            configuration: HostQuicConfiguration(handshakeTimeoutSeconds: 10.0)
+            configuration: HostQuicConfiguration(handshakeTimeoutSeconds: 10.0, maxUnauthenticatedConnections: cap)
         )
         let quicPort = try await quicServer.listen(port: 0)
         defer { Task { await quicServer.stop() } }
@@ -243,7 +248,6 @@ extension ShortNoisePowerActionDoSBoundsTests {
         let baselineUnauth = await quicServer.activeUnauthenticatedConnectionCount
         #expect(baselineUnauth <= 1)
 
-        let cap = HostQuicConfiguration.defaultMaxUnauthenticatedConnections
         var stalledQuicChannels = try await openStalledQuicChannels(
             count: cap - baselineUnauth,
             port: quicPort,

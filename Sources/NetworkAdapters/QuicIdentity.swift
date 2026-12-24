@@ -6,15 +6,14 @@ import Security
 /// Application authentication and confidentiality come exclusively from CryptoNoise.
 public struct EphemeralQuicIdentity: @unchecked Sendable {
     public let secIdentity: SecIdentity
-    public let certificateDER: Data
 
-    public static func generate(commonName: String = "vetro.local") throws(NetworkAdapterError) -> Self {
+    public static func generate() throws(NetworkAdapterError) -> Self {
         let signingKey = P256.Signing.PrivateKey()
         let publicKeyBytes = Data([0x04]) + signingKey.publicKey.rawRepresentation
         let certificateDER = try buildSelfSignedCertificate(
             signingKey: signingKey,
             publicKeyBytes: publicKeyBytes,
-            commonName: commonName
+            commonName: "vetro.local"
         )
         guard let certificate = SecCertificateCreateWithData(nil, certificateDER as CFData) else {
             throw .identityGenerationFailed("SecCertificateCreateWithData returned nil")
@@ -36,7 +35,7 @@ public struct EphemeralQuicIdentity: @unchecked Sendable {
         guard let secIdentity = SecIdentityCreate(nil, certificate, privateKey) else {
             throw .identityGenerationFailed("SecIdentityCreate returned nil")
         }
-        return Self(secIdentity: secIdentity, certificateDER: certificateDER)
+        return Self(secIdentity: secIdentity)
     }
 
     private static func buildSelfSignedCertificate(

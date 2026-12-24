@@ -6,6 +6,7 @@ final class VoiceOverUITests: XCTestCase {
     private static let screenArgument = "--vetro-ui-test-screen"
     private static let textSizeArgument = "-UIPreferredContentSizeCategoryName"
     private static let defaultTextSize = "UICTContentSizeCategoryL"
+    private static let unlabeledButton = "vetro.uiTest.unlabeledButton"
     private static let auditTypes: XCUIAccessibilityAuditType = [
         .sufficientElementDescription,
         .trait,
@@ -18,7 +19,7 @@ final class VoiceOverUITests: XCTestCase {
     }
 
     func testSplitSessionVoiceOverElementsAndAudit() throws {
-        let app = launch("workspace-split")
+        let app = launch("workspace-split", extraArguments: ["--vetro-ui-test-unlabeled-button"])
 
         let videoSurface = app.otherElements["workspace.videoSurface"]
         XCTAssertTrue(videoSurface.waitForExistence(timeout: 10), "Video surface VoiceOver element missing")
@@ -35,8 +36,17 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Space"].exists)
         XCTAssertTrue(app.buttons["Return"].exists)
         XCTAssertTrue(app.buttons["Function Keys"].exists)
+        XCTAssertTrue(app.buttons[Self.unlabeledButton].exists)
 
-        try performStrictAudit(on: app, screen: "workspace-split")
+        let plantedIssues = try performStrictAudit(
+            on: app,
+            screen: "workspace-split",
+            plantedElement: Self.unlabeledButton
+        )
+        XCTAssertTrue(
+            plantedIssues.contains(.sufficientElementDescription),
+            "Negative control expected performAccessibilityAudit to catch the unlabeled button"
+        )
     }
 
     func testFanNamesEachToolAndChangesTheModel() throws {
@@ -72,19 +82,23 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertEqual(app.buttons["workspace.disconnectButton"].label, "End Session")
         expandSheet(in: app)
         try performStrictAudit(on: app, screen: "workspace-mac-panel")
+
+        app.buttons["workspace.macPanel.help"].tap()
+        app.buttons["Connection Check"].tap()
+        XCTAssertTrue(app.staticTexts["Connection Check"].waitForExistence(timeout: 10))
     }
 
     func testFullSessionVoiceOverAudit() throws {
-        let touch = launch("workspace-full-touch")
-        let videoSurface = touch.otherElements["workspace.videoSurface"]
+        let app = launch("workspace-full-touch")
+        let videoSurface = app.otherElements["workspace.videoSurface"]
         XCTAssertTrue(videoSurface.waitForExistence(timeout: 10))
         XCTAssertEqual(videoSurface.value as? String, "Touch")
-        XCTAssertFalse(touch.otherElements["workspace.trackpadSurface"].exists)
-        try performStrictAudit(on: touch, screen: "workspace-full-touch")
+        XCTAssertFalse(app.otherElements["workspace.trackpadSurface"].exists)
+        try performStrictAudit(on: app, screen: "workspace-full-touch")
 
-        let keyboard = launch("workspace-full-keyboard")
-        XCTAssertTrue(keyboard.buttons["Space"].waitForExistence(timeout: 10))
-        try performStrictAudit(on: keyboard, screen: "workspace-full-keyboard")
+        try show("workspace-full-keyboard", in: app)
+        XCTAssertTrue(app.buttons["Space"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "workspace-full-keyboard")
     }
 
     func testViewOnlyAndForcedReadOnlySessionVoiceOverAudit() throws {
@@ -104,25 +118,28 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(readOnly.buttons["workspace.readOnlyBadgeButton"].waitForExistence(timeout: 10))
         expandSheet(in: readOnly)
         try performStrictAudit(on: readOnly, screen: "workspace-mac-panel-read-only")
+
+        readOnly.buttons["workspace.readOnlyBadgeButton"].tap()
+        XCTAssertTrue(readOnly.staticTexts["Vetro Personal"].waitForExistence(timeout: 10))
     }
 
     func testGestureGuideAndSessionSheetsVoiceOverAudit() throws {
-        let guide = launch("gesture-guide")
-        XCTAssertTrue(guide.staticTexts["Touch Gestures"].waitForExistence(timeout: 10))
-        XCTAssertTrue(guide.buttons["gestureGuide.dismissButton"].exists)
-        try performStrictAudit(on: guide, screen: "gesture-guide")
+        let app = launch("gesture-guide")
+        XCTAssertTrue(app.staticTexts["Touch Gestures"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["gestureGuide.dismissButton"].exists)
+        try performStrictAudit(on: app, screen: "gesture-guide")
 
-        let displayFocus = launch("display-focus")
-        XCTAssertTrue(displayFocus.staticTexts["Display & Focus"].waitForExistence(timeout: 10))
-        try performStrictAudit(on: displayFocus, screen: "display-focus")
+        try show("display-focus", in: app)
+        XCTAssertTrue(app.staticTexts["Display & Focus"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "display-focus")
 
-        let resources = launch("mac-resources")
-        XCTAssertTrue(resources.staticTexts["Mac Resources"].waitForExistence(timeout: 10))
-        try performStrictAudit(on: resources, screen: "mac-resources")
+        try show("mac-resources", in: app)
+        XCTAssertTrue(app.staticTexts["Mac Resources"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "mac-resources")
 
-        let macUpdate = launch("mac-update")
-        XCTAssertTrue(macUpdate.staticTexts["Mac App Update"].waitForExistence(timeout: 10))
-        try performStrictAudit(on: macUpdate, screen: "mac-update")
+        try show("mac-update", in: app)
+        XCTAssertTrue(app.staticTexts["Mac App Update"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "mac-update")
     }
 
     func testFrenchSessionLaunchRendersLocalizedTextAndPassesAudit() throws {
@@ -138,21 +155,6 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "workspace-split-fr")
     }
 
-    func testUnlabeledButtonFailsAccessibilityAuditNegativeControl() throws {
-        let app = launch("workspace-split", extraArguments: ["--vetro-ui-test-unlabeled-button"])
-        XCTAssertTrue(app.buttons["vetro.uiTest.unlabeledButton"].waitForExistence(timeout: 10))
-
-        var capturedDescriptionIssue = false
-        try app.performAccessibilityAudit(for: .sufficientElementDescription) { _ in
-            capturedDescriptionIssue = true
-            return true
-        }
-        XCTAssertTrue(
-            capturedDescriptionIssue,
-            "Negative control expected performAccessibilityAudit to catch the unlabeled button"
-        )
-    }
-
     private func tapCenter(of rotatedElement: XCUIElement) {
         rotatedElement.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
@@ -164,13 +166,20 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
     }
 
+    @discardableResult
     private func performStrictAudit(
         on app: XCUIApplication,
         screen: String,
-        types: XCUIAccessibilityAuditType = auditTypes
-    ) throws {
+        types: XCUIAccessibilityAuditType = auditTypes,
+        plantedElement: String? = nil
+    ) throws -> [XCUIAccessibilityAuditType] {
+        var plantedIssues: [XCUIAccessibilityAuditType] = []
         var issues: [String] = []
         try app.performAccessibilityAudit(for: types) { issue in
+            if let plantedElement, issue.element?.identifier == plantedElement {
+                plantedIssues.append(issue.auditType)
+                return true
+            }
             let place = issue.element.map { "\($0.label) at \($0.frame)" } ?? "no element"
             issues.append("\(issue.auditType.rawValue): \(issue.compactDescription) [\(place)]")
             return true
@@ -180,6 +189,12 @@ final class VoiceOverUITests: XCTestCase {
             "Accessibility audit failed on \(screen) with \(issues.count) issue(s):\n"
                 + issues.joined(separator: "\n")
         )
+        return plantedIssues
+    }
+
+    private func show(_ screen: String, in app: XCUIApplication) throws {
+        try app.open(XCTUnwrap(URL(string: "vetro://ui-test-screen/\(screen)")))
+        XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
     }
 
     private func launch(

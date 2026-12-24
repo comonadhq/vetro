@@ -35,12 +35,14 @@ struct HardwareVideoRendererKeyframeTests {
         let gapDelta1 = try packet(from: deltaTemplates[0], sequence: 12, surfaceRevision: 1)
         let gapDelta2 = try packet(from: deltaTemplates[1], sequence: 13, surfaceRevision: 1)
         #expect(renderer.decodeFrame(gapDelta1) == .droppedAwaitingKeyframe)
+        #expect(renderer.recoveryState == .awaitingKeyframe)
         #expect(renderer.decodeFrame(gapDelta2) == .droppedAwaitingKeyframe)
         #expect(callbackCount == 2)
         #expect(renderer.keyframeRequestCount == 2)
 
         let rev1RecoveryKey = try packet(from: keyframeTemplate, sequence: 14, surfaceRevision: 1)
         #expect(renderer.decodeFrame(rev1RecoveryKey) == .rendered(sequence: 14, isKeyframe: true))
+        #expect(renderer.recoveryState == .streaming)
 
         renderer.applyAuthoritativeSurfaceRevision(2)
         let rev2Delta1 = try packet(from: deltaTemplates[0], sequence: 15, surfaceRevision: 2)

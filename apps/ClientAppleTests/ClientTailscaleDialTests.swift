@@ -15,7 +15,7 @@ import TransportCore
     .timeLimit(.minutes(1))
 )
 struct ClientTailscaleDialTests {
-    @Test("Pairing, reconnect, and check try later verified IPs without re-resolving DNS")
+    @Test("Pairing, reconnect, and check try later verified IPs, and never dial a name with no address")
     func multiAddressResolutionFallsBackAcrossVerifiedIPsWithoutSecondDNSLookup() async throws {
         let dnsCalls = Mutex(0)
         let probedHosts = Mutex<[String]>([])
@@ -29,22 +29,20 @@ struct ClientTailscaleDialTests {
             transport: transport,
             onProbe: { host in probedHosts.withLock { $0.append(host) } },
             dnsResolver: { host in
-                if host == "multi-ip.local" {
-                    dnsCalls.withLock { $0 += 1 }
-                    return ["192.168.1.99", "192.168.1.44"]
+                guard host == "multi-ip.local" else {
+                    return []
                 }
-                return []
+                dnsCalls.withLock { $0 += 1 }
+                return ["192.168.1.99", "192.168.1.44"]
             }
         )
         await store.refreshEntitlement()
 
-        let hostKey = NoisePrivateKey().publicKey
-        let psk = NoisePreSharedKey.generate()
         let input = ManualPairingInput(
             hostAddress: "multi-ip.local",
             portString: "54321",
-            hostPublicKeyBase64URL: hostKey.base64URLString,
-            preSharedKeyBase64URL: psk.base64URLString,
+            hostPublicKeyBase64URL: NoisePrivateKey().publicKey.base64URLString,
+            preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString,
             hostName: "Dual IP Mac"
         )
         let paired = try await store.pairWithManualInput(input)
@@ -68,6 +66,17 @@ struct ClientTailscaleDialTests {
         #expect(probedHosts.withLock { $0 } == ["192.168.1.99", "192.168.1.44"])
         #expect(store.diagnosticResults.first?.status == RouteDiagnosticStatus.reachable(latencyMs: 4))
         #expect(dnsCalls.withLock { $0 } == 3)
+
+        let unresolvable = PairedHostRecord(
+            hostName: "Missing DNS Mac",
+            publicKeyHex: paired.publicKeyHex,
+            endpoints: ["lan://missing.local:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let noAddress = ClientPairingError.transportFailed("Could not resolve route \(unresolvable.endpoints[0]).")
+        await #expect(throws: noAddress) { try await store.connect(to: unresolvable) }
+        #expect(await transport.connectAttempts.count == 2)
     }
 
     @Test("Disconnect during Tailscale hostname DNS prevents stale socket open on single and recorded dial paths")

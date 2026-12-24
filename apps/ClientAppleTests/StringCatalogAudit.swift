@@ -88,6 +88,14 @@ enum StringCatalogAudit {
         try? NSRegularExpression(pattern: $0, options: [.caseInsensitive])
     }
 
+    private static let loweredForbiddenTokens = forbiddenTokens.map { (token: $0, lowered: $0.lowercased()) }
+
+    private static let substitutionRefRegex = try? NSRegularExpression(pattern: #"%(\d+)\$#@([A-Za-z0-9_]+)@"#)
+
+    private static let placeholderRegex = try? NSRegularExpression(
+        pattern: #"%(\d+\$)?(?:[+\-# 0]*\d*(?:\.\d+)?)?(hh|h|ll|l|q|L|z|t|j)?([@dDuUxXoOfeEgGcCsSpFaA])"#
+    )
+
     static func requiredPluralForms(for language: String) -> [String] {
         switch language {
         case "zh-Hans", "ja", "ko":
@@ -198,7 +206,7 @@ enum StringCatalogAudit {
         violations: inout [StringCatalogViolation]
     ) {
         let lowered = text.lowercased()
-        for token in forbiddenTokens where lowered.contains(token.lowercased()) {
+        for (token, loweredToken) in loweredForbiddenTokens where lowered.contains(loweredToken) {
             violations.append(.forbiddenSelfBuildOrWebLink(key: key, language: language, token: token))
         }
         let range = NSRange(text.startIndex ..< text.endIndex, in: text)
@@ -316,8 +324,7 @@ enum StringCatalogAudit {
 
     private static func extractSubstitutionRefs(from text: String) -> [(Int, String)] {
         let sanitized = text.replacingOccurrences(of: "%%", with: "")
-        let pattern = #"%(\d+)\$#@([A-Za-z0-9_]+)@"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+        guard let regex = substitutionRefRegex else {
             return []
         }
         let range = NSRange(sanitized.startIndex ..< sanitized.endIndex, in: sanitized)
@@ -334,8 +341,7 @@ enum StringCatalogAudit {
 
     static func extractPlaceholders(from text: String) -> [Int: String] {
         let sanitized = text.replacingOccurrences(of: "%%", with: "")
-        let pattern = #"%(\d+\$)?(?:[+\-# 0]*\d*(?:\.\d+)?)?(hh|h|ll|l|q|L|z|t|j)?([@dDuUxXoOfeEgGcCsSpFaA])"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+        guard let regex = placeholderRegex else {
             return [:]
         }
         let range = NSRange(sanitized.startIndex ..< sanitized.endIndex, in: sanitized)

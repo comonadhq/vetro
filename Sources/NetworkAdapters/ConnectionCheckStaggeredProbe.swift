@@ -18,6 +18,7 @@ struct StaggeredProbeRunner {
     let hostPublicKey: NoisePublicKey
     let hostAllowance: @Sendable () async -> HostAllowance
     let deadline: ContinuousClock.Instant
+    let maxStagger: TimeInterval
     let probeAttempt: @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> ProbeAttemptOutcome
 
     private let stream: AsyncStream<StaggeredProbeEvent>
@@ -35,12 +36,14 @@ struct StaggeredProbeRunner {
         hostPublicKey: NoisePublicKey,
         hostAllowance: @escaping @Sendable () async -> HostAllowance,
         deadline: ContinuousClock.Instant,
+        maxStagger: TimeInterval,
         probeAttempt: @escaping @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> ProbeAttemptOutcome
     ) {
         self.target = target
         self.hostPublicKey = hostPublicKey
         self.hostAllowance = hostAllowance
         self.deadline = deadline
+        self.maxStagger = maxStagger
         self.probeAttempt = probeAttempt
         let pair = AsyncStream<StaggeredProbeEvent>.makeStream()
         stream = pair.stream
@@ -155,7 +158,7 @@ struct StaggeredProbeRunner {
         }
         let expectedIndex = nextIndex
         let remainingSlices = Double(target.dialHosts.count - nextIndex + 1)
-        let staggerSeconds = min(0.25, max(0.01, remaining / remainingSlices))
+        let staggerSeconds = min(maxStagger, max(0.01, remaining / remainingSlices))
         let eventSink = continuation
         staggerTask = Task {
             do {

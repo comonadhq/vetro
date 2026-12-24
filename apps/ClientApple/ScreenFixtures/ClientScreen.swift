@@ -51,16 +51,28 @@
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
+    extension ClientScreen {
+        init?(testURL: URL) {
+            guard testURL.scheme == "vetro", testURL.host() == "ui-test-screen" else {
+                return nil
+            }
+            self.init(rawValue: testURL.lastPathComponent)
+        }
+    }
+
     struct ClientGalleryLaunch {
         let screen: ClientScreen
         let colorScheme: ColorScheme
     }
 
     struct ClientScreenGallery: View {
-        let screen: ClientScreen
-
         @Environment(\.colorScheme) private var colorScheme
+        @State private var screen: ClientScreen
         @State private var lastOpenedURL = ""
+
+        init(screen: ClientScreen) {
+            _screen = State(initialValue: screen)
+        }
 
         private var capturesOpenedURLs: Bool {
             ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-capture-urls")
@@ -83,6 +95,11 @@
                             .accessibilityIdentifier("vetro.uiTest.lastOpenedURL")
                             .accessibilityLabel("Last Opened URL")
                             .accessibilityValue(lastOpenedURL)
+                    }
+                }
+                .onOpenURL { url in
+                    if let requested = ClientScreen(testURL: url) {
+                        screen = requested
                     }
                 }
         }

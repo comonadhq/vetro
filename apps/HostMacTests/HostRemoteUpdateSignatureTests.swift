@@ -139,7 +139,7 @@ struct HostRemoteUpdateSignatureTests {
         #expect(!FileManager.default.fileExists(atPath: purgeTokenDir.path))
     }
 
-    @Test("Preflight verifier extracts real zip and requires both Ed25519 and Developer ID checks")
+    @Test("Preflight verifier reports progress on a real zip and requires both Ed25519 and Developer ID checks")
     func preflightVerifierChecksRealZipEd25519AndDeveloperID() async throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("vetro-preflight-test-\(UUID().uuidString)", isDirectory: true)
@@ -161,7 +161,8 @@ struct HostRemoteUpdateSignatureTests {
             hostBundleIdentifier: "uk.co.comonad.vetro.host"
         )
         let downloader: SystemHostUpdateArchivePreflightVerifier.ArchiveDownloader = { _, destination, onProgress in
-            onProgress(50)
+            onProgress(25)
+            onProgress(75)
             return (try? FileManager.default.copyItem(at: zipURL, to: destination)) != nil
         }
 
@@ -169,7 +170,10 @@ struct HostRemoteUpdateSignatureTests {
             archiveDownloader: downloader,
             codeSignatureChecker: { _, _, _ in true }
         )
-        let outcome = await passing.downloadAndVerify(request, onProgress: { _, _ in })
+        let reported = Mutex<[(HostUpdatePreflightStage, UInt8)]>([])
+        let outcome = await passing.downloadAndVerify(request) { stage, percent in
+            reported.withLock { $0.append((stage, percent)) }
+        }
         guard case let .verified(verifiedArchive) = outcome else {
             Issue.record("Expected verified preflight archive")
             return
@@ -177,6 +181,9 @@ struct HostRemoteUpdateSignatureTests {
         defer { verifiedArchive.cleanupStagingDirectory() }
         #expect(verifiedArchive.archiveSHA256 == Data(SHA256.hash(data: zipBytes)))
         #expect(verifiedArchive.archiveFileURL != nil)
+        let snapshots = reported.withLock { $0 }
+        #expect(snapshots.compactMap { $0.0 == .downloading ? $0.1 : nil } == [0, 25, 75, 100])
+        #expect(snapshots.compactMap { $0.0 == .extracting ? $0.1 : nil } == [0, 50, 100])
 
         let failedDevID = SystemHostUpdateArchivePreflightVerifier(archiveDownloader: downloader)
         #expect(await failedDevID.downloadAndVerify(request, onProgress: { _, _ in }) == .signatureInvalid)
@@ -220,27 +227,25 @@ struct HostRemoteUpdateSignatureTests {
                 == .signatureInvalid
         )
 
-        let nestedZip = try buildAmbiguousZip(
-            in: tempRoot.appendingPathComponent("case-nested", isDirectory: true),
-            entries: [
-                BundleSpec(
-                    relativePath: "VetroHost.app",
-                    id: "uk.co.comonad.vetro.host",
-                    version: "1.0.2",
-                    build: "10001002"
-                ),
-                BundleSpec(
-                    relativePath: "nested/VetroHost.app",
-                    id: "com.evil.nested",
-                    version: "1.0.2",
-                    build: "10001002"
-                )
-            ]
+        let nestedDir = tempRoot.appendingPathComponent("case-nested", isDirectory: true)
+        try writeAppBundle(
+            at: nestedDir.appendingPathComponent("VetroHost.app", isDirectory: true),
+            id: "uk.co.comonad.vetro.host",
+            version: "1.0.2",
+            build: "10001002"
         )
-        #expect(
-            try await runPreflight(zipURL: nestedZip, hostBundleURL: hostBundleURL, target: target)
-                == .signatureInvalid
+        try writeAppBundle(
+            at: nestedDir.appendingPathComponent("nested/VetroHost.app", isDirectory: true),
+            id: "com.evil.nested",
+            version: "1.0.2",
+            build: "10001002"
         )
+        #expect(SystemHostUpdateSignatureVerifier.resolveUniqueSparkleAppBundle(
+            in: nestedDir,
+            hostBundleURL: hostBundleURL,
+            bundleIdentifier: "uk.co.comonad.vetro.host",
+            expectedVersion: target
+        ) == nil)
     }
 
     @Test("Staged verifier rejects extraction folders that also contain a package or extra app")
@@ -279,48 +284,6 @@ struct HostRemoteUpdateSignatureTests {
             minimumModifiedAt: Date().addingTimeInterval(-10)
         ))
         #expect(stagedResult == .missingStagedArtifact)
-    }
-
-    @Test("Preflight verifier streams incremental download and extraction progress")
-    func preflightVerifierStreamsIncrementalDownloadAndExtractionProgress() async throws {
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vetro-preflight-progress-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tempRoot) }
-
-        let target = try HostUpdateVersionInfo(version: "1.0.2", build: "10001002")
-        let hostBundleURL = tempRoot.appendingPathComponent("VetroHost.app", isDirectory: true)
-        let zipURL = try buildUnsignedHostZip(in: tempRoot)
-        let zipBytes = try Data(contentsOf: zipURL)
-        let key = Curve25519.Signing.PrivateKey()
-        let request = try HostUpdatePreflightRequest(
-            expectedVersion: target,
-            fileURL: #require(URL(string: "https://vetro.comonad.co.uk/releases/VetroHost-1.0.2.zip")),
-            expectedEdPublicKeyBase64: key.publicKey.rawRepresentation.base64EncodedString(),
-            expectedEdSignatureBase64: key.signature(for: zipBytes).base64EncodedString(),
-            hostBundleURL: hostBundleURL,
-            hostBundleIdentifier: "uk.co.comonad.vetro.host"
-        )
-        let reported = Mutex<[(HostUpdatePreflightStage, UInt8)]>([])
-        let verifier = SystemHostUpdateArchivePreflightVerifier(
-            archiveDownloader: { _, destination, onProgress in
-                onProgress(25)
-                onProgress(75)
-                return (try? FileManager.default.copyItem(at: zipURL, to: destination)) != nil
-            },
-            codeSignatureChecker: { _, _, _ in true }
-        )
-        let outcome = await verifier.downloadAndVerify(request) { stage, percent in
-            reported.withLock { $0.append((stage, percent)) }
-        }
-        guard case let .verified(verifiedArchive) = outcome else {
-            Issue.record("Expected verified preflight outcome")
-            return
-        }
-        defer { verifiedArchive.cleanupStagingDirectory() }
-        let snapshots = reported.withLock { $0 }
-        #expect(snapshots.compactMap { $0.0 == .downloading ? $0.1 : nil } == [0, 25, 75, 100])
-        #expect(snapshots.compactMap { $0.0 == .extracting ? $0.1 : nil } == [0, 50, 100])
     }
 }
 

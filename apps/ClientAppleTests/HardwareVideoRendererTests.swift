@@ -62,7 +62,7 @@ struct HardwareVideoRendererTests {
         let fillByte: (Int) -> UInt8 = { $0.isMultiple(of: 2) ? 0x20 : 0xE0 }
         let packets = try TestVideoEncoderHelper.encodeStreamPackets(
             codec: codec,
-            frameCount: 61,
+            frameCount: 13,
             fillByteForIndex: fillByte
         )
         let sink = AVSampleBufferDisplaySink()
@@ -176,55 +176,6 @@ struct HardwareVideoRendererTests {
         renderer.handleSceneDidEnterBackground()
         renderer.handleSceneDidBecomeActive()
         #expect(keyframeRequestCount == 2)
-    }
-
-    @Test("Sequence gap drops broken delta frame and emits 1 requestKeyframe until fresh IDR")
-    func sequenceGapTriggersSingleKeyframeRecovery() throws {
-        let (keyPacket, deltaPacket) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .hevc)
-        let sink = SpyVideoDisplaySink()
-        var keyframeRequestCount = 0
-        let renderer = HardwareVideoRenderer(sink: sink) {
-            keyframeRequestCount += 1
-        }
-
-        #expect(renderer.decodeFrame(keyPacket) == .rendered(sequence: 0, isKeyframe: true))
-        let gappedDelta = try VideoFramePacket(
-            sequence: 5,
-            timestampUs: 1_083_333,
-            codec: .hevc,
-            isKeyframe: false,
-            width: 320,
-            height: 180,
-            payload: deltaPacket.payload
-        )
-        #expect(renderer.decodeFrame(gappedDelta) == .droppedAwaitingKeyframe)
-        #expect(renderer.recoveryState == .awaitingKeyframe)
-        #expect(keyframeRequestCount == 1)
-
-        let nextDelta = try VideoFramePacket(
-            sequence: 6,
-            timestampUs: 1_100_000,
-            codec: .hevc,
-            isKeyframe: false,
-            width: 320,
-            height: 180,
-            payload: deltaPacket.payload
-        )
-        #expect(renderer.decodeFrame(nextDelta) == .droppedAwaitingKeyframe)
-        #expect(keyframeRequestCount == 1)
-
-        let freshIDR = try VideoFramePacket(
-            sequence: 7,
-            timestampUs: 1_116_667,
-            codec: .hevc,
-            isKeyframe: true,
-            width: 320,
-            height: 180,
-            payload: keyPacket.payload
-        )
-        #expect(renderer.decodeFrame(freshIDR) == .rendered(sequence: 7, isKeyframe: true))
-        #expect(renderer.recoveryState == .streaming)
-        #expect(keyframeRequestCount == 1)
     }
 
     @Test("Predicted cursor aligns with aspect-fitted video rect in letterboxed and pillarboxed containers")

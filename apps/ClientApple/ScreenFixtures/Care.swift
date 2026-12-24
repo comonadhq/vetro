@@ -82,7 +82,7 @@
                       didHitTimeLimit: false
                   )
             else {
-                return
+                preconditionFailure("Invalid care fixture")
             }
             store.productivity.care.activeSheet = .cleanup
             store.productivity.care.pendingRequest = .cleanupPreview(requestID: requestID)
@@ -100,7 +100,7 @@
                 bundleSizeBytes: 248_512_512,
                 preservedData: [.documents, .containers, .caches]
             ) else {
-                return
+                preconditionFailure("Invalid care fixture")
             }
             store.productivity.care.activeSheet = .removeApp
             store.productivity.care.pendingRequest = .uninstallPreview(requestID: requestID)

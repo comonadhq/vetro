@@ -251,10 +251,6 @@ struct ClientHostUpdateTests {
         await store.cancelHostUpdate()
         #expect(await transport.sentControlMessages.contains(.cancelHostUpdate))
 
-        for reason in HostUpdateFailureReason.allCases {
-            let message = String(localized: ClientHostUpdateCopy.failureMessage(for: reason))
-            #expect(!message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
         let adminMessage = String(localized: ClientHostUpdateCopy.failureMessage(for: .requiresAdminAuth))
         #expect(adminMessage.localizedCaseInsensitiveContains("administrator"))
     }

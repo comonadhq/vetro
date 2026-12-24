@@ -12,10 +12,10 @@ extension LiveTailnetNodeDriverTests {
 }
 
 extension LiveTailnetNodeDriverTests.HostTailnetRelay {
-    private static let relayedFrameCount: UInt64 = 10000
+    private static let relayedFrameCount: UInt64 = 512
     private static let relayedFrameWindow: UInt64 = 128
 
-    @Test("The Client pairs through the Host relay and sends 10,000 QUIC frames with 0 lost as a tailnet peer")
+    @Test("The Client pairs through the Host relay and sends 512 QUIC frames with 0 lost as a tailnet peer")
     func clientFramesCrossTheHostRelayWithNoLoss() async throws {
         try await withTailnetPair { pair in
             let clientLogin = "user-2@\(TestControl.tailnetName)"

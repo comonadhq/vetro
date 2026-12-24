@@ -397,7 +397,7 @@ extension VetroPowerIntentsTests {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let running = try signedInClientStatus()
-        let driver = BlockedFirstStatusTailnetDriver(readyStatus: running, firstStatusDelay: .milliseconds(350))
+        let driver = BlockedFirstStatusTailnetDriver(readyStatus: running)
         let (store, hostID) = try await makeColdLockedTailnetStore(
             hostKey: hostKey,
             clientKey: clientKey,
@@ -416,15 +416,17 @@ extension VetroPowerIntentsTests {
         _ = store.applyScenePhaseChangeSynchronously(.active)
         #expect(await store.unlockWithFaceID())
         let startedAt = ContinuousClock.now
+        await driver.waitUntilBlocked()
         await store.controlCenterPowerTask?.value
-        let elapsed = ContinuousClock.now - startedAt
-        #expect(elapsed < .milliseconds(240))
+        #expect(ContinuousClock.now - startedAt < .seconds(2))
+        #expect(await driver.completedFirstStatus == false)
         #expect(dialedHost.withLock { $0 } == nil)
+        await driver.release()
         await store.tailnetPolicyTail?.value
         #expect(store.tailnetCommand == .run)
         #expect(await driver.completedFirstStatus)
 
-        let cancelDriver = BlockedFirstStatusTailnetDriver(readyStatus: running, firstStatusDelay: .milliseconds(350))
+        let cancelDriver = BlockedFirstStatusTailnetDriver(readyStatus: running)
         let (cancelStore, cancelHostID) = try await makeColdLockedTailnetStore(
             hostKey: hostKey,
             clientKey: clientKey,
@@ -433,17 +435,19 @@ extension VetroPowerIntentsTests {
         )
         _ = cancelStore.applyScenePhaseChangeSynchronously(.active)
         #expect(await cancelStore.unlockWithFaceID())
-        let cancelStart = ContinuousClock.now
+        await cancelDriver.waitUntilBlocked()
         let callerTask = Task { @MainActor in
             await cancelStore.handleOSSurfacePowerRequest(
                 OSSurfacePowerRequest(hostID: cancelHostID, action: .sleep, source: .appIntent)
             )
         }
         try? await Task.sleep(for: .milliseconds(35))
+        let cancelledAt = ContinuousClock.now
         callerTask.cancel()
         _ = await callerTask.value
-        let cancelElapsed = ContinuousClock.now - cancelStart
-        #expect(cancelElapsed < .milliseconds(220))
+        #expect(ContinuousClock.now - cancelledAt < .seconds(2))
+        #expect(await cancelDriver.completedFirstStatus == false)
+        await cancelDriver.release()
         await cancelStore.tailnetPolicyTail?.value
         #expect(await cancelDriver.completedFirstStatus)
         store.unregisterForOSSurfaceLaunches()
@@ -453,10 +457,7 @@ extension VetroPowerIntentsTests {
     @Test("Fallback Tailnet lease bounds cleanup wait during blocked start and eventually shuts down")
     func fallbackTailnetLeaseBoundsCleanupOnCancelledBlockedStartAndEventuallyShutsDown() async throws {
         let running = try signedInClientStatus()
-        let driver = BlockedFirstStatusTailnetDriver(
-            readyStatus: running,
-            firstStatusDelay: .milliseconds(350)
-        )
+        let driver = BlockedFirstStatusTailnetDriver(readyStatus: running)
         let tailnet = makeBlockedStatusTailnet(driver: driver)
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
@@ -466,19 +467,20 @@ extension VetroPowerIntentsTests {
         )
         let route = try TailnetRoute(magicDNSName: "studio-vetro.tail1a2b3.ts.net")
 
-        let dialStartedAt = ContinuousClock.now
         let dialTask = Task {
             let endpoint = await lease.dialEndpoint(for: route)
             await lease.end()
             return endpoint
         }
-        try? await Task.sleep(for: .milliseconds(35))
+        await driver.waitUntilBlocked()
+        let cancelledAt = ContinuousClock.now
         dialTask.cancel()
         let endpoint = await dialTask.value
-        let elapsed = ContinuousClock.now - dialStartedAt
 
         #expect(endpoint == nil)
-        #expect(elapsed < .milliseconds(220))
+        #expect(ContinuousClock.now - cancelledAt < .seconds(2))
+        #expect(await driver.completedFirstStatus == false)
+        await driver.release()
         await lease.awaitScheduledShutdown()
         #expect(await driver.completedFirstStatus)
         #expect(await driver.isStopped)

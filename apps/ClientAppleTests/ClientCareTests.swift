@@ -169,7 +169,7 @@ struct ClientCareTests {
             sizeBytes: 512
         )
         try await enqueueControl(.carePreview(.cleanup(latePreview)), on: transport)
-        try await Task.sleep(for: .milliseconds(60))
+        try await ClientCareTestSupport.waitUntilEarlierFramesHandled(on: transport, pingTimestamp: 901)
         #expect(store.careState.cleanupPreview == nil)
 
         let req2 = try #require(await store.openCleanupSheet())
@@ -182,7 +182,7 @@ struct ClientCareTests {
         )
         try await enqueueControl(.carePreview(.uninstall(wrongTypePreview)), on: transport)
         try await enqueueControl(.careActionResult(unrelatedResult), on: transport)
-        try await Task.sleep(for: .milliseconds(60))
+        try await ClientCareTestSupport.waitUntilEarlierFramesHandled(on: transport, pingTimestamp: 902)
         #expect(store.careState.uninstallPreview == nil)
         #expect(store.careState.statusMessage == nil)
         #expect(store.careState.isLoading == true)

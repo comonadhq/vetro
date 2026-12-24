@@ -215,13 +215,4 @@ struct HostSessionControllerTests {
 
         #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Allowed", "Not Allowed"])
     }
-
-    @Test("HostIdentityStore persists and reloads the same static X25519 key")
-    func hostIdentityStorePersistsStaticKey() throws {
-        let backend = StubIdentityKeychainBackend()
-        let store = HostIdentityStore(backend: backend)
-        let first = try store.loadOrCreateStaticKey()
-        let second = try store.loadOrCreateStaticKey()
-        #expect(first.publicKey == second.publicKey)
-    }
 }

@@ -152,7 +152,7 @@ struct CloudflareAccessJWKSTests {
         let key = try makeES256Fixture(kid: "key-coalesce")
         let jwks = try encodeJWKS([key.jwk])
         let nowBox = Mutex<Int64>(1_800_000_000)
-        let delayedFetcher = DelayedJWKSFetcher(responses: [
+        let delayedFetcher = DelayedRefetchJWKSFetcher(responses: [
             .failure(.cloudflareJWKSUnavailable("upstream 503")),
             .success(jwks)
         ])
@@ -206,7 +206,7 @@ struct CloudflareAccessJWKSTests {
         let key = try makeES256Fixture(kid: "key-expiring")
         let jwks = try encodeJWKS([key.jwk])
         let nowBox = Mutex<Int64>(1_800_000_000)
-        let fetcher = DelayedJWKSFetcher(responses: [
+        let fetcher = DelayedRefetchJWKSFetcher(responses: [
             .success(jwks),
             .failure(.cloudflareJWKSUnavailable("jwks outage"))
         ])
@@ -343,7 +343,7 @@ private final class StubJWKSFetcher: CloudflareJWKSFetcher {
     }
 }
 
-private final class DelayedJWKSFetcher: CloudflareJWKSFetcher {
+private final class DelayedRefetchJWKSFetcher: CloudflareJWKSFetcher {
     private let state: Mutex<(index: Int, responses: [Result<Data, NetworkAdapterError>])>
 
     init(responses: [Result<Data, NetworkAdapterError>]) {
@@ -355,12 +355,14 @@ private final class DelayedJWKSFetcher: CloudflareJWKSFetcher {
     }
 
     func fetchJWKS(from _: URL) async throws(NetworkAdapterError) -> Data {
-        let result: Result<Data, NetworkAdapterError> = state.withLock { current in
-            let idx = min(current.index, max(0, current.responses.count - 1))
+        let (fetchIndex, result) = state.withLock { current -> (Int, Result<Data, NetworkAdapterError>) in
+            let fetchIndex = current.index
             current.index += 1
-            return current.responses[idx]
+            return (fetchIndex, current.responses[min(fetchIndex, max(0, current.responses.count - 1))])
         }
-        try? await Task.sleep(for: .milliseconds(50))
+        if fetchIndex > 0 {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
         return try result.get()
     }
 }

@@ -8,12 +8,6 @@ import UIKit
 
 @Suite("Client Trackpad Gestures, Physical Mouse, and Physical Keyboard")
 struct ClientInputTests {
-    private struct SwipeCase {
-        let dx: CGFloat
-        let dy: CGFloat
-        let expected: SystemAction
-    }
-
     @Test("Trackpad emits tap, right-click, and 2-finger scroll [control:client-trackpad-gestures]")
     func trackpadTapRightClickAndScroll() {
         var engine = TrackpadGestureEngine()
@@ -179,56 +173,6 @@ struct ClientInputTests {
             #expect(isDown == false)
         } else {
             Issue.record("Expected left mouse up on drag end")
-        }
-    }
-
-    @Test("Three-finger swipes emit Spaces, Mission Control, and App Exposé once per gesture")
-    func threeFingerSwipesEmitSystemActions() {
-        var engine = TrackpadGestureEngine()
-        var cursor = PredictedCursorState()
-        let surface = PointerSurface(width: 400, height: 200)
-        let cases = [
-            SwipeCase(dx: -64, dy: 0, expected: .spaceRight),
-            SwipeCase(dx: 64, dy: 0, expected: .spaceLeft),
-            SwipeCase(dx: 0, dy: -64, expected: .missionControl),
-            SwipeCase(dx: 0, dy: 64, expected: .appExpose)
-        ]
-
-        var nextID = 10
-        var timestamp = 6.0
-        for swipe in cases {
-            let ids = [nextID, nextID + 1, nextID + 2]
-            nextID += 3
-            _ = engine.touchesBegan(
-                [
-                    TrackpadTouchSample(id: ids[0], location: CGPoint(x: 100, y: 100)),
-                    TrackpadTouchSample(id: ids[1], location: CGPoint(x: 140, y: 100)),
-                    TrackpadTouchSample(id: ids[2], location: CGPoint(x: 180, y: 100))
-                ],
-                at: timestamp,
-                cursor: &cursor
-            )
-            let moved = engine.touchesMoved(
-                [
-                    TrackpadTouchSample(id: ids[0], location: CGPoint(x: 100 + swipe.dx, y: 100 + swipe.dy)),
-                    TrackpadTouchSample(id: ids[1], location: CGPoint(x: 140 + swipe.dx, y: 100 + swipe.dy)),
-                    TrackpadTouchSample(id: ids[2], location: CGPoint(x: 180 + swipe.dx, y: 100 + swipe.dy))
-                ],
-                at: timestamp + 0.05,
-                surface: surface,
-                cursor: &cursor
-            )
-            #expect(moved.events == [.systemAction(swipe.expected)])
-            _ = engine.touchesEnded(
-                [
-                    TrackpadTouchSample(id: ids[0], location: CGPoint(x: 100 + swipe.dx, y: 100 + swipe.dy)),
-                    TrackpadTouchSample(id: ids[1], location: CGPoint(x: 140 + swipe.dx, y: 100 + swipe.dy)),
-                    TrackpadTouchSample(id: ids[2], location: CGPoint(x: 180 + swipe.dx, y: 100 + swipe.dy))
-                ],
-                at: timestamp + 0.1,
-                cursor: &cursor
-            )
-            timestamp += 1.0
         }
     }
 

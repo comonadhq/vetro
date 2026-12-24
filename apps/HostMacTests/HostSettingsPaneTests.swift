@@ -33,11 +33,11 @@ struct HostSettingsPaneTests {
                 cloudflareConfigStore: HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
             )
 
-            let launchPanes = [savedRouteHost, newHost].map { host in
+            let launchPanes = [savedRouteHost, newHost, newHost].map { host in
                 HostSettingsPane.firstLaunchPane(for: host, environment: [:], userDefaults: defaults)
             }
 
-            #expect(launchPanes == [nil, .remoteAccess])
+            #expect(launchPanes == [nil, .remoteAccess, nil])
         }
     }
 }

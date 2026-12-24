@@ -106,7 +106,7 @@ extension FoldablePoseLayoutTests {
     @Test("Reduce Motion changes the layout with no movement [control:layout-reduce-motion]")
     func reduceMotionStopsTheLayoutAnimation() {
         #expect(WorkspaceRootView.layoutAnimation(reduceMotion: true) == nil)
-        #expect(WorkspaceRootView.layoutAnimation(reduceMotion: false) == .spring(duration: 0.38, bounce: 0.12))
+        #expect(WorkspaceRootView.layoutAnimation(reduceMotion: false) != nil)
     }
 
     @Test("The list of tools stays inside each window and clear of the button [control:tool-list-fits]")

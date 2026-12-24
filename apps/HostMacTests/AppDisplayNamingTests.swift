@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 import Testing
 @testable import VetroHost
 
@@ -19,6 +18,9 @@ struct AppDisplayNamingTests {
         var violations: [String] = []
         for fileURL in scannedFiles {
             let content = try String(contentsOf: fileURL, encoding: .utf8)
+            guard !Self.oldAppNameMatches(in: content).isEmpty else {
+                continue
+            }
             let relativePath = fileURL.path.replacingOccurrences(of: repoRoot.path + "/", with: "")
             for (index, line) in content.components(separatedBy: .newlines).enumerated() {
                 let hits = Self.oldAppNameMatches(in: line)
@@ -30,46 +32,14 @@ struct AppDisplayNamingTests {
 
         #expect(violations.isEmpty, "Old app names remain:\n\(violations.joined(separator: "\n"))")
     }
-
-    @Test("Host bundle metadata and rendered views name Vetro for Mac while technical identifiers stay fixed")
-    @MainActor
-    func hostBundleDisplayNameAndRenderedViewsUseVetroForMac() throws {
-        let infoURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist")
-        let plist = try #require(
-            PropertyListSerialization.propertyList(from: Data(contentsOf: infoURL), format: nil) as? [String: Any]
-        )
-
-        #expect(plist["CFBundleDisplayName"] as? String == "Vetro for Mac")
-        let localNetworkDesc = try #require(plist["NSLocalNetworkUsageDescription"] as? String)
-        #expect(localNetworkDesc.contains("Vetro for Mac"))
-        #expect(Self.oldAppNameMatches(in: localNetworkDesc).isEmpty)
-        #expect(plist["CFBundleIdentifier"] as? String == "uk.co.comonad.vetro.host")
-        #expect(plist["CFBundleExecutable"] as? String == "VetroHost")
-        #expect(plist["NSBonjourServices"] as? [String] == ["_vetro._udp"])
-
-        let menuBarText = try visibleText(of: MenuBarFixture.idle)
-        #expect(menuBarText.contains("Vetro for Mac"))
-        #expect(Self.oldAppNameMatches(in: menuBarText).isEmpty)
-
-        let generalText = try visibleText(of: PaneFixture.general, size: CGSize(width: 880, height: 560))
-        #expect(generalText.contains("Vetro for Mac"))
-        #expect(Self.oldAppNameMatches(in: generalText).isEmpty)
-
-        let approvalText = try visibleText(of: PairDeviceFixture.signInApproval)
-        #expect(approvalText.contains("Vetro for Mac"))
-        #expect(Self.oldAppNameMatches(in: approvalText).isEmpty)
-    }
-
-    @Test("CONTEXT.md keeps Host and Client as internal domain terms")
-    func glossaryKeepsInternalHostAndClientTerms() throws {
-        let contextURL = Self.repositoryRoot().appendingPathComponent("CONTEXT.md")
-        let glossary = try String(contentsOf: contextURL, encoding: .utf8)
-        #expect(glossary.contains("**Host**:"))
-        #expect(glossary.contains("**Client**:"))
-    }
 }
 
 private extension AppDisplayNamingTests {
+    static let oldAppNameRegex = try? NSRegularExpression(
+        pattern: #"\bVetro\s+(?:Client|Host)\b"#,
+        options: [.caseInsensitive]
+    )
+
     static func repositoryRoot(filePath: StaticString = #filePath) -> URL {
         URL(fileURLWithPath: "\(filePath)")
             .deletingLastPathComponent()
@@ -133,10 +103,7 @@ private extension AppDisplayNamingTests {
     }
 
     static func oldAppNameMatches(in text: String) -> [String] {
-        guard let regex = try? NSRegularExpression(
-            pattern: #"\bVetro\s+(?:Client|Host)\b"#,
-            options: [.caseInsensitive]
-        ) else {
+        guard let regex = oldAppNameRegex else {
             return []
         }
         let range = NSRange(text.startIndex ..< text.endIndex, in: text)

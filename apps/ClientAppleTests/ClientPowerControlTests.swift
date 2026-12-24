@@ -50,6 +50,12 @@ struct ClientPowerControlTests {
         ))
         try await waitUntilPowerCondition { store.lastPowerActionNotice == "Mac locked." }
 
+        store.handleIncomingPowerActionResult(
+            PowerActionResult(requestID: UUID(), action: .sleep, status: .failed),
+            token: store.activeSessionToken
+        )
+        #expect(store.lastPowerActionNotice == "Could not put this Mac to sleep.")
+
         store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: false)
         #expect(store.canControlHostPower == false)
 
@@ -62,30 +68,8 @@ struct ClientPowerControlTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("Done sleep stops automatic failover with 0 redials [control:client-power-menu-and-sleep-no-redial]")
-    func doneSleepPreventsAutomaticRedial() async throws {
-        let probeCount = Mutex(0)
-        let (store, transport) = try await connectFailoverProbeStore {
-            probeCount.withLock { $0 += 1 }
-        }
-        let receiveLoop = try #require(store.receiveLoopTask)
-        let sleepRequestID = try #require(await store.requestSleepMac())
-        let doneResult = PowerActionResult(requestID: sleepRequestID, action: .sleep, status: .done)
-        try await transport.enqueueInbound(WireFrame(
-            channel: .control,
-            payload: ControlMessage.powerActionResult(doneResult).encode()
-        ))
-        try await waitUntilPowerCondition { store.lastPowerActionNotice == "Mac is going to sleep." }
-
-        await transport.simulateTransportDrop()
-        try await waitUntilPowerCondition { store.connectionState == .disconnected }
-        await receiveLoop.value
-        #expect(probeCount.withLock { $0 } == 0)
-        #expect(store.failoverStatus == .idle)
-    }
-
     @Test(
-        "The last sleep result before a drop determines whether the Client redials",
+        "The last sleep result before a drop decides on a redial [control:client-power-menu-and-sleep-no-redial]",
         arguments: [PowerActionStatus.done, .failed]
     )
     func sleepResultImmediatelyBeforeDrop(_ status: PowerActionStatus) async throws {
@@ -109,16 +93,17 @@ struct ClientPowerControlTests {
         }
     }
 
-    @Test("Sleep confirmation blocks drop and path-loss redials until matching failure")
-    func sleepConfirmationBlocksDropAndPathLossRedialsUntilFailure() async throws {
+    @Test("Sleep confirmation blocks drop and path-loss redials")
+    func sleepConfirmationBlocksDropAndPathLossRedials() async throws {
         let probeCount = Mutex(0)
         let incrementProbe: @Sendable () -> Void = { probeCount.withLock { $0 += 1 } }
 
         let (earlyStore, earlyTransport) = try await connectFailoverProbeStore(onProbe: incrementProbe)
         _ = try #require(await earlyStore.requestSleepMac())
+        let earlyReceiveLoop = try #require(earlyStore.receiveLoopTask)
         await earlyTransport.simulateTransportDrop()
         try await waitUntilPowerCondition { earlyStore.connectionState == .disconnected }
-        try await Task.sleep(for: .milliseconds(50))
+        await earlyReceiveLoop.value
         #expect(probeCount.withLock { $0 } == 0)
         #expect(earlyStore.failoverStatus == .idle)
 
@@ -133,22 +118,8 @@ struct ClientPowerControlTests {
         try await waitUntilPowerCondition { pathLossStore.lastPowerActionNotice == "Mac is going to sleep." }
         await pathLossStore.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
         try await waitUntilPowerCondition { pathLossStore.connectionState == .disconnected }
-        try await Task.sleep(for: .milliseconds(50))
         #expect(probeCount.withLock { $0 } == 0)
         #expect(pathLossStore.failoverStatus == .idle)
-
-        let (refusedStore, refusedTransport) = try await connectFailoverProbeStore(onProbe: incrementProbe)
-        let refusedID = try #require(await refusedStore.requestSleepMac())
-        try await refusedTransport.enqueueInbound(WireFrame(
-            channel: .control,
-            payload: ControlMessage.powerActionResult(
-                PowerActionResult(requestID: refusedID, action: .sleep, status: .failed)
-            ).encode()
-        ))
-        try await waitUntilPowerCondition { refusedStore.lastPowerActionNotice == "Could not put this Mac to sleep." }
-        await refusedTransport.simulateTransportDrop()
-        try await waitUntilPowerCondition { probeCount.withLock { $0 } > 0 }
-        refusedStore.cancelFailover()
     }
 
     @Test("Concurrent path loss during sleep teardown starts 0 automatic redials")
@@ -167,7 +138,6 @@ struct ClientPowerControlTests {
         await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
         await dropTask.value
 
-        try await Task.sleep(for: .milliseconds(50))
         #expect(probeCount.withLock { $0 } == 0)
         #expect(store.failoverStatus == .idle)
         #expect(store.connectionState == .disconnected)
@@ -205,11 +175,8 @@ struct ClientPowerControlTests {
         return (store, transport)
     }
 
-    @Test("Every RevokeSessionReason maps to Client copy [control:client-revoke-reason-copy]")
+    @Test("Sleep and revoked reasons map to Client copy, and the Session shows it [control:client-revoke-reason-copy]")
     func revokeReasonCodesMapToExpectedClientCopy() async throws {
-        for reason in RevokeSessionReason.allCases {
-            #expect(!String(localized: reason.clientMessage).isEmpty)
-        }
         #expect(String(localized: RevokeSessionReason.hostSleeping.clientMessage)
             .localizedCaseInsensitiveContains("sleep"))
         #expect(String(localized: RevokeSessionReason.peerRevoked.clientMessage)

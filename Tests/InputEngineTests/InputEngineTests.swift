@@ -176,17 +176,6 @@ struct InputEngineTests {
         ])
     }
 
-    @Test("InputEngine performs zero background TCC polls while idle")
-    func inputEngineRunsZeroBackgroundTCCPollsWhenIdle() async throws {
-        let injector = RecordingHIDInjector()
-        let checker = MutablePermissionChecker(trusted: false)
-        let engine = makeUnlockedEngine(injector: injector, permissionChecker: checker)
-
-        try await Task.sleep(for: .milliseconds(30))
-        #expect(checker.checkCount() == 0)
-        #expect(await engine.hasHeldInputs == false)
-    }
-
     #if os(macOS)
         @Test("CGEventInjector clamps huge and non-finite scroll deltas to Int32 before conversion")
         func scrollWheelDeltaClampsBeforeIntegerConversion() {

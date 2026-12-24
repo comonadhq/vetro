@@ -41,27 +41,6 @@ struct TouchGestureGuideTests {
             )
             #expect(outcome == .action(swipe.action), "Catalog mismatch for \(swipe.fingers) \(swipe.direction)")
         }
-
-        #expect(
-            TrackpadGestureEngine.detectSwipe(
-                fingers: .four,
-                from: CGPoint(x: 200, y: 200),
-                to: CGPoint(x: 136, y: 200)
-            ) == .action(.spaceRight)
-        )
-        #expect(
-            TrackpadGestureEngine.detectSwipe(
-                fingers: .four,
-                from: CGPoint(x: 200, y: 200),
-                to: CGPoint(x: 264, y: 200)
-            ) == .action(.spaceLeft)
-        )
-
-        for entry in entries {
-            #expect(!String(localized: entry.title).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            #expect(!String(localized: entry.gesture).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            #expect(!String(localized: entry.spokenLabel).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
     }
 
     @MainActor

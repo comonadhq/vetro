@@ -119,65 +119,7 @@ struct HostDisplayAndFocusTests {
         await controller.stopHosting()
     }
 
-    @Test("Focus Window validates catalog, rejects stale IDs, and falls back on close [control:vd-host-focus-window]")
-    func focusWindowValidationAndInactiveFallback() async throws {
-        let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
-        let initialID = try WindowIdentity(windowID: 55, ownerPID: 420, catalogRevision: 1)
-        let desc = try WindowDescriptor(
-            identity: initialID,
-            title: "Terminal",
-            applicationName: "Terminal",
-            bundleID: "com.apple.Terminal",
-            availability: .visible
-        )
-        let entry = try AdvertisedWindowEntry(
-            descriptor: desc,
-            windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 400),
-            scaleFactor: 2
-        )
-        let captureDouble = HostSurfaceCaptureDouble(displays: [physical], windows: [entry])
-        let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
-        let hostKey = NoisePrivateKey()
-        let controller = try makeDisplayController(
-            hostKey: hostKey,
-            captureDouble: captureDouble,
-            vdProvider: vdProvider
-        )
-        let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey)
-
-        let staleReq = UUID()
-        let staleID = try WindowIdentity(windowID: 55, ownerPID: 420, catalogRevision: 99)
-        try await sendControl(.focusWindow(requestID: staleReq, identity: staleID), on: client)
-        let staleReply = try await awaitSurfaceOutcome(matching: staleReq, on: client)
-        #expect(staleReply.rejection == .staleWindowCatalog)
-
-        let listReq = UUID()
-        try await sendControl(.listWindows(requestID: listReq), on: client)
-        let windowList = try await awaitWindowList(matching: listReq, on: client)
-        let advertisedID = try #require(windowList.first?.identity)
-
-        let focusReq = UUID()
-        try await sendControl(.focusWindow(requestID: focusReq, identity: advertisedID), on: client)
-        let focused = try await awaitSurfaceOutcome(matching: focusReq, on: client)
-        guard case let .window(winInfo) = focused.surface else {
-            Issue.record("Expected focused window surface, got \(focused)")
-            return
-        }
-        #expect(winInfo.identity == advertisedID)
-
-        await captureDouble.triggerActiveWindowInactive()
-        let fallbackOutcome = try await awaitUnsolicitedSurfaceOutcome(on: client)
-        guard case let .display(fallbackInfo) = fallbackOutcome.surface else {
-            Issue.record("Expected fallback to physical display on window close, got \(fallbackOutcome)")
-            return
-        }
-        #expect(fallbackInfo.displayID == 1)
-
-        await client.close()
-        await controller.stopHosting()
-    }
-
-    @Test("SystemWindowGeometryChecker rejects occluded points, moved bounds, and unfocused apps")
+    @Test("SystemWindowGeometryChecker rejects occluded and off-window points, moved bounds, and unfocused apps")
     func systemWindowGeometryCheckerFailClosed() throws {
         let identity = try WindowIdentity(windowID: 55, ownerPID: 420, catalogRevision: 2)
         let token = try SurfaceToken(sessionID: UUID(), revision: 3)
@@ -214,6 +156,12 @@ struct HostDisplayAndFocusTests {
             target: .pointer(GlobalPointerPoint(x: 120, y: 120))
         ) == .valid)
         #expect(SystemWindowGeometryChecker.evaluate(
+            windows: [target],
+            frontmostPID: 420,
+            geometry: geom,
+            target: .pointer(GlobalPointerPoint(x: 900, y: 700))
+        ) == .occluded)
+        #expect(SystemWindowGeometryChecker.evaluate(
             windows: [covering, target],
             frontmostPID: 800,
             geometry: geom,
@@ -232,42 +180,12 @@ struct HostDisplayAndFocusTests {
             target: .frontmostApplication
         ) == .geometryChanged)
     }
-
-    @Test("SystemWindowGeometryChecker rejects off-window pointer coordinates and accepts inside points")
-    func systemWindowGeometryCheckerValidatesCurrentPointer() throws {
-        let identity = try WindowIdentity(windowID: 55, ownerPID: 420, catalogRevision: 2)
-        let token = try SurfaceToken(sessionID: UUID(), revision: 3)
-        let geom = try WindowInputGeometry(
-            identity: identity,
-            surface: token,
-            windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 400),
-            contentInWindowPoints: SurfaceRect(x: 0, y: 0, width: 640, height: 400),
-            contentInVideoPixels: SurfaceRect(x: 0, y: 0, width: 1280, height: 800),
-            videoSize: ViewportPixels(width: 1280, height: 800)
-        )
-        let target = SystemWindowSnapshot(
-            windowID: 55,
-            ownerPID: 420,
-            layer: 0,
-            bounds: CGRect(x: 100, y: 100, width: 640, height: 400)
-        )
-        #expect(SystemWindowGeometryChecker.evaluate(
-            windows: [target],
-            frontmostPID: 420,
-            geometry: geom,
-            target: .pointer(GlobalPointerPoint(x: 900, y: 700))
-        ) == .occluded)
-        #expect(SystemWindowGeometryChecker.evaluate(
-            windows: [target],
-            frontmostPID: 420,
-            geometry: geom,
-            target: .pointer(GlobalPointerPoint(x: 120, y: 120))
-        ) == .valid)
-    }
 }
 
 extension HostDisplayAndFocusTests {
-    @Test("Focus Window stays fenced across multiple resizes and still falls back on close")
+    @Test(
+        "Focus Window stays fenced on resizes, rejects stale IDs and falls back on close [control:vd-host-focus-window]"
+    )
     func focusWindowMultipleResizesAndCloseKeepPairingAndFallback() async throws {
         let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
         let entry = try makeSampleWindowEntry(windowID: 55, ownerPID: 420)
@@ -288,6 +206,11 @@ extension HostDisplayAndFocusTests {
         let focusReq = UUID()
         try await sendControl(.focusWindow(requestID: focusReq, identity: advertisedID), on: client)
         let focused = try await awaitSurfaceOutcome(matching: focusReq, on: client)
+        guard case let .window(winInfo) = focused.surface else {
+            Issue.record("Expected focused window surface, got \(focused)")
+            return
+        }
+        #expect(winInfo.identity == advertisedID)
 
         try await captureDouble.emitActiveWindowFrame(
             geometry: makeWindowGeom(x: 100, y: 100, width: 640, height: 400),

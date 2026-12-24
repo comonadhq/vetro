@@ -271,7 +271,7 @@ func TestRelayAddsUnderThreeMillisecondsP50AtTwelveMbpsWithOnePercentLoss(t *tes
 	defer directConn.Close()
 	direct := measurePath(t, "tsnet", directConn, run, 2)
 
-	_, _, relayConn := dialTailnetRelay(t, ctx, host, client, delayEachDatagram(listenTailnetRelay(t, host), relayDelay))
+	relayConn := dialTailnetRelay(t, ctx, host, client, delayEachDatagram(listenTailnetRelay(t, host), relayDelay))
 	viaRelay := measurePath(t, "tsnet+relay", relayConn, run, 3)
 
 	added := viaRelay.percentile(0.50) - baseline.percentile(0.50)

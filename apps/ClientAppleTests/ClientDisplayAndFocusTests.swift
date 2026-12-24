@@ -43,7 +43,7 @@ struct ClientDisplayAndFocusTests {
         try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
             info: staleInfo, surfaceRevision: 2, requestID: reqA
         ))
-        try await Task.sleep(for: .milliseconds(25))
+        try await waitUntilEarlierFramesHandled(on: fixture.transport, pingTimestamp: 901)
         #expect(store.displayFocusState.pendingRequestID == reqB)
         #expect(store.activeDisplayID == 1)
 
@@ -121,7 +121,7 @@ struct ClientDisplayAndFocusTests {
         try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeVideoWireFrame(
             surfaceRevision: 2, sequence: 2, isKeyframe: false
         ))
-        try await Task.sleep(for: .milliseconds(30))
+        try await waitUntilEarlierFramesHandled(on: fixture.transport, pingTimestamp: 901)
         await store.dispatchInputEvents([.pointerMove(normalizedX: 0.5, normalizedY: 0.5)])
         #expect(await fixture.transport.sentSurfaceInputs.isEmpty)
 
@@ -233,7 +233,7 @@ struct ClientDisplayAndFocusTests {
         try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
             info: info2, surfaceRevision: 2, requestID: nil
         ))
-        try await Task.sleep(for: .milliseconds(30))
+        try await waitUntilEarlierFramesHandled(on: fixture.transport, pingTimestamp: 902)
         #expect(store.activeDisplayID == 3)
         #expect(store.displayFocusState.activeOutcome?.surfaceRevision == 3)
 
@@ -246,7 +246,7 @@ struct ClientDisplayAndFocusTests {
         try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
             info: info3, surfaceRevision: 3, requestID: syncID
         ))
-        try await Task.sleep(for: .milliseconds(30))
+        try await waitUntilEarlierFramesHandled(on: fixture.transport, pingTimestamp: 903)
         #expect(store.displayFocusState.pendingRequestID == reqC)
     }
 
@@ -259,7 +259,7 @@ struct ClientDisplayAndFocusTests {
         let switchTask = Task { @MainActor in
             await store.selectDisplay(2)
         }
-        try await Task.sleep(for: .milliseconds(220))
+        try await waitForClientCondition { await fixture.transport.closed }
         let closedOnTimeout = await fixture.transport.closed
         let pendingCleared = store.displayFocusState.pendingRequestID == nil
         await fixture.transport.close()
@@ -330,7 +330,7 @@ struct ClientDisplayAndFocusTests {
         let switchTask = Task { @MainActor in
             await store.selectDisplay(2)
         }
-        try await Task.sleep(for: .milliseconds(220))
+        try await waitForClientCondition { await fixture.transport.closed }
         let closedOnTimeout = await fixture.transport.closed
         let pendingCleared = store.displayFocusState.pendingRequestID == nil
         await fixture.transport.close()

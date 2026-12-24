@@ -5,14 +5,9 @@ import Testing
 @Suite("Wake-on-LAN Protocol")
 struct WakeOnLANProtocolTests {
     @Test("ProtocolFeatureSet allocates bit 11 for wakeOnLAN inside v1Baseline [control:wake-on-lan-protocol]")
-    func wakeOnLANFeatureBitAndNegotiation() {
+    func wakeOnLANFeatureBit() {
         #expect(ProtocolFeatureSet.wakeOnLAN.rawValue == (UInt64(1) << 11))
         #expect(ProtocolFeatureSet.v1Baseline.contains(.wakeOnLAN))
-        #expect((ProtocolFeatureSet.knownMask & ProtocolFeatureSet.wakeOnLAN.rawValue) != 0)
-
-        let olderV11Peer = ProtocolFeatureSet.v1Baseline.subtracting(.wakeOnLAN)
-        let negotiated = ProtocolFeatureSet.negotiateFeatures(.v1Baseline, olderV11Peer)
-        #expect(!negotiated.contains(.wakeOnLAN))
     }
 
     @Test("MACAddress parses valid unicast forms and rejects multicast, zero, and malformed inputs")

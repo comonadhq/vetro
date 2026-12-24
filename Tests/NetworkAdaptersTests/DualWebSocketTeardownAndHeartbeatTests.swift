@@ -7,7 +7,7 @@ import TransportCore
 @testable import NetworkAdapters
 
 @Suite(
-    "Dual-WSS Heartbeat, Symmetric Teardown, Probe Reclamation, and Keyframe Mailbox",
+    "Dual-WSS Heartbeat, Symmetric Teardown, and Keyframe Mailbox",
     .loopbackNetwork,
     .serialized,
     .timeLimit(.minutes(1))
@@ -148,67 +148,6 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         #expect(disconnected.withLock { $0 } == true)
         let activeSession = await arbiter.activeSessionID
         #expect(activeSession == nil)
-    }
-
-    @Test("Abandoned Host probe media bind reclaims automatically within probeBindTTL without traffic")
-    func abandonedHostProbeBindReclaimsWithoutTraffic() async throws {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore()
-        try await peerStore.savePeer(
-            PairedPeer(id: "c1", name: "Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
-        )
-        let server = HostDualWebSocketServer(
-            hostStaticKey: hostKey,
-            peerStore: peerStore,
-            routeMode: .namedTunnel(accessValidator: nil),
-            probeBindTTL: .milliseconds(100)
-        )
-        let port = try await server.listen(port: 0)
-        defer { Task { await server.stop() } }
-
-        var initiator = try HandshakeState(
-            pattern: .ik,
-            role: .initiator,
-            localStatic: clientKey,
-            remoteStatic: hostKey.publicKey,
-            prologue: HostQuicConfiguration.protocolPrologue
-        )
-        let message1 = try initiator.writeMessage()
-        let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: false)
-        let urlSession = URLSession(
-            configuration: loopbackTestSessionConfig(),
-            delegate: sessionDelegate,
-            delegateQueue: nil
-        )
-        defer { urlSession.invalidateAndCancel() }
-        let controlURL = try #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/control"))
-        let ws = urlSession.webSocketTask(with: controlURL)
-        ws.resume()
-        let probeWire = try HandshakeClientMessage.probe(noiseMessage1: message1).encode()
-        try await ws.send(.data(probeWire))
-        guard case let .data(respBytes) = try await ws.receive() else {
-            Issue.record("Expected binary response")
-            return
-        }
-        let serverResp = try HandshakeServerResponse.decode(respBytes)
-        guard case let .accepted(message2) = serverResp else {
-            Issue.record("Expected accepted response")
-            return
-        }
-        _ = try initiator.readMessage(message2)
-        var finalized = try initiator.finalizeDualWebSocket(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
-        let confirm = try finalized.controlSession.encrypt(HandshakeConfirmation.clientTag)
-        try await ws.send(.data(confirm))
-        _ = try await ws.receive()
-        ws.cancel(with: .goingAway, reason: nil)
-
-        let reclaimed = await waitUntil(timeout: .seconds(2)) {
-            await server.pendingProbeBindCount == 0
-        }
-        #expect(reclaimed)
-        let remaining = await server.pendingProbeBindCount
-        #expect(remaining == 0)
     }
 
     @Test("DualWebSocketMediaChannel preserves queued keyframe over deltas and latches recovery across gaps")

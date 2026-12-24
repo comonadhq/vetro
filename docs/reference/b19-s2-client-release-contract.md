@@ -28,7 +28,7 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 - It also stores the disjoint list of unlinked `go.mod` modules.
 - `AboutSettingsView.swift`, `SettingsSheetView.swift`, `ThirdPartyNotices.swift`, and `ThirdPartyNoticesView.swift` show each linked library, its version, and its verbatim licence text with `Text(verbatim:)`.
 - Zero clickable links and zero Vetro self-build or external purchase links exist in About or third-party notices (ADR 0004 D2).
-- `ClientReleaseComplianceTests.swift` and `apps/ClientAppleTests/ThirdPartyNoticeAudit*.swift` audit `Packages/VetroTailnet/go/go.mod`, `Package.swift`, `Packages/VetroTailnet/Package.swift`, and `project.yml` against the bundled notices.
+- `ClientReleaseComplianceTests.swift` and `apps/ClientAppleTests/ThirdPartyNoticeAudit*.swift` audit `Package.swift`, `Packages/VetroTailnet/Package.swift`, and `project.yml` against the bundled notices. `Packages/VetroTailnet/go/capi/notices_test.go` audits `go.mod`.
 - `ThirdPartyNoticeAudit` compiles only inside `VetroClientTests`. `VetroClient` production builds exclude all notice audit types and self-build audit tokens (`#148`).
 - `ClientAppBootstrap.isRunningUnderTests` and test-only store helpers compile only under `#if DEBUG` in `apps/ClientApple/VetroClientApp.swift`. `SelfHostedDebug` sets `DEBUG` alongside `VETRO_DISABLE_BILLING` in `project.yml` so test hosts stay isolated while Release and SelfHostedRelease omit `DEBUG`.
 - `Packages/VetroTailnet/go/capi/notices_test.go` runs `go list` for iOS `arm64` and `amd64` with `build-tags` and fails on any missing or mismatched module.
@@ -47,11 +47,11 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| CLIENT-VER-1 | `client-version-1-0` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "VetroClient builds with CFBundleShortVersionString 1.0" |
+| CLIENT-VER-1 | `client-version-1-0` | `apps/ClientAppleTests/VetroClientSmokeTests.swift` | "VetroClient declares its Bonjour service and version 1.0" |
 | CLIENT-VER-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |
 | CLIENT-PRIVACY-1 | `client-privacy-manifest` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "PrivacyInfo.xcprivacy declares required-reason APIs and zero tracking" |
 | CLIENT-PRIVACY-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |
-| CLIENT-NOTICES-1 | `client-third-party-notices` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "Notices cover Go and SwiftPM dependencies with zero self-build links" |
+| CLIENT-NOTICES-1 | `client-third-party-notices` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "Notices cover SwiftPM dependencies with zero self-build links" |
 | CLIENT-NOTICES-1 | `client-go-notices-coverage` | `Packages/VetroTailnet/go/capi/notices_test.go` | "TestThirdPartyNoticesCoverAllLinkedIOSGoModulesAndGoMod" |
 | CLIENT-NOTICES-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |
 | CLIENT-ISOLATION-1 | `client-release-audit-isolation` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |

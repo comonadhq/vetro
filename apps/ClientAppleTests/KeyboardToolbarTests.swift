@@ -131,6 +131,7 @@ struct KeyboardToolbarTests {
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            videoRenderer: HardwareVideoRenderer(sink: TrackingDisplaySink()),
             enableBonjour: false,
             transportFactory: { _ in transport },
             productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults)
@@ -148,7 +149,7 @@ struct KeyboardToolbarTests {
 
         let deadline = ContinuousClock.now + .seconds(2)
         while store.readyInputSurfaceRevision == nil, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(1))
         }
         #expect(store.readyInputSurfaceRevision != nil)
         return ConnectedToolbarFixture(store: store, transport: transport, hostStore: hostStore)

@@ -114,9 +114,8 @@ extension HostSessionController {
         }
     }
 
-    func subDeadline(within deadline: ContinuousClock.Instant, cap: Duration = .milliseconds(150)) -> ContinuousClock
-        .Instant {
-        let budget = min(cap, ContinuousClock.now.duration(to: deadline) / 3)
+    func subDeadline(within deadline: ContinuousClock.Instant) -> ContinuousClock.Instant {
+        let budget = min(teardownStepCap, ContinuousClock.now.duration(to: deadline) / 3)
         return ContinuousClock.now + max(.zero, budget)
     }
 

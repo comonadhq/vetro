@@ -225,70 +225,28 @@ struct ClientCloudflareKeychainCleanupTests {
         #expect(try readCloudflareBlob(from: keychain) == nil)
     }
 
-    @Test(
-        "Removal Keychain steps obey monad identity and associativity laws [control:client-cf-cleanup-laws]",
-        arguments: [false, true]
-    )
-    func removalStepsObeyMonadIdentityAndAssociativityLaws(failClear: Bool) async throws {
-        let hostA = makeHost("Mac A", hex: "7", endpoints: ["cf://only-a.example.com", "cf://shared-law.example.com"])
-        let hostB = makeHost("Mac B", hex: "8", endpoints: ["cf://only-b.example.com", "cf://shared-law.example.com"])
+    @Test("A failed credential write keeps the Host and its credentials")
+    func failedCredentialWriteKeepsHostAndCredentials() async throws {
+        let keychain = RecordingFaultKeychainBackend()
+        let (store, hostStore) = makeStore(keychain: keychain)
+        let hostA = makeHost("Mac A", hex: "7", endpoints: ["cf://only-a.example.com"])
+        let hostB = makeHost("Mac B", hex: "8", endpoints: ["cf://only-b.example.com"])
+        try await hostStore.saveHost(hostA)
+        try await hostStore.saveHost(hostB)
+        await store.loadPairedHosts()
+        try await store.saveCloudflareAccessJWT("jwt-a", forHostname: "only-a.example.com")
+        try await store.saveCloudflareAccessJWT("jwt-b", forHostname: "only-b.example.com")
+        keychain.clearLog()
 
-        for order in CompositionOrder.allCases {
-            let keychain = RecordingFaultKeychainBackend()
-            let hostStore = PairedHostStore(backend: keychain)
-            let authStore = CloudflareAuthStore(backend: keychain)
-            try await hostStore.saveHost(hostA)
-            try await hostStore.saveHost(hostB)
-            try await authStore.saveAccessJWT("jwt-a", forHostname: "only-a.example.com")
-            try await authStore.saveAccessJWT("jwt-b", forHostname: "only-b.example.com")
-            try await authStore.saveAccessJWT("jwt-shared", forHostname: "shared-law.example.com")
-            keychain.clearLog()
-            if failClear {
-                keychain.failWrites(forService: CloudflareAuthStore.defaultService)
-            }
+        keychain.failWrites(forService: CloudflareAuthStore.defaultService)
+        await store.removeHost(hostA)
 
-            let loadStep: KeychainStep<String, [String]> = { publicKeyHex in
-                let hosts = try await hostStore.loadHosts()
-                return CloudflareAuthStore.orphanedHostnames(removingHostPublicKeyHex: publicKeyHex, from: hosts)
-            }
-            let clearStep: KeychainStep<[String], [String]> = { orphaned in
-                try await authStore.clearAuth(forHostnames: orphaned)
-                return orphaned
-            }
-            let deleteStep: KeychainStep<[String], [PairedHostRecord]> = { _ in
-                try await hostStore.removeHost(publicKeyHex: hostA.publicKeyHex)
-                return try await hostStore.loadHosts()
-            }
-            let idIn: KeychainStep<String, String> = { $0 }
-            let idOut: KeychainStep<[PairedHostRecord], [PairedHostRecord]> = { $0 }
-
-            let left = then(then(loadStep, clearStep), deleteStep)
-            let run: KeychainStep<String, [PairedHostRecord]> = switch order {
-            case .left: left
-            case .right: then(loadStep, then(clearStep, deleteStep))
-            case .leftIdentity: then(idIn, left)
-            case .rightIdentity: then(left, idOut)
-            }
-
-            if failClear {
-                let expected = ClientKeychainError.writeFailed(
-                    "simulated keychain write failure for \(CloudflareAuthStore.defaultService)"
-                )
-                await #expect(throws: expected) { _ = try await run(hostA.publicKeyHex) }
-                #expect(try await hostStore.loadHosts().map(\.publicKeyHex) == [hostA.publicKeyHex, hostB.publicKeyHex])
-                #expect(await authStore.auth(forHostname: "only-a.example.com") == .accessJWT("jwt-a"))
-                #expect(keychain.orderedMutations().isEmpty)
-            } else {
-                #expect(try await run(hostA.publicKeyHex).map(\.publicKeyHex) == [hostB.publicKeyHex])
-                #expect(await authStore.auth(forHostname: "only-a.example.com") == .none)
-                #expect(await authStore.auth(forHostname: "shared-law.example.com") == .accessJWT("jwt-shared"))
-                #expect(await authStore.auth(forHostname: "only-b.example.com") == .accessJWT("jwt-b"))
-                #expect(keychain.orderedMutations() == [
-                    KeychainEvent(kind: .write, service: CloudflareAuthStore.defaultService),
-                    KeychainEvent(kind: .write, service: PairedHostStore.defaultService)
-                ])
-            }
-        }
+        #expect(try await hostStore.loadHosts().count == 2)
+        #expect(store.pairedHosts.count == 2)
+        #expect(await store.cloudflareAuth(forHostname: "only-a.example.com") == .accessJWT("jwt-a"))
+        #expect(await store.cloudflareAuth(forHostname: "only-b.example.com") == .accessJWT("jwt-b"))
+        #expect(store.lastErrorMessage.map { String(localized: $0) } == "Could not clear saved credentials.")
+        #expect(keychain.orderedMutations().isEmpty)
     }
 }
 
@@ -359,19 +317,6 @@ extension ClientCloudflareKeychainCleanupTests {
                 return error
             }
         }
-    }
-}
-
-private typealias KeychainStep<Input, Output> = @MainActor (Input) async throws(ClientKeychainError) -> Output
-
-private enum CompositionOrder: CaseIterable { case left, right, leftIdentity, rightIdentity }
-
-private func then<A, B, C>(
-    _ first: @escaping KeychainStep<A, B>,
-    _ second: @escaping KeychainStep<B, C>
-) -> KeychainStep<A, C> {
-    { input async throws(ClientKeychainError) in
-        try await second(first(input))
     }
 }
 

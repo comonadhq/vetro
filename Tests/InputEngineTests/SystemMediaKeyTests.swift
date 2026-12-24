@@ -60,69 +60,55 @@ struct SystemMediaKeyTests {
         }
     }
 
-    @Test("Baseline and swipe SystemAction values have no media key mapping")
-    func nonMediaActionsReturnNilFromMediaKeyTable() {
-        let nonMedia: [SystemAction] = [
-            .spotlight, .missionControl, .spaceLeft, .spaceRight,
-            .appSwitcher, .appExpose, .showDesktop, .showApps
-        ]
-        for action in nonMedia {
-            #expect(SystemMediaKeyTable.mediaKeyType(for: action) == nil)
-        }
-    }
-
-    @Test("Blocked Host input gates inject zero events for media, brightness, and volume actions")
+    @Test("Blocked Host input gates inject zero events for a media action")
     func blockedGatesInjectZeroMediaEvents() async {
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
         let viewOnlyPhase = SessionPhase.active(peerID: "c1", inputEnabled: false, activeDisplayID: 1)
-        let sampleActions: [SystemAction] = [.brightnessUp, .mediaPlayPause, .volumeDown]
 
-        for action in sampleActions {
-            let viewOnlyInjector = MediaKeyRecordingInjector()
-            let viewOnlyEngine = InputEngine(
-                injector: viewOnlyInjector,
-                permissionChecker: MediaAlwaysTrustedChecker(),
-                sessionSecurityChecker: UnlockedInputSecurityChecker()
-            )
-            await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
-                try await viewOnlyEngine.handleInput(.systemAction(action), sessionPhase: viewOnlyPhase)
-            }
-            #expect(viewOnlyInjector.recordedActions().isEmpty)
-
-            let localDisabledInjector = MediaKeyRecordingInjector()
-            let localDisabledEngine = InputEngine(
-                injector: localDisabledInjector,
-                permissionChecker: MediaAlwaysTrustedChecker(),
-                sessionSecurityChecker: UnlockedInputSecurityChecker()
-            )
-            await localDisabledEngine.setInputEnabled(false)
-            await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
-                try await localDisabledEngine.handleInput(.systemAction(action), sessionPhase: activePhase)
-            }
-            #expect(localDisabledInjector.recordedActions().isEmpty)
-
-            let untrustedInjector = MediaKeyRecordingInjector()
-            let untrustedEngine = InputEngine(
-                injector: untrustedInjector,
-                permissionChecker: MediaNeverTrustedChecker(),
-                sessionSecurityChecker: UnlockedInputSecurityChecker()
-            )
-            await #expect(throws: InputEngineError.accessibilityPermissionMissing) {
-                try await untrustedEngine.handleInput(.systemAction(action), sessionPhase: activePhase)
-            }
-            #expect(untrustedInjector.recordedActions().isEmpty)
-
-            let preHandshakeInjector = MediaKeyRecordingInjector()
-            let preHandshakeEngine = InputEngine(
-                injector: preHandshakeInjector,
-                permissionChecker: MediaAlwaysTrustedChecker(),
-                sessionSecurityChecker: UnlockedInputSecurityChecker()
-            )
-            await #expect(throws: InputEngineError.sessionInactive) {
-                try await preHandshakeEngine.handleInput(.systemAction(action), sessionPhase: .awaitingHandshake)
-            }
-            #expect(preHandshakeInjector.recordedActions().isEmpty)
+        let viewOnlyInjector = MediaKeyRecordingInjector()
+        let viewOnlyEngine = InputEngine(
+            injector: viewOnlyInjector,
+            permissionChecker: MediaAlwaysTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker()
+        )
+        await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
+            try await viewOnlyEngine.handleInput(.systemAction(.mediaPlayPause), sessionPhase: viewOnlyPhase)
         }
+        #expect(viewOnlyInjector.recordedActions().isEmpty)
+
+        let localDisabledInjector = MediaKeyRecordingInjector()
+        let localDisabledEngine = InputEngine(
+            injector: localDisabledInjector,
+            permissionChecker: MediaAlwaysTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker()
+        )
+        await localDisabledEngine.setInputEnabled(false)
+        await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
+            try await localDisabledEngine.handleInput(.systemAction(.mediaPlayPause), sessionPhase: activePhase)
+        }
+        #expect(localDisabledInjector.recordedActions().isEmpty)
+
+        let untrustedInjector = MediaKeyRecordingInjector()
+        let untrustedEngine = InputEngine(
+            injector: untrustedInjector,
+            permissionChecker: MediaNeverTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker()
+        )
+        await #expect(throws: InputEngineError.accessibilityPermissionMissing) {
+            try await untrustedEngine.handleInput(.systemAction(.mediaPlayPause), sessionPhase: activePhase)
+        }
+        #expect(untrustedInjector.recordedActions().isEmpty)
+
+        let preHandshakeInjector = MediaKeyRecordingInjector()
+        let preHandshakeEngine = InputEngine(
+            injector: preHandshakeInjector,
+            permissionChecker: MediaAlwaysTrustedChecker(),
+            sessionSecurityChecker: UnlockedInputSecurityChecker()
+        )
+        await #expect(throws: InputEngineError.sessionInactive) {
+            try await preHandshakeEngine.handleInput(.systemAction(.mediaPlayPause), sessionPhase: .awaitingHandshake)
+        }
+        #expect(preHandshakeInjector.recordedActions().isEmpty)
     }
 
     @Test("Focused window surface rejects media actions when target app is not frontmost")

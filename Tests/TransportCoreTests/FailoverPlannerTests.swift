@@ -34,49 +34,10 @@ struct FailoverPlannerTests {
         }
     }
 
-    @Test(
-        "Failover orders LAN -> Tailscale -> Cloudflare Named -> Quick [control:failover-priority-order]"
-    )
-    func failoverOrderingAndBackoff() throws {
-        let routes: [TransportRoute] = [
-            .cloudflareQuickTunnel(hostname: "quick.trycloudflare.com"),
-            .cloudflareNamedTunnel(hostname: "mac.example.com"),
-            .tailnet(studioTailnet),
-            .localNetwork(host: "192.168.1.10", port: 7443)
-        ]
-
-        var planner = try FailoverPlanner(routes: routes, baseBackoffMs: 500, maxBackoffMs: 1000, maxCycles: 2)
-
-        let first = try planner.nextAttempt()
-        #expect(first == FailoverAttempt(
-            route: .localNetwork(host: "192.168.1.10", port: 7443),
-            delayBeforeAttemptMs: 0,
-            cycleNumber: 0
-        ))
-        #expect(try planner.nextAttempt().route == .tailnet(studioTailnet))
-        #expect(try planner.nextAttempt().route == .cloudflareNamedTunnel(hostname: "mac.example.com"))
-        #expect(try planner.nextAttempt().route == .cloudflareQuickTunnel(hostname: "quick.trycloudflare.com"))
-
-        let cycle2First = try planner.nextAttempt()
-        #expect(cycle2First.route == .localNetwork(host: "192.168.1.10", port: 7443))
-        #expect(cycle2First.delayBeforeAttemptMs == 500)
-        #expect(cycle2First.cycleNumber == 1)
-
-        _ = try planner.nextAttempt()
-        _ = try planner.nextAttempt()
-        _ = try planner.nextAttempt()
-
-        #expect(throws: TransportError.retriesExhausted) {
-            _ = try planner.nextAttempt()
-        }
-
-        planner.resetForNetworkChange()
-        #expect(try planner.nextAttempt() == first)
-    }
-
-    @Test("FailoverPlanner nextCycle exposes ordered cycle routes and capped backoff")
+    @Test("FailoverPlanner nextCycle exposes ordered cycle routes and capped backoff [control:failover-priority-order]")
     func failoverNextCycleOrderingAndBackoff() throws {
         let routes: [TransportRoute] = [
+            .cloudflareQuickTunnel(hostname: "quick.trycloudflare.com"),
             .cloudflareNamedTunnel(hostname: "mac.example.com"),
             .tailnet(studioTailnet),
             .localNetwork(host: "192.168.1.10", port: 7443)
@@ -89,17 +50,22 @@ struct FailoverPlannerTests {
         #expect(cycle0.attempts.map(\.route) == [
             .localNetwork(host: "192.168.1.10", port: 7443),
             .tailnet(studioTailnet),
-            .cloudflareNamedTunnel(hostname: "mac.example.com")
+            .cloudflareNamedTunnel(hostname: "mac.example.com"),
+            .cloudflareQuickTunnel(hostname: "quick.trycloudflare.com")
         ])
-        #expect(cycle0.attempts.map(\.delayBeforeAttemptMs) == [0, 150, 150])
+        #expect(cycle0.attempts.map(\.delayBeforeAttemptMs) == [0, 150, 150, 150])
 
         let cycle1 = try planner.nextCycle()
         #expect(cycle1.cycleNumber == 1)
         #expect(cycle1.cycleDelayMs == 400)
-        #expect(cycle1.attempts.map(\.delayBeforeAttemptMs) == [400, 150, 150])
+        #expect(cycle1.attempts.map(\.route) == cycle0.attempts.map(\.route))
+        #expect(cycle1.attempts.map(\.delayBeforeAttemptMs) == [400, 150, 150, 150])
 
         #expect(throws: TransportError.retriesExhausted) {
             _ = try planner.nextCycle()
         }
+
+        planner.resetForNetworkChange()
+        #expect(try planner.nextCycle() == cycle0)
     }
 }

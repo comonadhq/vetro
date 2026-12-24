@@ -249,6 +249,7 @@ func TestDatagramBoundariesSurviveTheRoundTrip(t *testing.T) {
 }
 
 func TestIdleFlowClosesWhileTrafficKeepsItOpenAndItsPeerGetsANewFlowOnReturn(t *testing.T) {
+	t.Parallel()
 	const idle = 300 * time.Millisecond
 	tailnet := newMemPacketConn("100.100.7.1:47800")
 	target := startTarget(t, false)
@@ -497,6 +498,7 @@ func TestEightFloodingNodesLeaveAFlowForANewPeerAndEachHoldsItsLimitOverBothFami
 }
 
 func TestCloseFlowOfAQuietFlowPassesTheDenialReplyThenClosesOnlyThatFlow(t *testing.T) {
+	t.Parallel()
 	const deniedDelay = 100 * time.Millisecond
 	tailnet4 := newMemPacketConn("100.100.7.1:47800")
 	tailnet6 := newMemPacketConn("[fd7a:115c:a1e0::1]:47800")
@@ -543,6 +545,7 @@ func TestCloseFlowOfAQuietFlowPassesTheDenialReplyThenClosesOnlyThatFlow(t *test
 }
 
 func TestCloseFlowClosesThePortOfAPeerThatKeepsSendingWithinTheDeniedDelay(t *testing.T) {
+	t.Parallel()
 	const deniedDelay, margin = 100 * time.Millisecond, 300 * time.Millisecond
 	tailnet := newMemPacketConn("100.100.7.1:47800")
 	target := startTarget(t, false)
@@ -574,6 +577,7 @@ func TestCloseFlowClosesThePortOfAPeerThatKeepsSendingWithinTheDeniedDelay(t *te
 }
 
 func TestASecondCloseFlowKeepsTheCloseTimeOfTheFirst(t *testing.T) {
+	t.Parallel()
 	const deniedDelay, spacing = 200 * time.Millisecond, 50 * time.Millisecond
 	tailnet := newMemPacketConn("100.100.7.1:47800")
 	target := startTarget(t, false)

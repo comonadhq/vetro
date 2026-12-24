@@ -255,6 +255,15 @@ func waitForClientCondition(
     Issue.record("Timed out waiting for \(label)")
 }
 
+@MainActor
+func waitUntilEarlierFramesHandled(on transport: ScriptedDisplayFocusTransport, pingTimestamp: UInt64) async throws {
+    let ping = ControlMessage.ping(timestampMs: pingTimestamp)
+    try await transport.enqueueInbound(WireFrame(channel: .control, payload: ping.encode()))
+    try await waitForClientCondition {
+        await transport.sentControlMessages.contains(.pong(timestampMs: pingTimestamp))
+    }
+}
+
 func makeRawV1WelcomeFrame() throws -> WireFrame {
     var writer = BinaryWriter()
     writer.writeUInt8(1)

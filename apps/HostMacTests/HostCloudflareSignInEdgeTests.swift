@@ -157,9 +157,10 @@ struct HostCloudflareSignInEdgeTests {
         #expect(controller.cloudflareState.signInState == .running(expectedSummary))
         #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: provisioned.hostname))
         #expect(controller.errorMessage(in: .tunnel) == nil)
-        let rendered = try visibleText(of: VStack(spacing: 8) {
-            HostCloudflareSectionView(controller: controller)
-        }.frame(width: 640))
+        let rendered = try visibleText(
+            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
+            expecting: ["Sign Out", "Protect with Cloudflare Access"]
+        )
         #expect(rendered.contains("Sign Out"))
         #expect(rendered.contains("Protect with Cloudflare Access"))
     }
@@ -269,9 +270,10 @@ struct HostCloudflareSignInEdgeTests {
         await controller.startSavedCloudflareTunnel(loopbackPort: 0)
 
         #expect(controller.cloudflareState.signInState == .failed(.tunnelStartFailed))
-        let rendered = try visibleText(of: VStack(spacing: 8) {
-            HostCloudflareSectionView(controller: controller)
-        }.frame(width: 640))
+        let rendered = try visibleText(
+            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
+            expecting: ["Retry"]
+        )
         #expect(rendered.contains("Retry"))
     }
 

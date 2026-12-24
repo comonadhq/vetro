@@ -210,26 +210,6 @@ extension ClientTailscaleTests {
         #expect(String(localized: store.tailnetPageStatus().line) == offLine)
     }
 
-    @Test("On Free, the upgrade prompt for an extra Host names the included Mac")
-    func extraHostPromptNamesTheIncludedMac() async throws {
-        let store = makeStore(
-            entitlementMode: .storeKitManaged,
-            billingClient: CountingStoreKitClient(),
-            now: { Date(timeIntervalSince1970: 1_700_000_000) },
-            transportFactory: { _ in RecordingRouteTransport() }
-        )
-        await store.refreshEntitlement()
-        let extra = try await saveIncludedAndExtraHosts(in: store, extraKey: NoisePrivateKey().publicKey).extra
-        let extraRoute = try #require(extra.tailscaleRoute)
-
-        await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
-            try await store.connect(to: extra, preferredRoute: extraRoute)
-        }
-
-        let headline = try String(localized: #require(store.upgradePromptReason?.headline))
-        #expect(headline.contains("Studio Mac"), "\(headline)")
-    }
-
     @Test("A lapse to Free keeps the active tailnet Session of the included Host")
     func lapseKeepsTheIncludedHostTailnetSession() async throws {
         let lapsed = try await connectOverTailnetThenLapse(toExtraHost: false)
@@ -253,15 +233,8 @@ extension ClientTailscaleTests {
         #expect(lapsed.store.pairedHosts.count == 2)
     }
 
-    @Test(
-        "The Client node runs on Free in the foreground and stops in the background on Free and Personal",
-        arguments: [ClientSubscriptionTier.free, .personalLifetime]
-    )
-    func clientNodeRunsOnFreeAndStopsInTheBackground(tier: ClientSubscriptionTier) async throws {
-        let billingClient = CountingStoreKitClient()
-        if tier == .personalLifetime {
-            billingClient.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
-        }
+    @Test("The Client node runs on Free in the foreground and stops in the background")
+    func clientNodeRunsOnFreeAndStopsInTheBackground() async throws {
         let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
         let keychain = InMemoryClientKeychainBackend()
         let store = try WorkspaceStore(
@@ -270,7 +243,7 @@ extension ClientTailscaleTests {
             groupStore: DeviceGroupStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(
                 entitlementMode: .storeKitManaged,
-                billingClient: billingClient
+                billingClient: CountingStoreKitClient()
             ),
             enableBonjour: false,
             clock: { 1500 },
@@ -281,7 +254,7 @@ extension ClientTailscaleTests {
         await store.refreshEntitlement()
 
         await store.enqueueTailnetPolicy(presence: .foreground).value
-        #expect(store.entitlementSnapshot.tier == tier)
+        #expect(store.entitlementSnapshot.tier == .free)
         #expect(store.tailnetCommand == .run)
         #expect(await driver.openNodeSockets == 1)
 

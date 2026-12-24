@@ -90,3 +90,10 @@ identifier_name:
     - y
     - dx
     - dy
+
+custom_rules:
+  host_tests_standard_defaults:
+    included: 'apps/HostMacTests/.*\.swift'
+    regex: 'UserDefaults\.standard\b'
+    message: 'Host tests use a private defaults suite, because standard defaults belong to the installed app.'
+    severity: error

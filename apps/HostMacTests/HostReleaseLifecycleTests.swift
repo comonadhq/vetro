@@ -236,7 +236,7 @@ struct HostReleaseLifecycleTests {
         window.contentView = hostView
         window.orderFront(nil)
         hostView.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(50))
+        try await waitUntilMain { startup.refreshCallCount >= 1 }
         window.orderOut(nil)
 
         #expect(startup.refreshCallCount >= 1)

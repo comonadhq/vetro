@@ -15,7 +15,7 @@ struct VetroClientSmokeTests {
         #endif
     }
 
-    @Test
+    @Test("VetroClient declares its Bonjour service and version 1.0 [control:client-version-1-0]")
     func clientInfoPlistDeclaresBonjourService() {
         let services = Bundle.main.object(forInfoDictionaryKey: "NSBonjourServices") as? [String]
         #expect(services == ["_vetro._udp"])
@@ -62,7 +62,6 @@ struct VetroClientSmokeTests {
 
     @Test("Client user-visible copy uses Vetro for Mac and contains zero Vetro Host or Vetro Client strings")
     func clientCopyUsesVetroForMac() throws {
-        let lanOnlyLine = TailnetReachSummary(reach: .lanOnly, hostName: "Studio Mac").line
         let denialLabel = ClientCareCopy.denialReasonLabel(.vetroHostProtected)
         let refusalResult = try CareActionResult(
             requestID: UUID(),
@@ -71,7 +70,7 @@ struct VetroClientSmokeTests {
             status: .refusedVetroHost
         )
         let refusalStatus = ClientCareCopy.statusMessage(for: refusalResult)
-        let strings = [lanOnlyLine, denialLabel, refusalStatus].map { String(localized: $0) }
+        let strings = [denialLabel, refusalStatus].map { String(localized: $0) }
         for value in strings {
             #expect(value.contains("Vetro for Mac"))
             #expect(!value.localizedCaseInsensitiveContains("Vetro Host"))

@@ -144,16 +144,18 @@
             let capturedCallback = try #require(await source.captureCallback())
             let pcm = try makeSinePCM(frameCount: 960, frequencyHz: 880, timestampUs: 5000)
             capturedCallback(pcm)
-            let arrived = await waitUntilAudioCondition { received.withLock { $0.count == 1 } }
-            #expect(arrived)
+            try await waitUntil { received.withLock { !$0.isEmpty } }
 
             let stopped = await pipeline.apply(AudioCaptureDemand(requested: true, clientActivity: .privacyLocked))
             #expect(stopped == .silent(.clientInactive))
             #expect(await source.stopCount == 1)
 
-            capturedCallback(pcm)
-            try await Task.sleep(for: .milliseconds(30))
-            #expect(received.withLock { $0.count == 1 })
+            try capturedCallback(makeSinePCM(frameCount: 960, frequencyHz: 880, timestampUs: 6000))
+            _ = await pipeline.apply(AudioCaptureDemand(requested: true, clientActivity: .foreground))
+            let restartedCallback = try #require(await source.captureCallback())
+            try restartedCallback(makeSinePCM(frameCount: 960, frequencyHz: 880, timestampUs: 7000))
+            try await waitUntil { received.withLock { $0.contains { $0.timestampUs == 7000 } } }
+            #expect(received.withLock { $0.map(\.timestampUs) } == [5000, 7000])
         }
 
         @Test("SystemAudioPipeline maps permission denial and capture errors to AudioSilenceReason")
@@ -229,20 +231,6 @@
             }
             #expect(decodeError == nil)
             return Int(pcmOut.frameLength)
-        }
-
-        private func waitUntilAudioCondition(
-            timeout: Duration = .seconds(2),
-            condition: @escaping @Sendable () -> Bool
-        ) async -> Bool {
-            let deadline = ContinuousClock.now + timeout
-            while ContinuousClock.now < deadline {
-                if condition() {
-                    return true
-                }
-                try? await Task.sleep(for: .milliseconds(10))
-            }
-            return condition()
         }
     }
 #endif

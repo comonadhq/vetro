@@ -39,16 +39,6 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .inputBlockReasons
     ]
 
-    public static let knownMask: UInt64 = v1Baseline.rawValue
-
-    public var knownFeatures: Self {
-        Self(rawValue: rawValue & Self.knownMask)
-    }
-
-    public var unknownBits: UInt64 {
-        rawValue & ~Self.knownMask
-    }
-
     public static func negotiateFeatures(_ local: Self, _ remote: Self) -> Self {
         local.intersection(remote)
     }

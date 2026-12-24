@@ -70,22 +70,31 @@ struct HostThirdPartyNoticesTests {
     @MainActor
     func hostSettingsDisplaysBundledNoticesCleanly() throws {
         let catalog = try HostThirdPartyNoticeCatalog.load(from: .main)
-        #expect(HostSettingsPane.search("Licenses") == .panes([.general]))
-        #expect(HostSettingsPane.search("Sparkle") == .panes([.general]))
+        let generalLabels = [
+            "Vetro for Mac v1.0.0",
+            "Open-Source Licenses",
+            "Third-Party Licenses",
+            "View Licenses"
+        ]
+        let sheetLabels = ["Open-Source Licenses", "Sparkle", "Andy Matuschak", "cloudflared"]
 
-        let generalText = try visibleText(of: PaneFixture.general, size: CGSize(width: 880, height: 680))
-        #expect(generalText.contains("Open-Source Licenses"))
-        #expect(generalText.contains("Third-Party Licenses"))
-        #expect(generalText.contains("View Licenses"))
-
+        let generalText = try visibleText(
+            of: PaneFixture.general,
+            size: CGSize(width: 880, height: 680),
+            expecting: generalLabels
+        )
         let sheetText = try visibleText(
             of: HostThirdPartyNoticesSheet(catalog: catalog, initialSelectionID: "sparkle"),
-            size: CGSize(width: 780, height: 540)
+            size: CGSize(width: 780, height: 540),
+            expecting: sheetLabels
         )
-        #expect(sheetText.contains("Open-Source Licenses"))
-        #expect(sheetText.contains("Sparkle"))
-        #expect(sheetText.contains("Andy Matuschak"))
-        #expect(sheetText.contains("cloudflared"))
+
+        for label in generalLabels {
+            #expect(generalText.contains(label))
+        }
+        for label in sheetLabels {
+            #expect(sheetText.contains(label))
+        }
     }
 }
 

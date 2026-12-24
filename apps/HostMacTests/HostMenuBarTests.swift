@@ -5,7 +5,7 @@ import Testing
 @Suite("Host menu bar panel")
 @MainActor
 struct HostMenuBarTests {
-    @Test("The footer shows the release version with one v")
+    @Test("The menu bar names Vetro for Mac, and its footer shows the release version with one v")
     func footerShowsTheReleaseVersionOnce() throws {
         let host = makeRemoteSetupHost(hostTailnet: nil)
         let version = HostReleaseVersion(marketingVersion: "1.0.0", buildNumber: "42").displayString
@@ -16,6 +16,7 @@ struct HostMenuBarTests {
             settingsRoute: .constant(.remoteAccess)
         ))
 
+        #expect(text.contains("Vetro for Mac"))
         #expect(text.localizedCaseInsensitiveContains("v1.0.0 (42)"))
         #expect(!text.localizedCaseInsensitiveContains("Version v"))
     }
