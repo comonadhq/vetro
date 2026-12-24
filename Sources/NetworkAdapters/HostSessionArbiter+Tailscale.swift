@@ -378,11 +378,7 @@ extension HostSessionArbiter {
         defer {
             activeWhoisTasks.removeValue(forKey: lookupID)
         }
-        return await withTaskCancellationHandler {
-            await whoisTask.result
-        } onCancel: {
-            whoisTask.cancel()
-        }
+        return await whoisTask.result
     }
 
     private func tailnetPeerVerdict(_ lookup: Result<TailscalePeerIdentity, any Error>) -> TailnetPeerVerdict {

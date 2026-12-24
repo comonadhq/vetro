@@ -68,6 +68,27 @@ struct TailnetPeerRecheckTests {
         await host.tearDown()
     }
 
+    @Test("A node loss ends the Session also while a peer check hangs [control:recheck-never-blocks-node-loss]")
+    func nodeLossDoesNotWaitForAPeerCheck() async throws {
+        let host = try await ConnectedHost.start(whoisTimeoutSeconds: 600)
+        await host.driver.holdNext(.whois)
+        await host.driver.answerStatusRead(.success(host.status))
+        await host.driver.untilHeld(.whois)
+
+        await host.driver.answerStatusRead(.success(TailnetNodeStatus(
+            backendState: .needsMachineAuth,
+            signInURL: nil,
+            selfNode: host.status.selfNode,
+            homeRelayRegion: nil,
+            peers: []
+        )))
+        let endedDuringTheCheck = await host.hasEndedSession()
+        await host.driver.releaseHeld(.whois)
+
+        #expect(endedDuringTheCheck)
+        await host.tearDown()
+    }
+
     @Test("A Sign Out does not wait for a peer check that hangs [control:recheck-never-blocks-sign-out]")
     func signOutDoesNotWaitForAPeerCheck() async throws {
         let host = try await ConnectedHost.start(whoisTimeoutSeconds: 600)

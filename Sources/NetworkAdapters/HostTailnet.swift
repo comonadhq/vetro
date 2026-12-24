@@ -33,6 +33,7 @@ public actor HostTailnet {
     private var served: Served?
     private var servingGeneration: UInt64 = 0
     private var followTask: Task<Void, Never>?
+    private var peerCheckTask: Task<Void, Never>?
     private var isChangingNode = false
     private var nodeChangeWaiters: [CheckedContinuation<Void, Never>] = []
 
@@ -238,6 +239,16 @@ public actor HostTailnet {
         }
     }
 
+    private func checkPeers(of arbiter: HostSessionArbiter) {
+        guard peerCheckTask == nil else {
+            return
+        }
+        peerCheckTask = Task {
+            await arbiter.recheckTailnetPeers()
+            peerCheckTask = nil
+        }
+    }
+
     private func follow(_ state: TailnetNodeState, generation: UInt64) async {
         guard generation == servingGeneration,
               let current = served,
@@ -247,7 +258,7 @@ public actor HostTailnet {
         }
         let target = RelayedNode(state)
         guard target != current.relayedNode else {
-            await current.arbiter.recheckTailnetPeers()
+            checkPeers(of: current.arbiter)
             return
         }
         await driver.closeRelays()

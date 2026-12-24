@@ -1758,6 +1758,7 @@
         "recheck-denied-peer-ends",
         "recheck-unproven-peer-ends",
         "recheck-never-blocks-sign-out",
+        "recheck-never-blocks-node-loss",
         "whois-expired-key-denied"
       ]
     },
