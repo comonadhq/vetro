@@ -234,12 +234,20 @@ final class FaceIDLockController {
         return token
     }
 
-    func endExternalBiometricPrompt(_ token: UUID?) {
+    func endExternalBiometricPrompt(_ token: UUID?, ownerApproved: Bool) -> Bool {
         guard let token, activeExternalPromptToken == token else {
-            return
+            return false
         }
         activeExternalPromptToken = nil
         consumedExternalPromptDeactivation = false
+        guard isLockEnabled, sceneState != .active else {
+            return false
+        }
+        isPrivacyBlanked = true
+        isLocked = true
+        lockGeneration &+= 1
+        pendingAuthenticatedAction = ownerApproved ? .unlock(generation: lockGeneration) : nil
+        return true
     }
 
     func handleSceneWillDeactivateOrBackground(isBackground: Bool = false) {

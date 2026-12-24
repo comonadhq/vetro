@@ -114,12 +114,7 @@ extension WorkspaceStore {
               !faceIDLockController.shouldBlockVideoFrames
         else {
             cancelPendingMacUnlockFlow(clearNotice: false)
-            if let cancelled = try? UnlockApprovalPayload(
-                requestID: challenge.requestID,
-                challengeID: challenge.challengeID,
-                nonce: challenge.nonce,
-                biometricOutcome: .cancelled
-            ) {
+            if let cancelled = Self.refusal(of: challenge, outcome: .cancelled) {
                 await sendControlMessage(.submitUnlockApproval(cancelled))
             }
             return
@@ -137,28 +132,26 @@ extension WorkspaceStore {
             guard let self else {
                 return
             }
-            defer {
-                if self.macUnlockRuntime.externalPromptToken == promptToken {
-                    self.macUnlockRuntime.externalPromptToken = nil
-                }
-                self.faceIDLockController.endExternalBiometricPrompt(promptToken)
-            }
             let approval = await self.macUnlockAuthenticator.buildApproval(for: challenge, hostName: hostName)
-            await self.finishMacUnlockBiometricPrompt(
+            let answer = self.answerMacUnlockChallenge(
+                challenge,
                 approval: approval,
-                challenge: challenge,
                 token: token,
                 startLockGeneration: startLockGeneration
             )
+            self.endMacUnlockPrompt(promptToken, ownerApproved: approval?.biometricOutcome == .authenticated)
+            if let answer {
+                await self.sendControlMessage(.submitUnlockApproval(answer))
+            }
         }
     }
 
-    private func finishMacUnlockBiometricPrompt(
+    private func answerMacUnlockChallenge(
+        _ challenge: UnlockChallengePayload,
         approval: UnlockApprovalPayload?,
-        challenge: UnlockChallengePayload,
         token: UUID,
         startLockGeneration: UInt64
-    ) async {
+    ) -> UnlockApprovalPayload? {
         let matchesActiveRequest = macUnlockState.activeRequestSessionToken == token
             && macUnlockState.activeRequestID == challenge.requestID
         let stillValid = activeSessionToken == token
@@ -172,33 +165,27 @@ extension WorkspaceStore {
             if matchesActiveRequest {
                 cancelPendingMacUnlockFlow(clearNotice: false)
             }
-            if activeSessionToken == token,
-               !replacedByAnotherRequest,
-               let cancelled = try? UnlockApprovalPayload(
-                   requestID: challenge.requestID,
-                   challengeID: challenge.challengeID,
-                   nonce: challenge.nonce,
-                   biometricOutcome: .cancelled
-               ) {
-                await sendControlMessage(.submitUnlockApproval(cancelled))
+            guard activeSessionToken == token, !replacedByAnotherRequest else {
+                return nil
             }
-            return
-        }
-
-        let outboundApproval = approval ?? (try? UnlockApprovalPayload(
-            requestID: challenge.requestID,
-            challengeID: challenge.challengeID,
-            nonce: challenge.nonce,
-            biometricOutcome: .unavailable
-        ))
-        guard let outboundApproval else {
-            cancelPendingMacUnlockFlow(clearNotice: false)
-            return
+            return Self.refusal(of: challenge, outcome: .cancelled)
         }
         macUnlockState.isAuthenticating = false
         macUnlockState.isAwaitingHostResult = true
         scheduleMacUnlockTimeout(for: challenge.requestID, sessionToken: token)
-        await sendControlMessage(.submitUnlockApproval(outboundApproval))
+        return approval ?? Self.refusal(of: challenge, outcome: .unavailable)
+    }
+
+    private static func refusal(
+        of challenge: UnlockChallengePayload,
+        outcome: BiometricUnlockClientOutcome
+    ) -> UnlockApprovalPayload? {
+        try? UnlockApprovalPayload(
+            requestID: challenge.requestID,
+            challengeID: challenge.challengeID,
+            nonce: challenge.nonce,
+            biometricOutcome: outcome
+        )
     }
 
     func handleIncomingUnlockResult(_ result: UnlockResultPayload, token: UUID) async {
@@ -235,10 +222,7 @@ extension WorkspaceStore {
         macUnlockRuntime.promptTask = nil
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
-        if let promptToken = macUnlockRuntime.externalPromptToken {
-            macUnlockRuntime.externalPromptToken = nil
-            faceIDLockController.endExternalBiometricPrompt(promptToken)
-        }
+        endMacUnlockPrompt(macUnlockRuntime.externalPromptToken, ownerApproved: false)
         macUnlockState.activeRequestID = nil
         macUnlockState.activeRequestSessionToken = nil
         macUnlockState.isAwaitingChallenge = false
