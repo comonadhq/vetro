@@ -102,7 +102,7 @@ struct PairingSheetView: View {
     }
 
     private func show(_ next: PairingSheetPage) {
-        attempt.clearError()
+        attempt.changePage()
         page = next
     }
 
@@ -247,13 +247,13 @@ private extension PairingSheetView {
         if let updateNotice = attempt.updateNotice {
             PairingUpdateNoticeView(message: updateNotice)
         }
-        if let errorMessage = attempt.errorMessage {
+        if let notice = attempt.notice(on: page, waiting: store.pendingTailnetPairing) {
             KitCard {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .red),
-                    title: errorMessage
+                    title: notice
                 )
-                if let pendingPrompt = attempt.auth.pendingRetryPrompt {
+                if notice == attempt.errorMessage, let pendingPrompt = attempt.auth.pendingRetryPrompt {
                     KitActionRow(title: "Configure Cloudflare Access (\(pendingPrompt.hostname))") {
                         attempt.auth.openPendingRetryPrompt()
                     }

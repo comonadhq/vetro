@@ -172,14 +172,21 @@ final class PairingAttempt {
 
     func lookAgain(in store: WorkspaceStore) {
         store.pendingTailnetPairing = nil
-        clearError()
+        errorMessage = nil
         if !isRunning {
             scan = .looking
         }
     }
 
-    func clearError() {
+    func changePage() {
         errorMessage = nil
+    }
+
+    func notice(on page: PairingSheetPage, waiting: PendingTailnetPairing?) -> LocalizedStringResource? {
+        switch page {
+        case .scanner: waiting?.reason.userMessage ?? errorMessage
+        case .manual: errorMessage ?? waiting?.reason.userMessage
+        }
     }
 
     private static func pair(

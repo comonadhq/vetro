@@ -79,12 +79,18 @@ struct PairingSheetTests {
         let attempt = PairingAttempt()
         attempt.start(.manual(ManualPairingInput()), in: store) { _ in }
         try await waitForClientCondition { !attempt.isRunning }
-        let reason = try #require(attempt.errorMessage)
+        let typed = try #require(attempt.errorMessage)
+        let unreached = ClientPairingError.unreached.userMessage
 
         let sheet = PairingSheetView(store: store, startPage: .manual, attempt: attempt) { _ in }
         let text = try await recognizeRenderedLines(in: sheet).map(\.text).joined(separator: " ")
-        #expect(text.contains(String(localized: reason)))
+        #expect(text.contains(String(localized: typed)))
         #expect(text.localizedCaseInsensitiveContains("Sign in to your tailnet"))
+        #expect(attempt.notice(on: .scanner, waiting: store.pendingTailnetPairing) == unreached)
+
+        attempt.changePage()
+        #expect(attempt.notice(on: .manual, waiting: store.pendingTailnetPairing) == unreached)
+        #expect(attempt.notice(on: .manual, waiting: nil) == nil)
     }
 
     @Test("The camera sends nothing while a code waits for Tailscale [control:client-pair-waiting-camera]")
@@ -108,8 +114,10 @@ struct PairingSheetTests {
         #expect(!attempt.isRunning)
         #expect(store.pendingTailnetPairing == waiting)
 
+        attempt.showCameraError(ClientPairingError.unreached.userMessage)
         attempt.lookAgain(in: store)
         #expect(store.pendingTailnetPairing == nil)
+        #expect(attempt.errorMessage == nil)
         attempt.scanned(uri, in: store) { _ in }
         try await waitForClientCondition { !attempt.isRunning }
         #expect(await transport.gaveCode.count == 1)

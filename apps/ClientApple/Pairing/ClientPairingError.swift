@@ -135,6 +135,12 @@ extension ClientPairingError {
     }
 }
 
+extension PendingTailnetPairing {
+    var reason: ClientPairingError {
+        deniedNodeLoginName == nil ? .unreached : .tailnetPeerDenied
+    }
+}
+
 struct PairingRouteResults {
     var routeDenial: RouteDenial?
     var hasUnresolvedTailnetRoute = false
