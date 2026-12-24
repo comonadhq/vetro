@@ -273,7 +273,6 @@ extension HostSessionController {
         cloudflareSignInAttemptID = nil
         cloudflareSignInOwnedStartEpoch = nil
         cloudflareSignInTask?.cancel()
-        cloudflareSignInTask = nil
         cloudflareEpoch &+= 1
         let stopEpoch = cloudflareEpoch
         resetActiveOrPendingCloudflareSignInState()

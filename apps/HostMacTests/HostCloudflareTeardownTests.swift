@@ -33,10 +33,11 @@ struct HostCloudflareTeardownTests {
     }
 
     @Test("A quit waits for the cleanup of a sign-in, but not forever [control:host-cf-quit-cleanup]", arguments: [
-        (cleanup: Duration.milliseconds(100), isClean: true),
-        (cleanup: Duration.seconds(30), isClean: false)
+        (cleanup: Duration.milliseconds(100), isCancelledFirst: false, isClean: true),
+        (cleanup: Duration.milliseconds(100), isCancelledFirst: true, isClean: true),
+        (cleanup: Duration.seconds(30), isCancelledFirst: false, isClean: false)
     ])
-    func quitWaitsForTheCleanupOfASignIn(cleanup: Duration, isClean: Bool) async throws {
+    func quitWaitsForTheCleanupOfASignIn(cleanup: Duration, isCancelledFirst: Bool, isClean: Bool) async throws {
         let provisioner = SlowCleanupProvisioner(cleanup: cleanup)
         let controller = try makeSignInController(
             runner: StubHostCloudflaredRunner(stderrLines: []),
@@ -49,6 +50,9 @@ struct HostCloudflareTeardownTests {
             break
         }
 
+        if isCancelledFirst {
+            controller.cancelCloudflareSignIn()
+        }
         let startedAt = ContinuousClock.now
         await controller.shutdownForTermination()
         #expect(provisioner.isClean == isClean)

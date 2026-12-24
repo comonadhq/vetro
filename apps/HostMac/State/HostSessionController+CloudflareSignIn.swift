@@ -63,7 +63,6 @@ extension HostSessionController {
     func cancelCloudflareSignIn() {
         cloudflareSignInAttemptID = nil
         cloudflareSignInTask?.cancel()
-        cloudflareSignInTask = nil
         let shouldTearDownOwnedStartup = cloudflareSignInOwnedStartEpoch.map { $0 == cloudflareEpoch } ?? false
         cloudflareSignInOwnedStartEpoch = nil
         clearError(in: .tunnel)
