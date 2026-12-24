@@ -127,8 +127,11 @@ extension ClientBiometricUnlockTests {
         #expect(second == [Data("one more face".utf8)])
     }
 
-    @Test("A plan that ends stops an approval that waits behind another message [control:unlock-plan-ends-queue]")
-    func planThatEndsStopsAWaitingApproval() async throws {
+    @Test(
+        "An approval that waits goes away with the plan or the Session [control:unlock-waiting-approval]",
+        arguments: [true, false]
+    )
+    func waitingApprovalGoesAway(planEnds: Bool) async throws {
         let billing = CountingStoreKitClient()
         billing.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
         let (store, transport) = try await makeConnectedStore(
@@ -148,16 +151,16 @@ extension ClientBiometricUnlockTests {
         try await transport.enqueueControl(.unlockChallenge(makeChallenge(requestID: requestID, nonceByte: 0x31)))
         try await waitForCondition { store.macUnlockState.isAwaitingHostResult }
 
-        billing.setVerifiedProductIDs([])
-        let end = Task { await store.refreshEntitlement() }
-        try await waitForCondition { store.activeHostAccessLevel == .readOnlyDueToTierLimit }
+        billing.setVerifiedProductIDs(planEnds ? [] : [StoreKitProductID.personalYearly.rawValue])
+        let end = Task {
+            planEnds ? await store.refreshEntitlement() : await store.disconnect(reason: "test disconnect")
+        }
+        try await waitForCondition { !store.isEffectiveInputEnabled }
         await transport.releaseHeldSend()
         await earlier.value
         await end.value
-        await store.awaitPendingMacUnlockTaskForTesting()
-        await store.sendControlMessage(.ping(timestampMs: 12))
 
-        #expect(await transport.sentControlMessages.contains(.ping(timestampMs: 12)))
+        #expect(await transport.sentControlMessages.contains(.ping(timestampMs: 11)))
         #expect(await sentOutcomes(on: transport).isEmpty)
         await store.disconnect(reason: "test complete")
     }

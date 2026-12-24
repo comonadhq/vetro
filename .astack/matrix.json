@@ -1553,7 +1553,7 @@
       "criterion": "UNLOCK-9",
       "controls": [
         "unlock-plan-ends",
-        "unlock-plan-ends-queue"
+        "unlock-waiting-approval"
       ]
     },
     {

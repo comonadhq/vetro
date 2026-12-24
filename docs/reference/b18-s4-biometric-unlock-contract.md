@@ -38,7 +38,7 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 
 - Given App Lock and an unlock prompt that ends while the app is not active, then Vetro locks and hides the picture at once. Only a match opens it again with no second prompt [criterion:UNLOCK-7].
 - Given other faces or fingers than at the Pairing, then an unlock request sends 0 messages and shows 0 prompts. The notice says to pair the Mac again [criterion:UNLOCK-8].
-- Given a plan that ends during an unlock prompt, then the Client stops the prompt and sends 0 authenticated approvals. An approval that waits behind another message goes away too [criterion:UNLOCK-9].
+- Given a plan that ends during an unlock prompt, then the Client stops the prompt and sends 0 authenticated approvals. An approval that waits behind another message goes away with the plan or the Session [criterion:UNLOCK-9].
 
 ## Controls
 
@@ -62,7 +62,7 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 | UNLOCK-8 | `unlock-pairing-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "An iPhone with other biometrics than at the Pairing asks for no unlock" |
 | UNLOCK-8 | `unlock-pairing-saves-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "Each Pairing saves the biometrics of that moment" |
 | UNLOCK-9 | `unlock-plan-ends` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "A plan that ends stops an open unlock prompt" |
-| UNLOCK-9 | `unlock-plan-ends-queue` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "A plan that ends stops an approval that waits behind another message" |
+| UNLOCK-9 | `unlock-waiting-approval` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "An approval that waits goes away with the plan or the Session" |
 
 ## Formal model
 
