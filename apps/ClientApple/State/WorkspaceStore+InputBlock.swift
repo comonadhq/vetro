@@ -23,6 +23,10 @@ extension WorkspaceStore {
         }
     }
 
+    func keepsStopReason(for outcome: SurfaceOutcome) -> Bool {
+        inputBlockReason == .sharingStopped && (outcome.rejection != nil || outcome.surfaceRevision == 0)
+    }
+
     func showInputBlockNotice() {
         guard inputBlockReason != nil, !screenState.isBlockNoticeVisible else {
             return

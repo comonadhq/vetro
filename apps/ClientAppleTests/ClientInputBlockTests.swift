@@ -47,6 +47,23 @@ struct ClientInputBlockTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("A display that fails after a stop on the Mac still names the stop [control:client-stop-reason-stays]")
+    func failedDisplayKeepsTheStopReason() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        try await ClientCareTestSupport.enqueueControl(.inputBlock(.sharingStopped), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition { store.inputBlockReason == .sharingStopped }
+        store.dismissInputBlockNotice()
+
+        try await ClientCareTestSupport.enqueueControl(
+            .surfaceChanged(.unavailable(.captureFailed)),
+            on: transport
+        )
+        try await ClientCareTestSupport.waitUntilCareCondition { store.visibleInputBlock == .sharingStopped }
+
+        #expect(store.displayFocusState.surfaceNoticeBanner == nil)
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("A Host that gives no reason still names View-Only and a locked screen")
     func hostWithoutReasonsStillNamesTheState() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
