@@ -156,11 +156,15 @@ extension WorkspaceStore {
     }
 
     func applySurfaceChanged(_ outcome: SurfaceOutcome) {
+        var answeredDisplayRequest: VirtualDisplayRequest?
         if let requestID = outcome.requestID {
             guard !retiredSurfaceRequestIDs.contains(requestID),
                   displayFocusState.pendingRequestID == requestID
             else {
                 return
+            }
+            if case let .configureVirtualDisplay(request) = displayFocusState.pendingRequestKind {
+                answeredDisplayRequest = request
             }
             clearPendingSurfaceRequest()
         }
@@ -185,6 +189,9 @@ extension WorkspaceStore {
         videoRenderer.applyAuthoritativeSurfaceRevision(outcome.surfaceRevision)
         applySurfaceDescriptor(outcome.surface)
         applySurfaceNotice(outcome: outcome, previousSurface: previousSurface)
+        if let answeredDisplayRequest {
+            vetroDisplayAnswered(answeredDisplayRequest, rejection: outcome.rejection)
+        }
         settleDeviceDisplay()
     }
 

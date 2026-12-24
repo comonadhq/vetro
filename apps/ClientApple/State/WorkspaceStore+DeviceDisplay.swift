@@ -90,6 +90,12 @@ extension WorkspaceStore {
         }
     }
 
+    func vetroDisplayAnswered(_: VirtualDisplayRequest, rejection: SurfaceRejectionReason?) {
+        if rejection == .virtualDisplayUnavailable, !isVirtualDisplayActive {
+            saveDeviceDisplayChoice { $0.isOn = false }
+        }
+    }
+
     func resetDeviceDisplayForSessionEnd() {
         deviceDisplayTask?.cancel()
         deviceDisplayTask = nil

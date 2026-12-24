@@ -139,6 +139,20 @@ struct ClientDeviceDisplayTests {
         await phone.stop()
     }
 
+    @Test("A Mac that cannot make the display turns the choice off [control:device-display-gone]")
+    func missingDisplayTurnsTheChoiceOff() async throws {
+        let phone = try await DisplayPhone.start(saved: DeviceDisplayChoice(isOn: true, textSize: .standard))
+        phone.show(width: 1210)
+        try await phone.wait { await phone.requests().count == 1 }
+        try await phone.answer(with: phone.builtIn, revision: 2, rejection: .virtualDisplayUnavailable)
+        #expect(phone.saved == DeviceDisplayChoice(isOn: false, textSize: .standard))
+
+        phone.store.loadDeviceDisplayChoice(isPad: true)
+        await phone.settle()
+        #expect(await phone.requests().count == 1)
+        await phone.stop()
+    }
+
     @Test("The switch shows the display that the Mac has [control:device-display-switch]")
     func switchShowsTheDisplayOfTheMac() async throws {
         let phone = try await DisplayPhone.start()
