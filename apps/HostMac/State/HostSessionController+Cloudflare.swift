@@ -296,8 +296,9 @@ extension HostSessionController {
         resolvePendingQuickTunnelApproval(false)
         let existingServer = dualWebSocketServer
         dualWebSocketServer = nil
-        await cloudflaredSupervisor?.stop(minimumEpoch: targetEpoch)
-        await existingServer?.stop()
+        async let serverStop: Void? = existingServer?.stop()
+        async let tunnelStop: Void? = cloudflaredSupervisor?.stop(minimumEpoch: targetEpoch)
+        _ = await (serverStop, tunnelStop)
         guard cloudflareEpoch == targetEpoch else {
             return
         }
