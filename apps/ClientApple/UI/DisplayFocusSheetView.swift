@@ -78,7 +78,7 @@ struct DisplayFocusSheetView: View {
                     )
                     .accessibilityIdentifier("windows.vetroDisplay")
             }
-            if store.isVirtualDisplayActive {
+            if offersTextSizes {
                 MacTextSizePicker(selection: store.deviceDisplay.choice.textSize) { size in
                     Task { await store.chooseMacTextSize(size) }
                 }
@@ -87,11 +87,15 @@ struct DisplayFocusSheetView: View {
         }
     }
 
+    private var offersTextSizes: Bool {
+        store.isVirtualDisplayActive && store.deviceDisplay.fit?.offersTextSizes != false
+    }
+
     private var vetroDisplayFooter: LocalizedStringResource? {
         guard store.canMutateVirtualDisplay else {
             return "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
         }
-        return store.isVirtualDisplayActive
+        return offersTextSizes
             ? "Large shows bigger Mac text. More Space shows more of the Mac."
             : nil
     }

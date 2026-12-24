@@ -59,6 +59,18 @@ struct DisplayFitTests {
         }
     }
 
+    @Test("A narrow iPad window keeps three sizes or offers none [control:device-display-narrow]", arguments: [
+        NarrowWindow(width: 417, height: 1210, offersSizes: true),
+        NarrowWindow(width: 516, height: 1376, offersSizes: true),
+        NarrowWindow(width: 375, height: 1376, offersSizes: false)
+    ])
+    func narrowWindowKeepsThreeSizes(window: NarrowWindow) throws {
+        let fit = DisplayFit(region: CGSize(width: window.width, height: window.height), isPad: true)
+        #expect(fit.offersTextSizes == window.offersSizes)
+        let widths = try MacTextSize.allCases.map { try Self.macPoints(of: fit, at: $0).width }
+        #expect((widths[0] < widths[1] && widths[1] < widths[2]) == window.offersSizes, "\(widths)")
+    }
+
     @Test("The picture stays clear of the round corners of an iPhone [control:device-display-corners]")
     func pictureStaysClearOfCorners() throws {
         for phone in Self.phones {
@@ -95,6 +107,12 @@ struct DisplayFitTests {
         let mode = try RetinaDisplayMode.resolve(#require(fit.request(for: size)))
         return CGSize(width: Int(mode.pointWidth), height: Int(mode.pointHeight))
     }
+}
+
+struct NarrowWindow {
+    let width: CGFloat
+    let height: CGFloat
+    let offersSizes: Bool
 }
 
 private struct DeviceScreen {
