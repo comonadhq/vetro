@@ -67,14 +67,14 @@ enum MacAnswer: Equatable, Sendable {
 
     init(_ status: RouteDiagnosticStatus) {
         self = switch status {
-        case .reachable, .peerDeniedByHost, .authFailed(.hostRejectedClientKey),
-             .authFailed(.quickTunnelApprovalDenied),
-             .unreachable(.hostBusy), .unreachable(.differentAppVersion):
+        case .reachable, .authFailed(.hostRejectedClientKey), .unreachable(.hostBusy),
+             .unreachable(.differentAppVersion):
             .awake
         case .authFailed(.cloudflareAccessSignInRequired): .missed(.needsSignIn)
         case .authFailed(.cloudflareAccessDenied): .missed(.refused)
-        case .unreachable(.tailnetNodeNotRunning): .missed(.outOfReach)
-        case .authFailed(.hostIdentityMismatch), .unreachable: .missed(.noAnswer)
+        case .peerDeniedByHost, .unreachable(.tailnetNodeNotRunning): .missed(.outOfReach)
+        case .authFailed(.hostIdentityMismatch), .authFailed(.quickTunnelApprovalDenied), .unreachable:
+            .missed(.noAnswer)
         }
     }
 
