@@ -7,6 +7,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. `docs/adr/0007-vir
 
 - One rule gives the size on each device. The Mac size is the region of the picture times 0.8 (Large), 1 (Standard) or 1.25 (More Space). On an iPhone, it is 1.6 times more.
 - The short side is 480 Mac points or more, and the long side is 640 or more. For a small region, all three sizes grow by the same factor, so they stay different.
+- In a tall and narrow window, the three sizes share the range that the Mac permits. When that range is empty, the sheet does not show Text Size.
 - The phone calculates the size (`apps/ClientApple/Layout/DisplayFit.swift`). It sends two pixels for each Mac point.
 - The Mac keeps the shape of the request. Its limit is 2560 x 1600 points, and each side is 320 points or more (`RetinaDisplayMode.resolve`).
 - The Host captures the Vetro Display at its real pixels. It captures a Mac display at its points.
@@ -23,6 +24,8 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 
 - An iPad in Full uses the whole window.
 - An iPhone in Full uses the screen without the corner areas at both ends of the long side. The round corners then do not hide the Apple menu and the clock.
+- An open foldable has no safe area at its sides. The rule then uses the space at the bottom edge, which is 34 points on the simulator.
+- The keyboard of the phone does not change the region.
 - In Split, the region is the place of a 4:3 picture. The shape of the present picture has no effect, so a new display cannot cause a next one.
 - The picture fills a rest of 0.5 percent or less, because the Mac size has even numbers. The pointer and the taps use the same frame as the picture.
 
@@ -31,6 +34,8 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - After a rotate, a fold or a move of the divider, the phone waits until the region stays the same for 300 ms. Then it sends one request.
 - While a request is open, the phone sends no second one. After the answer, it sends the newest size when that size is different from the last sent size.
 - The phone compares with the last size that it sent, not with the answer. A size that the Mac refused does not go out again before the region or the text size changes.
+- After a refused text size, the sheet goes back to the last size that the Mac accepted.
+- A request releases the held keys. It does not pause the keyboard.
 - An automatic request goes out in two cases only. It is the first request of a Session with a saved display, or the Vetro Display is on the screen.
 - When the person selects a display or a window first, the saved display does not come by itself in that Session.
 - No automatic request goes out while the app is in the background or the Mac blocks input. A password field does not hold it.
@@ -38,6 +43,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 ## Choice
 
 - The phone saves the choice for each Mac: on or off, and the text size. It saves "on" when the Mac shows the display, so a refused first try stays off.
+- When the Mac answers that it cannot make the display, the choice goes off, and the next Session sends nothing.
 - The next Session and the return after a lost link use the choice. It goes away with the Pairing.
 - The first text size is Large on an iPhone and Standard on an iPad.
 
@@ -47,13 +53,17 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - The switch shows if the Mac has the display, also while a window or another display is on the screen.
 - Text Size shows while the Vetro Display is on the screen. Each choice is a button of 76 points with a check mark, and VoiceOver reads its name and state.
 - The list of displays always shows. A tap on a display ends Focus Window.
+- When the switch goes off while a window or another display is on the screen, that picture stays.
 
 ## Mac side
 
 - A change of the displays waits while a request is open. The Host runs one check after the answer.
 - The Host reads the list of displays and the click area first, and then decides with no wait between.
 - When the active display has a new size or a new place, the Host starts the same picture again with a new click area.
-- That start obeys a stop of the sharing. When the stop arrives during the start, no picture follows.
+- A new number of pixels also starts the picture of a Vetro Display again. After the start, the Host sends the present list of displays.
+- Before the welcome, a display change waits. One check runs after the welcome.
+- When a new size gives no picture, the Host tries one more time and then answers.
+- Each start obeys a stop of the sharing. A stop that arrives during a start ends it. Only a later choice of the phone starts a picture again.
 
 ## Limits
 
@@ -70,21 +80,26 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - Given a window, another display, a blocked Mac or the background, then no automatic request goes out [criterion:DISP-AWAY-1].
 - Given a choice for one Mac, then the next Session with that Mac asks for the same display one time [criterion:DISP-KEEP-1].
 - Given a display change on the Mac, then an open request keeps its answer and clicks go to the right place [criterion:DISP-MAC-1].
-- Given a stop at the Mac during an automatic start, then no picture follows [criterion:DISP-STOP-1].
+- Given a stop at the Mac during a start or a display request, then no picture follows [criterion:DISP-STOP-1].
 
 ## Controls
 
 | Criterion | Control | Test file |
 |---|---|---|
 | DISP-SHAPE-1 | `device-display-shape` | `Tests/CoreProtocolTests/CaptureSurfaceTests.swift` |
-| DISP-SHAPE-1 | `device-display-fill`, `device-display-pad`, `device-display-rest`, `device-display-no-loop`, `device-display-corners` | `apps/ClientAppleTests/DisplayFitTests.swift` |
-| DISP-TEXT-1 | `device-display-text` | `apps/ClientAppleTests/DisplayFitTests.swift` |
+| DISP-SHAPE-1 | `device-display-fill`, `device-display-pad`, `device-display-rest`, `device-display-no-loop`, `device-display-corners`, `device-display-fold` | `apps/ClientAppleTests/DisplayFitTests.swift` |
+| DISP-SHAPE-1 | `device-display-view`, `device-display-ios-keyboard` | `apps/ClientAppleTests/DeviceDisplayViewTests.swift` |
+| DISP-TEXT-1 | `device-display-text`, `device-display-narrow` | `apps/ClientAppleTests/DisplayFitTests.swift` |
+| DISP-TEXT-1 | `host-vetro-scale` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-TEXT-1 | `device-display-pixels` | `Tests/CapturePipelineTests/VetroDisplayPixelTests.swift` |
-| DISP-ONE-1 | `device-display-one`, `device-display-refused` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
+| DISP-ONE-1 | `device-display-one`, `device-display-refused`, `device-display-text-back`, `device-display-keys` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
+| DISP-ONE-1 | `host-vetro-second-start` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-AWAY-1 | `device-display-away`, `device-display-blocked`, `device-display-first` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
-| DISP-KEEP-1 | `device-display-kept`, `device-display-switch` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
-| DISP-MAC-1 | `host-display-set-waits`, `host-display-set-late`, `host-display-set-area` | `apps/HostMacTests/HostDisplaySetTests.swift` |
+| DISP-AWAY-1 | `host-vetro-off-unseen` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
+| DISP-KEEP-1 | `device-display-kept`, `device-display-switch`, `device-display-gone` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
+| DISP-MAC-1 | `host-display-set-waits`, `host-display-set-late`, `host-display-set-area`, `host-display-set-welcome`, `host-display-set-list` | `apps/HostMacTests/HostDisplaySetTests.swift` |
 | DISP-STOP-1 | `host-display-set-stop` | `apps/HostMacTests/HostDisplaySetTests.swift` |
+| DISP-STOP-1 | `host-vetro-stop`, `host-vetro-stop-window` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 
 ## Walk on a real Mac
 
