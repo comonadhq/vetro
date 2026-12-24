@@ -471,6 +471,14 @@ function copyStrings(value: unknown): string[] {
   return [];
 }
 
+test("each guide that opens the Mac after the scan names the plan first", () => {
+  const opens = copyStrings(guides).filter((copy) => /Your Mac opens/.test(copy));
+  assert.equal(opens.length, 4);
+  for (const copy of opens) {
+    assert.match(copy, /Your Mac opens right after .*With no plan yet, Vetro first shows the plan\./);
+  }
+});
+
 test("the site offers one plan and no free Mac [control:site-one-plan]", () => {
   const oldOffers = [/Vetro Personal/, /free tier/i, /\bOne (paired )?Mac (is )?free/i, /Device Groups/];
   const files = walk("src").filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));

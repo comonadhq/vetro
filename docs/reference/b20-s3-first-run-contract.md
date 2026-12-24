@@ -30,7 +30,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 ## After the scan
 
-- The sheet closes, and the Session opens with no tap (`PairingAttempt`, `WorkspaceRootView.presentPendingSheet`).
+- The sheet closes. With an open plan or in a self-build, the Session then opens with no tap (`PairingAttempt`, `WorkspaceRootView.presentPendingSheet`).
+- With no plan, the payment page opens in place of the Session. After the purchase, a tap on the Mac starts the Session.
 - When the person closes the sheet during the pairing, no Session opens later. The Mac can stay in the list, because the pairing can end first.
 - When App Lock starts, the sheet closes, and no Session opens behind the lock.
 - A code that waits for Tailscale ends with the sheet. The next sheet starts with no code.
@@ -56,12 +57,12 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - iOS asks for Local Network at the first start, before a person taps something.
 - When the first connect fails after the scan, the first screen shows the present text of a connect error. `B20/S13` gives it a next step.
 - The simulator has no camera, and no test restarts the Mac app. The walk does both.
-- Nobody counted the taps with a new person yet. By the code, the path has 3 taps on the phone, and iOS asks for 2 of them.
+- Nobody counted the taps with a new person yet. By the code, the path has 3 taps on the phone, and iOS asks for 2 of them. A purchase adds more taps.
 
 ## Acceptance criteria
 
 - Given no paired Mac, then the first page names the address for Vetro for Mac and sends it with one button [criterion:FIRST-ADDRESS-1].
-- Given a finished scan, then the Session opens with 0 more taps [criterion:FIRST-OPEN-1].
+- Given a finished scan and an open plan or a self-build, then the Session opens with 0 more taps. With no plan, the payment page opens [criterion:FIRST-OPEN-1].
 - Given a closed sheet or App Lock, then no Session opens later. A pairing also ends a Session that opened under its page [criterion:FIRST-STOP-1].
 - Given a pairing failure, then one plain sentence says what happened and the next step, in 9 languages [criterion:FIRST-WORDS-1].
 - Given a code that needs no check on the Mac, then the phone shows no digits [criterion:FIRST-DIGITS-1].
@@ -100,7 +101,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 |---|---|---|
 | 1 | Use a Mac with no permission for Vetro and a phone with no Vetro. Install both apps. | The Mac names Screen Recording in Pair Device. |
 | 2 | Click Open System Settings. Switch on Vetro for Mac, and select Quit & Reopen. | macOS lists Vetro for Mac. After the restart, Pair Device opens with a code. |
-| 3 | Scan the code. A second person counts taps and questions. | 3 taps or fewer, 0 questions, and the live picture shows. |
+| 3 | Scan the code. A second person counts taps and questions. | With an open plan or a self-build: 3 taps or fewer, 0 questions, and the live picture shows. With no plan, the payment page opens. |
 | 4 | Look at the Mac. | The sheet says that the device is paired. It names the phone, and it shows no code. |
 | 5 | Click Pair Another Device. Scan the code with a second phone. | The second phone says that another device controls the Mac. The Mac shows a new code. |
 | 6 | End the Session on the first phone. On the second phone, tap Scan the Code and scan. | The second phone opens its Session. |

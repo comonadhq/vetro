@@ -1,6 +1,6 @@
 import { code, link, text } from "@/lib/rich-text";
 import { site } from "@/lib/site";
-import { encryptionRuns, reportingRuns, routeRuns } from "@/lib/technical-copy";
+import { encryptionRuns, planBeforeFirstSession, reportingRuns, routeRuns } from "@/lib/technical-copy";
 
 import { guideScreens } from "@/lib/guide-screens";
 import { illustratedStep, type Guide } from "@/lib/guide-types";
@@ -34,7 +34,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            "Click Pair Device on the Mac. In Vetro on your iPhone, tap Scan the Code and point the camera at the code. Your Mac opens right away.",
+            `Click Pair Device on the Mac. In Vetro on your iPhone, tap Scan the Code and point the camera at the code. Your Mac opens right after that. ${planBeforeFirstSession}`,
           ),
           illustratedStep(
             guideScreens.trackpad,
@@ -191,7 +191,7 @@ export const guides: readonly Guide[] = [
     documentTitle: "Control your Mac from an iPad | Vetro for Mac",
     description:
       "Vetro is remote control for your Mac from an iPad. You get a bigger picture, and you can use a keyboard or a mouse, as well as touch.",
-    updated: "2026-12-10",
+    updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
@@ -210,7 +210,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            "Open Vetro on your iPad and tap Scan the Code. Point the camera at the code under Pair Device on the Mac. Your Mac opens right away.",
+            `Open Vetro on your iPad and tap Scan the Code. Point the camera at the code under Pair Device on the Mac. Your Mac opens right after that. ${planBeforeFirstSession}`,
           ),
           illustratedStep(
             guideScreens.ipad,
@@ -309,7 +309,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            "With your iPhone or iPad on the same Wi-Fi network, open Pair Device on the Mac. In Vetro, tap Scan the Code and point the camera at the code. Your Mac opens right away.",
+            `With your iPhone or iPad on the same Wi-Fi network, open Pair Device on the Mac. In Vetro, tap Scan the Code and point the camera at the code. Your Mac opens right after that. ${planBeforeFirstSession}`,
           ),
           illustratedStep(
             guideScreens.connection,
@@ -480,7 +480,7 @@ export const guides: readonly Guide[] = [
     documentTitle: "Pair your iPhone or iPad with your Mac | Vetro for Mac",
     description:
       "Scan a QR code, or type the details and confirm a 6-digit code. The pairing offer runs out after two minutes. Pair after you click Start Hosting.",
-    updated: "2026-12-10",
+    updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
@@ -505,7 +505,7 @@ export const guides: readonly Guide[] = [
             guideScreens.manualPairing,
             "To enter details by hand, click Show Manual Details on the Mac and tap Enter Details Instead in Vetro. Enter the details, then check that the six digits match and approve on the Mac.",
           ),
-          [text("Your Mac opens right after the pairing. Next time, tap it in Vetro to connect.")],
+          [text(`Your Mac opens right after the pairing. ${planBeforeFirstSession} Next time, just tap it in Vetro.`)],
         ],
       },
       {
