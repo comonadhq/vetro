@@ -13,12 +13,10 @@ CI and Relay Perf have a schedule at night. A push to `main` starts no Mac job.
 
 | Job | Holds |
 | --- | --- |
-| Package, Go Relay, and Lint | Format, lint, package tests, fuzz smoke, Go tests, and the proof of the Go library |
-| VetroHost and DMG | Xcode Cloud setup, Host tests, and the DMG |
-| VetroClient iOS Tests | All unit tests and UI tests of the Client |
-| VetroClient Archive and Self-Build | The Release archive, and the Client in the self-build mode |
+| Detect app changes | The path filter, and its tests |
+| Mac checks | Format, lint, package tests, fuzz smoke, Go tests, the proof of the Go library, Xcode Cloud setup, Host tests, the DMG, all Client tests, the self-build mode and the Release archive |
 
-The jobs run one after the other, because GitHub gives about one free Mac at a time. A failed job does not stop the next one, so one failure does not hide another.
+One job holds all checks that need a Mac, because GitHub gives one free Mac at a time or none. A failed step does not stop the next one, so one failure does not hide another.
 
 - `.github/actions/tailnet-xcframework` restores the Go library when its sources did not change. Each job checks it against the committed checksum before use.
 - The self-build mode changes 3 source files. Each app builds in that mode, but only the suites that read the mode run a second time.
