@@ -44,10 +44,6 @@ struct HostConnectStatusView: View {
     }
 
     private func perform(_ step: HostConnectStep) {
-        if let settingsURL = step.settingsURL.flatMap(URL.init(string:)) {
-            NSWorkspace.shared.open(settingsURL)
-            return
-        }
         switch step {
         case .startSharing:
             Task { await controller.turnSharingOn() }
@@ -55,8 +51,12 @@ struct HostConnectStatusView: View {
             Task { await controller.reconcileSharing() }
         case .pairDevice:
             openRoute(.pairDevice)
-        case .openSetup, .openNetworkSettings, .openScreenRecording, .openAccessibility, .openLoginItems:
+        case .openSetup:
             openRoute(.remoteAccess)
+        case .openNetworkSettings, .openScreenRecording, .openAccessibility, .openLoginItems:
+            if let settingsURL = step.settingsURL.flatMap(URL.init(string:)) {
+                NSWorkspace.shared.open(settingsURL)
+            }
         }
     }
 }
