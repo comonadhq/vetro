@@ -53,6 +53,7 @@
     "docs/reference/b20-s2-device-display-contract.md",
     "docs/reference/b20-s3-first-run-contract.md",
     "docs/reference/b20-s7-practice-contract.md",
+    "docs/reference/b21-s3-clean-mac-contract.md",
     "docs/reference/b20-s5-only-this-display-contract.md",
     "docs/reference/power-request-contract.md",
     "docs/reference/phone-request-contract.md",
@@ -326,6 +327,7 @@
     "apps/HostMacTests/HostPairingApprovalTests.swift",
     "apps/HostMacTests/HostPairDeviceSheetTests.swift",
     "apps/ClientAppleTests/ClientPlanAccessTests.swift",
+    "apps/HostMacTests/CareDirectorySizeTests.swift",
     "apps/HostMacTests/HostSessionEndTests.swift",
     "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
     "apps/ClientAppleTests/ClientSessionEndCardTests.swift",
@@ -2698,6 +2700,12 @@
       "criterion": "PLAN-8",
       "controls": [
         "client-self-build-access"
+      ]
+    },
+    {
+      "criterion": "CLEAN-SIZE-1",
+      "controls": [
+        "care-size-descriptor"
       ]
     },
     {

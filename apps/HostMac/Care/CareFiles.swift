@@ -70,16 +70,28 @@ struct CareFiles: CareFilePort {
         guard now() < deadline else {
             return .success(true)
         }
-        let dirFD: Int32
         switch Self.openDirectoryNoFollow(at: path) {
-        case let .success(opened):
-            dirFD = opened
+        case let .success(folderFD):
+            defer { close(folderFD) }
+            return forEachEntry(in: folderFD, deadline: deadline, now: now, visit: visit)
         case let .failure(reason):
             return .failure(reason)
         }
-        guard let dir = fdopendir(dirFD) else {
+    }
+
+    func forEachEntry(
+        in folderFD: Int32,
+        deadline: ContinuousClock.Instant? = nil,
+        now: () -> ContinuousClock.Instant = { ContinuousClock.now },
+        visit: (String) -> Void
+    ) -> Result<Bool, CareDenialReason> {
+        let listingFD = openat(folderFD, ".", O_RDONLY | O_DIRECTORY)
+        guard listingFD >= 0 else {
+            return .failure(Self.mapErrno(errno))
+        }
+        guard let dir = fdopendir(listingFD) else {
             let err = errno
-            close(dirFD)
+            close(listingFD)
             return .failure(Self.mapErrno(err))
         }
         defer { closedir(dir) }
@@ -93,7 +105,7 @@ struct CareFiles: CareFilePort {
                 }
                 return .success(false)
             }
-            if now() >= deadline {
+            if let deadline, now() >= deadline {
                 return .success(true)
             }
             let name = withUnsafePointer(to: entryPtr.pointee.d_name) { ptr in
@@ -138,31 +150,6 @@ struct CareFiles: CareFilePort {
         }
         defer { close(parentFD) }
         return Self.readAttributes(in: parentFD, leafName: leafName, candidatePath: path)
-    }
-
-    func size(
-        at path: String,
-        deadline: ContinuousClock.Instant,
-        now: @Sendable () -> ContinuousClock.Instant
-    ) -> CareDirectorySizeResult {
-        guard now() < deadline else {
-            return CareDirectorySizeResult(bytes: 0, didHitTimeLimit: true)
-        }
-        var rootStat = stat()
-        guard lstat(path, &rootStat) == 0 else {
-            return CareDirectorySizeResult(bytes: 0, didHitTimeLimit: false, hadReadError: true)
-        }
-        let rootMode = rootStat.st_mode & S_IFMT
-        if rootMode == S_IFLNK {
-            return CareDirectorySizeResult(bytes: 0, didHitTimeLimit: false)
-        }
-        if rootMode == S_IFREG {
-            return CareDirectorySizeResult(bytes: UInt64(max(0, rootStat.st_size)), didHitTimeLimit: false)
-        }
-        guard rootMode == S_IFDIR else {
-            return CareDirectorySizeResult(bytes: 0, didHitTimeLimit: false)
-        }
-        return walkDirectorySize(rootPath: path, deadline: deadline, now: now)
     }
 
     func readAppBundleMetadata(
@@ -435,44 +422,5 @@ extension CareFiles {
             return .failure(readFailure)
         }
         return .success(buffer.prefix(totalRead))
-    }
-
-    func walkDirectorySize(
-        rootPath: String,
-        deadline: ContinuousClock.Instant,
-        now: @Sendable () -> ContinuousClock.Instant
-    ) -> CareDirectorySizeResult {
-        var total: UInt64 = 0
-        var hadReadError = false
-        var stack: [String] = [rootPath]
-        while let current = stack.popLast() {
-            if now() >= deadline {
-                return CareDirectorySizeResult(bytes: total, didHitTimeLimit: true, hadReadError: hadReadError)
-            }
-            let result = forEachDirectoryEntry(at: current, deadline: deadline, now: now) { child in
-                let childPath = CarePathNormalizer.join(current, child)
-                var childStat = stat()
-                guard lstat(childPath, &childStat) == 0 else {
-                    hadReadError = true
-                    return
-                }
-                let mode = childStat.st_mode & S_IFMT
-                if mode == S_IFREG {
-                    let (sum, overflow) = total.addingReportingOverflow(UInt64(max(0, childStat.st_size)))
-                    total = overflow ? UInt64.max : sum
-                } else if mode == S_IFDIR {
-                    stack.append(childPath)
-                }
-            }
-            switch result {
-            case .success(true):
-                return CareDirectorySizeResult(bytes: total, didHitTimeLimit: true, hadReadError: hadReadError)
-            case .success(false):
-                break
-            case .failure:
-                hadReadError = true
-            }
-        }
-        return CareDirectorySizeResult(bytes: total, didHitTimeLimit: false, hadReadError: hadReadError)
     }
 }
