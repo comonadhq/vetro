@@ -122,6 +122,31 @@ struct HostDisplaySetTests {
         #expect(try await harness.awaitMessage(Self.displayList) == [resized])
     }
 
+    @Test("The last display list of the phone is the present one [control:host-display-set-list]")
+    func lastListIsThePresentOne() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+
+        await harness.captureSource.setDisplays([resized, external])
+        await harness.captureSource.holdNextStart()
+        let change = Task { await harness.controller.handleSystemDisplaysReconfigured() }
+        await harness.captureSource.awaitHeldStart()
+        await harness.captureSource.setDisplays([resized])
+        await harness.controller.handleSystemDisplaysReconfigured()
+        await harness.captureSource.releaseHeldStart()
+        await change.value
+
+        try await harness.send(.ping(timestampMs: 7))
+        var lists: [[DisplayDescriptor]] = []
+        while true {
+            let message = try await harness.nextControlMessage()
+            if message == .pong(timestampMs: 7) { break }
+            Self.displayList(in: message).map { lists.append($0) }
+        }
+        #expect(lists.last == [resized])
+    }
+
     private static func displayList(in message: ControlMessage) -> [DisplayDescriptor]? {
         guard case let .displaysUpdated(displays) = message else { return nil }
         return displays

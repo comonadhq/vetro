@@ -20,12 +20,14 @@ extension HostSessionController {
               case let .display(activeInfo) = activeOutcome.surface,
               !displays.contains(where: { $0.id == activeInfo.displayID })
         else {
-            if hasActiveDisplayChanged(displays, inputSurface: inputSurface) {
-                await withPendingSurfaceActivation(sessionID: sessionID, on: arbiter) {
-                    await restartActiveSurface(sessionID: sessionID, on: arbiter)
-                }
+            guard hasActiveDisplayChanged(displays, inputSurface: inputSurface) else {
+                await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
+                return
             }
-            await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
+            await withPendingSurfaceActivation(sessionID: sessionID, on: arbiter) {
+                await restartActiveSurface(sessionID: sessionID, on: arbiter)
+            }
+            await pushLatestDisplays(sessionID: sessionID, on: arbiter)
             return
         }
         await withPendingSurfaceActivation(sessionID: sessionID, on: arbiter) {
