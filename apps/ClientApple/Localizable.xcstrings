@@ -63999,6 +63999,65 @@
         }
       }
     },
+    "Open Pair Device in Vetro for Mac on %@, then scan its code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne „Pair Device“ in Vetro für Mac auf %@ und scanne den Code."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Pair Device in Vetro for Mac on %@, then scan its code."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre “Pair Device” en Vetro para Mac en %@ y escanea el código."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez « Pair Device » dans Vetro pour Mac sur %@, puis scannez le code."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri “Pair Device” in Vetro per Mac su %@, quindi scansiona il codice."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のMac用Vetroで「Pair Device」を開き、コードをスキャンしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 Mac용 Vetro에서 ‘Pair Device’를 열고 코드를 스캔하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra “Pair Device” no Vetro para Mac em %@ e escaneie o código."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 上打开 Mac 版 Vetro 中的“Pair Device”，然后扫描其二维码。"
+          }
+        }
+      }
+    },
     "Open Pair Device in Vetro for Mac on your Mac, then scan its code." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -64172,65 +64231,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "p95 输入到下一帧"
-          }
-        }
-      }
-    },
-    "Pair %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ koppeln"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pair %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enlazar %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jumeler %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abbina %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@をペアリング"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 페어링"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emparelhar %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配对 %@"
           }
         }
       }

@@ -70,14 +70,16 @@ struct PairingSheetView: View {
 
     private var sheetTitle: LocalizedStringResource {
         switch page {
-        case .scanner: macName.map { "Pair \($0)" } ?? "Pair Mac"
+        case .scanner: "Pair Mac"
         case .manual: "Enter Details"
         }
     }
 
     private var sheetSubtitle: LocalizedStringResource {
         switch page {
-        case .scanner: "Open Pair Device in Vetro for Mac on your Mac, then scan its code."
+        case .scanner:
+            macName.map { "Open Pair Device in Vetro for Mac on \($0), then scan its code." }
+                ?? "Open Pair Device in Vetro for Mac on your Mac, then scan its code."
         case .manual: "Copy each value from the manual details in Vetro for Mac."
         }
     }

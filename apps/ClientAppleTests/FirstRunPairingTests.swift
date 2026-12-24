@@ -72,7 +72,7 @@ struct FirstRunPairingTests {
     @Test("Each language names Pair Device as the Mac shows it [control:client-mac-button-name]")
     func eachLanguageNamesTheButtonOfTheMac() throws {
         let entries = try Self.loadTexts().strings.filter { $0.key.contains("Pair Device") }
-        #expect(entries.count == 5)
+        #expect(entries.count == 6)
         for (key, entry) in entries {
             for language in StringCatalogTests.expectedLanguages {
                 let text = try #require(entry.localizations?[language]?.stringUnit?.value, "\(language) \(key)")
