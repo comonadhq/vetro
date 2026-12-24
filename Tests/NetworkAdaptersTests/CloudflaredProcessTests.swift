@@ -91,6 +91,61 @@ import TransportCore
             #expect(!seen.contains { $0.hasPrefix("USER=") })
         }
 
+        @Test(
+            "Each secret file of a sign-in gets mode 0600, also after another mode [control:cfd-secret-mode]",
+            arguments: ["644", "400", "000"]
+        )
+        func secretFilesGetTheModeOfTheHost(mode: String) async throws {
+            let root = try makeTempStagingRoot(prefix: "vetro-cfd-mode")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let provisioner = try CloudflaredSignInProvisioner(
+                binaryProvider: ScriptBinaryProvider(url: makeSecretWriter(in: root, mode: mode)),
+                apiClient: FakeCloudflareAPIClient(
+                    zoneNameResult: .success("example.com"),
+                    accessProbeResult: .manualDashboardSetupRequired(httpStatus: 403, apiCode: nil)
+                ),
+                stagingParentDirectory: root.appendingPathComponent("staging", isDirectory: true)
+            )
+            _ = try await provisioner.signInAndProvision(
+                preferredSubdomain: #require(CloudflareTunnelName(validating: "studio-mac")),
+                onSignInURL: { _ in },
+                onPhaseChange: { _ in }
+            )
+
+            let modes = try String(contentsOf: root.appendingPathComponent("modes.txt"), encoding: .utf8)
+            #expect(modes == "cert 600\ncert 600\ncred 600\n")
+        }
+
+        private func makeSecretWriter(in root: URL, mode: String) throws -> URL {
+            let pem = makeFakeOriginCertPEM(zoneID: "zone-1", accountID: "acct-1", apiToken: "token-1")
+            try Data(pem.utf8).write(to: root.appendingPathComponent("cert.txt"))
+            let credentials = [
+                "AccountTag": "acct-1",
+                "TunnelSecret": Data(repeating: 0x33, count: 32).base64EncodedString(),
+                "TunnelID": "11111111-2222-3333-4444-555555555555"
+            ]
+            try JSONEncoder().encode(credentials).write(to: root.appendingPathComponent("cred.txt"))
+            let script = root.appendingPathComponent("cloudflared")
+            try Data("""
+            #!/bin/sh
+            root="$HOME/../.."
+            cert="$HOME/.cloudflared/cert.pem"
+            case "$7" in
+            create)
+              /usr/bin/stat -f "cert %Lp" "$cert" >> "$root/modes.txt"
+              /bin/cp "$root/cred.txt" "$9" && /bin/chmod \(mode) "$9" ;;
+            route)
+              /usr/bin/stat -f "cert %Lp" "$cert" >> "$root/modes.txt"
+              /usr/bin/stat -f "cred %Lp" "$HOME"/cred-*.json >> "$root/modes.txt" ;;
+            *)
+              /bin/mkdir -p "$HOME/.cloudflared"
+              /bin/cp "$root/cert.txt" "$cert" && /bin/chmod \(mode) "$cert" ;;
+            esac
+            """.utf8).write(to: script)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+            return script
+        }
+
         @Test("The start of the app removes only abandoned sign-in folders [control:cfd-stale-folders]")
         func startRemovesOnlyAbandonedSignInFolders() async throws {
             let root = try makeTempStagingRoot(prefix: "vetro-cfd-sweep")

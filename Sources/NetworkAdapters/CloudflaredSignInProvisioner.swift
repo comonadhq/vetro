@@ -258,8 +258,9 @@ import TransportCore
         }
 
         private func loadOriginCert(at certURL: URL) throws(CloudflareSignInFailure) -> EphemeralCloudflareOriginCert {
-            guard let raw = try? String(contentsOf: certURL, encoding: .utf8),
-                  case let .success(parsed) = parseOriginCertPEM(raw)
+            guard let raw = try? Self.readSecretFile(at: certURL),
+                  let pem = String(data: raw, encoding: .utf8),
+                  case let .success(parsed) = parseOriginCertPEM(pem)
             else {
                 throw .certMissingOrInvalid
             }
@@ -297,7 +298,7 @@ import TransportCore
                     failureKind: .tunnelCreateFailed
                 )
                 if result.exitCode == 0,
-                   let rawCreds = try? Data(contentsOf: credURL),
+                   let rawCreds = try? Self.readSecretFile(at: credURL),
                    case let .success(creds) = CloudflareTunnelCredentials.decode(from: rawCreds) {
                     let reportedName = Self.extractCreatedName(from: result.lines) ?? candidate.rawValue
                     return (reportedName, creds)
@@ -363,6 +364,11 @@ import TransportCore
     }
 
     extension CloudflaredSignInProvisioner {
+        private static func readSecretFile(at url: URL) throws -> Data {
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            return try Data(contentsOf: url)
+        }
+
         private static func extractCreatedName(from lines: [String]) -> String? {
             for line in lines {
                 if case let .success(record) = parseCloudflaredCreateOutput(Data(line.utf8)) {

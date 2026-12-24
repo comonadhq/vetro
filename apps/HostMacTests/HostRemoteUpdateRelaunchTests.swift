@@ -81,6 +81,7 @@ struct HostRemoteUpdateRelaunchTests {
 
         let delegate = HostApplicationDelegate()
         delegate.environment = [:]
+        delegate.signInFolderParent = FileManager.default.temporaryDirectory.appending(path: "vetro-none")
         delegate.controller = newHost
         delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
 

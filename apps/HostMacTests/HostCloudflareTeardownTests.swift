@@ -1,3 +1,4 @@
+import AppKit
 import CoreProtocol
 import CryptoNoise
 import Foundation
@@ -189,6 +190,26 @@ struct HostCloudflareTeardownTests {
         #expect(launchesAfterTheNextStart == 1)
         #expect(runner.launches.count == 2)
         await controller.shutdownForTermination()
+    }
+
+    @Test("The launch removes an abandoned sign-in folder [control:host-cf-launch-sweep]")
+    func launchRemovesAnAbandonedSignInFolder() async throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appending(path: "vetro-launch-\(UUID().uuidString)")
+        defer { try? files.removeItem(at: root) }
+        let abandoned = root.appending(path: "vetro-cf-signin-\(UUID().uuidString)")
+        for folder in [abandoned, root.appending(path: "vetro-cf-signin-notes")] {
+            try files.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("secret".utf8).write(to: folder.appending(path: "cert.pem"))
+        }
+        let delegate = HostApplicationDelegate()
+        delegate.environment = [:]
+        delegate.signInFolderParent = root
+
+        delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+        try await waitUntilMain { !files.fileExists(atPath: abandoned.path) }
+
+        #expect(try files.contentsOfDirectory(atPath: root.path) == ["vetro-cf-signin-notes"])
     }
 
     private func makeStoreWithASavedTunnel() throws -> HostCloudflareConfigStore {

@@ -13,6 +13,7 @@ import VirtualDisplayRuntime
 final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
     var environment: [String: String] = ProcessInfo.processInfo.environment
     var runLock: HostRunLock?
+    var signInFolderParent = FileManager.default.temporaryDirectory
     weak var controller: HostSessionController? {
         didSet {
             startSharingIfReady()
@@ -25,7 +26,17 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         didFinishLaunching = true
+        removeAbandonedSignInFolders()
         startSharingIfReady()
+    }
+
+    private func removeAbandonedSignInFolders() {
+        guard !HostAppBootstrap.isRunningUnderTests(environment: environment) else {
+            return
+        }
+        Task.detached(priority: .utility) { [signInFolderParent] in
+            CloudflaredSignInProvisioner.removeStaleStagingDirectories(in: signInFolderParent)
+        }
     }
 
     private func startSharingIfReady() {
@@ -246,9 +257,6 @@ struct VetroHostApp: App {
         signInApprovalPanel.follow(initialController)
         appDelegate.runLock = runLock
         appDelegate.controller = initialController
-        if !HostAppBootstrap.isRunningUnderTests(environment: ProcessInfo.processInfo.environment) {
-            Task.detached(priority: .utility) { CloudflaredSignInProvisioner.removeStaleStagingDirectories() }
-        }
     }
 
     var body: some Scene {

@@ -2037,7 +2037,9 @@
         "host-cf-stop-order",
         "host-cf-quit-cleanup",
         "host-cf-quit-order",
-        "host-cf-quit-retry"
+        "host-cf-quit-retry",
+        "cfd-secret-mode",
+        "host-cf-launch-sweep"
       ]
     },
     {
