@@ -1,0 +1,321 @@
+{
+  "version": 1,
+  "change": "agent-asks",
+  "base": "5a7bf802479dd347b823f5fac50321a2a234a5ca",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "AGENT-1"
+    },
+    {
+      "path": "Sources/AgentHook/**",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": "Sources/VetroFuzz/**",
+      "obligation": "AGENT-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "AGENT-1"
+    },
+    {
+      "path": "Tests/AgentHookTests/**",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "AGENT-5"
+    },
+    {
+      "path": "apps/HostAgentHook/**",
+      "obligation": "AGENT-2"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "AGENT-5"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "AGENT-7"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "AGENT-7"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "AGENT-2"
+    },
+    {
+      "path": "Package.swift",
+      "obligation": "AGENT-2"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "AGENT-2"
+    },
+    {
+      "path": "CONTEXT.md",
+      "obligation": "AGENT-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "AGENT-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "AGENT-5"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "AGENT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/CoreProtocol/AgentCommand.swift",
+      "symbol": "AgentCommand"
+    },
+    "terms": [
+      "Agent Request",
+      "Approval",
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Only an approval gives allow.",
+        "modelRef": "OnlyAnApprovalAllows"
+      },
+      {
+        "name": "No unread command and no command after Turn Off gets allow.",
+        "modelRef": "NoAllowUnreadOrTurnedOff"
+      },
+      {
+        "name": "A refusal stays a refusal.",
+        "modelRef": "ARefusalStaysARefusal"
+      },
+      {
+        "name": "The phone gets no question in a pause.",
+        "modelRef": "NoQuestionInAPause"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0021-a-coding-agent-asks-on-the-phone.md",
+        "decision": "D3"
+      },
+      {
+        "file": "docs/adr/0021-a-coding-agent-asks-on-the-phone.md",
+        "decision": "D4"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "AGENT-1",
+        "AGENT-2",
+        "AGENT-3",
+        "AGENT-4",
+        "AGENT-5",
+        "AGENT-6",
+        "AGENT-7"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "One question of a coding agent, and the one answer that its hook gets."
+    },
+    "objects": [
+      {
+        "name": "Question",
+        "link": {
+          "path": "Sources/AgentHook/AgentHookRequest.swift",
+          "symbol": "AgentHookRequest"
+        }
+      },
+      {
+        "name": "Answer",
+        "link": {
+          "path": "Sources/AgentHook/AgentHookRequest.swift",
+          "symbol": "AgentHookAnswer"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "answerAgent",
+        "from": "Question",
+        "to": "Answer",
+        "link": {
+          "path": "apps/HostMac/State/HostSessionController+AgentHook.swift",
+          "symbol": "answerAgent"
+        },
+        "effects": [
+          "network",
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two questions are equal when they have the same folder and the same command.",
+    "laws": [],
+    "typedWitness": "apps/HostMacTests/HostAgentHookTests.swift"
+  },
+  "abstraction": {
+    "hides": "The hook link hides the socket, the settings file and the form of the answer from the approval.",
+    "callersKnow": [
+      "The hook gets one fixed answer or no decision.",
+      "No decision means that the agent asks at the Mac."
+    ],
+    "deletionTest": "Without the link, the approval code reads the input of the hook, and it writes the answer of the agent itself.",
+    "alternatives": [
+      {
+        "name": "An HTTP hook",
+        "rejectedBecause": "Another program can take the port of a closed app and answer allow."
+      },
+      {
+        "name": "Cut a long command",
+        "rejectedBecause": "A person then approves a text that they did not see."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+AgentHook.swift",
+          "symbol": "answerAgent"
+        },
+        "modelAction": "AskThePhone"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+AgentHook.swift",
+          "symbol": "turnOffAgentHook"
+        },
+        "modelAction": "TurnOff"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+          "symbol": "noteEndWasSeen"
+        },
+        "modelAction": "ReadToTheEnd"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Agent/HostAgentHookState.swift",
+          "symbol": "note"
+        },
+        "modelAction": "Refuse"
+      }
+    ],
+    "omitted": [
+      "The model has no command text. Tests hold the marks and the limits.",
+      "The model has no settings file. Tests hold each byte of it.",
+      "The time of the pause is in a test and not in the model."
+    ]
+  },
+  "model": {
+    "module": "formal/AgentPermission.tla",
+    "config": "formal/AgentPermission.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Three questions, and two refusals start a pause."
+    ],
+    "fairness": [
+      "WF_vars(AskNobody \\/ AskThePhone)",
+      "WF_vars(RunOutOfTime)",
+      "WF_vars(Allow)",
+      "WF_vars(Refuse)",
+      "WF_vars(RefuseALostQuestion)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "OnlyAnApprovalAllows",
+      "NoAllowUnreadOrTurnedOff",
+      "ARefusalStaysARefusal",
+      "NoQuestionInAPause"
+    ],
+    "properties": [
+      "EachHookGetsAnEnd"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/AgentPermission.tla",
+      "action": "RefuseALostQuestion",
+      "original": "    /\\ question = \"ended\"\n    /\\ hook' = \"deny\"\n",
+      "replacement": "    /\\ question = \"ended\"\n    /\\ hook' = \"allow\"\n",
+      "defect": "A lost question allows.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyAnApprovalAllows"
+      }
+    },
+    {
+      "file": "formal/AgentPermission.tla",
+      "action": "Approve",
+      "original": "    /\\ question = \"open\"\n    /\\ read\n",
+      "replacement": "    /\\ question = \"open\"\n",
+      "defect": "Approve works before the last line.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoAllowUnreadOrTurnedOff"
+      }
+    },
+    {
+      "file": "formal/AgentPermission.tla",
+      "action": "TurnOff",
+      "original": "    /\\ on' = FALSE\n    /\\ hook' = IF hook = \"waiting\" THEN \"asks at the Mac\" ELSE hook\n    /\\ EndQuestion\n",
+      "replacement": "    /\\ on' = FALSE\n    /\\ UNCHANGED <<hook, question>>\n",
+      "defect": "An approval works after Turn Off.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoAllowUnreadOrTurnedOff"
+      }
+    },
+    {
+      "file": "formal/AgentPermission.tla",
+      "action": "Refuse",
+      "original": "    /\\ question \\in {\"denied\", \"expired\"}\n    /\\ hook' = \"deny\"\n",
+      "replacement": "    /\\ question \\in {\"denied\", \"expired\"}\n    /\\ hook' = IF question = \"denied\" THEN \"deny\" ELSE \"asks at the Mac\"\n",
+      "defect": "A question with no answer in time goes to the Mac.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ARefusalStaysARefusal"
+      }
+    },
+    {
+      "file": "formal/AgentPermission.tla",
+      "action": "AskThePhone",
+      "original": "    /\\ on /\\ phone /\\ ~paused\n",
+      "replacement": "    /\\ on /\\ phone\n",
+      "defect": "The Mac asks the phone in a pause.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoQuestionInAPause"
+      }
+    },
+    {
+      "file": "formal/AgentPermission.tla",
+      "action": "RefuseALostQuestion",
+      "original": "    /\\ question = \"ended\"\n    /\\ hook' = \"deny\"\n    /\\ UNCHANGED <<round, question,",
+      "replacement": "    /\\ question = \"ended\"\n    /\\ UNCHANGED <<round, hook, question,",
+      "defect": "A lost question keeps the agent waiting.",
+      "expect": {
+        "kind": "temporal",
+        "name": "EachHookGetsAnEnd"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody tested the hook with a live session of the agent yet.",
+    "Vetro does not know what a command does."
+  ]
+}
