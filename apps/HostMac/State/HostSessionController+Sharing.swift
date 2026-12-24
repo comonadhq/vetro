@@ -84,14 +84,16 @@ extension HostSessionController {
 
     func noteScreenRecordingRequest() {
         sharing.hasAskedForScreenRecording = true
-        if sharing.setupWork.contains(.pairing) {
+        if sharing.setupWork.contains(.pairing), !hasPairedNewDevice {
             sharing.settings.setReturnsToPairDevice(true)
         }
     }
 
     func pairDeviceDidClose() async {
         dismissPairingOffer()
-        sharing.settings.setReturnsToPairDevice(false)
+        if !pairedPeers.isEmpty {
+            sharing.settings.setReturnsToPairDevice(false)
+        }
         await endSharingSetupWork(.pairing)
     }
 

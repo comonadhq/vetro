@@ -336,6 +336,9 @@ extension HostSessionController {
             pairingOfferEpoch &+= 1
             activePairingOffer = nil
             hasPairedNewDevice = session.wasNewlyPaired
+            if session.wasNewlyPaired {
+                sharing.settings.setReturnsToPairDevice(false)
+            }
             pairingOfferRenewalCount &+= 1
         }
         return (previousSessionID, previousGrant)

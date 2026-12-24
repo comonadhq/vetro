@@ -189,6 +189,22 @@ struct HostPairDeviceSheetTests {
 
         controller.openSystemSettings(for: .openScreenRecording)
         await controller.pairDeviceDidClose()
+        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == .pairDevice)
+
+        await controller.beginSharingSetupWork(.pairing)
+        controller.openSystemSettings(for: .openScreenRecording)
+        controller.pairedPeers = [PairedPeer(
+            id: "phone",
+            name: "Alex iPhone",
+            publicKey: NoisePrivateKey().publicKey,
+            pairedAtUnixSeconds: 100
+        )]
+        await controller.pairDeviceDidClose()
+        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
+
+        await controller.beginSharingSetupWork(.pairing)
+        controller.hasPairedNewDevice = true
+        controller.openSystemSettings(for: .openScreenRecording)
         #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
         #expect(HostAppBootstrap.takeRouteAtLaunch(from: .inMemory(wish: .notSet)) == .remoteAccess)
 
