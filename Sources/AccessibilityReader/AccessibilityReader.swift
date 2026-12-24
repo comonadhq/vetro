@@ -77,7 +77,7 @@ public actor AccessibilityReader {
             index += 1
             let level = try items(of: menu.element)
             readCount += level.count
-            for item in MenuRules.offered(level, opensWebPages: front.opensWebPages) {
+            for item in MenuRules.offered(level, depth: menu.path.count, opensWebPages: front.opensWebPages) {
                 let path = menu.path + [item.node.title]
                 let isReachable = menu.isReachable && item.node.isEnabled
                 if !item.node.children.isEmpty {
@@ -131,7 +131,7 @@ public actor AccessibilityReader {
                 return nil
             }
             let level = try items(of: menu.element)
-            let offered = MenuRules.offered(level, opensWebPages: opensWebPages)
+            let offered = MenuRules.offered(level, depth: depth, opensWebPages: opensWebPages)
             guard let item = offered.first(where: { $0.node.title == title }) else {
                 return nil
             }
@@ -163,9 +163,10 @@ public actor AccessibilityReader {
         }
         var nodes: [MenuNode] = []
         for child in children {
-            if let node = try nodeUnlessGone(child) {
-                nodes.append(node)
+            guard let node = try nodeUnlessGone(child) else {
+                return []
             }
+            nodes.append(node)
         }
         return nodes
     }

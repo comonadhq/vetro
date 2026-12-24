@@ -71,6 +71,25 @@ struct AccessibilityReaderTests {
         #expect(refusal(preparation) == .commandNotFound)
     }
 
+    @Test("One bookmark in a folder stays on the Mac [control:menu-personal-names]")
+    func bookmarkInAFolderStays() async throws {
+        let folder = FakeItem("Folder", items: [FakeItem("Secret plan", action: "goTo:")])
+        let menus = FakeMenus([FakeItem("Bookmarks", items: [folder, FakeItem("Edit Secret", action: "edit:")])])
+
+        #expect(try await rows(menus, "secret", isBrowser: true).map(\.path.last) == ["Edit Secret"])
+    }
+
+    @Test("A menu with an item that cannot be read gives no names [control:menu-personal-names]")
+    func menuThatIsNotCompleteGivesNoNames() async throws {
+        let menus = FakeMenus([FakeItem("Recent", items: [
+            FakeItem("Secret plan"),
+            FakeItem("Clear Menu", action: "clearRecentDocuments:")
+        ])])
+        menus.remove("Clear Menu")
+
+        #expect(try await rows(menus, "secret").isEmpty)
+    }
+
     @Test("The Apple menu is never a part of the search [control:menu-personal-names]")
     func appleMenuIsNotRead() async throws {
         #expect(try await rows(FakeMenus([]), "lock").isEmpty)

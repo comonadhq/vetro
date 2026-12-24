@@ -16,7 +16,7 @@ enum MenuRules {
     ]
     private static let sharedCommandActions: Set<String> = ["commandDispatch:"]
 
-    static func offered(_ level: [MenuNode], opensWebPages: Bool) -> [OfferedMenuItem] {
+    static func offered(_ level: [MenuNode], depth: Int, opensWebPages: Bool) -> [OfferedMenuItem] {
         guard level.count <= maxLevelCount, !level.contains(where: { $0.action == recentDocumentsAction }) else {
             return []
         }
@@ -27,7 +27,7 @@ enum MenuRules {
             }
             return !opensWebPages || !node.children.isEmpty || hasLetterShortcut(node)
                 || sharedCommandActions.contains(node.action ?? "")
-                || (node.action != nil && actions[node.action]?.count == 1)
+                || (depth == 1 && node.action != nil && actions[node.action]?.count == 1)
         }
         return uniqueByTitle(commands, actions: actions)
     }

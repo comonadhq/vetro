@@ -101,6 +101,12 @@ final class FakeMenus: AccessibilityPort {
         }
     }
 
+    func remove(_ title: String) {
+        state.withLock { state in
+            state.nodes = state.nodes.filter { $0.value.title != title }
+        }
+    }
+
     private static func add(_ item: FakeItem, to state: inout State) -> AccessibilityElement {
         let children: [AccessibilityElement] = if item.items.isEmpty {
             []

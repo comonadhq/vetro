@@ -37,11 +37,11 @@ public struct SystemAccessibilityPort: AccessibilityPort {
         guard let values = copied as? [AnyObject], values.count == Self.menuAttributes.count else {
             throw .gone
         }
-        return MenuNode(
+        return try MenuNode(
             element: element,
             title: values[0] as? String ?? "",
             isEnabled: values[2] as? Bool ?? true,
-            action: values[3] as? String,
+            action: Self.text(values[3]),
             shortcut: RawMenuShortcut(
                 character: values[4] as? String,
                 glyph: values[5] as? Int,
@@ -67,6 +67,16 @@ public struct SystemAccessibilityPort: AccessibilityPort {
         }
         try Self.check(error)
         return value
+    }
+
+    private static func text(_ value: AnyObject) throws(AccessibilityFailure) -> String? {
+        var error = AXError.success
+        if CFGetTypeID(value) == AXValueGetTypeID(),
+           AXValueGetValue(unsafeDowncast(value, to: AXValue.self), .axError, &error),
+           error != .noValue, error != .attributeUnsupported {
+            try check(error)
+        }
+        return value as? String
     }
 
     private static func check(_ error: AXError) throws(AccessibilityFailure) {
