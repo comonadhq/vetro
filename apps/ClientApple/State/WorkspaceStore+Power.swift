@@ -18,6 +18,14 @@ extension ShortPowerActionOutcome {
             false
         }
     }
+
+    var isRefusalOfTheMac: Bool {
+        if case let .completed(result, _) = self {
+            result.status != .done
+        } else {
+            false
+        }
+    }
 }
 
 extension WorkspaceStore {
@@ -31,21 +39,34 @@ extension WorkspaceStore {
         failoverTask = nil
     }
 
-    func releaseReconnect(to host: PairedHostRecord, mayHaveSlept: Bool) {
+    func releaseReconnect(to host: PairedHostRecord, after outcome: ShortPowerActionOutcome) {
         guard var hold = quickSleepHolds.removeValue(forKey: host.publicKeyHex) else {
             return
         }
         hold.runningCount -= 1
-        hold.mayHaveSlept = hold.mayHaveSlept || mayHaveSlept
+        hold.mayHaveSlept = hold.mayHaveSlept || outcome.mayHaveSlept
         guard hold.runningCount == 0 else {
             quickSleepHolds[host.publicKeyHex] = hold
             return
         }
         if hold.mayHaveSlept {
             endReconnect(toSleepingHost: host.publicKeyHex)
-        } else if let target = failoverTargetHost, target.publicKeyHex == host.publicKeyHex,
-                  failoverTask == nil, failoverStatus.isReconnecting {
+            return
+        }
+        if outcome.isRefusalOfTheMac {
+            forgetSleep(ofHost: host.publicKeyHex)
+        }
+        if let target = failoverTargetHost, target.publicKeyHex == host.publicKeyHex,
+           failoverTask == nil, failoverStatus.isReconnecting {
             beginAutomaticFailover(for: target, reason: lastErrorMessage)
+        }
+    }
+
+    private func forgetSleep(ofHost publicKeyHex: String) {
+        if activeConnectedHostPublicKeyHex == publicKeyHex,
+           productivity.pendingSleepRequestID == nil,
+           productivity.suppressAutoFailoverForSleepToken == activeSessionToken {
+            productivity.suppressAutoFailoverForSleepToken = nil
         }
     }
 
@@ -57,6 +78,7 @@ extension WorkspaceStore {
             && closingDroppedSession?.hostPublicKeyHex == publicKeyHex
         if failoverTargetHost?.publicKeyHex == publicKeyHex || isClosingItsSession {
             cancelFailover()
+            recordWidgetHostPowerState(forHostPublicKeyHex: publicKeyHex, powerState: .asleep)
         }
     }
 

@@ -108,7 +108,7 @@ extension WorkspaceStore {
             return
         }
         await withTaskGroup(of: Void.self) { group in
-            for host in pairedHosts where each || needsCheck(host) {
+            for host in pairedHosts where quickSleepHolds[host.publicKeyHex] == nil && (each || needsCheck(host)) {
                 group.addTask { await self.check(host) }
             }
         }

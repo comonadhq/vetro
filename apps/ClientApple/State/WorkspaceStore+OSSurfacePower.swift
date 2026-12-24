@@ -278,7 +278,7 @@ extension WorkspaceStore {
             }
         }.value
         if action == .sleep {
-            releaseReconnect(to: record, mayHaveSlept: outcome.mayHaveSlept)
+            releaseReconnect(to: record, after: outcome)
         }
         return outcome
     }

@@ -317,6 +317,7 @@
     "apps/ClientAppleTests/RecentWindowTests.swift",
     "apps/HostMacTests/HostPeerRemovalTests.swift",
     "apps/HostMacTests/HostPowerAnswerTests.swift",
+    "apps/ClientAppleTests/QuickSleepMacStateTests.swift",
     "apps/ClientAppleTests/OpenWindowTests.swift",
     "apps/ClientAppleTests/MacCheckTests.swift"
   ],
@@ -2409,7 +2410,9 @@
         "other-action-keeps-reconnect",
         "two-quick-sleeps",
         "drop-during-quick-sleep",
-        "ended-reconnect-stays-ended"
+        "ended-reconnect-stays-ended",
+        "uncertain-sleep-state",
+        "refusal-proves-awake"
       ]
     },
     {

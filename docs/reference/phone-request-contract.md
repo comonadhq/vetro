@@ -20,6 +20,8 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 
 - While a quick Sleep runs, no reconnect dials that Mac (`QuickSleepHold` in `apps/ClientApple/State/WorkspaceStore+Power.swift`). A dial that runs stops first. A Session that drops in this time also waits.
 - When the Mac may sleep, the reconnect ends. When the Mac refuses the Sleep, or the phone does not reach the Mac, the reconnect starts again.
+- The first screen does not check that Mac while a quick Sleep runs. When its Session drops and the Mac may sleep, the row and the widget say Asleep.
+- When the Mac refuses a Sleep, it is awake. A later loss of the Session then starts a reconnect, also after an earlier Sleep with no answer.
 - Two quick Sleeps for one Mac share this rule. The reconnect starts again only after the last one, and only when none of them may have reached the Mac.
 - All else changes the reconnect as it does with no quick Sleep: a lock, the background, a removed Mac, a new network and the person.
 - A quick Lock and a request for another Mac do not touch the reconnect.
@@ -52,6 +54,7 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 | PHONE-REQ-2 | `locked-phone-no-probe` | `Tests/NetworkAdaptersTests/QuickPowerPermissionTests.swift` |
 | PHONE-REQ-3 | `removed-mac-no-action`, `removed-mac-no-request` | `apps/ClientAppleTests/PhonePowerRequestTests.swift` |
 | PHONE-REQ-4 | `quick-sleep-ends-reconnect`, `quick-sleep-closes-dial`, `refused-sleep-reconnects`, `other-action-keeps-reconnect`, `two-quick-sleeps`, `drop-during-quick-sleep`, `ended-reconnect-stays-ended` | `apps/ClientAppleTests/QuickSleepReconnectTests.swift` |
+| PHONE-REQ-4 | `uncertain-sleep-state`, `refusal-proves-awake` | `apps/ClientAppleTests/QuickSleepMacStateTests.swift` |
 | PHONE-REQ-5 | `wake-replaced`, `wake-other-mac` | `apps/ClientAppleTests/ReplacedWakeTests.swift` |
 | PHONE-REQ-5 | `wake-address-limit` | `Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift` |
 | PHONE-REQ-5 | `wake-no-link-local` | `apps/HostMacTests/HostWakeOnLANTests.swift` |
