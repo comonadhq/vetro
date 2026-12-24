@@ -144,6 +144,7 @@ swiftformat --lint .
 | `Sources/NetworkAdapters` | QUIC, Dual-WSS, Bonjour, handshake I/O |
 | `Sources/CapturePipeline` | ScreenCaptureKit capture and VideoToolbox encode (macOS) |
 | `Sources/InputEngine` | `CGEvent` injection (macOS) |
+| `Sources/AccessibilityReader` | Menu commands of the front app through Accessibility (macOS) |
 | `Sources/VirtualDisplaySPI` | `CGVirtualDisplay` shim (macOS) |
 | `Sources/VirtualDisplayRuntime` | Vetro Display lifecycle (macOS) |
 | `Sources/VetroFuzz` | Deterministic fuzz executable |

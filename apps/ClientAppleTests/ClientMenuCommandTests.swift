@@ -83,8 +83,8 @@ struct ClientMenuCommandTests {
 
         phone.store.openMenuSearch()
         phone.store.setMenuSearchWord("save")
-        try await phone.store.runMenuCommand(phone.command("Save"))
         #expect(phone.store.menus.searchID == nil)
+        try await phone.store.runMenuCommand(phone.command("Save"))
         #expect(await phone.runs().isEmpty)
 
         phone.store.openMenuSearch()
