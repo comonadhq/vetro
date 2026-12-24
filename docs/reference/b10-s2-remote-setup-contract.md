@@ -124,6 +124,8 @@ Before the walk, make sure of these conditions:
 
 ### Run 1. First launch to a cellular Session
 
+This run used the B10/S2 build. `docs/reference/b20-s3-first-run-contract.md` holds the present first run.
+
 | # | Do | See |
 |---|---|---|
 | 1 | Start a timer. Open Vetro for Mac for the first time. | The Remote Setup window opens. It offers Tailscale with "Private, no domain needed". Cloudflare Tunnel shows "Uses your own domain". |

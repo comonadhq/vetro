@@ -278,6 +278,7 @@
     "apps/ClientAppleTests/ClientDeviceDisplayTests.swift",
     "apps/HostMacTests/HostVetroDisplayTests.swift",
     "apps/ClientAppleTests/DeviceDisplayViewTests.swift",
+    "apps/ClientAppleTests/PairingSheetTests.swift",
     "apps/ClientAppleTests/FirstRunPairingTests.swift",
     "apps/ClientAppleTests/ClientTailnetJoinTests.swift",
     "apps/HostMacTests/HostPairDeviceSheetTests.swift"
@@ -2024,21 +2025,25 @@
       "criterion": "FIRST-OPEN-1",
       "controls": [
         "client-pair-opens-session",
-        "client-pair-scan-again",
         "client-pair-root"
       ]
     },
     {
       "criterion": "FIRST-STOP-1",
       "controls": [
-        "client-pair-close-no-session"
+        "client-pair-close-no-session",
+        "client-pair-close-forgets",
+        "client-pair-lock"
       ]
     },
     {
       "criterion": "FIRST-WORDS-1",
       "controls": [
         "client-setup-plain-words",
-        "client-setup-plain-texts"
+        "client-setup-plain-texts",
+        "client-typed-words",
+        "client-mac-button-name",
+        "client-pair-answer"
       ]
     },
     {
@@ -2051,20 +2056,37 @@
       "criterion": "FIRST-TRUST-1",
       "controls": [
         "client-nearby-macs",
-        "client-pair-address"
+        "client-pair-address",
+        "client-pair-address-sheet"
       ]
     },
     {
       "criterion": "FIRST-PERMIT-1",
       "controls": [
         "host-pair-permission",
-        "host-pair-permission-ask"
+        "host-pair-permission-ask",
+        "host-pair-return"
       ]
     },
     {
       "criterion": "FIRST-CODE-1",
       "controls": [
-        "host-pair-no-new-code"
+        "host-pair-no-new-code",
+        "host-pair-status"
+      ]
+    },
+    {
+      "criterion": "FIRST-RETRY-1",
+      "controls": [
+        "client-pair-scan-again",
+        "client-pair-dead-code",
+        "host-pair-refused-code"
+      ]
+    },
+    {
+      "criterion": "FIRST-BUSY-1",
+      "controls": [
+        "host-pair-busy-line"
       ]
     }
   ],

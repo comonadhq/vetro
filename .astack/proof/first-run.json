@@ -28,6 +28,14 @@
       "obligation": "FIRST-PERMIT-1"
     },
     {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "FIRST-RETRY-1"
+    },
+    {
+      "path": "apps/website/**",
+      "obligation": "FIRST-OPEN-1"
+    },
+    {
       "path": "docs/**",
       "obligation": "FIRST-OPEN-1"
     },
@@ -65,6 +73,14 @@
       {
         "name": "The Mac makes no code that nobody asked for.",
         "modelRef": "NobodyGetsACodeByItself"
+      },
+      {
+        "name": "After a failure, the phone scans only after a tap.",
+        "modelRef": "ThePhoneScansOnlyAfterATap"
+      },
+      {
+        "name": "The Mac shows no code that a failed pairing used.",
+        "modelRef": "NobodySeesAUsedCode"
       }
     ],
     "adrs": [
@@ -82,7 +98,9 @@
         "FIRST-DIGITS-1",
         "FIRST-TRUST-1",
         "FIRST-PERMIT-1",
-        "FIRST-CODE-1"
+        "FIRST-CODE-1",
+        "FIRST-RETRY-1",
+        "FIRST-BUSY-1"
       ]
     }
   },
@@ -146,6 +164,10 @@
       {
         "name": "Show the 6 digits always",
         "rejectedBecause": "For a normal code the Mac shows none, so nobody can compare them."
+      },
+      {
+        "name": "Scan again when the code was out of view for one second",
+        "rejectedBecause": "A phone that still points at the Mac shows no reason why nothing happens."
       }
     ],
     "relation": [
@@ -187,14 +209,30 @@
       {
         "concrete": {
           "path": "apps/HostMac/State/HostSessionController+PairingOffer.swift",
-          "symbol": "dismissPairingOffer"
+          "symbol": "pairAnotherDevice"
         },
         "modelAction": "AskForCode"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+PairingOffer.swift",
+          "symbol": "replaceUsedPairingOffer"
+        },
+        "modelAction": "PairingFails"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Pairing/PairingAttempt.swift",
+          "symbol": "lookAgain"
+        },
+        "modelAction": "TapScan"
       }
     ],
     "omitted": [
       "The texts, the digits and the found names have no steps in time. Tests hold them.",
-      "The expiry of a code is in HostRemoteSetupTests."
+      "The expiry of a code is in HostRemoteSetupTests.",
+      "The Mac shows the code while its pairing runs. The model has no step for this time.",
+      "The rule for one device that controls the Mac is in the arbiter. A test holds the line that names it."
     ]
   },
   "model": {
@@ -202,7 +240,7 @@
     "config": "formal/FirstRun.cfg",
     "dependencies": [],
     "bounds": [
-      "One phone, one Mac and 5 events: a sheet, a lock or a wish for a code."
+      "One phone, one Mac and 5 events: a sheet, a lock, a tap or a wish for a code."
     ],
     "fairness": [
       "WF_vars(PairingEnds)",
@@ -213,10 +251,13 @@
       "TypeOK",
       "AClosedSheetOpensNothing",
       "NothingOpensBehindTheLock",
-      "NobodyGetsACodeByItself"
+      "NobodyGetsACodeByItself",
+      "ThePhoneScansOnlyAfterATap",
+      "NobodySeesAUsedCode"
     ],
     "properties": [
-      "AScanOpensTheSession"
+      "AScanOpensTheSession",
+      "AFailureGetsANewCode"
     ]
   },
   "negative": [
@@ -252,10 +293,33 @@
         "kind": "invariant",
         "name": "NobodyGetsACodeByItself"
       }
+    },
+    {
+      "file": "formal/FirstRun.tla",
+      "action": "Scan",
+      "original": "    /\\ looking\n",
+      "replacement": "",
+      "defect": "The camera sends the same code again after a failure.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ThePhoneScansOnlyAfterATap"
+      }
+    },
+    {
+      "file": "formal/FirstRun.tla",
+      "action": "PairingFails",
+      "original": "    /\\ code' = \"none\"\n",
+      "replacement": "    /\\ code' = \"used\"\n",
+      "defect": "The Mac keeps the code of a failed pairing.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NobodySeesAUsedCode"
+      }
     }
   ],
   "limits": [
-    "No automated test grants a macOS permission. The walk in the contract does this.",
+    "No automated test grants a macOS permission or restarts the app. The walk in the contract does this.",
+    "The simulator has no camera, so the tests start at the scanned text.",
     "Nobody counted the taps with a new person yet."
   ]
 }

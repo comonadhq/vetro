@@ -3,12 +3,16 @@ EXTENDS Naturals
 
 CONSTANT EventLimit
 
-VARIABLES sheet, pairing, waiting, locked, session, code, asked, events, openedLate, openedLocked, unaskedCode
+VARIABLES sheet, looking, pairing, waiting, locked, session, code, asked, events, openedLate, openedLocked, unaskedCode,
+    scannedAlone
 
-vars == <<sheet, pairing, waiting, locked, session, code, asked, events, openedLate, openedLocked, unaskedCode>>
+vars == <<sheet, looking, pairing, waiting, locked, session, code, asked, events, openedLate, openedLocked, unaskedCode,
+    scannedAlone>>
 
 Init ==
     /\ sheet = FALSE
+    /\ looking = FALSE
+    /\ scannedAlone = FALSE
     /\ pairing = "idle"
     /\ waiting = FALSE
     /\ locked = FALSE
@@ -28,21 +32,25 @@ OpenSheet ==
     /\ pairing = "idle"
     /\ ~waiting
     /\ sheet' = TRUE
+    /\ looking' = TRUE
     /\ events' = events + 1
-    /\ UNCHANGED <<pairing, waiting, locked, session, code, asked, openedLate, openedLocked, unaskedCode>>
+    /\ UNCHANGED <<pairing, waiting, locked, session, code, asked, openedLate, openedLocked, unaskedCode, scannedAlone>>
 
 Scan ==
     /\ sheet
     /\ pairing = "idle"
     /\ code = "live"
+    /\ looking
     /\ pairing' = "running"
+    /\ looking' = FALSE
+    /\ scannedAlone' = (scannedAlone \/ ~looking)
     /\ UNCHANGED <<sheet, waiting, locked, session, code, asked, events, openedLate, openedLocked, unaskedCode>>
 
 CloseSheet ==
     /\ sheet
     /\ sheet' = FALSE
     /\ pairing' = IF pairing = "running" THEN "cancelled" ELSE pairing
-    /\ UNCHANGED <<waiting, locked, session, code, asked, events, openedLate, openedLocked, unaskedCode>>
+    /\ UNCHANGED <<waiting, locked, session, code, asked, events, openedLate, openedLocked, unaskedCode, looking, scannedAlone>>
 
 Lock ==
     /\ events < EventLimit
@@ -51,12 +59,12 @@ Lock ==
     /\ sheet' = FALSE
     /\ pairing' = IF pairing = "running" THEN "cancelled" ELSE pairing
     /\ events' = events + 1
-    /\ UNCHANGED <<waiting, session, code, asked, openedLate, openedLocked, unaskedCode>>
+    /\ UNCHANGED <<waiting, session, code, asked, openedLate, openedLocked, unaskedCode, looking, scannedAlone>>
 
 Unlock ==
     /\ locked
     /\ locked' = FALSE
-    /\ UNCHANGED <<sheet, pairing, waiting, session, code, asked, events, openedLate, openedLocked, unaskedCode>>
+    /\ UNCHANGED <<sheet, pairing, waiting, session, code, asked, events, openedLate, openedLocked, unaskedCode, looking, scannedAlone>>
 
 PairingEnds ==
     /\ pairing \in {"running", "cancelled"}
@@ -66,7 +74,23 @@ PairingEnds ==
     /\ pairing' = "idle"
     /\ code' = "none"
     /\ asked' = FALSE
-    /\ UNCHANGED <<locked, session, events, openedLocked, unaskedCode>>
+    /\ UNCHANGED <<locked, session, events, openedLocked, unaskedCode, looking, scannedAlone>>
+
+PairingFails ==
+    /\ pairing \in {"running", "cancelled"}
+    /\ pairing' = "idle"
+    /\ code' = "none"
+    /\ asked' = TRUE
+    /\ UNCHANGED <<sheet, waiting, locked, session, events, openedLate, openedLocked, unaskedCode, looking, scannedAlone>>
+
+TapScan ==
+    /\ events < EventLimit
+    /\ sheet
+    /\ ~looking
+    /\ pairing = "idle"
+    /\ looking' = TRUE
+    /\ events' = events + 1
+    /\ UNCHANGED <<sheet, pairing, waiting, locked, session, code, asked, openedLate, openedLocked, unaskedCode, scannedAlone>>
 
 OpenSession ==
     /\ waiting
@@ -74,26 +98,26 @@ OpenSession ==
     /\ waiting' = FALSE
     /\ session' = ~locked
     /\ openedLocked' = (openedLocked \/ (session' /\ locked))
-    /\ UNCHANGED <<sheet, pairing, locked, code, asked, events, openedLate, unaskedCode>>
+    /\ UNCHANGED <<sheet, pairing, locked, code, asked, events, openedLate, unaskedCode, looking, scannedAlone>>
 
 EndSession ==
     /\ session
     /\ session' = FALSE
-    /\ UNCHANGED <<sheet, pairing, waiting, locked, code, asked, events, openedLate, openedLocked, unaskedCode>>
+    /\ UNCHANGED <<sheet, pairing, waiting, locked, code, asked, events, openedLate, openedLocked, unaskedCode, looking, scannedAlone>>
 
 AskForCode ==
     /\ events < EventLimit
     /\ code = "none"
     /\ asked' = TRUE
     /\ events' = events + 1
-    /\ UNCHANGED <<sheet, pairing, waiting, locked, session, code, openedLate, openedLocked, unaskedCode>>
+    /\ UNCHANGED <<sheet, pairing, waiting, locked, session, code, openedLate, openedLocked, unaskedCode, looking, scannedAlone>>
 
 MakeCode ==
     /\ code = "none"
     /\ asked
     /\ code' = "live"
     /\ unaskedCode' = (unaskedCode \/ ~asked)
-    /\ UNCHANGED <<sheet, pairing, waiting, locked, session, asked, events, openedLate, openedLocked>>
+    /\ UNCHANGED <<sheet, pairing, waiting, locked, session, asked, events, openedLate, openedLocked, looking, scannedAlone>>
 
 Rest ==
     /\ events = EventLimit
@@ -106,6 +130,8 @@ Next ==
     \/ Lock
     \/ Unlock
     \/ PairingEnds
+    \/ PairingFails
+    \/ TapScan
     \/ OpenSession
     \/ EndSession
     \/ AskForCode
@@ -116,11 +142,13 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(PairingEnds) /\ WF_vars(OpenSession) /\
 
 TypeOK ==
     /\ sheet \in BOOLEAN
+    /\ looking \in BOOLEAN
+    /\ scannedAlone \in BOOLEAN
     /\ pairing \in {"idle", "running", "cancelled"}
     /\ waiting \in BOOLEAN
     /\ locked \in BOOLEAN
     /\ session \in BOOLEAN
-    /\ code \in {"live", "none"}
+    /\ code \in {"live", "none", "used"}
     /\ asked \in BOOLEAN
     /\ events \in 0..EventLimit
     /\ openedLate \in BOOLEAN
@@ -130,6 +158,9 @@ TypeOK ==
 AClosedSheetOpensNothing == ~openedLate
 NothingOpensBehindTheLock == ~openedLocked
 NobodyGetsACodeByItself == ~unaskedCode
+ThePhoneScansOnlyAfterATap == ~scannedAlone
+NobodySeesAUsedCode == code # "used"
+AFailureGetsANewCode == (code = "none" /\ asked) ~> (code = "live")
 AScanOpensTheSession == (waiting /\ ~locked) ~> (session \/ locked)
 
 ====
