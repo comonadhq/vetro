@@ -30,9 +30,11 @@ import { socialMetadata } from "@/lib/metadata";
 import {
   abilityBlocks,
   codePoints,
+  downloadBody,
   heroBeta,
   heroFinePrint,
   heroLead,
+  heroProofPoints,
   macAppTabs,
   routeCards,
   routeScreens,
@@ -127,7 +129,7 @@ test("home title, description, and h1", () => {
   assert.ok(site.title.length <= 60);
   assert.equal(
     site.description,
-    "Vetro is open-source remote control for your Mac, built for iPhone and iPad. End-to-end encrypted. 3 free days, then $24.99 a year or $49.99 once.",
+    "Vetro is open-source remote control for your Mac, built for iPhone and iPad. End-to-end encrypted. $24.99 a year with 3 free days, or $49.99 once.",
   );
   assert.ok(site.description.length <= 155);
   assert.equal(site.h1, "Open-source Mac remote for iPhone and iPad");
@@ -505,6 +507,29 @@ test("the site offers one plan and no free Mac [control:site-one-plan]", () => {
     for (const offer of oldOffers) {
       assert.doesNotMatch(source, offer, file);
     }
+  }
+});
+
+test("each text about the free days gives them to the yearly plan", () => {
+  const app = softwareApplicationJsonLd();
+  const copy = [
+    site.description,
+    plainText(heroLead),
+    ...heroProofPoints,
+    downloadBody,
+    ...specsRows.map((row) => row.value),
+    ...plans.map((plan) => `${plan.price} ${plan.cadence} ${plainText(plan.body)}`),
+    ...faqs.map(faqAnswerText),
+    ...copyStrings(guides),
+    ...llmsTxt().split("\n"),
+    ...app.featureList,
+    ...app.offers.map((offer) => offer.name),
+    readFileSync("src/app/opengraph-image.tsx", "utf8"),
+  ];
+  const freeDays = copy.filter((entry) => /3 (free )?days/.test(entry));
+  assert.ok(freeDays.length > 0);
+  for (const entry of freeDays) {
+    assert.match(entry, /yearly|\$24\.99 a year (after|with) 3 free days/i);
   }
 });
 
