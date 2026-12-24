@@ -97,7 +97,7 @@ struct PlanSettingsView: View {
         case .once(_?):
             KitActionRow(title: PersonalUpgradeCopy.cancelLabel, action: manageSubscription)
         case .paymentFailed:
-            KitActionRow(title: PersonalUpgradeCopy.restoreLabel, action: onOpenPlanPage)
+            KitRow(title: PersonalUpgradeCopy.restoreLabel, action: onOpenPlanPage) { KitChevron() }
         case .none, .ended, .once(nil):
             EmptyView()
         }

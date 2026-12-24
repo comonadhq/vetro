@@ -67,6 +67,7 @@ Add a function in four steps:
 | FIND-2 | `function-search-home`, `function-search-order`, `function-names` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `function-page-opens`, `function-mark-ends`, `function-mark-controls` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `first-screen-search-opens`, `commands-open-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| FIND-2 | `plan-restore-link` | `apps/ClientAppleTests/PaymentPageTests.swift` |
 | FIND-3 | `function-search-macs` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-4 | `tool-blocks`, `display-blocks`, `unlock-blocks`, `device-blocks`, `wake-blocks` | `apps/ClientAppleTests/FunctionBlockTests.swift` |
 | FIND-4 | `function-stays` | `apps/ClientAppleTests/VetroFunctionTests.swift` |

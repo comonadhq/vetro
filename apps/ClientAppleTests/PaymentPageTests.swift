@@ -222,6 +222,19 @@ struct PaymentPageTests {
         #expect(PlanDetails(row.plan, subscription: row.subscription, now: afternoon) == row.details)
     }
 
+    @Test("After a failed payment, Plan leads to the button that restores [control:plan-restore-link]", arguments: [
+        (SubscriptionRecord.Renewal.retriesPayment, VetroFunction?.some(.restorePurchases)),
+        (.stops, nil)
+    ])
+    @MainActor
+    func planLeadsToTheRestoreButton(renewal: SubscriptionRecord.Renewal, shown: VetroFunction?) async throws {
+        let store = try await SessionPhone.start(hasPlan: false).store
+        store.payment.subscription = Self.record(renewal, endsAt: .distantPast)
+        store.openPlanPageAfterSettings()
+        #expect(store.isPlanPagePresented)
+        #expect(store.shownFunction == shown)
+    }
+
     private static func record(
         _ renewal: SubscriptionRecord.Renewal,
         endsAt: Date = trialEnd,

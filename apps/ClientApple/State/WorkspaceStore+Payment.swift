@@ -35,6 +35,13 @@ extension WorkspaceStore {
         )
     }
 
+    func openPlanPageAfterSettings() {
+        if case .paymentFailed = planDetails {
+            shownFunction = .restorePurchases
+        }
+        isPlanPagePresented = true
+    }
+
     func loadStoreProducts() async {
         productLoad = nil
         productLoad = await entitlementAdapter.loadProducts()

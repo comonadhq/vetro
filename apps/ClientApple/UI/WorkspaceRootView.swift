@@ -402,7 +402,7 @@ private extension WorkspaceRootView {
                 store.openMac(host)
             }
         case .planPage:
-            store.showPlanPage()
+            store.openPlanPageAfterSettings()
         case let .tailnetSignIn(sheet):
             store.tailnetSignInSheet = sheet
         }
