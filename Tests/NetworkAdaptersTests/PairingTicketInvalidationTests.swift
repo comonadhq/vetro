@@ -257,6 +257,7 @@ struct PairingTicketInvalidationTests {
 
     @Test("Pure PairingRegistryState transitions supersede, expire, replay, and clear offers without side effects")
     func purePairingRegistryStateTransitions() {
+        let uptime = ContinuousClock.now
         let first = PairingTicket(preSharedKey: .generate(), expiresAtUnixSeconds: 200, mode: .qrCode)
         let second = PairingTicket(preSharedKey: .generate(), expiresAtUnixSeconds: 210, mode: .manualDetails)
         let third = PairingTicket(preSharedKey: .generate(), expiresAtUnixSeconds: 220, mode: .qrCode)
@@ -267,15 +268,19 @@ struct PairingTicketInvalidationTests {
         let afterSecond = afterFirst.issuing(second)
         #expect(!afterSecond.isOfferCurrent(first.offerID))
         #expect(afterSecond.isOfferCurrent(second.offerID))
-        let staleConsume = afterSecond.consuming(ticketID: first.ticketID, nowUnixSeconds: 150)
+        let staleConsume = afterSecond.consuming(ticketID: first.ticketID, nowUnixSeconds: 150, monotonicNow: uptime)
         #expect(staleConsume.result == .failure(.pairingNotActive))
         #expect(staleConsume.next == afterSecond)
 
-        let validConsume = afterSecond.consuming(ticketID: second.ticketID, nowUnixSeconds: 150)
+        let validConsume = afterSecond.consuming(ticketID: second.ticketID, nowUnixSeconds: 150, monotonicNow: uptime)
         #expect(validConsume.result == .success(second))
         #expect(validConsume.next.isOfferCurrent(second.offerID))
 
-        let replayConsume = validConsume.next.consuming(ticketID: second.ticketID, nowUnixSeconds: 151)
+        let replayConsume = validConsume.next.consuming(
+            ticketID: second.ticketID,
+            nowUnixSeconds: 151,
+            monotonicNow: uptime
+        )
         #expect(replayConsume.result == .failure(.pairingTokenReplayed))
         #expect(replayConsume.next == validConsume.next)
 
@@ -283,28 +288,35 @@ struct PairingTicketInvalidationTests {
         #expect(!dismissed.isOfferCurrent(third.offerID))
         #expect(dismissed.invalidatingActiveTickets() == dismissed)
         #expect(
-            dismissed.consuming(ticketID: third.ticketID, nowUnixSeconds: 152).result
+            dismissed.consuming(ticketID: third.ticketID, nowUnixSeconds: 152, monotonicNow: uptime).result
                 == .failure(.pairingNotActive)
         )
         #expect(
-            dismissed.consuming(ticketID: second.ticketID, nowUnixSeconds: 152).result
+            dismissed.consuming(ticketID: second.ticketID, nowUnixSeconds: 152, monotonicNow: uptime).result
                 == .failure(.pairingTokenReplayed)
         )
 
         let expiredConsume = PairingRegistryState().issuing(first).consuming(
             ticketID: first.ticketID,
-            nowUnixSeconds: first.expiresAtUnixSeconds
+            nowUnixSeconds: first.expiresAtUnixSeconds,
+            monotonicNow: uptime
         )
         #expect(expiredConsume.result == .failure(.pairingTokenExpired))
         #expect(!expiredConsume.next.isOfferCurrent(first.offerID))
         #expect(
-            expiredConsume.next.consuming(ticketID: first.ticketID, nowUnixSeconds: 150).result
+            expiredConsume.next.consuming(ticketID: first.ticketID, nowUnixSeconds: 150, monotonicNow: uptime).result
                 == .failure(.pairingTokenReplayed)
         )
 
-        let purged = PairingRegistryState().issuing(first).purgingExpired(nowUnixSeconds: first.expiresAtUnixSeconds)
+        let purged = PairingRegistryState().issuing(first).purgingExpired(
+            nowUnixSeconds: first.expiresAtUnixSeconds,
+            monotonicNow: uptime
+        )
         #expect(!purged.isOfferCurrent(first.offerID))
-        #expect(purged.consuming(ticketID: first.ticketID, nowUnixSeconds: 150).result == .failure(.pairingNotActive))
+        #expect(
+            purged.consuming(ticketID: first.ticketID, nowUnixSeconds: 150, monotonicNow: uptime).result
+                == .failure(.pairingNotActive)
+        )
     }
 }
 

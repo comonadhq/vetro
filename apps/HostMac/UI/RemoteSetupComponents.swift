@@ -1,3 +1,4 @@
+import NetworkAdapters
 import SwiftUI
 
 struct PairingCodeTile: View {
@@ -71,11 +72,11 @@ private struct VetroMarkShape: Shape {
 }
 
 struct PairingTicketRing: View {
-    let expiresAtUnixSeconds: Int64
+    let ticket: PairingTicket
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let now = Int64(context.date.timeIntervalSince1970)
+            let secondsLeft = ticket.secondsLeft(nowUnixSeconds: Int64(context.date.timeIntervalSince1970))
             HStack(spacing: 8) {
                 ZStack {
                     Circle()
@@ -83,16 +84,13 @@ struct PairingTicketRing: View {
                     Circle()
                         .trim(
                             from: 0,
-                            to: pairingTicketFractionRemaining(
-                                expiresAtUnixSeconds: expiresAtUnixSeconds,
-                                nowUnixSeconds: now
-                            )
+                            to: pairingTicketFractionRemaining(secondsLeft: secondsLeft)
                         )
                         .stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
                 .frame(width: 16, height: 16)
-                Text("New code in \(max(0, expiresAtUnixSeconds - now)) s")
+                Text("New code in \(secondsLeft) s")
                     .font(.callout)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

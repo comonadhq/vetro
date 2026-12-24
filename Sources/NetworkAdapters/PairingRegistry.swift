@@ -25,19 +25,31 @@ public struct PairingTicket: Equatable, Sendable {
     public let ticketID: Data
     public let preSharedKey: NoisePreSharedKey
     public let expiresAtUnixSeconds: Int64
+    public let deadline: ContinuousClock.Instant
     public let mode: PairingChannelMode
 
     public init(
         offerID: UUID = UUID(),
         preSharedKey: NoisePreSharedKey,
         expiresAtUnixSeconds: Int64,
+        deadline: ContinuousClock.Instant = .now + .seconds(defaultTTLSeconds),
         mode: PairingChannelMode
     ) {
         self.offerID = offerID
         ticketID = Self.deriveTicketID(from: preSharedKey)
         self.preSharedKey = preSharedKey
         self.expiresAtUnixSeconds = expiresAtUnixSeconds
+        self.deadline = deadline
         self.mode = mode
+    }
+
+    public func secondsLeft(
+        nowUnixSeconds: Int64,
+        monotonicNow: ContinuousClock.Instant = .now
+    ) -> Int64 {
+        let untilDeadline = monotonicNow.duration(to: deadline).components
+        let startedSeconds = untilDeadline.seconds + (untilDeadline.attoseconds > 0 ? 1 : 0)
+        return max(0, min(expiresAtUnixSeconds - nowUnixSeconds, startedSeconds))
     }
 
     public static func deriveTicketID(from preSharedKey: NoisePreSharedKey) -> Data {
@@ -135,10 +147,11 @@ public struct PairingRegistryState: Equatable, Sendable {
         return next
     }
 
-    public func purgingExpired(nowUnixSeconds: Int64) -> Self {
+    public func purgingExpired(nowUnixSeconds: Int64, monotonicNow: ContinuousClock.Instant) -> Self {
         var next = self
         for (ticketID, record) in next.records {
-            if case let .active(ticket) = record, nowUnixSeconds >= ticket.expiresAtUnixSeconds {
+            if case let .active(ticket) = record,
+               ticket.secondsLeft(nowUnixSeconds: nowUnixSeconds, monotonicNow: monotonicNow) == 0 {
                 next.records.removeValue(forKey: ticketID)
                 if next.activeOfferID == ticket.offerID {
                     next.activeOfferID = nil
@@ -150,7 +163,8 @@ public struct PairingRegistryState: Equatable, Sendable {
 
     public func consuming(
         ticketID: Data,
-        nowUnixSeconds: Int64
+        nowUnixSeconds: Int64,
+        monotonicNow: ContinuousClock.Instant
     ) -> (result: Result<PairingTicket, NetworkAdapterError>, next: Self) {
         guard ticketID.count == PairingTicket.ticketIDByteCount else {
             return (.failure(.invalidHandshakeHeader), self)
@@ -164,7 +178,7 @@ public struct PairingRegistryState: Equatable, Sendable {
         case let .active(ticket):
             var next = self
             next.records[ticketID] = .consumed
-            guard nowUnixSeconds < ticket.expiresAtUnixSeconds else {
+            guard ticket.secondsLeft(nowUnixSeconds: nowUnixSeconds, monotonicNow: monotonicNow) > 0 else {
                 if next.activeOfferID == ticket.offerID {
                     next.activeOfferID = nil
                 }
@@ -181,8 +195,15 @@ public struct PairingRegistryState: Equatable, Sendable {
 
 public actor PairingRegistry {
     private let state = Mutex(PairingRegistryState())
+    private let monotonicNow: @Sendable () -> ContinuousClock.Instant
 
-    public init() {}
+    public init(monotonicNow: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }) {
+        self.monotonicNow = monotonicNow
+    }
+
+    nonisolated func secondsLeft(of ticket: PairingTicket, nowUnixSeconds: Int64) -> Int64 {
+        ticket.secondsLeft(nowUnixSeconds: nowUnixSeconds, monotonicNow: monotonicNow())
+    }
 
     public func issueTicket(
         mode: PairingChannelMode,
@@ -194,6 +215,7 @@ public actor PairingRegistry {
         let ticket = PairingTicket(
             preSharedKey: preSharedKey,
             expiresAtUnixSeconds: nowUnixSeconds + clampedTTL,
+            deadline: monotonicNow() + .seconds(clampedTTL),
             mode: mode
         )
         state.withLock { current in
@@ -213,6 +235,7 @@ public actor PairingRegistry {
         let ticket = PairingTicket(
             preSharedKey: preSharedKey,
             expiresAtUnixSeconds: nowUnixSeconds + clampedTTL,
+            deadline: monotonicNow() + .seconds(clampedTTL),
             mode: mode
         )
         state.withLock { current in
@@ -245,7 +268,11 @@ public actor PairingRegistry {
 
     public func consume(ticketID: Data, nowUnixSeconds: Int64) throws(NetworkAdapterError) -> PairingTicket {
         let result = state.withLock { current -> Result<PairingTicket, NetworkAdapterError> in
-            let transition = current.consuming(ticketID: ticketID, nowUnixSeconds: nowUnixSeconds)
+            let transition = current.consuming(
+                ticketID: ticketID,
+                nowUnixSeconds: nowUnixSeconds,
+                monotonicNow: monotonicNow()
+            )
             current = transition.next
             return transition.result
         }
@@ -254,7 +281,7 @@ public actor PairingRegistry {
 
     public func purgeExpired(nowUnixSeconds: Int64) {
         state.withLock { current in
-            current = current.purgingExpired(nowUnixSeconds: nowUnixSeconds)
+            current = current.purgingExpired(nowUnixSeconds: nowUnixSeconds, monotonicNow: monotonicNow())
         }
     }
 }

@@ -310,6 +310,8 @@
     "Tests/NetworkAdaptersTests/ForgedRejectionTests.swift",
     "apps/ClientAppleTests/ClientPairingTests+ForgedRejection.swift",
     "Tests/NetworkAdaptersTests/FirstMessageLimitTests.swift",
+    "Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift",
+    "apps/HostMacTests/HostPairingCodeClockTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
@@ -2475,6 +2477,15 @@
         "approval-message-limit",
         "short-power-preauth-frame-bounds",
         "short-power-unauth-connection-cap"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-5",
+      "controls": [
+        "pairing-code-both-clocks",
+        "approval-clock-step",
+        "host-code-clock-step",
+        "host-code-clock-forward"
       ]
     },
     {

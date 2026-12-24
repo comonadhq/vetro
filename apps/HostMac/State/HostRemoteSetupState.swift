@@ -181,9 +181,8 @@ func newTailnetJoin(previous: [PairedPeer], current: [PairedPeer], peerPublicKey
     return previousNodeID == nodeID ? nil : joined
 }
 
-func pairingTicketFractionRemaining(expiresAtUnixSeconds: Int64, nowUnixSeconds: Int64) -> Double {
-    let remaining = Double(expiresAtUnixSeconds - nowUnixSeconds) / Double(PairingTicket.defaultTTLSeconds)
-    return min(1, max(0, remaining))
+func pairingTicketFractionRemaining(secondsLeft: Int64) -> Double {
+    min(1, Double(secondsLeft) / Double(PairingTicket.defaultTTLSeconds))
 }
 
 extension TailnetNodeState {

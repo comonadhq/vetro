@@ -138,7 +138,7 @@ struct PairDeviceSheet: View {
             case .qrCode:
                 VStack(spacing: 16) {
                     qrCode(offer)
-                    PairingTicketRing(expiresAtUnixSeconds: offer.ticket.expiresAtUnixSeconds)
+                    PairingTicketRing(ticket: offer.ticket)
                 }
             case .manualDetails:
                 manualDetails(offer)

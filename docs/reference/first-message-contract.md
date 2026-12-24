@@ -1,6 +1,6 @@
 # The first messages of a connection
 
-This contract gives the facts of issues #139 and #143.
+This contract gives the facts of issues #139, #143 and #149.
 A Host reads these messages before it knows the Client, so each one has a limit.
 A Client reads the answers before it knows the Host, so it trusts only an answer inside the Noise channel.
 
@@ -20,12 +20,19 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - While the owner decides, the Host accepts a message of 64 KiB at most. A larger one ends the question.
 - Each step has a time limit. The Host stores nothing for a device that is not paired.
 
+## Life of a pairing code
+
+- A code lives 120 seconds on the wall clock and on the monotonic clock (`Sources/NetworkAdapters/PairingRegistry.swift`). It ends when one of the two says so. A clock that goes back does not make a code live longer.
+- The monotonic clock also counts the time while the Mac sleeps.
+- The time for the owner to answer, the renewal of the code and the countdown on the Mac use the same rule. The renewal reads both clocks each second.
+
 ## Acceptance criteria
 
 - Given a forged answer on one address, then the pairing uses the next address [criterion:FIRST-MSG-1].
 - Given a decision of the Host after the Noise channel exists, then the Client gets it inside the channel [criterion:FIRST-MSG-2].
 - Given an address that never answers, then the pairing leaves it after 10 seconds [criterion:FIRST-MSG-3].
 - Given a request or a message over its limit, then the Host stops to read it and ends the connection [criterion:FIRST-MSG-4].
+- Given a clock that goes back, then a code, the question to the owner and the countdown keep their time [criterion:FIRST-MSG-5].
 
 ## Tests
 
@@ -37,3 +44,5 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-3 | `silent-address-ends` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |
 | FIRST-MSG-4 | `http-request-limit`, `approval-message-limit` | `Tests/NetworkAdaptersTests/FirstMessageLimitTests.swift` |
 | FIRST-MSG-4 | `short-power-preauth-frame-bounds`, `short-power-unauth-connection-cap` | `Tests/NetworkAdaptersTests/ShortNoisePowerActionDoSBoundsTests.swift` |
+| FIRST-MSG-5 | `pairing-code-both-clocks`, `approval-clock-step` | `Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift` |
+| FIRST-MSG-5 | `host-code-clock-step`, `host-code-clock-forward` | `apps/HostMacTests/HostPairingCodeClockTests.swift` |
