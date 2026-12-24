@@ -677,7 +677,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
 
   const markup = renderToStaticMarkup(<PrivacyPolicyPage />);
   assert.match(markup, /<h1[^>]*>Privacy policy<\/h1>/);
-  assert.match(visibleText(markup), /Updated 14 December 2026/);
+  assert.match(visibleText(markup), /Updated 24 December 2026/);
 
   const sectionText = (id: string) => {
     const match = new RegExp(`<section[^>]*aria-labelledby="${id}"[^>]*>([\\s\\S]*?)<\\/section>`).exec(markup);
@@ -694,8 +694,12 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.match(thirdParty, /Tailscale account/);
   assert.match(thirdParty, /Cloudflare Access/);
   assert.match(thirdParty, /Quick Tunnel without a Cloudflare account/);
-  assert.match(thirdParty, /load local prices/);
-  assert.match(thirdParty, /App Store/);
+  assert.doesNotMatch(thirdParty, /Vetro Personal/);
+  assert.ok(
+    thirdParty.includes(
+      "when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with its 3 free days, and each one-time purchase through the App Store.",
+    ),
+  );
   assert.match(thirdParty, /speech model/);
   assert.match(thirdParty, /automatically checks the HTTPS update feed/);
   assert.match(thirdParty, /signed update archives/);
