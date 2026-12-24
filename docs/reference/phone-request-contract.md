@@ -42,7 +42,7 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - A connection and a connection check start with the same kind of first message. One byte outside the encryption names the kind.
 - The phone also writes the kind inside the encrypted part (`HandshakeWireMode.sealedKind` in `Sources/NetworkAdapters/HandshakeWireCodec.swift`). The Host refuses the message when the two do not agree. So a device between the two sides cannot turn a check of this app into a Session.
 - A quick action has its own confirmation text, so it needs no such name.
-- An earlier app names no kind, and an earlier Host does not read it. So the kind stops no earlier build, and the protocol version stays 11.
+- An earlier app names no kind, and an earlier Host does not read it. So the kind stops no earlier build, and the protocol version stays 11. Over a tunnel, an earlier build stops for another reason (`docs/reference/encryption-core-contract.md`).
 - A device between the two sides can still change the kind of a message from an earlier app, until the person updates the app.
 
 ## Formal model

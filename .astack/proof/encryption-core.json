@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "change": "encryption-core",
+  "base": "f6c9ccd8a9a9ddd350cf1266a3ec9f79f8cedcb4",
+  "scope": [
+    {
+      "path": "Sources/CryptoNoise/**",
+      "obligation": "CRYPTO-CORE-2"
+    },
+    {
+      "path": "Tests/CryptoNoiseTests/**",
+      "obligation": "CRYPTO-CORE-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "CRYPTO-CORE-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "CRYPTO-CORE-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "CRYPTO-CORE-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "CRYPTO-CORE-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "CRYPTO-CORE-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/CryptoNoise/HandshakeState.swift",
+      "symbol": "HandshakeState"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "A pairing over a tunnel has its question.",
+        "modelRef": "ATunnelPairingHasItsQuestion"
+      },
+      {
+        "name": "A finished handshake holds no secret.",
+        "modelRef": "AFinishedHandshakeForgets"
+      },
+      {
+        "name": "The media keys come from the secret.",
+        "modelRef": "TheMediaKeyIsSecret"
+      },
+      {
+        "name": "No message leaves without a key.",
+        "modelRef": "NoMessageWithoutAKey"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CRYPTO-CORE-1",
+        "CRYPTO-CORE-2",
+        "CRYPTO-CORE-3",
+        "CRYPTO-CORE-4"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "A handshake that ends in the keys of one Session."
+    },
+    "objects": [
+      {
+        "name": "Handshake",
+        "link": {
+          "path": "Sources/CryptoNoise/HandshakeState.swift",
+          "symbol": "HandshakeState"
+        }
+      },
+      {
+        "name": "Keys",
+        "link": {
+          "path": "Sources/CryptoNoise/TransportSession.swift",
+          "symbol": "TransportSession"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "finalizeDualWebSocket",
+        "from": "Handshake",
+        "to": "Keys",
+        "link": {
+          "path": "Sources/CryptoNoise/HandshakeState.swift",
+          "symbol": "finalizeDualWebSocket"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two handshakes are equal when they derive the same keys.",
+    "laws": [],
+    "typedWitness": "Tests/CryptoNoiseTests/KeyDerivationTests.swift"
+  },
+  "abstraction": {
+    "hides": "The steps of the handshake hide its secrets, and CryptoKit hides each key.",
+    "callersKnow": [
+      "A finished handshake cannot make keys again.",
+      "A tunnel and QUIC do not accept the first message of each other."
+    ],
+    "deletionTest": "Without the steps, each path that ends a handshake clears five fields and can forget one.",
+    "alternatives": [
+      {
+        "name": "Write zeros into the key bytes",
+        "rejectedBecause": "Swift copies the bytes on a write, so the old bytes stay."
+      },
+      {
+        "name": "Change the prologue of QUIC too",
+        "rejectedBecause": "The two texts differ already, and a phone with an earlier build then loses the local network."
+      },
+      {
+        "name": "Accept the earlier prologue on a tunnel for some time",
+        "rejectedBecause": "That keeps one direction of the attack, and no public release needs it."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HandshakeWireCodec.swift",
+          "symbol": "noisePrologue"
+        },
+        "modelAction": "OpenFirstMessage"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CryptoNoise/HandshakeState.swift",
+          "symbol": "takeCompletedState"
+        },
+        "modelAction": "FinishHandshake"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CryptoNoise/CipherState.swift",
+          "symbol": "encryptWithAd"
+        },
+        "modelAction": "SendMessage"
+      }
+    ],
+    "omitted": [
+      "The model has no key bytes. A test holds the known values.",
+      "Swift cannot prove that freed memory is empty. The contract names what stays."
+    ]
+  },
+  "model": {
+    "module": "formal/EncryptionCoreSafety.tla",
+    "config": "formal/EncryptionCoreSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One pairing runs over one of two transports."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ATunnelPairingHasItsQuestion",
+      "AFinishedHandshakeForgets",
+      "TheMediaKeyIsSecret",
+      "NoMessageWithoutAKey"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/EncryptionCoreSafety.tla",
+      "action": "OpenFirstMessage",
+      "original": "IF madeFor = listener THEN \"open\" ELSE \"refused\"",
+      "replacement": "\"open\"",
+      "defect": "Both transports share one prologue.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ATunnelPairingHasItsQuestion"
+      }
+    },
+    {
+      "file": "formal/EncryptionCoreSafety.tla",
+      "action": "FinishHandshake",
+      "original": "    /\\ holdsSecret' = FALSE\n",
+      "replacement": "    /\\ holdsSecret' = holdsSecret\n",
+      "defect": "A finished handshake keeps its secrets.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AFinishedHandshakeForgets"
+      }
+    },
+    {
+      "file": "formal/EncryptionCoreSafety.tla",
+      "action": "AskTheOwner",
+      "original": "    /\\ UNCHANGED <<madeFor, listener, holdsSecret, mediaKey, hasCipherKey, sentPlainText>>\n",
+      "replacement": "    /\\ holdsSecret' = FALSE\n    /\\ UNCHANGED <<madeFor, listener, mediaKey, hasCipherKey, sentPlainText>>\n",
+      "defect": "The handshake forgets its secret before it derives the media keys.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheMediaKeyIsSecret"
+      }
+    },
+    {
+      "file": "formal/EncryptionCoreSafety.tla",
+      "action": "FinishHandshake",
+      "original": "    /\\ hasCipherKey' = TRUE\n",
+      "replacement": "    /\\ hasCipherKey' = hasCipherKey\n",
+      "defect": "A Session starts with a cipher that has no key.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoMessageWithoutAKey"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody connected a phone with an earlier build over a real tunnel to the new Mac app.",
+    "Swift does not promise that freed memory is empty."
+  ]
+}

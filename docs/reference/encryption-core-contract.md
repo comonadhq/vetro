@@ -29,6 +29,10 @@ This contract gives the facts of issues #140 and #141. ADR 0001 records the deci
 - Swift does not clear copies on the stack, results of HMAC, and data that the Keychain returns.
 - A Session copies its keys to its send and its receive path. CryptoKit clears a key after the last copy goes, at the end of the Session.
 
+## Formal model
+
+- `formal/EncryptionCoreSafety.tla` has a message that an attacker moves to another listener, and a handshake that ends.
+
 ## Acceptance criteria
 
 - Given a first message of one transport, then a listener of the other transport refuses it [criterion:CRYPTO-CORE-1].
