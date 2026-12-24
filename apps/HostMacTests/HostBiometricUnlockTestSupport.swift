@@ -53,207 +53,6 @@ final class UnlockVerifyingHIDInjector: HIDEventInjector, @unchecked Sendable {
     func recordedActions() -> [InjectedHIDAction] { state.withLock { $0.actions } }
 }
 
-actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
-    private let heldStartGate = UnlockAsyncTestGate()
-    private let heldListGate = UnlockAsyncTestGate()
-    private var displays: [DisplayDescriptor]
-    private var windows: [AdvertisedWindowEntry]
-    private var starts = 0
-    private var windowStarts = 0
-    private var stopCalls = 0
-    private var activeDisplayInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
-    private var activeWindowInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
-    private var shouldUserStopNextWindowStart = false
-    private var blockedUserStopDisplayID: UInt32?
-    private var windowStartThrowAfterRelease: CaptureError?
-    private var displayStartGate = UnlockAsyncTestGate()
-    private var windowStartGate = UnlockAsyncTestGate()
-    private var stopGate = UnlockAsyncTestGate()
-
-    init(displays: [DisplayDescriptor], windows: [AdvertisedWindowEntry] = []) {
-        self.displays = displays
-        self.windows = windows
-    }
-
-    func blockNextStopCapture() async { await stopGate.arm() }
-    func awaitStopCaptureEntered() async { await stopGate.awaitEntered() }
-    func releaseBlockedStopCapture() async { await stopGate.release() }
-    func blockDisplayStartWithUserStop(displayID: UInt32) async {
-        blockedUserStopDisplayID = displayID
-        await displayStartGate.arm()
-    }
-
-    func awaitDisplayStartEntered() async { await displayStartGate.awaitEntered() }
-    func releaseBlockedDisplayStart() async { await displayStartGate.release() }
-    func startCallCount() -> Int { starts }
-
-    func holdNextStart() async { await heldStartGate.arm() }
-    func awaitHeldStart() async { await heldStartGate.awaitEntered() }
-    func releaseHeldStart() async { await heldStartGate.release() }
-    func holdNextList() async { await heldListGate.arm() }
-    func awaitHeldList() async { await heldListGate.awaitEntered() }
-    func releaseHeldList() async { await heldListGate.release() }
-    func windowStartCallCount() -> Int { windowStarts }
-    func stopCallCount() -> Int { stopCalls }
-    func setDisplays(_ next: [DisplayDescriptor]) { displays = next }
-    func setWindows(_ next: [AdvertisedWindowEntry]) { windows = next }
-    func fireUserStopDuringNextWindowStart() { shouldUserStopNextWindowStart = true }
-    func blockNextWindowStart(throwing error: CaptureError? = nil) async {
-        windowStartThrowAfterRelease = error
-        await windowStartGate.arm()
-    }
-
-    func awaitWindowStartEntered() async { await windowStartGate.awaitEntered() }
-    func releaseBlockedWindowStart() async { await windowStartGate.release() }
-
-    func simulateDisplayInactive(reason: DisplayStreamInactiveReason = .systemInactive) {
-        let callback = activeDisplayInactive
-        activeDisplayInactive = nil
-        callback?(reason)
-    }
-
-    func simulateWindowInactive(reason: DisplayStreamInactiveReason = .systemInactive) {
-        let callback = activeWindowInactive
-        activeWindowInactive = nil
-        callback?(reason)
-    }
-
-    func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
-        await heldListGate.pauseIfArmed()
-        return displays
-    }
-
-    func startCapture(
-        streamID: UUID,
-        displayID: UInt32,
-        configuration: VideoEncoderConfiguration,
-        onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
-    ) async throws(CaptureError) {
-        try await startCapture(
-            streamID: streamID,
-            displayID: displayID,
-            configuration: configuration,
-            onFrame: onFrame,
-            onInactive: { _ in }
-        )
-    }
-
-    func startCapture(
-        streamID _: UUID,
-        displayID: UInt32,
-        configuration _: VideoEncoderConfiguration,
-        onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
-        onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
-    ) async throws(CaptureError) {
-        guard displays.contains(where: { $0.id == displayID }) else { throw .displayNotFound(displayID) }
-        if blockedUserStopDisplayID == displayID {
-            blockedUserStopDisplayID = nil
-            await displayStartGate.pauseIfArmed()
-            throw .userStopped
-        }
-        await heldStartGate.pauseIfArmed()
-        activeDisplayInactive = onInactive
-        starts += 1
-    }
-
-    func listWindows(catalogRevision: UInt64) async throws(CaptureError) -> [AdvertisedWindowEntry] {
-        windows.compactMap { entry in
-            guard let id = try? WindowIdentity(
-                      windowID: entry.descriptor.identity.windowID,
-                      ownerPID: entry.descriptor.identity.ownerPID,
-                      catalogRevision: catalogRevision
-                  ),
-                  let desc = try? WindowDescriptor(
-                      identity: id,
-                      title: entry.descriptor.title,
-                      applicationName: entry.descriptor.applicationName,
-                      bundleID: entry.descriptor.bundleID,
-                      availability: entry.descriptor.availability
-                  )
-            else { return nil }
-            return AdvertisedWindowEntry(
-                descriptor: desc,
-                windowFrameGlobalPoints: entry.windowFrameGlobalPoints,
-                scaleFactor: entry.scaleFactor
-            )
-        }
-    }
-
-    func startWindowCapture(
-        streamID: UUID,
-        identity: WindowIdentity,
-        configuration: VideoEncoderConfiguration,
-        onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
-        onInactive: @escaping @Sendable () -> Void
-    ) async throws(CaptureError) {
-        try await startWindowCapture(
-            streamID: streamID,
-            identity: identity,
-            configuration: configuration,
-            onFrame: onFrame,
-            onInactiveWithReason: { _ in onInactive() }
-        )
-    }
-
-    func startWindowCapture(
-        streamID _: UUID,
-        identity: WindowIdentity,
-        configuration _: VideoEncoderConfiguration,
-        onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
-        onInactiveWithReason: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
-    ) async throws(CaptureError) {
-        guard windows.contains(where: {
-            $0.descriptor.identity.windowID == identity.windowID
-                && $0.descriptor.identity.ownerPID == identity.ownerPID
-        }) else {
-            throw .windowNotFound(identity.windowID)
-        }
-        activeWindowInactive = onInactiveWithReason
-        windowStarts += 1
-        if shouldUserStopNextWindowStart {
-            shouldUserStopNextWindowStart = false
-            onInactiveWithReason(.userStopped)
-            try? await Task.sleep(for: .milliseconds(15))
-        }
-        await windowStartGate.pauseIfArmed()
-        if let thrown = windowStartThrowAfterRelease {
-            windowStartThrowAfterRelease = nil
-            throw thrown
-        }
-    }
-
-    func stopCapture(streamID _: UUID?) async {
-        stopCalls += 1
-        await stopGate.pauseIfArmed()
-    }
-}
-
-private actor UnlockAsyncTestGate {
-    private var armed = false
-    private var entered = false
-    private var enteredContinuation: CheckedContinuation<Void, Never>?
-    private var releaseContinuation: CheckedContinuation<Void, Never>?
-
-    func arm() { (armed, entered) = (true, false) }
-    func awaitEntered() async { if !entered { await withCheckedContinuation { enteredContinuation = $0 } } }
-
-    func pauseIfArmed() async {
-        guard armed else { return }
-        armed = false
-        entered = true
-        let wait = enteredContinuation
-        enteredContinuation = nil
-        wait?.resume()
-        await withCheckedContinuation { releaseContinuation = $0 }
-    }
-
-    func release() {
-        let wait = releaseContinuation
-        releaseContinuation = nil
-        wait?.resume()
-    }
-}
-
 final class MutableAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
     private let trusted: Mutex<Bool>
     init(trusted: Bool) { self.trusted = Mutex(trusted) }
@@ -270,6 +69,7 @@ private struct HarnessControllerDeps {
     let passwordStore: InMemoryHostUnlockPasswordStore
     let clockBox: MutableTestClockBox
     let productivityServices: HostProductivityServices
+    let virtualDisplays: StubVirtualDisplayProvider
 }
 
 private struct BiometricUnlockHarnessParts {
@@ -285,6 +85,7 @@ private struct BiometricUnlockHarnessParts {
     let auditLog: HostAuditLog
     let auditDir: URL
     let clockBox: MutableTestClockBox
+    let virtualDisplays: StubVirtualDisplayProvider
 }
 
 @MainActor
@@ -301,6 +102,7 @@ final class BiometricUnlockTestHarness {
     let auditLog: HostAuditLog
     let auditDir: URL
     let clockBox: MutableTestClockBox
+    let virtualDisplays: StubVirtualDisplayProvider
 
     private var wirePayloads: [Data] = []
     private var pendingMessages: [ControlMessage] = []
@@ -318,6 +120,7 @@ final class BiometricUnlockTestHarness {
         auditLog = parts.auditLog
         auditDir = parts.auditDir
         clockBox = parts.clockBox
+        virtualDisplays = parts.virtualDisplays
     }
 
     static func start(
@@ -339,6 +142,7 @@ final class BiometricUnlockTestHarness {
             powerPort.setScreenLocked(false)
         }
         let captureSource = CountingDisplayCaptureSource(displays: displays, windows: windows)
+        let virtualDisplays = StubVirtualDisplayProvider(captureDouble: captureSource)
         let accessibilityChecker = MutableAccessibilityChecker(trusted: true)
         let passwordStore = InMemoryHostUnlockPasswordStore()
         let auditDir = FileManager.default.temporaryDirectory
@@ -361,20 +165,15 @@ final class BiometricUnlockTestHarness {
                 auditLog: auditLog,
                 passwordStore: passwordStore,
                 clockBox: clockBox,
-                productivityServices: productivityServices
+                productivityServices: productivityServices,
+                virtualDisplays: virtualDisplays
             )
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
         let client = ClientQuicTransport(clientStaticKey: clientKey)
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
-        if sendHello {
-            let helloBytes = try ControlMessage.hello(
-                HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
-            ).encode()
-            try await client.sendFrame(WireFrame(channel: .control, payload: helloBytes))
-        }
-        return BiometricUnlockTestHarness(BiometricUnlockHarnessParts(
+        let harness = BiometricUnlockTestHarness(BiometricUnlockHarnessParts(
             controller: controller,
             client: client,
             hostPublicKey: hostKey.publicKey,
@@ -386,8 +185,34 @@ final class BiometricUnlockTestHarness {
             passwordStore: passwordStore,
             auditLog: auditLog,
             auditDir: auditDir,
-            clockBox: clockBox
+            clockBox: clockBox,
+            virtualDisplays: virtualDisplays
         ))
+        if sendHello {
+            try await harness.sendHello()
+        }
+        return harness
+    }
+
+    func sendHello() async throws {
+        try await send(.hello(HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)))
+    }
+
+    func send(_ message: ControlMessage) async throws {
+        try await client.sendFrame(WireFrame(channel: .control, payload: message.encode()))
+    }
+
+    func requestSurface(_ message: (UUID) -> ControlMessage) async throws -> SurfaceOutcome {
+        let request = UUID()
+        try await send(message(request))
+        return try await answer(to: request)
+    }
+
+    func answer(to request: UUID) async throws -> SurfaceOutcome {
+        try await awaitMessage { message in
+            guard case let .surfaceChanged(outcome) = message, outcome.requestID == request else { return nil }
+            return outcome
+        }
     }
 
     private static func makeHarnessController(
@@ -406,6 +231,7 @@ final class BiometricUnlockTestHarness {
             accessibilityChecker: parts.accessibilityChecker,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
+            virtualDisplayManager: parts.virtualDisplays,
             tailnetSettings: makeIsolatedHostTailnetSettings(),
             clock: { clockBox.now() },
             productivityServices: parts.productivityServices,
@@ -487,7 +313,7 @@ final class BiometricUnlockTestHarness {
         Issue.record("Timed out waiting for pong \(timestampMs)")
     }
 
-    private func nextControlMessage() async throws -> ControlMessage {
+    func nextControlMessage() async throws -> ControlMessage {
         if !pendingMessages.isEmpty { return pendingMessages.removeFirst() }
         while true {
             let frame = try await client.receiveFrame()

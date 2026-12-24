@@ -302,6 +302,10 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         guard await allowVirtualDisplayRequest(requestID: requestID, sessionID: sessionID, on: host) else { return }
+        guard request != nil || !showsPictureOfTheMac else {
+            await endUnseenVirtualDisplay(requestID: requestID, sessionID: sessionID, on: host)
+            return
+        }
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
             let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
             let mutation = await performSerializedVirtualDisplayMutation(
@@ -425,24 +429,6 @@ extension HostSessionController {
                 ),
                 on: host
             )
-        }
-    }
-
-    func handleRequestSurfaceSync(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard isHosting, activeSessionID == sessionID else {
-            return
-        }
-        await pushLatestDisplays(sessionID: sessionID, on: host)
-        guard isHosting, activeSessionID == sessionID else {
-            return
-        }
-        let current = surfaceState.activeOutcome ?? SurfaceOutcome.unavailable(.noDisplays, requestID: requestID)
-        if let synced = try? SurfaceOutcome(
-            requestID: requestID,
-            surfaceRevision: current.surfaceRevision,
-            surface: current.surface
-        ) {
-            await sendControl(.surfaceChanged(synced), sessionID: sessionID, on: host)
         }
     }
 

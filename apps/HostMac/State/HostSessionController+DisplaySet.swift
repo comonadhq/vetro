@@ -51,6 +51,62 @@ extension HostSessionController {
         }
     }
 
+    var showsPictureOfTheMac: Bool {
+        switch surfaceState.activeOutcome?.surface {
+        case let .display(info): !info.isVirtual
+        case .window: true
+        case .unavailable, nil: false
+        }
+    }
+
+    func endUnseenVirtualDisplay(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
+        let checker = accessibilityChecker
+        await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
+            let result = await virtualDisplayManager.releaseIfAuthorized(ownerID: sessionID) {
+                checker.isAccessibilityTrusted()
+            }
+            guard isHosting, activeSessionID == sessionID else { return }
+            let rejection: SurfaceRejectionReason
+            switch result {
+            case let .released(receipt):
+                surfaceState.lastReleaseReceipt = receipt
+                surfaceState.activeVirtualAspect = nil
+                surfaceState.activeVirtualRequest = nil
+                await handleRequestSurfaceSync(requestID: requestID, sessionID: sessionID, on: host)
+                return
+            case .unauthorized:
+                _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
+                rejection = .viewOnlyBlocked
+            case .timedOutUnstarted:
+                rejection = .virtualDisplayUnavailable
+            }
+            await rejectPreservingCurrentSurface(
+                requestID: requestID,
+                rejection: rejection,
+                sessionID: sessionID,
+                on: host
+            )
+        }
+    }
+
+    func handleRequestSurfaceSync(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
+        guard isHosting, activeSessionID == sessionID else {
+            return
+        }
+        await pushLatestDisplays(sessionID: sessionID, on: host)
+        guard isHosting, activeSessionID == sessionID else {
+            return
+        }
+        let current = surfaceState.activeOutcome ?? SurfaceOutcome.unavailable(.noDisplays, requestID: requestID)
+        if let synced = try? SurfaceOutcome(
+            requestID: requestID,
+            surfaceRevision: current.surfaceRevision,
+            surface: current.surface
+        ) {
+            await sendControl(.surfaceChanged(synced), sessionID: sessionID, on: host)
+        }
+    }
+
     private func hasActiveDisplayChanged(_ displays: [DisplayDescriptor], inputSurface: InputSurfaceState) -> Bool {
         guard case let .display(info) = surfaceState.activeOutcome?.surface,
               let display = displays.first(where: { $0.id == info.displayID }),
