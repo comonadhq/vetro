@@ -26,12 +26,30 @@ struct FirstRunPairingTests {
         (.noise(.authenticationFailed), "The Mac did not accept the pairing. Scan the new code on your Mac."),
         (
             .unverifiedHandshakeRejection(.hostBusy),
-            "Another device controls this Mac. End that Session, then scan again."
+            "Another device controls this Mac. End that Session, then pair again."
         ),
-        (.peerPersistenceFailed("disk"), "The Mac could not save the pairing. Open Vetro for Mac, then scan again.")
+        (.peerPersistenceFailed("disk"), "The Mac could not save the pairing. Open Vetro for Mac, then pair again.")
     ])
     func failuresUsePlainWords(error: NetworkAdapterError, sentence: String) throws {
         #expect(ClientPairingError.failure(for: error).userMessage.key == sentence)
+        try Self.expectPlainWords(in: sentence)
+    }
+
+    @Test("A failure of typed details names no scan [control:client-typed-words]", arguments: [
+        (NetworkAdapterError.pairingTokenExpired, "This key is too old. Copy the new Pre-Shared Key from your Mac."),
+        (
+            .manualVerificationDenied,
+            "The Mac did not accept these details. Copy the new details from your Mac."
+        ),
+        (.hostBusy, "Another device controls this Mac. End that Session, then pair again.")
+    ])
+    func typedDetailsNameNoScan(failure: NetworkAdapterError, sentence: String) async throws {
+        let store = Self.makeStore(transport: CodeWatchingTransport(failure: failure))
+        let attempt = PairingAttempt()
+        attempt.start(.manual(Self.typedDetails()), in: store) { _ in }
+        try await waitForClientCondition { !attempt.isRunning }
+        #expect(attempt.errorMessage?.key == sentence)
+        #expect(store.lastErrorMessage?.key == sentence)
         try Self.expectPlainWords(in: sentence)
     }
 
@@ -62,12 +80,7 @@ struct FirstRunPairingTests {
     func manualDetailsShowTheCode() async throws {
         let transport = CodeWatchingTransport()
         let store = Self.makeStore(transport: transport)
-        _ = try await store.pairWithManualInput(ManualPairingInput(
-            hostAddress: "127.0.0.1",
-            portString: "50000",
-            hostPublicKeyBase64URL: NoisePrivateKey().publicKey.base64URLString,
-            preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString
-        ))
+        _ = try await store.pairWithManualInput(Self.typedDetails())
         #expect(await transport.gaveCode == [true])
     }
 
@@ -114,7 +127,7 @@ struct FirstRunPairingTests {
             try await waitForClientCondition { !attempt.isRunning }
         }
         #expect(await transport.gaveCode.count == 1)
-        #expect(attempt.errorMessage?.key == "Another device controls this Mac. End that Session, then scan again.")
+        #expect(attempt.errorMessage?.key == "Another device controls this Mac. End that Session, then pair again.")
         #expect(attempt.scan == .waitingForTap)
 
         attempt.lookAgain()
@@ -198,6 +211,15 @@ struct FirstRunPairingTests {
             hostPublicKeyFingerprint: String(key.hexString.prefix(16)),
             port: 47800,
             endpoint: .hostPort(host: "127.0.0.1", port: 47800)
+        )
+    }
+
+    private static func typedDetails() -> ManualPairingInput {
+        ManualPairingInput(
+            hostAddress: "127.0.0.1",
+            portString: "50000",
+            hostPublicKeyBase64URL: NoisePrivateKey().publicKey.base64URLString,
+            preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString
         )
     }
 

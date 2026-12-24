@@ -51,9 +51,9 @@ enum ClientPairingError: Error, Equatable, Sendable {
         case .refused(.notAccepted):
             "The Mac did not accept the pairing. Scan the new code on your Mac."
         case .refused(.busy):
-            "Another device controls this Mac. End that Session, then scan again."
+            "Another device controls this Mac. End that Session, then pair again."
         case .refused(.notSaved):
-            "The Mac could not save the pairing. Open Vetro for Mac, then scan again."
+            "The Mac could not save the pairing. Open Vetro for Mac, then pair again."
         case .tailnetPeerDenied:
             "This Mac does not allow this device on its tailnet."
         case .tierLimitReached:
@@ -78,6 +78,17 @@ enum ClientPairingError: Error, Equatable, Sendable {
 }
 
 extension ClientPairingError {
+    func sentence(forTypedDetails isTyped: Bool) -> LocalizedStringResource {
+        switch self {
+        case .expiredPayload where isTyped:
+            "This key is too old. Copy the new Pre-Shared Key from your Mac."
+        case .refused(.notAccepted) where isTyped:
+            "The Mac did not accept these details. Copy the new details from your Mac."
+        default:
+            userMessage
+        }
+    }
+
     static func failure(for error: NetworkAdapterError) -> Self {
         switch error {
         case .pairingNotActive, .pairingTokenExpired, .pairingTokenReplayed, .quickTunnelDisabled, .quickTunnelExpired:

@@ -452,6 +452,13 @@ enum PairingRequest: Equatable, Sendable {
     case qr(PairingPayload)
     case manual(ParsedManualPairing)
 
+    var isTyped: Bool {
+        guard case .manual = self else {
+            return false
+        }
+        return true
+    }
+
     var asksForCode: Bool {
         guard case let .qr(payload) = self else {
             return true

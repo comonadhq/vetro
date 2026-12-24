@@ -192,9 +192,13 @@ final class PairingAttempt {
         if case let .cloudflareAccessRequired(hostname, _) = error {
             auth.recordAuthRequired(hostname: hostname, retrySource: source)
         }
-        errorMessage = error.userMessage
-        if case let .qrURI(code) = source, error.isDeadCode {
+        switch source {
+        case let .qrURI(code) where error.isDeadCode:
             askForNewCode(after: code, because: error.userMessage)
+        case .qrURI:
+            errorMessage = error.userMessage
+        case .manual:
+            errorMessage = error.sentence(forTypedDetails: true)
         }
     }
 }

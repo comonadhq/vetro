@@ -3725,61 +3725,61 @@
         }
       }
     },
-    "Another device controls this Mac. End that Session, then scan again." : {
+    "Another device controls this Mac. End that Session, then pair again." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein anderes Gerät steuert diesen Mac. Beende diese Sitzung und scanne erneut."
+            "value" : "Ein anderes Gerät steuert diesen Mac. Beende diese Sitzung und kopple erneut."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another device controls this Mac. End that Session, then scan again."
+            "value" : "Another device controls this Mac. End that Session, then pair again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otro dispositivo controla este Mac. Finaliza esa sesión y vuelve a escanear."
+            "value" : "Otro dispositivo controla este Mac. Finaliza esa sesión y vuelve a enlazar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un autre appareil contrôle ce Mac. Terminez cette session, puis scannez à nouveau."
+            "value" : "Un autre appareil contrôle ce Mac. Terminez cette session, puis recommencez le jumelage."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un altro dispositivo controlla questo Mac. Termina quella sessione, quindi scansiona di nuovo."
+            "value" : "Un altro dispositivo controlla questo Mac. Termina quella sessione, quindi ripeti l’abbinamento."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "別のデバイスがこのMacを操作しています。そのセッションを終了してから、もう一度スキャンしてください。"
+            "value" : "別のデバイスがこのMacを操作しています。そのセッションを終了してから、もう一度ペアリングしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다른 기기가 이 Mac을 제어하고 있습니다. 해당 세션을 종료한 다음 다시 스캔하세요."
+            "value" : "다른 기기가 이 Mac을 제어하고 있습니다. 해당 세션을 종료한 다음 다시 페어링하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro dispositivo controla este Mac. Encerre essa sessão e escaneie novamente."
+            "value" : "Outro dispositivo controla este Mac. Encerre essa sessão e emparelhe novamente."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另一台设备正在控制此 Mac。请结束该会话，然后重新扫描。"
+            "value" : "另一台设备正在控制此 Mac。请结束该会话，然后重新配对。"
           }
         }
       }
@@ -51845,61 +51845,61 @@
         }
       }
     },
-    "The Mac could not save the pairing. Open Vetro for Mac, then scan again." : {
+    "The Mac could not save the pairing. Open Vetro for Mac, then pair again." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Mac konnte die Kopplung nicht sichern. Öffne Vetro für Mac und scanne erneut."
+            "value" : "Der Mac konnte die Kopplung nicht sichern. Öffne Vetro für Mac und kopple erneut."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac could not save the pairing. Open Vetro for Mac, then scan again."
+            "value" : "The Mac could not save the pairing. Open Vetro for Mac, then pair again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Mac no ha podido guardar el enlace. Abre Vetro para Mac y vuelve a escanear."
+            "value" : "El Mac no ha podido guardar el enlace. Abre Vetro para Mac y vuelve a enlazar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le Mac n’a pas pu enregistrer le jumelage. Ouvrez Vetro pour Mac, puis scannez à nouveau."
+            "value" : "Le Mac n’a pas pu enregistrer le jumelage. Ouvrez Vetro pour Mac, puis recommencez le jumelage."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il Mac non ha potuto salvare l’abbinamento. Apri Vetro per Mac, quindi scansiona di nuovo."
+            "value" : "Il Mac non ha potuto salvare l’abbinamento. Apri Vetro per Mac, quindi ripeti l’abbinamento."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Macがペアリングを保存できませんでした。Mac用Vetroを開いてから、もう一度スキャンしてください。"
+            "value" : "Macがペアリングを保存できませんでした。Mac用Vetroを開いてから、もう一度ペアリングしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac이 페어링을 저장하지 못했습니다. Mac용 Vetro를 연 다음 다시 스캔하세요."
+            "value" : "Mac이 페어링을 저장하지 못했습니다. Mac용 Vetro를 연 다음 다시 페어링하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Mac não conseguiu salvar o emparelhamento. Abra o Vetro para Mac e escaneie novamente."
+            "value" : "O Mac não conseguiu salvar o emparelhamento. Abra o Vetro para Mac e emparelhe novamente."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 无法保存配对。请打开 Mac 版 Vetro，然后重新扫描。"
+            "value" : "Mac 无法保存配对。请打开 Mac 版 Vetro，然后重新配对。"
           }
         }
       }
@@ -51959,6 +51959,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac 未接受配对。请扫描 Mac 上的新二维码。"
+          }
+        }
+      }
+    },
+    "The Mac did not accept these details. Copy the new details from your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac hat diese Angaben nicht angenommen. Kopiere die neuen Angaben von deinem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac did not accept these details. Copy the new details from your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac no ha aceptado estos datos. Copia los datos nuevos de tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac n’a pas accepté ces informations. Copiez les nouvelles informations depuis votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac non ha accettato questi dati. Copia i nuovi dati dal tuo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macがこの情報を承認しませんでした。Macの新しい情報をコピーしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 이 정보를 수락하지 않았습니다. Mac의 새 정보를 복사하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac não aceitou estes dados. Copie os novos dados do seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 未接受这些信息。请从 Mac 拷贝新的信息。"
           }
         }
       }
@@ -54201,6 +54260,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这不是 Vetro 配对码。请打开 Mac 版 Vetro 中的“配对设备”，然后扫描其二维码。"
+          }
+        }
+      }
+    },
+    "This key is too old. Copy the new Pre-Shared Key from your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Schlüssel ist zu alt. Kopiere den neuen „Pre-Shared Key“ von deinem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This key is too old. Copy the new Pre-Shared Key from your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta clave es demasiado antigua. Copia la nueva “Pre-Shared Key” de tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette clé est trop ancienne. Copiez la nouvelle « Pre-Shared Key » depuis votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa chiave è troppo vecchia. Copia la nuova “Pre-Shared Key” dal tuo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーは古くなっています。Macの新しい「Pre-Shared Key」をコピーしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 키는 너무 오래되었습니다. Mac의 새 ‘Pre-Shared Key’를 복사하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta chave é antiga demais. Copie a nova “Pre-Shared Key” do seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此密钥已过期。请从 Mac 拷贝新的“Pre-Shared Key”。"
           }
         }
       }
