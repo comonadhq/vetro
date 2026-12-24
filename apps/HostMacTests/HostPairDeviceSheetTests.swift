@@ -1,4 +1,5 @@
 import AppKit
+import CoreProtocol
 import CryptoNoise
 import InputEngine
 import NetworkAdapters
@@ -62,6 +63,35 @@ struct HostPairDeviceSheetTests {
         let paired = try await waitForVisibleText(line, "Pair Another Device", in: sheet)
         #expect(paired.contains(line))
         #expect(paired.contains("Pair Another Device"))
+    }
+
+    @Test("A pairing that ends while the code changes still ends the codes [control:host-pair-late-success]")
+    func lateSuccessEndsTheCodes() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        await controller.beginSharingSetupWork(.pairing)
+        let gate = PairingInvalidationHoldGate()
+        defer { gate.release() }
+        controller.pendingPairingInvalidationTask = Task { await gate.wait() }
+        let before = controller.pairingOfferEpoch
+        let codes = Task { try await controller.keepPairingOfferFresh() }
+        try await waitUntilMain { controller.pairingOfferEpoch != before }
+
+        await controller.handleSessionEvent(.connected(AuthenticatedPeerSession(
+            sessionID: UUID(),
+            peerID: "phone",
+            peerPublicKey: NoisePrivateKey().publicKey,
+            shortAuthenticationString: "482913",
+            wasNewlyPaired: true,
+            sessionState: SessionStateMachine()
+        )))
+        gate.release()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(controller.hasPairedNewDevice)
+        #expect(controller.activePairingOffer == nil)
+        codes.cancel()
+        try await codes.value
     }
 
     @Test("After the first pairing, the status line asks for no scan [control:host-pair-status]")

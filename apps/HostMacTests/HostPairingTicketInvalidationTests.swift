@@ -8,7 +8,7 @@ import Testing
 import TransportCore
 @testable import VetroHost
 
-private final class PairingInvalidationHoldGate: Sendable {
+final class PairingInvalidationHoldGate: Sendable {
     private struct State {
         var released = false
         var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]

@@ -210,10 +210,13 @@ extension HostSessionController {
             let current = try activePairingOffer.flatMap { offer in
                 try offer.mode == mode && isPairingOfferCurrent(offer) ? offer : nil
             }
-            let shown = if let current {
+            let next: ActivePairingOffer? = if let current {
                 current
             } else {
-                try await beginPairing(mode: mode)
+                try await beginNextPairing(mode: mode)
+            }
+            guard let shown = next else {
+                return
             }
             let secondsLeft = max(1, shown.ticket.expiresAtUnixSeconds - clock())
             do {
@@ -221,6 +224,17 @@ extension HostSessionController {
             } catch {
                 return
             }
+        }
+    }
+
+    private func beginNextPairing(mode: PairingChannelMode) async throws -> ActivePairingOffer? {
+        do {
+            return try await beginPairing(mode: mode)
+        } catch {
+            guard hasPairedNewDevice else {
+                throw error
+            }
+            return nil
         }
     }
 
