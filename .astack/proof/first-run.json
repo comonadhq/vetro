@@ -44,6 +44,10 @@
       "obligation": "CI-MAC-1"
     },
     {
+      "path": "README.md",
+      "obligation": "CI-MAC-1"
+    },
+    {
       "path": "docs/**",
       "obligation": "FIRST-OPEN-1"
     },
