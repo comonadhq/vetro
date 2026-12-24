@@ -6,118 +6,166 @@ VARIABLES
     wanted,
     ownTap,
     locked,
+    covered,
+    pages,
     asked,
     focused,
-    focusedLocked,
+    focusedBehind,
     display,
     told
 
-vars == <<phase, wanted, ownTap, locked, asked, focused, focusedLocked, display, told>>
+vars == <<phase, wanted, ownTap, locked, covered, pages, asked, focused, focusedBehind, display, told>>
 
 TypeOK ==
     /\ phase \in {"idle", "dialing", "open"}
-    /\ wanted \in BOOLEAN
+    /\ wanted \in {"none", "window", "function"}
     /\ ownTap \in BOOLEAN
     /\ locked \in BOOLEAN
+    /\ covered \in BOOLEAN
+    /\ pages \in 0..2
     /\ asked \in BOOLEAN
     /\ focused \in 0..2
-    /\ focusedLocked \in BOOLEAN
+    /\ focusedBehind \in BOOLEAN
     /\ display \in BOOLEAN
     /\ told \in BOOLEAN
 
 Init ==
     /\ phase = "idle"
-    /\ wanted = FALSE
+    /\ wanted = "none"
     /\ ownTap = FALSE
     /\ locked \in BOOLEAN
+    /\ covered = FALSE
+    /\ pages = 0
     /\ asked = FALSE
     /\ focused = 0
-    /\ focusedLocked = FALSE
+    /\ focusedBehind = FALSE
     /\ display = FALSE
     /\ told = FALSE
 
-TapAWindow ==
+TapAPlace ==
     /\ phase # "open"
+    /\ ~covered
+    /\ pages = 0
     /\ phase' = "dialing"
-    /\ wanted' = TRUE
+    /\ wanted' \in {"window", "function"}
     /\ ownTap' = TRUE
-    /\ UNCHANGED <<locked, asked, focused, focusedLocked, display, told>>
+    /\ UNCHANGED <<locked, covered, pages, asked, focused, focusedBehind, display, told>>
 
 CancelTheTap ==
     /\ phase = "dialing"
     /\ phase' = "idle"
     /\ ownTap' = FALSE
-    /\ UNCHANGED <<wanted, locked, asked, focused, focusedLocked, display, told>>
+    /\ UNCHANGED <<wanted, locked, covered, pages, asked, focused, focusedBehind, display, told>>
 
 OpenFromAWidget ==
     /\ phase = "idle"
+    /\ ~covered
     /\ phase' = "dialing"
     /\ ownTap' = FALSE
-    /\ UNCHANGED <<wanted, locked, asked, focused, focusedLocked, display, told>>
+    /\ UNCHANGED <<wanted, locked, covered, pages, asked, focused, focusedBehind, display, told>>
+
+OpenAPage ==
+    /\ ~covered
+    /\ pages = 0
+    /\ pages' = 1
+    /\ UNCHANGED <<phase, wanted, ownTap, locked, covered, asked, focused, focusedBehind, display, told>>
+
+CloseThePage ==
+    /\ pages > 0
+    /\ pages' = 0
+    /\ UNCHANGED <<phase, wanted, ownTap, locked, covered, asked, focused, focusedBehind, display, told>>
 
 Welcome ==
     /\ phase = "dialing"
+    /\ LET place == IF ownTap /\ ~covered THEN wanted ELSE "none"
+       IN /\ wanted' = (IF place = "window" THEN "window" ELSE "none")
+          /\ asked' = (place = "window")
+          /\ display' = (place # "window")
+          /\ pages' = (IF place = "function" /\ pages = 0 THEN pages + 1 ELSE pages)
     /\ phase' = "open"
-    /\ wanted' = (wanted /\ ownTap)
-    /\ asked' = (wanted /\ ownTap)
     /\ focused' = 0
-    /\ focusedLocked' = FALSE
-    /\ display' = FALSE
+    /\ focusedBehind' = FALSE
     /\ told' = FALSE
-    /\ UNCHANGED <<ownTap, locked>>
+    /\ UNCHANGED <<ownTap, locked, covered>>
 
 LockTheMac ==
     /\ ~locked
     /\ locked' = TRUE
-    /\ UNCHANGED <<phase, wanted, ownTap, asked, focused, focusedLocked, display, told>>
+    /\ UNCHANGED <<phase, wanted, ownTap, covered, pages, asked, focused, focusedBehind, display, told>>
 
 UnlockTheMac ==
     /\ locked
     /\ locked' = FALSE
-    /\ asked' = (asked \/ (phase = "open" /\ wanted))
-    /\ UNCHANGED <<phase, wanted, ownTap, focused, focusedLocked, display, told>>
+    /\ asked' = (asked \/ (phase = "open" /\ wanted = "window" /\ ~covered))
+    /\ UNCHANGED <<phase, wanted, ownTap, covered, pages, focused, focusedBehind, display, told>>
+
+ApproveTheUnlock ==
+    /\ phase = "open"
+    /\ locked
+    /\ ~covered
+    /\ covered' = TRUE
+    /\ UNCHANGED <<phase, wanted, ownTap, locked, pages, asked, focused, focusedBehind, display, told>>
+
+CoverTheApp ==
+    /\ ~covered
+    /\ covered' = TRUE
+    /\ wanted' = "none"
+    /\ display' = (display \/ (phase = "open" /\ wanted = "window"))
+    /\ UNCHANGED <<phase, ownTap, locked, pages, asked, focused, focusedBehind, told>>
+
+ShowTheApp ==
+    /\ covered
+    /\ covered' = FALSE
+    /\ asked' = (asked \/ (phase = "open" /\ wanted = "window" /\ ~locked))
+    /\ UNCHANGED <<phase, wanted, ownTap, locked, pages, focused, focusedBehind, display, told>>
 
 ListWithTheWindow ==
     /\ phase = "open"
     /\ asked
     /\ asked' = FALSE
-    /\ IF wanted /\ ~locked
+    /\ IF wanted = "window" /\ ~locked /\ ~covered
         THEN /\ focused' = focused + 1
-             /\ focusedLocked' = (focusedLocked \/ locked)
-             /\ wanted' = FALSE
-        ELSE UNCHANGED <<focused, focusedLocked, wanted>>
-    /\ UNCHANGED <<phase, ownTap, locked, display, told>>
+             /\ focusedBehind' = (focusedBehind \/ locked \/ covered)
+             /\ wanted' = "none"
+        ELSE UNCHANGED <<focused, focusedBehind, wanted>>
+    /\ UNCHANGED <<phase, ownTap, locked, covered, pages, display, told>>
 
 ListWithoutTheWindow ==
     /\ phase = "open"
     /\ asked
     /\ asked' = FALSE
-    /\ IF wanted /\ ~locked
-        THEN /\ wanted' = FALSE
+    /\ IF wanted = "window" /\ ~locked /\ ~covered
+        THEN /\ wanted' = "none"
              /\ display' = TRUE
              /\ told' = TRUE
         ELSE UNCHANGED <<wanted, display, told>>
-    /\ UNCHANGED <<phase, ownTap, locked, focused, focusedLocked>>
+    /\ UNCHANGED <<phase, ownTap, locked, covered, pages, focused, focusedBehind>>
 
 EndTheSession ==
     /\ phase = "open"
     /\ phase' = "idle"
-    /\ wanted' = FALSE
+    /\ wanted' = "none"
     /\ ownTap' = FALSE
+    /\ pages' = 0
     /\ asked' = FALSE
     /\ focused' = 0
-    /\ focusedLocked' = FALSE
+    /\ focusedBehind' = FALSE
     /\ display' = FALSE
     /\ told' = FALSE
-    /\ UNCHANGED locked
+    /\ UNCHANGED <<locked, covered>>
 
 Next ==
-    \/ TapAWindow
+    \/ TapAPlace
     \/ CancelTheTap
     \/ OpenFromAWidget
+    \/ OpenAPage
+    \/ CloseThePage
     \/ Welcome
     \/ LockTheMac
     \/ UnlockTheMac
+    \/ ApproveTheUnlock
+    \/ CoverTheApp
+    \/ ShowTheApp
     \/ ListWithTheWindow
     \/ ListWithoutTheWindow
     \/ EndTheSession
@@ -128,9 +176,17 @@ AWindowOpensOneTime == focused <= 1
 
 OnlyItsOwnTapOpensAWindow == focused > 0 => ownTap
 
-ALockedMacOpensNoWindow == ~focusedLocked
+NoWindowOpensBehindALock == ~focusedBehind
 
-AMissingWindowGivesTheReason == display = told
+AMissingWindowGivesTheReason == told => display /\ focused = 0
+
+TheWindowOrTheSavedDisplayShows ==
+    phase = "open" /\ wanted = "none" => display \/ focused = 1
+
+AWaitHasItsList ==
+    phase = "open" /\ wanted = "window" /\ ~locked /\ ~covered => asked
+
+AnOpenPageStaysAlone == pages <= 1
 
 EachListHasAnAnswer == (phase = "open" /\ asked) ~> (~asked \/ phase # "open")
 
