@@ -142,6 +142,7 @@ struct ClientCloudflareKeychainCleanupTests {
         let keychain = RecordingFaultKeychainBackend()
         let (store, hostStore) = makeStore(keychain: keychain)
         let host = makeHost("Studio Mac", hex: "4", endpoints: ["cf://fault.example.com"])
+        _ = try store.identityStore.loadOrCreateStaticKey()
         try await hostStore.saveHost(host)
         await store.loadPairedHosts()
         try await store.saveCloudflareServiceToken(
@@ -341,6 +342,7 @@ private extension ClientCloudflareKeychainCleanupTests {
             cloudflareWebSignIn: webSignIn,
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             enableBonjour: false,
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut },
             networkPathMonitor: nil
         )
         return (store, hostStore)
