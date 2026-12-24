@@ -124,6 +124,21 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
     }
 
     @MainActor
+    static func makeSession(
+        url: URL,
+        callbackScheme: String,
+        completionHandler: @escaping ASWebAuthenticationSession.CompletionHandler
+    ) -> ASWebAuthenticationSession {
+        let session = ASWebAuthenticationSession(
+            url: url,
+            callback: .customScheme(callbackScheme),
+            completionHandler: completionHandler
+        )
+        session.prefersEphemeralWebBrowserSession = true
+        return session
+    }
+
+    @MainActor
     private func startSession(
         url: URL,
         callbackScheme: String
@@ -139,10 +154,7 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
         }
         do {
             return try await withCheckedThrowingContinuation { continuation in
-                let session = ASWebAuthenticationSession(
-                    url: url,
-                    callback: .customScheme(callbackScheme)
-                ) { callbackURL, error in
+                let session = Self.makeSession(url: url, callbackScheme: callbackScheme) { callbackURL, error in
                     if let callbackURL {
                         continuation.resume(returning: callbackURL)
                         return
@@ -156,7 +168,6 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
                     continuation.resume(throwing: CloudflareWebSignInError.sessionFailed(description))
                 }
                 session.presentationContextProvider = anchor
-                session.prefersEphemeralWebBrowserSession = false
                 retainedSession = session
                 if !session.start() {
                     retainedSession = nil
