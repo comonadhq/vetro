@@ -195,6 +195,7 @@ struct WorkspaceLobbyView: View {
                     }
                 } label: {
                     KitRow(glyph: VetroFunction.commands.glyph, title: title) { KitMenuChevron() }
+                        .multilineTextAlignment(.leading)
                 }
                 .buttonStyle(.plain)
             } else if let mac = macs.first {
