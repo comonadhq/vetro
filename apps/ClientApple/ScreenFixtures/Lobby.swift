@@ -8,6 +8,7 @@
     enum LobbyFixture: View {
         case populated
         case empty
+        case found
 
         var body: some View {
             LobbyFixtureScreen(fixture: self)
@@ -50,8 +51,13 @@
                 lastConnectedAtUnixSeconds: Self.fixtureNow - 3600
             )
             let store = Self.makeStore(backend: backend, hostStore: hostStore)
-            if fixture == .populated {
+            switch fixture {
+            case .populated:
                 Self.seedRunningTailnet(in: store)
+            case .found:
+                store.setDiscoveredHostsForTesting([Self.foundMac])
+            case .empty:
+                break
             }
             _store = State(initialValue: store)
         }
@@ -60,7 +66,7 @@
             WorkspaceLobbyView(
                 store: store,
                 onOpenSettings: {},
-                onOpenPairing: {},
+                onOpenPairing: { _ in },
                 onOpenMacDetails: { _ in },
                 onOpenConnectionCheck: { _ in },
                 onOpenCloudflareAuth: { _ in },
@@ -75,6 +81,16 @@
                 _ = try? await hostStore.saveHost(laptopHost)
                 await store.loadPairedHosts()
             }
+        }
+
+        private static var foundMac: DiscoveredLocalHost {
+            DiscoveredLocalHost(
+                serviceName: "Studio Mac",
+                domain: "local.",
+                hostPublicKeyFingerprint: String(studioKey.prefix(16)),
+                port: 47800,
+                endpoint: .service(name: "Studio Mac", type: "_vetro._udp", domain: "local.", interface: nil)
+            )
         }
 
         private static func makeStore(

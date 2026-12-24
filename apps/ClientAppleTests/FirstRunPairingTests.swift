@@ -111,6 +111,28 @@ struct FirstRunPairingTests {
         #expect(attempt.scanResetToken == 1)
     }
 
+    @Test("A found Mac shows until it is paired [control:client-nearby-macs]")
+    func foundMacShowsUntilItIsPaired() async throws {
+        let store = Self.makeStore(transport: CodeWatchingTransport())
+        let (own, other) = (NoisePrivateKey().publicKey, NoisePrivateKey().publicKey)
+        store.setDiscoveredHostsForTesting([own, other].map(Self.found))
+        #expect(store.newNearbyMacs.count == 2)
+
+        let code = try Self.code(endpoints: ["lan://127.0.0.1:50000"], key: own)
+        _ = try await store.pairWithQRURI(code.encodeURI())
+        #expect(store.newNearbyMacs == [Self.found(other)])
+    }
+
+    private static func found(_ key: NoisePublicKey) -> DiscoveredLocalHost {
+        DiscoveredLocalHost(
+            serviceName: "Studio Mac",
+            domain: "local.",
+            hostPublicKeyFingerprint: String(key.hexString.prefix(16)),
+            port: 47800,
+            endpoint: .hostPort(host: "127.0.0.1", port: 47800)
+        )
+    }
+
     static func code(endpoints: [String], key: NoisePublicKey = NoisePrivateKey().publicKey) throws -> PairingPayload {
         try PairingPayload(
             hostPublicKey: key,

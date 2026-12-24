@@ -77,7 +77,7 @@ struct WorkspaceRootView: View {
                 WorkspaceLobbyView(
                     store: store,
                     onOpenSettings: { showingSettingsSheet = true },
-                    onOpenPairing: { store.pairingEntry = PairingEntry() },
+                    onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
                     onOpenMacDetails: { detailsHost = $0 },
                     onOpenConnectionCheck: { connectionCheckHost = $0 },
                     onOpenCloudflareAuth: { cloudflareAuthHostname = $0 },
