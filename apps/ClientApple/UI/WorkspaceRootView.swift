@@ -129,7 +129,7 @@ struct WorkspaceRootView: View {
                 onOpenTailnetSignIn: { queueAfterDetails(.tailnetSignIn($0)) }
             )
         }
-        .sheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: presentPendingSheet) { entry in
+        .sheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: pairingSheetDidClose) { entry in
             PairingSheetView(store: store, macName: entry.macName) { record in
                 pendingSheet = .connect(record)
                 store.pairingEntry = nil
@@ -452,6 +452,11 @@ private extension WorkspaceRootView {
         if clearUpgradePrompt {
             store.upgradePromptReason = nil
         }
+    }
+
+    func pairingSheetDidClose() {
+        store.pendingTailnetPairing = nil
+        presentPendingSheet()
     }
 
     func presentPendingSheet() {

@@ -84,19 +84,21 @@ struct FirstRunPairingTests {
 
     @Test("A sheet that closes during the pairing opens no Session later [control:client-pair-close-no-session]")
     func closedSheetOpensNoSession() async throws {
-        let transport = CodeWatchingTransport(isHeld: true)
-        let store = Self.makeStore(transport: transport)
-        let attempt = PairingAttempt()
-        var ends: [PairingEnd] = []
-        try attempt.start(.qrURI(Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()), in: store) {
-            ends.append($0)
+        for failure in [nil, NetworkAdapterError.connectionClosed] {
+            let transport = CodeWatchingTransport(failure: failure, isHeld: true)
+            let store = Self.makeStore(transport: transport)
+            let attempt = PairingAttempt()
+            var ends: [PairingEnd] = []
+            let code = try Self.code(endpoints: ["lan://127.0.0.1:50000", studioTailnetEndpoint])
+            attempt.start(.qrURI(code.encodeURI()), in: store) { ends.append($0) }
+            try await waitForClientCondition { await transport.gaveCode.count == 1 }
+            attempt.cancel()
+            await transport.release()
+            try await waitForClientCondition { !attempt.isRunning }
+            #expect(ends.isEmpty)
+            #expect(attempt.errorMessage == nil)
+            #expect(store.pendingTailnetPairing == nil)
         }
-        try await waitForClientCondition { await transport.gaveCode.count == 1 }
-        attempt.cancel()
-        await transport.release()
-        try await waitForClientCondition { !attempt.isRunning }
-        #expect(ends.isEmpty)
-        #expect(attempt.errorMessage == nil)
     }
 
     @Test("A failure stops the camera, and one tap starts it again [control:client-pair-scan-again]")

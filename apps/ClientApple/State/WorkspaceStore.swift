@@ -399,7 +399,9 @@ extension WorkspaceStore {
         do {
             return try await performPairing(request: .qr(payload))
         } catch {
-            pendingTailnetPairing = pendingTailnetPairing(after: error, uri: uri, payload: payload)
+            if !Task.isCancelled {
+                pendingTailnetPairing = pendingTailnetPairing(after: error, uri: uri, payload: payload)
+            }
             throw error
         }
     }

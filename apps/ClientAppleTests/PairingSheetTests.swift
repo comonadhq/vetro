@@ -62,4 +62,27 @@ struct PairingSheetTests {
         }
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("A closed sheet forgets the code that waits for Tailscale [control:client-pair-close-forgets]")
+    func closedSheetForgetsTheWaitingCode() async throws {
+        let transport = RecordingRouteTransport(failHosts: ["192.168.1.20": .connectionFailed("timed out")])
+        let store = try join.makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            transport: transport
+        )
+        await store.startDiscoveryAndLoad()
+        _ = try? await store.pairWithQRURI(ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion))
+        #expect(store.pendingTailnetPairing != nil)
+
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.makeKeyAndVisible()
+            store.pairingEntry = PairingEntry()
+            try await waitForClientCondition { window.rootViewController?.presentedViewController != nil }
+            store.pairingEntry = nil
+            try await waitForClientCondition(label: "no waiting code") { store.pendingTailnetPairing == nil }
+        }
+    }
 }
