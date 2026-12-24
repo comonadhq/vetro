@@ -101,7 +101,12 @@ struct TailnetPolicyTests {
             relaySources: everyLoopbackPort(from: clientAddress)
         )
         await driver.scriptWhois(onlinePeer("owner@example.com"), for: clientAddress)
-        let host = try await PolicyHost.serve(driver: driver, pairedKeys: [ownerKey], whoisTimeoutSeconds: 0.2)
+        let host = try await PolicyHost.serve(
+            driver: driver,
+            pairedKeys: [ownerKey],
+            whoisTimeoutSeconds: 0.2,
+            polling: TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
+        )
         let owner = ClientQuicTransport(clientStaticKey: ownerKey)
         _ = try await owner.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
         let liveSession = try #require(await host.arbiter.activeSessionID)
@@ -282,17 +287,21 @@ struct PolicyHost {
     let relayServer: HostQuicServer
     let relayPort: UInt16
 
+    static let fastPolling = TailnetStatusPolling(interval: .milliseconds(10), maxBackoff: .milliseconds(80))
+
     static func serve(
         driver: FakeTailnetNodeDriver,
         pairedKeys: [NoisePrivateKey],
-        whoisTimeoutSeconds: TimeInterval = 3
+        whoisTimeoutSeconds: TimeInterval = 3,
+        polling: TailnetStatusPolling = fastPolling
     ) async throws -> PolicyHost {
         let records = InMemoryPeerStore(initialPeers: pairedKeys.map(pairedPeer))
         return try await serve(
             driver: driver,
             records: records,
             arbiterStore: records,
-            whoisTimeoutSeconds: whoisTimeoutSeconds
+            whoisTimeoutSeconds: whoisTimeoutSeconds,
+            polling: polling
         )
     }
 
@@ -301,7 +310,8 @@ struct PolicyHost {
         records peerStore: InMemoryPeerStore,
         arbiterStore: any PeerStore,
         stateDirectory: URL = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString),
-        whoisTimeoutSeconds: TimeInterval = 3
+        whoisTimeoutSeconds: TimeInterval = 3,
+        polling: TailnetStatusPolling = fastPolling
     ) async throws -> PolicyHost {
         let hostKey = NoisePrivateKey()
         let arbiter = HostSessionArbiter(
@@ -317,7 +327,7 @@ struct PolicyHost {
                 stateDirectory: stateDirectory,
                 stateKey: SymmetricKey(size: .bits256)
             ),
-            polling: TailnetStatusPolling(interval: .milliseconds(10), maxBackoff: .milliseconds(80))
+            polling: polling
         )
         let relayServer = HostQuicServer(arbiter: arbiter, tailnetRelay: tailnet)
         let relayPort = try await relayServer.listen()

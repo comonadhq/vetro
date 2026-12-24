@@ -3,6 +3,19 @@ import CryptoNoise
 import Foundation
 import TransportCore
 
+let unprovenTailnetChecksThatEndASession = 15
+
+private enum TailnetPeerVerdict {
+    case allowed(TailscalePeerIdentity)
+    case denied
+    case unproven
+}
+
+private enum TailnetRecheckReason {
+    case policyChange
+    case statusRead
+}
+
 public struct InstalledTailscalePeerPolicy: Equatable, Sendable {
     let policyGeneration: UInt64
     let pendingConnectionIDs: [UUID]
@@ -60,7 +73,11 @@ public extension HostSessionArbiter {
             guard let connection = trackedConnection(for: sessionID) else {
                 continue
             }
-            await revalidateTailscaleConnection(connection, forPolicyGeneration: installed.policyGeneration)
+            await revalidateTailscaleConnection(
+                connection,
+                forPolicyGeneration: installed.policyGeneration,
+                reason: .policyChange
+            )
         }
     }
 
@@ -109,6 +126,16 @@ func classifyTailnetIngress(_ input: TailnetIngressInput) -> TailnetIngressDecis
 extension HostSessionArbiter {
     var tailnetPeerAdmission: TailnetSignerPolicy {
         TailnetSignerPolicy(signerLoginName: tailnetSignerLoginName, otherPeersOptIn: tailscalePeerPolicy)
+    }
+
+    func recheckTailnetPeers() async {
+        for connection in trackedTailscaleConnections() {
+            await revalidateTailscaleConnection(
+                connection,
+                forPolicyGeneration: tailscalePolicyGeneration,
+                reason: .statusRead
+            )
+        }
     }
 
     func authorizeTailscalePeer(
@@ -285,7 +312,8 @@ extension HostSessionArbiter {
 
     private func revalidateTailscaleConnection(
         _ connection: ActiveConnection,
-        forPolicyGeneration policyGeneration: UInt64
+        forPolicyGeneration policyGeneration: UInt64,
+        reason: TailnetRecheckReason
     ) async {
         guard let verifier = tailnetPeerVerifier else {
             await disconnectSessionIfTracked(connection.id)
@@ -303,63 +331,85 @@ extension HostSessionArbiter {
             return
         }
         let localAPIGeneration = tailscaleLocalAPIGeneration
-        let revalidationID = UUID()
+        let lookup = await lookUpTailnetPeerAgain(verifier: verifier, remoteAddress: remoteAddress)
+        guard tailnetPeerVerifier != nil else {
+            await disconnectSessionIfTracked(connection.id)
+            return
+        }
+        guard tailscaleLocalAPIGeneration == localAPIGeneration,
+              !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id)
+        else {
+            return
+        }
+        switch (tailnetPeerVerdict(lookup), reason) {
+        case let (.allowed(peer), _):
+            guard tailscalePolicyGeneration == policyGeneration else {
+                return
+            }
+            updateTrackedConnection(connection.id) { tracked in
+                tracked.tailscalePeerIdentity = peer
+                tracked.tailscalePolicyGeneration = policyGeneration
+                tracked.tailscaleLocalAPIGeneration = localAPIGeneration
+                tracked.unprovenTailnetChecksInARow = 0
+            }
+        case (.denied, _), (.unproven, .policyChange):
+            await disconnectSessionIfTracked(connection.id)
+        case (.unproven, .statusRead):
+            updateTrackedConnection(connection.id) { $0.unprovenTailnetChecksInARow += 1 }
+            let checksInARow = trackedConnection(for: connection.id)?.unprovenTailnetChecksInARow ?? 0
+            if checksInARow >= unprovenTailnetChecksThatEndASession {
+                await disconnectSessionIfTracked(connection.id)
+            }
+        }
+    }
+
+    private func lookUpTailnetPeerAgain(
+        verifier: any TailnetPeerVerifier,
+        remoteAddress: String
+    ) async -> Result<TailscalePeerIdentity, any Error> {
+        let lookupID = UUID()
         let timeout = whoisTimeoutSeconds
         let whoisTask = Task<TailscalePeerIdentity, any Error> {
             try await runWithTimeout(seconds: timeout) {
                 try await verifier.whois(remoteAddress: remoteAddress)
             }
         }
-        activeWhoisTasks[revalidationID] = whoisTask
+        activeWhoisTasks[lookupID] = whoisTask
         defer {
-            activeWhoisTasks.removeValue(forKey: revalidationID)
+            activeWhoisTasks.removeValue(forKey: lookupID)
         }
-        do {
-            let peer = try await whoisTask.value
-            guard tailnetPeerVerifier != nil else {
-                await disconnectSessionIfTracked(connection.id)
-                return
-            }
-            guard tailscaleLocalAPIGeneration == localAPIGeneration,
-                  !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id)
-            else {
-                return
-            }
-            try tailnetPeerAdmission.authorize(peer)
-            if tailscalePolicyGeneration == policyGeneration,
-               tailscaleLocalAPIGeneration == localAPIGeneration {
-                updateAuthorizedTailscaleIdentity(
-                    peer,
-                    policyGeneration: policyGeneration,
-                    localAPIGeneration: localAPIGeneration,
-                    for: connection.id
-                )
-            }
-        } catch {
-            if tailnetPeerVerifier == nil
-                || (tailscaleLocalAPIGeneration == localAPIGeneration
-                    && !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id)) {
-                await disconnectSessionIfTracked(connection.id)
-            }
+        return await withTaskCancellationHandler {
+            await whoisTask.result
+        } onCancel: {
+            whoisTask.cancel()
         }
     }
 
-    private func updateAuthorizedTailscaleIdentity(
-        _ identity: TailscalePeerIdentity,
-        policyGeneration: UInt64,
-        localAPIGeneration: UInt64,
-        for sessionID: UUID
-    ) {
+    private func tailnetPeerVerdict(_ lookup: Result<TailscalePeerIdentity, any Error>) -> TailnetPeerVerdict {
+        switch lookup {
+        case let .success(peer):
+            do {
+                try tailnetPeerAdmission.authorize(peer)
+                return .allowed(peer)
+            } catch .tailscalePeerOffline {
+                return .unproven
+            } catch {
+                return .denied
+            }
+        case .failure(NetworkAdapterError.tailscalePeerDenied):
+            return .denied
+        case .failure:
+            return .unproven
+        }
+    }
+
+    private func updateTrackedConnection(_ sessionID: UUID, _ update: (inout ActiveConnection) -> Void) {
         if var active = activeConnection, active.id == sessionID {
-            active.tailscalePeerIdentity = identity
-            active.tailscalePolicyGeneration = policyGeneration
-            active.tailscaleLocalAPIGeneration = localAPIGeneration
+            update(&active)
             activeConnection = active
         }
         if var displaced = displacedConnections[sessionID] {
-            displaced.tailscalePeerIdentity = identity
-            displaced.tailscalePolicyGeneration = policyGeneration
-            displaced.tailscaleLocalAPIGeneration = localAPIGeneration
+            update(&displaced)
             displacedConnections[sessionID] = displaced
         }
     }

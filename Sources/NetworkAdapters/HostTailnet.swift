@@ -5,6 +5,7 @@ import TransportCore
 
 /// The Tailnet Node of the Host. It relays tailnet port 47800 into a loopback QUIC listener.
 /// The served arbiter has a peer verifier while the node runs. A node loss ends each tailnet Session.
+/// Each later status read of a running node checks each tailnet peer again.
 public actor HostTailnet {
     private struct Served {
         let arbiter: HostSessionArbiter
@@ -245,6 +246,7 @@ public actor HostTailnet {
         }
         let target = RelayedNode(state)
         guard target != current.relayedNode else {
+            await current.arbiter.recheckTailnetPeers()
             return
         }
         await driver.closeRelays()
