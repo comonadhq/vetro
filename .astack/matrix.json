@@ -46,7 +46,8 @@
     "docs/reference/version-27-contract.md",
     "docs/reference/still-screen-contract.md",
     "docs/reference/mac-self-start-contract.md",
-    "docs/reference/b23-s1-menu-search-contract.md"
+    "docs/reference/b23-s1-menu-search-contract.md",
+    "docs/reference/b20-s2-device-display-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -269,7 +270,11 @@
     "Tests/InputEngineTests/GatedActionTests.swift",
     "Tests/CoreProtocolTests/MenuCommandProtocolTests.swift",
     "apps/HostMacTests/HostMenuCommandTests.swift",
-    "apps/ClientAppleTests/ClientMenuCommandTests.swift"
+    "apps/ClientAppleTests/ClientMenuCommandTests.swift",
+    "Tests/CapturePipelineTests/VetroDisplayPixelTests.swift",
+    "apps/HostMacTests/HostDisplaySetTests.swift",
+    "apps/ClientAppleTests/DisplayFitTests.swift",
+    "apps/ClientAppleTests/ClientDeviceDisplayTests.swift"
   ],
   "links": [
     {
@@ -1934,6 +1939,60 @@
         "menu-command-wire",
         "menu-command-limits",
         "menu-command-direction"
+      ]
+    },
+    {
+      "criterion": "DISP-SHAPE-1",
+      "controls": [
+        "device-display-shape",
+        "device-display-fill",
+        "device-display-pad",
+        "device-display-rest",
+        "device-display-no-loop",
+        "device-display-corners"
+      ]
+    },
+    {
+      "criterion": "DISP-TEXT-1",
+      "controls": [
+        "device-display-text",
+        "device-display-pixels"
+      ]
+    },
+    {
+      "criterion": "DISP-ONE-1",
+      "controls": [
+        "device-display-one",
+        "device-display-refused"
+      ]
+    },
+    {
+      "criterion": "DISP-AWAY-1",
+      "controls": [
+        "device-display-away",
+        "device-display-blocked",
+        "device-display-first"
+      ]
+    },
+    {
+      "criterion": "DISP-KEEP-1",
+      "controls": [
+        "device-display-kept",
+        "device-display-switch"
+      ]
+    },
+    {
+      "criterion": "DISP-MAC-1",
+      "controls": [
+        "host-display-set-waits",
+        "host-display-set-late",
+        "host-display-set-area"
+      ]
+    },
+    {
+      "criterion": "DISP-STOP-1",
+      "controls": [
+        "host-display-set-stop"
       ]
     }
   ],

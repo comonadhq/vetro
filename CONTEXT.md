@@ -66,7 +66,7 @@ A local pointer rendered on the Client ahead of decoded video frames so hand mot
 _Avoid_: Remote cursor, echo cursor
 
 **Vetro Display**:
-A software virtual display created on the Host sized for a phone or tablet so headless Macs present a crisp desktop.
+A software display on the Host in the shape of the Client device, with a Mac text size that the person selects.
 _Avoid_: Dummy screen, fake monitor
 
 **Focus Window**:

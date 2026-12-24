@@ -1,0 +1,320 @@
+{
+  "version": 1,
+  "change": "device-display",
+  "base": "cb44756b97c2fa2cb2d0b4e0737948ce72becd4e",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "DISP-SHAPE-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "DISP-SHAPE-1"
+    },
+    {
+      "path": "Sources/CapturePipeline/**",
+      "obligation": "DISP-TEXT-1"
+    },
+    {
+      "path": "Tests/CapturePipelineTests/**",
+      "obligation": "DISP-TEXT-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "DISP-MAC-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "DISP-MAC-1"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "DISP-ONE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "DISP-ONE-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "DISP-SHAPE-1"
+    },
+    {
+      "path": "apps/website/**",
+      "obligation": "DISP-SHAPE-1"
+    },
+    {
+      "path": "CONTEXT.md",
+      "obligation": "DISP-SHAPE-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "DISP-SHAPE-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "DISP-ONE-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "DISP-SHAPE-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/WorkspaceStore+DeviceDisplay.swift",
+      "symbol": "ClientDeviceDisplay"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session",
+      "Vetro Display",
+      "Focus Window"
+    ],
+    "invariants": [
+      {
+        "name": "An automatic request takes no person away from a window or another display.",
+        "modelRef": "NobodyIsTakenAway"
+      },
+      {
+        "name": "The phone does not send the same size two times in a row.",
+        "modelRef": "ASizeGoesOutOneTime"
+      },
+      {
+        "name": "A display change on the Mac takes no answer from an open request.",
+        "modelRef": "EachRequestKeepsItsAnswer"
+      },
+      {
+        "name": "A stop at the Mac keeps the picture off.",
+        "modelRef": "AStopKeepsThePictureOff"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0007-virtual-display-and-media-channels.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "DISP-SHAPE-1",
+        "DISP-TEXT-1",
+        "DISP-ONE-1",
+        "DISP-AWAY-1",
+        "DISP-KEEP-1",
+        "DISP-MAC-1",
+        "DISP-STOP-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "One Vetro Display, from the region of the picture to the mode of the Mac."
+    },
+    "objects": [
+      {
+        "name": "Region",
+        "link": {
+          "path": "apps/ClientApple/Layout/DisplayFit.swift",
+          "symbol": "DisplayFit"
+        }
+      },
+      {
+        "name": "Request",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "VirtualDisplayRequest"
+        }
+      },
+      {
+        "name": "Mode",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "RetinaDisplayMode"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "request",
+        "from": "Region",
+        "to": "Request",
+        "link": {
+          "path": "apps/ClientApple/Layout/DisplayFit.swift",
+          "symbol": "request"
+        },
+        "effects": []
+      },
+      {
+        "name": "resolve",
+        "from": "Request",
+        "to": "Mode",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "resolve"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two results are equal when the mode in Mac points is equal.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/DisplayFitTests.swift"
+  },
+  "abstraction": {
+    "hides": "The phone rule hides the wait, the comparison with the last request and the saved choice.",
+    "callersKnow": [
+      "The layout reports each new region.",
+      "The sheet calls setVetroDisplay and chooseMacTextSize only."
+    ],
+    "deletionTest": "Without the rule, the layout, the sheet, the welcome and the return after a lost link each repeat when to ask for a size.",
+    "alternatives": [
+      {
+        "name": "Send the name of the text size and calculate on the Mac",
+        "rejectedBecause": "The Mac does not know the corners and the fold of the device."
+      },
+      {
+        "name": "Compare with the answer of the Mac",
+        "rejectedBecause": "A refused size then goes out with no end."
+      },
+      {
+        "name": "Keep a separate copy for a lost link",
+        "rejectedBecause": "After a rotate, the copy asks for the old shape."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+DeviceDisplay.swift",
+          "symbol": "displayFitChanged"
+        },
+        "modelAction": "Turn"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+DeviceDisplay.swift",
+          "symbol": "settleDeviceDisplay"
+        },
+        "modelAction": "Settle"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+DisplayFocus.swift",
+          "symbol": "selectDisplay"
+        },
+        "modelAction": "ChooseOther"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+DisplayFocus.swift",
+          "symbol": "applySurfaceChanged"
+        },
+        "modelAction": "Answer"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+DisplaySet.swift",
+          "symbol": "handleSystemDisplaysReconfigured"
+        },
+        "modelAction": "CheckDisplays"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift",
+          "symbol": "restartActiveSurface"
+        },
+        "modelAction": "PictureStarts"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift",
+          "symbol": "suppressCaptureAfterUserStop"
+        },
+        "modelAction": "StopAtTheMac"
+      }
+    ],
+    "omitted": [
+      "The size, the limits and the rounding have no steps in time. Tests hold them.",
+      "A timeout and a failed write are in ClientDisplayAndFocusTests.",
+      "The saved choice and the end of a Session are in ClientDeviceDisplayTests."
+    ]
+  },
+  "model": {
+    "module": "formal/DeviceDisplay.tla",
+    "config": "formal/DeviceDisplay.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Three shapes and 4 events: a turn, a block, a choice, a display change or a stop."
+    ],
+    "fairness": [
+      "WF_vars(Settle)",
+      "WF_vars(CheckDisplays)",
+      "WF_vars(PictureStarts)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NobodyIsTakenAway",
+      "ASizeGoesOutOneTime",
+      "EachRequestKeepsItsAnswer",
+      "AStopKeepsThePictureOff"
+    ],
+    "properties": [
+      "TheLastShapeGoesOut"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/DeviceDisplay.tla",
+      "action": "Settle",
+      "original": "          /\\ shown = \"vetro\" \\/ due\n",
+      "replacement": "",
+      "defect": "The phone sends a new shape while the person looks at another display.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NobodyIsTakenAway"
+      }
+    },
+    {
+      "file": "formal/DeviceDisplay.tla",
+      "action": "Settle",
+      "original": "          /\\ sent # shape\n",
+      "replacement": "",
+      "defect": "The phone sends the same size again after each answer.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ASizeGoesOutOneTime"
+      }
+    },
+    {
+      "file": "formal/DeviceDisplay.tla",
+      "action": "CheckDisplays",
+      "original": "    /\\ checkDue\n    /\\ open = \"none\"\n",
+      "replacement": "    /\\ checkDue\n",
+      "defect": "A display change on the Mac replaces an open request.",
+      "expect": {
+        "kind": "invariant",
+        "name": "EachRequestKeepsItsAnswer"
+      }
+    },
+    {
+      "file": "formal/DeviceDisplay.tla",
+      "action": "PictureStarts",
+      "original": "    /\\ picture' = IF stopped THEN \"off\" ELSE \"on\"",
+      "replacement": "    /\\ picture' = \"on\"",
+      "defect": "A new start ignores a stop that arrives during it.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AStopKeepsThePictureOff"
+      }
+    }
+  ],
+  "limits": [
+    "No test measures the time of a change on a real Mac. The walk in the contract does this.",
+    "The place of the windows after a change is a decision of macOS."
+  ]
+}
