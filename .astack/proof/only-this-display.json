@@ -1,0 +1,287 @@
+{
+  "version": 1,
+  "change": "only-this-display",
+  "base": "f8971df095731721de0d0a17c24d812f94fe71f2",
+  "scope": [
+    {
+      "path": "Sources/VirtualDisplayRuntime/**",
+      "obligation": "ONLY-RETURN-1"
+    },
+    {
+      "path": "Sources/VetroDisplayProbe/**",
+      "obligation": "ONLY-RETURN-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "ONLY-OFFER-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "ONLY-OFFER-1"
+    },
+    {
+      "path": "Tests/**",
+      "obligation": "ONLY-RULE-1"
+    },
+    {
+      "path": "apps/**",
+      "obligation": "ONLY-SWITCH-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "ONLY-RETURN-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "ONLY-RETURN-1"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "ONLY-RETURN-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "ONLY-RETURN-1"
+    },
+    {
+      "path": "Package.swift",
+      "obligation": "ONLY-RETURN-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "ONLY-RETURN-1"
+    },
+    {
+      "path": ".swiftlint.yml",
+      "obligation": "ONLY-RETURN-1"
+    },
+    {
+      "path": "CONTEXT.md",
+      "obligation": "ONLY-RULE-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/VirtualDisplayRuntime/OnlyThisDisplayDriver.swift",
+      "symbol": "OnlyThisDisplayDriver"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session",
+      "Vetro Display",
+      "Only This Display"
+    ],
+    "invariants": [
+      {
+        "name": "Only a living helper holds a mirror.",
+        "modelRef": "AMirrorHasAHelper"
+      },
+      {
+        "name": "A person at the Mac ends the mirror for good.",
+        "modelRef": "ThePersonAtTheMacWins"
+      },
+      {
+        "name": "The Host closes the pipe before the Vetro Display goes away.",
+        "modelRef": "TheLayoutReturnsFirst"
+      },
+      {
+        "name": "The end of the Host closes the pipe.",
+        "modelRef": "ADeadHostHoldsNoPipe"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0007-virtual-display-and-media-channels.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "ONLY-RULE-1",
+        "ONLY-RETURN-1",
+        "ONLY-OFFER-1",
+        "ONLY-SWITCH-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Two equal reads of the screens give one step of the helper."
+    },
+    "objects": [
+      {
+        "name": "Read",
+        "link": {
+          "path": "Sources/VirtualDisplayRuntime/Helper/OnlyThisDisplayRule.swift",
+          "symbol": "MacScreen"
+        }
+      },
+      {
+        "name": "Step",
+        "link": {
+          "path": "Sources/VirtualDisplayRuntime/Helper/OnlyThisDisplayRule.swift",
+          "symbol": "OnlyThisDisplayStep"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "next",
+        "from": "Read",
+        "to": "Step",
+        "link": {
+          "path": "Sources/VirtualDisplayRuntime/Helper/OnlyThisDisplayRule.swift",
+          "symbol": "next"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two steps are equal when they ask for the same screens.",
+    "laws": [],
+    "typedWitness": "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift"
+  },
+  "abstraction": {
+    "hides": "The driver hides the second process and the pipe from the Host and the display manager.",
+    "callersKnow": [
+      "The function needs a living Vetro Display.",
+      "Each release of the display returns the layout first."
+    ],
+    "deletionTest": "Without the driver, each of the 4 places that release the display must return the layout.",
+    "alternatives": [
+      {
+        "name": "Mirror the screens in the Host itself",
+        "rejectedBecause": "No code of the Host runs after kill -9, so only macOS can then return the layout."
+      },
+      {
+        "name": "Save the layout and build it again",
+        "rejectedBecause": "macOS already keeps the layout of the user, and a second copy can be old."
+      },
+      {
+        "name": "Turn the Mac screens off",
+        "rejectedBecause": "This needs private calls, and a fault leaves the person with no screen."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/VirtualDisplayRuntime/OnlyThisDisplayDriver.swift",
+          "symbol": "turnOn"
+        },
+        "modelAction": "TurnOn"
+      },
+      {
+        "concrete": {
+          "path": "Sources/VirtualDisplayRuntime/MacScreensHold.swift",
+          "symbol": "letGo"
+        },
+        "modelAction": "LetGo"
+      },
+      {
+        "concrete": {
+          "path": "Sources/VirtualDisplayRuntime/Helper/OnlyThisDisplayHelper.swift",
+          "symbol": "end"
+        },
+        "modelAction": "HelperReturnsTheLayout"
+      },
+      {
+        "concrete": {
+          "path": "Sources/VirtualDisplayRuntime/OnlyThisDisplayDriver.swift",
+          "symbol": "releaseDisplay"
+        },
+        "modelAction": "ReleaseDisplay"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+OnlyThisDisplay.swift",
+          "symbol": "handleSetOnlyThisDisplay"
+        },
+        "modelAction": "TurnOn"
+      }
+    ],
+    "omitted": [
+      "The model has one Mac screen. Random tests hold many screens.",
+      "The model has no kill of the helper. The report has a row for it.",
+      "The model has no new size. Tests hold it."
+    ]
+  },
+  "model": {
+    "module": "formal/OnlyThisDisplay.tla",
+    "config": "formal/OnlyThisDisplay.cfg",
+    "dependencies": [],
+    "bounds": [
+      "There is one Vetro Display, one helper at a time and one group of Mac screens."
+    ],
+    "fairness": [
+      "WF_vars(MirrorTheScreens)",
+      "WF_vars(HelperSeesThePerson)",
+      "WF_vars(HelperReturnsTheLayout)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "AMirrorHasAHelper",
+      "ThePersonAtTheMacWins",
+      "TheLayoutReturnsFirst",
+      "ADeadHostHoldsNoPipe"
+    ],
+    "properties": [
+      "EachHostEndReturnsTheLayout",
+      "EachLetGoReturnsTheLayout"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/OnlyThisDisplay.tla",
+      "action": "HelperReturnsTheLayout",
+      "original": "    /\\ screens' = \"own\"\n    /\\ helper' = \"ended\"\n",
+      "replacement": "    /\\ screens' = screens\n    /\\ helper' = \"ended\"\n",
+      "defect": "The helper ends and leaves the mirror.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AMirrorHasAHelper"
+      }
+    },
+    {
+      "file": "formal/OnlyThisDisplay.tla",
+      "action": "HelperSeesThePerson",
+      "original": "    /\\ helper' = \"ended\"\n    /\\ pipe' = \"closed\"\n    /\\ screens' = \"own\"\n",
+      "replacement": "    /\\ helper' = helper\n    /\\ pipe' = pipe\n    /\\ screens' = \"mirror\"\n",
+      "defect": "The helper starts the mirror again after a person ended it.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ThePersonAtTheMacWins"
+      }
+    },
+    {
+      "file": "formal/OnlyThisDisplay.tla",
+      "action": "ReleaseDisplay",
+      "original": "    /\\ pipe # \"open\"\n    /\\ display' = FALSE\n",
+      "replacement": "    /\\ display' = FALSE\n",
+      "defect": "The Vetro Display goes away while the helper still holds the screens.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheLayoutReturnsFirst"
+      }
+    },
+    {
+      "file": "formal/OnlyThisDisplay.tla",
+      "action": "HostDies",
+      "original": "    /\\ pipe' = IF pipe = \"open\" THEN \"closed\" ELSE pipe\n",
+      "replacement": "    /\\ pipe' = pipe\n",
+      "defect": "Another program keeps the pipe open after the end of the Host.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ADeadHostHoldsNoPipe"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody ran the report on a real Mac yet, so nobody knows if macOS returns the layout after kill -9.",
+    "Nobody turned the function on in the real Mac app."
+  ]
+}
