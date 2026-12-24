@@ -112,16 +112,28 @@ struct MacCheckTests {
     @Test("A reconnection stops the checks, and its end starts them again [control:mac-check-reconnect]")
     func reconnectionStopsTheChecks() async throws {
         let checks = CheckedAddresses()
-        let store = try await Self.makeStore(macs: [Self.mac("A", key: "a")], checks: checks) { 10000 }
+        let mac = Self.mac("A", key: "a")
+        let store = try await Self.makeStore(macs: [mac], checks: checks) { 10000 }
         let free = store.macCheckReason
+        store.firstScreen.missedChecks[mac.publicKeyHex] = MissedMacChecks(
+            count: 2,
+            reason: .needsSignIn,
+            atUnixSeconds: 10000
+        )
         store.connectionState = .reconnecting(hostName: "A")
         #expect(store.macCheckReason != free)
+        let follow = Task { await store.followMacs() }
+        follow.cancel()
+        await follow.value
+        #expect(store.macState(of: mac) == .missed(.needsSignIn))
         await store.checkMacsAgain()
         #expect(await checks.all.isEmpty)
         store.connectionState = .disconnected
         #expect(store.macCheckReason == free)
-        await store.checkMacs()
-        #expect(await checks.all.count == 1)
+        let nextFollow = Task { await store.followMacs() }
+        try await waitForClientCondition(label: "the check") { await checks.all.count == 1 }
+        nextFollow.cancel()
+        await nextFollow.value
     }
 
     @Test("An old check with no answer keeps a newer state [control:mac-check-old]")

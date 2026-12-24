@@ -83,7 +83,9 @@ extension WorkspaceStore {
     }
 
     func followMacs() async {
-        firstScreen.missedChecks = [:]
+        if isFreeToCheck {
+            firstScreen.missedChecks = [:]
+        }
         while !Task.isCancelled, isSceneActive {
             await checkMacs()
             try? await Task.sleep(for: .seconds(30))
