@@ -27,9 +27,10 @@ ADR 0012 defines the short connection that a quick action uses.
 - When the first Lock is refused because its Client lost its Pairing, the second Lock runs itself.
 - The shared Lock ends when the Host sees the locked screen. The answer does not wait for the Client of an open Session.
 
-## Answer to each Sleep
+## Answer to each request
 
 - The answer to a quick Sleep does not wait for the Client of an open Session. The Host ends that Session after the answer.
+- A quick action that is the first to see a lost Accessibility permission gets its answer at once. The Host turns to view-only first, and the message to an open Session follows.
 - A Sleep from a Session while another Sleep runs gets the answer "not ready". The Client then keeps its automatic reconnect.
 
 ## Time limit for each handshake answer
@@ -50,7 +51,7 @@ ADR 0012 defines the short connection that a quick action uses.
 - Given two quick Locks at the same time, then the Host locks the Mac one time and answers both [criterion:POWER-REQ-3].
 - Given a Client that stops to read, then each handshake answer ends at the limit [criterion:POWER-REQ-4].
 - Given a Client in a Session that stops to read, then a Client that the owner removes makes no call to macOS [criterion:POWER-REQ-5].
-- Given a Sleep that macOS accepts or that meets another Sleep, then the Client gets its answer at once [criterion:POWER-REQ-6].
+- Given an accepted Sleep, a second Sleep or a lost permission, then the Client gets its answer at once [criterion:POWER-REQ-6].
 
 ## Tests
 
@@ -62,4 +63,4 @@ ADR 0012 defines the short connection that a quick action uses.
 | POWER-REQ-3 | `quick-lock-once`, `quick-lock-after-refusal`, `quick-lock-fresh` | `apps/HostMacTests/HostPowerAuthorityTests.swift` |
 | POWER-REQ-4 | `handshake-write-limit` | `Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift` |
 | POWER-REQ-5 | `removed-phone-no-lock`, `stalled-phone-removed`, `failed-removal-listed` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
-| POWER-REQ-6 | `quick-sleep-fresh`, `session-sleep-answer` | `apps/HostMacTests/HostPowerAnswerTests.swift` |
+| POWER-REQ-6 | `quick-sleep-fresh`, `session-sleep-answer`, `lost-permission-answer` | `apps/HostMacTests/HostPowerAnswerTests.swift` |

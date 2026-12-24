@@ -2583,7 +2583,8 @@
       "criterion": "POWER-REQ-6",
       "controls": [
         "quick-sleep-fresh",
-        "session-sleep-answer"
+        "session-sleep-answer",
+        "lost-permission-answer"
       ]
     }
   ],

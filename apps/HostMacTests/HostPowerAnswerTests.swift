@@ -6,7 +6,7 @@ import Synchronization
 import Testing
 @testable import VetroHost
 
-@Suite("Each Sleep request gets its answer at once")
+@Suite("Each power request gets its answer at once")
 @MainActor
 struct HostPowerAnswerTests {
     @Test("A quick Sleep answers while the phone of the Session stalls [control:quick-sleep-fresh]")
@@ -58,6 +58,31 @@ struct HostPowerAnswerTests {
         #expect(try await quickSleep.value == .failed)
         #expect(await answerOfTheMac(to: requestID, on: client) == .refusedNotReady)
         #expect(controller.activeSessionID == sessionID)
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test(
+        "A quick action that finds no Accessibility permission answers at once [control:lost-permission-answer]",
+        arguments: [PowerActionKind.lock, .sleep]
+    )
+    func lostPermissionGetsAnAnswerAtOnce(action: PowerActionKind) async throws {
+        let harness = try HostPowerAuthorityHarness()
+        let controller = harness.controller
+        try await controller.startHosting(port: 0)
+        let listeningPort = controller.listeningPort
+        let client = try await harness.openSession()
+        let stalledWrite = try await harness.stallControlWrites()
+        defer { stalledWrite.release() }
+        harness.checker.removePermission()
+
+        let answer = try await harness.sendQuick(action, from: harness.quickPhoneKey, to: listeningPort)
+
+        #expect(answer == .refusedViewOnly)
+        #expect(controller.isForcedViewOnly)
+        #expect(await stalledWrite.waitUntilEntered())
+        #expect(harness.port.lockCalls + harness.port.sleepCalls == 0)
+        stalledWrite.release()
         await client.close()
         await controller.stopHosting()
     }

@@ -14,20 +14,24 @@ extension HostSessionController {
         return PowerActionResult(requestID: request.requestID, action: request.action, status: status)
     }
 
-    private func quickPowerRefusal() async -> PowerActionStatus? {
+    private func quickPowerRefusal() -> PowerActionStatus? {
         guard isHosting, sessionArbiter != nil else {
             return .refusedNotReady
         }
-        guard !isViewOnly,
-              await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
-        else {
+        guard !isViewOnly, !isForcedViewOnly else {
+            return .refusedViewOnly
+        }
+        guard accessibilityChecker.isAccessibilityTrusted() else {
+            Task.immediate { @MainActor in
+                await applyAccessibilityLoss(releaseHeldInputsOnLoss: true, notifyClient: true)
+            }
             return .refusedViewOnly
         }
         return nil
     }
 
     private func runQuickLock(_ request: ShortPowerActionRequest) async -> PowerActionStatus {
-        if let refusal = await quickPowerRefusal() {
+        if let refusal = quickPowerRefusal() {
             return refusal
         }
         while let runningLock = power.quickLock {
@@ -51,7 +55,7 @@ extension HostSessionController {
             power.callGate.disarm(caller)
             power.quickLock = nil
         }
-        if let refusal = await quickPowerRefusal() {
+        if let refusal = quickPowerRefusal() {
             return refusal
         }
         await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
@@ -61,7 +65,7 @@ extension HostSessionController {
         case .callerUnavailable:
             return nil
         case .inputDisabled, .hostDisarmed:
-            return await quickPowerRefusal() ?? .refusedViewOnly
+            return quickPowerRefusal() ?? .refusedViewOnly
         case .rejected:
             return .failed
         case .accepted:
@@ -86,7 +90,7 @@ extension HostSessionController {
         let caller = HostPowerCaller.quickAction(UUID())
         power.callGate.arm(caller)
         defer { power.callGate.disarm(caller) }
-        if let refusal = await quickPowerRefusal() {
+        if let refusal = quickPowerRefusal() {
             return refusal
         }
         guard !power.isAnySleepInFlight else {
@@ -109,7 +113,7 @@ extension HostSessionController {
         case .callerUnavailable:
             return .refusedNotReady
         case .inputDisabled, .hostDisarmed:
-            return await quickPowerRefusal() ?? .refusedViewOnly
+            return quickPowerRefusal() ?? .refusedViewOnly
         case .rejected:
             restoreHolds(releasedHolds.withLock { $0 })
             return .failed
