@@ -382,7 +382,7 @@ private extension PairingSheetView {
             KitCard {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .blue),
-                    title: provisionalSAS == nil ? "Completing Noise pairing..." : "Confirm Code on Mac"
+                    title: provisionalSAS == nil ? "Pairing..." : "Confirm Code on Mac"
                 ) {
                     if let provisionalSAS {
                         Text(verbatim: provisionalSAS)

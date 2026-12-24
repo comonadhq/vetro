@@ -1,4 +1,5 @@
 import Foundation
+import NetworkAdapters
 import TransportCore
 
 enum CloudflareAccessFailureReason: Equatable, Sendable {
@@ -23,17 +24,17 @@ enum ClientPairingError: Error, Equatable, Sendable {
     var userMessage: LocalizedStringResource {
         switch self {
         case .cameraPermissionDenied:
-            "Camera access is required to scan a Mac pairing QR code."
-        case let .invalidQRCode(reason):
-            "Invalid pairing QR code: \(reason)"
+            "Vetro needs the camera to scan the code. Allow Camera for Vetro in Settings."
+        case .invalidQRCode:
+            "This is not a Vetro pairing code. Open Pair Device in Vetro for Mac, then scan its code."
         case let .invalidManualInput(reason):
             reason
         case .expiredPayload:
-            "This pairing code has expired. Generate a fresh offer on your Mac."
-        case let .persistenceFailed(reason):
-            "Could not save pairing credentials in Keychain: \(reason)"
+            "This code is too old. Scan the new code on your Mac."
+        case .persistenceFailed:
+            "This device could not save the pairing. Unlock it, then try again."
         case let .transportFailed(reason):
-            "Could not complete pairing handshake: \(reason)"
+            reason
         case .tailnetPeerDenied:
             "This Mac does not allow this device on its tailnet."
         case .tierLimitReached:
@@ -53,6 +54,48 @@ enum ClientPairingError: Error, Equatable, Sendable {
             "Update Vetro on this Mac"
         case .clientAppOutdated:
             "Update Vetro on this device"
+        }
+    }
+}
+
+extension ClientPairingError {
+    static func sentence(for error: NetworkAdapterError) -> LocalizedStringResource {
+        switch error {
+        case .pairingNotActive, .pairingTokenExpired, .pairingTokenReplayed, .quickTunnelDisabled, .quickTunnelExpired:
+            ClientPairingError.expiredPayload.userMessage
+        case .manualVerificationDenied, .quickTunnelApprovalDenied, .unauthorizedPeer:
+            "The Mac did not accept the pairing. Scan the new code on your Mac."
+        case .hostBusy:
+            "Another device controls this Mac. End that Session, then scan again."
+        case .peerPersistenceFailed:
+            "The Mac could not save the pairing. Open Vetro for Mac, then scan again."
+        case let .unverifiedHandshakeRejection(code):
+            sentence(forCode: code)
+        case .identityGenerationFailed, .listenerFailed, .connectionFailed, .connectionClosed, .requestTimedOut,
+             .invalidHandshakeHeader, .messageTooLarge, .tailscaleLocalAPIUnavailable, .tailscalePeerDenied,
+             .cloudflareAccessUnauthorized, .cloudflareAccessForbidden, .cloudflareJWKSUnavailable,
+             .dualWebSocketMediaBindFailed, .cloudflaredUnavailable, .hostDoesNotSupportQuickPower,
+             .powerActionReplyUncertain, .powerActionCancelledByCaller, .noise, .protocolViolation:
+            """
+            This device did not reach the Mac. Use the same Wi-Fi network, \
+            and allow Local Network for Vetro in Settings.
+            """
+        }
+    }
+
+    private static func sentence(forCode code: HandshakeRejectionCode) -> LocalizedStringResource {
+        switch code {
+        case .pairingExpired, .pairingReplayed, .quickTunnelUnavailable:
+            sentence(for: .pairingTokenExpired)
+        case .hostBusy:
+            sentence(for: NetworkAdapterError.hostBusy)
+        case .peerPersistenceFailed:
+            sentence(for: .peerPersistenceFailed(""))
+        case .unauthorizedPeer, .manualVerificationDenied, .quickTunnelApprovalDenied, .authenticationFailed:
+            sentence(for: NetworkAdapterError.manualVerificationDenied)
+        case .tailscalePeerDenied, .tailscaleLocalAPIUnavailable, .cloudflareAccessDenied,
+             .dualWebSocketMediaBindFailed:
+            sentence(for: .connectionClosed)
         }
     }
 }

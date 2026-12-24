@@ -106,7 +106,7 @@ struct QRScannerAdapter: Sendable {
             plan: plan,
             identity: identity,
             context: context,
-            onProvisionalSAS: onProvisionalSAS
+            onProvisionalSAS: request.asksForCode ? onProvisionalSAS : nil
         )
         if case let .needsPersonal(denial) = await context.access(connection.route, toHost: plan.hostPublicKey) {
             await connection.transport.close()
@@ -316,7 +316,7 @@ extension QRScannerAdapter {
                 routeDenial = routeDenial ?? denial
             case let .definitiveFailure(error):
                 rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
-                throw .transportFailed("Transport error: \(String(describing: error))")
+                throw .transportFailed(ClientPairingError.sentence(for: error))
             case let .retryableFailure(error):
                 lastError = error ?? lastError
                 if case .tailscalePeerDenied? = error {
@@ -340,7 +340,7 @@ extension QRScannerAdapter {
         if let routeDenial, !hasUnresolvedTailnetRoute {
             throw .routeNeedsPersonal(routeDenial)
         }
-        throw .transportFailed("Transport error: \(String(describing: lastError ?? .connectionClosed))")
+        throw .transportFailed(ClientPairingError.sentence(for: lastError ?? .connectionClosed))
     }
 
     func attemptDialTarget(

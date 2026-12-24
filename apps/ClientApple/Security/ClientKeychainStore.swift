@@ -451,4 +451,16 @@ struct ParsedManualPairing: Equatable, Sendable {
 enum PairingRequest: Equatable, Sendable {
     case qr(PairingPayload)
     case manual(ParsedManualPairing)
+
+    var asksForCode: Bool {
+        guard case let .qr(payload) = self else {
+            return true
+        }
+        return payload.endpoints.contains { endpoint in
+            guard case .cloudflareQuickTunnel? = try? QRScannerAdapter.parseTransportRoute(endpoint) else {
+                return false
+            }
+            return true
+        }
+    }
 }
