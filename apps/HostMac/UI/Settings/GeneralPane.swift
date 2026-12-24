@@ -92,6 +92,7 @@ struct GeneralPane: View {
         }
         .sheet(isPresented: $showingNoticesSheet) {
             HostThirdPartyNoticesSheet(catalog: noticesCatalog, initialSelectionID: selectedNoticeID)
+                .presentationPreventsAppTermination(false)
         }
     }
 

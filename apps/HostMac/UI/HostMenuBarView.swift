@@ -141,10 +141,7 @@ struct HostMenuBarView: View {
                 .foregroundStyle(palette.textSecondary.color)
             Spacer()
             Button("Quit") {
-                Task {
-                    await controller.shutdownForTermination()
-                    NSApplication.shared.terminate(nil)
-                }
+                NSApplication.shared.terminate(nil)
             }
             .buttonStyle(.kit())
         }

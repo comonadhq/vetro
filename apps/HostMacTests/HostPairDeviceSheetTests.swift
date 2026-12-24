@@ -215,6 +215,29 @@ struct HostPairDeviceSheetTests {
         #expect(text.contains(restart))
     }
 
+    @Test("The open sheet lets macOS quit and restart the app [control:host-pair-quit]")
+    func openSheetLetsTheAppQuit() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil, sharingSettings: .inMemory(wish: .on))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 880, height: 680),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: HostSettingsView(
+            controller: controller,
+            lifecycleStore: makeTestLifecycleStore(),
+            route: .constant(.pairDevice)
+        ))
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        try await waitUntilMain { window.attachedSheet != nil }
+        let sheet = try #require(window.attachedSheet)
+        defer { window.endSheet(sheet) }
+        try await waitUntilMain { !sheet.preventsApplicationTerminationWhenModal }
+    }
+
     @Test("The wish to come back is in the saved settings")
     func wishToComeBackIsSaved() throws {
         try withPrivateTestDefaults(prefix: "pair-device") { defaults in

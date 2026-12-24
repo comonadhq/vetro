@@ -75,7 +75,10 @@ struct HostSettingsView: View {
             onDismiss: {
                 Task { await controller.pairDeviceDidClose() }
             },
-            content: { PairDeviceSheet(controller: controller) }
+            content: {
+                PairDeviceSheet(controller: controller)
+                    .presentationPreventsAppTermination(false)
+            }
         )
         .task {
             controller.recheckGestureShortcuts()

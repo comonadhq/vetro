@@ -86,6 +86,7 @@ struct RemoteUnlockSection: View {
         )
         .sheet(isPresented: $isShowingSetupSheet) {
             RemoteUnlockSetupSheet(controller: controller)
+                .presentationPreventsAppTermination(false)
         }
     }
 
