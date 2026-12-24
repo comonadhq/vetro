@@ -30,10 +30,12 @@ It also holds the owner live spike and device walk script for B10/S3 step 6.
 ## `cloudflared` process
 
 - Each start passes only its own variables. The Quick Tunnel gets none, the token tunnel gets `TUNNEL_TOKEN`, and the sign-in gets `HOME` and `PATH=/usr/bin:/bin` (`Sources/NetworkAdapters/CloudflaredProcess.swift`).
-- The Quick Tunnel and the token tunnel name `/dev/null` as the settings file, so a file of the user has no effect.
+- Each start names a settings file. The local tunnel has its own file, and all others name `/dev/null`. So a file of the user has no effect.
+- `cloudflared` writes the certificate with mode `0600` and the tunnel file with mode `0400`, in a folder with mode `0700`.
 - `terminate()` returns after the exit of the program. After 500 ms, the Host ends it by force.
 - Each sign-in locks its staging folder. When the Host starts, it removes each `vetro-cf-signin-` folder that has no lock. It skips links and other names.
-- A stop closes the connection of the phone at the same time as `cloudflared`. A quit waits for the cleanup of a sign-in, up to 750 ms.
+- A stop closes the tunnel connection and the local connection of the phone at the same time as `cloudflared`.
+- A quit has 750 ms. It stops `cloudflared` first, so the end by force after 500 ms comes in time. It also waits for the cleanup of a sign-in, also after a cancel.
 - `formal/CloudflareSignInCleanup.tla` models the folder, the lock, a crash and a second copy of the app.
 
 ## Requests to Cloudflare
@@ -86,5 +88,5 @@ The owner runs this script in B10/S3 step 6 with a Cloudflare account, a zone an
 | CF-CALLBACK-1 | `cf-callback-policy-change`, `cf-callback-stop`, `cf-callback-page-load`, `cf-callback-503` | `Tests/NetworkAdaptersTests/CloudflareAuthCallbackTests.swift` |
 | CF-CALLBACK-1 | `client-cf-fragment-token`, `client-cf-private-session` | `apps/ClientAppleTests/CloudflareAccessWebSignInTests.swift` |
 | CF-PROCESS-1 | `cfd-exact-environment`, `cfd-exit-wait`, `cfd-cancel-leaves-nothing`, `cfd-stale-folders` | `Tests/NetworkAdaptersTests/CloudflaredProcessTests.swift` |
-| CF-PROCESS-1 | `host-cf-stop-order`, `host-cf-quit-cleanup` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
+| CF-PROCESS-1 | `host-cf-stop-order`, `host-cf-quit-cleanup`, `host-cf-quit-order` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
 | CF-REQUEST-1 | `cf-jwks-bounds`, `cf-api-bounds`, `cfd-download-redirect`, `cf-team-domain`, `cf-duplicate-headers`, `cf-rsa-length` | `Tests/NetworkAdaptersTests/CloudflareRequestTests.swift` |

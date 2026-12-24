@@ -17,6 +17,9 @@ func makeHostCFController(
     peerStore: InMemoryPeerStore = InMemoryPeerStore(),
     configStore: HostCloudflareConfigStore? = nil,
     jwk: [String: String]? = nil,
+    captureSource: StubDisplayCaptureSource = StubDisplayCaptureSource(
+        displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
+    ),
     clock: @escaping HostQuicServer.Clock = { 1_800_000_000 },
     onBitrate: (@Sendable (Int) -> Void)? = nil
 ) throws -> HostSessionController {
@@ -26,9 +29,7 @@ func makeHostCFController(
         hostName: "Studio Mac",
         enableBonjour: false,
         peerStore: peerStore,
-        captureSource: StubDisplayCaptureSource(
-            displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
-        ),
+        captureSource: captureSource,
         encoderFactory: { config throws(CaptureError) in
             onBitrate?(config.targetBitrateBps)
             return try VideoToolboxEncoder(configuration: config)

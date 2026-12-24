@@ -269,6 +269,13 @@ extension HostSessionController {
         }
     }
 
+    func stopNetwork() async {
+        let localServer = server
+        async let localStop: Void? = localServer?.stop()
+        async let tunnelStop: Void = stopCloudflareTunnel()
+        _ = await (localStop, tunnelStop)
+    }
+
     func stopCloudflareTunnel() async {
         cloudflareSignInAttemptID = nil
         cloudflareSignInOwnedStartEpoch = nil

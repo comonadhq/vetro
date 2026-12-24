@@ -1728,7 +1728,8 @@
         "cfd-cancel-leaves-nothing",
         "cfd-stale-folders",
         "host-cf-stop-order",
-        "host-cf-quit-cleanup"
+        "host-cf-quit-cleanup",
+        "host-cf-quit-order"
       ]
     },
     {

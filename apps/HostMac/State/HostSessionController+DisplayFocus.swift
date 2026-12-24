@@ -84,7 +84,9 @@ extension HostSessionController {
     func shutdownForTermination() async {
         let deadline = ContinuousClock.now + .milliseconds(750)
         let signInTask = cloudflareSignInTask
+        let tunnelStopTask = Task { await stopCloudflareTunnel() }
         await stopHosting(teardownDeadline: deadline)
+        await awaitPriorHostingStop(tunnelStopTask, deadline: deadline)
         await awaitPriorHostingStop(signInTask, deadline: deadline)
     }
 
@@ -146,17 +148,11 @@ extension HostSessionController {
         }
         _ = await TeardownDeadline.wait(for: captureStopTask, until: subDeadline(within: deadline))
         surfaceState.lastReleaseReceipt = await virtualDisplayManager.releaseAll(deadline: deadline)
-        if boundFullShutdown {
-            let networkStopTask = Task { @MainActor [weak self] in
-                guard let self else { return }
-                await self.stopCloudflareTunnel()
-                await self.server?.stop()
-            }
-            _ = await TeardownDeadline.wait(for: networkStopTask, until: deadline)
-        } else {
-            await stopCloudflareTunnel()
-            await server?.stop()
+        let networkStopTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await stopNetwork()
         }
+        await awaitPriorHostingStop(networkStopTask, deadline: boundFullShutdown ? deadline : nil)
         if hostingEpoch == stopped.epoch {
             clearActiveSessionState()
         }
