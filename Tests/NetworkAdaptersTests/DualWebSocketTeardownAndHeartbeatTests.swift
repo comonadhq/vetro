@@ -159,14 +159,14 @@ struct DualWebSocketTeardownAndHeartbeatTests {
             role: .initiator,
             localStatic: clientKey,
             remoteStatic: hostKey.publicKey,
-            prologue: HostQuicConfiguration.protocolPrologue
+            prologue: HostDualWebSocketServer.protocolPrologue
         )
         var respHS = try HandshakeState(
             pattern: .ik,
             role: .responder,
             localStatic: hostKey,
             remoteStatic: nil,
-            prologue: HostQuicConfiguration.protocolPrologue
+            prologue: HostDualWebSocketServer.protocolPrologue
         )
         let m1 = try initHS.writeMessage()
         _ = try respHS.readMessage(m1)

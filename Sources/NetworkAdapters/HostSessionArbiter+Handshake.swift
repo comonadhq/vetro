@@ -70,6 +70,7 @@ extension HostSessionArbiter {
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         let responderResult = try runArbiterNoiseHandshake(
             mode: .pairing,
+            over: routeContext.transportKind,
             preSharedKey: ticket.preSharedKey,
             noiseMessage1: noiseMessage1,
             deriveMediaSubsession: mediaRegistrar != nil
@@ -284,6 +285,7 @@ extension HostSessionArbiter {
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         let responderResult = try runArbiterNoiseHandshake(
             mode: .reconnect,
+            over: routeContext.transportKind,
             noiseMessage1: noiseMessage1,
             deriveMediaSubsession: mediaRegistrar != nil
         )
@@ -390,6 +392,7 @@ extension HostSessionArbiter {
     ) async throws(NetworkAdapterError) {
         let responderResult = try runArbiterNoiseHandshake(
             mode: .probe,
+            over: routeContext.transportKind,
             noiseMessage1: noiseMessage1,
             deriveMediaSubsession: mediaProbeRegistrar != nil
         )

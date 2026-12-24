@@ -55,6 +55,7 @@
     "docs/reference/power-request-contract.md",
     "docs/reference/phone-request-contract.md",
     "docs/reference/first-message-contract.md",
+    "docs/reference/encryption-core-contract.md",
     "docs/reference/b20-s8-function-homes-contract.md",
     "docs/reference/b20-s9-function-search-contract.md",
     "docs/reference/b20-s10-first-screen-macs-contract.md",
@@ -313,6 +314,7 @@
     "Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift",
     "apps/HostMacTests/HostPairingCodeClockTests.swift",
     "apps/ClientAppleTests/CloudflareSignInParserTests.swift",
+    "Tests/NetworkAdaptersTests/TransportSeparationTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
@@ -2497,6 +2499,12 @@
         "quick-tunnel-host-strict",
         "sign-in-host-strict",
         "sign-in-answer-strict"
+      ]
+    },
+    {
+      "criterion": "CRYPTO-CORE-1",
+      "controls": [
+        "transport-separation"
       ]
     },
     {

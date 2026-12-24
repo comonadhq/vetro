@@ -55,6 +55,7 @@ extension HostSessionArbiter {
 
     func runArbiterNoiseHandshake(
         mode: HandshakeWireMode,
+        over transportKind: PeerTransportKind,
         preSharedKey: NoisePreSharedKey? = nil,
         noiseMessage1: Data,
         deriveMediaSubsession: Bool = false
@@ -62,6 +63,7 @@ extension HostSessionArbiter {
         recordNoiseHandshakeAttempt()
         let output = try runResponderNoiseHandshake(
             hostStaticKey: hostStaticKey,
+            prologue: transportKind.noisePrologue,
             pattern: mode.noisePattern,
             preSharedKey: preSharedKey,
             noiseMessage1: noiseMessage1,
@@ -93,6 +95,7 @@ extension HostSessionArbiter {
 
         let responderResult = try runArbiterNoiseHandshake(
             mode: .powerAction,
+            over: routeContext.transportKind,
             noiseMessage1: noiseMessage1,
             deriveMediaSubsession: false
         )

@@ -409,6 +409,7 @@ struct ResponderHandshakeOutput {
 
 func runResponderNoiseHandshake(
     hostStaticKey: NoisePrivateKey,
+    prologue: Data,
     pattern: NoisePattern,
     preSharedKey: NoisePreSharedKey?,
     noiseMessage1: Data,
@@ -419,7 +420,7 @@ func runResponderNoiseHandshake(
             pattern: pattern,
             role: .responder,
             localStatic: hostStaticKey,
-            prologue: HostQuicConfiguration.protocolPrologue,
+            prologue: prologue,
             preSharedKey: preSharedKey
         )
         let clientPayload = try responder.readMessage(noiseMessage1)

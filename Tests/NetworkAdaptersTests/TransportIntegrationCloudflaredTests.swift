@@ -305,7 +305,7 @@ private func runControlOnlyReconnectWithoutMediaBind(
         role: .initiator,
         localStatic: clientKey,
         remoteStatic: hostPublicKey,
-        prologue: HostQuicConfiguration.protocolPrologue
+        prologue: HostDualWebSocketServer.protocolPrologue
     )
     let msg1 = try handshake.writeMessage(payload: Data())
     let wire = try HandshakeClientMessage.reconnect(noiseMessage1: msg1).encode()

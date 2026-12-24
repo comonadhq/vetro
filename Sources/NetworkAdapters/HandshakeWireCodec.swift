@@ -35,6 +35,17 @@ public enum HandshakeWireMode: UInt8, Equatable, Sendable {
     }
 }
 
+extension PeerTransportKind {
+    var noisePrologue: Data {
+        switch self {
+        case .localNetwork, .tailscaleDirect:
+            HostQuicConfiguration.protocolPrologue
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            HostDualWebSocketServer.protocolPrologue
+        }
+    }
+}
+
 public enum HandshakeClientMessage: Equatable, Sendable {
     public static let maxPowerActionNoiseMessage1Bytes = 256
     public static let maxEncodedBytes = 1

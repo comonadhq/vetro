@@ -30,11 +30,12 @@ struct FirstMessageKindTests {
 
         let message = try await relay.firstMessage(of: request.mode)
         await sending.value
+        let listener = usesWebSocket ? PeerTransportKind.cloudflareNamedTunnel : .localNetwork
 
-        #expect(await keys.errorOfTheMac(for: .reconnect(noiseMessage1: message)) == (
+        #expect(await keys.errorOfTheMac(for: .reconnect(noiseMessage1: message), on: listener) == (
             request.mode == .reconnect ? .connectionClosed : .noise(.authenticationFailed)
         ))
-        #expect(await keys.errorOfTheMac(for: .probe(noiseMessage1: message)) == (
+        #expect(await keys.errorOfTheMac(for: .probe(noiseMessage1: message), on: listener) == (
             request.mode == .probe ? .connectionClosed : .noise(.authenticationFailed)
         ))
     }
@@ -73,7 +74,10 @@ private struct PairedKeys {
         }
     }
 
-    func errorOfTheMac(for message: HandshakeClientMessage) async -> NetworkAdapterError? {
+    func errorOfTheMac(
+        for message: HandshakeClientMessage,
+        on listener: PeerTransportKind = .localNetwork
+    ) async -> NetworkAdapterError? {
         let listenerID = UUID()
         let arbiter = HostSessionArbiter(
             hostStaticKey: mac,
@@ -88,7 +92,7 @@ private struct PairedKeys {
                 routeContext: PeerRouteContext(
                     listenerID: listenerID,
                     acceptedEpoch: 1,
-                    transportKind: .localNetwork,
+                    transportKind: listener,
                     remoteAddress: nil,
                     tailscalePeerIdentity: nil,
                     tailscaleLocalAPIGeneration: nil,

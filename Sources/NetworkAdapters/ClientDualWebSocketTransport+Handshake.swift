@@ -302,7 +302,7 @@ extension ClientDualWebSocketTransport {
                 role: .initiator,
                 localStatic: clientStaticKey,
                 remoteStatic: hostPublicKey,
-                prologue: HostQuicConfiguration.protocolPrologue,
+                prologue: HostDualWebSocketServer.protocolPrologue,
                 preSharedKey: preSharedKey
             )
         } catch {

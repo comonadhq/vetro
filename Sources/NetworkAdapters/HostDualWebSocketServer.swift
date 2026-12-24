@@ -10,6 +10,7 @@ public enum HostDualWebSocketRouteMode: Sendable {
 }
 
 public actor HostDualWebSocketServer {
+    public static let protocolPrologue = Data("vetro-dual-wss-v1".utf8)
     public static let controlPath = "/v1/ws/control"
     public static let mediaPath = "/v1/ws/media"
     public static let authCallbackPath = "/v1/auth/callback"

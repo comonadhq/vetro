@@ -15,6 +15,8 @@ Vetro runs over Local Network, Tailscale, and Cloudflare Tunnel. Standard Cloudf
 
 `CryptoNoise` implements `Noise_IK_25519_ChaChaPoly_SHA256` and `Noise_IKpsk2_25519_ChaChaPoly_SHA256` directly on Apple `CryptoKit`. Pairing uses a short-lived 256-bit pre-shared key, derives a 6-digit SAS from the handshake hash, and validates against official Cacophony/Snow JSON vectors.
 
+> Amended 2026-12-24: `#140` gives each transport its own prologue. QUIC keeps `vetro-quic-v1`, and Dual-WSS uses `vetro-dual-wss-v1`. So a device between the two sides cannot move a first message from a tunnel to the local network, where the Host asks no question. An earlier build still works on the local network and over Tailscale. Over a tunnel it gets the answer for a wrong key, and the person updates both apps. The Host does not accept the earlier text on a tunnel, because no public release has it. The contract is `docs/reference/encryption-core-contract.md`.
+
 ## Domain and effects
 
 Terms. Pairing, Session, Transport Route
