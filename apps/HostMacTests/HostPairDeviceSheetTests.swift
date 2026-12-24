@@ -64,6 +64,21 @@ struct HostPairDeviceSheetTests {
         #expect(paired.contains("Pair Another Device"))
     }
 
+    @Test("After the first pairing, the status line asks for no scan [control:host-pair-status]")
+    func firstPairingUpdatesTheStatusLine() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil, sharingSettings: .inMemory(wish: .on))
+        await controller.startManagingSharing(networkPaths: NoNetworkUpdates())
+        await controller.beginSharingSetupWork(.pairing)
+        defer { Task { await controller.shutdownForTermination() } }
+        let offer = try await controller.beginPairing(mode: .qrCode)
+        let line = { controller.connectStatus(needsLoginItemApproval: false).line }
+        #expect(line() == "A phone cannot connect yet. Scan the code in Pair Device.")
+
+        try await pair(NoisePrivateKey(), with: offer, on: controller)
+        try await waitUntilMain { controller.hasPairedNewDevice && controller.activeSessionID == nil }
+        try await waitUntilMain { line() == "A phone can connect on this network." }
+    }
+
     @Test("A refused pairing gets a new code one time [control:host-pair-refused-code]")
     func refusedPairingGetsANewCode() async throws {
         let controller = makeRemoteSetupHost(hostTailnet: nil)

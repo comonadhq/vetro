@@ -102,6 +102,9 @@ extension HostSessionController {
         switch event {
         case let .connected(session):
             await handleConnectedSession(session)
+            if session.wasNewlyPaired {
+                Task { await reconcileSharing() }
+            }
         case let .pairingFailed(offerID):
             replaceUsedPairingOffer(offerID)
         case let .disconnected(sessionID, _, _):
