@@ -2083,7 +2083,8 @@
       "criterion": "SELF-SETUP-1",
       "controls": [
         "host-setup-screen",
-        "host-setup-confirm"
+        "host-setup-confirm",
+        "host-setup-defaults"
       ]
     },
     {
@@ -2114,7 +2115,8 @@
       "criterion": "SELF-STATUS-1",
       "controls": [
         "host-status-line",
-        "host-status-first"
+        "host-status-first",
+        "host-status-window"
       ]
     },
     {

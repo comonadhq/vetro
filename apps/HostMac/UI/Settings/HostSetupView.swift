@@ -2,6 +2,11 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
+struct HostSetupChoices: Equatable {
+    var startsWithMac = true
+    var sharesByItself = true
+}
+
 struct HostSetupView: View {
     static let signInLine = """
     After a restart, sign in at this Mac first. Vetro cannot start before that, so a phone cannot connect while \
@@ -17,8 +22,7 @@ struct HostSetupView: View {
     let lifecycleStore: HostAppLifecycleStore
     let canRegister: Bool
     @Binding var route: HostSettingsRoute
-    @State private var startsWithMac = true
-    @State private var sharesByItself = true
+    @State private var choices = HostSetupChoices()
 
     var body: some View {
         KitPage {
@@ -49,14 +53,14 @@ struct HostSetupView: View {
                     tint: .green,
                     title: "Start With the Mac",
                     subtitle: "Opens Vetro after you sign in.",
-                    isOn: $startsWithMac
+                    isOn: $choices.startsWithMac
                 )
                 switchRow(
                     systemImage: "iphone.radiowaves.left.and.right",
                     tint: .blue,
                     title: "Share by Itself",
                     subtitle: "Lets your paired phones connect. If you stop sharing, it stays off until you start it.",
-                    isOn: $sharesByItself
+                    isOn: $choices.sharesByItself
                 )
             }
             if controller.isHosting {
@@ -96,22 +100,17 @@ struct HostSetupView: View {
     }
 
     private func confirm() async -> HostSettingsRoute {
-        await controller.confirmSetup(
-            startsWithMac: startsWithMac,
-            sharesByItself: sharesByItself,
-            lifecycleStore: lifecycleStore
-        )
+        await controller.confirmSetup(choices, lifecycleStore: lifecycleStore)
     }
 }
 
 extension HostSessionController {
     func confirmSetup(
-        startsWithMac: Bool,
-        sharesByItself: Bool,
+        _ choices: HostSetupChoices,
         lifecycleStore: HostAppLifecycleStore
     ) async -> HostSettingsRoute {
-        lifecycleStore.setLaunchAtStartup(startsWithMac)
-        if sharesByItself {
+        lifecycleStore.setLaunchAtStartup(choices.startsWithMac)
+        if choices.sharesByItself {
             saveSharingOn()
             Task { await reconcileSharing() }
         } else {
@@ -121,6 +120,6 @@ extension HostSessionController {
             return HostSettingsRoute(pane: .general)
         }
         let hasNoPhone = await (try? peerStore.loadPeers())?.isEmpty ?? false
-        return sharesByItself && hasNoPhone ? .pairDevice : .remoteAccess
+        return choices.sharesByItself && hasNoPhone ? .pairDevice : .remoteAccess
     }
 }
