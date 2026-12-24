@@ -11,6 +11,7 @@ struct ClientScreenState {
     var setup = ScreenSetup.firstUse(isPad: false)
     var setupHostKey: String?
     var hasHardwareInput = false
+    var hasHardwareKeyboard = false
     var setupBeforeHardwareInput: ScreenSetup?
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
@@ -158,6 +159,12 @@ extension WorkspaceStore {
         }
     }
 
+    func hardwareKeyboardChanged(isConnected: Bool) {
+        if screenState.hasHardwareKeyboard != isConnected {
+            screenState.hasHardwareKeyboard = isConnected
+        }
+    }
+
     func hardwareInputChanged(isConnected: Bool) {
         guard isConnected != screenState.hasHardwareInput else {
             return
@@ -178,6 +185,7 @@ extension WorkspaceStore {
             return
         }
         screenState.setup = next
+        endPracticeIfFinished()
         if !next.isKeyboardShown {
             setMouseButtonFromKey(isDown: false)
         }

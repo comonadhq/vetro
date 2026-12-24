@@ -1,47 +1,22 @@
 import Foundation
 
 struct ClientTouchAndToolbarState {
-    var activeGestureSheet: TouchGestureSheetMode?
-    var hasDismissedGestureGuide = false
+    var isGestureListPresented = false
+    var practice: FirstPractice?
+    var hasEndedPractice = false
+    var shownHints: Set<ScreenTool> = []
+    var waitingHint: ScreenTool?
     var toolbarConfiguration: KeyboardToolbarConfiguration = .default
     var isToolbarEditorPresented = false
 
     static func initial(from config: ClientProductivityConfiguration) -> Self {
         Self(
-            activeGestureSheet: nil,
-            hasDismissedGestureGuide: config.gestureGuideDefaults?.bool(
+            hasEndedPractice: config.gestureGuideDefaults?.bool(
                 forKey: TouchGestureGuidePreference.dismissedStorageKey
             ) ?? false,
-            toolbarConfiguration: KeyboardToolbarPreference.load(from: config.toolbarDefaults),
-            isToolbarEditorPresented: false
+            shownHints: ToolHintPreference.load(from: config.gestureGuideDefaults),
+            toolbarConfiguration: KeyboardToolbarPreference.load(from: config.toolbarDefaults)
         )
-    }
-}
-
-enum TouchGestureSheetMode: String, Identifiable, Equatable, Sendable {
-    case firstRunGuide
-    case gestureList
-
-    var id: String {
-        rawValue
-    }
-
-    var title: LocalizedStringResource {
-        switch self {
-        case .firstRunGuide:
-            "Touch Gestures"
-        case .gestureList:
-            "Gesture List"
-        }
-    }
-
-    var subtitle: LocalizedStringResource {
-        switch self {
-        case .firstRunGuide:
-            "Scroll, swipe with three or four fingers, and pinch to control your Mac."
-        case .gestureList:
-            "Touch gestures supported on this device."
-        }
     }
 }
 
@@ -50,37 +25,15 @@ enum TouchGestureGuidePreference {
 }
 
 extension WorkspaceStore {
-    var activeGestureSheet: TouchGestureSheetMode? {
-        get { touchAndToolbar.activeGestureSheet }
-        set { touchAndToolbar.activeGestureSheet = newValue }
-    }
-
-    var hasDismissedGestureGuide: Bool {
-        touchAndToolbar.hasDismissedGestureGuide
-    }
-
-    func presentGestureGuideIfNeededForConnectedSession() {
-        guard !touchAndToolbar.hasDismissedGestureGuide,
-              touchAndToolbar.activeGestureSheet == nil,
-              !faceIDLockController.shouldBlockVideoFrames
-        else {
-            return
-        }
-        touchAndToolbar.activeGestureSheet = .firstRunGuide
+    var isGestureListPresented: Bool {
+        touchAndToolbar.isGestureListPresented
     }
 
     func openGestureList() {
-        touchAndToolbar.activeGestureSheet = .gestureList
+        touchAndToolbar.isGestureListPresented = true
     }
 
-    func dismissGestureSheet(markFirstRunDismissed: Bool = true) {
-        if touchAndToolbar.activeGestureSheet == .firstRunGuide, markFirstRunDismissed {
-            touchAndToolbar.hasDismissedGestureGuide = true
-            productivityConfig.gestureGuideDefaults?.set(
-                true,
-                forKey: TouchGestureGuidePreference.dismissedStorageKey
-            )
-        }
-        touchAndToolbar.activeGestureSheet = nil
+    func closeGestureList() {
+        touchAndToolbar.isGestureListPresented = false
     }
 }

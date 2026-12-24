@@ -254,7 +254,10 @@ struct FirstRunPairingTests {
         )
     }
 
-    static func makeStore(transport: CodeWatchingTransport) -> WorkspaceStore {
+    static func makeStore(
+        transport: CodeWatchingTransport,
+        lock: FaceIDLockController? = nil
+    ) -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
         return WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
@@ -262,6 +265,7 @@ struct FirstRunPairingTests {
             groupStore: DeviceGroupStore(backend: keychain),
             cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: lock,
             enableBonjour: false,
             clock: { 1_900_000_000 },
             transportFactory: { _ in transport },

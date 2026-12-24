@@ -48,7 +48,8 @@
     "docs/reference/mac-self-start-contract.md",
     "docs/reference/b23-s1-menu-search-contract.md",
     "docs/reference/b20-s2-device-display-contract.md",
-    "docs/reference/b20-s3-first-run-contract.md"
+    "docs/reference/b20-s3-first-run-contract.md",
+    "docs/reference/b20-s7-practice-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -279,6 +280,7 @@
     "apps/ClientAppleTests/ClientDeviceDisplayTests.swift",
     "apps/HostMacTests/HostVetroDisplayTests.swift",
     "apps/ClientAppleTests/DeviceDisplayViewTests.swift",
+    "apps/ClientAppleTests/FirstPracticeTests.swift",
     "apps/ClientAppleTests/PairingSheetTests.swift",
     "apps/ClientAppleTests/FirstRunPairingTests.swift",
     "apps/ClientAppleTests/ClientTailnetJoinTests.swift",
@@ -1069,7 +1071,7 @@
       "criterion": "GUIDE-1",
       "controls": [
         "gesture-catalog-matches-engine",
-        "gesture-guide-first-run-lifecycle"
+        "gesture-list-opens"
       ]
     },
     {
@@ -2102,6 +2104,47 @@
       "criterion": "FIRST-BUSY-1",
       "controls": [
         "host-pair-busy-line"
+      ]
+    },
+    {
+      "criterion": "PRACTICE-1",
+      "controls": [
+        "practice-steps",
+        "practice-any-order",
+        "practice-each-input",
+        "practice-keyboard",
+        "practice-card-size"
+      ]
+    },
+    {
+      "criterion": "PRACTICE-2",
+      "controls": [
+        "practice-never-blocks-input",
+        "practice-touch-passes",
+        "practice-hidden-when-blocked"
+      ]
+    },
+    {
+      "criterion": "PRACTICE-3",
+      "controls": [
+        "practice-ends-once",
+        "practice-skip",
+        "practice-last-card"
+      ]
+    },
+    {
+      "criterion": "HINT-1",
+      "controls": [
+        "tool-hint-once",
+        "tool-hint-waits",
+        "tool-hint-sheet",
+        "practice-card-time"
+      ]
+    },
+    {
+      "criterion": "PRACTICE-4",
+      "controls": [
+        "host-pair-practice"
       ]
     }
   ],

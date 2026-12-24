@@ -217,6 +217,10 @@ enum FoldGeometryAdapter {
         }
     }
 
+    static func toolButtonSpaceAbove(_ layout: WorkspaceLayoutRects) -> CGFloat {
+        layout.keyboard?.arrangement == .halves ? toolButtonSize + toolButtonInset : 0
+    }
+
     static func toolButtonCenter(for layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGPoint {
         let reach = toolButtonSize / 2 + toolButtonInset
         let size = snapshot.containerSize

@@ -9,7 +9,6 @@
         case tailnetSignIn
         case displayFocus
         case inputCheck
-        case gestureGuide
         case gestureList
         case toolbarEditor
         case deviceGroups
@@ -52,10 +51,8 @@
                 DisplayFocusSheetView(store: store, displays: Self.displays)
             case .inputCheck:
                 InputCheckSheetView(store: store)
-            case .gestureGuide:
-                GestureGuideSheetView(mode: .firstRunGuide) {}
             case .gestureList:
-                GestureGuideSheetView(mode: .gestureList) {}
+                GestureGuideSheetView {}
             case .toolbarEditor:
                 ToolbarEditorSheetView(store: store) {}
             case .deviceGroups:
@@ -141,7 +138,7 @@
             case .toolbarEditor:
                 store.setToolbarHoldAction(.systemAction(.spotlight), forKeyID: "esc")
                 store.setToolbarHoldAction(.shortcut(.copy), forKeyID: "system-\(SystemAction.missionControl.rawValue)")
-            case .pairMac, .pairMacManual, .inputCheck, .gestureGuide, .gestureList, .cloudflareAccess, .privacyLock:
+            case .pairMac, .pairMacManual, .inputCheck, .gestureList, .cloudflareAccess, .privacyLock:
                 break
             }
             return store

@@ -143,11 +143,20 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(readOnly.staticTexts["Vetro Personal"].waitForExistence(timeout: 10))
     }
 
-    func testGestureGuideAndSessionSheetsVoiceOverAudit() throws {
-        let app = launch("gesture-guide")
+    func testPracticeAndSessionSheetsVoiceOverAudit() throws {
+        let app = launch("workspace-practice")
+        let skip = app.buttons["workspace.guideCard.close"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        XCTAssertEqual(skip.label, "Skip Practice")
+        XCTAssertGreaterThanOrEqual(skip.frame.height, 44)
+        let step = app.descendants(matching: .any)["workspace.guideCard.text"]
+        XCTAssertEqual(step.label, "Slide one finger to move the pointer on your Mac.")
+        XCTAssertEqual(step.value as? String, "1 of 5")
+        try performStrictAudit(on: app, screen: "workspace-practice")
+
+        try show("gesture-list", in: app)
         XCTAssertTrue(app.staticTexts["Touch Gestures"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["gestureGuide.dismissButton"].exists)
-        try performStrictAudit(on: app, screen: "gesture-guide")
+        try performStrictAudit(on: app, screen: "gesture-list")
 
         try show("display-focus", in: app)
         XCTAssertTrue(app.staticTexts["Windows"].waitForExistence(timeout: 10))

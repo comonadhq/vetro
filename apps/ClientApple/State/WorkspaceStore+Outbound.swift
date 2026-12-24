@@ -248,7 +248,7 @@ extension WorkspaceStore {
             }
             recordDispatchedInput(event, scrollSource: nil)
             lastDispatchedSurfaceRevision = surfaceRevision
-            try? await transport.sendFrame(frame)
+            await deliver(event, in: frame, over: transport)
         case let .releaseInput(event, surfaceRevision):
             guard shouldForwardRelease(event),
                   let frame = resolvedReleaseFrame(for: event, surfaceRevision: surfaceRevision)
@@ -256,7 +256,7 @@ extension WorkspaceStore {
                 return
             }
             videoRenderer.walkTrace.recordInputSent()
-            try? await transport.sendFrame(frame)
+            await deliver(event, in: frame, over: transport)
         }
     }
 
@@ -266,6 +266,16 @@ extension WorkspaceStore {
             return true
         } catch {
             return false
+        }
+    }
+
+    private func deliver(
+        _ event: InputEvent,
+        in frame: WireFrame,
+        over transport: any ClientTransportSession
+    ) async {
+        if await deliver(frame, over: transport) {
+            notePractice(event)
         }
     }
 
@@ -295,6 +305,6 @@ extension WorkspaceStore {
         }
         recordDispatchedInput(ordinary.event, scrollSource: ordinary.scrollTag.activeSource)
         lastDispatchedSurfaceRevision = ordinary.surfaceRevision
-        try? await transport.sendFrame(ordinary.frame)
+        await deliver(ordinary.event, in: ordinary.frame, over: transport)
     }
 }

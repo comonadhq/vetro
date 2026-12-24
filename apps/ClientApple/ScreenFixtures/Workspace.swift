@@ -18,6 +18,9 @@
         case tabletop
         case surfaceNotice
         case blocked
+        case practice
+        case practiceTouch
+        case hint
 
         var body: some View {
             WorkspaceFixtureScreen(fixture: self)
@@ -30,10 +33,10 @@
         fileprivate var setup: ScreenSetup {
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel,
-                 .commands, .commandsStart:
+                 .commands, .commandsStart, .practice:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
-            case .fullTouch: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
+            case .fullTouch, .practiceTouch, .hint: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
             case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
             }
@@ -191,6 +194,13 @@
             store.applyScreenSetup(fixture.setup)
             if fixture == .spaceClick {
                 movePointer(in: store)
+            }
+            if fixture == .practice || fixture == .practiceTouch {
+                store.startPracticeIfNeeded()
+            }
+            if fixture == .hint {
+                store.touchAndToolbar.hasEndedPractice = true
+                store.noteToolUse(.touch)
             }
             if fixture == .blocked {
                 store.handleIncomingInputBlock(.passwordField)

@@ -65,6 +65,7 @@ final class WorkspaceStore {
     var activeDisplayID: UInt32?
     var displayFocusState = ClientDisplayFocusState()
     var touchAndToolbar = ClientTouchAndToolbarState()
+    @ObservationIgnored var guide = GuideRuntime()
     var screenState = ClientScreenState()
     var isSceneActive = true
     private(set) var isModalPresented = false
