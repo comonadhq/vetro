@@ -20,6 +20,7 @@ public actor ClientQuicTransport {
     public let clientStaticKey: NoisePrivateKey
     let writeTimeoutSeconds: TimeInterval
     let idleTimeoutSeconds: TimeInterval
+    let answerTimeoutSeconds: TimeInterval
 
     let queue: DispatchQueue
     var sessionID: UUID?
@@ -60,11 +61,13 @@ public actor ClientQuicTransport {
     public init(
         clientStaticKey: NoisePrivateKey = NoisePrivateKey(),
         writeTimeoutSeconds: TimeInterval = 15.0,
-        idleTimeoutSeconds: TimeInterval = 30.0
+        idleTimeoutSeconds: TimeInterval = 30.0,
+        answerTimeoutSeconds: TimeInterval = 10.0
     ) {
         self.clientStaticKey = clientStaticKey
         self.writeTimeoutSeconds = max(0.05, writeTimeoutSeconds)
         self.idleTimeoutSeconds = max(1, idleTimeoutSeconds)
+        self.answerTimeoutSeconds = max(0.05, answerTimeoutSeconds)
         queue = DispatchQueue(label: "uk.co.comonad.vetro.client.quic")
     }
 

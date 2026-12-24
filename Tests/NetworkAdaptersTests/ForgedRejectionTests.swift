@@ -81,6 +81,77 @@ struct ForgedRejectionTests {
             )
         }
     }
+
+    @Test("A pairing leaves an address that never answers [control:silent-address-ends]")
+    func silentAddressEndsAtTheAnswerLimit() async throws {
+        let address = try await SilentAddress.make()
+        defer { address.listener.cancel() }
+        let started = ContinuousClock.now
+
+        await #expect(throws: NetworkAdapterError.requestTimedOut) {
+            _ = try await ClientQuicTransport(answerTimeoutSeconds: 0.2).pair(
+                host: "127.0.0.1",
+                port: address.port,
+                hostPublicKey: NoisePrivateKey().publicKey,
+                preSharedKey: .generate()
+            )
+        }
+        #expect(ContinuousClock.now - started < .seconds(5))
+        #expect(!address.accepted.isEmpty)
+    }
+
+    @Test("A connection with its own limit does not end at the limit of a pairing")
+    func ownLimitOfAConnectionStays() async throws {
+        let address = try await SilentAddress.make()
+        defer { address.listener.cancel() }
+        let started = ContinuousClock.now
+
+        await #expect(throws: NetworkAdapterError.requestTimedOut) {
+            _ = try await ClientQuicTransport(answerTimeoutSeconds: 0.05).connect(
+                host: "127.0.0.1",
+                port: address.port,
+                hostPublicKey: NoisePrivateKey().publicKey,
+                timeoutSeconds: 1
+            )
+        }
+        #expect(ContinuousClock.now - started >= .seconds(1))
+    }
+}
+
+private final class SilentAddress: Sendable {
+    let listener: NWListener
+    let port: UInt16
+    let accepted: AcceptedConnections
+
+    private init(listener: NWListener, port: UInt16, accepted: AcceptedConnections) {
+        self.listener = listener
+        self.port = port
+        self.accepted = accepted
+    }
+
+    static func make() async throws -> SilentAddress {
+        let queue = DispatchQueue(label: "uk.co.comonad.vetro.test.silent-quic")
+        let listener = try NWListener(using: makeHostQuicParameters(), on: .any)
+        let accepted = AcceptedConnections()
+        listener.newConnectionHandler = { connection in
+            accepted.append(connection)
+            connection.start(queue: queue)
+        }
+        let port = try await startListenerAndAwaitPort(listener, queue: queue)
+        return SilentAddress(listener: listener, port: port, accepted: accepted)
+    }
+}
+
+private final class AcceptedConnections: Sendable {
+    private let connections = Mutex<[NWConnection]>([])
+
+    var isEmpty: Bool {
+        connections.withLock(\.isEmpty)
+    }
+
+    func append(_ connection: NWConnection) {
+        connections.withLock { $0.append(connection) }
+    }
 }
 
 private struct UnreadablePeerStore: PeerStore {

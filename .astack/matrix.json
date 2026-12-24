@@ -2462,6 +2462,12 @@
       ]
     },
     {
+      "criterion": "FIRST-MSG-3",
+      "controls": [
+        "silent-address-ends"
+      ]
+    },
+    {
       "criterion": "HOME-1",
       "controls": [
         "settings-in-session",
