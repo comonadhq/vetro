@@ -239,6 +239,12 @@ extension HostSessionController {
     }
 
     private func isPairingOfferCurrent(_ offer: ActivePairingOffer) throws -> Bool {
+        guard offer.manualCodeCheck != .denied else {
+            return false
+        }
+        guard !offer.isUsed else {
+            return true
+        }
         guard offer.ticket.expiresAtUnixSeconds > clock() else {
             return false
         }
@@ -249,7 +255,7 @@ extension HostSessionController {
             }
             return try offer.advertisedRoutes == buildPairingRoutes(advertisedHost: nil, port: port)
         case .manualDetails:
-            return offer.manualCodeCheck != .denied
+            return true
         }
     }
 

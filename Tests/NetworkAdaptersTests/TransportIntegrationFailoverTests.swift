@@ -255,7 +255,7 @@ private extension TransportIntegrationFailoverTests {
             switch event {
             case let .connected(session):
                 await inputEngine.activateSession(session.sessionID, inputEnabled: true)
-            case .pairingFailed:
+            case .pairingStarted, .pairingFailed:
                 break
             case let .disconnected(sessionID, _, _):
                 await inputEngine.endSession(sessionID, reason: .disconnect)

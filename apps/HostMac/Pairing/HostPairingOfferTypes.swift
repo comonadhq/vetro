@@ -35,6 +35,7 @@ struct ActivePairingOffer: Equatable, Sendable {
     let manualPublicKey: String
     let manualPreSharedKey: String
     var manualCodeCheck: ManualCodeCheck
+    var isUsed: Bool
 
     var pendingManualCode: PendingManualCodePrompt? {
         if case let .awaiting(prompt) = manualCodeCheck {

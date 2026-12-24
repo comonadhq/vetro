@@ -62,6 +62,7 @@ public struct AuthenticatedPeerSession: Sendable {
 
 public enum HostSessionEvent: Sendable {
     case connected(AuthenticatedPeerSession)
+    case pairingStarted(offerID: UUID)
     case pairingFailed(offerID: UUID)
     case disconnected(sessionID: UUID, peerPublicKey: NoisePublicKey, wasPreempted: Bool)
 }

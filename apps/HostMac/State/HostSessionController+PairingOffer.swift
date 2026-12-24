@@ -45,6 +45,12 @@ extension HostSessionController {
         pairingOfferRenewalCount &+= 1
     }
 
+    func markPairingOfferUsed(_ offerID: UUID) {
+        if activePairingOffer?.ticket.offerID == offerID {
+            activePairingOffer?.isUsed = true
+        }
+    }
+
     func replaceUsedPairingOffer(_ offerID: UUID) {
         guard activePairingOffer?.ticket.offerID == offerID else {
             return
@@ -142,7 +148,8 @@ extension HostSessionController {
             manualPort: context.port,
             manualPublicKey: context.publicKey.base64URLString,
             manualPreSharedKey: context.ticket.preSharedKey.base64URLString,
-            manualCodeCheck: .notAsked
+            manualCodeCheck: .notAsked,
+            isUsed: false
         )
     }
 }

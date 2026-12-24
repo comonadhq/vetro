@@ -105,6 +105,8 @@ extension HostSessionController {
             if session.wasNewlyPaired {
                 Task { await reconcileSharing() }
             }
+        case let .pairingStarted(offerID):
+            markPairingOfferUsed(offerID)
         case let .pairingFailed(offerID):
             replaceUsedPairingOffer(offerID)
         case let .disconnected(sessionID, _, _):

@@ -30,6 +30,7 @@ extension HostSessionArbiter {
         switch clientMessage {
         case let .pairing(ticketID, noiseMessage1):
             let ticket = try await pairingRegistry.consume(ticketID: ticketID, nowUnixSeconds: clock())
+            await sessionEventHandler?(.pairingStarted(offerID: ticket.offerID))
             do throws(NetworkAdapterError) {
                 return try await authenticatePairingPeer(
                     ticket: ticket,

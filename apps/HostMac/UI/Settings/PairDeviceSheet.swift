@@ -80,8 +80,10 @@ struct PairDeviceSheet: View {
         guard !controller.hasPairedNewDevice else {
             return "It can connect to this Mac from now on."
         }
-        guard controller.pendingPairingApprovals.isEmpty else {
-            return "A device waits for your answer."
+        guard offer?.isUsed != true else {
+            return controller.pendingPairingApprovals.isEmpty
+                ? "A device is pairing with this Mac."
+                : "A device waits for your answer."
         }
         return switch offer?.mode {
         case .manualDetails:
@@ -111,9 +113,7 @@ struct PairDeviceSheet: View {
                 }
                 MissingPermissionCard(controller: controller)
                 PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
-                if controller.pendingPairingApprovals.isEmpty {
-                    offerContent
-                }
+                offerContent
             }
         }
     }
@@ -128,7 +128,11 @@ struct PairDeviceSheet: View {
     }
 
     @ViewBuilder private var offerContent: some View {
-        if let offer {
+        if let offer, offer.isUsed {
+            if controller.pendingPairingApprovals.isEmpty {
+                ProgressView()
+            }
+        } else if let offer {
             busyLine
             switch offer.mode {
             case .qrCode:
@@ -221,7 +225,7 @@ struct PairDeviceSheet: View {
 
     private var footer: some View {
         HStack {
-            switch offer?.mode {
+            switch offer?.isUsed == true ? nil : offer?.mode {
             case .qrCode:
                 Button("Show Manual Details") {
                     showOffer(.manualDetails)

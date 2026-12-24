@@ -65,6 +65,32 @@ struct HostPairDeviceSheetTests {
         #expect(paired.contains("Pair Another Device"))
     }
 
+    @Test("From its first use, a code is hidden and stays until the pairing ends [control:host-pair-used-code]")
+    func usedCodeIsHiddenUntilThePairingEnds() async throws {
+        let seconds = Mutex<Int64>(1_800_000_000)
+        let controller = makeRemoteSetupHost(hostTailnet: nil, clock: { seconds.withLock { $0 } })
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        let (sheet, window) = show(controller)
+        defer { window.orderOut(nil) }
+        try await waitUntilMain { controller.activePairingOffer != nil }
+        let used = try #require(controller.activePairingOffer)
+        #expect(try await waitForVisibleText("Show Manual Details", in: sheet).contains("Show Manual Details"))
+
+        await controller.handleSessionEvent(.pairingStarted(offerID: used.ticket.offerID))
+        let line = "A device is pairing with this Mac."
+        let text = try await waitForVisibleText(line, in: sheet)
+        #expect(text.contains(line))
+        #expect(!text.contains("Show Manual Details"))
+        seconds.withLock { $0 += 600 }
+        await controller.renewStaleQRCodeOffer()
+        #expect(controller.activePairingOffer?.ticket == used.ticket)
+
+        await controller.handleSessionEvent(.pairingFailed(offerID: used.ticket.offerID))
+        try await waitUntilMain { hasReplacedPairingOffer(used, on: controller) }
+        #expect(controller.activePairingOffer?.isUsed == false)
+    }
+
     @Test("A pairing that ends while the code changes still ends the codes [control:host-pair-late-success]")
     func lateSuccessEndsTheCodes() async throws {
         let controller = makeRemoteSetupHost(hostTailnet: nil)

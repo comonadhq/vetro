@@ -79,7 +79,8 @@ enum PairDeviceFixture: View {
             manualPreSharedKey: preSharedKey.base64URLString,
             manualCodeCheck: self == .approval
                 ? .awaiting(PendingManualCodePrompt(attemptID: UUID(), code: "482913"))
-                : .notAsked
+                : .notAsked,
+            isUsed: self == .approval
         )
     }
 }
