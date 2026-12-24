@@ -4,10 +4,15 @@ import TransportCore
 #if os(macOS)
     public struct URLSessionCloudflareAPIClient: CloudflareProvisioningAPIClient {
         private static let apiBase = "https://api.cloudflare.com/client/v4"
-        private let timeoutSeconds: TimeInterval
+        var loader: BoundedHTTPSLoader
 
         public init(timeoutSeconds: TimeInterval = 15.0) {
-            self.timeoutSeconds = max(2.0, timeoutSeconds)
+            loader = BoundedHTTPSLoader(
+                redirects: .refuse,
+                maxBytes: 1024 * 1024,
+                idleSeconds: max(2.0, timeoutSeconds),
+                totalSeconds: 30
+            )
         }
 
         public func resolveZoneName(zoneID: String, apiToken: String) async throws(NetworkAdapterError) -> String {
@@ -60,22 +65,14 @@ import TransportCore
 
         private func performGET(url: URL, apiToken: String) async throws(NetworkAdapterError) -> (Data, Int) {
             var request = URLRequest(url: url)
-            request.httpMethod = "GET"
-            request.timeoutInterval = timeoutSeconds
-            request.cachePolicy = .reloadIgnoringLocalCacheData
             request.setValue("Bearer \(apiToken)", forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Accept")
-            let data: Data
-            let response: URLResponse
             do {
-                (data, response) = try await URLSession.shared.data(for: request)
+                let (data, response) = try await loader.data(for: request)
+                return (data, response.statusCode)
             } catch {
                 throw .connectionFailed("Cloudflare API request failed: \(error.localizedDescription)")
             }
-            guard let http = response as? HTTPURLResponse else {
-                throw .connectionFailed("Cloudflare API returned a non-HTTP response")
-            }
-            return (data, http.statusCode)
         }
     }
 

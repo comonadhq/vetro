@@ -27,6 +27,29 @@ struct CloudflareRequestTests {
             _ = try await fetcher.fetchJWKS(from: #require(URL(string: "https://team.example/large")))
         }
     }
+
+    #if os(macOS)
+        @Test("The Cloudflare API request follows no redirect and stops at 1 MiB [control:cf-api-bounds]")
+        func apiRequestFollowsNoRedirectAndStopsAtItsLimit() async throws {
+            let zones = "https://api.cloudflare.com/client/v4/zones/"
+            let answer = #"{"success":true,"result":{"name":"example.com"}}"#
+            let stub = StubWeb([
+                zones + "moved": .redirect(to: "https://other.example/zone"),
+                "https://other.example/zone": .body(Data(answer.utf8)),
+                zones + "large": .body(Data(answer.utf8) + Data(repeating: 0x20, count: 1024 * 1024)),
+                zones + "good": .body(Data(answer.utf8))
+            ])
+            var client = URLSessionCloudflareAPIClient()
+            client.loader.configure = stub.install
+            #expect(try await client.resolveZoneName(zoneID: "good", apiToken: "token") == "example.com")
+            for zone in ["moved", "large"] {
+                await #expect(throws: NetworkAdapterError.self) {
+                    _ = try await client.resolveZoneName(zoneID: zone, apiToken: "token")
+                }
+            }
+            #expect(!stub.requests.contains("https://other.example/zone"))
+        }
+    #endif
 }
 
 private struct StubWeb: Sendable {
