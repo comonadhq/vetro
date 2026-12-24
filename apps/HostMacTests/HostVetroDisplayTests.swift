@@ -74,6 +74,31 @@ struct HostVetroDisplayTests {
         #expect(await harness.virtualDisplays.releaseCount == 2)
     }
 
+    @Test("A Vetro Display with new pixels gets a new picture [control:host-vetro-scale]")
+    func newPixelsGetANewPicture() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        guard case let .display(first) = try await ask(harness, width: 1920).surface else {
+            Issue.record("The answer has no display")
+            return
+        }
+        for scale in [UInt8(1), 2] {
+            await harness.captureSource.setDisplays([
+                DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: scale),
+                Self.external,
+                DisplayDescriptor(
+                    id: first.displayID, name: "Vetro", width: first.width, height: first.height, scaleFactor: scale
+                )
+            ])
+            await harness.controller.handleSystemDisplaysReconfigured()
+            guard case let .display(next) = try await harness.awaitNextSurfaceOutcome().surface else { return }
+            #expect(next.scaleFactor == scale)
+        }
+        let starts = await harness.captureSource.startCallCount()
+        await harness.controller.handleSystemDisplaysReconfigured()
+        #expect(await harness.captureSource.startCallCount() == starts)
+    }
+
     private enum ControlMessageChoice {
         case display(UInt32)
         case window(WindowIdentity)

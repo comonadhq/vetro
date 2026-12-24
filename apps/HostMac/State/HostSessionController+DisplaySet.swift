@@ -125,6 +125,7 @@ extension HostSessionController {
             return false
         }
         return display.width != UInt32(info.width) || display.height != UInt32(info.height)
+            || info.isVirtual && display.scaleFactor != info.scaleFactor
             || displayBoundsResolver(info.displayID).map { $0 != clickArea } ?? false
     }
 }
