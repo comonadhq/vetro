@@ -138,7 +138,7 @@ final class FunctionHomesUITests: XCTestCase {
     // [control:gesture-list-opens]
     func testSettingsOpensTheGesturesAndTheKeys() {
         let app = launch("settings-keyboard-trackpad")
-        for (row, content) in [("Gestures", "Scroll"), ("Arrange Keys", "Reset Toolbar to Defaults")] {
+        for (row, content) in [("Gestures", "Scroll"), ("Arrange Keys", "Reset Keys to Defaults")] {
             button(row, in: app).tap()
             let element = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "label BEGINSWITH %@", content)).firstMatch
