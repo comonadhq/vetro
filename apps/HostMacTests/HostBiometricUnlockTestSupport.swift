@@ -54,6 +54,7 @@ final class UnlockVerifyingHIDInjector: HIDEventInjector, @unchecked Sendable {
 }
 
 actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
+    private let heldStartGate = UnlockAsyncTestGate()
     private var displays: [DisplayDescriptor]
     private var windows: [AdvertisedWindowEntry]
     private var starts = 0
@@ -84,6 +85,12 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
     func awaitDisplayStartEntered() async { await displayStartGate.awaitEntered() }
     func releaseBlockedDisplayStart() async { await displayStartGate.release() }
     func startCallCount() -> Int { starts }
+
+    func holdNextStart() async { await heldStartGate.arm() }
+
+    func awaitHeldStart() async { await heldStartGate.awaitEntered() }
+
+    func releaseHeldStart() async { await heldStartGate.release() }
     func windowStartCallCount() -> Int { windowStarts }
     func stopCallCount() -> Int { stopCalls }
     func setDisplays(_ next: [DisplayDescriptor]) { displays = next }
@@ -139,6 +146,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource {
             await displayStartGate.pauseIfArmed()
             throw .userStopped
         }
+        await heldStartGate.pauseIfArmed()
         activeDisplayInactive = onInactive
         starts += 1
     }

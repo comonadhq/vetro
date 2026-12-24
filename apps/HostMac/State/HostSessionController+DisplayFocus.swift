@@ -22,6 +22,7 @@ struct HostDisplaySurfaceState {
     var activeDisplayStreamID: UUID?
     var activeWindowEntry: AdvertisedWindowEntry?
     var pendingSurfaceActivationTokens: Set<UUID> = []
+    var hasDeferredDisplayCheck = false
     var hasDeferredUnlockRecovery = false
     var isUnlockCaptureRestartInFlight = false
     var observedLockCycle: UInt64 = 0
