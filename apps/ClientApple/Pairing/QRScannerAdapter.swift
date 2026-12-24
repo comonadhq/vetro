@@ -122,7 +122,8 @@ struct QRScannerAdapter: Sendable {
             lastConnectedAtUnixSeconds: context.nowUnixSeconds,
             stableNodeID: plan.stableNodeID,
             signerLoginName: plan.signerLoginName,
-            wakeMACAddresses: plan.wakeMACAddresses
+            wakeMACAddresses: plan.wakeMACAddresses,
+            biometricState: context.biometricState
         )
 
         let saved: PairedHostRecord

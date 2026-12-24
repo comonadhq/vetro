@@ -240,6 +240,7 @@ extension WorkspaceStore {
         waitForHostPublicKeyHex: String? = nil
     ) async {
         let token = activeSessionToken
+        cancelPendingMacUnlockFlow(clearNotice: true)
         let hasEstablishedSession: Bool = if case .active = sessionStateMachine.phase {
             sessionStateMachine.isNegotiated
         } else {

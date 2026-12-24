@@ -182,6 +182,7 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
     let stableNodeID: String?
     let signerLoginName: String?
     var wakeMACAddresses: [String]
+    let biometricState: Data?
 
     init(
         hostName: String,
@@ -192,7 +193,8 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
         groupID: String? = nil,
         stableNodeID: String? = nil,
         signerLoginName: String? = nil,
-        wakeMACAddresses: [String] = []
+        wakeMACAddresses: [String] = [],
+        biometricState: Data? = nil
     ) {
         self.hostName = hostName
         self.publicKeyHex = publicKeyHex
@@ -203,6 +205,7 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
         self.stableNodeID = stableNodeID
         self.signerLoginName = signerLoginName
         self.wakeMACAddresses = Self.normalizeWakeMACStrings(wakeMACAddresses)
+        self.biometricState = biometricState
     }
 
     func noisePublicKey() throws(NoiseError) -> NoisePublicKey {
@@ -321,7 +324,8 @@ actor PairedHostStore {
                 groupID: record.groupID ?? firstPairing.groupID,
                 stableNodeID: record.stableNodeID,
                 signerLoginName: record.signerLoginName,
-                wakeMACAddresses: mergedMACs
+                wakeMACAddresses: mergedMACs,
+                biometricState: record.biometricState
             )
         } ?? record
         hosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
@@ -447,51 +451,4 @@ struct ParsedManualPairing: Equatable, Sendable {
 enum PairingRequest: Equatable, Sendable {
     case qr(PairingPayload)
     case manual(ParsedManualPairing)
-}
-
-struct PairingExecutionContext: Sendable {
-    let hostStore: PairedHostStore
-    let identityStore: ClientIdentityStore
-    let clientName: String
-    let nowUnixSeconds: Int64
-    let hostAllowance: @Sendable (NoisePublicKey) async -> HostAllowance
-    let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
-    let tailnetDialEndpoint: TailnetDialEndpointResolver
-    let transportFactory: QRScannerAdapter.TransportFactory
-    let cloudflareAuthProvider: ConnectionCheckEngine.CloudflareAuthProvider
-    let dualWSSEndpointResolver: DualWSSEndpointResolver
-
-    init(
-        hostStore: PairedHostStore,
-        identityStore: ClientIdentityStore,
-        clientName: String,
-        nowUnixSeconds: Int64,
-        hostAllowance: @escaping @Sendable (NoisePublicKey) async -> HostAllowance,
-        hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
-            await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
-        },
-        tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { _ in nil },
-        transportFactory: @escaping QRScannerAdapter.TransportFactory = {
-            LiveClientTransportSession(clientStaticKey: $0)
-        },
-        cloudflareAuthProvider: @escaping ConnectionCheckEngine.CloudflareAuthProvider = { _ in .none },
-        dualWSSEndpointResolver: @escaping DualWSSEndpointResolver = { route, auth throws(NetworkAdapterError) in
-            try DualWebSocketEndpoint(route: route, auth: auth)
-        }
-    ) {
-        self.hostStore = hostStore
-        self.identityStore = identityStore
-        self.clientName = clientName
-        self.nowUnixSeconds = nowUnixSeconds
-        self.hostAllowance = hostAllowance
-        self.hostAddressResolver = hostAddressResolver
-        self.tailnetDialEndpoint = tailnetDialEndpoint
-        self.transportFactory = transportFactory
-        self.cloudflareAuthProvider = cloudflareAuthProvider
-        self.dualWSSEndpointResolver = dualWSSEndpointResolver
-    }
-
-    func access(_ route: TransportRoute, toHost hostKey: NoisePublicKey) async -> RouteAccess {
-        await routeAccess(route, for: hostAllowance(hostKey))
-    }
 }

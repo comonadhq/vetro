@@ -33651,6 +33651,65 @@
         }
       }
     },
+    "Pair this Mac again to unlock it from this iPhone. This is necessary after a change to Face ID or Touch ID." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopple diesen Mac erneut, um ihn von diesem iPhone zu entsperren. Das ist nach einer Änderung an Face ID oder Touch ID nötig."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pair this Mac again to unlock it from this iPhone. This is necessary after a change to Face ID or Touch ID."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a vincular este Mac para desbloquearlo desde este iPhone. Es necesario después de un cambio en Face ID o Touch ID."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jumelez de nouveau ce Mac pour le déverrouiller depuis cet iPhone. C’est nécessaire après une modification de Face ID ou Touch ID."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbina di nuovo questo Mac per sbloccarlo da questo iPhone. È necessario dopo una modifica a Face ID o Touch ID."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone からロックを解除するには、この Mac をもう一度ペアリングしてください。Face ID または Touch ID を変更した後に必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone에서 잠금 해제하려면 이 Mac을 다시 페어링하세요. Face ID 또는 Touch ID를 변경한 후에 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emparelhe este Mac novamente para desbloqueá-lo deste iPhone. Isso é necessário após uma mudança no Face ID ou Touch ID."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请重新配对此 Mac，以便从此 iPhone 解锁。更改面容 ID 或触控 ID 后需要这样做。"
+          }
+        }
+      }
+    },
     "Paired" : {
       "extractionState" : "manual",
       "localizations" : {

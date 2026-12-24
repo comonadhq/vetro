@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "change": "unlock-privacy",
+  "base": "9f291a652b5593b071b44d988310d49e48048fc4",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "UNLOCK-8"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "UNLOCK-8"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "UNLOCK-8"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "UNLOCK-7"
+    },
+    {
+      "path": "SECURITY.md",
+      "obligation": "UNLOCK-8"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "UNLOCK-8"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+      "symbol": "FaceIDLockController"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "An app that is not active is locked, unless the unlock prompt is open.",
+        "modelRef": "InactiveIsLockedUnlessAPromptIsOpen"
+      },
+      {
+        "name": "Only a match of the present lock opens the app.",
+        "modelRef": "PendingActionValid"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0017-unlock-uses-the-biometrics-of-the-pairing.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0017-unlock-uses-the-biometrics-of-the-pairing.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0017-unlock-uses-the-biometrics-of-the-pairing.md",
+        "decision": "D3"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "UNLOCK-7",
+        "UNLOCK-8",
+        "UNLOCK-9"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The App Lock state, the biometric state of the Pairing and the answer to an unlock challenge."
+    },
+    "objects": [
+      {
+        "name": "Lock",
+        "link": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "FaceIDLockController"
+        }
+      },
+      {
+        "name": "PairedMac",
+        "link": {
+          "path": "apps/ClientApple/Security/ClientKeychainStore.swift",
+          "symbol": "PairedHostRecord"
+        }
+      },
+      {
+        "name": "Request",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore+MacUnlock.swift",
+          "symbol": "ClientMacUnlockState"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "askForUnlock",
+        "from": "PairedMac",
+        "to": "Request",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore+MacUnlock.swift",
+          "symbol": "requestBiometricMacUnlock"
+        },
+        "effects": [
+          "network"
+        ]
+      },
+      {
+        "name": "leaveApp",
+        "from": "Request",
+        "to": "Lock",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Lifecycle.swift",
+          "symbol": "handleScenePhaseChange"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two results are equal when the lock, the generation, the notice and the sent messages are equal.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift"
+  },
+  "abstraction": {
+    "hides": "The authenticator hides how iOS reports a change of faces or fingers.",
+    "callersKnow": [
+      "A nil state means that no biometric check is possible now.",
+      "Each end of a prompt goes through one call."
+    ],
+    "deletionTest": "Without the one end call, the cancel, the answer and the downgrade each repeat the lock, the cover and the audio rule.",
+    "alternatives": [
+      {
+        "name": "Save the state at the first unlock",
+        "rejectedBecause": "The first unlock can come from the person who added the face."
+      },
+      {
+        "name": "Accept a new face with the iPhone passcode",
+        "rejectedBecause": "The threat is a person who knows the passcode."
+      },
+      {
+        "name": "Lock after a short wait",
+        "rejectedBecause": "The picture stays visible during the wait."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "beginExternalBiometricPrompt"
+        },
+        "modelAction": "BeginMacUnlockPrompt"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "endExternalBiometricPrompt"
+        },
+        "modelAction": "EndMacUnlockPrompt"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "handleSceneWillDeactivateOrBackground"
+        },
+        "modelAction": "PromptDeactivatesScene"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "handleSceneDidBecomeActive"
+        },
+        "modelAction": "SceneDidBecomeActive"
+      }
+    ],
+    "omitted": [
+      "The comparison of the biometric state has no steps in time. The tests hold its three cases.",
+      "The end of a plan is in the test unlock-plan-ends."
+    ]
+  },
+  "model": {
+    "module": "formal/ClientAppLock.tla",
+    "config": "formal/ClientAppLock.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two lock generations, one app window and one unlock prompt at a time."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ColdLaunchStartsLocked",
+      "NoDisableWithoutFreshBiometry",
+      "NoStaleAuthAfterBackground",
+      "SecondDeactivationInvalidatesAuth",
+      "LockAndBlankConsistent",
+      "InactiveIsLockedUnlessAPromptIsOpen",
+      "PreferenceMatchesLockState",
+      "PendingActionValid"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/ClientAppLock.tla",
+      "action": "EndMacUnlockPrompt",
+      "original": "        /\\ locked' = TRUE\n        /\\ blanked' = TRUE\n        /\\ gen' = gen + 1\n        /\\ pendingKind' = IF ownerApproved",
+      "replacement": "        /\\ UNCHANGED <<locked, blanked>>\n        /\\ gen' = gen + 1\n        /\\ pendingKind' = IF ownerApproved",
+      "defect": "The prompt ends in an app that is not active, and the picture stays visible.",
+      "expect": {
+        "kind": "invariant",
+        "name": "InactiveIsLockedUnlessAPromptIsOpen"
+      }
+    },
+    {
+      "file": "formal/ClientAppLock.tla",
+      "action": "EndMacUnlockPrompt",
+      "original": "        /\\ pendingGen' = IF ownerApproved THEN gen + 1 ELSE 0",
+      "replacement": "        /\\ pendingGen' = IF ownerApproved THEN gen ELSE 0",
+      "defect": "The match belongs to an earlier lock.",
+      "expect": {
+        "kind": "invariant",
+        "name": "PendingActionValid"
+      }
+    }
+  ],
+  "limits": [
+    "No automated test adds a face or a finger. A person must do that on a real iPhone.",
+    "The hash can change in a major update of iOS with the same faces and fingers."
+  ]
+}

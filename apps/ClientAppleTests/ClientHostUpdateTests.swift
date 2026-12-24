@@ -24,6 +24,8 @@ actor ScriptedHostUpdateTransport: ClientTransportSession {
     private var holdClose = false
     private(set) var isWaitingInClose = false
     private var closeReleaseWaiters: [CheckedContinuation<Void, Never>] = []
+    private var shouldHoldNextSend = false
+    private var heldSend: CheckedContinuation<Void, Never>?
 
     init(
         connectMode: ConnectMode = .welcome(features: .v1Baseline, inputEnabled: true),
@@ -31,6 +33,19 @@ actor ScriptedHostUpdateTransport: ClientTransportSession {
     ) {
         self.connectMode = connectMode
         self.holdClose = holdClose
+    }
+
+    var isHoldingSend: Bool {
+        heldSend != nil
+    }
+
+    func holdNextSend() {
+        shouldHoldNextSend = true
+    }
+
+    func releaseHeldSend() {
+        heldSend?.resume()
+        heldSend = nil
     }
 
     func releaseClose() {
@@ -81,6 +96,10 @@ actor ScriptedHostUpdateTransport: ClientTransportSession {
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
         guard !isClosed else {
             throw .connectionClosed
+        }
+        if shouldHoldNextSend {
+            shouldHoldNextSend = false
+            await withCheckedContinuation { heldSend = $0 }
         }
         sentFrames.append(frame)
         if frame.channel == .control,

@@ -14,6 +14,7 @@ enum OutboundFrameEntry {
     case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
     case careControl(WireFrame, generation: UInt64, onResult: (@MainActor (Bool) -> Void)?)
     case clipboardEnableControl(WireFrame, generation: UInt64)
+    case unlockAnswer(WireFrame, UnlockApprovalPayload)
     case ordinaryInput(OutboundOrdinaryInput)
     case dictatedInput(InputEvent, WireFrame, surfaceRevision: UInt64, dictationEpoch: UInt64)
     case releaseInput(InputEvent, surfaceRevision: UInt64)
@@ -54,6 +55,17 @@ extension WorkspaceStore {
         }
         await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
         return didSend
+    }
+
+    func sendUnlockAnswer(_ answer: UnlockApprovalPayload) async {
+        guard let transport = activeTransport,
+              let payload = try? ControlMessage.submitUnlockApproval(answer).encode(),
+              let frame = try? WireFrame(channel: .control, payload: payload)
+        else {
+            return
+        }
+        await enqueueOrderedFrames([.unlockAnswer(frame, answer)], transport: transport, token: activeSessionToken)?
+            .value
     }
 
     func makeClipboardEnableEntry(generation: UInt64) -> OutboundFrameEntry? {
@@ -199,12 +211,8 @@ extension WorkspaceStore {
     ) async {
         switch entry {
         case let .control(frame, onResult):
-            do {
-                try await transport.sendFrame(frame)
-                onResult?(true)
-            } catch {
-                onResult?(false)
-            }
+            let didSend = await deliver(frame, over: transport)
+            onResult?(didSend)
         case let .careControl(frame, generation, onResult):
             guard canControlHostCare,
                   productivity.careGeneration == generation
@@ -212,12 +220,8 @@ extension WorkspaceStore {
                 onResult?(false)
                 return
             }
-            do {
-                try await transport.sendFrame(frame)
-                onResult?(true)
-            } catch {
-                onResult?(false)
-            }
+            let didSend = await deliver(frame, over: transport)
+            onResult?(didSend)
         case let .clipboardEnableControl(frame, generation):
             guard currentClipboardPolicy.canReceiveHostClipboard,
                   productivity.activeClipboardSyncGeneration == generation
@@ -225,6 +229,8 @@ extension WorkspaceStore {
                 return
             }
             try? await transport.sendFrame(frame)
+        case let .unlockAnswer(frame, answer):
+            await sendQueuedUnlockAnswer(answer, frame: frame, over: transport)
         case let .ordinaryInput(ordinary):
             await sendOrdinaryInput(ordinary, over: transport)
         case let .dictatedInput(event, frame, surfaceRevision, dictationEpoch):
@@ -245,6 +251,26 @@ extension WorkspaceStore {
             videoRenderer.walkTrace.recordInputSent()
             try? await transport.sendFrame(frame)
         }
+    }
+
+    private func deliver(_ frame: WireFrame, over transport: any ClientTransportSession) async -> Bool {
+        do {
+            try await transport.sendFrame(frame)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func sendQueuedUnlockAnswer(
+        _ answer: UnlockApprovalPayload,
+        frame: WireFrame,
+        over transport: any ClientTransportSession
+    ) async {
+        guard answer.biometricOutcome != .authenticated || macUnlockState.activeRequestID == answer.requestID else {
+            return
+        }
+        try? await transport.sendFrame(frame)
     }
 
     private func sendOrdinaryInput(

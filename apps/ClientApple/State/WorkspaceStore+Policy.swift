@@ -195,6 +195,7 @@ extension WorkspaceStore {
             identityStore: identityStore,
             clientName: clientDeviceName,
             nowUnixSeconds: clock(),
+            biometricState: macUnlockAuthenticator.biometricState(),
             hostAllowance: { [weak self] hostKey in
                 await MainActor.run {
                     self?.hostAllowance(forHostPublicKeyHex: hostKey.hexString) ?? .free(.extra)
@@ -260,6 +261,7 @@ extension WorkspaceStore {
         if nextLevel == .readOnlyDueToTierLimit {
             cancelDictationSynchronously(reason: .viewOnly)
             clearCareStateForLockOrPolicy()
+            cancelPendingMacUnlockFlow(clearNotice: false)
             await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
         } else if isWorkspaceFocused, connectionState.isConnected {
             keyboardForwarder.resumeForwarding()

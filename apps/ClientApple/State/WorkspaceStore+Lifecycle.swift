@@ -70,13 +70,7 @@ extension WorkspaceStore {
         }
         if faceIDLockController.shouldBlockVideoFrames {
             cancelPendingMacUnlockFlow(clearNotice: false)
-            cancelActivePowerActionTasks()
-            cancelPendingWake()
-            invalidateFailoverForLock()
-            clearCareStateForLockOrPolicy()
-            clearHostUpdateStateForLockOrPolicy()
-            videoRenderer.blankForPrivacy()
-            privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
+            hideSessionForLock(in: targetWindows)
         }
         isSceneActive = false
         reconcileSurfaceLaunchLifecycle(didEnterBackground: didEnterBackground)
@@ -92,6 +86,28 @@ extension WorkspaceStore {
             await focusTask?.value
             await audioTask?.value
         }
+    }
+
+    private func hideSessionForLock(in targetWindows: [UIWindow]?) {
+        cancelActivePowerActionTasks()
+        cancelPendingWake()
+        invalidateFailoverForLock()
+        clearCareStateForLockOrPolicy()
+        clearHostUpdateStateForLockOrPolicy()
+        videoRenderer.blankForPrivacy()
+        privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
+    }
+
+    func endMacUnlockPrompt(_ token: UUID?, ownerApproved: Bool) {
+        if macUnlockRuntime.externalPromptToken == token {
+            macUnlockRuntime.externalPromptToken = nil
+        }
+        guard faceIDLockController.endExternalBiometricPrompt(token, ownerApproved: ownerApproved) else {
+            return
+        }
+        hideSessionForLock(in: nil)
+        reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
+        _ = syncAudioLifecycleSynchronously()
     }
 
     func handleScenePhaseChange(_ phase: ScenePhase) async {
