@@ -1,5 +1,6 @@
 import CoreProtocol
 import SwiftUI
+import UIKit
 
 private let palette = KitPalette.standard
 
@@ -8,7 +9,7 @@ struct DisplayFocusSheetView: View {
     let displays: [DisplayDescriptor]
     @Environment(\.dismiss) private var dismiss
 
-    private var virtualDisplayToggleBinding: Binding<Bool> {
+    private var vetroDisplayBinding: Binding<Bool> {
         Binding(
             get: { store.isVetroDisplayOn },
             set: { isOn in
@@ -18,7 +19,7 @@ struct DisplayFocusSheetView: View {
     }
 
     var body: some View {
-        KitSheet(title: "Display & Focus", onClose: { dismiss() }, content: {
+        KitSheet(title: "Windows", onClose: { dismiss() }, content: {
             KitScrollPage {
                 if let notice = store.displayFocusState.surfaceNoticeBanner {
                     KitCard {
@@ -51,10 +52,10 @@ struct DisplayFocusSheetView: View {
         store.displayFocusState.pendingRequestID != nil
     }
 
-    nonisolated static func virtualDisplayFooter(canMutate: Bool) -> LocalizedStringResource {
-        canMutate
-            ? "Creates a private Retina display on your Mac matched to this screen or 16:10 Retina."
-            : "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
+    nonisolated static func vetroDisplayText(isPad: Bool) -> LocalizedStringResource {
+        isPad
+            ? "Gives the Mac a display in the shape of this iPad."
+            : "Gives the Mac a display in the shape of this iPhone."
     }
 
     nonisolated static func virtualDisplayUnavailableHint(canMutate: Bool) -> LocalizedStringResource? {
@@ -62,24 +63,37 @@ struct DisplayFocusSheetView: View {
     }
 
     private var virtualDisplaySection: some View {
-        KitSection(
-            header: "Vetro Display",
-            footer: Self.virtualDisplayFooter(canMutate: store.canMutateVirtualDisplay)
-        ) {
+        KitSection(footer: vetroDisplayFooter) {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "rectangle.inset.filled.and.person.filled", tint: .teal),
-                title: "Vetro Display"
+                title: "Vetro Display",
+                subtitle: Self.vetroDisplayText(isPad: UIDevice.current.userInterfaceIdiom == .pad)
             ) {
-                Toggle("Vetro Display", isOn: virtualDisplayToggleBinding)
+                Toggle("Vetro Display", isOn: vetroDisplayBinding)
                     .labelsHidden()
                     .disabled(!store.canMutateVirtualDisplay || isRequestPending)
                     .accessibilityHint(
                         Self.virtualDisplayUnavailableHint(canMutate: store.canMutateVirtualDisplay)
                             .map { Text($0) } ?? Text(verbatim: "")
                     )
-                    .accessibilityIdentifier("displayFocus.vetroDisplayToggle")
+                    .accessibilityIdentifier("windows.vetroDisplay")
+            }
+            if store.isVirtualDisplayActive {
+                MacTextSizePicker(selection: store.deviceDisplay.choice.textSize) { size in
+                    Task { await store.chooseMacTextSize(size) }
+                }
+                .disabled(!store.canMutateVirtualDisplay || isRequestPending)
             }
         }
+    }
+
+    private var vetroDisplayFooter: LocalizedStringResource? {
+        guard store.canMutateVirtualDisplay else {
+            return "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
+        }
+        return store.isVirtualDisplayActive
+            ? "Large shows bigger Mac text. More Space shows more of the Mac."
+            : nil
     }
 
     private var displaysSection: some View {
@@ -90,7 +104,7 @@ struct DisplayFocusSheetView: View {
                 ForEach(displays, id: \.id) { display in
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "display", tint: .blue),
-                        verbatimTitle: display.name,
+                        verbatimTitle: store.shownName(of: display),
                         verbatimSubtitle: "\(display.width)x\(display.height) @\(display.scaleFactor)x",
                         action: { Task { await store.selectDisplay(display.id) } },
                         trailing: {

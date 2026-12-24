@@ -32,6 +32,10 @@ extension WorkspaceStore {
         return isVirtualDisplayActive || displays.contains { $0.id == deviceDisplay.vetroDisplayID }
     }
 
+    func shownName(of display: DisplayDescriptor) -> String {
+        display.id == deviceDisplay.vetroDisplayID ? String(localized: "Vetro Display") : display.name
+    }
+
     var canRequestDeviceDisplay: Bool {
         canMutateVirtualDisplay && isSceneActive && [nil, .passwordField].contains(inputBlockReason)
     }

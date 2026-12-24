@@ -150,7 +150,14 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "gesture-guide")
 
         try show("display-focus", in: app)
-        XCTAssertTrue(app.staticTexts["Display & Focus"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Windows"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.switches["windows.vetroDisplay"].label, "Vetro Display")
+        for (size, name) in [("large", "Large"), ("standard", "Standard"), ("moreSpace", "More Space")] {
+            let option = app.buttons["windows.textSize.\(size)"]
+            XCTAssertEqual(option.label, name)
+            XCTAssertEqual(option.isSelected, size == "large")
+            XCTAssertGreaterThanOrEqual(option.frame.height, 44)
+        }
         try performStrictAudit(on: app, screen: "display-focus")
 
         try show("mac-resources", in: app)

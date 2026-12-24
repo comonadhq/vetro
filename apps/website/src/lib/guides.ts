@@ -259,7 +259,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.display,
-            "Pair your iPhone or iPad and connect. Open Display & Focus from the workspace and turn on Vetro Display to create a virtual display.",
+            "Pair your iPhone or iPad and connect. Tap the Vetro button, open Windows, and turn on Vetro Display.",
           ),
           [text("Leave the Mac signed in and hosting. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.")],
         ],
@@ -546,10 +546,10 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.display,
-            "In a session, open Display & Focus from the workspace toolbar. To change monitors, tap a screen under Displays.",
+            "In a session, tap the Vetro button and open Windows. To change monitors, tap a screen under Displays.",
           ),
           [text("To follow a single window, tap it under Focus Window. Vetro pauses input while the picture changes.")],
-          [text("To use a virtual screen, turn on Vetro Display. This opens a screen sized for your iPhone or iPad when available.")],
+          [text("To use a virtual screen, turn on Vetro Display. The Mac gets a screen in the shape of your iPhone or iPad. Text Size makes the Mac text larger or smaller.")],
         ],
       },
       {
