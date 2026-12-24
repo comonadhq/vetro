@@ -26,15 +26,16 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - An iPhone in Full uses the screen without the corner areas at both ends of the long side. The round corners then do not hide the Apple menu and the clock.
 - An open foldable has no safe area at its sides. The rule then uses the space at the bottom edge, which is 34 points on the simulator.
 - The keyboard of the phone does not change the region.
+- The Mac keyboard in Full does not change the region, because a person opens it often. On a narrow screen the picture then sits above the keys, with bands at its sides.
 - In Split, the region is the place of a 4:3 picture. The shape of the present picture has no effect, so a new display cannot cause a next one.
 - The picture fills a rest of 0.5 percent or less, because the Mac size has even numbers. The pointer and the taps use the same frame as the picture.
 
 ## Requests
 
 - After a rotate, a fold or a move of the divider, the phone waits until the region stays the same for 300 ms. Then it sends one request.
-- While a request is open, the phone sends no second one. After the answer, it sends the newest size when that size is different from the last sent size.
+- While a request is open, the phone sends no second automatic one. A tap of the person replaces an open request, and the Mac does the two in order. After the answer, it sends the newest size when that size is different from the last sent size.
 - The phone compares with the last size that it sent, not with the answer. A size that the Mac refused does not go out again before the region or the text size changes.
-- After a refused text size, the sheet goes back to the last size that the Mac accepted.
+- After each refusal of a text size, the sheet goes back to the last size that the Mac accepted.
 - A request releases the held keys. It does not pause the keyboard.
 - An automatic request goes out in two cases only. It is the first request of a Session with a saved display, or the Vetro Display is on the screen.
 - When the person selects a display or a window first, the saved display does not come by itself in that Session.
@@ -58,6 +59,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 ## Mac side
 
 - A change of the displays waits while a request is open. The Host runs one check after the answer.
+- When a window closes while a request is open, the request gets its answer first. Then the Host shows a display only when no picture is left.
 - The Host reads the list of displays and the click area first, and then decides with no wait between.
 - When the active display has a new size or a new place, the Host starts the same picture again with a new click area.
 - A new number of pixels also starts the picture of a Vetro Display again. After the start, the Host sends the present list of displays.
@@ -98,8 +100,9 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | DISP-AWAY-1 | `host-vetro-off-unseen` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-KEEP-1 | `device-display-kept`, `device-display-switch`, `device-display-gone` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
 | DISP-MAC-1 | `host-display-set-waits`, `host-display-set-late`, `host-display-set-area`, `host-display-set-welcome`, `host-display-set-list` | `apps/HostMacTests/HostDisplaySetTests.swift` |
+| DISP-MAC-1 | `host-vetro-window-closes`, `host-vetro-window-start` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-STOP-1 | `host-display-set-stop` | `apps/HostMacTests/HostDisplaySetTests.swift` |
-| DISP-STOP-1 | `host-vetro-stop`, `host-vetro-stop-window` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
+| DISP-STOP-1 | `host-vetro-stop`, `host-vetro-stop-window`, `host-vetro-stop-look` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 
 ## Walk on a real Mac
 
