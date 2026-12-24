@@ -63,6 +63,30 @@ struct PairingSheetTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("The reason of a failure shows above the Tailscale sign-in [control:client-pair-reason-shows]")
+    func reasonShowsAboveTheSignIn() async throws {
+        let store = try join.makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings()
+        )
+        let uri = try ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion)
+        store.pendingTailnetPairing = try store.pendingTailnetPairing(
+            after: .unreached,
+            uri: uri,
+            payload: QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: 1500)
+        )
+        let attempt = PairingAttempt()
+        attempt.start(.manual(ManualPairingInput()), in: store) { _ in }
+        try await waitForClientCondition { !attempt.isRunning }
+        let reason = try #require(attempt.errorMessage)
+
+        let sheet = PairingSheetView(store: store, startPage: .manual, attempt: attempt) { _ in }
+        let text = try await recognizeRenderedLines(in: sheet).map(\.text).joined(separator: " ")
+        #expect(text.contains(String(localized: reason)))
+        #expect(text.localizedCaseInsensitiveContains("Sign in to your tailnet"))
+    }
+
     @Test("A closed sheet forgets the code that waits for Tailscale [control:client-pair-close-forgets]")
     func closedSheetForgetsTheWaitingCode() async throws {
         let transport = RecordingRouteTransport(failHosts: ["192.168.1.20": .connectionFailed("timed out")])

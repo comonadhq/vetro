@@ -14,18 +14,20 @@ struct PairingSheetView: View {
     @State private var page: PairingSheetPage
     @State private var qrURIText = ""
     @State private var manualInput = ManualPairingInput()
-    @State private var attempt = PairingAttempt()
+    @State private var attempt: PairingAttempt
 
     init(
         store: WorkspaceStore,
         macName: String? = nil,
         startPage: PairingSheetPage = .scanner,
+        attempt: PairingAttempt = PairingAttempt(),
         onPaired: @escaping (PairedHostRecord) -> Void
     ) {
         self.store = store
         self.macName = macName
         self.onPaired = onPaired
         _page = State(initialValue: startPage)
+        _attempt = State(initialValue: attempt)
     }
 
     var body: some View {
@@ -245,16 +247,7 @@ private extension PairingSheetView {
         if let updateNotice = attempt.updateNotice {
             PairingUpdateNoticeView(message: updateNotice)
         }
-        if let pending = store.pendingTailnetPairing,
-           case let .waitForReach(reach)? = store.pendingTailnetPairingStep() {
-            TailnetJoinCardView(
-                store: store,
-                reach: reach,
-                hostName: pending.hostName,
-                retryHost: nil,
-                onUpgrade: openUpgrade
-            )
-        } else if let errorMessage = attempt.errorMessage {
+        if let errorMessage = attempt.errorMessage {
             KitCard {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .red),
@@ -266,6 +259,16 @@ private extension PairingSheetView {
                     }
                 }
             }
+        }
+        if let pending = store.pendingTailnetPairing,
+           case let .waitForReach(reach)? = store.pendingTailnetPairingStep() {
+            TailnetJoinCardView(
+                store: store,
+                reach: reach,
+                hostName: pending.hostName,
+                retryHost: nil,
+                onUpgrade: openUpgrade
+            )
         }
     }
 
