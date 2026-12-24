@@ -66,55 +66,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro verwendet Face ID, um entfernte Mac-Sitzungen zu sperren und Schreibtischvorschauen im Hintergrund auszublenden."
+            "value" : "Vetro verwendet Face ID, um deine Macs zu verbergen, einen Mac zu entsperren und Anfragen eines Mac zu genehmigen."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro uses Face ID to lock remote Mac sessions and hide desktop previews when backgrounded."
+            "value" : "Vetro uses Face ID to hide your Macs, to unlock a Mac and to approve what a Mac asks."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa Face ID para bloquear sesiones remotas del Mac y ocultar las vistas previas del escritorio en segundo plano."
+            "value" : "Vetro usa Face ID para ocultar tus Mac, desbloquear un Mac y aprobar lo que pide un Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro utilise Face ID pour verrouiller les sessions Mac à distance et masquer les aperçus du bureau en arrière-plan."
+            "value" : "Vetro utilise Face ID pour masquer vos Mac, déverrouiller un Mac et approuver les demandes d’un Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro usa Face ID per bloccare le sessioni Mac remote e nascondere le anteprime della scrivania in background."
+            "value" : "Vetro usa Face ID per nascondere i tuoi Mac, sbloccare un Mac e approvare le richieste di un Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VetroはリモートのMacセッションをロックし、バックグラウンド時にデスクトップのプレビューを隠すためにFace IDを使用します。"
+            "value" : "Vetroは、Macの表示を隠すとき、Macのロックを解除するとき、Macからの依頼を承認するときにFace IDを使用します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro는 원격 Mac 세션을 잠그고 백그라운드에서 데스크톱 미리보기를 가리기 위해 Face ID를 사용합니다."
+            "value" : "Vetro는 Mac 화면을 가리고, Mac의 잠금을 해제하고, Mac의 요청을 승인할 때 Face ID를 사용합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Vetro usa o Face ID para bloquear sessões remotas do Mac e ocultar prévias da mesa em segundo plano."
+            "value" : "O Vetro usa o Face ID para ocultar seus Macs, desbloquear um Mac e aprovar o que um Mac pede."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro 使用面容 ID 锁定远程 Mac 会话，并在转入后台时隐藏桌面预览。"
+            "value" : "Vetro 使用面容 ID 隐藏你的 Mac 画面、解锁 Mac，以及批准 Mac 发出的请求。"
           }
         }
       }

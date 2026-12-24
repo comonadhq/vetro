@@ -56,7 +56,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Vetro uses the camera to scan pairing QR codes from your Mac.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Vetro uses Face ID to lock remote Mac sessions and hide desktop previews when backgrounded.</string>
+	<string>Vetro uses Face ID to hide your Macs, to unlock a Mac and to approve what a Mac asks.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Vetro discovers and connects to paired Macs on your local network.</string>
 	<key>NSMicrophoneUsageDescription</key>
