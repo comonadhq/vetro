@@ -8,7 +8,7 @@ extension VetroFunction {
     static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
     static let thisMac = [
         switchMac, macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, trackingSpeed, macResources,
-        clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
+        freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac, endSession
     ]
 
     static let pointer = VetroFunction(
@@ -202,13 +202,13 @@ extension VetroFunction {
         glyph: KitRowGlyph(systemImage: "gauge.with.dots.needle.33percent", tint: .blue),
         words: ["Battery", "Memory", "Storage"]
     )
-    static let clearCaches = VetroFunction(
-        id: "clearCaches",
+    static let freeUpSpace = VetroFunction(
+        id: "freeSpace",
         place: .thisMac,
-        title: "Clear Caches",
-        sentence: "Finds cache and log files and asks before it removes them.",
-        glyph: KitRowGlyph(systemImage: "trash", tint: .blue),
-        words: ["Storage"],
+        title: "Free Up Space",
+        sentence: "Finds files that the Mac does not need and asks before it removes them.",
+        glyph: KitRowGlyph(systemImage: "internaldrive", tint: .blue),
+        words: ["Clear Caches", "Storage"],
         need: .control
     )
     static let removeApp = VetroFunction(

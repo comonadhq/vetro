@@ -1,30 +1,109 @@
-# B21/S3 Clean Mac Contract
+# B21/S3 Free Up Space Contract
 
-This document gives the rules of Clean Mac: a person frees disk space on the Mac from the phone.
-`docs/reference/b14-s2-care-contract.md` holds the preview, the confirmation, View-Only and the audit log.
+This document gives the rules of Free Up Space: a person gets disk space back on the Mac from the phone (`#244`).
+`docs/reference/b14-s2-care-contract.md` holds the rules for the preview, View-Only and the audit log.
+`docs/adr/0011-protocol-versions-for-v1-features.md` holds the message numbers.
 
-## Size of a folder
+## Groups
 
-- `CareFiles` opens the folder one time and reads each child relative to that open folder (`apps/HostMac/Care/CareFiles+Size.swift`).
-- Each deeper folder opens with no link in its path. It must have the same device and inode as at the first look.
-- A link adds no bytes. A folder that changed during the walk marks the size as partial.
+| Group | At the start | End | Places on the Mac |
+|---|---|---|---|
+| Caches and Logs | on | deleted | Each folder of `~/Library/Caches` and `~/Library/Logs` |
+| Build Data | on | deleted | Each project of Xcode, and the Go build cache |
+| Package Caches | on | deleted | The download caches of 11 developer tools |
+| Xcode Device Files | off | deleted | Each device version that Xcode copied |
+| Simulators | off | deleted | Each simulator that is shut down |
+| Trash | off | deleted | `~/.Trash` |
+| Old Installers | off | Trash | Disk images and packages in Downloads with no change in 30 days |
+| App Leftovers | off | Trash | Settings and files with the ID of an app that is not on the Mac, with no change in 90 days |
+| Large Files | off | Trash | Files of 250 MB or more in the home folder |
 
-## Age of a preview
+- `CleanupPlaces` is the one list of the places (`apps/HostMac/Care/CleanupPlaces.swift`). `CleanupPolicy` compares each item with it at the scan and again before the removal.
+- A group that is on has no place in Documents, Desktop, Downloads, Pictures, Mail, iCloud or an app container.
+- A person can lose own work in Xcode archives, local Maven packages, virtual machines, photo libraries and other document packages. So these are never in a group.
+- The caches of JetBrains and Android Studio also hold the history of local changes, so they stay.
+- The store of pnpm, the shared cache of Yarn, and the caches of uv, Poetry, Playwright and Cypress stay, because programs run from them.
+- A folder of Apple or of Vetro stays. A cache of an open app stays, also when the folder has the name of the maker or the product.
+- A cache, build or package folder that changed in the last 10 minutes stays, because a tool can use it. The Mac reads the full folder for this rule, at the scan and again before the removal.
+- App Leftovers needs an ID with 3 parts or more, and no change at any depth in 90 days. When another app of the same maker is on the Mac, the item does not show.
 
-- `CarePreviewLedger` keeps the time of the newest preview (`apps/HostMac/Care/CarePolicy.swift`). A preview lives 10 minutes on a clock that a person cannot change.
-- A later confirmation gets the answer for an old preview, removes nothing and writes one audit entry. A cancel works at each age.
+## Scan
+
+- `CleanupScanner` reads one group after the other and sends each finished group (`apps/HostMac/Care/CleanupScanner.swift`). One group has 20 seconds and a scan has 60 seconds.
+- Stop ends the scan. The finished groups stay valid, so a person can clean before the scan ends. The phone names each group that has no complete answer.
+- One message holds one group, with at most 500 items and 60 KiB. The rest is a count and a size, and the Mac never removes it.
+- The size is the space that leaves the disk. A file with two names counts one time, and only when both names are in the item. A copy that shares its blocks with another file counts 0.
+- A file that is only in the cloud, a synced folder and a folder on another disk stay out. The scan downloads nothing.
+- `CareFiles` opens a folder one time and reads each child relative to that open folder (`apps/HostMac/Care/CareFiles+Size.swift`). A link adds no bytes.
+
+## Full Disk Access
+
+- macOS has no function that tells an app if it has Full Disk Access. The database that other apps read does not open from macOS 27 on.
+- `SystemCleanupPort` opens the Trash first. Only when that works, it opens one more protected folder. So a Mac with no access gets one attempt and no question on its screen.
+- With no access, five groups work. The phone names the other four and tells how to give access.
+
+## Removal
+
+- `CleanupRemover` reads the attributes, the identity and the policy of each item again (`apps/HostMac/Care/CleanupRemover.swift`).
+- `CareFiles+RemoveTree` moves the item into a private folder beside it, examines it there and then removes it in steps of 64 files. A link goes, and its target stays.
+- Each step needs View-Only off, the Accessibility permission, the same Session and no Stop. Else the rest gets its old name back.
+- A locked file stays with its folder, and the result names it.
+- After a crash, the rest stays in the private folder. The next scan offers it as an item, because a scan never moves a file.
+- A stop in the middle of a package cache can leave one incomplete package. The command of the tool, for example `go clean -modcache`, repairs it.
+- Apple keeps a list of the simulators, and a removed folder leaves a dead entry in it. So the signed program `simctl` of Apple removes a simulator. Vetro examines the signature before each start, and it reads the state of the simulator directly before the removal.
+- Files that move to the Trash free no space. The result says so.
+
+## Age of a list
+
+- `CarePreviewLedger` keeps only the newest list, for 10 minutes, on a clock that a person cannot change (`apps/HostMac/Care/CarePolicy.swift`).
+- A later choice gets the answer for an old list, removes nothing and writes one audit entry.
+
+## Audit log
+
+- A scan writes the folders that it reads. A clean writes one start and one end for each group, with the paths, the count and the bytes.
+- When the log takes no start entry, the Mac does not touch that group.
+- A request to quit an app writes one start and one end. With no start entry, the app gets no request.
+
+## Phone
+
+- `CleanupModel` holds the groups and the choice (`apps/ClientApple/State/CleanupModel.swift`). `FreeUpSpaceSheetView` shows one large number, one button and the groups (`apps/ClientApple/UI/Care/FreeUpSpaceSheetView.swift`).
+- The number has only bytes that leave the disk. A line above the button names the bytes that go to the Trash.
+- Delete is the only red text and the only question. It names the size, the Mac and each group.
+- Large Files shows no circle until the person selects a file. A tap on that circle only clears the choice, so one tap cannot select all personal files.
+- A new scan keeps the choice for each path, also after a clean and after the sheet closed.
+- Close drops a scan, keeps a list for 10 minutes and lets a clean go on. App Lock forgets a list and keeps a running clean. View-Only and the end of the Session forget everything.
+- A Delete during a scan counts as a running clean. The next open shows the result of a clean that ended behind a closed sheet.
+- After 70 seconds with no message, the phone says that the Mac gave no answer.
+- A Mac with an older Vetro gets no message. The phone says so and opens the update page.
+
+## Open apps
+
+- Mac Resources lists the open apps by memory. The memory has the helpers of the app: its child processes and the programs in its bundle (`apps/HostMac/Productivity/HostOpenApps.swift`).
+- Quit is the normal quit of macOS. The app can ask a question on the Mac. After 8 seconds the phone says that the app is still open.
+- Only an app of the sent list, with the same start time, gets the request. The Finder and Vetro have no Quit.
+- A closed app keeps its row, so the next app does not move under the finger.
 
 ## Messages
 
-- ADR 0011 gives bit 16 and tags 60 and 61. `CleanupMessage` and `OpenAppsMessage` hold the kinds (`Sources/CoreProtocol/CleanupGroups.swift`, `Sources/CoreProtocol/OpenApps.swift`).
-- One message holds one group, with at most 500 items and 60 KiB. The rest is a count and a size, and the Mac never removes it.
-- `CleanupGroupKind.appsMakeItAgain` names the groups that can be on at the start. `CleanupGroupKind.ending` says if the Mac deletes a group or moves it to the Trash.
+- `CleanupMessage` and `OpenAppsMessage` hold the kinds (`Sources/CoreProtocol/CleanupGroups.swift`, `Sources/CoreProtocol/OpenApps.swift`). Both need bit 16.
+- An older phone that asks for the old list gets a refusal, and its Session goes on.
 
 ## Acceptance criteria
 
 - Given a folder that becomes a link during the walk, then the size adds no byte of the target [criterion:CLEAN-SIZE-1].
-- Given a preview that is 10 minutes old, when the phone confirms it, then the Mac refuses and removes nothing [criterion:CLEAN-AGE-1].
-- Given a new scan, then only caches and logs, build data and package caches can be on at the start [criterion:CLEAN-DEFAULT-1].
+- Given a list that is 10 minutes old, when the phone sends a choice, then the Mac refuses and removes nothing [criterion:CLEAN-AGE-1].
+- Given a new scan, then only caches and logs, build data and package caches are on [criterion:CLEAN-DEFAULT-1].
+- Given a Mac with each kind of junk, then the scan lists nine groups with sizes and no protected file [criterion:CLEAN-GROUPS-1].
+- Given a group that is on, then it has no place in a private folder [criterion:CLEAN-PRIVATE-1].
+- Given a choice, then the Mac removes only those items of the newest list and reports the space [criterion:CLEAN-ONLY-1].
+- Given installers, leftovers or large files, then the Mac moves them to the Trash [criterion:CLEAN-TRASH-1].
+- Given no Full Disk Access, then five groups work, the list names the rest, and the scan opens no protected folder [criterion:CLEAN-ACCESS-1].
+- Given View-Only, a lost permission, Stop or an open app, then nothing more goes [criterion:CLEAN-RIGHTS-1].
+- Given a link, a replaced folder, a locked file or a stop, then only the item goes, and the rest stays [criterion:CLEAN-TREE-1].
+- Given a simulator, then only a closed one goes, through the signed program of Apple [criterion:CLEAN-SIM-1].
+- Given a scan or a clean, then the log has the device, the paths, the result and no file content [criterion:CLEAN-LOG-1].
+- Given the phone, then its choice, its texts and its rules for Close, App Lock and time are as above [criterion:CLEAN-PHONE-1].
+- Given the open apps, then the list has their memory, and Quit asks exactly one app [criterion:OPEN-APPS-1].
 - Given the messages, then each one keeps its bytes, its limits, its direction and bit 16 [criterion:CLEAN-WIRE-1].
 
 ## Controls
@@ -34,4 +113,42 @@ This document gives the rules of Clean Mac: a person frees disk space on the Mac
 | CLEAN-SIZE-1 | `care-size-descriptor` | `apps/HostMacTests/CareDirectorySizeTests.swift` |
 | CLEAN-AGE-1 | `care-preview-age` | `apps/HostMacTests/HostUninstallPreviewAgeTests.swift` |
 | CLEAN-DEFAULT-1 | `cleanup-default-groups` | `Tests/CoreProtocolTests/CleanupProtocolTests.swift` |
+| CLEAN-DEFAULT-1 | `client-clean-first-choice` | `apps/ClientAppleTests/CleanupModelTests.swift` |
+| CLEAN-GROUPS-1 | `clean-groups-scan`, `clean-list-limit` | `apps/HostMacTests/CleanupScannerTests.swift` |
+| CLEAN-PRIVATE-1 | `clean-private-safe` | `apps/HostMacTests/CleanupScannerTests.swift` |
+| CLEAN-PRIVATE-1 | `care-policy-allowlist` | `apps/HostMacTests/CleanupPolicyTests.swift` |
+| CLEAN-ONLY-1 | `clean-only-chosen`, `clean-newest-scan`, `clean-cancel` | `apps/HostMacTests/HostCleanMacTests.swift` |
+| CLEAN-TRASH-1 | `clean-to-trash` | `apps/HostMacTests/HostCleanMacTests.swift` |
+| CLEAN-ACCESS-1 | `clean-no-access` | `apps/HostMacTests/CleanupScannerTests.swift` |
+| CLEAN-RIGHTS-1 | `clean-view-only`, `clean-lost-control`, `clean-stop` | `apps/HostMacTests/HostCleanMacTests.swift` |
+| CLEAN-RIGHTS-1 | `clean-stop-scan`, `clean-in-use` | `apps/HostMacTests/CleanupScannerTests.swift` |
+| CLEAN-TREE-1 | `clean-tree-link`, `clean-tree-swap`, `clean-tree-interrupt`, `clean-tree-locked` | `apps/HostMacTests/CareTreeRemovalTests.swift` |
+| CLEAN-SIM-1 | `clean-simulators` | `apps/HostMacTests/HostCleanMacTests.swift` |
+| CLEAN-SIM-1 | `clean-simulator-program` | `apps/HostMacTests/SimulatorControlTests.swift` |
+| CLEAN-LOG-1 | `clean-audit`, `clean-audit-first` | `apps/HostMacTests/HostCleanMacTests.swift` |
+| CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-result` | `apps/ClientAppleTests/CleanupModelTests.swift` |
+| CLEAN-PHONE-1 | `client-clean-flow`, `client-clean-early`, `client-clean-close`, `client-clean-lock`, `client-clean-time` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
+| CLEAN-PHONE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
+| OPEN-APPS-1 | `open-apps-memory`, `open-apps-quit`, `open-apps-listed`, `open-apps-view-only` | `apps/HostMacTests/HostOpenAppsTests.swift` |
+| OPEN-APPS-1 | `client-open-apps-rows`, `client-open-apps-quit` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |
 | CLEAN-WIRE-1 | `cleanup-wire`, `cleanup-wire-limits`, `cleanup-direction` | `Tests/CoreProtocolTests/CleanupProtocolTests.swift` |
+
+## Walk on a real Mac
+
+| Step | Action | Expected |
+|---|---|---|
+| 1 | Write down the free space of the Mac. Open Free Up Space on the phone with no Full Disk Access. | Five groups have sizes. The list names the other four. No question shows on the Mac. |
+| 2 | Tap the main button and then Delete. | The Mac removes the three groups. The free space on the Mac grows by about the shown size. |
+| 3 | Give Full Disk Access to Vetro for Mac and scan again. | All groups work. When macOS closes the app, it opens again without help. |
+| 4 | Select one large file and Old Installers. | Both are in the Trash on the Mac. |
+| 5 | Open Mac Resources and quit an app with unsaved text. | The Mac asks to save, and the phone says that the app is still open. |
+
+## Formal model
+
+`formal/CleanMacSafety.tla` has one Mac, two scans, three items and one phone.
+It has these rules:
+
+- Only the chosen items of the newest list go.
+- Nothing goes with no control, after Stop or from an old list.
+- An open app keeps its files.
+- A personal file is on only after a tap.

@@ -15,6 +15,9 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let dictationLocale: Locale
     let pasteboard: (any ClientPasteboardAccessing)?
     let menuAnswerLimit: Duration
+    let cleanupAnswerLimit: Duration
+    let cleanupLifetime: Duration
+    let quitAnswerLimit: Duration
     let displaySettleTime: Duration
 
     init(
@@ -30,6 +33,9 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         dictationLocale: Locale = .current,
         pasteboard: (any ClientPasteboardAccessing)? = nil,
         menuAnswerLimit: Duration = .seconds(3),
+        cleanupAnswerLimit: Duration = .seconds(70),
+        cleanupLifetime: Duration = .seconds(10 * 60),
+        quitAnswerLimit: Duration = .seconds(15),
         displaySettleTime: Duration = .milliseconds(300)
     ) {
         self.audioLeaseInterval = audioLeaseInterval
@@ -44,6 +50,9 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.dictationLocale = dictationLocale
         self.pasteboard = pasteboard
         self.menuAnswerLimit = menuAnswerLimit
+        self.cleanupAnswerLimit = cleanupAnswerLimit
+        self.cleanupLifetime = cleanupLifetime
+        self.quitAnswerLimit = quitAnswerLimit
         self.displaySettleTime = displaySettleTime
     }
 }
@@ -131,6 +140,9 @@ final class ClientProductivityState {
     var latestResourceSnapshot: HostResourceSnapshot?
     @ObservationIgnored var careGeneration: UInt64 = 0
     var care = ClientCareState()
+    var cleanup = ClientCleanupState()
+    @ObservationIgnored var cleanupWatch: Task<Void, Never>?
+    var openApps = ClientOpenAppsState()
     var hostUpdate = ClientHostUpdateState()
 
     static let shortcutBarKey = "uk.co.comonad.vetro.client.shortcutBarVisible"
@@ -334,6 +346,8 @@ extension WorkspaceStore {
         productivity.latestResourceSnapshot = nil
         clearMenuState()
         clearCareStateForLockOrPolicy()
+        forgetCleanup()
+        forgetOpenApps()
         clearHostUpdateStateForLockOrPolicy()
     }
 

@@ -166,42 +166,26 @@ struct StringCatalogTests {
             localized: LocalizedStringResource("Sign-in expires in \(3) days", locale: frLocale, bundle: .main)
         )
         let enOneItem = String(
-            localized: LocalizedStringResource(
-                "Removed \(1) items and freed \("4 MB").",
-                locale: enLocale,
-                bundle: .main
-            )
+            localized: LocalizedStringResource("\(1) items stay on the Mac.", locale: enLocale, bundle: .main)
         )
         let enTwoItems = String(
-            localized: LocalizedStringResource(
-                "Removed \(2) items and freed \("4 MB").",
-                locale: enLocale,
-                bundle: .main
-            )
+            localized: LocalizedStringResource("\(2) items stay on the Mac.", locale: enLocale, bundle: .main)
         )
-        let frTwoSkipped = String(
-            localized: LocalizedStringResource(
-                "Removed \(1) items (\("4 MB")), skipped \(2).",
-                locale: frLocale,
-                bundle: .main
-            )
+        let frOneItem = String(
+            localized: LocalizedStringResource("\(1) items stay on the Mac.", locale: frLocale, bundle: .main)
         )
-        let frOneSkipped = String(
-            localized: LocalizedStringResource(
-                "Removed \(2) items (\("4 MB")), skipped \(1).",
-                locale: frLocale,
-                bundle: .main
-            )
+        let frTwoItems = String(
+            localized: LocalizedStringResource("\(2) items stay on the Mac.", locale: frLocale, bundle: .main)
         )
 
         #expect(enOneMac == "1 Mac")
         #expect(enTwoMacs == "2 Macs")
         #expect(frOneDay == "La connexion expire dans 1 jour")
         #expect(frThreeDays == "La connexion expire dans 3 jours")
-        #expect(enOneItem == "Removed 1 item and freed 4 MB.")
-        #expect(enTwoItems == "Removed 2 items and freed 4 MB.")
-        #expect(frTwoSkipped == "1 élément supprimé (4 MB), 2 ignorés.")
-        #expect(frOneSkipped == "2 éléments supprimés (4 MB), 1 ignoré.")
+        #expect(enOneItem == "1 item stays on the Mac.")
+        #expect(enTwoItems == "2 items stay on the Mac.")
+        #expect(frOneItem == "1 élément reste sur le Mac.")
+        #expect(frTwoItems == "2 éléments restent sur le Mac.")
     }
 
     @Test("Every unlock notice, gesture guide, and accessibility key exists in Localizable.xcstrings")

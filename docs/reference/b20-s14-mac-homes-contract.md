@@ -9,7 +9,7 @@ This document gives the one place of each function in Vetro for Mac, and the rul
 | Remote Access | Sharing, View-Only, Remote Address, Tailscale Account, Mac Name, Allow Other People, Cloudflare Tunnel, Quick Tunnel |
 | Devices | Pair Device, Paired Devices |
 | General | Updates, Update Channel, Start With the Mac, Open-Source Licenses |
-| Permissions | Screen Recording, Accessibility, App Management, Unlock With iPhone, Gesture Shortcuts |
+| Permissions | Screen Recording, Accessibility, App Management, Full Disk Access, Unlock With iPhone, Gesture Shortcuts |
 
 - `HostFunction` holds the pane, the name, the sentence and the search words of each function (`apps/HostMac/UI/Settings/HostFunction.swift`).
 - `home(_:)` marks the one row of a function. `HostFunctionTests` counts the marks in the sources and finds each start call in one file.

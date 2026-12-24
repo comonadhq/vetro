@@ -1,0 +1,214 @@
+import CoreProtocol
+import Foundation
+
+struct ClientCleanupState {
+    var isSheetOpen = false
+    var openGroup: CleanupGroupKind?
+    var model = CleanupModel()
+    var requestID: UUID?
+    var scanID: UUID?
+    var confirmed: CleanupSelection?
+    var isStopping = false
+}
+
+extension WorkspaceStore {
+    var cleanup: ClientCleanupState {
+        productivity.cleanup
+    }
+
+    var isCleanupKnownToMac: Bool {
+        negotiatedProtocolFeatures?.contains(.groupedCleanup) == true
+    }
+
+    func openFreeUpSpace() async {
+        guard canControlHostCare else {
+            return
+        }
+        productivity.cleanup.isSheetOpen = true
+        productivity.cleanup.openGroup = nil
+        guard isCleanupKnownToMac else {
+            return
+        }
+        switch cleanup.model.phase {
+        case .idle, .tooOld, .failed: await scanForCleanup()
+        case .scanning, .ready, .cleaning, .finished: break
+        }
+    }
+
+    func scanForCleanup() async {
+        guard canControlHostCare, isCleanupKnownToMac else {
+            return
+        }
+        let id = UUID()
+        productivity.cleanup.requestID = id
+        productivity.cleanup.scanID = id
+        productivity.cleanup.confirmed = nil
+        productivity.cleanup.isStopping = false
+        productivity.cleanup.openGroup = nil
+        productivity.cleanup.model.startScan()
+        await sendCleanup(.scan(requestID: id), for: id)
+    }
+
+    func stopCleanup() async {
+        guard let id = cleanup.requestID, !cleanup.isStopping else {
+            return
+        }
+        productivity.cleanup.isStopping = true
+        await sendCleanup(.stop(requestID: id), for: id)
+    }
+
+    func cleanUp(_ selection: CleanupSelection) async {
+        guard canControlHostCare else {
+            return
+        }
+        switch cleanup.model.phase {
+        case .scanning:
+            productivity.cleanup.confirmed = selection
+            await stopCleanup()
+        case let .ready(previewID):
+            let id = UUID()
+            productivity.cleanup.requestID = id
+            productivity.cleanup.confirmed = nil
+            productivity.cleanup.isStopping = false
+            productivity.cleanup.model.startCleaning()
+            await sendCleanup(.clean(requestID: id, previewID: previewID, selection), for: id)
+        case .idle, .tooOld, .cleaning, .finished, .failed:
+            break
+        }
+    }
+
+    func closeOpenCareSheet() async {
+        switch activeCareSheet {
+        case .freeUpSpace: await closeFreeUpSpace()
+        case .removeApp: await closeCareSheet()
+        case nil: break
+        }
+    }
+
+    func updateMacForCleanup() async {
+        await closeFreeUpSpace()
+        await openHostUpdateSheet()
+    }
+
+    func closeFreeUpSpace() async {
+        productivity.cleanup.isSheetOpen = false
+        productivity.cleanup.openGroup = nil
+        switch cleanup.model.phase {
+        case .scanning where cleanup.confirmed != nil:
+            break
+        case .scanning:
+            let id = cleanup.requestID
+            clearCleanup()
+            if let id, canControlHostCare {
+                await sendControlMessage(.cleanup(.cancel(requestID: id)))
+            }
+        case .finished, .failed, .tooOld, .idle:
+            clearCleanup()
+        case .ready, .cleaning:
+            break
+        }
+    }
+
+    func hideCleanupForLock() {
+        productivity.cleanup.isSheetOpen = false
+        productivity.cleanup.openGroup = nil
+        switch cleanup.model.phase {
+        case .cleaning, .finished: break
+        case .scanning where cleanup.confirmed != nil: break
+        case .idle, .scanning, .ready, .tooOld, .failed: forgetCleanup()
+        }
+    }
+
+    private func clearCleanup() {
+        var model = cleanup.model
+        model.clear()
+        forgetCleanup()
+        productivity.cleanup.model = model
+    }
+
+    func forgetCleanup() {
+        productivity.cleanupWatch?.cancel()
+        productivity.cleanupWatch = nil
+        productivity.cleanup = ClientCleanupState()
+    }
+
+    func openCleanupGroup(_ kind: CleanupGroupKind?) {
+        productivity.cleanup.openGroup = kind
+    }
+
+    func toggleCleanupGroup(_ kind: CleanupGroupKind) {
+        if cleanup.confirmed == nil {
+            productivity.cleanup.model.toggle(kind)
+        }
+    }
+
+    func toggleCleanupItem(_ index: Int, in kind: CleanupGroupKind) {
+        if cleanup.confirmed == nil {
+            productivity.cleanup.model.toggle(index, in: kind)
+        }
+    }
+
+    func handleIncomingCleanup(_ message: CleanupMessage) async {
+        guard let id = cleanup.requestID else {
+            return
+        }
+        switch message {
+        case .scanEvent(id, let event):
+            productivity.cleanup.model.receive(event)
+            await finishCleanupScan(id)
+        case .progress(id, let progress):
+            productivity.cleanup.model.receive(progress)
+            watchCleanup(id, for: productivityConfig.cleanupAnswerLimit) { $0.model.fail(.noAnswer) }
+        case .result(id, let result):
+            productivity.cleanupWatch?.cancel()
+            productivity.cleanup.requestID = nil
+            productivity.cleanup.model.finish(result)
+        case .refused(id, let status):
+            productivity.cleanupWatch?.cancel()
+            productivity.cleanup.requestID = nil
+            productivity.cleanup.model.fail(.refused(status))
+        default:
+            break
+        }
+    }
+
+    private func finishCleanupScan(_ id: UUID) async {
+        guard cleanup.model.previewID != nil else {
+            watchCleanup(id, for: productivityConfig.cleanupAnswerLimit) { $0.model.fail(.noAnswer) }
+            return
+        }
+        productivity.cleanup.isStopping = false
+        watchCleanup(id, for: productivityConfig.cleanupLifetime) { $0.model.ageOut() }
+        if let confirmed = cleanup.confirmed {
+            await cleanUp(confirmed)
+        }
+    }
+
+    private func sendCleanup(_ message: CleanupMessage, for id: UUID) async {
+        watchCleanup(id, for: productivityConfig.cleanupAnswerLimit) { $0.model.fail(.noAnswer) }
+        let didSend = await sendControlMessage(
+            .cleanup(message),
+            while: { [weak self] in self?.cleanup.requestID == id && self?.canControlHostCare == true }
+        )
+        if !didSend, cleanup.requestID == id {
+            productivity.cleanupWatch?.cancel()
+            productivity.cleanup.requestID = nil
+            productivity.cleanup.model.fail(.notSent)
+        }
+    }
+
+    private func watchCleanup(
+        _ id: UUID,
+        for limit: Duration,
+        then change: @escaping @MainActor (inout ClientCleanupState) -> Void
+    ) {
+        productivity.cleanupWatch?.cancel()
+        productivity.cleanupWatch = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: limit)
+            guard let self, !Task.isCancelled, self.cleanup.requestID == id else {
+                return
+            }
+            change(&self.productivity.cleanup)
+        }
+    }
+}

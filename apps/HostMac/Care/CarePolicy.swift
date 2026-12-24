@@ -1,18 +1,6 @@
 import CoreProtocol
 import Foundation
 
-struct CleanupCandidate: Equatable, Sendable {
-    let homeDirectoryPath: String
-    let candidatePath: String
-    let resolvedPath: String
-    let auditLogDirectoryPath: String
-    let isRegularFile: Bool
-    let isSymlink: Bool
-    let hasSymlinkAncestor: Bool
-    let isRestricted: Bool
-    let isReadableAndWritable: Bool
-}
-
 struct UninstallCandidate: Equatable, Sendable {
     let homeDirectoryPath: String
     let allowedApplicationRoots: [String]
@@ -65,27 +53,15 @@ struct UninstallCandidate: Equatable, Sendable {
     }
 }
 
-enum CareCandidate: Equatable, Sendable {
-    case cleanup(CleanupCandidate)
-    case uninstall(UninstallCandidate)
-}
-
 enum CareAllowedAction: Equatable, Sendable {
-    case removeCleanupFile(category: CareCleanupCategory)
+    case deleteCleanupItem
+    case trashCleanupItem
     case trashAppBundle
 }
 
 enum CareVerdict: Equatable, Sendable {
     case allow(CareAllowedAction)
     case deny(CareDenialReason)
-}
-
-struct CareCleanupTargetItem: Equatable, Sendable {
-    let displayPath: String
-    let canonicalPath: String
-    let identity: CareFileIdentity
-    let sizeBytes: UInt64
-    let category: CareCleanupCategory
 }
 
 struct CareUninstallTargetItem: Equatable, Sendable {
@@ -99,7 +75,7 @@ struct CareUninstallTargetItem: Equatable, Sendable {
 }
 
 enum CarePreviewKind: Equatable, Sendable {
-    case cleanup([CareCleanupTargetItem])
+    case cleanup(scanID: UUID, [CleanupGroupKind: [CleanupTarget]])
     case uninstall(CareUninstallTargetItem)
 }
 
@@ -107,21 +83,6 @@ struct CarePreview: Equatable, Sendable {
     let previewID: UUID
     let sessionID: UUID
     let kind: CarePreviewKind
-
-    var operationKind: CareOperationKind {
-        switch kind {
-        case .cleanup: .cleanup
-        case .uninstall: .uninstall
-        }
-    }
-
-    var actionForConfirm: CareActionKind {
-        operationKind.confirmAction
-    }
-
-    var actionForCancel: CareActionKind {
-        operationKind.cancelAction
-    }
 }
 
 struct CarePreviewLedger: Equatable, Sendable {
@@ -136,42 +97,58 @@ struct CarePreviewLedger: Equatable, Sendable {
     }
 
     mutating func clear(forSession sessionID: UUID? = nil) {
-        guard let current = latestPreview else {
-            return
-        }
-        if sessionID == nil || current.sessionID == sessionID {
+        if sessionID == nil || latestPreview?.sessionID == sessionID {
             latestPreview = nil
         }
     }
 
-    mutating func confirmIfNewest(
+    mutating func confirmUninstall(
         previewID: UUID,
         sessionID: UUID,
-        expectedKind: CareOperationKind? = nil,
         at now: ContinuousClock.Instant
-    ) -> CarePreview? {
-        guard let preview = cancelIfNewest(previewID: previewID, sessionID: sessionID, expectedKind: expectedKind),
-              let recordedAt, now - recordedAt < Self.previewLifetime
-        else {
+    ) -> CareUninstallTargetItem? {
+        guard let target = cancelUninstall(previewID: previewID, sessionID: sessionID), isFresh(at: now) else {
             return nil
         }
-        return preview
+        return target
     }
 
-    mutating func cancelIfNewest(
-        previewID: UUID,
-        sessionID: UUID,
-        expectedKind: CareOperationKind? = nil
-    ) -> CarePreview? {
-        guard let current = latestPreview,
-              current.previewID == previewID,
-              current.sessionID == sessionID,
-              expectedKind == nil || current.operationKind == expectedKind
+    mutating func cancelUninstall(previewID: UUID, sessionID: UUID) -> CareUninstallTargetItem? {
+        guard let preview = latestPreview, preview.previewID == previewID, preview.sessionID == sessionID,
+              case let .uninstall(target) = preview.kind
         else {
             return nil
         }
         latestPreview = nil
-        return current
+        return target
+    }
+
+    mutating func confirmCleanup(
+        previewID: UUID,
+        sessionID: UUID,
+        at now: ContinuousClock.Instant
+    ) -> [CleanupGroupKind: [CleanupTarget]]? {
+        guard let preview = latestPreview, preview.previewID == previewID, preview.sessionID == sessionID,
+              case let .cleanup(_, targets) = preview.kind
+        else {
+            return nil
+        }
+        latestPreview = nil
+        return isFresh(at: now) ? targets : nil
+    }
+
+    mutating func cancelCleanup(scanID: UUID, sessionID: UUID) -> CarePreview? {
+        guard let preview = latestPreview, preview.sessionID == sessionID,
+              case .cleanup(scanID, _) = preview.kind
+        else {
+            return nil
+        }
+        latestPreview = nil
+        return preview
+    }
+
+    private func isFresh(at now: ContinuousClock.Instant) -> Bool {
+        recordedAt.map { now - $0 < Self.previewLifetime } ?? false
     }
 }
 
@@ -244,21 +221,6 @@ enum CarePathNormalizer {
 }
 
 enum CarePolicy {
-    private static let containerDirectoryNames: Set<String> = [
-        "containers",
-        "group containers",
-        "daemon containers"
-    ]
-
-    static func careVerdict(_ candidate: CareCandidate) -> CareVerdict {
-        switch candidate {
-        case let .cleanup(cleanup):
-            evaluateCleanup(cleanup)
-        case let .uninstall(uninstall):
-            evaluateUninstall(uninstall)
-        }
-    }
-
     static func isAppleOwnedRelativeComponent(_ component: String) -> Bool {
         let lower = component.lowercased()
         return lower == "com.apple"
@@ -266,50 +228,7 @@ enum CarePolicy {
             || lower.hasPrefix("com.apple-")
     }
 
-    private static func evaluateCleanup(_ candidate: CleanupCandidate) -> CareVerdict {
-        guard !candidate.isSymlink, !candidate.hasSymlinkAncestor else {
-            return .deny(.symlink)
-        }
-        guard let homeParts = CarePathNormalizer.components(of: candidate.homeDirectoryPath),
-              let candidateParts = CarePathNormalizer.components(of: candidate.candidatePath),
-              let resolvedParts = CarePathNormalizer.components(of: candidate.resolvedPath)
-        else {
-            return .deny(.outsideAllowlist)
-        }
-        if let auditParts = CarePathNormalizer.components(of: candidate.auditLogDirectoryPath),
-           CarePathNormalizer.isEqualOrDescendant(candidateParts, of: auditParts)
-           || CarePathNormalizer.isEqualOrDescendant(resolvedParts, of: auditParts) {
-            return .deny(.auditLogProtected)
-        }
-        if isContainerPath(candidateParts, homeParts: homeParts)
-            || isContainerPath(resolvedParts, homeParts: homeParts) {
-            return .deny(.appContainer)
-        }
-        guard let candidateCategory = cleanupCategory(for: candidateParts, homeParts: homeParts) else {
-            return .deny(.outsideAllowlist)
-        }
-        guard let resolvedCategory = cleanupCategory(for: resolvedParts, homeParts: homeParts),
-              resolvedCategory == candidateCategory
-        else {
-            return .deny(.symlink)
-        }
-        let relativeParts = Array(resolvedParts.dropFirst(homeParts.count + 2))
-        if relativeParts.contains(where: isAppleOwnedRelativeComponent) {
-            return .deny(.appleOwnedPath)
-        }
-        guard !candidate.isRestricted else {
-            return .deny(.systemProtected)
-        }
-        guard candidate.isRegularFile else {
-            return .deny(.notRegularFile)
-        }
-        guard candidate.isReadableAndWritable else {
-            return .deny(.permissionDenied)
-        }
-        return .allow(.removeCleanupFile(category: resolvedCategory))
-    }
-
-    private static func evaluateUninstall(_ candidate: UninstallCandidate) -> CareVerdict {
+    static func uninstallVerdict(_ candidate: UninstallCandidate) -> CareVerdict {
         guard !candidate.isSymlink, !candidate.hasSymlinkAncestor else {
             return .deny(.symlink)
         }
@@ -355,27 +274,6 @@ enum CarePolicy {
         return .allow(.trashAppBundle)
     }
 
-    private static func cleanupCategory(for parts: [String], homeParts: [String]) -> CareCleanupCategory? {
-        let cachesRoot = homeParts + ["Library", "Caches"]
-        if CarePathNormalizer.isExactStrictDescendant(parts, of: cachesRoot) {
-            return .userCaches
-        }
-        let logsRoot = homeParts + ["Library", "Logs"]
-        if CarePathNormalizer.isExactStrictDescendant(parts, of: logsRoot) {
-            return .userLogs
-        }
-        return nil
-    }
-
-    private static func isContainerPath(_ parts: [String], homeParts: [String]) -> Bool {
-        let libraryRoot = homeParts + ["Library"]
-        guard CarePathNormalizer.isStrictDescendant(parts, of: libraryRoot) else {
-            return false
-        }
-        let child = parts[libraryRoot.count].lowercased()
-        return containerDirectoryNames.contains(child)
-    }
-
     private static func isSystemPath(_ parts: [String]) -> Bool {
         guard let first = parts.first?.lowercased() else {
             return false
@@ -413,8 +311,4 @@ enum CarePolicy {
     private static func isNestedInsideAnotherAppBundle(_ parts: [String]) -> Bool {
         parts.dropLast().contains { $0.lowercased().hasSuffix(".app") }
     }
-}
-
-func careVerdict(_ candidate: CareCandidate) -> CareVerdict {
-    CarePolicy.careVerdict(candidate)
 }

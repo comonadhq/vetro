@@ -40,7 +40,14 @@
         case toolbarEditor = "toolbar-editor"
         case macResources = "mac-resources"
         case macUpdate = "mac-update"
-        case cleanupPreview = "cleanup-preview"
+        case freeUpSpaceScan = "free-up-space-scan"
+        case freeUpSpace = "free-up-space"
+        case freeUpSpaceGroup = "free-up-space-group"
+        case freeUpSpaceCleaning = "free-up-space-cleaning"
+        case freeUpSpaceResult = "free-up-space-result"
+        case freeUpSpacePartial = "free-up-space-partial"
+        case freeUpSpaceTooOld = "free-up-space-too-old"
+        case freeUpSpaceOldMac = "free-up-space-old-mac"
         case appPreview = "app-preview"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
@@ -184,7 +191,14 @@
             case .toolbarEditor: SheetFixture.toolbarEditor
             case .macResources: ResourcesFixture.macResources
             case .macUpdate: HostUpdateFixture.macUpdate
-            case .cleanupPreview: CareFixture.cleanupPreview
+            case .freeUpSpaceScan: CareFixture.scan
+            case .freeUpSpace: CareFixture.list
+            case .freeUpSpaceGroup: CareFixture.group
+            case .freeUpSpaceCleaning: CareFixture.cleaning
+            case .freeUpSpaceResult: CareFixture.result
+            case .freeUpSpacePartial: CareFixture.partialResult
+            case .freeUpSpaceTooOld: CareFixture.tooOld
+            case .freeUpSpaceOldMac: CareFixture.oldMac
             case .appPreview: CareFixture.appPreview
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock

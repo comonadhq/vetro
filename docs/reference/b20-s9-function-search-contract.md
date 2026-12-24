@@ -9,7 +9,7 @@ This document gives the list of the functions in the code, the search over it an
 - `FunctionRow`, `FunctionSwitch` and `VetroAction` take their texts from the list, so one name and one sentence exist for each function.
 - `home(_:)` marks the one control of a function. `FunctionHomeAudit` reads the interface sources and counts the marks (`apps/ClientAppleTests/FunctionHomeAudit.swift`).
 - The audit fails for a second mark and for a function with no mark. It also fails for a mark in the file of another place.
-- Each function names its start call in `FunctionStart`. The audit fails for a start call in a second file and for a start call that is in no file. It also fails for a switch with no sentence, because only `FunctionRows.swift` can hold a `Toggle`.
+- Each function names its start call in `FunctionStart`. The audit fails for a start call in a second file and for a start call that is in no file. It also fails for a switch with no sentence, because only `FunctionRows.swift` can hold a `Toggle`. The check circle of a list (`KitCheckRow.swift`) speaks as a switch to VoiceOver, and it is not a function.
 - `WorkspaceRootView+Commands.swift` holds the search rows. The audit does not count them, because a search row is not a home.
 
 Add a function in four steps:

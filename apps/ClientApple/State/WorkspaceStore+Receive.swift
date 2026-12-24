@@ -178,20 +178,11 @@ extension WorkspaceStore {
         case let .resourceSnapshot(snapshot):
             await handleIncomingResourceSnapshot(snapshot)
             return true
-        case let .careAppList(appList):
-            handleIncomingCareAppList(appList)
-            return true
-        case let .carePreview(preview):
-            handleIncomingCarePreview(preview)
-            return true
-        case let .careActionResult(result):
-            handleIncomingCareActionResult(result)
-            return true
         case let .hostUpdateStatus(payload):
             handleIncomingHostUpdateStatus(payload, token: token)
             return true
         default:
-            return false
+            return await applyCareControl(message)
         }
     }
 
@@ -294,6 +285,7 @@ extension WorkspaceStore {
             cancelDictationSynchronously(reason: .viewOnly)
             cancelPendingMacUnlockFlow(clearNotice: false)
             clearCareStateForLockOrPolicy()
+            forgetCleanup()
             clearHostUpdateAwaitingFlagsForViewOnly()
             await releaseHeldInputsWithoutPause()
         }

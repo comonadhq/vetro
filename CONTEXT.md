@@ -112,3 +112,8 @@ _Code_: `HostSessionHold`
 The Session-scoped cleanup or app-removal snapshot issued by the Host before confirmation. Only the newest preview can be confirmed, and only its listed items can be removed.
 _Avoid_: Instant cleanup, silent uninstall, blind delete
 _Code_: `CarePreview`
+
+**Cleanup Group**:
+One kind of junk on the Mac with its places, its loss for the person and its end: deleted or in the Trash. Only a group that apps make again is on at the start.
+_Avoid_: Junk category, cleaning module
+_Code_: `CleanupGroupKind`

@@ -60,6 +60,7 @@ struct CareAuditEntry: Codable, Equatable, Sendable {
 
 enum HostAuditAction: Equatable, Sendable {
     case care(CareActionKind)
+    case quitApp
     case hostUpdateCheck
     case hostUpdateInstall
     case hostUpdateRelaunch
@@ -71,6 +72,7 @@ enum HostAuditAction: Equatable, Sendable {
     var label: String {
         switch self {
         case let .care(kind): CareAuditFormatter.actionLabel(kind)
+        case .quitApp: "quit_app"
         case .hostUpdateCheck: "host_update_check"
         case .hostUpdateInstall: "host_update_install"
         case .hostUpdateRelaunch: "host_update_relaunch"

@@ -27,8 +27,10 @@ struct CareFileAttributes: Equatable, Sendable {
     let isSymlink: Bool
     let hasSymlinkAncestor: Bool
     let isRestricted: Bool
-    let isReadableAndWritable: Bool
     let isWritable: Bool
+    let isParentWritable: Bool
+    let isOnlyInCloud: Bool
+    let changedAt: Date
 }
 
 struct CareAppBundleMetadata: Equatable, Sendable {
@@ -52,11 +54,21 @@ struct CareAppBundleMetadata: Equatable, Sendable {
 
 struct CareDirectorySizeResult: Equatable, Sendable {
     let bytes: UInt64
+    let allocatedBytes: UInt64
+    let newestChange: Date
     let didHitTimeLimit: Bool
     let hadReadError: Bool
 
-    init(bytes: UInt64, didHitTimeLimit: Bool, hadReadError: Bool = false) {
+    init(
+        bytes: UInt64,
+        allocatedBytes: UInt64 = 0,
+        newestChange: Date = .distantPast,
+        didHitTimeLimit: Bool,
+        hadReadError: Bool = false
+    ) {
         self.bytes = bytes
+        self.allocatedBytes = allocatedBytes
+        self.newestChange = newestChange
         self.didHitTimeLimit = didHitTimeLimit
         self.hadReadError = hadReadError
     }
@@ -129,18 +141,37 @@ protocol CareFilePort: Sendable {
         deadline: ContinuousClock.Instant?,
         now: @Sendable () -> ContinuousClock.Instant
     ) -> CareAppBundleMetadata
-    func remove(
+    func forEachLargeFile(
+        below rootPath: String,
+        atLeast minimumBytes: UInt64,
+        within limit: CareWalkLimit,
+        enter: ([String]) -> Bool,
+        visit: (String) -> Void
+    ) -> Result<Bool, CareDenialReason>
+    func removeTree(
         at path: String,
         withinRoot rootPath: String,
-        expectedIdentity: CareFileIdentity?
-    ) -> Result<Void, CareFileMutationError>
+        expectedIdentity: CareFileIdentity,
+        inStep: CareStepGate,
+        freed: (UInt64) -> Void
+    ) -> CareTreeRemoval
     func trash(
         at path: String,
         expectedIdentity: CareFileIdentity?,
         withinRoot rootPath: String?,
         expectedRootIdentity: CareFileIdentity?,
-        expectedBundleID: String?
+        item: CareTrashItem
     ) -> Result<URL, CareFileMutationError>
+}
+
+struct CareWalkLimit {
+    let deadline: ContinuousClock.Instant
+    let now: () -> ContinuousClock.Instant
+}
+
+enum CareTrashItem: Equatable, Sendable {
+    case appBundle(bundleID: String?)
+    case cleanupItem
 }
 
 extension CareFilePort {
@@ -159,7 +190,7 @@ extension CareFilePort {
             expectedIdentity: expectedIdentity,
             withinRoot: rootPath,
             expectedRootIdentity: expectedRootIdentity,
-            expectedBundleID: nil
+            item: .appBundle(bundleID: nil)
         )
     }
 }
@@ -198,12 +229,24 @@ struct InertCareFilePort: CareFilePort {
         )
     }
 
-    func remove(
+    func forEachLargeFile(
+        below _: String,
+        atLeast _: UInt64,
+        within _: CareWalkLimit,
+        enter _: ([String]) -> Bool,
+        visit _: (String) -> Void
+    ) -> Result<Bool, CareDenialReason> {
+        .success(false)
+    }
+
+    func removeTree(
         at _: String,
         withinRoot _: String,
-        expectedIdentity _: CareFileIdentity?
-    ) -> Result<Void, CareFileMutationError> {
-        .failure(CareFileMutationError(.permissionDenied))
+        expectedIdentity _: CareFileIdentity,
+        inStep _: CareStepGate,
+        freed _: (UInt64) -> Void
+    ) -> CareTreeRemoval {
+        CareTreeRemoval(refusal: .permissionDenied)
     }
 
     func trash(
@@ -211,7 +254,7 @@ struct InertCareFilePort: CareFilePort {
         expectedIdentity _: CareFileIdentity?,
         withinRoot _: String?,
         expectedRootIdentity _: CareFileIdentity?,
-        expectedBundleID _: String?
+        item _: CareTrashItem
     ) -> Result<URL, CareFileMutationError> {
         .failure(CareFileMutationError(.permissionDenied))
     }

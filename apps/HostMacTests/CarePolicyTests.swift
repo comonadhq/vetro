@@ -9,90 +9,34 @@ struct CarePolicyTests {
     private static let auditDir = "/tmp/vetro-test-home/Library/Application Support/uk.co.comonad.vetro.host/care-audit"
 
     @Test(
-        "Care policy allows regular files in Caches/Logs and denies protected paths [control:care-policy-allowlist]",
-        arguments: Self.cleanupPolicyCases
-    )
-    func cleanupVerdictEnforcesStrictAllowlist(candidate: CleanupCandidate, expected: CareVerdict) {
-        #expect(careVerdict(.cleanup(candidate)) == expected)
-    }
-
-    @Test(
-        "Uninstall policy refuses Vetro for Mac, running apps, /System, restricted, and symlink bundles",
+        "Uninstall policy refuses Vetro, open, system and linked bundles [control:care-policy-uninstall]",
         arguments: Self.uninstallPolicyCases
     )
     func uninstallVerdictEnforcesBundleSafety(candidate: UninstallCandidate, expected: CareVerdict) {
-        #expect(careVerdict(.uninstall(candidate)) == expected)
+        #expect(CarePolicy.uninstallVerdict(candidate) == expected)
     }
 
-    @Test("CarePreviewLedger confirms or cancels only the newest preview of its Session")
-    func previewLedgerConsumesOnlyNewestPreviewOfSession() {
+    @Test("The ledger gives only the newest preview of its Session, and only one time")
+    func ledgerGivesOnlyTheNewestPreview() {
         var ledger = CarePreviewLedger()
-        let sessionA = UUID()
-        let sessionB = UUID()
-        let oldID = UUID()
-        let newID = UUID()
-        let oldPreview = CarePreview(previewID: oldID, sessionID: sessionA, kind: .cleanup([]))
-        let newPreview = CarePreview(previewID: newID, sessionID: sessionA, kind: .cleanup([]))
-
+        let session = UUID()
+        let old = CarePreview(previewID: UUID(), sessionID: session, kind: .cleanup(scanID: UUID(), [.trash: []]))
+        let scanID = UUID()
+        let new = CarePreview(previewID: UUID(), sessionID: session, kind: .cleanup(scanID: scanID, [.simulators: []]))
         let now = ContinuousClock.now
-        ledger.record(oldPreview, at: now)
-        ledger.record(newPreview, at: now)
+        ledger.record(old, at: now)
+        ledger.record(new, at: now)
 
-        #expect(ledger.confirmIfNewest(previewID: oldID, sessionID: sessionA, at: now) == nil)
-        #expect(ledger.confirmIfNewest(previewID: newID, sessionID: sessionB, at: now) == nil)
-        #expect(ledger.confirmIfNewest(previewID: newID, sessionID: sessionA, at: now) == newPreview)
-        #expect(ledger.confirmIfNewest(previewID: newID, sessionID: sessionA, at: now) == nil)
+        #expect(ledger.confirmCleanup(previewID: old.previewID, sessionID: session, at: now) == nil)
+        #expect(ledger.confirmCleanup(previewID: new.previewID, sessionID: UUID(), at: now) == nil)
+        #expect(ledger.confirmUninstall(previewID: new.previewID, sessionID: session, at: now) == nil)
+        #expect(ledger.confirmCleanup(previewID: new.previewID, sessionID: session, at: now) == [.simulators: []])
+        #expect(ledger.confirmCleanup(previewID: new.previewID, sessionID: session, at: now) == nil)
 
-        ledger.record(newPreview, at: now)
-        #expect(ledger.cancelIfNewest(previewID: oldID, sessionID: sessionA) == nil)
-        #expect(ledger.cancelIfNewest(previewID: newID, sessionID: sessionA) == newPreview)
+        ledger.record(new, at: now)
+        #expect(ledger.cancelCleanup(scanID: UUID(), sessionID: session) == nil)
+        #expect(ledger.cancelCleanup(scanID: scanID, sessionID: session) == new)
         #expect(ledger.latestPreview == nil)
-    }
-
-    private static var cleanupPolicyCases: [(CleanupCandidate, CareVerdict)] {
-        [
-            (
-                makeCleanup("\(home)/Library/Caches/com.example.tool/blob.cache"),
-                .allow(.removeCleanupFile(category: .userCaches))
-            ),
-            (makeCleanup("\(home)/Library/Logs/ExampleApp/run.log"), .allow(.removeCleanupFile(category: .userLogs))),
-            (makeCleanup("\(home)/Library/Caches"), .deny(.outsideAllowlist)),
-            (makeCleanup("\(home)/Library/Logs"), .deny(.outsideAllowlist)),
-            (makeCleanup("\(home)/Library/caches/com.example/a.bin"), .deny(.outsideAllowlist)),
-            (makeCleanup("\(home)/Documents/report.pdf"), .deny(.outsideAllowlist)),
-            (makeCleanup("\(home)/Desktop/notes.txt"), .deny(.outsideAllowlist)),
-            (makeCleanup("\(home)/Pictures/photo.jpg"), .deny(.outsideAllowlist)),
-            (makeCleanup("\(home)/Movies/clip.mov"), .deny(.outsideAllowlist)),
-            (makeCleanup("\(home)/Library/Mobile Documents/com~apple~CloudDocs/doc.txt"), .deny(.outsideAllowlist)),
-            (makeCleanup("\(home)/Library/Containers/com.example.app/Data/Library/Caches/a.bin"), .deny(.appContainer)),
-            (makeCleanup("\(home)/Library/Group Containers/group.example/cache.bin"), .deny(.appContainer)),
-            (makeCleanup("\(home)/Library/Caches/com.apple.Safari/cache.db"), .deny(.appleOwnedPath)),
-            (makeCleanup("\(home)/Library/Logs/Com.Apple.CoreServices/a.log"), .deny(.appleOwnedPath)),
-            (makeCleanup("\(auditDir)/care-audit.jsonl"), .deny(.auditLogProtected)),
-            (
-                makeCleanup(
-                    "\(home)/Library/Caches/com.example/link.txt",
-                    resolvedPath: "\(home)/Documents/secret.txt",
-                    isSymlink: true
-                ),
-                .deny(.symlink)
-            ),
-            (
-                makeCleanup(
-                    "\(home)/Library/Caches/com.example/escape/file.txt",
-                    resolvedPath: "\(home)/Documents/file.txt",
-                    hasSymlinkAncestor: true
-                ),
-                .deny(.symlink)
-            ),
-            (makeCleanup("\(home)/Library/Caches/com.example/../Documents/secret.txt"), .deny(.outsideAllowlist)),
-            (makeCleanup("\(home)/Library/Caches/com.example/folder", isRegularFile: false), .deny(.notRegularFile)),
-            (makeCleanup("\(home)/Library/Caches/com.example/sip.bin", isRestricted: true), .deny(.systemProtected)),
-            (
-                makeCleanup("\(home)/Library/Caches/com.example/locked.bin", isReadableAndWritable: false),
-                .deny(.permissionDenied)
-            )
-        ]
     }
 
     private static var uninstallPolicyCases: [(UninstallCandidate, CareVerdict)] {
@@ -141,28 +85,6 @@ struct CarePolicyTests {
         #expect(components.count == 3)
         #expect(components.allSatisfy { !$0.utf8.contains(UInt8(ascii: "/")) })
         #expect(CarePathNormalizer.components(of: "/Applications/Foo/\u{0301}/../Bar.app") == nil)
-    }
-
-    private static func makeCleanup(
-        _ path: String,
-        resolvedPath: String? = nil,
-        isRegularFile: Bool = true,
-        isSymlink: Bool = false,
-        hasSymlinkAncestor: Bool = false,
-        isRestricted: Bool = false,
-        isReadableAndWritable: Bool = true
-    ) -> CleanupCandidate {
-        CleanupCandidate(
-            homeDirectoryPath: home,
-            candidatePath: path,
-            resolvedPath: resolvedPath ?? path,
-            auditLogDirectoryPath: auditDir,
-            isRegularFile: isRegularFile,
-            isSymlink: isSymlink,
-            hasSymlinkAncestor: hasSymlinkAncestor,
-            isRestricted: isRestricted,
-            isReadableAndWritable: isReadableAndWritable
-        )
     }
 
     private static func makeUninstall(

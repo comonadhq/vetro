@@ -372,7 +372,7 @@ extension HostUninstallTests {
             expectedIdentity: initialAttrs.identity,
             withinRoot: rootPath,
             expectedRootIdentity: rootIdentity,
-            expectedBundleID: "com.bohemiancoding.sketch3"
+            item: .appBundle(bundleID: "com.bohemiancoding.sketch3")
         )
         if case let .failure(error) = result, error.reason == .symlink {
         } else {
@@ -418,7 +418,7 @@ extension HostUninstallTests {
             expectedIdentity: initialAttrs.identity,
             withinRoot: fixture.appsDir.path,
             expectedRootIdentity: rootIdentity,
-            expectedBundleID: "org.example.realtool"
+            item: .appBundle(bundleID: "org.example.realtool")
         )
         if case let .failure(error) = result, error.reason == .outsideAllowlist {
         } else {
@@ -476,7 +476,7 @@ extension HostUninstallTests {
             expectedIdentity: initialAttrs.identity,
             withinRoot: fixture.appsDir.path,
             expectedRootIdentity: rootIdentity,
-            expectedBundleID: "org.example.longapp"
+            item: .appBundle(bundleID: "org.example.longapp")
         ).get()
 
         let trashedName = trashedURL.lastPathComponent

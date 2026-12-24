@@ -68,23 +68,15 @@ extension CareFiles {
         return .success(currentFD)
     }
 
-    struct VerifiedTrashParent {
-        let parentFD: Int32
-        let bundleName: String
-        let rootParts: [String]
-        let parentParts: [String]
-    }
-
-    static func openVerifiedTrashParent(
-        path: String,
-        withinRoot rootPath: String?,
+    static func openVerifiedParent(
+        of path: String,
+        withinRoot rootPath: String,
         expectedRootIdentity: CareFileIdentity?
-    ) -> Result<VerifiedTrashParent, CareDenialReason> {
-        guard let rootPath,
-              let rootParts = CarePathNormalizer.components(of: rootPath),
+    ) -> Result<StagingSource, CareDenialReason> {
+        guard let rootParts = CarePathNormalizer.components(of: rootPath),
               let targetParts = CarePathNormalizer.components(of: path),
               CarePathNormalizer.isExactStrictDescendant(targetParts, of: rootParts),
-              let bundleName = targetParts.last
+              let leafName = targetParts.last
         else {
             return .failure(.outsideAllowlist)
         }
@@ -114,11 +106,12 @@ extension CareFiles {
             closeStartOnExit: true
         ) {
         case let .success(parentFD):
-            return .success(VerifiedTrashParent(
+            return .success(StagingSource(
                 parentFD: parentFD,
-                bundleName: bundleName,
+                leafName: leafName,
                 rootParts: rootParts,
-                parentParts: Array(targetParts.dropLast())
+                parentParts: Array(targetParts.dropLast()),
+                expectedRootIdentity: expectedRootIdentity
             ))
         case let .failure(reason):
             return .failure(reason)
@@ -291,107 +284,62 @@ extension CareFiles {
         let isSymlink = mode == S_IFLNK
         let isRegularFile = mode == S_IFREG
         let isDirectory = mode == S_IFDIR
-        let isRestricted = (fileStat.st_flags & restrictedFlagMask) != 0
-        let identity = CareFileIdentity(device: UInt64(fileStat.st_dev), inode: UInt64(fileStat.st_ino))
-        if isSymlink {
-            return .success(CareFileAttributes(
-                candidatePath: candidatePath,
-                resolvedPath: candidatePath,
-                identity: identity,
-                sizeBytes: 0,
-                isRegularFile: false,
-                isDirectory: false,
-                isSymlink: true,
-                hasSymlinkAncestor: false,
-                isRestricted: isRestricted,
-                isReadableAndWritable: false,
-                isWritable: false
-            ))
-        }
-        let parentWritable = faccessat(parentFD, ".", W_OK | X_OK, AT_EACCESS) == 0
-        let accessCheck: (readable: Bool, writable: Bool)
-        switch checkLeafAccessNoFollow(
+        let identity = identity(of: fileStat)
+        let isParentWritable = !isSymlink && faccessat(parentFD, ".", W_OK | X_OK, AT_EACCESS) == 0
+        let isLeafWritable: Bool
+        switch checkFolderWritable(
             in: parentFD,
             leafName: leafName,
             expectedIdentity: identity,
-            isRegularFile: isRegularFile,
-            isDirectory: isDirectory
+            isFolder: isDirectory
         ) {
-        case let .success(result):
-            accessCheck = result
+        case let .success(isWritable):
+            isLeafWritable = isWritable
         case let .failure(reason):
             return .failure(reason)
         }
-        let resolvedParent = pathForOpenDescriptor(parentFD)
-            ?? URL(fileURLWithPath: candidatePath).deletingLastPathComponent().path
-        let resolvedPath = CarePathNormalizer.join(resolvedParent, leafName)
-        let sizeBytes = isRegularFile ? UInt64(max(0, fileStat.st_size)) : 0
+        let resolvedParent = isSymlink ? nil : pathForOpenDescriptor(parentFD)
         return .success(CareFileAttributes(
             candidatePath: candidatePath,
-            resolvedPath: resolvedPath,
+            resolvedPath: resolvedParent.map { CarePathNormalizer.join($0, leafName) } ?? candidatePath,
             identity: identity,
-            sizeBytes: sizeBytes,
+            sizeBytes: isRegularFile ? UInt64(max(0, fileStat.st_size)) : 0,
             isRegularFile: isRegularFile,
             isDirectory: isDirectory,
-            isSymlink: false,
+            isSymlink: isSymlink,
             hasSymlinkAncestor: false,
-            isRestricted: isRestricted,
-            isReadableAndWritable: accessCheck.readable && accessCheck.writable && parentWritable,
-            isWritable: accessCheck.writable && parentWritable
+            isRestricted: (fileStat.st_flags & restrictedFlagMask) != 0,
+            isWritable: isLeafWritable && isParentWritable,
+            isParentWritable: isParentWritable,
+            isOnlyInCloud: fileStat.st_flags & UInt32(SF_DATALESS) != 0,
+            changedAt: newestDate(of: fileStat)
         ))
     }
 
-    private static func checkLeafAccessNoFollow(
+    static func newestDate(of fileStat: stat) -> Date {
+        let times = [fileStat.st_mtimespec, fileStat.st_ctimespec, fileStat.st_birthtimespec]
+        return Date(timeIntervalSince1970: TimeInterval(times.map(\.tv_sec).max() ?? 0))
+    }
+
+    private static func checkFolderWritable(
         in parentFD: Int32,
         leafName: String,
         expectedIdentity: CareFileIdentity,
-        isRegularFile: Bool,
-        isDirectory: Bool
-    ) -> Result<(readable: Bool, writable: Bool), CareDenialReason> {
-        if isRegularFile {
-            let readFD = openat(parentFD, leafName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
-            if readFD < 0, errno == ELOOP {
-                return .failure(.symlink)
-            }
-            var readable = false
-            if readFD >= 0 {
-                defer { close(readFD) }
-                var fdStat = stat()
-                readable = fstat(readFD, &fdStat) == 0
-                    && (fdStat.st_mode & S_IFMT) == S_IFREG
-                    && CareFileIdentity(device: UInt64(fdStat.st_dev), inode: UInt64(fdStat.st_ino)) == expectedIdentity
-            }
-            let writeFD = openat(parentFD, leafName, O_WRONLY | O_NOFOLLOW | O_NONBLOCK)
-            if writeFD < 0, errno == ELOOP {
-                return .failure(.symlink)
-            }
-            var writable = false
-            if writeFD >= 0 {
-                defer { close(writeFD) }
-                var fdStat = stat()
-                writable = fstat(writeFD, &fdStat) == 0
-                    && (fdStat.st_mode & S_IFMT) == S_IFREG
-                    && CareFileIdentity(device: UInt64(fdStat.st_dev), inode: UInt64(fdStat.st_ino)) == expectedIdentity
-            }
-            return .success((readable, writable))
+        isFolder: Bool
+    ) -> Result<Bool, CareDenialReason> {
+        guard isFolder else {
+            return .success(false)
         }
-        if isDirectory {
-            let dirFD = openat(parentFD, leafName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
-            if dirFD < 0 {
-                return errno == ELOOP ? .failure(.symlink) : .success((false, false))
-            }
-            defer { close(dirFD) }
-            var fdStat = stat()
-            guard fstat(dirFD, &fdStat) == 0,
-                  (fdStat.st_mode & S_IFMT) == S_IFDIR,
-                  CareFileIdentity(device: UInt64(fdStat.st_dev), inode: UInt64(fdStat.st_ino)) == expectedIdentity
-            else {
-                return .success((false, false))
-            }
-            let writable = faccessat(dirFD, ".", W_OK | X_OK, AT_EACCESS) == 0
-            return .success((true, writable))
+        let folderFD = openat(parentFD, leafName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        guard folderFD >= 0 else {
+            return errno == ELOOP ? .failure(.symlink) : .success(false)
         }
-        return .success((false, false))
+        defer { close(folderFD) }
+        var folderStat = stat()
+        guard fstat(folderFD, &folderStat) == 0, identity(of: folderStat) == expectedIdentity else {
+            return .success(false)
+        }
+        return .success(faccessat(folderFD, ".", W_OK | X_OK, AT_EACCESS) == 0)
     }
 
     static func pathForOpenDescriptor(_ fd: Int32) -> String? {

@@ -93,25 +93,6 @@ enum ClientCareTestSupport {
         return (store, transport)
     }
 
-    static func makeCleanupPreview(
-        requestID: UUID,
-        previewID: UUID,
-        path: String,
-        sizeBytes: UInt64
-    ) throws -> CleanupPreviewPayload {
-        let entry = try CleanupPreviewEntry(path: path, sizeBytes: sizeBytes, category: .userCaches)
-        return try CleanupPreviewPayload(
-            requestID: requestID,
-            previewID: previewID,
-            entries: [entry],
-            skippedEntries: [],
-            totalBytes: sizeBytes,
-            omittedEntryCount: 0,
-            omittedSkippedCount: 0,
-            didHitTimeLimit: false
-        )
-    }
-
     static func makeSketchUninstallPreview(requestID: UUID, previewID: UUID) throws -> UninstallPreviewPayload {
         try UninstallPreviewPayload(
             requestID: requestID,
@@ -150,28 +131,39 @@ enum ClientCareTestSupport {
         }
     }
 
-    static func openCleanupAndQueueConfirm(
+    static func openAppPreview(
+        store: WorkspaceStore,
+        transport: RecordingCareControlTransport
+    ) async throws -> UUID {
+        if store.activeCareSheet != .removeApp {
+            _ = try #require(await store.openRemoveAppSheet())
+        }
+        let sketch = try InstalledAppDescriptor(
+            name: "Sketch",
+            bundleID: "com.bohemiancoding.sketch3",
+            bundlePath: "/Applications/Sketch.app",
+            sizeBytes: 120_000_000,
+            denialReason: nil
+        )
+        let requestID = try #require(await store.requestUninstallPreview(for: sketch))
+        let previewID = UUID()
+        let preview = try makeSketchUninstallPreview(requestID: requestID, previewID: previewID)
+        try await enqueueControl(.carePreview(.uninstall(preview)), on: transport)
+        try await waitUntilCareCondition { store.careState.uninstallPreview?.previewID == previewID }
+        return previewID
+    }
+
+    static func openAppPreviewAndQueueConfirm(
         store: WorkspaceStore,
         transport: RecordingCareControlTransport,
-        path: String,
         pingTimestamp: UInt64
     ) async throws -> (blocker: Task<Void, Never>, confirm: Task<UUID?, Never>) {
-        let req = try #require(await store.openCleanupSheet())
-        let previewID = UUID()
-        let preview = try makeCleanupPreview(
-            requestID: req,
-            previewID: previewID,
-            path: path,
-            sizeBytes: 1024
-        )
-        try await enqueueControl(.carePreview(.cleanup(preview)), on: transport)
-        try await waitUntilCareCondition { store.careState.cleanupPreview?.previewID == previewID }
-
+        let previewID = try await openAppPreview(store: store, transport: transport)
         await transport.holdNextSend()
         let blocker = Task { await store.sendControlMessage(.ping(timestampMs: pingTimestamp)) }
         try await waitUntilCareCondition { await transport.isHoldingSend }
 
-        let confirm = Task { await store.confirmCleanupPreview(previewID: previewID) }
+        let confirm = Task { await store.confirmUninstallPreview(previewID: previewID) }
         await Task.yield()
         return (blocker, confirm)
     }

@@ -75,7 +75,7 @@ private extension FunctionResult {
 
 extension VetroFunction {
     var removesSomething: Bool {
-        [Self.removeMac, .removeApp, .clearCaches].contains(self)
+        [Self.removeMac, .removeApp, .freeUpSpace].contains(self)
     }
 }
 

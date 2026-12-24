@@ -106,7 +106,8 @@ struct LiveAccessibilityRig {
                 allowedApplicationRoots: [careFixture.homeDir.appendingPathComponent("Applications").path],
                 filePort: CareFiles(trashDirectoryOverride: careFixture.homeDir.appendingPathComponent(".Trash")),
                 runningAppsPort: StubRunningApplicationsPort(),
-                auditLog: auditLog
+                auditLog: auditLog,
+                cleanupSystem: FakeCleanupSystem(homeDirectoryPath: careFixture.homeDir.path)
             )
         )
         let client = try await connectClient(on: controller, hostKey: hostKey)

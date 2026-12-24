@@ -60,8 +60,8 @@ enum ResourceSheetFormatter {
             ResourceDisplayMetric(
                 id: "disk-free",
                 title: "Free Disk Space",
-                value: formatBytes(snapshot.diskAvailableBytes),
-                subtitle: "of \(formatBytes(snapshot.diskTotalBytes)) total",
+                value: ClientCareCopy.formatBytes(snapshot.diskAvailableBytes),
+                subtitle: "of \(ClientCareCopy.formatBytes(snapshot.diskTotalBytes)) total",
                 systemImage: "internaldrive",
                 tint: .orange
             ),
@@ -144,10 +144,7 @@ struct ResourceSheetView: View {
                 if let snapshot = store.latestResourceSnapshot {
                     KitSection(
                         header: "Live System Load",
-                        footer: """
-                        Updates every 2 seconds while this sheet is open. \
-                        Counters only, with no files or process lists.
-                        """
+                        footer: "Updates every 2 seconds while this sheet is open."
                     ) {
                         ForEach(ResourceSheetFormatter.metrics(for: snapshot)) { metric in
                             KitRow(
@@ -176,6 +173,7 @@ struct ResourceSheetView: View {
                         .accessibilityIdentifier("macResources.loading")
                     }
                 }
+                OpenAppsSection(store: store)
             }
         }
     }

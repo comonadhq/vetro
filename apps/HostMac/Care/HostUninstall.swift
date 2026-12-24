@@ -190,7 +190,7 @@ struct HostUninstall: Sendable {
                     expectedIdentity: target.bundleIdentity,
                     withinRoot: target.rootPath,
                     expectedRootIdentity: target.rootIdentity,
-                    expectedBundleID: target.bundleID
+                    item: .appBundle(bundleID: target.bundleID)
                 )
             }) else {
                 let refusal = HostUninstallRefusal(

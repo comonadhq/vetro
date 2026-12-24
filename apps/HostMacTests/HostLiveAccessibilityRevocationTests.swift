@@ -19,32 +19,32 @@ struct HostLiveAccessibilityRevocationTests {
 
         let previewRequestID = UUID()
         try await sendControlMessage(
-            .requestCarePreview(requestID: previewRequestID, target: .cleanup),
+            .cleanup(.scan(requestID: previewRequestID)),
             on: rig.client
         )
-        let preview = try await receiveControlMessage(on: rig.client) { message -> CleanupPreviewPayload? in
-            if case let .carePreview(.cleanup(cleanupPreview)) = message {
-                return cleanupPreview
+        let previewID = try await receiveControlMessage(on: rig.client) { message -> UUID? in
+            if case let .cleanup(.scanEvent(_, .ready(previewID, _))) = message {
+                return previewID
             }
             return nil
         }
-        #expect(preview.entries.isEmpty == false)
 
         rig.accessChecker.setTrusted(false)
 
         let confirmRequestID = UUID()
+        let selection = try CleanupSelection([CleanupChoice(kind: .cachesAndLogs, itemIndexes: [0])])
         try await sendControlMessage(
-            .confirmCarePreview(requestID: confirmRequestID, previewID: preview.previewID, kind: .cleanup),
+            .cleanup(.clean(requestID: confirmRequestID, previewID: previewID, selection)),
             on: rig.client
         )
-        let (result, sawInputDisabled) = try await receiveControlWithInputDisabled(on: rig.client) { message in
-            if case let .careActionResult(actionResult) = message, actionResult.requestID == confirmRequestID {
-                return actionResult
+        let (status, sawInputDisabled) = try await receiveControlWithInputDisabled(on: rig.client) { message in
+            if case .cleanup(.refused(confirmRequestID, let status)) = message {
+                return status
             }
             return nil
         }
 
-        #expect(result.status == .refusedViewOnly)
+        #expect(status == .refusedViewOnly)
         #expect(sawInputDisabled)
         #expect(rig.controller.isForcedViewOnly)
         #expect(rig.controller.isViewOnly)
@@ -367,7 +367,7 @@ private extension HostLiveAccessibilityRevocationTests {
     }
 
     func receiveControlMessage<T>(on client: ClientQuicTransport, matching: (ControlMessage) -> T?) async throws -> T {
-        for _ in 0 ..< 12 {
+        for _ in 0 ..< 40 {
             let frame = try await client.receiveFrame()
             if frame.channel == .control, let message = try? ControlMessage.decode(frame.payload),
                let matched = matching(message) {

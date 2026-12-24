@@ -31,6 +31,7 @@ extension WorkspaceStore {
 
     func closeResourceSheet() async {
         productivity.isResourceSheetPresented = false
+        forgetOpenApps()
         guard productivity.isResourceWatchActive else {
             return
         }

@@ -20,6 +20,16 @@ final class HostCareAuthorityGate: Sendable {
         var generation: UInt64 = 0
         var previewEpoch: UInt64 = 0
         var revocationReasons: [UInt64: CareActionStatus] = [:]
+
+        func refusal(of grant: CareConfirmGrant, expectedEpoch: UInt64?) -> CareActionStatus? {
+            guard authorizedSessionID == grant.sessionID, generation == grant.generation else {
+                return revocationReasons[grant.generation] ?? .refusedNotReady
+            }
+            if let expectedEpoch, previewEpoch != expectedEpoch {
+                return .refusedStalePreview
+            }
+            return nil
+        }
     }
 
     private let state = Mutex<State>(State())
@@ -72,16 +82,7 @@ final class HostCareAuthorityGate: Sendable {
     }
 
     func revocationStatus(for grant: CareConfirmGrant, expectedEpoch: UInt64? = nil) -> CareActionStatus? {
-        state.withLock { current in
-            if current.authorizedSessionID == grant.sessionID,
-               current.generation == grant.generation {
-                if let expectedEpoch, current.previewEpoch != expectedEpoch {
-                    return .refusedStalePreview
-                }
-                return nil
-            }
-            return current.revocationReasons[grant.generation] ?? .refusedNotReady
-        }
+        state.withLock { $0.refusal(of: grant, expectedEpoch: expectedEpoch) }
     }
 
     func isValid(_ grant: CareConfirmGrant, expectedEpoch: UInt64? = nil) -> Bool {
@@ -94,16 +95,20 @@ final class HostCareAuthorityGate: Sendable {
         _ submit: () -> Void
     ) -> CareActionStatus? {
         state.withLock { current in
-            if current.authorizedSessionID == grant.sessionID,
-               current.generation == grant.generation {
-                if let expectedEpoch, current.previewEpoch != expectedEpoch {
-                    return .refusedStalePreview
-                }
+            let refusal = current.refusal(of: grant, expectedEpoch: expectedEpoch)
+            if refusal == nil {
                 submit()
-                return nil
             }
-            return current.revocationReasons[grant.generation] ?? .refusedNotReady
+            return refusal
         }
+    }
+
+    func performSelectedSend(
+        _ grant: CareConfirmGrant,
+        expectedEpoch: UInt64,
+        _ submit: (CareActionStatus?) -> Void
+    ) {
+        state.withLock { submit($0.refusal(of: grant, expectedEpoch: expectedEpoch)) }
     }
 
     func performAuthorizedMutation<T>(_ grant: CareConfirmGrant, _ mutation: () -> T) -> T? {
@@ -134,8 +139,13 @@ struct HostCareServices: Sendable {
     let runningAppsPort: (any RunningApplicationsPort)?
     let auditLog: (any CareAuditLogging)?
     let unlockAuditLog: (any CareAuditLogging)?
+    let cleanupSystem: (any CleanupSystemPort)?
+    let cleanupLimits: CleanupScanLimits
+    let openAppsPort: (any OpenAppsPort)?
+    let quitTimeLimit: Duration
     let walkTimeLimit: Duration
     let clock: @Sendable () -> ContinuousClock.Instant
+    let today: @Sendable () -> Date
 
     init(
         homeDirectoryPath: String? = nil,
@@ -146,8 +156,13 @@ struct HostCareServices: Sendable {
         runningAppsPort: (any RunningApplicationsPort)? = nil,
         auditLog: (any CareAuditLogging)? = nil,
         unlockAuditLog: (any CareAuditLogging)? = nil,
-        walkTimeLimit: Duration = HostCleanup.defaultWalkTimeLimit,
-        clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+        cleanupSystem: (any CleanupSystemPort)? = nil,
+        cleanupLimits: CleanupScanLimits = CleanupScanLimits(),
+        openAppsPort: (any OpenAppsPort)? = nil,
+        quitTimeLimit: Duration = .seconds(8),
+        walkTimeLimit: Duration = HostUninstall.defaultWalkTimeLimit,
+        clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
+        today: @escaping @Sendable () -> Date = Date.init
     ) {
         self.homeDirectoryPath = homeDirectoryPath
         self.allowedApplicationRoots = allowedApplicationRoots
@@ -157,8 +172,13 @@ struct HostCareServices: Sendable {
         self.runningAppsPort = runningAppsPort
         self.auditLog = auditLog
         self.unlockAuditLog = unlockAuditLog ?? auditLog
+        self.cleanupSystem = cleanupSystem
+        self.cleanupLimits = cleanupLimits
+        self.openAppsPort = openAppsPort
+        self.quitTimeLimit = quitTimeLimit
         self.walkTimeLimit = walkTimeLimit
         self.clock = clock
+        self.today = today
     }
 }
 
@@ -199,11 +219,13 @@ struct HostCareState {
     let auditLog: any CareAuditLogging
     let auditWriter: CareAuditWriter
     let unlockAuditWriter: CareAuditWriter
-    let cleanup: HostCleanup
+    let cleanupScanner: CleanupScanner
     let uninstall: HostUninstall
     let authorityGate = HostCareAuthorityGate()
     let now: @Sendable () -> ContinuousClock.Instant
     var previewLedger = CarePreviewLedger()
+    var cleanupRun: CleanupRun?
+    var openApps: HostOpenAppsState
 
     init(services: HostCareServices = HostCareServices(), enableBonjour: Bool = false) {
         let resolvedHome = services.homeDirectoryPath
@@ -226,15 +248,21 @@ struct HostCareState {
             enableBonjour ? WorkspaceRunningApplicationsPort() : StubRunningApplicationsPort()
         )
         now = services.clock
+        openApps = HostOpenAppsState(
+            port: services.openAppsPort ?? (enableBonjour ? SystemOpenAppsPort() : InertOpenAppsPort()),
+            quitTimeLimit: services.quitTimeLimit
+        )
         auditLog = resolvedAuditLog
         auditWriter = CareAuditWriter(auditLog: resolvedAuditLog)
         unlockAuditWriter = CareAuditWriter(auditLog: resolvedUnlockAuditLog)
-        cleanup = HostCleanup(
-            homeDirectoryPath: resolvedHome,
-            auditLogDirectoryPath: resolvedAuditLog.protectedDirectoryPath,
+        cleanupScanner = CleanupScanner(
+            homeDirectoryPath: CareFiles.canonicalRealPath(resolvedHome),
+            auditLogDirectoryPath: CareFiles.canonicalRealPath(resolvedAuditLog.protectedDirectoryPath),
             files: resolvedFilePort,
-            walkTimeLimit: services.walkTimeLimit,
-            now: services.clock
+            system: services.cleanupSystem ?? (enableBonjour ? SystemCleanupPort() : InertCleanupPort()),
+            limits: services.cleanupLimits,
+            now: services.clock,
+            today: services.today
         )
         uninstall = HostUninstall(
             homeDirectoryPath: resolvedHome,

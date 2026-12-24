@@ -48,6 +48,7 @@ struct CareDirectorySizeTests {
         )
 
         #expect(didSwap.withLock { $0 })
-        #expect(result == CareDirectorySizeResult(bytes: 10, didHitTimeLimit: false))
+        #expect(result.bytes == 10)
+        #expect(result.partialReason == nil)
     }
 }

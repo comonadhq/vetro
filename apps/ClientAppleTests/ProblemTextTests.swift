@@ -290,6 +290,7 @@ struct ProblemTextTests {
         + LAContextBiometryType.allCases.map(biometryPresentation)
         .flatMap { [$0.lockoutMessage, $0.unavailableMessage] }
         + CareDenialReason.allCases.map { ClientCareCopy.refusalMessage(for: $0) }
+        + [CareActionStatus.refusedViewOnly, .failed, .refusedNotReady].map { CleanupCopy.problem(.refused($0)) }
         + [ControlRefusal.text] + dictation.map(\.userMessage)
 
     private static let dictation: [DictationBackendError] = [

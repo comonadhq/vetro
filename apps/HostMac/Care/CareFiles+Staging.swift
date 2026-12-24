@@ -2,200 +2,160 @@ import CoreProtocol
 import Darwin
 import Foundation
 
-extension CareFiles {
-    private struct StagingDirectory {
-        let fd: Int32
-        let name: String
-        let device: dev_t
-    }
+struct StagingSource {
+    let parentFD: Int32
+    let leafName: String
+    let rootParts: [String]
+    let parentParts: [String]
+    let expectedRootIdentity: CareFileIdentity?
+}
 
-    private static func openPrivateStagingDirectory(
-        in parentFD: Int32
-    ) -> Result<StagingDirectory, CareDenialReason> {
-        let stageDirName = ".vetro-care-stage-\(UUID().uuidString)"
-        guard mkdirat(parentFD, stageDirName, mode_t(0o700)) == 0 else {
+struct StagedEntry {
+    let stageFD: Int32
+    let stageName: String
+    let device: dev_t
+    let name: String
+
+    func closeAndRemoveStage(in parentFD: Int32) {
+        close(stageFD)
+        _ = unlinkat(parentFD, stageName, AT_REMOVEDIR)
+    }
+}
+
+extension CareFiles {
+    static let stageNamePrefix = ".vetro-care-stage-"
+
+    private static func openPrivateStage(for source: StagingSource) -> Result<StagedEntry, CareDenialReason> {
+        let stageName = stageNamePrefix + UUID().uuidString
+        guard mkdirat(source.parentFD, stageName, mode_t(0o700)) == 0 else {
             return .failure(mapErrno(errno))
         }
-        let stageFD = openat(parentFD, stageDirName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        let stageFD = openat(source.parentFD, stageName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
         guard stageFD >= 0 else {
             let err = errno
-            _ = unlinkat(parentFD, stageDirName, AT_REMOVEDIR)
+            _ = unlinkat(source.parentFD, stageName, AT_REMOVEDIR)
             return .failure(mapErrno(err))
         }
         var stageStat = stat()
-        guard fstat(stageFD, &stageStat) == 0,
-              (stageStat.st_mode & S_IFMT) == S_IFDIR,
-              stageStat.st_uid == geteuid(),
-              (stageStat.st_mode & 0o077) == 0
-        else {
-            close(stageFD)
-            _ = unlinkat(parentFD, stageDirName, AT_REMOVEDIR)
+        let isPrivate = fstat(stageFD, &stageStat) == 0
+            && (stageStat.st_mode & S_IFMT) == S_IFDIR
+            && stageStat.st_uid == geteuid()
+            && (stageStat.st_mode & 0o077) == 0
+        let entry = StagedEntry(
+            stageFD: stageFD,
+            stageName: stageName,
+            device: stageStat.st_dev,
+            name: source.leafName
+        )
+        guard isPrivate else {
+            entry.closeAndRemoveStage(in: source.parentFD)
             return .failure(.permissionDenied)
         }
-        return .success(StagingDirectory(fd: stageFD, name: stageDirName, device: stageStat.st_dev))
+        return .success(entry)
     }
 
-    func stageAndRemoveRegularFile(
-        in parentFD: Int32,
-        leafName: String,
-        rootParts: [String],
-        expectedParentParts: [String],
-        expectedIdentity: CareFileIdentity?
-    ) -> Result<Void, CareFileMutationError> {
-        if let rejection = Self.verifyDescriptorRemainsAtPath(
-            parentFD,
-            rootParts: rootParts,
-            expectedParts: expectedParentParts
-        ) {
-            return .failure(CareFileMutationError(rejection))
+    func openStagingSource(
+        path: String,
+        rootPath: String,
+        expectedIdentity: CareFileIdentity?,
+        expectedRootIdentity: CareFileIdentity? = nil
+    ) -> Result<StagingSource, CareDenialReason> {
+        let source: StagingSource
+        switch Self.openVerifiedParent(of: path, withinRoot: rootPath, expectedRootIdentity: expectedRootIdentity) {
+        case let .success(opened): source = opened
+        case let .failure(reason): return .failure(reason)
         }
-        let stage: StagingDirectory
-        switch Self.openPrivateStagingDirectory(in: parentFD) {
-        case let .success(opened):
-            stage = opened
-        case let .failure(reason):
-            return .failure(CareFileMutationError(reason))
-        }
-        defer {
-            close(stage.fd)
-            _ = unlinkat(parentFD, stage.name, AT_REMOVEDIR)
-        }
-
-        let stagedName = "item-\(UUID().uuidString)"
-        guard renameat(parentFD, leafName, stage.fd, stagedName) == 0 else {
-            return .failure(CareFileMutationError(Self.mapErrno(errno)))
-        }
-
-        let rejection = verifyStagedRegularFile(
-            in: stage.fd,
-            stagedName: stagedName,
-            expectedIdentity: expectedIdentity
-        ) ?? Self.verifyDescriptorRemainsAtPath(
-            stage.fd,
-            rootParts: rootParts,
-            expectedParts: expectedParentParts + [stage.name]
-        )
-        if let rejection {
-            let recoveryPath = restoreStagedEntry(
-                from: stage.fd,
-                stagedName: stagedName,
-                to: parentFD,
-                originalName: leafName
-            )
-            return .failure(CareFileMutationError(rejection, recoveryPath: recoveryPath))
-        }
-
-        guard unlinkat(stage.fd, stagedName, 0) == 0 else {
+        var leafStat = stat()
+        guard fstatat(source.parentFD, source.leafName, &leafStat, AT_SYMLINK_NOFOLLOW) == 0 else {
             let err = errno
-            let recoveryPath = restoreStagedEntry(
-                from: stage.fd,
-                stagedName: stagedName,
-                to: parentFD,
-                originalName: leafName
-            )
-            return .failure(CareFileMutationError(Self.mapErrno(err), recoveryPath: recoveryPath))
+            close(source.parentFD)
+            return .failure(Self.mapErrno(err))
         }
-        return .success(())
+        guard expectedIdentity == nil || Self.identity(of: leafStat) == expectedIdentity else {
+            close(source.parentFD)
+            return .failure(.disappeared)
+        }
+        return .success(source)
     }
 
-    struct TrashStagingSpec {
-        let bundleName: String
-        let rootParts: [String]
-        let expectedParentParts: [String]
-        let expectedRootIdentity: CareFileIdentity?
-        let expectedIdentity: CareFileIdentity?
-        let expectedBundleID: String?
-    }
-
-    func stageAndTrashAppBundle(
-        in parentFD: Int32,
-        spec: TrashStagingSpec
-    ) -> Result<URL, CareFileMutationError> {
+    func stageEntry(
+        _ source: StagingSource,
+        verify: (Int32, String) -> CareDenialReason?
+    ) -> Result<StagedEntry, CareFileMutationError> {
         if let rejection = Self.verifyDescriptorRemainsAtPath(
-            parentFD,
-            rootParts: spec.rootParts,
-            expectedParts: spec.expectedParentParts,
-            expectedRootIdentity: spec.expectedRootIdentity
+            source.parentFD,
+            rootParts: source.rootParts,
+            expectedParts: source.parentParts,
+            expectedRootIdentity: source.expectedRootIdentity
         ) {
             return .failure(CareFileMutationError(rejection))
         }
-        let stage: StagingDirectory
-        switch Self.openPrivateStagingDirectory(in: parentFD) {
-        case let .success(opened):
-            stage = opened
-        case let .failure(reason):
-            return .failure(CareFileMutationError(reason))
+        let entry: StagedEntry
+        switch Self.openPrivateStage(for: source) {
+        case let .success(opened): entry = opened
+        case let .failure(reason): return .failure(CareFileMutationError(reason))
         }
-        defer {
-            close(stage.fd)
-            _ = unlinkat(parentFD, stage.name, AT_REMOVEDIR)
+        guard renameat(source.parentFD, source.leafName, entry.stageFD, entry.name) == 0 else {
+            let err = errno
+            entry.closeAndRemoveStage(in: source.parentFD)
+            return .failure(CareFileMutationError(Self.mapErrno(err)))
         }
-
-        guard renameat(parentFD, spec.bundleName, stage.fd, spec.bundleName) == 0 else {
-            return .failure(CareFileMutationError(Self.mapErrno(errno)))
+        guard let rejection = verify(entry.stageFD, entry.name) ?? Self.verifyStage(entry, of: source) else {
+            return .success(entry)
         }
-
-        let rejection = verifyStagedAppBundle(
-            in: stage.fd,
-            bundleName: spec.bundleName,
-            expectedIdentity: spec.expectedIdentity,
-            expectedBundleID: spec.expectedBundleID
-        ) ?? Self.verifyDescriptorRemainsAtPath(
-            stage.fd,
-            rootParts: spec.rootParts,
-            expectedParts: spec.expectedParentParts + [stage.name],
-            expectedRootIdentity: spec.expectedRootIdentity
-        )
-        if let rejection {
-            let recoveryPath = restoreStagedEntry(
-                from: stage.fd,
-                stagedName: spec.bundleName,
-                to: parentFD,
-                originalName: spec.bundleName
-            )
-            return .failure(CareFileMutationError(rejection, recoveryPath: recoveryPath))
-        }
-
-        switch moveStagedBundleToVerifiedTrash(from: stage, spec: spec) {
-        case let .success(url):
-            return .success(url)
-        case let .failure(reason):
-            let recoveryPath = restoreStagedEntry(
-                from: stage.fd,
-                stagedName: spec.bundleName,
-                to: parentFD,
-                originalName: spec.bundleName
-            )
-            return .failure(CareFileMutationError(reason, recoveryPath: recoveryPath))
-        }
+        let recoveryPath = restoreStagedEntry(entry, to: source)
+        entry.closeAndRemoveStage(in: source.parentFD)
+        return .failure(CareFileMutationError(rejection, recoveryPath: recoveryPath))
     }
 
-    private func restoreStagedEntry(
-        from stageFD: Int32,
-        stagedName: String,
-        to parentFD: Int32,
-        originalName: String
-    ) -> String? {
+    func restoreStagedEntry(_ entry: StagedEntry, to source: StagingSource) -> String? {
         onBeforeStageRestore?()
-        if renameatx_np(stageFD, stagedName, parentFD, originalName, UInt32(RENAME_EXCL)) == 0 {
+        if renameatx_np(entry.stageFD, entry.name, source.parentFD, source.leafName, UInt32(RENAME_EXCL)) == 0 {
             return nil
         }
         for _ in 0 ..< 8 {
             let recoveryName = Self.makeVisibleRecoveryName(
-                for: originalName,
+                for: source.leafName,
                 suffix: String(UUID().uuidString.prefix(8))
             )
-            if renameatx_np(stageFD, stagedName, parentFD, recoveryName, UInt32(RENAME_EXCL)) == 0 {
-                if let parentPath = Self.pathForOpenDescriptor(parentFD) {
-                    return CarePathNormalizer.join(parentPath, recoveryName)
-                }
-                return recoveryName
+            if renameatx_np(entry.stageFD, entry.name, source.parentFD, recoveryName, UInt32(RENAME_EXCL)) == 0 {
+                return Self.pathForOpenDescriptor(source.parentFD)
+                    .map { CarePathNormalizer.join($0, recoveryName) } ?? recoveryName
             }
         }
-        if let stagePath = Self.pathForOpenDescriptor(stageFD) {
-            return CarePathNormalizer.join(stagePath, stagedName)
+        return Self.pathForOpenDescriptor(entry.stageFD)
+            .map { CarePathNormalizer.join($0, entry.name) } ?? entry.name
+    }
+
+    private static func verifyStage(_ entry: StagedEntry, of source: StagingSource) -> CareDenialReason? {
+        verifyDescriptorRemainsAtPath(
+            entry.stageFD,
+            rootParts: source.rootParts,
+            expectedParts: source.parentParts + [entry.stageName],
+            expectedRootIdentity: source.expectedRootIdentity
+        )
+    }
+
+    func stageAndTrash(
+        _ source: StagingSource,
+        expectedIdentity: CareFileIdentity?,
+        item: CareTrashItem
+    ) -> Result<URL, CareFileMutationError> {
+        let entry: StagedEntry
+        switch stageEntry(source, verify: { stageFD, name in
+            Self.verifyStagedItem(in: stageFD, name: name, expectedIdentity: expectedIdentity, item: item)
+        }) {
+        case let .success(staged): entry = staged
+        case let .failure(error): return .failure(error)
         }
-        return stagedName
+        defer { entry.closeAndRemoveStage(in: source.parentFD) }
+        switch moveToVerifiedTrash(entry, from: source) {
+        case let .success(url):
+            return .success(url)
+        case let .failure(reason):
+            let recoveryPath = restoreStagedEntry(entry, to: source)
+            return .failure(CareFileMutationError(reason, recoveryPath: recoveryPath))
+        }
     }
 
     static func truncateUTF8(_ text: String, maxBytes: Int) -> String {
@@ -246,100 +206,61 @@ extension CareFiles {
         return "\(safeStem)\(tagSuffix)"
     }
 
-    private func verifyStagedAppBundle(
+    static func verifyStagedItem(
         in stageFD: Int32,
-        bundleName: String,
+        name: String,
         expectedIdentity: CareFileIdentity?,
-        expectedBundleID: String?
+        item: CareTrashItem
     ) -> CareDenialReason? {
         var stagedStat = stat()
-        guard fstatat(stageFD, bundleName, &stagedStat, AT_SYMLINK_NOFOLLOW) == 0 else {
-            return Self.mapErrno(errno)
+        guard fstatat(stageFD, name, &stagedStat, AT_SYMLINK_NOFOLLOW) == 0 else {
+            return mapErrno(errno)
         }
         let mode = stagedStat.st_mode & S_IFMT
-        if mode == S_IFLNK {
+        guard mode != S_IFLNK else {
             return .symlink
         }
-        guard mode == S_IFDIR else {
-            return .notAppBundle
-        }
-        guard (stagedStat.st_flags & Self.restrictedFlagMask) == 0 else {
+        guard (stagedStat.st_flags & restrictedFlagMask) == 0 else {
             return .systemProtected
         }
-        if let expectedIdentity {
-            let identity = CareFileIdentity(device: UInt64(stagedStat.st_dev), inode: UInt64(stagedStat.st_ino))
-            if identity != expectedIdentity {
-                return .disappeared
-            }
+        guard expectedIdentity == nil || identity(of: stagedStat) == expectedIdentity else {
+            return .disappeared
         }
-        let bundleFD = openat(stageFD, bundleName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
-        guard bundleFD >= 0 else {
-            return .notAppBundle
+        switch item {
+        case .cleanupItem:
+            return mode == S_IFREG || mode == S_IFDIR ? nil : .notRegularFile
+        case let .appBundle(expectedBundleID):
+            return mode == S_IFDIR
+                ? verifyStagedBundle(in: stageFD, name: name, expectedBundleID: expectedBundleID)
+                : .notAppBundle
         }
-        defer { close(bundleFD) }
-        let contentsFD = openat(bundleFD, "Contents", O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+    }
+
+    private static func verifyStagedBundle(
+        in stageFD: Int32,
+        name: String,
+        expectedBundleID: String?
+    ) -> CareDenialReason? {
+        let contentsFD = openat(stageFD, "\(name)/Contents", O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY)
         guard contentsFD >= 0 else {
             return .notAppBundle
         }
         defer { close(contentsFD) }
-        let fallbackName = URL(fileURLWithPath: bundleName).deletingPathExtension().lastPathComponent
-        let metadata = Self.readAppBundleMetadata(inContentsFD: contentsFD, fallbackName: fallbackName)
+        let fallbackName = URL(fileURLWithPath: name).deletingPathExtension().lastPathComponent
+        let metadata = readAppBundleMetadata(inContentsFD: contentsFD, fallbackName: fallbackName)
         guard metadata.isValidAppBundle else {
             return .notAppBundle
         }
-        if let expectedBundleID, metadata.bundleID != expectedBundleID {
-            return .disappeared
-        }
-        return nil
+        return expectedBundleID == nil || metadata.bundleID == expectedBundleID ? nil : .disappeared
     }
 
-    private func verifyStagedRegularFile(
-        in stageFD: Int32,
-        stagedName: String,
-        expectedIdentity: CareFileIdentity?
-    ) -> CareDenialReason? {
-        var stagedStat = stat()
-        guard fstatat(stageFD, stagedName, &stagedStat, AT_SYMLINK_NOFOLLOW) == 0 else {
-            return Self.mapErrno(errno)
-        }
-        let mode = stagedStat.st_mode & S_IFMT
-        if mode == S_IFLNK {
-            return .symlink
-        }
-        guard mode == S_IFREG else {
-            return .notRegularFile
-        }
-        guard (stagedStat.st_flags & Self.restrictedFlagMask) == 0 else {
-            return .systemProtected
-        }
-        if let expectedIdentity {
-            let identity = CareFileIdentity(device: UInt64(stagedStat.st_dev), inode: UInt64(stagedStat.st_ino))
-            if identity != expectedIdentity {
-                return .disappeared
-            }
-        }
-        return nil
-    }
-
-    private static func verifyStageContainment(
-        _ stage: StagingDirectory,
-        spec: TrashStagingSpec
-    ) -> CareDenialReason? {
-        verifyDescriptorRemainsAtPath(
-            stage.fd,
-            rootParts: spec.rootParts,
-            expectedParts: spec.expectedParentParts + [stage.name],
-            expectedRootIdentity: spec.expectedRootIdentity
-        )
-    }
-
-    private func moveStagedBundleToVerifiedTrash(
-        from stage: StagingDirectory,
-        spec: TrashStagingSpec
+    private func moveToVerifiedTrash(
+        _ entry: StagedEntry,
+        from source: StagingSource
     ) -> Result<URL, CareDenialReason> {
         let trashFD: Int32
         let fallbackTrashPath: String
-        switch openVerifiedTrashDirectory(forStageFD: stage.fd, stageDevice: stage.device) {
+        switch openVerifiedTrashDirectory(forStageFD: entry.stageFD, stageDevice: entry.device) {
         case let .success(opened):
             trashFD = opened.fd
             fallbackTrashPath = opened.path
@@ -347,52 +268,29 @@ extension CareFiles {
             return .failure(reason)
         }
         defer { close(trashFD) }
-
-        let resolvedTrashPath = pathForDescriptor(trashFD) ?? fallbackTrashPath
+        let trashPath = pathForDescriptor(trashFD) ?? fallbackTrashPath
         onBeforeTrashRename?()
 
-        if let rejection = Self.verifyStageContainment(stage, spec: spec) {
-            return .failure(rejection)
-        }
-
-        let bundleName = spec.bundleName
-        let movedName: String
-        if renameatx_np(stage.fd, bundleName, trashFD, bundleName, UInt32(RENAME_EXCL)) == 0 {
-            movedName = bundleName
-        } else {
-            let initialErr = errno
-            guard initialErr == EEXIST else {
-                return .failure(Self.mapErrno(initialErr))
-            }
-            var placedName: String?
-            var lastErr = initialErr
-            for _ in 0 ..< 8 {
+        var candidate = entry.name
+        for attempt in 0 ... 8 {
+            if attempt > 0 {
                 onBeforeTrashCollisionRetry?()
-                if let rejection = Self.verifyStageContainment(stage, spec: spec) {
-                    return .failure(rejection)
-                }
-                let candidate = Self.makeBoundedTrashCollisionName(
-                    for: bundleName,
+                candidate = Self.makeBoundedTrashCollisionName(
+                    for: entry.name,
                     suffix: String(UUID().uuidString.prefix(8))
                 )
-                if renameatx_np(stage.fd, bundleName, trashFD, candidate, UInt32(RENAME_EXCL)) == 0 {
-                    placedName = candidate
-                    break
-                }
-                lastErr = errno
-                if lastErr != EEXIST {
-                    return .failure(Self.mapErrno(lastErr))
-                }
             }
-            guard let placedName else {
-                return .failure(Self.mapErrno(lastErr))
+            if let rejection = Self.verifyStage(entry, of: source) {
+                return .failure(rejection)
             }
-            movedName = placedName
+            if renameatx_np(entry.stageFD, entry.name, trashFD, candidate, UInt32(RENAME_EXCL)) == 0 {
+                return .success(URL(fileURLWithPath: CarePathNormalizer.join(trashPath, candidate)))
+            }
+            guard errno == EEXIST else {
+                return .failure(Self.mapErrno(errno))
+            }
         }
-        return .success(
-            URL(fileURLWithPath: resolvedTrashPath, isDirectory: true)
-                .appendingPathComponent(movedName, isDirectory: true)
-        )
+        return .failure(.removalFailed)
     }
 
     static func openVerifiedTrashDirectory(

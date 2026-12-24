@@ -23,7 +23,7 @@ extension HostFunction {
     private static let devices = [pairDevice, revokeDevice]
     private static let general = [macAppUpdate, updateChannel, startWithMac, licenses]
     private static let permissions = [
-        screenRecording, accessibility, appManagement, unlockWithIPhone, gestureShortcuts
+        screenRecording, accessibility, appManagement, fullDiskAccess, unlockWithIPhone, gestureShortcuts
     ]
 
     static let sharing = HostFunction(
@@ -144,6 +144,13 @@ extension HostFunction {
         title: "App Management",
         sentence: "Optional. Lets your phone move a Mac app to the Trash.",
         words: ["Privacy", "Remove App"]
+    )
+    static let fullDiskAccess = HostFunction(
+        id: "fullDiskAccess",
+        pane: .permissions,
+        title: "Full Disk Access",
+        sentence: "Optional. Free Up Space then also finds the Trash, old installers and large files.",
+        words: ["Privacy", "Free Up Space", "Trash"]
     )
     static let unlockWithIPhone = HostFunction(
         id: "unlockWithIPhone",

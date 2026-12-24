@@ -211,7 +211,6 @@
     "Tests/CoreProtocolTests/CareControlCodecTests.swift",
     "apps/HostMacTests/HostAuditLogTests.swift",
     "apps/HostMacTests/CarePolicyTests.swift",
-    "apps/HostMacTests/HostCleanupTests.swift",
     "apps/HostMacTests/HostUninstallTests.swift",
     "apps/ClientAppleTests/ClientCareTests.swift",
     "apps/HostMacTests/AppDisplayNamingTests.swift",
@@ -330,6 +329,15 @@
     "apps/HostMacTests/CareDirectorySizeTests.swift",
     "apps/HostMacTests/HostUninstallPreviewAgeTests.swift",
     "Tests/CoreProtocolTests/CleanupProtocolTests.swift",
+    "apps/HostMacTests/CleanupScannerTests.swift",
+    "apps/HostMacTests/CleanupPolicyTests.swift",
+    "apps/HostMacTests/HostCleanMacTests.swift",
+    "apps/HostMacTests/CareTreeRemovalTests.swift",
+    "apps/HostMacTests/SimulatorControlTests.swift",
+    "apps/HostMacTests/HostOpenAppsTests.swift",
+    "apps/ClientAppleTests/CleanupModelTests.swift",
+    "apps/ClientAppleTests/ClientCleanupTests.swift",
+    "apps/ClientAppleTests/ClientOpenAppsTests.swift",
     "apps/HostMacTests/HostSessionEndTests.swift",
     "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
     "apps/ClientAppleTests/ClientSessionEndCardTests.swift",
@@ -1476,14 +1484,7 @@
     {
       "criterion": "CARE-1",
       "controls": [
-        "care-policy-allowlist"
-      ]
-    },
-    {
-      "criterion": "CLEAN-1",
-      "controls": [
-        "host-cleanup-lifecycle",
-        "client-care-sheets"
+        "care-policy-uninstall"
       ]
     },
     {
@@ -2727,7 +2728,100 @@
     {
       "criterion": "CLEAN-DEFAULT-1",
       "controls": [
-        "cleanup-default-groups"
+        "cleanup-default-groups",
+        "client-clean-first-choice"
+      ]
+    },
+    {
+      "criterion": "CLEAN-GROUPS-1",
+      "controls": [
+        "clean-groups-scan",
+        "clean-list-limit"
+      ]
+    },
+    {
+      "criterion": "CLEAN-PRIVATE-1",
+      "controls": [
+        "clean-private-safe",
+        "care-policy-allowlist"
+      ]
+    },
+    {
+      "criterion": "CLEAN-ONLY-1",
+      "controls": [
+        "clean-only-chosen",
+        "clean-newest-scan",
+        "clean-cancel"
+      ]
+    },
+    {
+      "criterion": "CLEAN-TRASH-1",
+      "controls": [
+        "clean-to-trash"
+      ]
+    },
+    {
+      "criterion": "CLEAN-ACCESS-1",
+      "controls": [
+        "clean-no-access"
+      ]
+    },
+    {
+      "criterion": "CLEAN-RIGHTS-1",
+      "controls": [
+        "clean-view-only",
+        "clean-lost-control",
+        "clean-stop",
+        "clean-stop-scan",
+        "clean-in-use"
+      ]
+    },
+    {
+      "criterion": "CLEAN-TREE-1",
+      "controls": [
+        "clean-tree-link",
+        "clean-tree-swap",
+        "clean-tree-interrupt",
+        "clean-tree-locked"
+      ]
+    },
+    {
+      "criterion": "CLEAN-SIM-1",
+      "controls": [
+        "clean-simulators",
+        "clean-simulator-program"
+      ]
+    },
+    {
+      "criterion": "CLEAN-LOG-1",
+      "controls": [
+        "clean-audit",
+        "clean-audit-first"
+      ]
+    },
+    {
+      "criterion": "CLEAN-PHONE-1",
+      "controls": [
+        "client-clean-choice",
+        "client-clean-texts",
+        "client-clean-result",
+        "client-clean-flow",
+        "client-clean-early",
+        "client-clean-close",
+        "client-clean-lock",
+        "client-clean-time",
+        "client-voiceover-audit"
+      ]
+    },
+    {
+      "criterion": "OPEN-APPS-1",
+      "controls": [
+        "open-apps-memory",
+        "open-apps-quit",
+        "open-apps-listed",
+        "open-apps-view-only",
+        "client-open-apps-rows",
+        "client-open-apps-quit"
       ]
     },
     {

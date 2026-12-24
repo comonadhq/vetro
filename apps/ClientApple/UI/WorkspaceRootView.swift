@@ -311,7 +311,7 @@ private extension WorkspaceRootView {
             get: { isPrivacyLocked ? nil : store.activeCareSheet },
             set: { next in
                 if next == nil, !isPrivacyLocked {
-                    Task { await store.closeCareSheet() }
+                    Task { await store.closeOpenCareSheet() }
                 }
             }
         )
@@ -320,10 +320,13 @@ private extension WorkspaceRootView {
     @ViewBuilder
     func careSheetView(for sheet: ClientCareSheet) -> some View {
         switch sheet {
-        case .cleanup:
-            CleanupSheetView(store: store, hostName: connectedHostDisplayName) {
-                Task { await store.closeCareSheet() }
-            }
+        case .freeUpSpace:
+            FreeUpSpaceSheetView(
+                store: store,
+                hostName: connectedHostDisplayName,
+                onOpenMacUpdate: { Task { await store.updateMacForCleanup() } },
+                onDismiss: { Task { await store.closeFreeUpSpace() } }
+            )
         case .removeApp:
             RemoveAppSheetView(store: store, hostName: connectedHostDisplayName) {
                 Task { await store.closeCareSheet() }
@@ -387,7 +390,7 @@ private extension WorkspaceRootView {
         store.displayFocusState.isDisplayFocusSheetPresented = false
         Task { await store.closeResourceSheet() }
         store.closeHostUpdateSheet()
-        Task { await store.closeCareSheet() }
+        Task { await store.closeOpenCareSheet() }
         store.dismissSleepConfirmation()
         if !keepsPlanPage {
             store.isPlanPagePresented = false

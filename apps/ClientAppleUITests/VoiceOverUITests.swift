@@ -265,6 +265,18 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "mac-update")
     }
 
+    func testFreeUpSpaceVoiceOverAudit() throws {
+        let app = launch("free-up-space")
+        XCTAssertTrue(app.buttons["cleanup.main"].waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(app.buttons["cleanup.main"].frame.height, Self.minTargetPoints)
+        XCTAssertGreaterThan(app.switches.count, 1)
+        try performStrictAudit(on: app, screen: "free-up-space")
+        for name in ["group", "result", "too-old"] {
+            try show("free-up-space-\(name)", in: app)
+            try performStrictAudit(on: app, screen: "free-up-space-\(name)")
+        }
+    }
+
     func testFrenchSessionLaunchRendersLocalizedTextAndPassesAudit() throws {
         let app = launch(
             "workspace-split",

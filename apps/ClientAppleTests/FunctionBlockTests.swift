@@ -24,14 +24,14 @@ struct FunctionBlockTests {
         BlockCase(.sendFile, locked, nil),
         BlockCase(.sendFile, facts { ($0.hasPlan, $0.isInputOpen) = (false, false) }, .needsPlan),
         BlockCase(.sendFile, facts { $0.isSendingFile = true }, .fileIsOnItsWay),
-        BlockCase(.clearCaches, password, nil),
+        BlockCase(.freeUpSpace, password, nil),
         BlockCase(
-            .clearCaches,
+            .freeUpSpace,
             facts { ($0.isInputOpen, $0.macBlock) = (false, .screenLocked) },
             .macRefuses(.viewOnly)
         ),
         BlockCase(
-            .clearCaches,
+            .freeUpSpace,
             facts { ($0.isInputOpen, $0.macBlock) = (false, .accessibilityMissing) },
             .macRefuses(.accessibilityMissing)
         ),
