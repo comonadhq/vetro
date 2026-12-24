@@ -40,6 +40,10 @@
       "obligation": "FIRST-OPEN-1"
     },
     {
+      "path": ".github/**",
+      "obligation": "CI-MAC-1"
+    },
+    {
       "path": "docs/**",
       "obligation": "FIRST-OPEN-1"
     },
@@ -104,7 +108,8 @@
         "FIRST-PERMIT-1",
         "FIRST-CODE-1",
         "FIRST-RETRY-1",
-        "FIRST-BUSY-1"
+        "FIRST-BUSY-1",
+        "CI-MAC-1"
       ]
     }
   },
