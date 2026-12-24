@@ -19,9 +19,9 @@ enum LaunchAtStartupError: Error, Equatable, Sendable {
     var userMessage: String {
         switch self {
         case let .registrationFailed(detail):
-            "Could not enable Launch at Startup: \(detail)"
+            "Vetro cannot start with the Mac: \(detail)"
         case let .unregistrationFailed(detail):
-            "Could not disable Launch at Startup: \(detail)"
+            "Vetro still starts with the Mac: \(detail)"
         }
     }
 }

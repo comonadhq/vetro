@@ -82,6 +82,7 @@ extension HostSessionController {
     }
 
     func shutdownForTermination() async {
+        stopManagingSharing()
         let deadline = ContinuousClock.now + .milliseconds(750)
         let signInTask = cloudflareSignInTask
         let tunnelStopTask = Task { await stopCloudflareTunnel() }

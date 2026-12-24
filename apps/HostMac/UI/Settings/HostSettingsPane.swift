@@ -45,7 +45,7 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
     private var keywords: [String] {
         switch self {
         case .remoteAccess:
-            ["Tailscale", "Tailnet", "Remote Address", "Pairing", "QR Code", "Sign In", "Hosting", "Cloudflare"]
+            ["Tailscale", "Tailnet", "Remote Address", "Pairing", "QR Code", "Sign In", "Sharing", "Cloudflare"]
         case .devices:
             ["Paired Devices", "iPhone", "iPad", "Revoke"]
         case .general:
@@ -53,7 +53,7 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
                 "Updates",
                 "Check Now",
                 "Beta",
-                "Launch at Startup",
+                "Start With the Mac",
                 "Version",
                 "Licenses",
                 "Licences",
@@ -85,18 +85,5 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
             ([pane.title] + pane.keywords).contains { $0.localizedStandardContains(needle) }
         }
         return matches.isEmpty ? .noMatch("No Results for “\(needle)”") : .panes(matches)
-    }
-
-    @MainActor
-    static func firstLaunchPane(
-        for controller: HostSessionController,
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        userDefaults: UserDefaults = .standard
-    ) -> HostSettingsPane? {
-        HostAppBootstrap.claimFirstLaunchRemoteSetup(
-            for: controller,
-            environment: environment,
-            userDefaults: userDefaults
-        ) ? .remoteAccess : nil
     }
 }

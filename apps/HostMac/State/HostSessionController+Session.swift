@@ -493,5 +493,6 @@ extension HostSessionController {
             try await revokeMarkStore.clearMark(for: publicKey)
         }
         pairedPeers = await (try? peerStore.loadPeers()) ?? []
+        await reconcileSharing()
     }
 }

@@ -22,14 +22,6 @@ struct HostKitContrastTests {
         #expect(failures.isEmpty)
     }
 
-    @MainActor
-    @Test("The Sharing and View-Only badge words reach 4.5:1 on the menu bar canvas", arguments: [false, true])
-    func sharingBadgeWordsMeetTextContrast(isViewOnly: Bool) {
-        let tone = HostMenuBarView.sharingBadgeTone(isViewOnly: isViewOnly)
-
-        #expect(lowContrastPairs(text: tone, surface: KitPalette.standard.canvas).isEmpty)
-    }
-
     @Test(
         "The contrast ratio matches the WCAG reference values around the 4.5 limit",
         arguments: [(UInt32(0x767676), 4.54), (UInt32(0x777777), 4.48)]

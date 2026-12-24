@@ -38,7 +38,7 @@ struct HostCloudflareSignInTests {
         )
 
         #expect(!controller.isHosting)
-        #expect(!controller.hasSavedRemoteRoute)
+        #expect(!controller.hasSavedLocalCloudflareTunnel)
 
         await controller.signInToCloudflare(loopbackPort: 0)
         defer { Task { await controller.stopHosting() } }
@@ -47,7 +47,7 @@ struct HostCloudflareSignInTests {
         #expect(openedURLs.withLock { $0 }.isEmpty)
         let expectedRoute = TransportRoute.cloudflareNamedTunnel(hostname: "studio-mac-vetro.example.com")
         #expect(controller.cloudflareState.activeRoute == expectedRoute)
-        #expect(controller.hasSavedRemoteRoute)
+        #expect(controller.hasSavedLocalCloudflareTunnel)
         #expect(controller.cloudflareState.signInState == .running(
             CloudflareManagedTunnelSummary(
                 tunnelID: provisioned.tunnelID,
@@ -189,7 +189,7 @@ struct HostCloudflareSignInTests {
         #expect(controller.dualWebSocketServer == nil)
         #expect(try configStore.loadConfig() == nil)
         #expect(try configStore.loadLocalCredentials() == nil)
-        #expect(!controller.hasSavedRemoteRoute)
+        #expect(!controller.hasSavedLocalCloudflareTunnel)
         #expect(try await peerStore.loadPeers() == [savedPeer])
         #expect(controller.pairedPeers == [savedPeer])
     }
@@ -222,7 +222,7 @@ struct HostCloudflareSignInTests {
             configStore: configStore,
             provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .failure(.signInCancelled))
         )
-        #expect(controller.hasSavedRemoteRoute)
+        #expect(controller.hasSavedLocalCloudflareTunnel)
 
         try await controller.startHosting(port: 0)
         defer { Task { await controller.stopHosting() } }

@@ -38,6 +38,9 @@ struct PairDeviceSheet: View {
                 isRenewingOffer = false
             }
         }
+        .task {
+            await controller.beginSharingSetupWork(.pairing)
+        }
         .onChange(of: controller.activePairingOffer?.ticket.offerID) {
             if controller.activePairingOffer != nil {
                 pairingFailure = nil
@@ -88,7 +91,7 @@ struct PairDeviceSheet: View {
                 if let message = controller.errorMessage(in: .hosting) {
                     KitErrorText(text: message)
                 }
-                Text("Start hosting to show the pairing code.")
+                Text("Start sharing to show the pairing code.")
                     .foregroundStyle(palette.textSecondary.color)
                 Button(RemoteSetupAction.startHosting.title) {
                     Task { await controller.performRemoteSetupAction(.startHosting) }

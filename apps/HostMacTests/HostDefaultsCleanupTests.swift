@@ -31,13 +31,7 @@ struct HostDefaultsCleanupTests {
         _ = try RemoteAccessFixture.signedIn.makeHost()
 
         try withPrivateTestDefaults(prefix: "remote-setup") { defaults in
-            let host = makeRemoteSetupHost(hostTailnet: nil)
-            _ = HostAppBootstrap.claimFirstLaunchRemoteSetup(
-                for: host,
-                environment: [:],
-                userDefaults: defaults
-            )
-            _ = HostSettingsPane.firstLaunchPane(for: host, environment: [:], userDefaults: defaults)
+            HostSharingSettings(defaults: defaults).setWish(.on)
             _ = HostAppBootstrap.makeInitialController(
                 environment: ["XCTestConfigurationFilePath": "/tmp/test.xctestconfiguration"],
                 liveDefaults: defaults

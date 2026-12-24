@@ -8,11 +8,9 @@ struct VetroHostSmokeTests {
     @Test
     func hostEntitlementMatchesBuildConfiguration() {
         #if VETRO_DISABLE_BILLING
-            #expect(HostRuntimeInfo.entitlementMode == .selfBuilt)
-            #expect(HostRuntimeInfo.statusSummary == "Self-built host ready")
+            #expect(EntitlementMode.buildDefault == .selfBuilt)
         #else
-            #expect(HostRuntimeInfo.entitlementMode == .storeKitManaged)
-            #expect(HostRuntimeInfo.statusSummary == "Host ready")
+            #expect(EntitlementMode.buildDefault == .storeKitManaged)
         #endif
     }
 

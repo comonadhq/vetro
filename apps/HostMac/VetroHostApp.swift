@@ -14,30 +14,30 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
     var environment: [String: String] = ProcessInfo.processInfo.environment
     weak var controller: HostSessionController? {
         didSet {
-            triggerPendingUpdateRelaunchResumeIfReady()
+            startSharingIfReady()
         }
     }
 
     private var didFinishLaunching = false
-    private var didTriggerUpdateRelaunchResume = false
+    private var didStartSharing = false
     private var didCompleteShutdown = false
 
     func applicationDidFinishLaunching(_: Notification) {
         didFinishLaunching = true
-        triggerPendingUpdateRelaunchResumeIfReady()
+        startSharingIfReady()
     }
 
-    private func triggerPendingUpdateRelaunchResumeIfReady() {
+    private func startSharingIfReady() {
         guard didFinishLaunching,
-              !didTriggerUpdateRelaunchResume,
+              !didStartSharing,
               !HostAppBootstrap.isRunningUnderTests(environment: environment),
               let activeController = controller
         else {
             return
         }
-        didTriggerUpdateRelaunchResume = true
+        didStartSharing = true
         Task { @MainActor in
-            _ = await activeController.resumeHostingAfterUpdateRelaunchIfNeeded()
+            await activeController.startManagingSharing()
         }
     }
 
@@ -55,7 +55,6 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
 }
 
 enum HostAppBootstrap {
-    static let remoteSetupOfferedKey = "didOfferRemoteSetup"
     static let enableNativeMagnifyEventsKey = "uk.co.comonad.vetro.host.enableNativeMagnifyEvents"
 
     static func isRunningUnderTests(environment: [String: String]) -> Bool {
@@ -83,6 +82,7 @@ enum HostAppBootstrap {
                 revokeMarkStore: InMemoryRevokeMarkStore(),
                 virtualDisplayManager: PhysicalDisplayOnly(),
                 tailnetSettings: .inMemory(),
+                sharingSettings: .inMemory(),
                 productivityServices: HostProductivityServices(
                     gestureShortcutReader: MatchingSymbolicHotKeyReader()
                 ),
@@ -98,6 +98,7 @@ enum HostAppBootstrap {
             virtualDisplayManager: VetroDisplayManager(),
             hostTailnet: makeHostTailnet(stateKeyStore: tailnetStateKeyStore(), settings: tailnetSettings),
             tailnetSettings: tailnetSettings,
+            sharingSettings: HostSharingSettings(defaults: liveDefaults),
             cloudflaredSupervisor: CloudflaredSupervisor(),
             cloudflareConfigStore: cloudflareConfigStore(),
             cloudflaredSignInProvisioner: CloudflaredSignInProvisioner(),
@@ -140,20 +141,8 @@ enum HostAppBootstrap {
         )
     }
 
-    @MainActor
-    static func claimFirstLaunchRemoteSetup(
-        for controller: HostSessionController,
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        userDefaults: UserDefaults = .standard
-    ) -> Bool {
-        guard !isRunningUnderTests(environment: environment),
-              !controller.hasSavedRemoteRoute,
-              !userDefaults.bool(forKey: remoteSetupOfferedKey)
-        else {
-            return false
-        }
-        userDefaults.set(true, forKey: remoteSetupOfferedKey)
-        return true
+    static func isOnWritableVolume(bundleURL: URL = Bundle.main.bundleURL) -> Bool {
+        (try? bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly) == false
     }
 
     @MainActor
@@ -209,7 +198,7 @@ struct VetroHostApp: App {
     @State private var settingsRoute: HostSettingsRoute
     private let badgeWindowController = SharingBadgeWindowController()
     private let signInApprovalPanel = SignInApprovalPanelController()
-    private let settingsLaunchPane: HostSettingsPane?
+    private let opensSetupAtLaunch: Bool
 
     init() {
         let initialUpdater = HostAppBootstrap.makeInitialUpdateController()
@@ -218,11 +207,11 @@ struct VetroHostApp: App {
             remoteUpdateDriver: initialUpdater
         )
         let initialLifecycle = HostAppBootstrap.makeInitialLifecycleStore(updateController: initialUpdater)
-        let launchPane = HostSettingsPane.firstLaunchPane(for: initialController)
         _controller = State(initialValue: initialController)
         _lifecycleStore = State(initialValue: initialLifecycle)
-        _settingsRoute = State(initialValue: HostSettingsRoute(pane: launchPane ?? .remoteAccess))
-        settingsLaunchPane = launchPane
+        _settingsRoute = State(initialValue: .remoteAccess)
+        opensSetupAtLaunch = initialController.sharing.wish == .notSet
+            && !HostAppBootstrap.isRunningUnderTests(environment: ProcessInfo.processInfo.environment)
         let badge = badgeWindowController
         initialController.setSharingBadgeObserver { visible, isViewOnly in
             badge.update(visible: visible, isViewOnly: isViewOnly)
@@ -241,7 +230,7 @@ struct VetroHostApp: App {
         ) {
             HostMenuBarView(
                 controller: controller,
-                version: lifecycleStore.versionDisplayString,
+                lifecycleStore: lifecycleStore,
                 settingsRoute: $settingsRoute
             )
         }
@@ -252,22 +241,7 @@ struct VetroHostApp: App {
         }
         .defaultSize(width: 880, height: 680)
         .windowResizability(.contentMinSize)
-        .defaultLaunchBehavior(settingsLaunchPane == nil ? .suppressed : .presented)
+        .defaultLaunchBehavior(opensSetupAtLaunch ? .presented : .suppressed)
         .restorationBehavior(.disabled)
-    }
-}
-
-enum HostRuntimeInfo {
-    static var entitlementMode: EntitlementMode {
-        EntitlementMode.buildDefault
-    }
-
-    static var statusSummary: String {
-        switch entitlementMode {
-        case .selfBuilt:
-            "Self-built host ready"
-        case .storeKitManaged:
-            "Host ready"
-        }
     }
 }

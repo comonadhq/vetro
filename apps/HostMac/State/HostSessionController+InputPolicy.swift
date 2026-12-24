@@ -28,18 +28,6 @@ enum HostPermissionStatus: Equatable, Sendable {
 }
 
 extension HostSessionController {
-    var screenRecordingBannerMessage: String? {
-        screenRecordingPermission == .notAllowed
-            ? "Screen Recording permission is required to stream macOS displays."
-            : nil
-    }
-
-    var accessibilityBannerMessage: String? {
-        accessibilityPermission == .notAllowed
-            ? "Accessibility permission is missing. Vetro for Mac is in forced view-only mode."
-            : nil
-    }
-
     @discardableResult
     func markForcedViewOnlySynchronously() -> (sessionID: UUID?, revokedGrant: DetachedFileWriteGrant) {
         disarmSessionSubsystems(careReason: .refusedViewOnly, remoteUpdateReason: .viewOnlyDenied)
@@ -69,6 +57,7 @@ extension HostSessionController {
             disarmSessionSubsystems(careReason: .refusedViewOnly, remoteUpdateReason: .viewOnlyDenied)
         }
         isViewOnly = enabled
+        sharing.settings.setIsViewOnly(enabled)
         notifyBadgeObserver()
         let viewOnlySessionID = activeSessionID
         var revokedSessionID = viewOnlySessionID

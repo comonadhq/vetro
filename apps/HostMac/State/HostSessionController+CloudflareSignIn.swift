@@ -155,7 +155,7 @@ extension HostSessionController {
             let expectedHostingEpoch = hostingEpoch &+ 1
             let beforeCloudflareEpoch = cloudflareEpoch
             do {
-                try await startHosting()
+                try await startHostingForRemoteSignIn()
             } catch {
                 if hostingEpoch == expectedHostingEpoch,
                    cloudflareEpoch == beforeCloudflareEpoch,
@@ -229,7 +229,7 @@ extension HostSessionController {
     ) async {
         if !isHosting {
             do {
-                try await startHosting()
+                try await startHostingForRemoteSignIn()
             } catch {
                 if isSignInAttemptCurrent(attemptID) {
                     cloudflareState.signInState = .failed(.cloudflaredUnavailable)

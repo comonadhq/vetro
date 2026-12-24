@@ -48,7 +48,7 @@ struct HostCloudflareSectionView: View {
                         + "Vetro stores zero Cloudflare API tokens."
                 )
             } else {
-                KitFooter(text: "Start hosting to use a tunnel.")
+                KitFooter(text: "Start sharing to use a tunnel.")
             }
         }
     }

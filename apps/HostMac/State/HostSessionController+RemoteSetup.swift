@@ -70,16 +70,6 @@ extension HostSessionController {
         hostTailnet != nil
     }
 
-    var hasSavedRemoteRoute: Bool {
-        guard let store = cloudflareConfigStore,
-              let config = try? store.loadConfig(),
-              !config.hostname.isEmpty
-        else {
-            return false
-        }
-        return (try? store.loadTunnelToken()) != nil || (try? store.loadLocalCredentials()) != nil
-    }
-
     var remoteSetupPairedClients: [RemoteSetupPairedClientRow] {
         remoteSetupPairedClientRows(peers: pairedPeers, status: remoteSetup.runningStatus)
     }
@@ -171,6 +161,7 @@ extension HostSessionController {
 
     func remoteSetupDidClose() async {
         remoteSetup.isWindowVisible = false
+        await endSharingSetupWork(.remoteSignIn)
         let watch = remoteSetupWatch
         remoteSetupWatch = nil
         watch?.cancel()
@@ -190,7 +181,7 @@ extension HostSessionController {
     func performRemoteSetupAction(_ action: RemoteSetupAction) async {
         switch action {
         case .startHosting:
-            try? await startHosting()
+            await turnSharingOn()
         case .signIn, .renew, .retry:
             await signInToTailnet()
         case .signOut:
@@ -305,7 +296,7 @@ extension HostSessionController {
         openPendingSignInURLIfVisible()
         if !isHosting {
             do {
-                try await startHosting()
+                try await startHostingForRemoteSignIn()
             } catch {
                 return
             }

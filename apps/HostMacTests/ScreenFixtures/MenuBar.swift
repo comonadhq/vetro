@@ -3,6 +3,9 @@ import SwiftUI
 
 enum MenuBarFixture: View {
     case idle
+    case ready
+    case off
+    case noDevice
     case sharing
     case shortcutWarning
 
@@ -12,7 +15,7 @@ enum MenuBarFixture: View {
 
     @MainActor
     fileprivate func makeHost() -> HostSessionController {
-        let host = makeRemoteSetupHost(hostTailnet: nil)
+        let host = makeRemoteSetupHost(hostTailnet: nil).sharingForScreens()
         host.isHosting = true
         host.listeningPort = 47800
         switch self {
@@ -20,6 +23,14 @@ enum MenuBarFixture: View {
             host.accessibilityPermission = .notAllowed
             host.isForcedViewOnly = true
             host.isViewOnly = true
+        case .ready:
+            break
+        case .off:
+            host.sharing.wish = .off
+            host.isHosting = false
+        case .noDevice:
+            host.sharing.devices = .loaded(count: 0)
+            host.isHosting = false
         case .sharing:
             host.activePeerName = "iPhone 17 Pro"
             host.activeTransportKind = .tailscaleDirect
@@ -46,7 +57,7 @@ private struct MenuBarScreen: View {
     var body: some View {
         HostMenuBarView(
             controller: host,
-            version: HostReleaseVersion(marketingVersion: "1.0.0", buildNumber: "10000999").displayString,
+            lifecycleStore: makeTestLifecycleStore(),
             settingsRoute: .constant(.remoteAccess)
         )
     }

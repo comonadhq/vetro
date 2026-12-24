@@ -2,6 +2,7 @@ import SwiftUI
 @testable import VetroHost
 
 enum HostScreen: String, CaseIterable, Sendable {
+    case setup
     case remoteAccess = "remote-access"
     case remoteAccessSignedOut = "remote-access-signed-out"
     case remoteAccessExpiring = "remote-access-expiring"
@@ -14,11 +15,15 @@ enum HostScreen: String, CaseIterable, Sendable {
     case permissions
     case permissionsShortcutWarning = "permissions-shortcut-warning"
     case menuBar = "menu-bar"
+    case menuBarReady = "menu-bar-ready"
+    case menuBarOff = "menu-bar-off"
+    case menuBarNoDevice = "menu-bar-no-device"
     case menuBarSharing = "menu-bar-sharing"
     case menuBarShortcutWarning = "menu-bar-shortcut-warning"
 
     @MainActor @ViewBuilder var fixture: some View {
         switch self {
+        case .setup: SetupFixture()
         case .remoteAccess: RemoteAccessFixture.signedIn
         case .remoteAccessSignedOut: RemoteAccessFixture.signedOut
         case .remoteAccessExpiring: RemoteAccessFixture.expiring
@@ -31,8 +36,29 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .permissions: PaneFixture.permissions
         case .permissionsShortcutWarning: PaneFixture.permissionsShortcutWarning
         case .menuBar: MenuBarFixture.idle
+        case .menuBarReady: MenuBarFixture.ready
+        case .menuBarOff: MenuBarFixture.off
+        case .menuBarNoDevice: MenuBarFixture.noDevice
         case .menuBarSharing: MenuBarFixture.sharing
         case .menuBarShortcutWarning: MenuBarFixture.shortcutWarning
         }
+    }
+}
+
+private struct SetupFixture: View {
+    @State private var host = makeRemoteSetupHost(hostTailnet: nil)
+    @State private var route = HostSettingsRoute.remoteAccess
+
+    var body: some View {
+        HostSettingsView(controller: host, lifecycleStore: makeTestLifecycleStore(), route: $route)
+            .frame(width: 880, height: 680)
+    }
+}
+
+extension HostSessionController {
+    func sharingForScreens() -> HostSessionController {
+        sharing.wish = .on
+        sharing.devices = .loaded(count: 1)
+        return self
     }
 }

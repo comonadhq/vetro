@@ -19,12 +19,34 @@ struct HostSettingsView: View {
     @State private var query = ""
 
     var body: some View {
+        Group {
+            if controller.sharing.wish == .notSet {
+                HostSetupView(
+                    controller: controller,
+                    lifecycleStore: lifecycleStore,
+                    canRegister: HostAppBootstrap.isOnWritableVolume(),
+                    route: $route
+                )
+            } else {
+                settings
+            }
+        }
+        .frame(minWidth: 820, minHeight: 560)
+    }
+
+    private var settings: some View {
         NavigationSplitView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
+                    HostConnectStatusView(
+                        controller: controller,
+                        lifecycleStore: lifecycleStore,
+                        stepOnThisScreen: route.pane == .remoteAccess ? .startSharing : nil,
+                        openRoute: { route = $0 }
+                    )
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 10)
                     KitSearchField(prompt: "Search Settings", text: $query)
-                        .padding(.bottom, 8)
-                    HostingStatusRow(controller: controller)
                         .padding(.bottom, 8)
                     switch HostSettingsPane.search(query) {
                     case let .panes(panes):
@@ -47,10 +69,13 @@ struct HostSettingsView: View {
             detail
                 .navigationTitle(route.pane.title)
         }
-        .frame(minWidth: 820, minHeight: 560)
+        .toolbar(removing: .sidebarToggle)
         .sheet(
             isPresented: $route.isPairDevicePresented,
-            onDismiss: { controller.dismissPairingOffer() },
+            onDismiss: {
+                controller.dismissPairingOffer()
+                Task { await controller.endSharingSetupWork(.pairing) }
+            },
             content: { PairDeviceSheet(controller: controller) }
         )
         .task {
@@ -95,38 +120,5 @@ private struct PaneRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-private struct HostingStatusRow: View {
-    let controller: HostSessionController
-
-    var body: some View {
-        HStack(spacing: KitMetrics.tileGap) {
-            KitGlyphTile(
-                systemImage: "desktopcomputer",
-                tint: controller.isHosting ? .green : .gray,
-                size: 30
-            )
-            VStack(alignment: .leading, spacing: 1) {
-                Text(controller.hostDisplayName)
-                    .font(.headline)
-                    .foregroundStyle(palette.textPrimary.color)
-                Text(controller.hostingStatusLine)
-                    .font(.subheadline)
-                    .foregroundStyle(palette.textSecondary.color)
-            }
-        }
-        .padding(.horizontal, 8)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-extension HostSessionController {
-    var hostingStatusLine: String {
-        if let peerName = activePeerName {
-            return "Connected to \(peerName)"
-        }
-        return isHosting ? "Hosting" : "Not hosting"
     }
 }
