@@ -112,3 +112,8 @@ _Code_: `HostSessionHold`
 The Session-scoped cleanup or app-removal snapshot issued by the Host before confirmation. Only the newest preview can be confirmed, and only its listed items can be removed.
 _Avoid_: Instant cleanup, silent uninstall, blind delete
 _Code_: `CarePreview`
+
+**Approval**:
+The answer of a person on a paired Client that lets the Host do one exact thing one time. It needs a fresh Face ID or Touch ID.
+_Avoid_: Consent, permission, confirmation
+_Code_: `ApprovalLedger`

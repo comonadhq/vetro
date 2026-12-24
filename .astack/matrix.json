@@ -62,6 +62,7 @@
     "docs/reference/b20-s9-function-search-contract.md",
     "docs/reference/b20-s10-first-screen-macs-contract.md",
     "docs/reference/b20-s11-open-window-contract.md",
+    "docs/reference/approval-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
@@ -373,7 +374,10 @@
     "apps/ClientAppleTests/MacStateTests.swift",
     "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
     "apps/ClientAppleTests/RecentWindowTests.swift",
+    "Tests/CoreProtocolTests/ApprovalProtocolTests.swift",
+    "Tests/CoreProtocolTests/ApprovalLedgerTests.swift",
     "Tests/CoreProtocolTests/SingleUseChallengeTests.swift",
+    "Tests/CoreProtocolTests/ApprovalInboxTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -3692,6 +3696,54 @@
         "recent-windows-forget",
         "recent-windows-other-mac",
         "recent-windows-other-wait"
+      ]
+    },
+    {
+      "criterion": "APPROVE-1",
+      "controls": [
+        "approval-wire",
+        "approval-limits",
+        "approval-direction"
+      ]
+    },
+    {
+      "criterion": "APPROVE-2",
+      "controls": [
+        "approval-one-answer",
+        "approval-late-answer",
+        "approval-one-open",
+        "challenge-match"
+      ]
+    },
+    {
+      "criterion": "APPROVE-3",
+      "controls": [
+        "approval-wrong-answer",
+        "approval-expired",
+        "challenge-lifetime"
+      ]
+    },
+    {
+      "criterion": "APPROVE-6",
+      "controls": [
+        "approval-needs-check",
+        "approval-try-again"
+      ]
+    },
+    {
+      "criterion": "APPROVE-7",
+      "controls": [
+        "approval-no-swap",
+        "approval-phone-time",
+        "approval-lost-session",
+        "approval-queue"
+      ]
+    },
+    {
+      "criterion": "APPROVE-8",
+      "controls": [
+        "approval-rate",
+        "sliding-window"
       ]
     },
     {

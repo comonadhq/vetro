@@ -5,7 +5,7 @@ Date: 2026-12-06
 Ticket: #55, #59
 Supersedes: none
 Amends: 0009
-Amended by: 0012, 0013
+Amended by: 0012, 0013, 0020
 
 ## Context
 
@@ -79,6 +79,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 > Amended 2026-12-25: `B20/S4` (`#160`) changes `InputEvent` tag 8 (`typedText`) before its first release. A delete count of 2 bytes comes before the text. It is from 0 to 1024. A higher count fails with `valueOutOfRange`, and so does an empty text with a count of 0. The Host checks one time if it accepts input. Then it posts the Delete presses and the text. `ControlMessage` tag 56 (`textFocus`) gets one bit for selected text after the bit for one line. The protocol version and bit 15 stay.
 
 > Amended 2026-12-25: `#285` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 24 (`newAddresses`) inside `v1Baseline`. `ControlMessage` allocates tag 96 (`hostAddresses`) in `ControlMessage+HostAddressCodec.swift`. It carries 1 byte of paused kinds and an optional Tailscale node with its account. Then it carries at most 8 addresses of 256 bytes. Bits 0 to 2 of the kinds are local network, Tailscale and tunnel, and any other bit fails with `valueOutOfRange`. `SessionStateMachine` accepts the message only on the Client, after `welcome`, and only with bit 24. ADR 0019 holds the meaning of a pause.
+
+> Amended 2026-12-24: `#246` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 26 (`approvals`) inside `v1Baseline`. `ControlMessage` allocates tags 100 to 102 in `ControlMessage+ApprovalCodec.swift`. Tag 100 (`approvalRequest`) carries a request ID, 32 random bytes, 1 to 120 seconds and a subject. Subject byte 1 is the test. Tag 101 (`approvalAnswer`) carries the request ID, the same 32 bytes and byte 1 (`approved`) or 2 (`denied`). Tag 102 (`approvalEnded`) carries the request ID and an end byte from 1 to 6. `SessionStateMachine` checks the direction, the negotiation and bit 26. ADR 0020 holds the rules.
 
 ## Domain and effects
 

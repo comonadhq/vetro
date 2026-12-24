@@ -21,4 +21,5 @@
 | [0017](0017-unlock-uses-the-biometrics-of-the-pairing.md) | An iPhone unlocks a Mac only with the biometrics of the Pairing | Accepted |
 | [0018](0018-host-secrets-move-to-the-data-protection-keychain.md) | The Host moves its secrets to the Data Protection Keychain and keeps no old copy | Proposed |
 | [0019](0019-a-phone-learns-addresses-inside-the-session.md) | A phone learns each new address of its Mac inside the Session | Accepted |
+| [0020](0020-one-approval-on-the-phone.md) | The Mac asks for one exact action, and a person approves it on the phone with fresh biometrics | Accepted |
 | [0028](0028-a-scroll-on-the-mac-has-no-phases.md) | A scroll on the Mac has no phases, except on a map | Accepted |
