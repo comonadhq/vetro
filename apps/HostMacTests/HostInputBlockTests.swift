@@ -155,13 +155,21 @@ struct HostInputBlockTests {
         ).encode()
         try await phone.sendFrame(WireFrame(channel: .control, payload: hello))
         try await waitUntilMain { harness.controller.surfaceState.lastSentInputBlock == .sharingStopped }
+        let earlierDisplay = try ControlMessage.configureVirtualDisplay(
+            requestID: UUID(),
+            request: VirtualDisplayRequest(viewport: .defaultFallback, aspect: .viewport)
+        ).encode()
+        try await phone.sendFrame(WireFrame(channel: .control, payload: earlierDisplay))
+        try await Task.sleep(for: .milliseconds(100))
         let startsAfterReconnect = await harness.captureSource.startCallCount()
+        let stopHeld = harness.controller.surfaceState.isCaptureSuppressedByUserStop
 
         let choice = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 1).encode()
         try await phone.sendFrame(WireFrame(channel: .control, payload: choice))
         try await waitUntilMain { harness.controller.isCaptureActive }
 
         #expect(startsAfterReconnect == startsBefore)
+        #expect(stopHeld)
         #expect(await harness.captureSource.startCallCount() == startsBefore + 1)
         await phone.close()
     }

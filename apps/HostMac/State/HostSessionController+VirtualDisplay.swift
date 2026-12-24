@@ -52,20 +52,24 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async -> Bool {
+        let rejection: SurfaceRejectionReason
         switch await evaluateInteractiveAccess(forSession: sessionID, requireWelcomeSent: false) {
         case .sessionUnavailable:
             return false
         case .refusedViewOnly:
-            await rejectPreservingCurrentSurface(
-                requestID: requestID,
-                rejection: .viewOnlyBlocked,
-                sessionID: sessionID,
-                on: host
-            )
-            return false
+            rejection = .viewOnlyBlocked
+        case .allowed where surfaceState.isCaptureSuppressedByUserStop:
+            rejection = .captureFailed
         case .allowed:
             return true
         }
+        await rejectPreservingCurrentSurface(
+            requestID: requestID,
+            rejection: rejection,
+            sessionID: sessionID,
+            on: host
+        )
+        return false
     }
 
     func performSerializedVirtualDisplayMutation(
