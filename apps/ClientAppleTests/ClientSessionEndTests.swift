@@ -93,7 +93,7 @@ struct ClientSessionEndTests {
         )
         #expect(ended.end.action(wake: .atTheMac) == .connect)
         #expect(harness.store.lastErrorMessage == nil)
-        #expect(!harness.store.failoverStatus.isVisibleBanner)
+        #expect(!harness.store.failoverStatus.isVisible)
 
         harness.probeFailure.set(nil)
         await harness.store.run(.connect, for: ended)

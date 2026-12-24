@@ -15,10 +15,11 @@
         case asleep
         case noNetwork
         case waiting
+        case reconnecting
 
         fileprivate var query: String {
             switch self {
-            case .populated, .empty, .found, .asleep, .noNetwork, .waiting: ""
+            case .populated, .empty, .found, .asleep, .noNetwork, .waiting, .reconnecting: ""
             case .search: "mac"
             case .searchEmpty: "zzz"
             }
@@ -71,7 +72,7 @@
             )
             let store = Self.makeStore(backend: backend, hostStore: hostStore)
             switch fixture {
-            case .populated, .search, .searchEmpty, .asleep, .noNetwork, .waiting:
+            case .populated, .search, .searchEmpty, .asleep, .noNetwork, .waiting, .reconnecting:
                 Self.seedRunningTailnet(in: store)
                 store.wakeEntitlementStatusProvider = { .granted }
                 store.wakeHasLocalNetworkOverride = { true }
@@ -127,6 +128,15 @@
                 case .waiting:
                     store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)
                     store.failoverStatus = .waitingForNetwork(hostName: studioHost.hostName)
+                case .reconnecting:
+                    store.firstScreen.facts[Self.studioKey] = nil
+                    store.connectionState = .reconnecting(hostName: studioHost.hostName)
+                    store.failoverStatus = .reconnecting(
+                        hostName: studioHost.hostName,
+                        activeRoute: .localNetwork(host: "192.168.1.24", port: 47800),
+                        cycle: 2,
+                        maxCycles: 5
+                    )
                 case .populated, .empty, .found, .search, .searchEmpty: break
                 }
             }

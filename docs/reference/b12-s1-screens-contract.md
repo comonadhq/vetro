@@ -44,7 +44,6 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `display-focus` | P1, P3 | Grouped cards for Vetro Display, the displays and the Focus Window rows. |
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
 | Client | `privacy-lock` | P1 | The Vetro mark, one title and one glass Unlock button. |
-| Client | `failover-banner` | W1 | The failover banner as rounded glass. |
 | Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, and close button. |
 | Client | `settings-general` | P1 | The General page with Appearance options for System, Light and Dark. |
 | Client | `settings-start` | P1 | The Start page with its sentence and three choices. |
@@ -69,6 +68,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby-asleep` | `#238` | The first screen after the Mac went to sleep, with Wake Mac. |
 | Client | `lobby-no-network` | `#238` | The first screen after all reconnect tries failed, with Connect Again. |
 | Client | `lobby-waiting` | `#238` | The first screen while this device has no network. |
+| Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again after a lost Session. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
 | Host | `remote-access` | M2 | The Remote Access pane with the hosting card, the Remote Address row and the 6 groups. |
@@ -116,6 +116,7 @@ The references are input only. This document uses a neutral key for each referen
 - The tailnet sign-in, Windows and Cloudflare Sign-In sheets use the kit cards (`apps/ClientApple/UI/`).
 - `PrivacyLockOverlayView` shows the Vetro mark, one title and a glass Unlock button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`).
 - Each message on the Mac picture is a `KitBanner`: rounded glass, all lines of its text and buttons of 44 points. Only the live text of a dictation stops at 2 lines (`apps/ClientApple/UI/Kit/KitBanner.swift`).
+- A reconnection has a card on the first screen, so nothing covers Settings and Add Mac (`apps/ClientApple/UI/ReconnectionCardView.swift`).
 
 ## Client Settings, lobby, iPad full-screen pose and biometry (B12/S2)
 

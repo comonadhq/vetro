@@ -33,7 +33,6 @@
         case appPreview = "app-preview"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
-        case failoverBanner = "failover-banner"
         case settings
         case settingsDeviceGroups = "settings-device-groups"
         case settingsGeneral = "settings-general"
@@ -61,6 +60,7 @@
         case lobbyAsleep = "lobby-asleep"
         case lobbyNoNetwork = "lobby-no-network"
         case lobbyWaiting = "lobby-waiting"
+        case lobbyReconnecting = "lobby-reconnecting"
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
@@ -165,7 +165,6 @@
             case .appPreview: CareFixture.appPreview
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock
-            case .failoverBanner: SheetFixture.failoverBanner
             case .settings: SettingsFixture.root
             case .settingsDeviceGroups: SettingsFixture.deviceGroups
             case .settingsGeneral: SettingsFixture.general
@@ -193,6 +192,7 @@
             case .lobbyAsleep: LobbyFixture.asleep
             case .lobbyNoNetwork: LobbyFixture.noNetwork
             case .lobbyWaiting: LobbyFixture.waiting
+            case .lobbyReconnecting: LobbyFixture.reconnecting
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
             }
         }

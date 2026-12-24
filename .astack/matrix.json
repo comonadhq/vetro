@@ -2449,7 +2449,8 @@
       "criterion": "END-CLIENT-3",
       "controls": [
         "client-end-network",
-        "client-end-offline"
+        "client-end-offline",
+        "client-end-network-rows"
       ]
     },
     {

@@ -220,7 +220,7 @@ extension WorkspaceStore {
     }
 
     func stopReconnecting() {
-        let target = failoverStatus.isVisibleBanner ? failoverTargetHost : nil
+        let target = failoverStatus.isVisible ? failoverTargetHost : nil
         let end: SessionEnd = pendingHostUpdateReconnect == nil ? .networkFailed : .macAppUpdates
         cancelFailover()
         if let target {

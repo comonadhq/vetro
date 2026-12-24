@@ -83,10 +83,6 @@ struct WorkspaceRootView: View {
                 }
             #endif
 
-            if !store.connectionState.isConnected, !isPrivacyLocked {
-                WorkspaceStatusBannersOverlay(store: store)
-            }
-
             if isPrivacyLocked {
                 PrivacyLockOverlayView(store: store)
             }

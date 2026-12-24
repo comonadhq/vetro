@@ -143,8 +143,15 @@ final class VoiceOverUITests: XCTestCase {
         )
 
         try show("lobby-waiting", in: app)
-        XCTAssertTrue(app.staticTexts["This device has no network."].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["vetro.failoverBanner.cancel"].isHittable)
+        let waiting = app.descendants(matching: .any)["lobby.reconnection"]
+        XCTAssertTrue(waiting.waitForExistence(timeout: 5))
+        XCTAssertEqual(waiting.label, "This device has no network.")
+        let mac = app.buttons.matching(identifier: "lobby.mac").firstMatch
+        XCTAssertEqual(mac.label, "Studio Mac, This device has no network.")
+        for button in ["lobby.reconnection.cancel", "lobby.settingsButton", "lobby.addMacButton"] {
+            XCTAssertTrue(app.buttons[button].isHittable, button)
+        }
+        try performStrictAudit(on: app, screen: "lobby-waiting")
     }
 
     func testViewOnlyAndForcedReadOnlySessionVoiceOverAudit() throws {

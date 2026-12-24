@@ -59,7 +59,11 @@ enum FailoverStatus: Equatable, Sendable {
         }
     }
 
-    var isVisibleBanner: Bool {
+    var isWaitingForNetwork: Bool {
+        if case .waitingForNetwork = self { true } else { false }
+    }
+
+    var isVisible: Bool {
         self != .idle && self != .exhausted
     }
 

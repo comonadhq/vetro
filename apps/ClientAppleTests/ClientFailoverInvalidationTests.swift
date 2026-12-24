@@ -106,7 +106,7 @@ struct ClientFailoverInvalidationTests {
         store.cancelFailover()
         await pauseGate.release()
         #expect(store.failoverStatus == .idle)
-        #expect(store.failoverStatus.isVisibleBanner == false)
+        #expect(store.failoverStatus.isVisible == false)
     }
 }
 

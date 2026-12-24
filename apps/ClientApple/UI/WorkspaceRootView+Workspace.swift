@@ -284,12 +284,8 @@ struct WorkspaceStatusBannersOverlay: View {
     var showsGuide = false
 
     var body: some View {
-        if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot {
-                FailoverStatusBannerView(store: store)
-            }
-        } else if let notice = store.displayFocusState.surfaceNoticeBanner,
-                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
+        if let notice = store.displayFocusState.surfaceNoticeBanner,
+           store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {
                 dismissibleStatusBanner(
                     notice,

@@ -23,7 +23,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 - `WorkspaceStore.endedSession` holds the last end. The first screen shows it in a card until the person connects or gets another message. The card of a sleep also goes away when the Mac is awake again. The card of a sign-in goes away after the sign-in.
 - An end with a reason starts no reconnect.
 - An end with no reason starts the reconnect. The card shows only when all tries fail, and it says that the connection failed.
-- When this device has no network, a banner says so. The Client connects again when the network returns.
+- During a reconnection, the first screen shows a card with Cancel. When this device has no network, the card says so. Each row then shows only "No Network", and VoiceOver reads the full sentence. The Client connects again when the network returns.
 - When the connection stops after the person asked for the sleep, the Client says that the Mac went to sleep. A quick Sleep from a widget or from Siri gives the same card.
 - When App Lock stops the tries, the card stays and says that the connection failed.
 - When Connect Again fails, the card gives the new cause.
@@ -65,4 +65,5 @@ This contract gives the facts of issue #238. The Client names the reason when th
 | END-CLIENT-2 | `client-end-wake`, `client-end-wake-live`, `client-end-wake-run`, `client-end-asleep-tap` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
 | END-CLIENT-2 | `client-end-quick-sleep` | `apps/ClientAppleTests/QuickSleepReconnectTests.swift` |
 | END-CLIENT-3 | `client-end-network`, `client-end-offline` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
+| END-CLIENT-3 | `client-end-network-rows` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
 | END-LOCK-1 | `client-locked-step`, `client-locked-words` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
