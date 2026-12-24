@@ -5,11 +5,11 @@ import { text } from "@/lib/rich-text";
 export const workspaceGuides: readonly Guide[] = [
   {
     slug: "mac-audio-files-and-dictation",
-    title: "Play Mac audio, send a file or dictate",
+    title: "Play Mac audio, send photos and files or dictate",
     documentTitle: "Mac audio, file drop and dictation | Vetro",
-    description: "Hear your Mac, send a file to Downloads, dictate and share clipboard contents from the Vetro workspace.",
+    description: "Hear your Mac, send photos and files to Downloads, dictate and share clipboard contents from the Vetro workspace.",
     published: "2026-12-09",
-    updated: "2026-12-09",
+    updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
@@ -17,10 +17,11 @@ export const workspaceGuides: readonly Guide[] = [
       },
       {
         kind: "steps",
-        heading: "Play audio and send a file",
+        heading: "Play audio, send photos and files",
         items: [
           show(screens.audioClipboard, "Choose More → Play Mac Audio, or turn on Mac Audio under Settings → General. Keep Vetro in the foreground to hear your Mac. Choose Mute Mac Audio to stop playback."),
           show(screens.fileDrop, "Choose More → Send File to Mac and select one file up to 100 MB. Wait for Vetro to report that the Mac saved it to Downloads."),
+          [text("Open This Mac → Send Photos and select up to 20 photos and videos. Vetro sees only the items that you select. They go to Downloads one after the other, and a Live Photo arrives as a photo and a video.")],
         ],
       },
       {
@@ -29,12 +30,12 @@ export const workspaceGuides: readonly Guide[] = [
         items: [
           show(screens.dictation, "Choose More → Show Shortcut Bar. Focus a text field on your Mac, tap the microphone and allow microphone access when prompted. Speak, then tap the microphone again to stop. Vetro transcribes on your iPhone or iPad and sends the text to the focused field on the Mac."),
           [text("Tap a shortcut on the bar to send its keys to your Mac. The shortcuts can change with the app in front on the Mac.")],
-          [text("Choose More → Send Clipboard to Mac to send what you copied on your iPhone or iPad. Turn on Clipboard Sync in Settings → General to receive Mac clipboard copies while Vetro is active and unlocked.")],
+          [text("Choose More → Send Clipboard to Mac to send what you copied on your iPhone or iPad. A copied PNG, JPEG or HEIC image goes too, up to 16 MB. Turn on Clipboard Sync in Settings → General to receive the text and images that you copy on the Mac while Vetro is active and unlocked. A password that its app marks as private stays on the Mac.")],
         ],
       },
       {
         kind: "limits",
-        runs: [text("File drop, dictation and sending the clipboard to your Mac require control access. Privacy Lock pauses receiving clipboard updates.")],
+        runs: [text("Sending files, photos or the clipboard to your Mac and dictation require control access. Privacy Lock pauses receiving clipboard updates.")],
       },
       {
         kind: "next",

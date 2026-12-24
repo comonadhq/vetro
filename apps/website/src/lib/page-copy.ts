@@ -162,7 +162,7 @@ export const abilityBlocks: readonly CopyBlock[] = [
     title: "Sound, text and files.",
     body: [
       text(
-        "Dictate on your phone, and the transcription stays on the device. Hear Mac audio while Vetro is in the foreground. Copy in both directions, and send a file of up to 100 MB to the Mac's Downloads folder.",
+        "Dictate on your phone, and the transcription stays on the device. Hear Mac audio while Vetro is in the foreground. Copy text and images in both directions. Photos, videos and files of up to 100 MB each go to the Mac's Downloads folder.",
       ),
     ],
   },
@@ -245,7 +245,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     id: "files",
     eyebrow: "Files",
     title: "Sound, text and files.",
-    body: "Vetro dictation stays on the phone. Mac audio plays while Vetro is in the foreground. Files of up to 100 MB land in Downloads.",
+    body: "Vetro dictation stays on the phone. Mac audio plays while Vetro is in the foreground. Photos and files of up to 100 MB each land in Downloads.",
     lightSrc: "/screens/client-workspace-file-drop-light.webp",
     darkSrc: "/screens/client-workspace-file-drop-dark.webp",
     width: 750,

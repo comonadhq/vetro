@@ -89,7 +89,7 @@ export const faqs = [
     question: "What can I send between my phone and my Mac?",
     answer: [
       text(
-        "Dictated text, which is transcribed on your phone. Mac audio while Vetro is in the foreground. The clipboard, in both directions. Files of up to 100 MB, which land in Downloads. Sending a file or the clipboard needs a session with control access.",
+        "Dictated text, which is transcribed on your phone. Mac audio while Vetro is in the foreground. Copied text and images, in both directions. Photos, videos and files of up to 100 MB each, which land in Downloads. Sending a file, a photo or the clipboard needs a session with control access.",
       ),
     ],
   },
