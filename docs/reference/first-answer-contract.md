@@ -31,6 +31,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - A connection by hand and a change of the Mac (`ClientRouteDialer.dialFirstAnswer`). After a wake, the phone connects directly at the address that answered the wake.
 - A reconnect after a lost Session (`ClientRouteDialer.runFailoverCycle`). It starts each question 150 ms after the one before. When the Mac cannot read its devices, the phone stops this pass and tries again later.
 - A quick Lock and a quick Sleep, also from a widget or Siri (`ShortPowerActionClient.sendPowerAction`). The request itself goes to one address at a time.
+- A reading for the status widget (`HostStatusClient.readStatus`). The request goes to one address at a time, and all of it ends after 6 seconds.
 - Pairing does not use the rule. A new phone cannot prove itself before the pairing, and its code goes to one address at a time.
 
 ## Limits

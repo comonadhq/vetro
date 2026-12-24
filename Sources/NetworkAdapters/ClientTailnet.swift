@@ -356,6 +356,8 @@ public final class TailnetDialScope: Sendable {
         var isEnded = false
     }
 
+    private static let resolveLimit = Duration.seconds(45)
+
     private let resolve: TailnetDialEndpointResolver
     private let close: @Sendable (QuicDialEndpoint) async -> Void
     private let paths = Mutex(Paths())
@@ -369,6 +371,13 @@ public final class TailnetDialScope: Sendable {
     }
 
     public func dialEndpoint(for route: TailnetRoute) async -> QuicDialEndpoint? {
+        let limit = ContinuousClock.now + Self.resolveLimit
+        return try? await runWithDeadline(limit) { [self] in
+            await openEndpoint(for: route)
+        }
+    }
+
+    private func openEndpoint(for route: TailnetRoute) async -> QuicDialEndpoint? {
         guard let endpoint = await resolve(route) else {
             return nil
         }

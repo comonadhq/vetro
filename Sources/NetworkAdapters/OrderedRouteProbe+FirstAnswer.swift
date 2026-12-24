@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import TransportCore
 
 public extension OrderedRouteProbe {
@@ -27,5 +28,38 @@ public extension OrderedRouteProbe {
         ) { index, item throws(NetworkAdapterError) in
             try await ask(index, item.deadline)
         }
+    }
+}
+
+struct AnsweringAddresses {
+    let indices: [Int]
+    let failures: [RouteDiagnosticStatus]
+}
+
+extension OrderedRouteProbe {
+    static func answers(
+        of routes: [TransportRoute],
+        limit: Duration,
+        ask: @escaping @Sendable (Int) async -> RouteDiagnosticStatus
+    ) async -> AnsweringAddresses {
+        let failed = Mutex<[Int: RouteDiagnosticStatus]>([:])
+        let outcome = await firstAnswer(
+            of: routes,
+            localLimit: limit,
+            remoteLimit: limit,
+            isHostWideTerminal: defaultHostWideTerminal
+        ) { index, _ throws(NetworkAdapterError) in
+            let status = await ask(index)
+            guard !status.isAnswerOfTheMac else {
+                return
+            }
+            failed.withLock { $0[index] = status }
+            throw .connectionFailed("The address gave no answer.")
+        }
+        let failures = failed.withLock { $0 }.sorted { $0.key < $1.key }.map(\.value)
+        guard case let .selected(index, _, remainingIndices) = outcome else {
+            return AnsweringAddresses(indices: [], failures: failures)
+        }
+        return AnsweringAddresses(indices: [index] + remainingIndices, failures: failures)
     }
 }

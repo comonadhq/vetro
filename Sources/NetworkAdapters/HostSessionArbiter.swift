@@ -244,6 +244,7 @@ public actor HostSessionArbiter {
     var maxPendingFrameActions = defaultMaxPendingFrameActions
     var maxConcurrentPowerActions = defaultMaxConcurrentPowerActions
     var activePowerActionCount = 0
+    var activeStatusCount = 0
     private(set) var noiseHandshakeAttemptCount = 0
     var frameDispatchContinuations: [UUID: AsyncStream<SessionAction>.Continuation] = [:]
     var frameDispatchTasks: [UUID: Task<Void, Never>] = [:]
@@ -281,6 +282,7 @@ public actor HostSessionArbiter {
     var rejectedPreNegotiationCareHandler: (@Sendable (PreNegotiationCareRejection) async -> Void)?
     var sessionEventHandler: SessionEventHandler?
     var powerActionHandler: PowerActionHandler?
+    var statusHandler: StatusHandler?
     var pairingRollbackObserver: (@Sendable (NoisePublicKey) async -> Void)?
     var revokeWaitObserver: (@Sendable (NoisePublicKey) async -> Void)?
 

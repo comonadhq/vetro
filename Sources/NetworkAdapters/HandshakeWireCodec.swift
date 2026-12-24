@@ -2,52 +2,9 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 
-public enum HandshakeWireMode: UInt8, Equatable, Sendable {
-    case pairing = 0x01
-    case reconnect = 0x02
-    case probe = 0x03
-    case powerAction = 0x04
-
-    var noisePattern: NoisePattern {
-        self == .pairing ? .ikPSK2 : .ik
-    }
-
-    var sealedKind: Data {
-        switch self {
-        case .pairing, .powerAction:
-            Data()
-        case .reconnect:
-            Data("vetro-reconnect-v1".utf8)
-        case .probe:
-            Data("vetro-probe-v1".utf8)
-        }
-    }
-
-    func requireSealedKind(in clientPayload: Data) throws(NetworkAdapterError) {
-        switch self {
-        case .pairing, .powerAction:
-            return
-        case .reconnect, .probe:
-            guard clientPayload.isEmpty || clientPayload == sealedKind else {
-                throw .noise(.authenticationFailed)
-            }
-        }
-    }
-}
-
-extension PeerTransportKind {
-    var noisePrologue: Data {
-        switch self {
-        case .localNetwork, .tailscaleDirect:
-            HostQuicConfiguration.protocolPrologue
-        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-            HostDualWebSocketServer.protocolPrologue
-        }
-    }
-}
-
 public enum HandshakeClientMessage: Equatable, Sendable {
     public static let maxPowerActionNoiseMessage1Bytes = 256
+    public static let maxStatusNoiseMessage1Bytes = maxPowerActionNoiseMessage1Bytes
     public static let maxEncodedBytes = 1
         + PairingTicket.ticketIDByteCount
         + 2
@@ -57,6 +14,7 @@ public enum HandshakeClientMessage: Equatable, Sendable {
     case reconnect(noiseMessage1: Data)
     case probe(noiseMessage1: Data)
     case powerAction(noiseMessage1: Data)
+    case status(noiseMessage1: Data)
 
     public func encode() throws(NetworkAdapterError) -> Data {
         switch self {
@@ -83,6 +41,8 @@ public enum HandshakeClientMessage: Equatable, Sendable {
                 message1: message1,
                 maxBytes: Self.maxPowerActionNoiseMessage1Bytes
             )
+        case let .status(message1):
+            return try encodeModeWithMessage(.status, message1: message1, maxBytes: Self.maxStatusNoiseMessage1Bytes)
         }
     }
 
@@ -115,6 +75,13 @@ public enum HandshakeClientMessage: Equatable, Sendable {
                 maxBytes: Self.maxPowerActionNoiseMessage1Bytes
             )
             return .powerAction(noiseMessage1: message1)
+        case .status:
+            let message1 = try decodeTrailingLengthPrefixedMessage(
+                in: data,
+                from: cursor,
+                maxBytes: Self.maxStatusNoiseMessage1Bytes
+            )
+            return .status(noiseMessage1: message1)
         }
     }
 
@@ -239,6 +206,9 @@ public enum HandshakeConfirmation {
     public static let powerActionReadyTag = Data(
         "\(powerActionReadyPrefix)\(ControlMessage.currentProtocolVersion)".utf8
     )
+    public static let statusClientTag = Data("vetro-status-confirm-v1".utf8)
+    public static let statusReadyPrefix = "vetro-status-ready-v"
+    public static let statusReadyTag = Data("\(statusReadyPrefix)\(ControlMessage.currentProtocolVersion)".utf8)
 
     public static func verifyServerTag(
         _ plaintext: Data,

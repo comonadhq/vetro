@@ -82,6 +82,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `#285` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 24 (`newAddresses`) inside `v1Baseline`. `ControlMessage` allocates tag 96 (`hostAddresses`) in `ControlMessage+HostAddressCodec.swift`. It carries 1 byte of paused kinds and an optional Tailscale node with its account. Then it carries at most 8 addresses of 256 bytes. Bits 0 to 2 of the kinds are local network, Tailscale and tunnel, and any other bit fails with `valueOutOfRange`. `SessionStateMachine` accepts the message only on the Client, after `welcome`, and only with bit 24. ADR 0019 holds the meaning of a pause.
 
+> Amended 2026-12-24: `B21/S3` (`#243`) stays on protocol version 11 and allocates tag 62 (`hostStatus`). The next byte gives the kind: 1 is `ask`, 2 is `reading` with the fields of tag 32, and 3 is `notReady`. The tag exists only on the short connection with mode `0x05` (`ADR 0012`, amended 2026-12-24), so it needs no feature bit, and `SessionStateMachine` refuses it in each direction.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

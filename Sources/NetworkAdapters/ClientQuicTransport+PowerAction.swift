@@ -16,6 +16,13 @@ final class PowerActionSubmissionFlag: Sendable {
     }
 }
 
+private struct ShortQUICExchange: Sendable {
+    let request: ShortRequest
+    let hostPublicKey: NoisePublicKey
+    let submission: PowerActionSubmissionFlag
+    let canSendFrame: @Sendable () async -> Bool
+}
+
 extension ClientQuicTransport {
     public func sendPowerAction(
         _ action: PowerActionKind,
@@ -26,13 +33,10 @@ extension ClientQuicTransport {
         timeoutSeconds: TimeInterval = 5.0,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> PowerActionResult {
-        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
-            throw .connectionFailed("invalid port \(port)")
-        }
-        return try await sendPowerAction(
+        try await sendPowerAction(
             action,
             requestID: requestID,
-            endpoint: .hostPort(host: NWEndpoint.Host(host), port: nwPort),
+            endpoint: quicEndpoint(host: host, port: port),
             hostPublicKey: hostPublicKey,
             timeoutSeconds: timeoutSeconds,
             canSendPowerFrame: canSendPowerFrame
@@ -47,23 +51,48 @@ extension ClientQuicTransport {
         timeoutSeconds: TimeInterval = 5.0,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> PowerActionResult {
+        let reply = try await sendShortRequest(
+            .power(requestID: requestID, action),
+            endpoint: endpoint,
+            hostPublicKey: hostPublicKey,
+            timeoutSeconds: timeoutSeconds,
+            canSendFrame: canSendPowerFrame
+        )
+        do {
+            return try reply.powerActionResult(requestID: requestID, action: action)
+        } catch {
+            throw .powerActionReplyUncertain(String(describing: error))
+        }
+    }
+
+    func quicEndpoint(host: String, port: UInt16) throws(NetworkAdapterError) -> NWEndpoint {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+            throw .connectionFailed("invalid port \(port)")
+        }
+        return .hostPort(host: NWEndpoint.Host(host), port: nwPort)
+    }
+
+    func sendShortRequest(
+        _ request: ShortRequest,
+        endpoint: NWEndpoint,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval,
+        canSendFrame: @escaping @Sendable () async -> Bool = { true }
+    ) async throws(NetworkAdapterError) -> ControlMessage {
         let deadline = deadlineFromNow(seconds: max(0.05, timeoutSeconds))
         let lifetime = CompositeSocketLifetime()
         let submission = PowerActionSubmissionFlag()
-        let request = ShortPowerActionRequestContext(
-            action: action,
-            requestID: requestID,
-            hostPublicKey: hostPublicKey,
-            timeoutSeconds: max(0.05, timeoutSeconds),
-            canSendPowerFrame: canSendPowerFrame
-        )
         do throws(NetworkAdapterError) {
             return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
-                try await self.executePowerAction(
-                    request: request,
+                try await self.exchange(
+                    ShortQUICExchange(
+                        request: request,
+                        hostPublicKey: hostPublicKey,
+                        submission: submission,
+                        canSendFrame: canSendFrame
+                    ),
                     endpoint: endpoint,
-                    lifetime: lifetime,
-                    submission: submission
+                    lifetime: lifetime
                 )
             }
         } catch {
@@ -71,53 +100,46 @@ extension ClientQuicTransport {
                 throw .powerActionReplyUncertain("\(error)")
             }
             if error == .noise(.authenticationFailed) {
-                try await requirePowerPermission(request.canSendPowerFrame)
+                try await requirePowerPermission(canSendFrame)
                 try await checkOlderHostQuickPowerSupport(
                     endpoint: endpoint,
                     hostPublicKey: hostPublicKey,
                     deadline: deadline
                 )
-                try await requirePowerPermission(request.canSendPowerFrame)
+                try await requirePowerPermission(canSendFrame)
                 throw .noise(.authenticationFailed)
             }
             throw error
         }
     }
 
-    private func executePowerAction(
-        request: ShortPowerActionRequestContext,
+    private func exchange(
+        _ exchange: ShortQUICExchange,
         endpoint: NWEndpoint,
-        lifetime: CompositeSocketLifetime,
-        submission: PowerActionSubmissionFlag
-    ) async throws(NetworkAdapterError) -> PowerActionResult {
-        try await requirePowerPermission(request.canSendPowerFrame)
+        lifetime: CompositeSocketLifetime
+    ) async throws(NetworkAdapterError) -> ControlMessage {
+        try await requirePowerPermission(exchange.canSendFrame)
         let streamChannel = try await openIsolatedPowerStreamChannel(to: endpoint, lifetime: lifetime)
 
         do throws(NetworkAdapterError) {
-            var session = try await completePowerActionHandshake(
-                hostPublicKey: request.hostPublicKey,
+            var session = try await completeShortHandshake(
+                exchange.request.mode,
+                hostPublicKey: exchange.hostPublicKey,
                 on: streamChannel
             )
-            let requestCiphertext = try encodeEncryptedPowerActionRequest(
-                action: request.action,
-                requestID: request.requestID,
-                session: &session
-            )
-            try await requirePowerPermission(request.canSendPowerFrame)
-            submission.markSubmitted()
+            let requestBytes = try exchange.request.message.controlFrameBytes()
+            let requestCiphertext = try encryptHandshakeMessage(&session, plaintext: requestBytes)
+            try await requirePowerPermission(exchange.canSendFrame)
+            exchange.submission.markSubmitted()
             try await streamChannel.sendLengthPrefixedCiphertext(requestCiphertext)
 
             let replyCiphertext = try await streamChannel.readLengthPrefixedCiphertext(
                 maxCiphertextBytes: HostSessionArbiter.maxPowerActionCiphertextBytes
             )
-            let result = try decodeEncryptedPowerActionResult(
-                replyCiphertext,
-                expectedRequestID: request.requestID,
-                expectedAction: request.action,
-                session: &session
-            )
+            let replyBytes = try decryptHandshakeMessage(&session, ciphertext: replyCiphertext)
+            let reply = try ControlMessage(controlFrameBytes: replyBytes)
             await streamChannel.close()
-            return result
+            return reply
         } catch {
             await streamChannel.close()
             throw error
@@ -150,13 +172,14 @@ extension ClientQuicTransport {
         return streamChannel
     }
 
-    private func completePowerActionHandshake(
+    private func completeShortHandshake(
+        _ mode: ShortRequestMode,
         hostPublicKey: NoisePublicKey,
         on streamChannel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> TransportSession {
         var initiator = try makeInitiator(pattern: .ik, hostPublicKey: hostPublicKey, preSharedKey: nil)
-        let message1 = try writeInitiatorMessage1(&initiator, payload: Data())
-        let wireHeader = try HandshakeClientMessage.powerAction(noiseMessage1: message1).encode()
+        let message1 = try writeInitiatorMessage1(&initiator, payload: mode.wireMode.sealedKind)
+        let wireHeader = try mode.wireHeader(noiseMessage1: message1).encode()
         try await streamChannel.sendRaw(wireHeader)
 
         let response = try await HandshakeServerResponse.read(from: streamChannel)
@@ -169,15 +192,15 @@ extension ClientQuicTransport {
         }
         let confirmCiphertext = try encryptHandshakeMessage(
             &session,
-            plaintext: HandshakeConfirmation.powerActionClientTag
+            plaintext: mode.clientTag
         )
         try await streamChannel.sendLengthPrefixedCiphertext(confirmCiphertext)
 
         let finalResponse = try await HandshakeFinalResponse.read(from: streamChannel)
         try verifyServerReadyResponse(
             finalResponse,
-            expectedTag: HandshakeConfirmation.powerActionReadyTag,
-            versionPrefix: HandshakeConfirmation.powerActionReadyPrefix,
+            expectedTag: mode.readyTag,
+            versionPrefix: mode.readyPrefix,
             session: &session
         )
         return session
@@ -215,53 +238,5 @@ extension ClientQuicTransport {
             return
         }
         throw .hostDoesNotSupportQuickPower
-    }
-
-    private func encodeEncryptedPowerActionRequest(
-        action: PowerActionKind,
-        requestID: UUID,
-        session: inout TransportSession
-    ) throws(NetworkAdapterError) -> Data {
-        let frameBytes: Data
-        do {
-            let control: ControlMessage = switch action {
-            case .lock:
-                .lockMac(requestID: requestID)
-            case .sleep:
-                .sleepMac(requestID: requestID)
-            }
-            let payload = try control.encode()
-            frameBytes = try WireFrame(channel: .control, payload: payload).encode()
-        } catch {
-            throw .protocolViolation(error)
-        }
-        return try encryptHandshakeMessage(&session, plaintext: frameBytes)
-    }
-
-    private func decodeEncryptedPowerActionResult(
-        _ ciphertext: Data,
-        expectedRequestID: UUID,
-        expectedAction: PowerActionKind,
-        session: inout TransportSession
-    ) throws(NetworkAdapterError) -> PowerActionResult {
-        let plaintext = try decryptHandshakeMessage(&session, ciphertext: ciphertext)
-        let frame: WireFrame
-        let message: ControlMessage
-        do throws(ProtocolError) {
-            frame = try WireFrame.decode(plaintext)
-            guard frame.channel == .control else {
-                throw .invalidState(expected: "control", actual: "\(frame.channel)")
-            }
-            message = try ControlMessage.decode(frame.payload)
-        } catch {
-            throw .protocolViolation(error)
-        }
-        guard case let .powerActionResult(result) = message,
-              result.requestID == expectedRequestID,
-              result.action == expectedAction
-        else {
-            throw .protocolViolation(.invalidState(expected: "powerActionResult", actual: "otherControl"))
-        }
-        return result
     }
 }
