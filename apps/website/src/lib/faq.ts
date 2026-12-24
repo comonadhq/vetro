@@ -29,7 +29,7 @@ export const faqs = [
     question: "Do I have to open a router port?",
     answer: [
       text(
-        "No. At home, Vetro connects over your Wi-Fi. Away from home it uses Tailscale built into Vetro, or with Vetro Personal your own Cloudflare Tunnel. Neither needs a router port.",
+        "No. At home, Vetro connects over your Wi-Fi. Away from home it uses Tailscale built into Vetro, or your own Cloudflare Tunnel. Neither needs a router port.",
       ),
     ],
   },
@@ -42,10 +42,10 @@ export const faqs = [
     ],
   },
   {
-    question: "What does Vetro cost, and what is free?",
+    question: "What does Vetro cost?",
     answer: [
       text(
-        "Vetro for Mac is free, and one paired Mac is free over Wi-Fi or Tailscale. Vetro Personal is $15.99 a year or $39.99 once, in US dollars, and you buy it in the iPhone and iPad app. It adds unlimited Macs, Device Groups, and your own Cloudflare Tunnel.",
+        "Vetro for Mac is free. The iPhone and iPad app has one plan with every function for all your Macs. Try everything for 3 days, then pay $24.99 a year or $49.99 once, in US dollars. The 3 free days come with the yearly plan. Before you pay, you can pair a Mac and run Connection Check. If your plan ends, your paired Macs stay in the app.",
       ),
     ],
   },

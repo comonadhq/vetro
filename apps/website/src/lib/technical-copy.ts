@@ -12,7 +12,7 @@ export const routeRuns: readonly TextRun[] = [
     "On your Wi-Fi, Bonjour finds the Mac and the session runs over QUIC. For Tailscale, sign in on the Mac under Settings, then Remote Access, and finish in the browser. The QR code pairs the iPhone or iPad with the Mac. The phone or iPad signs in to the same Tailscale account on its own. You don't install the Tailscale app. ",
   ),
   text(
-    "Cloudflare Tunnel: Vetro fetches a pinned copy of Cloudflare's tunnel tool, so you don't have to install it. Input and video use two separate lanes, /v1/ws/control and /v1/ws/media, so a click doesn't queue behind a video frame. The Mac can require a Cloudflare Access token before it accepts the connection. A Quick Tunnel is part of Vetro Personal, stays off until you turn it on, needs approval on the Mac, and closes when idle.",
+    "Cloudflare Tunnel: Vetro fetches a pinned copy of Cloudflare's tunnel tool, so you don't have to install it. Input and video use two separate lanes, /v1/ws/control and /v1/ws/media, so a click doesn't queue behind a video frame. The Mac can require a Cloudflare Access token before it accepts the connection. A Quick Tunnel stays off until you turn it on, needs approval on the Mac, and closes when idle.",
   ),
 ];
 

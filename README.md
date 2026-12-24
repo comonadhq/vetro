@@ -40,7 +40,7 @@ Vetro is open-source remote control for a Mac you own. **Vetro for Mac** (`Vetro
 
 > **Status:** Beta. The current Host pre-release is [`v1.0.0-rc.5`](https://github.com/comonadhq/vetro/releases/tag/v1.0.0-rc.5). Install it from the Homebrew cask `vetro-host@beta` or the notarized DMG on that release. The iPhone and iPad Client is in this repository. A browser Client (`apps/ClientWeb`, Safari 26+ WebCodecs) is a later milestone and is not in this tree.
 
-The macOS app (**Vetro for Mac**) is free in every build. App Store builds of **Vetro** for iPhone and iPad check entitlements on device with StoreKit 2 and no third-party billing SDK. Billing-disabled builds are documented only in [docs/self-building.md](./docs/self-building.md).
+The macOS app (**Vetro for Mac**) is free in every build. The App Store build of **Vetro** for iPhone and iPad has one plan with every function for all your Macs. The yearly plan has 3 free days and then costs $24.99 a year. The one-time purchase costs $49.99. The app checks the plan on device with StoreKit 2 and no third-party billing SDK. Billing-disabled builds are documented only in [docs/self-building.md](./docs/self-building.md).
 
 ## Features
 

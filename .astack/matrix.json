@@ -831,6 +831,20 @@
       ]
     },
     {
+      "criterion": "SITE-PLAN-1",
+      "controls": [
+        "site-one-plan",
+        "site-price-first"
+      ]
+    },
+    {
+      "criterion": "SITE-APP-PAGES-1",
+      "controls": [
+        "site-privacy-frame",
+        "site-mac-address"
+      ]
+    },
+    {
       "criterion": "SITE-CREDIT-1",
       "controls": [
         "site-trademark-credit"

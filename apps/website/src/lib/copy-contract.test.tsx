@@ -6,6 +6,11 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import GuidePage from "@/app/guides/[slug]/page";
+import GuidesLayout from "@/app/guides/layout";
+import NotFound from "@/app/not-found";
+import MacDownloadPage from "@/app/mac/page";
+import HomePage from "@/app/page";
+import PrivacyLayout from "@/app/privacy/layout";
 import PrivacyPolicyPage, { metadata as privacyPageMetadata } from "@/app/privacy/page";
 import { DownloadBand } from "@/components/home/download-band";
 import { Hero } from "@/components/home/hero";
@@ -39,6 +44,8 @@ import { plainText } from "@/lib/rich-text";
 import { privacyPolicy } from "@/lib/privacy-policy";
 import { site } from "@/lib/site";
 import sitemap from "@/app/sitemap";
+
+import nextConfig from "../../next.config";
 
 test("the pairing walkthrough shows the guide-link QR and hides manual pairing details", async () => {
   const slug = "pair-iphone-and-mac";
@@ -119,7 +126,7 @@ test("home title, description, and h1", () => {
   assert.ok(site.title.length <= 60);
   assert.equal(
     site.description,
-    "Vetro is open-source remote control for your Mac, built for iPhone and iPad. Read the code, build the apps yourself. End-to-end encrypted. One Mac is free.",
+    "Vetro is open-source remote control for your Mac, built for iPhone and iPad. End-to-end encrypted. 3 free days, then $24.99 a year or $49.99 once.",
   );
   assert.ok(site.description.length <= 155);
   assert.equal(site.h1, "Open-source Mac remote for iPhone and iPad");
@@ -192,14 +199,15 @@ test("software application offers match the on-page prices", () => {
   assert.equal(data.operatingSystem, "macOS 26 or later");
   assert.equal(data.softwareVersion, site.version);
   const prices = data.offers.map((offer) => offer.price);
-  assert.deepEqual(prices, ["0", "15.99", "39.99"]);
+  assert.deepEqual(prices, ["0", "24.99", "49.99"]);
   assert.ok(data.offers.every((offer) => offer.priceCurrency === "USD"));
   assert.equal("aggregateRating" in data, false);
-  const personalPlan = plans.find((plan) => plan.title === "Vetro Personal");
-  const freeAnswer = faqs.find((item) => item.question === "What does Vetro cost, and what is free?");
-  assert.ok(personalPlan);
-  assert.ok(freeAnswer);
-  for (const visible of [plainText(personalPlan.body), faqAnswerText(freeAnswer)]) {
+  const paidPlan = plans.find((plan) => plan.title === "Vetro for iPhone and iPad");
+  const priceAnswer = faqs.find((item) => item.question === "What does Vetro cost?");
+  assert.ok(paidPlan);
+  assert.ok(priceAnswer);
+  for (const visible of [plainText(paidPlan.body), faqAnswerText(priceAnswer)]) {
+    assert.match(visible, /The 3 free days come with the yearly plan/);
     for (const price of prices.filter((price) => price !== "0")) {
       assert.ok(visible.includes(`$${price}`), `${price} in ${visible}`);
     }
@@ -407,7 +415,7 @@ test("the four guides are in the sitemap with their own titles", () => {
   assert.equal(Array.isArray(twitterImages) ? twitterImages[0] : twitterImages, "/guides/twitter-image");
   assert.equal(
     guides.find((guide) => guide.slug === "do-i-need-tailscale")?.description,
-    "Not at home. Vetro uses your Wi-Fi on your own network. Away from home, sign in to Tailscale in Vetro. Vetro Personal adds a Cloudflare Tunnel.",
+    "Not at home. Vetro uses your Wi-Fi on your own network. Away from home, sign in to Tailscale in Vetro, or use your own Cloudflare Tunnel.",
   );
 });
 
@@ -418,7 +426,7 @@ test("visible copy leaves out the unsettled lines and the old technical wording"
     /fallback prices/i,
     /AssistiveTouch/i,
     /plug in a screen/i,
-    /24\.99|49\.99|[^0-9]7\.99|14\.99/,
+    /15\.99|39\.99|[^0-9]7\.99|14\.99/,
     /[^0-9]9\.99|Tunnels plan/i,
     /no telemetry/i,
     /Native speed/,
@@ -460,38 +468,56 @@ function copyStrings(value: unknown): string[] {
   return [];
 }
 
-test("each offer of a Cloudflare Tunnel says that it is part of Vetro Personal", () => {
-  const sentences = copyStrings([
-    codePoints,
-    routeCards,
-    abilityBlocks,
-    whereItems,
-    showcaseSlides,
-    macAppTabs,
-    faqs,
-    guides,
-    plans,
-    steps,
-    specsRows,
-  ]).flatMap(
-    (copy) => copy.split(/(?<=[.!?])\s+/).filter((sentence) => sentence.trim().length > 0),
-  );
-  const offers = sentences.flatMap((sentence, index) =>
-    /\b(use|using)\b[^.]*\bCloudflare Tunnel\b/i.test(sentence)
-      ? [{ sentence, before: sentences[index - 1] ?? "", after: sentences[index + 1] ?? "" }]
-      : [],
-  );
-  assert.ok(offers.length > 0);
-  for (const { sentence, before, after } of offers) {
-    const named =
-      /\bPersonal\b/.test(sentence) ||
-      /\bPersonal\b/.test(before) ||
-      /Both tunnels are part of Vetro Personal/.test(after);
-    assert.ok(named, sentence);
+test("the site offers one plan and no free Mac [control:site-one-plan]", () => {
+  const oldOffers = [/Vetro Personal/, /free tier/i, /\bOne (paired )?Mac (is )?free/i, /Device Groups/];
+  const files = walk("src").filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
+  assert.ok(files.length > 0);
+  for (const file of files.filter((file) => !file.endsWith("privacy-policy.ts"))) {
+    const source = readFileSync(file, "utf8");
+    for (const offer of oldOffers) {
+      assert.doesNotMatch(source, offer, file);
+    }
   }
-  for (const sentence of sentences) {
-    assert.doesNotMatch(sentence, /not the free tier/i);
+});
+
+test("the price stands before the download button [control:site-price-first]", () => {
+  for (const section of [<Hero key="hero" />, <DownloadBand key="download" />]) {
+    const visible = visibleText(renderToStaticMarkup(section));
+    const price = visible.indexOf("$24.99 a year");
+    assert.ok(price >= 0, visible);
+    assert.ok(price < visible.indexOf("Download for Mac"), visible);
   }
+});
+
+test("the privacy page, which the App Store app opens, links no guide, no source and no self-build [control:site-privacy-frame]", () => {
+  const page = renderToStaticMarkup(
+    <PrivacyLayout>
+      <PrivacyPolicyPage />
+    </PrivacyLayout>,
+  );
+  const links = [...page.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? "");
+  assert.ok(links.includes(`mailto:${site.securityEmail}`));
+  assert.deepEqual(links.filter((href) => /guides|github|build|#code/.test(href)), []);
+  assert.doesNotMatch(visibleText(page), /build from source|source on github|build vetro yourself/i);
+  const otherPages = [<HomePage key="home" />, <NotFound key="missing" />, <GuidesLayout key="guides">{null}</GuidesLayout>];
+  for (const other of otherPages) {
+    assert.match(renderToStaticMarkup(other), /Source on GitHub/);
+  }
+});
+
+test("the short address downloads Vetro on a Mac and shows itself on each other device [control:site-mac-address]", async () => {
+  assert.deepEqual(await nextConfig.redirects?.(), [
+    {
+      source: "/mac",
+      has: [{ type: "header", key: "user-agent", value: ".*Macintosh.*" }],
+      destination: `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`,
+      permanent: false,
+    },
+  ]);
+  const page = renderToStaticMarkup(<MacDownloadPage />);
+  assert.match(visibleText(page), /Open this address on your Mac.*vetro\.comonad\.co\.uk\/mac/);
+  const links = [...page.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? "");
+  assert.deepEqual(links, ["/", site.dmgUrl, `mailto:${site.securityEmail}`]);
 });
 
 test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark that the site names [control:site-trademark-credit]", () => {
@@ -546,8 +572,8 @@ test("llms files, sitemap dates, language and structured data stay in sync", () 
   assert.doesNotMatch(llms, /Coming in 1\.0/);
   assert.doesNotMatch(llms, /Later You can/);
   assert.doesNotMatch(llms, /no telemetry/i);
-  assert.match(llms, /\$15\.99/);
-  assert.match(llms, /\$39\.99/);
+  assert.match(llms, /\$24\.99/);
+  assert.match(llms, /\$49\.99/);
   const entries = sitemap();
   const lastModDay = (value: Date | string | undefined) => {
     if (value instanceof Date) {
