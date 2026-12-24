@@ -36,6 +36,14 @@ extension WorkspaceStore {
 
     func openPlanPage() {
         triggerSurfaceLaunchSheetDismissal(keepsPlanPage: true)
+        showPlanPage()
+    }
+
+    func showPlanPage() {
+        if !isPlanPagePresented {
+            payment.purchaseMessage = nil
+            payment.restoreMessage = nil
+        }
         isPlanPagePresented = true
     }
 

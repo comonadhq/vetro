@@ -401,7 +401,7 @@ private extension WorkspaceRootView {
                 store.openMac(host)
             }
         case .planPage:
-            store.isPlanPagePresented = true
+            store.showPlanPage()
         case let .tailnetSignIn(sheet):
             store.tailnetSignInSheet = sheet
         }

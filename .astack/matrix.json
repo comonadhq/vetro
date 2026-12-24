@@ -786,7 +786,8 @@
       "criterion": "PAGE-5",
       "controls": [
         "payment-failures",
-        "client-restore-results"
+        "client-restore-results",
+        "plan-page-old-result"
       ]
     },
     {

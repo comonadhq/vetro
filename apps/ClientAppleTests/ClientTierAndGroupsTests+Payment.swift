@@ -362,6 +362,19 @@ extension ClientTierAndGroupsTests {
         #expect(result.message.map { String(localized: $0) } == row.line)
     }
 
+    @Test("The payment page opens with no result of an earlier restore [control:plan-page-old-result]")
+    func planPageOpensWithNoEarlierResult() async {
+        let store = makePaymentStore(CountingStoreKitClient())
+        await store.refreshEntitlement()
+        _ = await store.restorePurchases()
+        #expect(store.payment.restoreMessage != nil)
+
+        store.openPlanPage()
+
+        #expect(store.isPlanPagePresented)
+        #expect(store.payment.restoreMessage == nil)
+    }
+
     private func makePaymentStore(_ billing: CountingStoreKitClient, defaults: UserDefaults? = nil) -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
         return WorkspaceStore(
