@@ -49,11 +49,13 @@
         let isViewOnly: Bool
         let showShortcutBar: Bool
         let showsUnlabeledButtonControl: Bool
+        let showsKeptCommands: Bool
 
         init(arguments: [String]) {
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
             showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
+            showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
         }
     }
 
@@ -200,9 +202,12 @@
                 )
             }
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
-            if fixture == .commands || fixture == .commandsStart {
+            if fixture == .commands || fixture == .commandsStart || flags.showsKeptCommands {
                 store.setShortcutBarVisible(true)
-                store.productivity.menus = MenuFixture.state(hasWord: fixture == .commands)
+                store.productivity.menus = MenuFixture.state(
+                    isSheetPresented: !flags.showsKeptCommands,
+                    hasWord: fixture == .commands
+                )
                 store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
                 store.sessionStateMachine = (try? MenuFixture.agreedSession()) ?? store.sessionStateMachine
             }
@@ -218,7 +223,7 @@
     private enum MenuFixture {
         static let appID = "com.apple.TextEdit"
 
-        static func state(hasWord: Bool) -> ClientMenuState {
+        static func state(isSheetPresented: Bool, hasWord: Bool) -> ClientMenuState {
             guard let bundleID = try? FrontmostAppBundleID(appID),
                   let app = try? MenuApp(bundleID: bundleID, name: "TextEdit")
             else {
@@ -233,10 +238,18 @@
             ].compactMap(\.self)
             let matches = try? MenuMatches(app: app, rows: rows, hasMore: true)
             return ClientMenuState(
-                isSheetPresented: true,
+                isSheetPresented: isSheetPresented,
                 word: hasWord ? "sa" : "",
                 outcome: hasWord ? matches.map(MenuSearchOutcome.found) : nil,
-                kept: rows.prefix(2).map(\.command)
+                kept: rows.prefix(2).map(\.command),
+                keptRows: Dictionary(uniqueKeysWithValues: rows.prefix(2).map { row in
+                    let isAvailable = row.command.title == "Save"
+                    return (row.command, MenuCommandMatch(
+                        command: row.command,
+                        isAvailable: isAvailable,
+                        shortcut: row.shortcut
+                    ))
+                })
             )
         }
 

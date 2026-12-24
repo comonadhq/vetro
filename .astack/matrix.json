@@ -2185,6 +2185,10 @@
       "criterion": "MENU-KEEP-1",
       "controls": [
         "client-menu-kept",
+        "client-menu-kept-off",
+        "menu-exact-path",
+        "client-menu-kept-silent",
+        "client-menu-kept-typing",
         "client-menu-kept-blocked"
       ]
     },

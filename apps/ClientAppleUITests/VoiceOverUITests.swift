@@ -111,6 +111,25 @@ final class VoiceOverUITests: XCTestCase {
         )
     }
 
+    func testKeptCommandsHaveTheirNamesAndTheirState() throws {
+        let app = launch("workspace-commands-start")
+        let rows = app.buttons.matching(identifier: "commands.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(rows.element(boundBy: 0).label, "Save, File, Command S")
+        XCTAssertEqual(
+            rows.element(boundBy: 1).label,
+            "Save As…, File · Not available now, Option Shift Command S"
+        )
+        XCTAssertFalse(rows.element(boundBy: 1).isEnabled)
+
+        let bar = launch("workspace-split", extraArguments: ["--vetro-ui-test-kept-command"])
+        let kept = bar.buttons.matching(identifier: "workspace.keptCommand")
+        XCTAssertTrue(kept.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(kept.element(boundBy: 0).label, "Save, File")
+        XCTAssertEqual(kept.element(boundBy: 1).label, "Save As…, File")
+        try performStrictAudit(on: bar, screen: "workspace-split-kept-command")
+    }
+
     func testFullSessionVoiceOverAudit() throws {
         let app = launch("workspace-full-touch")
         let videoSurface = app.otherElements["workspace.videoSurface"]

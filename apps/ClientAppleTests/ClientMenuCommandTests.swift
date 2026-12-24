@@ -193,6 +193,70 @@ struct ClientMenuCommandTests {
         await phone.stop()
     }
 
+    @Test("A kept command that is off shows as off before the first letter [control:client-menu-kept-off]")
+    func keptCommandThatIsOff() async throws {
+        let phone = try await MenuPhone.start(keeping: ["Save", "Close"])
+        let (save, close) = try (phone.command("Save"), phone.command("Close"))
+
+        phone.store.openMenuSearch()
+        let first = try await phone.nextSearch()
+        #expect(first.word == "File ▸ Save")
+        #expect(await phone.searches().count == 1)
+        try await phone.receive(.menuSearchAnswer(requestID: first.id, phone.found("Save", isAvailable: false)))
+        let second = try await phone.nextSearch(after: 1)
+        #expect(second.word == "File ▸ Close")
+        try await phone.receive(.menuSearchAnswer(requestID: second.id, phone.found("Close")))
+        try await phone.wait { phone.store.menus.keptCheck == nil }
+
+        #expect([save, close].map { phone.store.keptRow($0).isAvailable } == [false, true])
+        #expect(phone.store.menus.keptRows.count == 2)
+        #expect(phone.store.menus.rows.isEmpty)
+        #expect(await phone.searches().count == 2)
+        phone.store.closeMenuSearch()
+        #expect(phone.store.menus.keptRows.isEmpty)
+        await phone.stop()
+    }
+
+    @Test("A menu that does not respond does not stop the next question [control:client-menu-kept-silent]")
+    func silentMenuDoesNotStopTheChain() async throws {
+        let phone = try await MenuPhone.start(keeping: ["Save", "Close"])
+        phone.store.openMenuSearch()
+        let first = try await phone.nextSearch()
+        try await phone.receive(.menuSearchAnswer(
+            requestID: first.id,
+            .notResponding(MenuApp(bundleID: MenuPhone.appID(), name: "Editor"))
+        ))
+        let second = try await phone.nextSearch(after: 1)
+        try await phone.receive(.menuSearchAnswer(requestID: second.id, phone.found("Close", isAvailable: false)))
+        try await phone.wait { phone.store.menus.keptCheck == nil }
+
+        #expect([first.word, second.word] == ["File ▸ Save", "File ▸ Close"])
+        #expect(try ["Save", "Close"].map { try phone.store.keptRow(phone.command($0)).isAvailable }
+            == [true, false])
+        await phone.stop()
+    }
+
+    @Test("Typing ends the questions, and an empty word starts them again [control:client-menu-kept-typing]")
+    func typingEndsTheQuestions() async throws {
+        let phone = try await MenuPhone.start(keeping: ["Save", "Close"])
+        phone.store.openMenuSearch()
+        let first = try await phone.nextSearch()
+        phone.store.setMenuSearchWord("close")
+        _ = try await phone.nextSearch(after: 1)
+        try await phone.receive(.menuSearchAnswer(requestID: first.id, phone.found("Save", isAvailable: false)))
+        try await phone.receive(.ping(timestampMs: 5))
+        try await phone.wait { await phone.transport.sentControlMessages.contains(.pong(timestampMs: 5)) }
+        let wordsWhileTyping = await phone.searches().map(\.word)
+        let rowsWhileTyping = phone.store.menus.keptRows
+
+        phone.store.setMenuSearchWord("")
+
+        #expect(wordsWhileTyping == ["File ▸ Save", "close"])
+        #expect(rowsWhileTyping.isEmpty)
+        #expect(try await phone.nextSearch(after: 2).word == "File ▸ Save")
+        await phone.stop()
+    }
+
     @Test("One damaged entry does not delete the other kept commands")
     func damagedEntryIsDropped() throws {
         let defaults = try #require(UserDefaults(suiteName: "vetro.menu.\(UUID().uuidString)"))
@@ -247,6 +311,16 @@ private struct MenuPhone {
         return Self(store: store, transport: transport)
     }
 
+    static func start(keeping titles: [String]) async throws -> Self {
+        let phone = try await start(defaults: UserDefaults(suiteName: "vetro.menu.\(UUID().uuidString)"))
+        try await phone.receive(.frontmostApp(appID()))
+        try await phone.wait { phone.store.frontmostAppBundleID != nil }
+        for title in titles {
+            try phone.store.setKept(true, phone.command(title))
+        }
+        return phone
+    }
+
     static func appID() throws -> FrontmostAppBundleID {
         try FrontmostAppBundleID("com.example.editor")
     }
@@ -259,8 +333,8 @@ private struct MenuPhone {
         try MenuCommandName(app: Self.appID(), path: ["File", title])
     }
 
-    func found(_ title: String) throws -> MenuSearchOutcome {
-        let row = try MenuCommandMatch(command: command(title), isAvailable: true, shortcut: nil)
+    func found(_ title: String, isAvailable: Bool = true) throws -> MenuSearchOutcome {
+        let row = try MenuCommandMatch(command: command(title), isAvailable: isAvailable, shortcut: nil)
         let app = try MenuApp(bundleID: Self.appID(), name: "Editor")
         return try .found(MenuMatches(app: app, rows: [row], hasMore: false))
     }

@@ -70,11 +70,7 @@ struct CommandsSheetView: View {
         if !store.keptCommandsOfFrontApp.isEmpty {
             KitCard {
                 ForEach(store.keptCommandsOfFrontApp, id: \.self) { command in
-                    commandRow(MenuCommandMatch(
-                        command: command,
-                        isAvailable: store.canUseMenuCommands,
-                        shortcut: nil
-                    ))
+                    commandRow(store.keptRow(command))
                 }
             }
         }

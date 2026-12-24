@@ -50,6 +50,6 @@ extension MenuCommandName {
     }
 
     var menuPath: String {
-        path.dropLast().joined(separator: " ▸ ")
+        path.dropLast().joined(separator: Self.pathSeparator)
     }
 }

@@ -1,7 +1,11 @@
+import CoreProtocol
 import Foundation
 
 enum MenuWordMatch {
     static func rank(of path: [String], for text: String) -> Int? {
+        guard !text.contains(MenuCommandName.pathSeparator) else {
+            return path.joined(separator: MenuCommandName.pathSeparator) == text ? 0 : nil
+        }
         let words = fold(text).split(separator: " ")
         guard let title = path.last.map(fold), !words.isEmpty else {
             return nil
