@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "change": "tailnet-access-end",
+  "base": "f45635bcadf6a1ae6ed0449e23c59ea9da72ca0f",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "NODELOSS-2"
+    },
+    {
+      "path": "Sources/TransportCore/**",
+      "obligation": "NODELOSS-2"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "obligation": "NODELOSS-2"
+    },
+    {
+      "path": "Packages/VetroTailnet/**",
+      "obligation": "NODELOSS-2"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "NODELOSS-2"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "STATE-KEY-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "STATE-KEY-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "STATE-KEY-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "STATE-KEY-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "NODELOSS-2"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "NODELOSS-2"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "NODELOSS-2"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/HostTailnet.swift",
+      "symbol": "HostTailnet"
+    },
+    "terms": [
+      "Tailnet Node",
+      "Session",
+      "Pairing"
+    ],
+    "invariants": [
+      {
+        "name": "A denied peer has no tailnet Session after a status read.",
+        "modelRef": "NoSessionForADeniedPeer"
+      },
+      {
+        "name": "After a Sign Out, no saved key opens a backup from before it.",
+        "modelRef": "NoKeyOpensABackupFromBeforeASignOut"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D4"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "NODELOSS-2",
+        "STATE-KEY-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The tailnet Session of a peer and the sealed state file of the node."
+    },
+    "objects": [
+      {
+        "name": "CheckedPeer",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "TailnetPeerVerdict"
+        }
+      },
+      {
+        "name": "KeptOrEndedSession",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "updateTrackedConnection"
+        }
+      },
+      {
+        "name": "ErasedState",
+        "link": {
+          "path": "Sources/NetworkAdapters/TailnetNodeRuntime.swift",
+          "symbol": "eraseState"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "lookUpPeer",
+        "from": "CheckedPeer",
+        "to": "KeptOrEndedSession",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostTailnet.swift",
+          "symbol": "whois"
+        },
+        "effects": [
+          "network"
+        ]
+      },
+      {
+        "name": "eraseAfterSignOut",
+        "from": "KeptOrEndedSession",
+        "to": "ErasedState",
+        "link": {
+          "path": "Sources/NetworkAdapters/TailnetNodeRuntime.swift",
+          "symbol": "signOut"
+        },
+        "effects": [
+          "network",
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two ends are equal when the open tailnet Sessions, the state files and the saved key are equal.",
+    "laws": [],
+    "typedWitness": "Tests/NetworkAdaptersTests/TailnetPeerRecheckTests.swift"
+  },
+  "abstraction": {
+    "hides": "The arbiter hides the whois call, its time limit and the count of unproven checks.",
+    "callersKnow": [
+      "One call checks each tailnet Session.",
+      "A Sign Out returns only after the key and the files are erased, or it names what stays."
+    ],
+    "deletionTest": "Without the check in the arbiter, the Tailnet Node must know each Session and its peer.",
+    "alternatives": [
+      {
+        "name": "End the Session of an offline peer at once",
+        "rejectedBecause": "A phone that changes its network can lose its connection to the coordination server for a moment, and its Session still works."
+      },
+      {
+        "name": "Use a missing online flag as offline",
+        "rejectedBecause": "The server can hide that flag, so each peer then loses its Session."
+      },
+      {
+        "name": "Only delete the state files at a Sign Out",
+        "rejectedBecause": "A backup or a disk snapshot of the files opens with the key that stays."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostTailnet.swift",
+          "symbol": "follow"
+        },
+        "modelAction": "ReadNodeLoss"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "recheckTailnetPeers"
+        },
+        "modelAction": "CheckPeer"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "authorizeTailscalePeer"
+        },
+        "modelAction": "Connect"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/TailnetNodeRuntime.swift",
+          "symbol": "signOut"
+        },
+        "modelAction": "SignOut"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/TailnetNodeRuntime.swift",
+          "symbol": "signIn"
+        },
+        "modelAction": "SignIn"
+      }
+    ],
+    "omitted": [
+      "The backup and the changes of the node and the peer come from outside of the app.",
+      "The model has one peer and one Session. The limit of checks is 3 in the model and 15 in the app."
+    ]
+  },
+  "model": {
+    "module": "formal/TailnetAccessEnd.tla",
+    "config": "formal/TailnetAccessEnd.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One peer, one Session, 2 Sign Outs and a limit of 3 unproven checks."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoSessionWhileTheNodeWaitsForApproval",
+      "NoSessionForADeniedPeer",
+      "NoSessionForAPeerThatStaysUnproven",
+      "NoKeyOpensABackupFromBeforeASignOut"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/TailnetAccessEnd.tla",
+      "action": "ReadNodeLoss",
+      "original": "    /\\ seenNode' = node\n    /\\ session' = FALSE\n    /\\ UNCHANGED <<node, peer, verdict, unprovenChecks, stateVars>>",
+      "replacement": "    /\\ seenNode' = node\n    /\\ UNCHANGED <<node, peer, verdict, unprovenChecks, session, stateVars>>",
+      "defect": "A node that waits for approval keeps its tailnet Session.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSessionWhileTheNodeWaitsForApproval"
+      }
+    },
+    {
+      "file": "formal/TailnetAccessEnd.tla",
+      "action": "CheckPeer",
+      "original": "    /\\ session' = (peer = \"allowed\" \\/ (peer",
+      "replacement": "    /\\ session' = (peer # \"unproven\" \\/ (peer",
+      "defect": "The Host checks the peer again and ignores that the policy denies it.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSessionForADeniedPeer"
+      }
+    },
+    {
+      "file": "formal/TailnetAccessEnd.tla",
+      "action": "CheckPeer",
+      "original": "(peer = \"unproven\" /\\ unprovenChecks + 1 < CheckLimit)",
+      "replacement": "(peer = \"unproven\" /\\ unprovenChecks < CheckLimit)",
+      "defect": "The Host keeps an unproven peer after the last permitted check.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSessionForAPeerThatStaysUnproven"
+      }
+    },
+    {
+      "file": "formal/TailnetAccessEnd.tla",
+      "action": "SignOut",
+      "original": "    /\\ key' = key + 1\n",
+      "replacement": "    /\\ key' = key\n",
+      "defect": "A Sign Out keeps the saved key, so a backup of the state file opens.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoKeyOpensABackupFromBeforeASignOut"
+      }
+    }
+  ],
+  "limits": [
+    "No test uses the real coordination server. A person must take the approval away from a live device one time.",
+    "The backup exclusion does not remove the folder from old backups or from disk snapshots. The new key closes those copies."
+  ]
+}
