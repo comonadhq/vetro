@@ -31,6 +31,23 @@ struct HostDisplaySetTests {
         #expect(try answer.surface == (Self.surface(of: Self.external)))
     }
 
+    @Test("A display with a new size gets a new picture and a new click area [control:host-display-set-area]")
+    func newSizeGetsANewClickArea() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        let first = try await harness.awaitNextSurfaceOutcome()
+
+        let resized = DisplayDescriptor(id: 1, name: "Built-in", width: 1440, height: 900, scaleFactor: 2)
+        await harness.captureSource.setDisplays([resized, Self.external])
+        await harness.controller.handleSystemDisplaysReconfigured()
+
+        let next = try await harness.awaitNextSurfaceOutcome()
+        #expect(next.surfaceRevision == first.surfaceRevision + 1)
+        #expect(try next.surface == (Self.surface(of: resized)))
+        await harness.controller.handleSystemDisplaysReconfigured()
+        #expect(harness.controller.activeSurfaceOutcome?.surfaceRevision == next.surfaceRevision)
+    }
+
     private static let builtIn = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
     private static let external = DisplayDescriptor(id: 2, name: "External", width: 1920, height: 1080, scaleFactor: 2)
 

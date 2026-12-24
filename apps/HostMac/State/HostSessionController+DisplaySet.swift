@@ -20,6 +20,11 @@ extension HostSessionController {
               !displays.contains(where: { $0.id == activeInfo.displayID })
         else {
             await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
+            if await hasActiveDisplayChanged(displays), isHosting, activeSessionID == sessionID {
+                await withPendingSurfaceActivation(sessionID: sessionID, on: arbiter) {
+                    await restartActiveSurface(sessionID: sessionID, on: arbiter)
+                }
+            }
             return
         }
         await withPendingSurfaceActivation(sessionID: sessionID, on: arbiter) {
@@ -43,5 +48,17 @@ extension HostSessionController {
             )
             await fallbackToAvailableDisplay(fallback, on: arbiter)
         }
+    }
+
+    private func hasActiveDisplayChanged(_ displays: [DisplayDescriptor]) async -> Bool {
+        guard !surfaceState.isCaptureSuppressedByUserStop,
+              case let .display(info) = surfaceState.activeOutcome?.surface,
+              let display = displays.first(where: { $0.id == info.displayID }),
+              case let .ready(.display(_, _, clickArea)) = await inputEngine.currentSurfaceState
+        else {
+            return false
+        }
+        return display.width != UInt32(info.width) || display.height != UInt32(info.height)
+            || displayBoundsResolver(info.displayID).map { $0 != clickArea } ?? false
     }
 }

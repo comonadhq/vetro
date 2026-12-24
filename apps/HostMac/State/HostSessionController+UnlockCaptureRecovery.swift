@@ -355,12 +355,12 @@ extension HostSessionController {
             return
         }
         surfaceState.isUnlockCaptureRestartInFlight = true
-        await runSingleUnlockCaptureRestart(sessionID: sessionID, on: host)
+        await restartActiveSurface(sessionID: sessionID, on: host)
         surfaceState.isUnlockCaptureRestartInFlight = false
         await drainDeferredUnlockRecoveryIfNeeded(sessionID: sessionID, on: host)
     }
 
-    private func runSingleUnlockCaptureRestart(sessionID: UUID, on host: HostSessionArbiter) async {
+    func restartActiveSurface(sessionID: UUID, on host: HostSessionArbiter) async {
         acquireSessionHold(for: sessionID, includeSystem: true, includeDisplay: true)
         let previousOutcome = surfaceState.activeOutcome
         let previousWindow = surfaceState.activeWindowEntry
