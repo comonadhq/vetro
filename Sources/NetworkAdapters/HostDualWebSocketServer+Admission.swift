@@ -103,7 +103,7 @@ extension HostDualWebSocketServer {
         on stream: LoopbackWebSocketStream,
         connectionID: UUID
     ) async {
-        inFlightStreams.removeValue(forKey: connectionID)
+        defer { inFlightStreams.removeValue(forKey: connectionID) }
         guard case let .namedTunnel(accessValidator) = routeMode, let validator = accessValidator else {
             await stream.sendFinalRawBytesAndClose(
                 WebSocketHTTPCodec.errorResponse(statusCode: 404, reason: "Not Found")
@@ -115,10 +115,15 @@ extension HostDualWebSocketServer {
             await sendUpgradeRejectionAndClose(err, on: stream)
             return
         }
+        let authEpoch = serverEpoch
         do throws(NetworkAdapterError) {
             _ = try await validator.validate(jwt: rawJWT)
         } catch {
             await sendUpgradeRejectionAndClose(error, on: stream)
+            return
+        }
+        guard authEpoch == serverEpoch else {
+            await stream.close()
             return
         }
         guard let components = URLComponents(string: "https://vetro.invalid\(request.rawTarget)"),
