@@ -33,8 +33,8 @@ struct BiometryPresentation: Equatable, Sendable {
     let failedMessage: LocalizedStringResource
     let lockoutMessage: LocalizedStringResource
 
-    func unavailableText(isLockedOut: Bool) -> String {
-        String(localized: isLockedOut ? lockoutMessage : unavailableMessage)
+    func problem(isLockedOut: Bool) -> LocalizedStringResource {
+        isLockedOut ? lockoutMessage : unavailableMessage
     }
 }
 

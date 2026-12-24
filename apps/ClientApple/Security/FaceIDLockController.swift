@@ -52,7 +52,7 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
         let canEvaluate = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
         let presentation = biometryPresentation(LAContextBiometryType(context.biometryType))
         guard canEvaluate else {
-            return .unavailable(presentation.unavailableText(isLockedOut: isLockedOut()))
+            return .unavailable(String(localized: presentation.problem(isLockedOut: isLockedOut())))
         }
         do {
             let success = try await context.evaluatePolicy(
@@ -65,9 +65,9 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
             case .userCancel, .appCancel, .systemCancel:
                 return .cancelled
             case .biometryNotAvailable, .biometryNotEnrolled, .passcodeNotSet:
-                return .unavailable(presentation.unavailableText(isLockedOut: false))
+                return .unavailable(String(localized: presentation.problem(isLockedOut: false)))
             case .biometryLockout:
-                return .unavailable(presentation.unavailableText(isLockedOut: true))
+                return .unavailable(String(localized: presentation.problem(isLockedOut: true)))
             default:
                 return .failed(String(localized: presentation.failedMessage))
             }
@@ -169,7 +169,7 @@ final class FaceIDLockController {
     }
 
     var biometryProblem: LocalizedStringResource {
-        authPort.isLockedOut() ? lockPresentation.lockoutMessage : lockPresentation.unavailableMessage
+        lockPresentation.problem(isLockedOut: authPort.isLockedOut())
     }
 
     @discardableResult
