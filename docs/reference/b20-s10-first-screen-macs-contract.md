@@ -35,7 +35,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 
 ## App switcher
 
-- Each inactive moment covers the window when a Mac is paired or found, with App Lock on or off (`WindowPrivacyCoverCoordinator`). The cover shows the Vetro mark.
+- Each inactive moment covers the window when a Mac is paired, found or waits for Tailscale, with App Lock on or off (`WindowPrivacyCoverCoordinator`). The cover shows the Vetro mark.
 - Only the Face ID prompt for Unlock Mac does not cover the picture. When the person leaves during the prompt, the cover shows. In the background, the cover always shows.
 
 ## Screen stays on

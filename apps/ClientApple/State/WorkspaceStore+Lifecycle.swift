@@ -92,7 +92,7 @@ extension WorkspaceStore {
     }
 
     private func coverMacs(in targetWindows: [UIWindow]?) {
-        if !pairedHosts.isEmpty || !discoveredHosts.isEmpty {
+        if !pairedHosts.isEmpty || !discoveredHosts.isEmpty || pendingTailnetPairing != nil {
             privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
         }
     }
