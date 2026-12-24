@@ -35,7 +35,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-space-click` | W1 | One finger moves the pointer, and the Space key is orange and shows Click. |
 | Client | `workspace-tabletop` | W3 | The keyboard in the bottom half, and the bar at the bottom edge. |
 | Client | `workspace-full-touch` | W4 | The Mac picture on the whole screen with direct touch and one floating button. |
-| Client | `surface-notice` | W1 | The surface notice as a glass capsule with a glyph, one line and one action. |
+| Client | `surface-notice` | W1 | The surface notice as rounded glass with a glyph, as many lines as the text needs and one action. |
 | Client | `workspace-blocked` | W1 | The banner names an open password field and the next step, and the button has an orange mark. |
 | Client | `pair-mac` | P5, M1 | The scanner fills the sheet, with a rounded viewfinder and "Enter Details Instead". |
 | Client | `pair-mac-manual` | P5 | The manual page with grouped fields and footnotes. |
@@ -43,7 +43,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `display-focus` | P1, P3 | Grouped cards for Vetro Display, the displays and the Focus Window rows. |
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
 | Client | `privacy-lock` | P1 | The Vetro mark, one title and one glass Unlock button. |
-| Client | `failover-banner` | W1 | The failover banner as a glass capsule. |
+| Client | `failover-banner` | W1 | The failover banner as rounded glass. |
 | Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, and close button. |
 | Client | `settings-general` | P1 | The General page with Appearance options for System, Light and Dark. |
 | Client | `settings-keyboard-trackpad` | P3 | The Keyboard and Trackpad page with Arrange Keys and Gestures. |
@@ -110,7 +110,7 @@ The references are input only. This document uses a neutral key for each referen
 - `QRCameraScannerView.manualEntryButtonTitle` holds that button title. The camera texts name the same button (`apps/ClientApple/Pairing/QRCameraScannerView.swift`).
 - The tailnet sign-in, Windows and Cloudflare Sign-In sheets use the kit cards (`apps/ClientApple/UI/`).
 - `PrivacyLockOverlayView` shows the Vetro mark, one title and a glass Unlock button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`).
-- `FailoverStatusBannerView` is a glass capsule (`apps/ClientApple/UI/FailoverStatusBannerView.swift`).
+- Each message on the Mac picture is a `KitBanner`: rounded glass, all lines of its text and buttons of 44 points. Only the live text of a dictation stops at 2 lines (`apps/ClientApple/UI/Kit/KitBanner.swift`).
 
 ## Client Settings, lobby, iPad full-screen pose and biometry (B12/S2)
 
