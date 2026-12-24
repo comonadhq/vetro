@@ -37,10 +37,9 @@ TurnOff ==
     /\ app = "runs"
     /\ epoch < EpochLimit
     /\ wish' = "off"
-    /\ work' = {}
     /\ epoch' = epoch + 1
     /\ listening' = FALSE
-    /\ UNCHANGED <<devices, app, startEpoch, passPending, signedInAgain, openedAfterQuit>>
+    /\ UNCHANGED <<devices, work, app, startEpoch, passPending, signedInAgain, openedAfterQuit>>
 
 ChangeDevices(count) ==
     /\ app = "runs"
@@ -50,7 +49,6 @@ ChangeDevices(count) ==
 
 ChangeWork(next) ==
     /\ app = "runs"
-    /\ wish = "on"
     /\ work' = next
     /\ passPending' = TRUE
     /\ UNCHANGED <<wish, devices, app, epoch, startEpoch, listening, signedInAgain, openedAfterQuit>>

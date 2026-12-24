@@ -118,6 +118,21 @@ struct HostSharingTests {
         #expect(!controller.isHosting)
     }
 
+    @Test("A new start of sharing on the same page listens again with no phone [control:host-share-same-page]")
+    func newStartOnTheSamePageListens() async {
+        let controller = makeController(settings: .inMemory(wish: .on), store: InMemoryPeerStore())
+        await controller.startManagingSharing(networkPaths: NoNetworkUpdates())
+        await controller.remoteSetupDidOpen()
+
+        await controller.turnSharingOff()
+        let sharesAfterTheStop = controller.isHosting
+        await controller.turnSharingOn()
+
+        #expect(!sharesAfterTheStop)
+        #expect(controller.isHosting)
+        await controller.stopHosting()
+    }
+
     @Test("After an update from the phone, the setup ends the one-time start [control:host-share-update-resume]")
     func setupEndsTheStartAfterAnUpdate() async throws {
         let peer = try makePeer()

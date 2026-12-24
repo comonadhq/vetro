@@ -60,7 +60,7 @@ extension HostSessionController {
 
     func turnSharingOff() async {
         setSharingWish(.off)
-        sharing.setupWork = []
+        sharing.setupWork.remove(.updateResume)
         sharingRetryTask?.cancel()
         await stopHosting()
     }
