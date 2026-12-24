@@ -5,7 +5,8 @@ import Synchronization
 import Testing
 @testable import VetroClient
 
-private let changedNotice = "Face ID or Touch ID changed on this iPhone. Pair this Mac again to unlock it from here."
+private let pairAgain = "Pair this Mac again to unlock it from this iPhone. "
+    + "This is necessary after a change to Face ID or Touch ID."
 
 struct OtherBiometrics: Sendable {
     let paired: Data?
@@ -55,8 +56,9 @@ extension ClientBiometricUnlockTests {
     @Test(
         "An iPhone with other biometrics than at the Pairing asks for no unlock [control:unlock-pairing-biometrics]",
         arguments: [
-            OtherBiometrics(paired: pairedBiometrics, current: Data("one more face".utf8), notice: changedNotice),
-            OtherBiometrics(paired: nil, current: pairedBiometrics, notice: changedNotice),
+            OtherBiometrics(paired: pairedBiometrics, current: Data("one more face".utf8), notice: pairAgain),
+            OtherBiometrics(paired: nil, current: pairedBiometrics, notice: pairAgain),
+            OtherBiometrics(paired: nil, current: nil, notice: pairAgain),
             OtherBiometrics(
                 paired: pairedBiometrics,
                 current: nil,
