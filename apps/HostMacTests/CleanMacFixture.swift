@@ -20,6 +20,7 @@ final class FakeCleanupSystem: CleanupSystemPort {
         var disk = (available: UInt64(100_000_000), total: UInt64(500_000_000))
         var beforeSimulators: @Sendable () -> Void = {}
         var beforeDelete: @Sendable () -> Void = {}
+        var keepsSimulators = false
     }
 
     private let homeDirectoryPath: String
@@ -75,6 +76,9 @@ final class FakeCleanupSystem: CleanupSystemPort {
             }
         }) else {
             return .notAllowed
+        }
+        guard !state.withLock({ $0.keepsSimulators }) else {
+            return .failed
         }
         let folder = homeDirectoryPath + "/Library/Developer/CoreSimulator/Devices/" + id.uuidString
         return (try? FileManager.default.removeItem(atPath: folder)) == nil ? .failed : .deleted

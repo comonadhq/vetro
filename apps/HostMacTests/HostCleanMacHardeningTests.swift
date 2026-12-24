@@ -97,8 +97,16 @@ extension HostCleanMacTests {
         let mac = try await CleanMacSession.start()
         let first = UUID()
         let second = UUID()
+        let goOn = DispatchSemaphore(value: 0)
+        mac.fixture.system.change { $0.beforeSimulators = { _ = goOn.wait(timeout: .now() + 5) } }
         try await mac.send(.scan(requestID: first))
+        try await waitUntilMain { mac.controller.care.cleanupRun?.requestID == first }
+        let firstRun = try #require(mac.controller.care.cleanupRun)
         try await mac.send(.scan(requestID: second))
+        try await waitUntilMain { mac.controller.care.cleanupRun?.requestID == second }
+        #expect(firstRun.stop.isRaised)
+        mac.fixture.system.change { $0.beforeSimulators = {} }
+        goOn.signal()
         let scan = try await mac.receiveScan(requestID: second)
         #expect(scan.groups.map(\.kind) == CleanupGroupKind.allCases)
         #expect(mac.controller.care.previewLedger.latestPreview?.previewID == scan.previewID)
@@ -120,12 +128,7 @@ extension HostCleanMacTests {
     @Test("A simulator that starts while the Mac measures it stays")
     func simulatorThatStartsStays() throws {
         let fixture = try CleanMacFixture()
-        var found: [CleanupTarget] = []
-        fixture.scanner().scan(shouldStop: { false }, report: { step in
-            if case let .group(group, targets) = step, group.kind == .simulators {
-                found = targets
-            }
-        })
+        let found = targets(of: .simulators, in: fixture)
         let system = fixture.system
         let remover = CleanupRemover(scanner: fixture.scanner(now: {
             system.change { state in
@@ -135,11 +138,103 @@ extension HostCleanMacTests {
             }
             return ContinuousClock.now
         }))
-        let end = try remover.remove(#require(found.first), inStep: { step in step()
-            return true
-        })
+        let end = try remover.remove(#require(found.first), inStep: Self.runs)
         #expect(end == .kept(.inUse, removedBytes: 0, recoveryPath: nil))
         #expect(system.deletedSimulators.isEmpty)
+    }
+
+    @Test("A simulator that Apple's tool did not delete is not counted")
+    func failedDeleteIsNotCounted() throws {
+        let fixture = try CleanMacFixture()
+        let simulator = try #require(targets(of: .simulators, in: fixture).first)
+        fixture.system.change { $0.keepsSimulators = true }
+        let end = CleanupRemover(scanner: fixture.scanner()).remove(simulator, inStep: Self.runs)
+        #expect(end == .kept(.removalFailed, removedBytes: 0, recoveryPath: nil))
+    }
+
+    @Test("A folder that the Mac cannot read again in time stays")
+    func unreadFolderStaysAfterTheScan() throws {
+        let fixture = try CleanMacFixture()
+        let folder = try #require(targets(of: .buildData, in: fixture).first)
+        let start = ContinuousClock.now
+        let calls = Mutex(0)
+        let remover = CleanupRemover(scanner: fixture.scanner(now: {
+            start + .seconds(calls.withLock { count in
+                count += 1
+                return count > 1 ? 3600 : 0
+            })
+        }))
+        #expect(remover.remove(folder, inStep: Self.runs) == .kept(.walkTimedOut, removedBytes: 0, recoveryPath: nil))
+        #expect(FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    @Test("After a lost right, the Mac does not touch the next item")
+    func lostRightEndsTheGroup() async throws {
+        let fixture = try CleanMacFixture()
+        let group = CleanupChosenGroup(kind: .buildData, targets: targets(of: .buildData, in: fixture))
+        #expect(group.targets.count == 2)
+        var ended = 0
+        for await step in CleanupRemover(scanner: fixture.scanner()).steps(for: group, inStep: { _ in false }) {
+            if case .ended = step {
+                ended += 1
+            }
+        }
+        #expect(ended == 1)
+    }
+
+    @Test("Stop directly before the delete keeps the simulator and names the person")
+    func stopKeepsTheNextItem() async throws {
+        let mac = try await CleanMacSession.start()
+        let isAtDelete = Mutex(false)
+        let goOn = DispatchSemaphore(value: 0)
+        mac.fixture.system.change { state in
+            state.beforeDelete = {
+                isAtDelete.withLock { $0 = true }
+                _ = goOn.wait(timeout: .now() + 5)
+            }
+        }
+        let scan = try await mac.scan()
+        let simulators = try CleanupSelection([CleanupChoice(kind: .simulators, itemIndexes: [0])])
+        let requestID = UUID()
+        try await mac.send(.clean(requestID: requestID, previewID: scan.previewID, simulators))
+        try await waitUntilMain { isAtDelete.withLock { $0 } }
+        try await mac.send(.stop(requestID: requestID))
+        try await waitUntilMain { mac.controller.care.cleanupRun?.stop.reason == .person }
+        goOn.signal()
+        guard case let .result(_, result) = try await mac.next(for: requestID) else {
+            Issue.record("Expected a result")
+            return
+        }
+        #expect(result.end == .stoppedByPerson)
+        #expect(mac.fixture.system.deletedSimulators.isEmpty)
+        await mac.end()
+    }
+
+    @Test("A right that is gone at the moment of the delete stops the clean")
+    func revokedGrantStopsTheDelete() async throws {
+        let mac = try await CleanMacSession.start()
+        let scan = try await mac.scan()
+        let gate = mac.controller.care.authorityGate
+        mac.fixture.system.change { $0.beforeDelete = { gate.disarm(ifMatching: nil, reason: .refusedViewOnly) } }
+        let path = "~/" + CleanMacFixture.devices + CleanMacFixture.shutDownSimulator.uuidString
+        let result = try await mac.clean(scan, [.simulators: [path]])
+        #expect(result.end == .lostControl)
+        #expect(mac.fixture.system.deletedSimulators.isEmpty)
+        await mac.end()
+    }
+
+    private static let runs: @Sendable (() -> Void) -> Bool = { step in step()
+        return true
+    }
+
+    private func targets(of kind: CleanupGroupKind, in fixture: CleanMacFixture) -> [CleanupTarget] {
+        var found: [CleanupTarget] = []
+        fixture.scanner().scan(shouldStop: { false }, report: { step in
+            if case let .group(group, targets) = step, group.kind == kind {
+                found = targets
+            }
+        })
+        return found
     }
 
     @Test("A simulator stays when the right goes away directly before the delete")

@@ -23,6 +23,14 @@ struct CareTreeRemovalTests {
         #expect(try stages(in: "Library/Caches", of: fixture).isEmpty)
     }
 
+    @Test("A file with a second name outside frees no space")
+    func secondNameFreesNothing() throws {
+        let fixture = try CleanMacFixture()
+        #expect(link(fixture.url(tool + "/deep/item.bin").path, fixture.url("Desktop/outside.bin").path) == 0)
+        #expect(try remove(tool, in: fixture) == CareTreeRemoval(removedBytes: 0))
+        #expect(fixture.exists("Desktop/outside.bin"))
+    }
+
     @Test("A folder that a different one replaced stays complete [control:clean-tree-swap]")
     func replacedFolderStays() throws {
         let fixture = try CleanMacFixture()
@@ -53,8 +61,11 @@ struct CareTreeRemovalTests {
         #expect(fixture.exists("Documents/Vendor/item/run.log"))
     }
 
-    @Test("A lost right stops the removal and gives the rest back with its name [control:clean-tree-interrupt]")
-    func interruptedRemovalGivesTheRestBack() throws {
+    @Test(
+        "A lost right stops the removal and gives the rest back with its name [control:clean-tree-interrupt]",
+        arguments: 3 ... 7
+    )
+    func interruptedRemovalGivesTheRestBack(refusedStep: Int) throws {
         let fixture = try CleanMacFixture()
         for index in 0 ..< 200 {
             try fixture.write(tool + "/many/file-\(index)", bytes: 4096)
@@ -62,7 +73,7 @@ struct CareTreeRemovalTests {
         var steps = 0
         let removal = try remove(tool, in: fixture) { step in
             steps += 1
-            guard steps <= 3 else {
+            guard steps != refusedStep else {
                 return false
             }
             step()
@@ -71,6 +82,7 @@ struct CareTreeRemovalTests {
 
         #expect(removal.refusal == .interrupted)
         #expect(removal.recoveryPath == nil)
+        #expect(steps == refusedStep)
         #expect(fixture.exists(tool))
         let left = try FileManager.default.subpathsOfDirectory(atPath: fixture.url(tool).path).count
         #expect(left > 0 && left < 204)

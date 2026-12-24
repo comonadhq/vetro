@@ -44,9 +44,6 @@ struct CleanupRemover: Sendable {
         case let .success(read): attributes = read
         case let .failure(reason): return .kept(reason, removedBytes: 0, recoveryPath: nil)
         }
-        guard attributes.identity == target.identity else {
-            return .kept(.disappeared, removedBytes: 0, recoveryPath: nil)
-        }
         let openApps = scanner.system.openAppIdentifiers()
         switch scanner.verdict(kind: target.kind, attributes: attributes, openApps: openApps) {
         case let .deny(reason):
