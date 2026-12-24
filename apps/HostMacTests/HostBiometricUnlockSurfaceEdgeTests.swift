@@ -51,6 +51,7 @@ struct HostBiometricUnlockSurfaceEdgeTests {
         await harness.captureSource.simulateWindowInactive(reason: .userStopped)
         try await waitUntilMain { harness.controller.isCaptureActive == false }
         try await Task.sleep(for: .milliseconds(30))
+        #expect(await harness.controller.inputEngine.currentSurfaceState == .unavailable)
         #expect(harness.controller.isCaptureActive == false)
         #expect(await harness.captureSource.startCallCount() == displayStartsBefore)
         #expect(await harness.captureSource.windowStartCallCount() == windowStartsBefore)

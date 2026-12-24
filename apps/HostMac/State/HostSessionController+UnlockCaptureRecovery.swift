@@ -125,8 +125,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
         if reason == .userStopped {
             surfaceState.activeWindowStreamID = nil
-            isCaptureActive = false
-            surfaceState.isCaptureSuppressedByUserStop = true
+            await suppressCaptureAfterUserStop(sessionID: ownerID, on: host)
             await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
             return
         }
@@ -166,7 +165,7 @@ extension HostSessionController {
         surfaceState.activeDisplayStreamID = nil
         isCaptureActive = false
         if reason == .userStopped {
-            surfaceState.isCaptureSuppressedByUserStop = true
+            await suppressCaptureAfterUserStop(sessionID: ownerID, on: sessionArbiter)
             return
         }
         if !power.powerControlPort.isScreenLocked(),
@@ -181,6 +180,18 @@ extension HostSessionController {
             } else if !surfaceState.hasDeferredUnlockRecovery, consumeInactiveFollowUpBudget() {
                 surfaceState.hasDeferredUnlockRecovery = true
             }
+        }
+    }
+
+    func suppressCaptureAfterUserStop(sessionID: UUID, on host: HostSessionArbiter?) async {
+        isCaptureActive = false
+        surfaceState.isCaptureSuppressedByUserStop = true
+        let stoppedToken = surfaceState.activeOutcome.flatMap { outcome in
+            try? SurfaceToken(sessionID: sessionID, revision: outcome.surfaceRevision)
+        }
+        await inputEngine.invalidateSurface(sessionID: sessionID, token: stoppedToken, reason: .captureFailed)
+        if let host {
+            await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         }
     }
 
@@ -317,8 +328,7 @@ extension HostSessionController {
         case .inactiveUserStopped:
             surfaceState.activeDisplayStreamID = nil
             surfaceState.activeWindowStreamID = nil
-            isCaptureActive = false
-            surfaceState.isCaptureSuppressedByUserStop = true
+            await suppressCaptureAfterUserStop(sessionID: sessionID, on: arbiter)
         case .inactiveSystem:
             surfaceState.activeDisplayStreamID = nil
             surfaceState.activeWindowStreamID = nil

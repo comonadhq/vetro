@@ -1,3 +1,4 @@
+import CapturePipeline
 import CoreProtocol
 import Foundation
 import InputEngine
@@ -92,6 +93,64 @@ struct HostInputBlockTests {
 
         #expect(sentBlocks(harness).isEmpty)
         #expect(try harness.capturedWirePayloads().contains(ControlMessage.setInputEnabled(false).encode()))
+    }
+
+    @Test("A stop on the Mac ends input at once, until the phone chooses a display [control:host-user-stop-input]")
+    func stopOnTheMacEndsInputUntilAChoice() async throws {
+        let harness = try await startTwoDisplays()
+        defer { Task { await harness.stop() } }
+        let revision = try await harness.awaitNextSurfaceOutcome().surfaceRevision
+
+        await harness.captureSource.simulateDisplayInactive(reason: .userStopped)
+        try await waitUntilMain { !harness.controller.isCaptureActive }
+        try await sendPointerMove(x: 0.2, revision: revision, on: harness)
+        try await flush(timestampMs: 6, on: harness)
+
+        #expect(await harness.controller.inputEngine.currentSurfaceState == .unavailable)
+        #expect(harness.injector.count() == 0)
+        #expect(sentBlocks(harness) == [.sharingStopped])
+
+        let choice = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 1).encode()
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: choice))
+        let restarted = try await harness.awaitNextSurfaceOutcome().surfaceRevision
+        try await sendPointerMove(x: 0.3, revision: restarted, on: harness)
+        try await flush(timestampMs: 7, on: harness)
+
+        #expect(sentBlocks(harness) == [.sharingStopped, nil])
+        #expect(harness.injector.count() == 1)
+    }
+
+    @Test("A display change does not start the picture again after a stop [control:host-user-stop-display-change]")
+    func displayChangeKeepsTheStop() async throws {
+        let harness = try await startTwoDisplays()
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        let startsBefore = await harness.captureSource.startCallCount()
+        await harness.captureSource.simulateDisplayInactive(reason: .userStopped)
+        try await waitUntilMain { !harness.controller.isCaptureActive }
+
+        await harness.captureSource.setDisplays([Self.secondDisplay])
+        await harness.controller.handleSystemDisplaysReconfigured()
+
+        #expect(await harness.captureSource.startCallCount() == startsBefore)
+        #expect(!harness.controller.isCaptureActive)
+    }
+
+    private static let firstDisplay = DisplayDescriptor(
+        id: 1,
+        name: "Built-in",
+        width: 640,
+        height: 360,
+        scaleFactor: 2
+    )
+    private static let secondDisplay = DisplayDescriptor(id: 2, name: "Desk", width: 640, height: 360, scaleFactor: 1)
+
+    private func startTwoDisplays() async throws -> BiometricUnlockTestHarness {
+        try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            displays: [Self.firstDisplay, Self.secondDisplay]
+        )
     }
 
     private func sentBlocks(_ harness: BiometricUnlockTestHarness) -> [InputBlockReason?] {

@@ -1685,6 +1685,13 @@
       ]
     },
     {
+      "criterion": "SM-STOP-1",
+      "controls": [
+        "host-user-stop-input",
+        "host-user-stop-display-change"
+      ]
+    },
+    {
       "criterion": "CI-LIBRARY-1",
       "controls": [
         "ci-library-check"

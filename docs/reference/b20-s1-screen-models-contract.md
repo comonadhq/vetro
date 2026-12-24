@@ -62,9 +62,10 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 ## Blocked input
 
-- `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then the permissions, View-Only and an open password field.
+- `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then a stop on the Mac, the permissions, View-Only and an open password field.
 - The Host sends `ControlMessage.inputBlock` only when the reason changes. An input event starts the check for a password field, so the Host needs no timer.
 - macOS refuses all remote input while a password field is open, also the pointer. The Host keeps that rule and never types there.
+- When someone stops sharing on the Mac, the Host refuses input at once (`suppressCaptureAfterUserStop` in `apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift`). It starts no picture by itself, also after a display change. The picture starts again when the phone chooses a display or a window, or in a new Session.
 - The Client shows the state and 1 next step in a banner for 6 seconds (`apps/ClientApple/UI/InputBlockBannerView.swift`). A new touch or key press shows it again.
 - The button keeps an orange mark while the block lasts, and VoiceOver reads the state as its value.
 - A Host without feature bit 13 gives no reason. The Client then names View-Only or the locked screen from the older messages.
@@ -91,6 +92,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Given one moving finger, then Space clicks and drags. Given each other state, then Space types. Given a model, view, keyboard, focus or View-Only change, then the button goes up one time [criterion:SM-SPACE-1].
 - Given floating keys, then a low pointer comes above them, and the menu bar comes back. A tap hits the drawn Mac point at each zoom [criterion:SM-LIFT-1].
 - Given a locked, View-Only or refused Mac, or an open password field, then the Host sends 1 reason and injects 0 events. The Client names the state and 1 next step [criterion:SM-BLOCK-1].
+- Given a person stops sharing on the Mac, then the Host injects 0 later events and starts 0 pictures. A choice of a display or a window on the phone starts the picture again [criterion:SM-STOP-1].
 
 ## Tests
 
@@ -125,3 +127,4 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-BLOCK-1 | `client-input-block-notice`, `client-view-only-modifier` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
+| SM-STOP-1 | `host-user-stop-input`, `host-user-stop-display-change` | `apps/HostMacTests/HostInputBlockTests.swift` |

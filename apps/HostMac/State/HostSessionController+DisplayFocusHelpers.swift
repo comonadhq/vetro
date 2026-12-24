@@ -126,8 +126,7 @@ extension HostSessionController {
         }
         guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: activation.sessionID) else { return }
         if error == .userStopped || surfaceState.isCaptureSuppressedByUserStop {
-            isCaptureActive = false
-            surfaceState.isCaptureSuppressedByUserStop = true
+            await suppressCaptureAfterUserStop(sessionID: activation.sessionID, on: host)
             if let requestID = activation.requestID {
                 let unavailable = unavailableOutcome(
                     for: error,
@@ -364,8 +363,7 @@ extension HostSessionController {
     ) async -> Result<CaptureSurfaceReceipt, CaptureError> {
         if error == .userStopped {
             if isCurrentStream {
-                isCaptureActive = false
-                surfaceState.isCaptureSuppressedByUserStop = true
+                await suppressCaptureAfterUserStop(sessionID: sessionID, on: sessionArbiter)
             }
             return .failure(.userStopped)
         }
@@ -415,7 +413,8 @@ extension HostSessionController {
               let displays = await listAdvertisedDisplays(for: sessionID),
               isHosting, activeSessionID == sessionID
         else { return }
-        guard let activeOutcome = surfaceState.activeOutcome,
+        guard !surfaceState.isCaptureSuppressedByUserStop,
+              let activeOutcome = surfaceState.activeOutcome,
               case let .display(activeInfo) = activeOutcome.surface,
               !displays.contains(where: { $0.id == activeInfo.displayID })
         else {

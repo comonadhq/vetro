@@ -7,6 +7,9 @@ extension HostSessionController {
         if power.powerControlPort.isScreenLockedForInput() {
             return .screenLocked
         }
+        if surfaceState.isCaptureSuppressedByUserStop {
+            return .sharingStopped
+        }
         if isForcedViewOnly {
             return .accessibilityMissing
         }
