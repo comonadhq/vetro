@@ -89,26 +89,50 @@ struct TailnetStateKeyRenewalTests {
         try FileManager.default.removeItem(at: stateDirectory)
     }
 
-    @Test("A sign-in while the node closes makes the Sign Out report saved state [control:state-erase-cut-short]")
-    func signInDuringASignOutReportsSavedState() async throws {
+    @Test("A sign-in while a Sign Out closes the node waits and uses the new key [control:state-sign-in-waits]")
+    func signInDuringASignOutUsesTheNewKey() async throws {
         let stateDirectory = try makeStateDirectory()
         let driver = FakeTailnetNodeDriver()
+        let nextKey = SymmetricKey(size: .bits256)
         let tailnet = HostTailnet(
+            driver: driver,
+            configuration: configuration(stateDirectory),
+            polling: Self.slowPolling
+        ) { nextKey }
+        await driver.holdNext(.stop)
+        let signingOut = Task { try await tailnet.signOut(pairings: InMemoryPeerStore()) }
+        await driver.untilHeld(.stop)
+
+        let signingIn = Task { try await tailnet.signIn() }
+        try await Task.sleep(for: .milliseconds(50))
+        await driver.releaseHeld(.stop)
+        try await signingOut.value
+        try await signingIn.value
+
+        #expect(await driver.lastStartedStateKey == nextKey)
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
+
+    @Test("A start that cuts a reset short makes the reset fail [control:state-erase-cut-short]")
+    func startThatCutsAResetShortMakesItFail() async throws {
+        let stateDirectory = try makeStateDirectory()
+        let driver = FakeTailnetNodeDriver()
+        let runtime = TailnetNodeRuntime(
             driver: driver,
             configuration: configuration(stateDirectory),
             polling: Self.slowPolling
         )
         await driver.holdNext(.stop)
-        let signingOut = Task { try await tailnet.signOut(pairings: InMemoryPeerStore()) }
+        let resetting = Task { try await runtime.reset() }
         await driver.untilHeld(.stop)
 
-        try await tailnet.signIn()
+        try await runtime.start()
         await driver.releaseHeld(.stop)
 
-        await #expect(throws: TailnetSignOutError.stateFilesRemain(.stateUnreadable)) {
-            try await signingOut.value
+        await #expect(throws: TailnetDriverError.stateUnreadable) {
+            try await resetting.value
         }
-        await tailnet.stopServing()
+        await runtime.stop()
         try FileManager.default.removeItem(at: stateDirectory)
     }
 

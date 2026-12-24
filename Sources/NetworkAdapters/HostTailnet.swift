@@ -71,7 +71,9 @@ public actor HostTailnet {
         await runtime.statusUpdates()
     }
 
+    /// A Sign Out or a state reset in progress ends before the sign-in starts, so the sign-in uses the new state key.
     public func signIn() async throws(TailnetDriverError) {
+        await untilNodeChangeEnds()
         try await runtime.signIn()
     }
 
@@ -164,6 +166,10 @@ public actor HostTailnet {
         await detach()
         let generation = servingGeneration
         served = Served(arbiter: arbiter, loopbackPort: quicLoopbackPort, relayedNode: nil)
+        await untilNodeChangeEnds()
+        guard generation == servingGeneration else {
+            return
+        }
         do throws(TailnetDriverError) {
             try await runtime.start()
         } catch {
@@ -186,6 +192,10 @@ public actor HostTailnet {
     /// Stops the node and removes the files in its state directory. The node is then signed out,
     /// so the next sign-in makes a new node with a new stable node ID.
     public func resetState() async throws(TailnetDriverError) {
+        await beginNodeChange()
+        defer {
+            endNodeChange()
+        }
         await detach()
         try await runtime.reset()
     }
@@ -208,6 +218,11 @@ public actor HostTailnet {
             return
         }
         isChangingNode = false
+    }
+
+    private func untilNodeChangeEnds() async {
+        await beginNodeChange()
+        endNodeChange()
     }
 
     private func detach() async {

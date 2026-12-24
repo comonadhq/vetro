@@ -66,7 +66,7 @@ The B10/S1 contract in `docs/reference/b10-s1-tailnet-node-contract.md` gives th
 - Sign Out and a state reset replace the state key in the Keychain (`replaceKey` in `HostTailnetStateKeyStore.swift` and `ClientTailnetStateKeyStore.swift`). A backup or a disk snapshot of the old state file then stays closed.
 - When the Keychain keeps the old key, the state files still go, and the result is `stateFilesRemain`. The user then signs out again. That second Sign Out makes no logout and replaces the key.
 - The app keeps this open step only in memory. After a new launch, the old key stays until the next Sign Out.
-- A Stop Hosting while the node closes does not stop the change of the key. A new sign-in at that moment does, and the result is then `stateFilesRemain`.
+- A Stop Hosting while the node closes does not stop the change of the key. A new sign-in waits for the end of the Sign Out, so it uses the new key (`untilNodeChangeEnds` in `HostTailnet.swift`).
 - Use another account keeps the state key, because the node writes its state file again.
 - The state folder of the Host has mode `0700` and stays out of backups (`HostTailnetStateKeyStore.stateDirectory`). The Host sets both at each launch, also for a folder from an earlier version.
 - A backup from before this change can hold the old state file. The next Sign Out closes it.

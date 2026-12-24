@@ -1769,6 +1769,7 @@
         "state-key-stays",
         "state-erase-completes",
         "state-erase-cut-short",
+        "state-sign-in-waits",
         "state-backup-stays-closed",
         "host-state-folder-private",
         "host-state-key-replaced",
