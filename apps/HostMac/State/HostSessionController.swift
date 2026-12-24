@@ -125,15 +125,11 @@ final class HostSessionController {
     var isCaptureActive = false
     @ObservationIgnored let interactivePolicyAllowedMirror = InteractivePolicyMirror()
     var isViewOnly = false {
-        didSet {
-            interactivePolicyAllowedMirror.setAllowed(!isViewOnly && !isForcedViewOnly)
-        }
+        didSet { applyInteractivePolicy() }
     }
 
     var isForcedViewOnly = false {
-        didSet {
-            interactivePolicyAllowedMirror.setAllowed(!isViewOnly && !isForcedViewOnly)
-        }
+        didSet { applyInteractivePolicy() }
     }
 
     var accessibilityPermission: HostPermissionStatus = .unchecked

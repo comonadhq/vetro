@@ -420,9 +420,8 @@ extension HostDualWebSocketServer {
             await arbiter.untrackAcceptedChannel(channelID)
         } catch {
             await arbiter.untrackAcceptedChannel(channelID)
-            if !isStopped, routeContext.acceptedEpoch == serverEpoch,
-               let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
-                try? await controlChannel.sendHandshakeBytes(rejectionData)
+            if !isStopped, routeContext.acceptedEpoch == serverEpoch {
+                await arbiter.sendUnverifiedRejection(error.rejectionCode, on: controlChannel)
             }
             await controlChannel.close()
             return

@@ -86,6 +86,11 @@ struct HostPowerServices {
     }
 }
 
+struct HostReleasedHold: Equatable, Sendable {
+    let system: Bool
+    let display: Bool
+}
+
 final class HostSessionHold: Sendable {
     private struct SessionAssertionHandles {
         var systemAssertionID: UInt32?
@@ -205,16 +210,17 @@ final class HostSessionHold: Sendable {
         }
     }
 
-    func releaseAllSessions() {
-        let idsToRelease = holds.withLock { state -> [UInt32] in
-            let ids = state.values.flatMap { handles in
-                [handles.displayAssertionID, handles.systemAssertionID].compactMap(\.self)
-            }
-            state.removeAll()
-            return ids
+    @discardableResult
+    func releaseAllSessions() -> [UUID: HostReleasedHold] {
+        let released = holds.withLock { state in
+            defer { state.removeAll() }
+            return state
         }
-        for id in idsToRelease {
+        for id in released.values.flatMap({ [$0.displayAssertionID, $0.systemAssertionID].compactMap(\.self) }) {
             port.releaseAssertion(id: id)
+        }
+        return released.mapValues { handles in
+            HostReleasedHold(system: handles.systemAssertionID != nil, display: handles.displayAssertionID != nil)
         }
     }
 

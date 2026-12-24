@@ -110,7 +110,11 @@ extension HostSessionController {
         careReason: CareActionStatus = .refusedNotReady,
         remoteUpdateReason: HostUpdateFailureReason? = nil
     ) {
-        power.sleepGate.disarm(ifMatching: sessionID)
+        if let sessionID {
+            power.callGate.disarm(.session(sessionID))
+        } else {
+            power.callGate.disarmSessions()
+        }
         disarmAndClearCareState(forSession: sessionID, reason: careReason)
         disarmAndCancelRemoteUpdate(forSession: sessionID, notifyReason: remoteUpdateReason)
         unlockCoordinator.clearChallenge(forSession: sessionID)

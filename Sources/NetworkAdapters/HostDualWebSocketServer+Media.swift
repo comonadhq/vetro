@@ -244,10 +244,8 @@ extension HostDualWebSocketServer {
         guard var attachment = boundMediaAttachments.removeValue(forKey: sessionID) else {
             return
         }
-        if let bytes = try? encodeServerAuthenticatedRejection(code, transport: &attachment.boundTransport) {
-            try? await attachment.stream.sendBinaryMessage(bytes)
-        }
-        await attachment.stream.close()
+        let bytes = try? encodeServerAuthenticatedRejection(code, transport: &attachment.boundTransport)
+        await sendLastBytes(bytes, on: attachment.stream)
     }
 
     func activateBoundMedia(sessionID: UUID) async {
@@ -297,10 +295,8 @@ extension HostDualWebSocketServer {
     }
 
     func rejectMediaBind(on stream: LoopbackWebSocketStream) async {
-        if let bytes = try? HandshakeFinalResponse.rejected(.dualWebSocketMediaBindFailed).encode() {
-            try? await stream.sendBinaryMessage(bytes)
-        }
-        await stream.close()
+        let bytes = try? HandshakeFinalResponse.rejected(.dualWebSocketMediaBindFailed).encode()
+        await sendLastBytes(bytes, on: stream)
     }
 
     func rollbackMediaRegistration(bindID: Data, sessionID: UUID) async {

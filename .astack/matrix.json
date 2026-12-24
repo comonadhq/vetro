@@ -52,6 +52,7 @@
     "docs/reference/b20-s2-device-display-contract.md",
     "docs/reference/b20-s3-first-run-contract.md",
     "docs/reference/b20-s7-practice-contract.md",
+    "docs/reference/power-request-contract.md",
     "docs/reference/b20-s8-function-homes-contract.md",
     "docs/reference/b20-s9-function-search-contract.md",
     "docs/reference/b20-s10-first-screen-macs-contract.md",
@@ -297,6 +298,8 @@
     "apps/HostMacTests/HostPairingApprovalTests.swift",
     "apps/HostMacTests/HostPairDeviceSheetTests.swift",
     "apps/ClientAppleTests/ClientPlanAccessTests.swift",
+    "Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift",
+    "apps/HostMacTests/HostPowerAuthorityTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
@@ -2335,6 +2338,36 @@
       "criterion": "PLAN-8",
       "controls": [
         "client-self-build-access"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-4",
+      "controls": [
+        "handshake-write-limit"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-1",
+      "controls": [
+        "session-lock-authority"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-2",
+      "controls": [
+        "quick-lock-authority",
+        "power-call-one-step",
+        "quick-sleep-holds",
+        "quick-sleep-late-session",
+        "quick-sleep-view-only"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-3",
+      "controls": [
+        "quick-lock-once",
+        "quick-lock-after-refusal",
+        "quick-lock-fresh"
       ]
     },
     {

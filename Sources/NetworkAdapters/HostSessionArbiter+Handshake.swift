@@ -342,7 +342,7 @@ extension HostSessionArbiter {
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) -> TransportSession {
         let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responder.message2).encode()
-        try await channel.sendHandshakeBytes(message2Bytes)
+        try await sendHandshake(message2Bytes, on: channel)
         var transport = responder.transport
         let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
         try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
@@ -413,7 +413,7 @@ extension HostSessionArbiter {
         }
 
         let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
-        try await channel.sendHandshakeBytes(message2Bytes)
+        try await sendHandshake(message2Bytes, on: channel)
 
         var transport = responderResult.transport
         let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
@@ -434,66 +434,6 @@ extension HostSessionArbiter {
             try await mediaProbeRegistrar(subsession)
         }
         let readyBytes = try encodeServerHandshakeReady(transport: &transport)
-        try await channel.sendHandshakeBytes(readyBytes)
-    }
-
-    func readBoundedHandshakeConfirmation(
-        from channel: any HostSessionWireChannel
-    ) async throws(NetworkAdapterError) -> Data {
-        let lifetime = CompositeSocketLifetime()
-        lifetime.register(
-            abort: { Task { await channel.close() } },
-            waitForClosure: { await channel.close() }
-        )
-        let confirmation = try await withSocketDeadline(
-            deadlineFromNow(seconds: handshakeTimeoutSeconds),
-            lifetime: lifetime
-        ) {
-            try await channel.readHandshakeConfirmation()
-        }
-        guard confirmation.count <= HandshakeConfirmation.maxConfirmationCiphertextBytes else {
-            throw .messageTooLarge(
-                maxBytes: HandshakeConfirmation.maxConfirmationCiphertextBytes,
-                actual: confirmation.count
-            )
-        }
-        return confirmation
-    }
-
-    func sendAuthenticatedPreConfirmRejection(
-        _ code: HandshakeRejectionCode,
-        responder: ResponderHandshakeOutput,
-        expectedClientTag: Data = HandshakeConfirmation.clientTag,
-        on channel: any HostSessionWireChannel
-    ) async {
-        guard let message2Bytes = try? HandshakeServerResponse.accepted(noiseMessage2: responder.message2).encode()
-        else {
-            await channel.close()
-            return
-        }
-        do {
-            try await channel.sendHandshakeBytes(message2Bytes)
-            var transport = responder.transport
-            let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
-            try verifyClientHandshakeConfirmationBytes(
-                confirmationBytes,
-                expectedTag: expectedClientTag,
-                transport: &transport
-            )
-            await sendAuthenticatedFinalRejection(code, transport: &transport, on: channel)
-        } catch {
-            await channel.close()
-        }
-    }
-
-    func sendAuthenticatedFinalRejection(
-        _ code: HandshakeRejectionCode,
-        transport: inout TransportSession,
-        on channel: any HostSessionWireChannel
-    ) async {
-        if let bytes = try? encodeServerAuthenticatedRejection(code, transport: &transport) {
-            try? await channel.sendHandshakeBytes(bytes)
-        }
-        await channel.close()
+        try await sendHandshake(readyBytes, on: channel)
     }
 }

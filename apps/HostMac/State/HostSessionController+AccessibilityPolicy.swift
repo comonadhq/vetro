@@ -82,6 +82,14 @@ enum InteractiveAccessDecision: Equatable, Sendable {
 }
 
 extension HostSessionController {
+    func applyInteractivePolicy() {
+        let isAllowed = !isViewOnly && !isForcedViewOnly
+        interactivePolicyAllowedMirror.setAllowed(isAllowed)
+        if !isAllowed {
+            power.callGate.disarmAll()
+        }
+    }
+
     func startHostingObservers(expectedEpoch: UInt64) async -> Bool {
         installDisplayReconfigurationObserver()
         accessibilityObserver.startObserving { [weak self] in

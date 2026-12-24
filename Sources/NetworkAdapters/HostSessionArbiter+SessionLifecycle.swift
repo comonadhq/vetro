@@ -158,10 +158,8 @@ extension HostSessionArbiter {
                 sessionID: sessionID,
                 previous: snapshot.previous,
                 attemptID: request.attemptID
-            ) { [readyDeliverySender, channel = request.channel, readyBytes = snapshot.readyBytes] () async throws(
-                NetworkAdapterError
-            ) in
-                try await readyDeliverySender(channel, readyBytes)
+            ) { () async throws(NetworkAdapterError) in
+                try await sendReady(snapshot.readyBytes, on: request.channel)
             }
         } catch {
             await mediaRegistration?.rollback()
@@ -194,7 +192,7 @@ extension HostSessionArbiter {
             rollback: mediaRegistration.rollback
         )
         do throws(NetworkAdapterError) {
-            try await readyDeliverySender(request.channel, readyBytes)
+            try await sendReady(readyBytes, on: request.channel)
             try await awaitBind()
             _ = try validateDeferredInstallPreconditions(request: request, remoteKey: remoteKey)
             try await finishAttach()
@@ -402,7 +400,7 @@ extension HostSessionArbiter {
         sessionID: UUID,
         previous: ActiveConnection?,
         attemptID: UUID,
-        deliveryStep: @Sendable () async throws(NetworkAdapterError) -> Void
+        deliveryStep: () async throws(NetworkAdapterError) -> Void
     ) async throws(NetworkAdapterError) {
         guard let attempt = pendingHandshakes[attemptID] else {
             liveSessionIDs.remove(sessionID)

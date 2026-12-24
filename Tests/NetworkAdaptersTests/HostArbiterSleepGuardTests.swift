@@ -55,16 +55,16 @@ struct HostArbiterSleepGuardTests {
             return true
         }
 
-        #expect(await h.arbiter.tryPerformSleepForActiveSession(
+        #expect(await h.arbiter.tryPerformPowerCallForActiveSession(
             sessionID: firstID, performIfAuthorized: { runSleep() }
-        ) == .sessionUnavailable)
+        ) == .callerUnavailable)
 
         let hello = try ControlMessage.hello(
             HelloPayload(deviceName: "iPhone", supportsHEVC: true)
         ).encode()
         try await first.sendFrame(WireFrame(channel: .control, payload: hello))
         try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(firstID) } })
-        #expect(await h.arbiter.tryPerformSleepForActiveSession(
+        #expect(await h.arbiter.tryPerformPowerCallForActiveSession(
             sessionID: firstID, performIfAuthorized: { nil }
         ) == .hostDisarmed)
 
@@ -75,13 +75,13 @@ struct HostArbiterSleepGuardTests {
         #expect(secondID != firstID)
         try await second.sendFrame(WireFrame(channel: .control, payload: hello))
         try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(secondID) } })
-        #expect(await h.arbiter.tryPerformSleepForActiveSession(
+        #expect(await h.arbiter.tryPerformPowerCallForActiveSession(
             sessionID: firstID, performIfAuthorized: { runSleep() }
-        ) == .sessionUnavailable)
+        ) == .callerUnavailable)
         #expect(calls.withLock { $0 } == 0)
-        #expect(await h.arbiter.tryPerformSleepForActiveSession(
+        #expect(await h.arbiter.tryPerformPowerCallForActiveSession(
             sessionID: secondID, performIfAuthorized: { runSleep() }
-        ) == .sleepAccepted)
+        ) == .accepted)
         #expect(calls.withLock { $0 } == 1)
     }
 
@@ -106,11 +106,11 @@ struct HostArbiterSleepGuardTests {
                 PowerActionResult(requestID: refusalID, action: .sleep, status: .refusedViewOnly)
             ).encode()
         )
-        let rollbackSleepTask = LockedBox<Task<ActiveSessionSleepOutcome, Never>?>(nil)
+        let rollbackSleepTask = LockedBox<Task<PowerCallOutcome, Never>?>(nil)
         let rollbackSendTask = LockedBox<Task<Void, Error>?>(nil)
         await h.arbiter.setReadyDeliverySender { _, _ throws(NetworkAdapterError) in
             let sleepTask = Task {
-                await h.arbiter.tryPerformSleepForActiveSession(sessionID: firstID, performIfAuthorized: { nil })
+                await h.arbiter.tryPerformPowerCallForActiveSession(sessionID: firstID, performIfAuthorized: { nil })
             }
             let sendTask = Task {
                 try await h.arbiter.sendFrameAfterPendingReconnect(refusalFrame, forSession: firstID)
@@ -143,10 +143,10 @@ struct HostArbiterSleepGuardTests {
         firstID: UUID
     ) async throws {
         let sleepCalls = LockedBox(0)
-        let commitSleepTask = LockedBox<Task<ActiveSessionSleepOutcome, Never>?>(nil)
+        let commitSleepTask = LockedBox<Task<PowerCallOutcome, Never>?>(nil)
         await h.arbiter.setReadyDeliverySender { channel, readyBytes throws(NetworkAdapterError) in
             let task = Task {
-                await h.arbiter.tryPerformSleepForActiveSession(
+                await h.arbiter.tryPerformPowerCallForActiveSession(
                     sessionID: firstID,
                     performIfAuthorized: { sleepCalls.withLock { $0 += 1 }
                         return true
@@ -161,7 +161,7 @@ struct HostArbiterSleepGuardTests {
         _ = try await third.connect(host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey)
         defer { Task { await third.close() } }
         let task = try #require(commitSleepTask.withLock { $0 })
-        #expect(await task.value == .sessionUnavailable)
+        #expect(await task.value == .callerUnavailable)
         #expect(sleepCalls.withLock { $0 } == 0)
     }
 
