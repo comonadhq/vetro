@@ -8,6 +8,7 @@ import TransportCore
 struct TailnetPeerRecheckTests {
     enum PeerChange: Sendable, CaseIterable {
         case newTag
+        case newTagWhileOffline
         case otherUser
         case removedFromTheTailnet
     }
@@ -26,6 +27,8 @@ struct TailnetPeerRecheckTests {
         switch change {
         case .newTag:
             await host.driver.scriptWhois(peer(tags: ["tag:guest"]), for: peerAddress)
+        case .newTagWhileOffline:
+            await host.driver.scriptWhois(peer(tags: ["tag:guest"], isOnline: false), for: peerAddress)
         case .otherUser:
             await host.driver.scriptWhois(peer(loginName: "friend@example.com"), for: peerAddress)
         case .removedFromTheTailnet:

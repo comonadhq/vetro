@@ -25,6 +25,21 @@ struct TailnetPolicyTests {
             otherPeersOptIn: nil,
             expected: .tailscalePeerOffline
         ),
+        SignerRow(
+            peer: TailscalePeerIdentity(nodeID: clientNodeID, loginName: "friend@example.com", isOnline: false),
+            otherPeersOptIn: nil,
+            expected: .tailscalePeerDenied
+        ),
+        SignerRow(
+            peer: TailscalePeerIdentity(nodeID: clientNodeID, loginName: "guest@example.com", isOnline: false),
+            otherPeersOptIn: friendOptIn,
+            expected: .tailscalePeerDenied
+        ),
+        SignerRow(
+            peer: TailscalePeerIdentity(nodeID: clientNodeID, loginName: "friend@example.com", isOnline: false),
+            otherPeersOptIn: friendOptIn,
+            expected: .tailscalePeerOffline
+        ),
         SignerRow(peer: onlinePeer("friend@example.com"), otherPeersOptIn: nil, expected: .tailscalePeerDenied),
         SignerRow(peer: onlinePeer("friend@example.com"), otherPeersOptIn: friendOptIn, expected: nil),
         SignerRow(peer: onlinePeer("guest@example.com"), otherPeersOptIn: friendOptIn, expected: .tailscalePeerDenied),
