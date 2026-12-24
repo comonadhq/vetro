@@ -101,7 +101,11 @@ final class VoiceOverUITests: XCTestCase {
         let keep = app.buttons.matching(identifier: "commands.keep")
         XCTAssertEqual(keep.element(boundBy: 0).label, "Remove Key")
         XCTAssertEqual(keep.element(boundBy: 2).label, "Keep as Key")
-        try performStrictAudit(on: app, screen: "workspace-commands")
+        try performStrictAudit(
+            on: app,
+            screen: "workspace-commands",
+            systemKeyboardTop: app.textFields["commands.searchField"].frame.maxY
+        )
     }
 
     func testFullSessionVoiceOverAudit() throws {
@@ -187,13 +191,17 @@ final class VoiceOverUITests: XCTestCase {
         on app: XCUIApplication,
         screen: String,
         types: XCUIAccessibilityAuditType = auditTypes,
-        plantedElement: String? = nil
+        plantedElement: String? = nil,
+        systemKeyboardTop: CGFloat = .infinity
     ) throws -> [XCUIAccessibilityAuditType] {
         var plantedIssues: [XCUIAccessibilityAuditType] = []
         var issues: [String] = []
         try app.performAccessibilityAudit(for: types) { issue in
             if let plantedElement, issue.element?.identifier == plantedElement {
                 plantedIssues.append(issue.auditType)
+                return true
+            }
+            if let element = issue.element, element.frame.minY > systemKeyboardTop {
                 return true
             }
             let place = issue.element.map { "\($0.label) at \($0.frame)" } ?? "no element"

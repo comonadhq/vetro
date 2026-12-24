@@ -186,7 +186,7 @@ struct ToolFanView: View {
                 Text(tool.title)
                     .font(.headline)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.5)
                     .frame(width: ToolFanGeometry.nameWidth, alignment: .leading)
                 Spacer(minLength: 0)
             }

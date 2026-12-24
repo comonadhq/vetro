@@ -117,10 +117,7 @@ extension WorkspaceStore {
         productivity.menus.notice = nil
         let isSent = await sendControlMessage(
             .runMenuCommand(requestID: id, surfaceRevision: revision, command),
-            while: { [weak self] in
-                self?.menus.runID == id && self?.canUseMenuCommands == true && self?.screenState
-                    .blockCount == blockCount
-            }
+            while: { [weak self] in self?.isMenuRunWanted(id, sinceBlock: blockCount) == true }
         )
         guard isSent else {
             if menus.runID == id {
@@ -149,6 +146,10 @@ extension WorkspaceStore {
         default:
             showMenuNotice(Self.menuRunNotice(for: outcome))
         }
+    }
+
+    private func isMenuRunWanted(_ id: UUID, sinceBlock blockCount: Int) -> Bool {
+        menus.runID == id && canUseMenuCommands && screenState.blockCount == blockCount
     }
 
     private func showMenuRefusal() {
