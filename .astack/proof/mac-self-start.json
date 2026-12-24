@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "mac-self-start",
-  "base": "ffff82996188c078c7f40d579fd3aa7f15a9cacf",
+  "base": "fb9ee564bbff2360dd87642927025e7b5950208a",
   "scope": [
     {
       "path": "apps/HostMac/**",
