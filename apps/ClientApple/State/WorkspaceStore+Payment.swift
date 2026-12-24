@@ -39,7 +39,7 @@ extension WorkspaceStore {
         if case .paymentFailed = planDetails {
             shownFunction = .restorePurchases
         }
-        isPlanPagePresented = true
+        showPlanPage()
     }
 
     func loadStoreProducts() async {
