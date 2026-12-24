@@ -273,7 +273,7 @@ extension WorkspaceRootView {
     var capturesHardwareKeys: Bool {
         store.isSceneActive
             && !isAnyModalPresented
-            && !store.isApprovalPanelOpen
+            && !store.isAnswerPanelOpen
             && !isPrivacyLocked
     }
 

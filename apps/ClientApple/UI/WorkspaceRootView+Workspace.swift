@@ -95,6 +95,7 @@ extension WorkspaceRootView {
             layout: layout,
             snapshot: snapshot,
             panel: approvalPlacement(for: layout, snapshot: snapshot),
+            panelKeepsMessages: store.isJobPanelOpen,
             canSwapKeyboard: store.canSwapKeyboard,
             pulledKeys: keyboardPull?.goal == .show ? keysToShow(in: snapshot) : nil,
             isSpeedCardOpen: store.screenState.isSpeedCardOpen,
@@ -156,15 +157,11 @@ extension WorkspaceRootView {
                         )
                         .placed(.splitDivider, in: places)
                     }
-                    if layout.trackpadFrame != nil || !store.screenState.isSpeedCardOpen {
-                        WorkspaceStatusBannersOverlay(
-                            store: store,
-                            showsGuide: layout.trackpadFrame == nil,
-                            showsApproval: isStripOnTheWorkspace
-                        )
-                        .frame(maxWidth: FoldGeometryAdapter.widestBanner)
-                        .placed(.message, in: places, alignment: .top)
-                    }
+                }
+                if !isPrivacyLocked {
+                    messages(places: places)
+                }
+                if !isPrivacyLocked, places.panel == nil {
                     speedCard(places: places)
                 }
             }
@@ -221,6 +218,20 @@ extension WorkspaceRootView {
                 ))
                 .placed(.keys, in: places)
                 .transition(slideFromBottom.combined(with: .opacity))
+        }
+    }
+
+    @ViewBuilder
+    private func messages(places: SessionPlaces) -> some View {
+        let hasTrackpad = places.layout.trackpadFrame != nil
+        if places.frame(of: .message) != nil, hasTrackpad || !store.screenState.isSpeedCardOpen {
+            WorkspaceStatusBannersOverlay(
+                store: store,
+                showsGuide: !hasTrackpad,
+                showsApproval: isStripOnTheWorkspace
+            )
+            .frame(maxWidth: FoldGeometryAdapter.widestBanner)
+            .placed(.message, in: places, alignment: .top)
         }
     }
 

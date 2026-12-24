@@ -18,7 +18,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Device Keyboard | The round button above the V button, while a keyboard is open |
 | Keep as Key | Commands |
 | Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The first item of the Shortcut Bar |
-| Vetro Display, Text Size, Only This Display, Displays, Focus Window | Windows |
+| Vetro Display, Text Size, Only This Display, Displays, Focus Window, Follow the Front Window | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
 | Send Clipboard, Send File, Zoom | This Mac |
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |
@@ -27,6 +27,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Dictation, the change of its language | The Mac keyboard |
 | Unlock Mac | The message on the Mac picture |
 | Answer a request of the Mac | The message on the Mac picture and in each open page |
+| Press a button of a followed window | The message on the Mac picture and in each open page |
 | Connect | First screen, the row of the Mac |
 | Switch Mac | This Mac, the list at the top |
 | Pairing | First screen, Add Mac. With no Mac, Scan the Code |

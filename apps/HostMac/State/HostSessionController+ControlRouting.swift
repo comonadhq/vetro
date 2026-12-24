@@ -47,6 +47,9 @@ extension HostSessionController {
         if await handleApprovalControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
+        if await handleJobControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
         return await handleHostUpdateControlMessage(message, sessionID: sessionID, on: host)
     }
 

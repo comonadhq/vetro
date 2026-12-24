@@ -5,7 +5,7 @@ extension VetroFunction {
         pointer, touch, splitView, keyboard, deviceKeyboard, commands, keepAsKey, editShortcutBar, dictation,
         unlockMac
     ]
-    static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
+    static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow, followWindow]
     static let thisMac = [
         switchMac, macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, trackingSpeed, macResources,
         clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
@@ -127,6 +127,15 @@ extension VetroFunction {
         title: "Focus Window",
         sentence: "Fills the screen with one Mac window.",
         glyph: KitRowGlyph(systemImage: "macwindow", tint: .indigo)
+    )
+    static let followWindow = VetroFunction(
+        id: "followWindow",
+        place: .windows,
+        title: "Follow the Front Window",
+        sentence: "Vetro tells you when it ends or asks, while Vetro is open here.",
+        glyph: KitRowGlyph(systemImage: "eye.fill", tint: .blue),
+        words: ["Progress", "Export"],
+        need: .following
     )
 }
 

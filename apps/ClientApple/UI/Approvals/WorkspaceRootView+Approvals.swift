@@ -10,7 +10,7 @@ extension WorkspaceRootView {
         for layout: WorkspaceLayoutRects,
         snapshot: FoldGeometrySnapshot
     ) -> ApprovalPlacement? {
-        guard store.isApprovalPanelOpen else {
+        guard store.isAnswerPanelOpen else {
             return nil
         }
         return FoldGeometryAdapter.approvalPlacement(
@@ -22,14 +22,27 @@ extension WorkspaceRootView {
 
     @ViewBuilder
     func approvalPanel(in places: SessionPlaces) -> some View {
-        if let panel = places.panel, let card = store.approvalCard {
-            ApprovalPanelView(
-                store: store,
-                card: card,
-                height: panel.panel.height,
-                bottomInset: places.snapshot.safeArea.bottom,
-                trailingInset: places.snapshot.safeArea.trailing
-            )
+        if let panel = places.panel {
+            Group {
+                if store.isApprovalPanelOpen, let card = store.approvalCard {
+                    ApprovalPanelView(
+                        store: store,
+                        card: card,
+                        height: panel.panel.height,
+                        bottomInset: places.snapshot.safeArea.bottom,
+                        trailingInset: places.snapshot.safeArea.trailing
+                    )
+                } else if let board = store.jobBoard, let dialog = board.dialog {
+                    JobPanelView(
+                        store: store,
+                        board: board,
+                        dialog: dialog,
+                        coversPicture: panel.coversPicture,
+                        bottomInset: places.snapshot.safeArea.bottom,
+                        trailingInset: places.snapshot.safeArea.trailing
+                    )
+                }
+            }
             .clipped()
             .placed(.answerPanel, in: places)
             .transition(.opacity)
@@ -41,6 +54,16 @@ extension WorkspaceRootView {
 extension View {
     func tellingApprovals(of store: WorkspaceStore) -> some View {
         modifier(ApprovalNews(store: store))
+    }
+}
+
+private extension JobSignal {
+    var feedback: SensoryFeedback {
+        switch self {
+        case .question, .problem: .warning
+        case .finished: .success
+        case .closed: .impact
+        }
     }
 }
 
@@ -68,6 +91,15 @@ private struct ApprovalNews: ViewModifier {
                 }
             }
             .kitAnnouncing(store.approvalCard?.result(on: store.approvals.macName)?.title)
+            .sensoryFeedback(trigger: store.jobs.board.alerts) { earlier, now in
+                now > earlier ? store.jobs.board.signal?.feedback : nil
+            }
+            .onChange(of: store.jobs.board.alerts) {
+                if let board = store.jobNews {
+                    let words = [String(localized: board.headline), board.detail(on: store.jobs.macName)]
+                    AccessibilityNotification.Announcement(words.joined(separator: ". ")).post()
+                }
+            }
             .onChange(of: store.isSceneActive) { _, isActive in
                 if isActive {
                     store.readApprovalBiometrics()

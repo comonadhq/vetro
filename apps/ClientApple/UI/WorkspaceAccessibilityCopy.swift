@@ -122,7 +122,7 @@ extension IndirectPointerCaptureUIView {
             block: store.inputBlockReason,
             isRelativeTrackpadModeActive: isRelativeTrackpadModeActive
         )
-        let hint = store.isApprovalPanelOpen ? WorkspaceAccessibilityCopy.waitingForAnswerHint : touchHint
+        let hint = store.isAnswerPanelOpen ? WorkspaceAccessibilityCopy.waitingForAnswerHint : touchHint
         accessibilityHint = String(localized: hint)
         syncActions(from: store, offersDragLock: isRelativeTrackpadModeActive)
     }

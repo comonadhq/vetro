@@ -68,6 +68,7 @@ enum HostAuditAction: Equatable, Sendable {
     case biometricUnlockOptIn
     case biometricUnlockErase
     case approval(ApprovalSubject)
+    case dialogButton
 
     var label: String {
         switch self {
@@ -80,6 +81,7 @@ enum HostAuditAction: Equatable, Sendable {
         case .biometricUnlockOptIn: "biometric_unlock_opt_in"
         case .biometricUnlockErase: "biometric_unlock_erase"
         case let .approval(subject): "approval_\(subject.label)"
+        case .dialogButton: "dialog_button"
         }
     }
 }
@@ -130,6 +132,7 @@ enum CareAuditOutcome: Equatable, Sendable {
     case hostUpdate(HostUpdateAuditResult)
     case biometricUnlock(BiometricUnlockAuditResult)
     case approval(ApprovalAuditResult)
+    case dialog(JobAnswerResult)
 
     var label: String {
         switch self {
@@ -138,6 +141,21 @@ enum CareAuditOutcome: Equatable, Sendable {
         case let .hostUpdate(result): result.label
         case let .biometricUnlock(result): result.label
         case let .approval(result): result.label
+        case let .dialog(result): result.auditLabel
+        }
+    }
+}
+
+extension JobAnswerResult {
+    var auditLabel: String {
+        switch self {
+        case .done: "pressed"
+        case .unconfirmed: "unconfirmed"
+        case .dialogChanged: "dialog_changed"
+        case .buttonOff: "button_off"
+        case .inputBlocked: "input_blocked"
+        case .notReady: "not_ready"
+        case .failed: "failed"
         }
     }
 }

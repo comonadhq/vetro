@@ -39,6 +39,12 @@
         case approvalCommand = "approval-command"
         case approvalCommandLong = "approval-command-long"
         case approvalCommandDone = "approval-command-done"
+        case jobRunning = "job-running"
+        case jobAsks = "job-asks"
+        case jobQuestion = "job-question"
+        case jobOpenOnly = "job-open-only"
+        case jobDone = "job-done"
+        case jobInWindows = "job-in-windows"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
@@ -194,6 +200,12 @@
             case .approvalCommand: ApprovalFixture.command
             case .approvalCommandLong: ApprovalFixture.commandLong
             case .approvalCommandDone: ApprovalFixture.commandDone
+            case .jobRunning: JobFixture.running
+            case .jobAsks: JobFixture.asks
+            case .jobQuestion: JobFixture.question
+            case .jobOpenOnly: JobFixture.openOnly
+            case .jobDone: JobFixture.done
+            case .jobInWindows: JobFixture.inWindows
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn

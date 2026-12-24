@@ -64,6 +64,7 @@
     "docs/reference/b20-s11-open-window-contract.md",
     "docs/reference/approval-contract.md",
     "docs/reference/agent-permission-contract.md",
+    "docs/reference/follow-job-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
@@ -390,6 +391,12 @@
     "Tests/AgentHookTests/AgentHookSettingsTests.swift",
     "apps/HostMacTests/HostAgentHookSettingsTests.swift",
     "apps/HostMacTests/HostAgentHookTests.swift",
+    "Tests/AccessibilityReaderTests/JobReaderTests.swift",
+    "apps/ClientAppleTests/ClientJobTests.swift",
+    "apps/HostMacTests/HostJobTests.swift",
+    "Tests/CoreProtocolTests/JobBoardTests.swift",
+    "Tests/AccessibilityReaderTests/JobTrackerTests.swift",
+    "Tests/CoreProtocolTests/JobProtocolTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -3894,6 +3901,95 @@
         "approval-command-rows",
         "approval-command-strip",
         "approval-command-ended"
+      ]
+    },
+    {
+      "criterion": "JOB-1",
+      "controls": [
+        "job-progress",
+        "job-progress-no-number",
+        "client-job-follow",
+        "client-job-no-answer",
+        "host-job-stop"
+      ]
+    },
+    {
+      "criterion": "JOB-2",
+      "controls": [
+        "job-one-alert",
+        "job-signal",
+        "job-finished",
+        "job-not-finished",
+        "job-one-dialog",
+        "job-question-resets",
+        "job-not-visible",
+        "job-first-state",
+        "job-countdown",
+        "job-slow-countdown",
+        "job-gone",
+        "job-focused-question",
+        "job-slow-windows",
+        "job-other-space",
+        "host-job-end",
+        "client-job-reconnect",
+        "job-panel-approval"
+      ]
+    },
+    {
+      "criterion": "JOB-3",
+      "controls": [
+        "job-dialog",
+        "job-check-box",
+        "job-press-exact",
+        "job-offered-button",
+        "job-pressed-question",
+        "host-job-busy",
+        "client-job-once",
+        "client-job-late",
+        "job-panel-buttons"
+      ]
+    },
+    {
+      "criterion": "JOB-4",
+      "controls": [
+        "job-press-changed",
+        "host-job-changed",
+        "client-job-changed",
+        "client-job-buttons-back",
+        "job-answer-words"
+      ]
+    },
+    {
+      "criterion": "JOB-5",
+      "controls": [
+        "job-open-only",
+        "job-system-prompt",
+        "host-job-open",
+        "job-panel-open"
+      ]
+    },
+    {
+      "criterion": "JOB-6",
+      "controls": [
+        "host-job-press"
+      ]
+    },
+    {
+      "criterion": "JOB-7",
+      "controls": [
+        "host-job-blocked",
+        "job-no-names",
+        "job-lost",
+        "job-new-choices",
+        "client-job-lost"
+      ]
+    },
+    {
+      "criterion": "JOB-8",
+      "controls": [
+        "job-wire",
+        "job-limits",
+        "job-direction"
       ]
     },
     {

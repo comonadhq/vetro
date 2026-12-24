@@ -26,6 +26,7 @@ struct SessionPlaces: Equatable, Sendable {
     let layout: WorkspaceLayoutRects
     let snapshot: FoldGeometrySnapshot
     var panel: ApprovalPlacement?
+    var panelKeepsMessages = false
     var canSwapKeyboard = false
     var pulledKeys: KeyboardPlacement?
     var isSpeedCardOpen = false
@@ -53,6 +54,17 @@ struct SessionPlaces: Equatable, Sendable {
         FoldGeometryAdapter.bannerArea(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
     }
 
+    private func message(over picture: CGRect) -> CGRect {
+        let sides = snapshot.coveredSides(of: picture)
+        let top = min(picture.height, max(0, max(snapshot.safeArea.top, 8) - picture.minY))
+        return CGRect(
+            x: picture.minX + sides.leading,
+            y: picture.minY + top,
+            width: picture.width - sides.leading - sides.trailing,
+            height: picture.height - top
+        )
+    }
+
     var buttons: CGRect {
         panel == nil
             ? FoldGeometryAdapter.buttonsFrame(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton) : .null
@@ -77,8 +89,9 @@ struct SessionPlaces: Equatable, Sendable {
     }
 
     func frame(of overlay: SessionOverlay) -> CGRect? {
-        guard panel == nil else {
-            return nil
+        if let panel {
+            let hasMessages = overlay == .message && panelKeepsMessages && !panel.coversPicture
+            return hasMessages ? message(over: panel.picture) : nil
         }
         return switch overlay {
         case .guideCard: guideCard

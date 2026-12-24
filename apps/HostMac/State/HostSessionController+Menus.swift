@@ -161,13 +161,21 @@ extension HostSessionController {
     }
 
     private static func menuRefusal(for error: InputEngineError) -> MenuRunOutcome {
-        switch error {
-        case .screenLocked: .inputBlocked(.screenLocked)
-        case .secureEventInputActive: .inputBlocked(.passwordField)
-        case .accessibilityPermissionMissing: .inputBlocked(.accessibilityMissing)
-        case .protocolViolation(.inputDisabledByHost): .inputBlocked(.viewOnly)
-        case .focusedApplicationNotFrontmost: .appNotInFront
-        default: .notReady
+        if let reason = error.blockReason {
+            return .inputBlocked(reason)
+        }
+        return error == .focusedApplicationNotFrontmost ? .appNotInFront : .notReady
+    }
+}
+
+extension InputEngineError {
+    var blockReason: InputBlockReason? {
+        switch self {
+        case .screenLocked: .screenLocked
+        case .secureEventInputActive: .passwordField
+        case .accessibilityPermissionMissing: .accessibilityMissing
+        case .protocolViolation(.inputDisabledByHost): .viewOnly
+        default: nil
         }
     }
 }

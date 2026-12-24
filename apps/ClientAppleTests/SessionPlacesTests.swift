@@ -140,10 +140,18 @@ struct SessionPlacesTests {
                     )
                     let shown = frames(in: answering).filter { !$0.frames.isEmpty }.map(\.part)
                     #expect(Set(shown) == ["picture", "answerPanel"], "\(name): \(shown)")
+                    let isPictureFree = answering.panel?.coversPicture == false
+                    answering.panelKeepsMessages = true
+                    let message = answering.frame(of: .message)
+                    #expect((message != nil) == isPictureFree, "\(name)")
                     #expect(answering.buttons.isNull, "\(name)")
                     let panel = try #require(answering.frame(of: .answerPanel))
-                    #expect(panel.width >= 280 && !touchesTheFold(panel, of: screen) || answering.panel?
-                        .coversPicture == true)
+                    #expect(panel.width >= 280 && !touchesTheFold(panel, of: screen) || !isPictureFree)
+                    if let message {
+                        #expect(try #require(answering.frame(of: .picture)).contains(message), "\(name): \(message)")
+                        #expect(message.width >= 200 && message.height >= 70, "\(name): \(message)")
+                        #expect(!message.intersects(panel), "\(name): \(message) and \(panel)")
+                    }
                 }
             }
         }

@@ -83,7 +83,7 @@ final class WorkspaceStore {
             && !displayFocusState.isDisplayFocusSheetPresented
             && tailnetSignInSheet == nil
             && isResponderFocused
-            && !isApprovalPanelOpen
+            && !isAnswerPanelOpen
             && !faceIDLockController.shouldBlockVideoFrames
     }
 
@@ -165,6 +165,7 @@ final class WorkspaceStore {
     var pendingWakeAttempt: PendingWakeAttempt?
     var macUnlockState = ClientMacUnlockState()
     var approvals = ClientApprovals()
+    var jobs = ClientJobs()
     @ObservationIgnored var macUnlockRuntime = ClientMacUnlockRuntime()
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?

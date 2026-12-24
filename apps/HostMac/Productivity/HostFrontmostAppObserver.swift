@@ -57,7 +57,8 @@ final class SystemFrontmostApplicationObserver: FrontmostApplicationObserving {
         return FrontApp(
             processID: front.processIdentifier,
             app: app,
-            opensWebPages: front.bundleURL.map(browsers.contains) ?? false
+            opensWebPages: front.bundleURL.map(browsers.contains) ?? false,
+            bundle: front.bundleURL
         )
     }
 

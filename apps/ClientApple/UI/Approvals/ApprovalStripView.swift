@@ -120,8 +120,8 @@ private struct ApprovalStripInPage: ViewModifier {
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            if let store, let card = store.approvalCard {
-                ApprovalStripView(store: store, card: card, closesPage: true)
+            if let store {
+                MacAskStrip(store: store)
             }
         }
     }

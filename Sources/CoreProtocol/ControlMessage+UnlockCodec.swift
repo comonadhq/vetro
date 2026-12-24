@@ -44,7 +44,8 @@ extension ControlMessage {
              .hostWakeInfo, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             return false
         }
     }
@@ -103,7 +104,8 @@ extension ControlMessage {
              .hostWakeInfo, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             return nil
         }
     }

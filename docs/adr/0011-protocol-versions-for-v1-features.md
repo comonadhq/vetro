@@ -84,6 +84,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-24: `#246` also allocates `ProtocolFeatureSet` bit 27 (`agentCommands`) inside `v1Baseline`. Subject byte 2 of tag 100 is a command of a coding agent. It carries the folder with at most 1024 bytes and the command with at most 16384 bytes and 400 lines. `SessionStateMachine` takes subject byte 2 only with bit 27, and the Host sends it only with bit 27. A test request still needs only bit 26. ADR 0021 holds the rules.
 
+> Amended 2026-12-24: `#245` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 28 (`jobs`) inside `v1Baseline`. `ControlMessage` allocates tags 103 to 105 in `ControlMessage+JobCodec.swift`. Tag 103 (`jobRequest`) carries byte 1 (`follow`), 2 (`stop`), 3 (`press`) or 4 (`open`) and the job ID. A press and an open also carry the question ID and the surface revision, and a press carries the button from 0 to 5. Tag 104 (`jobState`) carries the job ID, the app, the title and one phase. Tag 105 (`jobAnswerResult`) carries the question ID and one typed result. A name has at most 256 bytes, a message 1024 bytes and a question 6 buttons. `SessionStateMachine` checks the direction, the negotiation and bit 28.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

@@ -24,7 +24,7 @@ extension ControlMessage {
             writer.writeUUID(id)
             writer.writeUInt8(end.rawValue)
         default:
-            return false
+            return try encodeJobMessage(&writer)
         }
         return true
     }
@@ -54,7 +54,7 @@ extension ControlMessage {
             }
             return .approvalEnded(id: id, end)
         default:
-            return nil
+            return try decodeJobBody(tag: tag, reader: &reader)
         }
     }
 

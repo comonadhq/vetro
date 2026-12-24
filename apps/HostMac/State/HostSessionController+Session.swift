@@ -271,7 +271,8 @@ extension HostSessionController {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult, .setMacCursorShown,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             break
         }
     }

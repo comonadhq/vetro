@@ -154,7 +154,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             return .acceptControl(message)
         }
     }
@@ -200,7 +201,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
              .setOnlyThisDisplay,
-             .approvalAnswer:
+             .approvalAnswer,
+             .jobRequest:
             true
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
@@ -208,7 +210,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
              .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalEnded:
+             .approvalRequest, .approvalEnded,
+             .jobState, .jobAnswerResult:
             false
         }
     }
@@ -222,7 +225,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
              .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalEnded:
+             .approvalRequest, .approvalEnded,
+             .jobState, .jobAnswerResult:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
@@ -232,7 +236,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
              .setOnlyThisDisplay,
-             .approvalAnswer:
+             .approvalAnswer,
+             .jobRequest:
             false
         }
     }
@@ -253,7 +258,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -305,7 +311,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             nil
         }
     }

@@ -50,6 +50,7 @@ actor GatedOrderTransport: ClientTransportSession {
 
     private(set) var sentInputEvents: [InputEvent] = []
     private(set) var sentSurfaceInputs: [SurfaceInput] = []
+    private(set) var sentControl: [ControlMessage] = []
     private(set) var closed = false
     private(set) var pingCount = 0
     private let shouldPauseFirstInput: Bool
@@ -85,6 +86,9 @@ actor GatedOrderTransport: ClientTransportSession {
     }
 
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
+        if frame.channel == .control, let control = try? ControlMessage.decode(frame.payload) {
+            sentControl.append(control)
+        }
         if frame.channel == .control,
            let control = try? ControlMessage.decode(frame.payload),
            case .requestKeyframe = control,

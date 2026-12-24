@@ -80,6 +80,8 @@ struct HostProductivityState {
     var runningMenuSearch: MenuSearch?
     var waitingMenuSearch: MenuSearch?
     var textFocus = HostTextFocusState()
+    var job: HostFollowedJob?
+    var jobLookInterval = Duration.seconds(2)
 }
 
 private func sleepAudioLease<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {

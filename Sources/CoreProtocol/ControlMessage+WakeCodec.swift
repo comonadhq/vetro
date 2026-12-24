@@ -23,7 +23,8 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             return false
         }
     }
@@ -55,7 +56,8 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             return nil
         }
     }

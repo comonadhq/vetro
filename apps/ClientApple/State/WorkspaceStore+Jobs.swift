@@ -1,0 +1,154 @@
+import CoreProtocol
+import Foundation
+import SwiftUI
+
+struct ClientJobs {
+    var board = JobBoard()
+    var macName = ""
+    var isPanelOpen = false
+    var hasChanged = false
+    var answersFrom: ContinuousClock.Instant?
+    var answerLimit = Duration.seconds(5)
+    var limitTask: Task<Void, Never>?
+}
+
+extension WorkspaceStore {
+    var jobBoard: JobBoard? {
+        jobs.board.state == nil || faceIDLockController.shouldBlockVideoFrames ? nil : jobs.board
+    }
+
+    var jobNews: JobBoard? {
+        jobBoard.flatMap { $0.dialog != nil || $0.isOver ? $0 : nil }
+    }
+
+    var jobStripNews: JobBoard? {
+        isJobPanelOpen ? nil : jobNews
+    }
+
+    var isJobPanelOpen: Bool {
+        jobs.isPanelOpen && jobBoard?.dialog != nil
+    }
+
+    var isAnswerPanelOpen: Bool {
+        isApprovalPanelOpen || isJobPanelOpen
+    }
+
+    func followFrontWindow() async {
+        let id = UUID()
+        jobs.board.follow(id)
+        jobs.macName = macDisplayName
+        limitJobAnswer { store in
+            if store.jobs.board.state == nil, let end = try? JobState(
+                id: id, app: "", title: "", phase: .ended(.notResponding)
+            ) {
+                store.jobs.board.receive(end)
+                await store.sendControlMessage(.jobRequest(.stop(id: id)))
+            }
+        }
+        await sendControlMessage(.jobRequest(.follow(id: id)))
+    }
+
+    func stopFollowing() async {
+        let id = jobs.board.followedID
+        closeJob()
+        if let id {
+            await sendControlMessage(.jobRequest(.stop(id: id)))
+        }
+    }
+
+    func closeJob() {
+        jobs.limitTask?.cancel()
+        jobs.board.close()
+        showJobPanel(false)
+    }
+
+    func applyJobControl(_ message: ControlMessage) {
+        switch message {
+        case let .jobState(state):
+            let earlier = jobs.board.dialog
+            jobs.board.receive(state)
+            let dialog = jobs.board.dialog
+            guard dialog?.id != earlier?.id || dialog?.choices != earlier?.choices else {
+                return
+            }
+            jobs.hasChanged = isJobPanelOpen
+            jobPanelAppeared()
+            if dialog == nil {
+                showJobPanel(false)
+            }
+        case let .jobAnswerResult(dialogID, result):
+            finishJobAnswer(result, for: dialogID)
+        default:
+            break
+        }
+    }
+
+    func openJobQuestion(closingPages: Bool = false) {
+        guard jobBoard?.dialog != nil else {
+            return
+        }
+        jobs.hasChanged = false
+        showJobPanel(true)
+        jobPanelAppeared()
+        if closingPages {
+            triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false)
+        }
+    }
+
+    func leaveJobQuestion() {
+        showJobPanel(false)
+    }
+
+    func jobPanelAppeared(at now: ContinuousClock.Instant = .now) {
+        jobs.answersFrom = now + ClientApprovals.settlingTime
+    }
+
+    func answerJob(_ action: JobAction, to dialogID: UUID) async {
+        guard isJobPanelOpen, let start = jobs.answersFrom, start <= .now,
+              let revision = readyInputSurfaceRevision,
+              let answer = jobs.board.startAnswer(action, to: dialogID, revision: revision)
+        else {
+            return
+        }
+        jobs.hasChanged = false
+        limitJobAnswer { $0.jobs.board.noteNoReply(for: dialogID) }
+        if await !sendControlMessageChecked(.jobRequest(.answer(answer))) {
+            finishJobAnswer(.notReady, for: dialogID)
+        }
+    }
+
+    func endJobOfSession(isNews: Bool) {
+        jobs.limitTask?.cancel()
+        jobs.board.loseSession(isNews: isNews)
+        showJobPanel(false)
+    }
+
+    private func finishJobAnswer(_ result: JobAnswerResult, for dialogID: UUID) {
+        guard jobs.board.waitingFor == dialogID else {
+            return
+        }
+        jobs.limitTask?.cancel()
+        jobs.board.receiveResult(result, for: dialogID)
+        if result == .done {
+            showJobPanel(false)
+        }
+    }
+
+    private func limitJobAnswer(_ end: @escaping @MainActor (WorkspaceStore) async -> Void) {
+        jobs.limitTask?.cancel()
+        jobs.limitTask = Task { @MainActor [weak self] in
+            guard await (try? Task.sleep(for: self?.jobs.answerLimit ?? .zero)) != nil, let self else {
+                return
+            }
+            await end(self)
+        }
+    }
+
+    private func showJobPanel(_ isOpen: Bool) {
+        guard jobs.isPanelOpen != isOpen else {
+            return
+        }
+        jobs.isPanelOpen = isOpen
+        enqueueReconcileWorkspaceFocus(pauseReason: .modalPresented)
+    }
+}

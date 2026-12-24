@@ -48,6 +48,7 @@ struct DisplayFocusSheetView: View {
                 virtualDisplaySection
                 displaysSection
                 focusWindowSection
+                followSection
             }
         })
         .task {
@@ -138,6 +139,32 @@ struct DisplayFocusSheetView: View {
             KitRow(title: block.title, subtitle: store.nextStep(for: block))
         } else {
             KitRow(title: title)
+        }
+    }
+
+    private var followSection: some View {
+        KitCard {
+            if let board = store.jobBoard, !board.isOver {
+                KitRow(
+                    glyph: board.glyph,
+                    title: board.headline,
+                    verbatimSubtitle: board.detail(on: store.jobs.macName)
+                ) {
+                    Button("Stop") {
+                        Task { await store.stopFollowing() }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(palette.textAction.color)
+                    .accessibilityLabel(Text("Stop Following"))
+                }
+                .home(.followWindow)
+            } else {
+                FunctionRow(.followWindow, block: store.block(of: .followWindow), opensPage: false) {
+                    dismiss()
+                    Task { await store.followFrontWindow() }
+                }
+            }
         }
     }
 

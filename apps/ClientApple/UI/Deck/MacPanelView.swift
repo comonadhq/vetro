@@ -33,9 +33,7 @@ struct MacPanelView: View {
         let facts = store.functionFacts
         ScrollView {
             VStack(spacing: 14) {
-                if let card = store.approvalCard {
-                    ApprovalStripView(store: store, card: card, closesPage: true, sideInset: 0)
-                }
+                MacAskStrip(store: store, sideInset: 0)
                 header
                 ToolHintCard(store: store, tool: .mac)
                 MacChoiceList(store: store) { host in

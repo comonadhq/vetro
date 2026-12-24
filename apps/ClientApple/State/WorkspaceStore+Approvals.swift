@@ -195,6 +195,7 @@ extension WorkspaceStore {
             return
         }
         approvals.openID = id
+        jobs.isPanelOpen = jobs.isPanelOpen && id == nil
         enqueueReconcileWorkspaceFocus(pauseReason: .modalPresented)
     }
 

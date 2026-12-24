@@ -85,6 +85,8 @@ extension ControlMessage {
             (request.subject.features, "agentCommands")
         case .approvalRequest, .approvalAnswer, .approvalEnded:
             (.approvals, "approvals")
+        case .jobRequest, .jobState, .jobAnswerResult:
+            (.jobs, "jobs")
         default:
             nil
         }

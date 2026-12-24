@@ -102,8 +102,8 @@ extension WorkspaceStore {
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult, .approvalRequest,
              .approvalEnded:
             await applyMacAccessControl(message, token: token)
-        case .menuSearchAnswer, .menuRunResult:
-            applyMenuControl(message)
+        case .menuSearchAnswer, .menuRunResult, .jobState, .jobAnswerResult:
+            applyMacAppControl(message)
         case .pong:
             macAnsweredPing()
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
@@ -115,7 +115,7 @@ extension WorkspaceStore {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay, .approvalAnswer:
+             .setOnlyThisDisplay, .approvalAnswer, .jobRequest:
             break
         }
     }

@@ -283,6 +283,7 @@ extension WorkspaceStore {
         sessionStateMachine.close(reason: reason)
         resetMacUnlockStateForSessionEnd()
         endApprovalsOfSession()
+        endJobOfSession(isNews: false)
         resetClientProductivitySynchronouslyForSessionEnd()
         resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
@@ -431,6 +432,7 @@ extension WorkspaceStore {
         sessionStateMachine.close(reason: String(localized: endedSession.end.message(macName: endedSession.macName)))
         resetMacUnlockStateForSessionEnd()
         endApprovalsOfSession()
+        endJobOfSession(isNews: true)
         resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
         connectionState = .disconnected

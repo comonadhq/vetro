@@ -121,6 +121,10 @@ struct FunctionNeed: Sendable {
         return sharing.block(facts, nil) ?? (facts.textSizes == .none ? .noVetroDisplay : nil)
     }
 
+    static let following = Self { facts, _ in
+        facts.isFollowKnown ? facts.controlBlock ?? facts.macBlock.map(facts.refusal) : .olderMacApp
+    }
+
     static let unlockedMac = Self { facts, _ in facts.pictureBlock(for: [.screenLocked]) ?? facts.controlBlock }
     static let lockedMac = Self { facts, _ in facts.unlockBlock }
     static let macUpdate = Self { facts, _ in facts.isMacUpdateKnown ? facts.controlBlock : .olderMacApp }
@@ -159,6 +163,7 @@ struct FunctionFacts: Equatable, Sendable {
     var isMacUpdateKnown = true
     var isDeviceKeyboardKnown = true
     var hasHardwareKeyboard = false
+    var isFollowKnown = true
     var canWake = true
     var hasGroups = true
     var textSizes = MacTextSizes.many
@@ -254,6 +259,7 @@ extension WorkspaceStore {
             isMacUpdateKnown: supportsHostRemoteUpdate,
             isDeviceKeyboardKnown: canKeepTypedLines,
             hasHardwareKeyboard: screenState.hasHardwareKeyboard,
+            isFollowKnown: negotiatedProtocolFeatures?.contains(.jobs) == true,
             canWake: (wakeEntitlementStatusProvider?() ?? WakeOnLANEntitlementChecker.appStatus) == .granted,
             hasGroups: !deviceGroups.isEmpty,
             textSizes: macTextSizes,

@@ -244,14 +244,14 @@ extension WorkspaceStore {
         productivity.shortcutEditor = nil
     }
 
-    func applyMenuControl(_ message: ControlMessage) {
+    func applyMacAppControl(_ message: ControlMessage) {
         switch message {
         case let .menuSearchAnswer(requestID, outcome):
             handleIncomingMenuSearchAnswer(requestID: requestID, outcome: outcome)
         case let .menuRunResult(requestID, outcome):
             handleIncomingMenuRunResult(requestID: requestID, outcome: outcome)
         default:
-            break
+            applyJobControl(message)
         }
     }
 

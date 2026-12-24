@@ -9,6 +9,8 @@ struct WorkspaceStatusBannersOverlay: View {
     var body: some View {
         if showsApproval, let card = store.approvalCard {
             bannerSlot { ApprovalStripView(store: store, card: card) }
+        } else if showsApproval, let news = store.jobStripNews {
+            bannerSlot { JobStripView(store: store, board: news) }
         } else if let notice = store.displayFocusState.surfaceNoticeBanner,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {
@@ -60,6 +62,8 @@ struct WorkspaceStatusBannersOverlay: View {
                     store.dismissHostUpdateCompletionNotice()
                 }
             }
+        } else if showsApproval, !store.isJobPanelOpen, let board = store.jobBoard {
+            bannerSlot { JobStripView(store: store, board: board) }
         } else if showsGuide, let card = store.visibleGuideCard {
             WorkspaceGuideCard(store: store, card: card)
                 .background(measureBannerFrame)

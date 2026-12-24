@@ -71,7 +71,7 @@ extension HostSessionController {
         return true
     }
 
-    private func approvingPeer(sessionID: UUID) -> SessionPeer? {
+    func approvingPeer(sessionID: UUID) -> SessionPeer? {
         guard isHosting,
               activeSessionID == sessionID,
               activeSessionWelcomeSent,

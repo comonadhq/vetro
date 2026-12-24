@@ -76,7 +76,8 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             return false
         }
         return true
@@ -130,7 +131,8 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             break
         }
     }
@@ -233,7 +235,8 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             return nil
         }
     }
@@ -270,7 +273,8 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded:
+             .approvalRequest, .approvalAnswer, .approvalEnded,
+             .jobRequest, .jobState, .jobAnswerResult:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

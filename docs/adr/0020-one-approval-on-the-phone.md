@@ -25,6 +25,8 @@ With one message for each function, five sets of rules for time, replay and Face
 - A tap on the picture is no approval.
 - A fresh Face ID or Touch ID is necessary.
 
+> Amended 2026-12-24: `#245` needs no approval in an open Session. The phone already controls the Mac there, and a button of a dialog is one press on the picture. The press uses the input gate and the log. A press with no open Session still needs an approval of this ADR, and `#199` brings it.
+
 ## Decisions
 
 ### D1. One request holds one exact subject, a single-use value and a short time
