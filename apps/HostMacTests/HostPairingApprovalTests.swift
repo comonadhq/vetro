@@ -2,7 +2,9 @@ import CryptoNoise
 import Foundation
 import NetworkAdapters
 import SwiftUI
+import Synchronization
 import Testing
+import TransportCore
 @testable import VetroHost
 
 @Suite("Host pairing approvals")
@@ -100,6 +102,49 @@ struct HostPairingApprovalTests {
         _ = await newAttempt.result
         await oldClient.close()
         await newClient.close()
+        await controller.stopHosting()
+    }
+
+    @Test(
+        "The idle limit of the tunnel does not end an open question [control:host-pair-tunnel-in-use]",
+        arguments: [PairingChannelMode.qrCode, .manualDetails]
+    )
+    func idleLimitDoesNotEndAnOpenQuestion(mode: PairingChannelMode) async throws {
+        let now = Mutex<Int64>(1_800_000_000)
+        let runner = StubHostCloudflaredRunner(stderrLines: ["INF https://quiet-fox.trycloudflare.com"])
+        let controller = try makeHostCFController(runner: runner, clock: { now.withLock { $0 } })
+        controller.cloudflareState.quickTunnelGuard = QuickTunnelGuard(
+            isEnabled: false,
+            requiresHostApproval: true,
+            maxIdleSeconds: 60
+        )
+        try await controller.startHosting(port: 0)
+        _ = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        let loopbackPort = try #require(controller.cloudflareState.loopbackPort)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+        let offer = try await controller.beginPairing(mode: mode)
+        let client = ClientDualWebSocketTransport(clientStaticKey: NoisePrivateKey())
+        let attempt = Task {
+            try await client.pair(
+                endpoint: DualWebSocketEndpoint(loopbackPort: loopbackPort, isQuickTunnel: true),
+                hostPublicKey: hostPublicKey,
+                ticketID: offer.ticket.ticketID,
+                preSharedKey: offer.ticket.preSharedKey
+            )
+        }
+        try await waitUntilMain { !controller.pendingPairingApprovals.isEmpty }
+        let question = try #require(controller.pendingPairingApprovals.first)
+
+        now.withLock { $0 += 90 }
+        try await waitUntilMain {
+            await controller.cloudflaredSupervisor?.quickTunnelExpiresAtUnixSeconds != 1_800_000_060
+        }
+
+        #expect(await controller.cloudflaredSupervisor?.quickTunnelExpiresAtUnixSeconds == 1_800_000_150)
+        #expect(controller.pendingPairingApprovals == [question])
+        controller.resolve(question, approved: false)
+        _ = await attempt.result
+        await client.close()
         await controller.stopHosting()
     }
 

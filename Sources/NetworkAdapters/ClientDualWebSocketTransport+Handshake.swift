@@ -13,11 +13,11 @@ extension ClientDualWebSocketTransport {
         let clientPayload: Data
         let provisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
         switch request.mode {
-        case let .pairing(_, preSharedKey, clientName, onProvisionalSAS):
+        case let .pairing(_, preSharedKey, clientName, approval):
             pattern = .ikPSK2
             psk = preSharedKey
             clientPayload = Data(clientName.utf8)
-            provisionalSAS = onProvisionalSAS
+            provisionalSAS = approval?.showCode
         case .reconnect:
             pattern = .ik
             psk = nil
@@ -61,7 +61,8 @@ extension ClientDualWebSocketTransport {
             on: wsTask,
             transport: &finalized.controlSession,
             delegate: request.delegate,
-            deadline: request.deadlines.handshake
+            deadline: request.deadlines.handshake,
+            approvalWait: request.mode.approvalWait
         )
         return finalized
     }
@@ -71,6 +72,7 @@ extension ClientDualWebSocketTransport {
         transport: inout TransportSession,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
         deadline: ContinuousClock.Instant,
+        approvalWait: PairingApprovalWait? = nil,
         clientTag: Data = HandshakeConfirmation.clientTag,
         expectedServerTag: Data = HandshakeConfirmation.serverReadyTag,
         versionPrefix: String = HandshakeConfirmation.serverReadyPrefix
@@ -82,7 +84,13 @@ extension ClientDualWebSocketTransport {
             throw .noise(error)
         }
         try await sendBinary(confirmCiphertext, on: wsTask, delegate: sessionDelegate, deadline: deadline)
-        let finalBytes = try await receiveBinary(on: wsTask, delegate: sessionDelegate, deadline: deadline)
+        let pings = approvalWait.map { sendPings(on: wsTask, everySeconds: $0.pingSeconds) }
+        defer { pings?.cancel() }
+        let finalBytes = try await receiveBinary(
+            on: wsTask,
+            delegate: sessionDelegate,
+            deadline: approvalWait.map { deadlineFromNow(seconds: $0.seconds) } ?? deadline
+        )
         let finalResponse = try HandshakeFinalResponse.decode(finalBytes)
         switch finalResponse {
         case let .rejected(code):
@@ -102,6 +110,20 @@ extension ClientDualWebSocketTransport {
                 expected: expectedServerTag,
                 versionPrefix: versionPrefix
             )
+        }
+    }
+
+    private func sendPings(
+        on wsTask: URLSessionWebSocketTask,
+        everySeconds seconds: TimeInterval
+    ) -> Task<Void, Never> {
+        Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(seconds))
+                if !Task.isCancelled {
+                    wsTask.sendPing { _ in }
+                }
+            }
         }
     }
 

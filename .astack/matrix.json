@@ -63,6 +63,9 @@
     "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift",
     "Tests/NetworkAdaptersTests/ClientTailnetTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationCloudflareTests.swift",
+    "Tests/NetworkAdaptersTests/CloudflarePairingWaitTests.swift",
+    "Tests/NetworkAdaptersTests/TypedPairingWaitTests.swift",
+    "apps/ClientAppleTests/ClientPairingTests+ApprovalWait.swift",
     "Tests/NetworkAdaptersTests/CloudflaredBinaryIntegrityTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift",
     "Tests/NetworkAdaptersTests/OrderedRouteProbeTests.swift",
@@ -505,6 +508,39 @@
         "host-cf-named-tunnel",
         "client-cf-auth-and-wss",
         "client-cf-tier-gate"
+      ]
+    },
+    {
+      "criterion": "CF-WAIT-1",
+      "controls": [
+        "cf-late-approval",
+        "quic-late-approval",
+        "quic-wait-limit",
+        "cf-approval-ping"
+      ]
+    },
+    {
+      "criterion": "CF-WAIT-2",
+      "controls": [
+        "client-used-code"
+      ]
+    },
+    {
+      "criterion": "CF-WAIT-3",
+      "controls": [
+        "cf-phone-leaves"
+      ]
+    },
+    {
+      "criterion": "CF-WAIT-4",
+      "controls": [
+        "client-pair-screen-on"
+      ]
+    },
+    {
+      "criterion": "CF-WAIT-5",
+      "controls": [
+        "host-pair-tunnel-in-use"
       ]
     },
     {

@@ -141,7 +141,11 @@ extension WorkspaceStore {
         }
         cancelFailover()
         operationState = .pairing
-        defer { operationState = .idle }
+        setScreenStaysOn(true)
+        defer {
+            operationState = .idle
+            setScreenStaysOn(false)
+        }
         lastErrorMessage = nil
         connectionState = .pairing(provisionalSAS: nil)
         let authStore = cloudflareAuthStore

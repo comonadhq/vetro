@@ -1,6 +1,7 @@
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import Synchronization
 import TransportCore
 
 struct QRScannerAdapter: Sendable {
@@ -265,12 +266,17 @@ extension QRScannerAdapter {
                 rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
                 throw .transportFailed("Pairing cancelled.")
             }
+            let hasShownCode = Mutex(false)
+            let showCode: ClientQuicTransport.ProvisionalSASObserver = { code in
+                hasShownCode.withLock { $0 = true }
+                await onProvisionalSAS?(code)
+            }
             let outcome = await dispatchPairingResolution(
                 resolveDialTarget(route, context: context),
                 plan: plan,
                 identityKey: identity.key,
                 context: context,
-                onProvisionalSAS: plan.asksForCode(over: route) ? onProvisionalSAS : nil
+                onProvisionalSAS: plan.asksForCode(over: route) ? showCode : nil
             )
             switch outcome {
             case let .connected(transport, route):
@@ -279,7 +285,15 @@ extension QRScannerAdapter {
                 rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
                 throw .failure(for: error)
             case let .retryableFailure(error):
+                let didShowCode = hasShownCode.withLock { $0 }
+                if didShowCode {
+                    results = PairingRouteResults()
+                }
                 results.note(error, cloudflare: extractCloudflareAccessFailure(from: error, route: route))
+                if didShowCode {
+                    rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
+                    throw results.failureAfterCode
+                }
             }
         }
         rollbackNewIdentityIfNeeded(identity, store: context.identityStore)

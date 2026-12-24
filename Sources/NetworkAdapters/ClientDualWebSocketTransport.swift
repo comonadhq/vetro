@@ -217,6 +217,7 @@ public actor ClientDualWebSocketTransport {
         preSharedKey: NoisePreSharedKey,
         clientName: String = "Vetro",
         timeoutSeconds: TimeInterval = 30.0,
+        approvalWait: PairingApprovalWait = .default,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver? = nil
     ) async throws(NetworkAdapterError) -> DualWebSocketHandshakeResult {
         try await establishSession(
@@ -226,7 +227,7 @@ public actor ClientDualWebSocketTransport {
                 ticketID: ticketID,
                 preSharedKey: preSharedKey,
                 clientName: clientName,
-                onProvisionalSAS: onProvisionalSAS
+                approval: onProvisionalSAS.map { (wait: approvalWait, showCode: $0) }
             ),
             timeoutSeconds: timeoutSeconds
         )
@@ -345,31 +346,6 @@ public actor ClientDualWebSocketTransport {
 }
 
 extension ClientDualWebSocketTransport {
-    enum ConnectMode {
-        case pairing(
-            ticketID: Data,
-            preSharedKey: NoisePreSharedKey,
-            clientName: String,
-            onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
-        )
-        case reconnect
-    }
-
-    struct ConnectDeadlines {
-        let handshake: ContinuousClock.Instant
-        let overall: ContinuousClock.Instant
-        let sessionTimeout: TimeInterval
-
-        init(timeoutSeconds: TimeInterval) {
-            let clamped = max(0.05, timeoutSeconds)
-            let overallDeadline = deadlineFromNow(seconds: clamped)
-            let drainReserveSeconds = min(0.15, clamped * 0.25)
-            overall = overallDeadline
-            handshake = overallDeadline - .nanoseconds(Int64((drainReserveSeconds * 1_000_000_000.0).rounded()))
-            sessionTimeout = max(clamped + 0.5, 1.0)
-        }
-    }
-
     struct MediaLaneHandshakeRequest {
         let endpoint: DualWebSocketEndpoint
         let session: URLSession
@@ -387,6 +363,7 @@ extension ClientDualWebSocketTransport {
         let mode: ConnectMode
         let session: URLSession
         let delegate: DualWebSocketSessionDelegate
+        let timeoutSeconds: TimeInterval
         let deadlines: ConnectDeadlines
         let generation: UUID
     }
@@ -426,6 +403,7 @@ extension ClientDualWebSocketTransport {
             mode: mode,
             session: session,
             delegate: sessionDelegate,
+            timeoutSeconds: timeoutSeconds,
             deadlines: deadlines,
             generation: handshakeGeneration
         )
@@ -457,14 +435,17 @@ extension ClientDualWebSocketTransport {
             await hook()
         }
         try ensureHandshakeCurrent(request.generation)
+        let mediaDeadlines = request.mode.approvalWait == nil
+            ? request.deadlines
+            : ConnectDeadlines(timeoutSeconds: request.timeoutSeconds)
         let mediaRequest = MediaLaneHandshakeRequest(
             endpoint: request.endpoint,
             session: request.session,
             delegate: request.delegate,
             finalized: finalized,
             prefetch: prefetch,
-            handshakeDeadline: request.deadlines.handshake,
-            overallDeadline: request.deadlines.overall,
+            handshakeDeadline: mediaDeadlines.handshake,
+            overallDeadline: mediaDeadlines.overall,
             generation: request.generation
         )
         let (mediaWS, boundMedia) = try await openAndBindMediaLane(mediaRequest)

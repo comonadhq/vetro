@@ -11,6 +11,7 @@ actor LoopbackWebSocketStream {
     private var readBuffer = Data()
     private var isClosed = false
     private var disconnectHandler: (@Sendable () -> Void)?
+    private var readAhead: Task<Result<Data, NetworkAdapterError>, Never>?
 
     init(
         connection: NWConnection,
@@ -24,8 +25,13 @@ actor LoopbackWebSocketStream {
 
     func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) {
         disconnectHandler = handler
-        if isClosed, let handler {
+        guard let handler else {
+            return
+        }
+        if isClosed {
             handler()
+        } else if readAhead == nil {
+            readAhead = Task { await readNextMessage(maxBytes: maxFrameBytes) }
         }
     }
 
@@ -165,6 +171,30 @@ actor LoopbackWebSocketStream {
 
     func readBinaryMessage(maxBytes: Int? = nil) async throws(NetworkAdapterError) -> Data {
         let effectiveMaxBytes = min(maxBytes ?? maxFrameBytes, maxFrameBytes)
+        guard let readAhead else {
+            return try await assembleBinaryMessage(maxBytes: effectiveMaxBytes)
+        }
+        self.readAhead = nil
+        let message = try await withTaskCancellationHandler {
+            await readAhead.value
+        } onCancel: {
+            Task { await self.close() }
+        }.get()
+        guard message.count <= effectiveMaxBytes else {
+            throw .messageTooLarge(maxBytes: effectiveMaxBytes, actual: message.count)
+        }
+        return message
+    }
+
+    private func readNextMessage(maxBytes: Int) async -> Result<Data, NetworkAdapterError> {
+        do throws(NetworkAdapterError) {
+            return try await .success(assembleBinaryMessage(maxBytes: maxBytes))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private func assembleBinaryMessage(maxBytes effectiveMaxBytes: Int) async throws(NetworkAdapterError) -> Data {
         var assembled = Data()
         var isFragmented = false
         while true {

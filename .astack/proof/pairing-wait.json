@@ -1,0 +1,259 @@
+{
+  "version": 1,
+  "change": "pairing-wait",
+  "base": "87c5cf0dfd559658d02f4740381f7bf20640df70",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "CF-WAIT-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "CF-WAIT-1"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "CF-WAIT-2"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "CF-WAIT-2"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "CF-WAIT-5"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "CF-WAIT-5"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "CF-WAIT-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "CF-WAIT-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "CF-WAIT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/PairingApprovalWait.swift",
+      "symbol": "PairingApprovalWait"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Pairing"
+    ],
+    "invariants": [
+      {
+        "name": "The Host answers before the Client stops to wait.",
+        "modelRef": "TheMacAnswersFirst"
+      },
+      {
+        "name": "A connection that waits for the owner is never quiet for long.",
+        "modelRef": "AQuietConnectionStays"
+      },
+      {
+        "name": "An approval at the end of the code leaves the full time for the second connection.",
+        "modelRef": "ALateApprovalGetsItsFullTime"
+      },
+      {
+        "name": "The Client keeps no code that showed its digits.",
+        "modelRef": "AUsedCodeIsNotKept"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CF-WAIT-1",
+        "CF-WAIT-2",
+        "CF-WAIT-3",
+        "CF-WAIT-4",
+        "CF-WAIT-5"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The time that a pairing has, and the one answer or failure that ends it."
+    },
+    "objects": [
+      {
+        "name": "Wait",
+        "link": {
+          "path": "Sources/NetworkAdapters/PairingApprovalWait.swift",
+          "symbol": "PairingApprovalWait"
+        }
+      },
+      {
+        "name": "Failure",
+        "link": {
+          "path": "apps/ClientApple/Pairing/ClientPairingError.swift",
+          "symbol": "ClientPairingError"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "pairHost",
+        "from": "Wait",
+        "to": "Failure",
+        "link": {
+          "path": "apps/ClientApple/Pairing/QRScannerAdapter.swift",
+          "symbol": "pairHost"
+        },
+        "effects": [
+          "network"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two pairings are equal when they end with the same answer or the same failure.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/ClientPairingTests+ApprovalWait.swift"
+  },
+  "abstraction": {
+    "hides": "The wait hides the life of the code and the ping from each caller.",
+    "callersKnow": [
+      "A pairing that shows digits can take two minutes.",
+      "A failure after the digits needs a new code."
+    ],
+    "deletionTest": "Without the type, the transport and each test repeat the time to wait and the time between two pings.",
+    "alternatives": [
+      {
+        "name": "One longer limit for the full pairing",
+        "rejectedBecause": "A person with a dead address then waits more than two minutes for the first failure."
+      },
+      {
+        "name": "No limit after the digits",
+        "rejectedBecause": "A Mac that sleeps in that time then holds the page forever."
+      },
+      {
+        "name": "A shorter wait on the Mac",
+        "rejectedBecause": "The owner can be in another room, and the code lives two minutes."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+Handshake.swift",
+          "symbol": "completeControlConfirmation"
+        },
+        "modelAction": "PassTimeWhileWaiting"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport.swift",
+          "symbol": "establishSession"
+        },
+        "modelAction": "ReceiveApproval"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Pairing/QRScannerAdapter.swift",
+          "symbol": "executePairingHandshake"
+        },
+        "modelAction": "ShowDigits"
+      }
+    ],
+    "omitted": [
+      "The model has one phone, one code and no second try. Tests hold the choice of the next address.",
+      "The time after which Cloudflare closes a quiet connection is not public. The model uses 40 seconds.",
+      "The Mac waits 10 seconds for the second connection. The model has only the 30 seconds of the phone.",
+      "The model has no phone that leaves, no screen lock and no idle limit of the tunnel. Tests hold the three."
+    ]
+  },
+  "model": {
+    "module": "formal/PairingWaitSafety.tla",
+    "config": "formal/PairingWaitSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One step is 10 seconds. A code lives 12 steps, the connection limit is 3 steps and the wait is 13 steps.",
+      "A ping comes each 2 steps, and 4 quiet steps close the connection."
+    ],
+    "fairness": [
+      "WF_vars(ShowDigits)",
+      "WF_vars(EndAtTheConnectionLimit)",
+      "WF_vars(ReceiveApproval)",
+      "WF_vars(ReceiveDenial)",
+      "WF_vars(EndAtTheSecondLimit)",
+      "WF_vars(PassTimeWhileConnecting)",
+      "WF_vars(PassTimeWhileWaiting)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "TheMacAnswersFirst",
+      "AQuietConnectionStays",
+      "ALateApprovalGetsItsFullTime",
+      "AUsedCodeIsNotKept"
+    ],
+    "properties": [
+      "EachPairingEnds"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/PairingWaitSafety.tla",
+      "action": "EndAtTheWaitLimit",
+      "original": "    /\\ age >= WaitLimit\n",
+      "replacement": "    /\\ connectLeft = 0\n",
+      "defect": "The limit of the connection also ends the wait for the owner.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheMacAnswersFirst"
+      }
+    },
+    {
+      "file": "formal/PairingWaitSafety.tla",
+      "action": "PassTimeWhileWaiting",
+      "original": "    /\\ quiet' = IF (age + 1) % PingEvery = 0 THEN 0 ELSE quiet + 1\n",
+      "replacement": "    /\\ quiet' = quiet + 1\n",
+      "defect": "The phone sends nothing while it waits.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AQuietConnectionStays"
+      }
+    },
+    {
+      "file": "formal/PairingWaitSafety.tla",
+      "action": "ReceiveApproval",
+      "original": "    /\\ connectLeft' = ConnectLimit\n",
+      "replacement": "    /\\ connectLeft' = connectLeft\n",
+      "defect": "The second connection uses what is left of the first limit.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ALateApprovalGetsItsFullTime"
+      }
+    },
+    {
+      "file": "formal/PairingWaitSafety.tla",
+      "action": "ShowDigits",
+      "original": "    /\\ keepsCode' = FALSE\n",
+      "replacement": "    /\\ keepsCode' = keepsCode\n",
+      "defect": "The phone keeps the used code for a later address.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AUsedCodeIsNotKept"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody ran a pairing with a late approval over a real Cloudflare address yet.",
+    "Nobody ran a pairing on a real phone with a short Auto-Lock time yet."
+  ]
+}
