@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "require-version-27",
-  "base": "02294d34f1370cb39771f21f4ad6bf1f6dfc753e",
+  "base": "fdc7c8f0ee5e2c650ff3947dab7f4201b6a6ac77",
   "scope": [
     {
       "path": "Package.swift",
