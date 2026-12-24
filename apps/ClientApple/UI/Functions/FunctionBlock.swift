@@ -195,11 +195,11 @@ private extension FunctionFacts {
     }
 
     func wakeBlock(of mac: PairedHostRecord) -> FunctionBlock? {
-        if mac.publicKeyHex == connectedMacKey {
-            return .macIsAwake
-        }
         guard canWake else {
             return .wakeNotApproved
+        }
+        if mac.publicKeyHex == connectedMacKey {
+            return .macIsAwake
         }
         return mac.parsedWakeMACAddresses.isEmpty ? .noWakeAddress : nil
     }

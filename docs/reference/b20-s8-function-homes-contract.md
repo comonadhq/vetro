@@ -53,7 +53,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Connection Check tests each route and connects with the route that the person selects. It replaces the four route entries of the long-press menu.
 - The row of Cloudflare Sign-In says if this device is signed in to the address of this Mac. A Mac with no such address has no row.
 
-- Wake Mac is off for the Mac of the open Session, and the row says that this Mac is awake.
+- Wake Mac is off for the Mac of the open Session. The row says that this Mac is awake only when the build can wake a Mac.
 
 ## Tailscale during a Session
 
