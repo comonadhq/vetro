@@ -34,7 +34,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            "Click Pair Device on the Mac. In Vetro on your iPhone, tap Pair Mac and scan the code. Tap your Mac in the lobby to connect.",
+            "Click Pair Device on the Mac. In Vetro on your iPhone, tap Scan the Code and point the camera at the code. Your Mac opens right away.",
           ),
           illustratedStep(
             guideScreens.trackpad,
@@ -210,7 +210,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            "Open Vetro on your iPad and tap Pair Mac. Scan the code shown under Pair Device on the Mac, then tap the Mac in the lobby.",
+            "Open Vetro on your iPad and tap Scan the Code. Point the camera at the code under Pair Device on the Mac. Your Mac opens right away.",
           ),
           illustratedStep(
             guideScreens.ipad,
@@ -309,7 +309,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            "With your iPhone or iPad on the same Wi-Fi network, open Pair Device on the Mac and Pair Mac in Vetro. Scan the QR code and tap your Mac.",
+            "With your iPhone or iPad on the same Wi-Fi network, open Pair Device on the Mac. In Vetro, tap Scan the Code and point the camera at the code. Your Mac opens right away.",
           ),
           illustratedStep(
             guideScreens.connection,
@@ -499,13 +499,13 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.pairing,
-            "On your iPhone or iPad, open Vetro and choose Pair Mac. Point the camera at the QR code on your Mac before the pairing offer renews.",
+            "On your iPhone or iPad, open Vetro and tap Scan the Code. If Vetro already has a Mac, tap the plus button instead. Point the camera at the QR code on your Mac.",
           ),
           illustratedStep(
             guideScreens.manualPairing,
             "To enter details by hand, click Show Manual Details on the Mac and tap Enter Details Instead in Vetro. Enter the details, then check that the six digits match and approve on the Mac.",
           ),
-          [text("Tap the paired Mac in the lobby to start a session.")],
+          [text("Your Mac opens right after the pairing. Next time, tap it in Vetro to connect.")],
         ],
       },
       {
