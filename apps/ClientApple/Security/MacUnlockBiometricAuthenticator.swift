@@ -28,7 +28,11 @@ final class MacUnlockBiometricAuthenticator {
     }
 
     func biometricState() -> Data? {
-        isSupportedDevice ? readBiometricState() : nil
+        readBiometricState()
+    }
+
+    func checkPerson(reason: String) async -> BiometricUnlockClientOutcome {
+        await evaluateBiometrics(reason)
     }
 
     func buildApproval(

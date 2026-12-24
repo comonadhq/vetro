@@ -28,6 +28,13 @@
         case workspaceHint = "workspace-hint"
         case workspacePhoneKeyboard = "workspace-phone-keyboard"
         case workspacePhoneKeyboardFull = "workspace-phone-keyboard-full"
+        case approvalStrip = "approval-strip"
+        case approvalPanel = "approval-panel"
+        case approvalPanelFull = "approval-panel-full"
+        case approvalInSettings = "approval-in-settings"
+        case approvalInMacPanel = "approval-in-mac-panel"
+        case approvalEnded = "approval-ended"
+        case approvalPairAgain = "approval-pair-again"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
@@ -172,6 +179,13 @@
             case .workspaceHint: WorkspaceFixture.hint
             case .workspacePhoneKeyboard: WorkspaceFixture.phoneKeyboard
             case .workspacePhoneKeyboardFull: WorkspaceFixture.phoneKeyboardFull
+            case .approvalStrip: ApprovalFixture.strip
+            case .approvalPanel: ApprovalFixture.panel
+            case .approvalPanelFull: ApprovalFixture.panelFull
+            case .approvalInSettings: ApprovalFixture.inSettings
+            case .approvalInMacPanel: ApprovalFixture.inMacPanel
+            case .approvalEnded: ApprovalFixture.ended
+            case .approvalPairAgain: ApprovalFixture.pairAgain
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn

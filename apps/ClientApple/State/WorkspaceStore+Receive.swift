@@ -99,7 +99,8 @@ extension WorkspaceStore {
             await handleIncomingHostWakeInfo(info, token: token)
         case let .hostAddresses(list):
             await handleIncomingAddresses(list, token: token)
-        case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult:
+        case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult, .approvalRequest,
+             .approvalEnded:
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult:
             applyMenuControl(message)
@@ -114,7 +115,7 @@ extension WorkspaceStore {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay, .approvalRequest, .approvalAnswer, .approvalEnded:
+             .setOnlyThisDisplay, .approvalAnswer:
             break
         }
     }
@@ -150,6 +151,8 @@ extension WorkspaceStore {
             await handleIncomingUnlockChallenge(challenge, token: token)
         case let .unlockResult(result):
             await handleIncomingUnlockResult(result, token: token)
+        case .approvalRequest, .approvalEnded:
+            applyApprovalControl(message)
         default:
             break
         }

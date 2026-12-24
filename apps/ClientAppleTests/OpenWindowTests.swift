@@ -181,7 +181,7 @@ struct OpenWindowTests {
 
         let prompt = try #require(store.faceIDLockController.beginExternalBiometricPrompt())
         _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [])
-        store.endMacUnlockPrompt(prompt, ownerApproved: true)
+        store.endBiometricPrompt(prompt, ownerApproved: true)
         #expect(store.faceIDLockController.shouldBlockVideoFrames)
         try await phone.receive(phone.lockState(isLocked: false))
         try await phone.receive(.inputBlock(nil))

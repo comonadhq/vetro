@@ -378,8 +378,11 @@
     "Tests/CoreProtocolTests/ApprovalLedgerTests.swift",
     "Tests/CoreProtocolTests/SingleUseChallengeTests.swift",
     "apps/HostMacTests/HostApprovalDeskTests.swift",
+    "apps/ClientAppleTests/ClientApprovalTests.swift",
     "apps/HostMacTests/HostApprovalTests.swift",
     "Tests/CoreProtocolTests/ApprovalInboxTests.swift",
+    "apps/ClientAppleTests/ApprovalPanelTests.swift",
+    "apps/ClientAppleTests/ApprovalPlacementTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -3716,7 +3719,8 @@
         "approval-one-open",
         "challenge-match",
         "host-approval-once",
-        "host-approval-late"
+        "host-approval-late",
+        "client-approval-once"
       ]
     },
     {
@@ -3736,7 +3740,8 @@
         "host-approval-view-only",
         "host-approval-removed",
         "host-approval-stopped",
-        "host-approval-disconnect"
+        "host-approval-disconnect",
+        "client-approval-ends-check"
       ]
     },
     {
@@ -3750,7 +3755,17 @@
       "criterion": "APPROVE-6",
       "controls": [
         "approval-needs-check",
-        "approval-try-again"
+        "approval-try-again",
+        "client-approval-no-match",
+        "client-approval-deny",
+        "client-approval-pairing",
+        "client-approval-ipad",
+        "client-approval-app-lock",
+        "client-approval-prompt-visible",
+        "client-approval-background",
+        "client-approval-one-prompt",
+        "client-approval-lock-message",
+        "client-approval-review"
       ]
     },
     {
@@ -3759,7 +3774,12 @@
         "approval-no-swap",
         "approval-phone-time",
         "approval-lost-session",
-        "approval-queue"
+        "approval-queue",
+        "client-approval-unknown",
+        "client-approval-time",
+        "client-approval-next",
+        "client-approval-strip-result",
+        "approval-words"
       ]
     },
     {
@@ -3771,6 +3791,21 @@
         "host-approval-locked",
         "host-approval-not-asked",
         "host-approval-sentences"
+      ]
+    },
+    {
+      "criterion": "APPROVE-9",
+      "controls": [
+        "client-approval-pages",
+        "approval-panel-beside",
+        "approval-picture-stays",
+        "approval-large-text",
+        "session-places-answer",
+        "approval-panel-input",
+        "approval-panel-held-key",
+        "approval-short-result",
+        "approval-large-answers",
+        "approval-strip-no-answer"
       ]
     },
     {

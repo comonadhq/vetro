@@ -69,6 +69,7 @@ extension WorkspaceStore {
         if didEnterBackground {
             saveLeftOpenMac()
             cancelPendingMacUnlockFlow(clearNotice: false)
+            stopApprovalCheck()
             if pendingHostUpdateReconnect != nil {
                 stopReconnecting()
             } else if failoverStatus == .exhausted {
@@ -77,8 +78,9 @@ extension WorkspaceStore {
         }
         if faceIDLockController.shouldBlockVideoFrames {
             cancelPendingMacUnlockFlow(clearNotice: false)
+            stopApprovalCheck()
             hideSessionForLock(in: targetWindows)
-        } else if !macUnlockState.isAuthenticating {
+        } else if !macUnlockState.isAuthenticating, !isApprovalPromptOpen {
             coverMacs(in: targetWindows)
         }
         isSceneActive = false
@@ -119,10 +121,7 @@ extension WorkspaceStore {
         privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
     }
 
-    func endMacUnlockPrompt(_ token: UUID?, ownerApproved: Bool) {
-        if macUnlockRuntime.externalPromptToken == token {
-            macUnlockRuntime.externalPromptToken = nil
-        }
+    func endBiometricPrompt(_ token: UUID?, ownerApproved: Bool) {
         guard faceIDLockController.endExternalBiometricPrompt(token, ownerApproved: ownerApproved) else {
             if !ownerApproved, !isSceneActive {
                 coverMacs(in: nil)

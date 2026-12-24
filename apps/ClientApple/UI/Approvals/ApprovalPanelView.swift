@@ -1,0 +1,215 @@
+import CoreProtocol
+import SwiftUI
+
+private let palette = KitPalette.standard
+
+struct ApprovalPanelView: View {
+    let store: WorkspaceStore
+    let card: ApprovalCard
+    let bottomInset: CGFloat
+    let trailingInset: CGFloat
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AccessibilityFocusState private var isTitleFocused: Bool
+    @State private var height: CGFloat = 0
+
+    private static let shortResultTime = Duration.seconds(2)
+    private static let lowestPinnedHeight: CGFloat = 500
+
+    private var macName: String {
+        store.approvals.macName
+    }
+
+    private var isLargeText: Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+
+    private var pinsAnswers: Bool {
+        !isLargeText || height >= Self.lowestPinnedHeight
+    }
+
+    var body: some View {
+        let result = card.result(on: macName)
+        VStack(spacing: 0) {
+            header
+            if let result {
+                resultPage(result)
+            } else {
+                question
+            }
+        }
+        .frame(maxWidth: KitMetrics.sheetWidth, maxHeight: .infinity)
+        .padding(.trailing, trailingInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.canvas.color)
+        .contentShape(.rect)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+        .onAppear { store.approvalPanelAppeared() }
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape) { store.leaveApproval(card.id) }
+        .accessibilityIdentifier("approval.panel")
+        .task {
+            try? await Task.sleep(for: ClientApprovals.settlingTime)
+            isTitleFocused = !Task.isCancelled
+        }
+        .task(id: card.phase) {
+            guard card.closesByItself else {
+                return
+            }
+            try? await Task.sleep(for: Self.shortResultTime)
+            if !Task.isCancelled {
+                store.closeApproval(card.id)
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            KitGlyphTile(systemImage: KitRowGlyph.approval.systemImage, tint: KitRowGlyph.approval.tint, size: 30)
+            Text("\(macName) asks")
+                .font(.headline)
+                .foregroundStyle(palette.textPrimary.color)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            KitBarButton(kind: .close) { store.leaveApproval(card.id) }
+        }
+        .padding(.horizontal, KitMetrics.rowInset)
+        .padding(.vertical, 12)
+    }
+
+    private var question: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(card.request.subject.title)
+                        .font(.title2.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($isTitleFocused)
+                    Text(card.request.subject.effect(on: macName))
+                    Text(card.request.subject.note)
+                        .font(.footnote)
+                        .foregroundStyle(palette.textSecondary.color)
+                    if isLargeText {
+                        line
+                    }
+                    if !pinsAnswers {
+                        answers
+                    }
+                }
+                .foregroundStyle(palette.textPrimary.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, KitMetrics.rowInset)
+                .padding(.bottom, 12)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicatorsFlash(onAppear: true)
+            if pinsAnswers {
+                VStack(spacing: 10) {
+                    answers
+                }
+                .padding(.horizontal, KitMetrics.rowInset)
+                .padding(.top, 6)
+                .padding(.bottom, max(bottomInset, 12))
+            }
+        }
+    }
+
+    private var line: some View {
+        let problem = store.approvals.problem
+        return Text(problem ?? "No answer in time means no.")
+            .font(problem == nil ? .footnote : .subheadline.weight(.medium))
+            .foregroundStyle(problem == nil ? palette.textSecondary.color : palette.textPrimary.color)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("approval.line")
+    }
+
+    @ViewBuilder private var answers: some View {
+        if card.isAsking {
+            HStack {
+                Text("Time left")
+                    .foregroundStyle(palette.textSecondary.color)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 8)
+                ApprovalTimeText(endsAt: card.endsAt)
+                    .foregroundStyle(palette.textPrimary.color)
+            }
+            .font(.subheadline)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            if !isLargeText {
+                line
+            }
+            if store.approvals.canApprove {
+                approveButton
+            }
+            KitCard {
+                KitActionRow(title: "Deny") {
+                    Task { await store.deny(card.id) }
+                }
+                .accessibilityInputLabels([Text("Deny")])
+                .accessibilityIdentifier("approval.deny")
+            }
+        } else {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text(card.progressText(on: macName))
+                    .foregroundStyle(palette.textPrimary.color)
+            }
+            .frame(maxWidth: .infinity, minHeight: 116)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var approveButton: some View {
+        let biometry = store.faceIDLockController.lockPresentation
+        let isChecking = card.phase == .checkingPerson
+        let title: LocalizedStringResource = isLargeText ? "Approve" : biometry.approveButtonTitle
+        return KitPrimaryButton(
+            title: isChecking ? biometry.verifyingButtonTitle : title,
+            systemImage: biometry.systemImage
+        ) {
+            store.approve(card.id)
+        }
+        .disabled(isChecking || store.macUnlockState.isInProgress)
+        .accessibilityLabel(Text(isChecking ? biometry.verifyingButtonTitle : biometry.approveButtonTitle))
+        .accessibilityInputLabels([Text("Approve")])
+        .accessibilityIdentifier("approval.approve")
+    }
+
+    private func resultPage(_ result: ApprovalResult) -> some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 10) {
+                    Image(systemName: result.glyph.systemImage)
+                        .font(.system(size: 44))
+                        .foregroundStyle(result.glyph.tint.color)
+                        .accessibilityHidden(true)
+                    Text(result.title)
+                        .font(.title2.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($isTitleFocused)
+                    Text(result.sentence)
+                    if card.phase.isOver, !card.closesByItself, store.approvals.inbox.hasNext {
+                        Text("Another request waits.")
+                            .font(.footnote)
+                            .foregroundStyle(palette.textSecondary.color)
+                    }
+                }
+                .foregroundStyle(palette.textPrimary.color)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, KitMetrics.rowInset)
+                .padding(.vertical, 12)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            if card.phase.isOver, !card.closesByItself {
+                KitPrimaryButton(title: "Done") { store.closeApproval(card.id) }
+                    .accessibilityIdentifier("approval.done")
+                    .padding(.horizontal, KitMetrics.rowInset)
+                    .padding(.bottom, max(bottomInset, 12) + 62)
+            }
+        }
+    }
+}

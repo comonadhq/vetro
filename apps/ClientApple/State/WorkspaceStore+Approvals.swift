@@ -1,0 +1,255 @@
+import CoreProtocol
+import Foundation
+import SwiftUI
+
+struct ClientApprovals {
+    static let settlingTime = Duration.milliseconds(700)
+    static let lastSeconds = Duration.seconds(10)
+
+    var inbox = ApprovalInbox()
+    var macName = ""
+    var openID: UUID?
+    var answersFrom: ContinuousClock.Instant?
+    var problem: LocalizedStringResource?
+    var canApprove = true
+    var isAlmostOver = false
+    var arrivals = 0
+    var checkTask: Task<Void, Never>?
+    var promptToken: UUID?
+    var timeTask: Task<Void, Never>?
+}
+
+enum PairingBiometrics {
+    case same
+    case changed
+    case unavailable
+    case neverSaved
+
+    var approvalRefusal: LocalizedStringResource? {
+        switch self {
+        case .same:
+            nil
+        case .changed:
+            "Pair this Mac again to approve here. Vetro needs the Face ID or Touch ID of that pairing. You can deny."
+        case .unavailable, .neverSaved:
+            "Face ID or Touch ID does not work now. Unlock this device with its passcode, or look in the Settings app."
+        }
+    }
+}
+
+extension WorkspaceStore {
+    var pairingBiometrics: PairingBiometrics {
+        let paired = pairedHosts.first { $0.publicKeyHex == activeConnectedHostPublicKeyHex }?.biometricState
+        return switch (paired, macUnlockAuthenticator.biometricState()) {
+        case let (paired?, current?) where paired == current: .same
+        case (.some, nil): .unavailable
+        case (nil, nil): .neverSaved
+        default: .changed
+        }
+    }
+
+    var approvalCard: ApprovalCard? {
+        faceIDLockController.shouldBlockVideoFrames ? nil : approvals.inbox.shown
+    }
+
+    var isApprovalPanelOpen: Bool {
+        approvals.openID != nil && approvalCard?.id == approvals.openID
+    }
+
+    var isApprovalPromptOpen: Bool {
+        approvals.inbox.shown?.phase == .checkingPerson
+    }
+
+    func applyApprovalControl(_ message: ControlMessage) {
+        switch message {
+        case let .approvalRequest(request):
+            if let earlier = approvals.inbox.shown, earlier.phase.isOver, approvals.openID != earlier.id {
+                closeApproval(earlier.id)
+            }
+            approvals.inbox.receive(request, at: .now)
+            approvals.macName = macDisplayName
+            approvals.arrivals += 1
+            followApprovalTime()
+        case let .approvalEnded(id, end):
+            if approvals.inbox.shown?.id == id {
+                stopApprovalCheck()
+            }
+            approvals.inbox.receiveEnd(of: id, end)
+            forgetUnreadWithdrawal()
+        default:
+            break
+        }
+    }
+
+    func openApproval(_ id: UUID, closingPages: Bool = false) {
+        guard approvalCard?.id == id, approvalCard?.phase == .asking else {
+            return
+        }
+        showApprovalPanel(for: id)
+        approvals.problem = nil
+        approvals.canApprove = true
+        approvalPanelAppeared()
+        readApprovalBiometrics()
+        if closingPages {
+            triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false)
+        }
+    }
+
+    func approvalPanelAppeared(at now: ContinuousClock.Instant = .now) {
+        approvals.answersFrom = now + ClientApprovals.settlingTime
+    }
+
+    func readApprovalBiometrics() {
+        guard isApprovalPanelOpen, approvalCard?.phase == .asking else {
+            return
+        }
+        let refusal = pairingBiometrics.approvalRefusal
+        if refusal != nil || !approvals.canApprove {
+            approvals.problem = refusal
+        }
+        approvals.canApprove = refusal == nil
+    }
+
+    func approve(_ id: UUID) {
+        guard takesApprovalAnswer(for: id), isSceneActive, !macUnlockState.isInProgress else {
+            return
+        }
+        readApprovalBiometrics()
+        guard approvals.canApprove, approvals.inbox.startCheck(of: id, at: .now) != nil else {
+            return
+        }
+        let lockGeneration = faceIDLockController.lockGeneration
+        approvals.promptToken = faceIDLockController.beginExternalBiometricPrompt()
+        let reason = String(localized: "Approve the request from \(approvals.macName)")
+        approvals.checkTask = Task { @MainActor [weak self] in
+            guard let outcome = await self?.macUnlockAuthenticator.checkPerson(reason: reason),
+                  let self, !Task.isCancelled
+            else {
+                return
+            }
+            let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == lockGeneration
+            self.endApprovalPrompt(ownerApproved: isOwner)
+            guard isOwner else {
+                self.approvals.inbox.returnToAsking(id)
+                self.explainFailedCheck()
+                return
+            }
+            await self.sendApprovalAnswer(to: id, .approved)
+        }
+    }
+
+    func deny(_ id: UUID) async {
+        guard takesApprovalAnswer(for: id) else {
+            return
+        }
+        stopApprovalCheck()
+        await sendApprovalAnswer(to: id, .denied)
+    }
+
+    func leaveApproval(_ id: UUID) {
+        guard approvalCard?.id == id else {
+            return
+        }
+        guard approvalCard?.phase.isOver != true else {
+            closeApproval(id)
+            return
+        }
+        stopApprovalCheck()
+        showApprovalPanel(for: nil)
+    }
+
+    func closeApproval(_ id: UUID) {
+        approvals.inbox.close(id, at: .now)
+        guard approvals.inbox.shown?.id != id else {
+            return
+        }
+        showApprovalPanel(for: nil)
+        followApprovalTime()
+    }
+
+    func stopApprovalCheck() {
+        approvals.checkTask?.cancel()
+        approvals.checkTask = nil
+        endApprovalPrompt(ownerApproved: false)
+        if let id = approvals.inbox.shown?.id {
+            approvals.inbox.returnToAsking(id)
+        }
+    }
+
+    func endApprovalsOfSession() {
+        stopApprovalCheck()
+        approvals.timeTask?.cancel()
+        approvals.inbox.endSession()
+        forgetUnreadWithdrawal()
+        showApprovalPanel(for: nil)
+    }
+
+    private func showApprovalPanel(for id: UUID?) {
+        guard approvals.openID != id else {
+            return
+        }
+        approvals.openID = id
+        enqueueReconcileWorkspaceFocus(pauseReason: .modalPresented)
+    }
+
+    private func takesApprovalAnswer(for id: UUID) -> Bool {
+        guard isApprovalPanelOpen, approvals.openID == id, let start = approvals.answersFrom else {
+            return false
+        }
+        return start <= .now
+    }
+
+    private func explainFailedCheck() {
+        readApprovalBiometrics()
+        if approvals.canApprove {
+            approvals.problem = "Not approved yet. Try again, or tap Deny."
+        }
+    }
+
+    private func forgetUnreadWithdrawal() {
+        if let card = approvals.inbox.shown, card.phase == .ended(.withdrawn), approvals.openID != card.id {
+            closeApproval(card.id)
+        }
+    }
+
+    private func endApprovalPrompt(ownerApproved: Bool) {
+        guard isApprovalPromptOpen else {
+            return
+        }
+        let token = approvals.promptToken
+        approvals.promptToken = nil
+        endBiometricPrompt(token, ownerApproved: ownerApproved)
+    }
+
+    private func sendApprovalAnswer(to id: UUID, _ decision: ApprovalDecision) async {
+        guard let answer = approvals.inbox.prepareAnswer(to: id, decision, at: .now) else {
+            return
+        }
+        await sendControlMessage(.approvalAnswer(answer), while: { [weak self] in
+            self?.approvals.inbox.startSending(id, at: .now) == true
+        })
+    }
+
+    private func followApprovalTime() {
+        approvals.timeTask?.cancel()
+        approvals.isAlmostOver = false
+        guard let end = approvals.inbox.shown?.endsAt else {
+            return
+        }
+        approvals.timeTask = Task { @MainActor [weak self] in
+            let clock = ContinuousClock()
+            let lastSeconds = end - ClientApprovals.lastSeconds
+            if lastSeconds > .now {
+                guard await (try? clock.sleep(until: lastSeconds)) != nil else {
+                    return
+                }
+                self?.approvals.isAlmostOver = true
+            }
+            guard await (try? clock.sleep(until: end)) != nil, let self else {
+                return
+            }
+            self.stopApprovalCheck()
+            self.approvals.inbox.passTime(to: .now)
+        }
+    }
+}

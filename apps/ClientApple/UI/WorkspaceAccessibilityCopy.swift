@@ -48,6 +48,9 @@ enum WorkspaceAccessibilityCopy {
         return LocalizedStringResource(stringLiteral: FunctionBlock.macRefuses(block).text)
     }
 
+    static let waitingForAnswerHint: LocalizedStringResource =
+        "Answer the request first. Pinch to zoom."
+
     static func videoSurfaceHint(
         isInputEnabled: Bool,
         block: InputBlockReason? = nil,
@@ -114,11 +117,13 @@ extension IndirectPointerCaptureUIView {
             hasRenderedFrame: rendered,
             isRelativeTrackpadModeActive: isRelativeTrackpadModeActive
         ))
-        accessibilityHint = String(localized: WorkspaceAccessibilityCopy.videoSurfaceHint(
+        let touchHint = WorkspaceAccessibilityCopy.videoSurfaceHint(
             isInputEnabled: effectiveInput,
             block: store.inputBlockReason,
             isRelativeTrackpadModeActive: isRelativeTrackpadModeActive
-        ))
+        )
+        let hint = store.isApprovalPanelOpen ? WorkspaceAccessibilityCopy.waitingForAnswerHint : touchHint
+        accessibilityHint = String(localized: hint)
         syncActions(from: store, offersDragLock: isRelativeTrackpadModeActive)
     }
 

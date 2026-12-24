@@ -80,14 +80,11 @@ struct KeyboardSwapButton: View {
 
 extension WorkspaceRootView {
     func keyboardCapture(places: SessionPlaces) -> some View {
-        let shouldCaptureFocus = store.isSceneActive
-            && !isAnyModalPresented
-            && !store.faceIDLockController.shouldBlockVideoFrames
-        return PhysicalKeyboardCaptureView(
+        PhysicalKeyboardCaptureView(
             store: store,
-            shouldCaptureFocus: shouldCaptureFocus,
+            shouldCaptureFocus: capturesHardwareKeys,
             phoneTextPlace: places.frame(of: .composition) ?? .zero,
-            isTextReachable: shouldCaptureFocus && !isToolFanOpen
+            isTextReachable: capturesHardwareKeys && !isToolFanOpen
         )
         .frame(width: 0, height: 0)
     }

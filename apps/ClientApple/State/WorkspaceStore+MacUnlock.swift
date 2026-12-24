@@ -66,6 +66,7 @@ extension WorkspaceStore {
     func requestBiometricMacUnlock() async -> UUID? {
         guard canOfferBiometricMacUnlock,
               !macUnlockState.isInProgress,
+              !isApprovalPromptOpen,
               isSceneActive
         else {
             return nil
@@ -89,11 +90,10 @@ extension WorkspaceStore {
     }
 
     private var biometricStateRefusal: LocalizedStringResource? {
-        let paired = pairedHosts.first { $0.publicKeyHex == activeConnectedHostPublicKeyHex }?.biometricState
-        return switch (paired, macUnlockAuthenticator.biometricState()) {
-        case let (paired?, current?) where paired == current: nil
-        case (.some, nil): faceIDLockController.biometryProblem
-        default: Self.pairMacAgainNotice
+        switch pairingBiometrics {
+        case .same: nil
+        case .unavailable: faceIDLockController.biometryProblem
+        case .changed, .neverSaved: Self.pairMacAgainNotice
         }
     }
 
@@ -154,7 +154,10 @@ extension WorkspaceStore {
                 token: token,
                 startLockGeneration: startLockGeneration
             )
-            self.endMacUnlockPrompt(promptToken, ownerApproved: approval?.biometricOutcome == .authenticated)
+            self.endBiometricPrompt(promptToken, ownerApproved: approval?.biometricOutcome == .authenticated)
+            if self.macUnlockRuntime.externalPromptToken == promptToken {
+                self.macUnlockRuntime.externalPromptToken = nil
+            }
             if let answer {
                 await self.sendControlMessage(.submitUnlockApproval(answer), while: { [weak self] in
                     answer.biometricOutcome != .authenticated
@@ -245,7 +248,10 @@ extension WorkspaceStore {
         macUnlockRuntime.promptTask = nil
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
-        endMacUnlockPrompt(macUnlockRuntime.externalPromptToken, ownerApproved: false)
+        if macUnlockState.isAuthenticating {
+            endBiometricPrompt(macUnlockRuntime.externalPromptToken, ownerApproved: false)
+            macUnlockRuntime.externalPromptToken = nil
+        }
         macUnlockState.activeRequestID = nil
         macUnlockState.activeRequestSessionToken = nil
         macUnlockState.isAwaitingChallenge = false

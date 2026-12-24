@@ -83,6 +83,7 @@ final class WorkspaceStore {
             && !displayFocusState.isDisplayFocusSheetPresented
             && tailnetSignInSheet == nil
             && isResponderFocused
+            && !isApprovalPanelOpen
             && !faceIDLockController.shouldBlockVideoFrames
     }
 
@@ -163,6 +164,7 @@ final class WorkspaceStore {
     var pendingConnectAttempt: PendingConnectAttempt?
     var pendingWakeAttempt: PendingWakeAttempt?
     var macUnlockState = ClientMacUnlockState()
+    var approvals = ClientApprovals()
     @ObservationIgnored var macUnlockRuntime = ClientMacUnlockRuntime()
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?
@@ -443,43 +445,6 @@ extension WorkspaceStore {
 
     static func clientDeviceName(in settings: ClientTailnetSettings) -> String {
         settings.deviceName ?? ClientTailnetSettings.deviceModelName()
-    }
-
-    func handlePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) async {
-        await enqueuePhysicalKeyDown(hidUsageCode: hidUsageCode, modifiers: modifiers)?.value
-    }
-
-    @discardableResult
-    func enqueuePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) -> Task<Void, Never>? {
-        showInputBlockNotice()
-        guard isWorkspaceFocused,
-              isEffectiveInputEnabled,
-              !isToolFanOpen,
-              activeTransport == nil || readyInputSurfaceRevision != nil
-        else {
-            return nil
-        }
-        let events = keyboardForwarder.handlePhysicalKeyDown(hidUsageCode: hidUsageCode, modifiers: modifiers)
-        return enqueueInputEvents(events, physicalKeyDown: keyboardForwarder.lastPhysicalKeyDown)
-    }
-
-    func handlePhysicalKeyUp(hidUsageCode: UInt16, modifiers: KeyModifiers) async {
-        await enqueuePhysicalKeyUp(hidUsageCode: hidUsageCode, modifiers: modifiers)?.value
-    }
-
-    @discardableResult
-    func enqueuePhysicalKeyUp(hidUsageCode: UInt16, modifiers: KeyModifiers) -> Task<Void, Never>? {
-        let events = keyboardForwarder.handlePhysicalKeyUp(hidUsageCode: hidUsageCode, modifiers: modifiers)
-        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
-    }
-
-    @discardableResult
-    func enqueueReleaseHeldPhysicalKeysWithoutPausing() -> Task<Void, Never>? {
-        let events = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
-        guard !events.isEmpty else {
-            return nil
-        }
-        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
     func setWorkspaceFocused(_ focused: Bool, reason: KeyboardPauseReason = .workspaceBlurred) async {

@@ -37,7 +37,7 @@ extension WorkspaceRootView {
             .persistentSystemOverlays(layout.pose == .full ? .hidden : .automatic)
             .statusBarHidden(layout.pose == .full)
             .modifier(commandSheets(facts: functionFacts(in: snapshot)))
-            .onChange(of: layout.videoFrame.size, initial: true) { _, size in
+            .onChange(of: places.frame(of: .picture)?.size ?? .zero, initial: true) { _, size in
                 store.pictureRegionChanged(to: size)
             }
             .onChange(of: FoldGeometryAdapter.displayFit(for: snapshot), initial: true) { _, fit in
@@ -94,6 +94,7 @@ extension WorkspaceRootView {
         return SessionPlaces(
             layout: layout,
             snapshot: snapshot,
+            panel: approvalPlacement(for: layout, snapshot: snapshot),
             canSwapKeyboard: store.canSwapKeyboard,
             pulledKeys: keyboardPull?.goal == .show ? keysToShow(in: snapshot) : nil,
             isSpeedCardOpen: store.screenState.isSpeedCardOpen,
@@ -144,7 +145,8 @@ extension WorkspaceRootView {
                 .contentShape(Rectangle())
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
                 .placed(.picture, in: places)
-                if !isPrivacyLocked {
+                .accessibilityHidden(true, isEnabled: places.panel?.coversPicture == true)
+                if !isPrivacyLocked, places.panel == nil {
                     controls(places: places)
                     if layout.dividerFrame != nil {
                         SplitDividerView(
@@ -155,9 +157,13 @@ extension WorkspaceRootView {
                         .placed(.splitDivider, in: places)
                     }
                     if layout.trackpadFrame != nil || !store.screenState.isSpeedCardOpen {
-                        WorkspaceStatusBannersOverlay(store: store, showsGuide: layout.trackpadFrame == nil)
-                            .frame(maxWidth: FoldGeometryAdapter.widestBanner)
-                            .placed(.message, in: places, alignment: .top)
+                        WorkspaceStatusBannersOverlay(
+                            store: store,
+                            showsGuide: layout.trackpadFrame == nil,
+                            showsApproval: isStripOnTheWorkspace
+                        )
+                        .frame(maxWidth: FoldGeometryAdapter.widestBanner)
+                        .placed(.message, in: places, alignment: .top)
                     }
                     speedCard(places: places)
                 }
@@ -165,9 +171,11 @@ extension WorkspaceRootView {
             .accessibilityHidden(isToolFanOpen)
             if !isPrivacyLocked {
                 toolLayer(places: places, hostName: hostName)
+                approvalPanel(in: places)
             }
         }
         .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: layout)
+        .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: places.panel)
         .sensoryFeedback(.impact(weight: .light), trigger: store.thumbRest.changeCount)
         .onChange(of: keyboardPull != nil, initial: true) { _, isDown in
             store.keyboardPulled(isDown: isDown)
@@ -227,9 +235,11 @@ extension WorkspaceRootView {
                 .accessibilityHidden(true)
                 .transition(.opacity)
         }
-        phoneKeyboardLayer(places: places)
-        keyboardHandles(places: places)
-        toolButton(places: places)
+        if places.panel == nil {
+            phoneKeyboardLayer(places: places)
+            keyboardHandles(places: places)
+            toolButton(places: places)
+        }
         Color.clear
             .frame(width: 0, height: 0)
             .sheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {

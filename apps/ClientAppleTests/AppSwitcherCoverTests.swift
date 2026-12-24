@@ -36,9 +36,9 @@ struct AppSwitcherCoverTests {
             _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
             #expect(!store.privacyCoverCoordinator.hasInstalledCover)
             store.macUnlockState.isAuthenticating = false
-            store.endMacUnlockPrompt(nil, ownerApproved: true)
+            store.endBiometricPrompt(nil, ownerApproved: true)
             #expect(!store.privacyCoverCoordinator.hasInstalledCover)
-            store.endMacUnlockPrompt(nil, ownerApproved: false)
+            store.endBiometricPrompt(nil, ownerApproved: false)
             #expect(store.privacyCoverCoordinator.hasInstalledCover)
         }
     }

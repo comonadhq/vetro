@@ -20,6 +20,7 @@ struct WorkspaceRootView: View {
         var showPrivacySnapshotSentinel = false
     #endif
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @State var pendingSheet: PendingRootSheet?
     @State var showingFileImporter = false
     @State var observedHingePosture: DeviceHingePosture = .unavailable
@@ -89,6 +90,10 @@ struct WorkspaceRootView: View {
                         .accessibilityIdentifier("vetro.privacySnapshotSentinel")
                 }
             #endif
+
+            if !store.connectionState.isConnected, !isPrivacyLocked {
+                WorkspaceStatusBannersOverlay(store: store, showsApproval: isStripOnTheWorkspace)
+            }
 
             if isPrivacyLocked {
                 PrivacyLockOverlayView(store: store)
@@ -239,6 +244,7 @@ struct WorkspaceRootView: View {
             }
         }
         .showingFunctions(of: store)
+        .tellingApprovals(of: store)
         .onChange(of: store.firstScreen.arrived) { _, function in
             if let function, !isPrivacyLocked {
                 store.firstScreen.arrived = nil
@@ -264,6 +270,13 @@ struct WorkspaceRootView: View {
 }
 
 extension WorkspaceRootView {
+    var capturesHardwareKeys: Bool {
+        store.isSceneActive
+            && !isAnyModalPresented
+            && !store.isApprovalPanelOpen
+            && !isPrivacyLocked
+    }
+
     var isAnyModalPresented: Bool {
         !isPrivacyLocked
             && (store.openPage != nil

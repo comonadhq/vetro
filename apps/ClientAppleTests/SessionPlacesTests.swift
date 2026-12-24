@@ -10,6 +10,7 @@ struct SessionPlacesTests {
         case leavesTheButtonsFree
         case isAButton
         case opensFromTheButton
+        case takesTheirPlace
     }
 
     struct Row {
@@ -23,6 +24,7 @@ struct SessionPlacesTests {
         "keys": Row(rule: .leavesTheButtonsFree),
         "shortcutBar": Row(rule: .leavesTheButtonsFree),
         "splitDivider": Row(rule: .leavesTheButtonsFree),
+        "answerPanel": Row(rule: .takesTheirPlace),
         "guideCard": Row(rule: .leavesTheButtonsFree),
         "message": Row(rule: .leavesTheButtonsFree),
         "speedCard": Row(rule: .leavesTheButtonsFree),
@@ -123,6 +125,26 @@ struct SessionPlacesTests {
                 }
                 let covering = frames.filter { buttons.contains(where: $0.intersects) }
                 #expect(covering.isEmpty, "\(name): \(part) \(covering) and \(buttons)")
+            }
+        }
+    }
+
+    @Test("A question takes the place of the V button and never lies over it [control:session-places-answer]")
+    func questionTakesThePlaceOfTheButtons() throws {
+        for screen in Self.screens {
+            for (places, name) in setups(of: screen) {
+                for isLargeText in [false, true] {
+                    var answering = places
+                    answering.panel = FoldGeometryAdapter.approvalPlacement(
+                        for: places.layout, snapshot: places.snapshot, isLargeText: isLargeText
+                    )
+                    let shown = frames(in: answering).filter { !$0.frames.isEmpty }.map(\.part)
+                    #expect(Set(shown) == ["picture", "answerPanel"], "\(name): \(shown)")
+                    #expect(answering.buttons.isNull, "\(name)")
+                    let panel = try #require(answering.frame(of: .answerPanel))
+                    #expect(panel.width >= 280 && !touchesTheFold(panel, of: screen) || answering.panel?
+                        .coversPicture == true)
+                }
             }
         }
     }
@@ -245,7 +267,8 @@ struct SessionPlacesTests {
             let isKeys = surface == .keys
             return (
                 surface.rawValue,
-                isKeys ? places.layout.keyboard?.panels ?? [] : [places.frame(of: surface)].compactMap(\.self)
+                isKeys && places.panel == nil ? places.layout.keyboard?.panels ?? [] : [places.frame(of: surface)]
+                    .compactMap(\.self)
             )
         } + SessionOverlay.allCases.map { overlay in
             let frames = [places.frame(of: overlay)].compactMap(\.self)

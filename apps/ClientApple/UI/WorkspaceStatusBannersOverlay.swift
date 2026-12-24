@@ -4,10 +4,13 @@ import SwiftUI
 struct WorkspaceStatusBannersOverlay: View {
     let store: WorkspaceStore
     var showsGuide = false
+    var showsApproval = false
 
     var body: some View {
-        if let notice = store.displayFocusState.surfaceNoticeBanner,
-           store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
+        if showsApproval, let card = store.approvalCard {
+            bannerSlot { ApprovalStripView(store: store, card: card) }
+        } else if let notice = store.displayFocusState.surfaceNoticeBanner,
+                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {
                 dismissibleStatusBanner(
                     notice,

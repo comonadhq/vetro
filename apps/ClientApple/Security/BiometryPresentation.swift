@@ -28,6 +28,7 @@ struct BiometryPresentation: Equatable, Sendable {
     let systemImage: String
     let unlockButtonTitle: LocalizedStringResource
     let verifyingButtonTitle: LocalizedStringResource
+    let approveButtonTitle: LocalizedStringResource
     let cancelledMessage: LocalizedStringResource
     let unavailableMessage: LocalizedStringResource
     let failedMessage: LocalizedStringResource
@@ -46,6 +47,7 @@ func biometryPresentation(_ biometryType: LAContextBiometryType) -> BiometryPres
             systemImage: "faceid",
             unlockButtonTitle: "Unlock with Face ID",
             verifyingButtonTitle: "Verifying Face ID...",
+            approveButtonTitle: "Approve with Face ID",
             cancelledMessage: "You cancelled Face ID. Unlock Vetro to see your Mac.",
             unavailableMessage: "Face ID is not ready on this device. Turn it on in the Settings app.",
             failedMessage: "Face ID did not recognize you. Try again.",
@@ -59,6 +61,7 @@ func biometryPresentation(_ biometryType: LAContextBiometryType) -> BiometryPres
             systemImage: "touchid",
             unlockButtonTitle: "Unlock with Touch ID",
             verifyingButtonTitle: "Verifying Touch ID...",
+            approveButtonTitle: "Approve with Touch ID",
             cancelledMessage: "You cancelled Touch ID. Unlock Vetro to see your Mac.",
             unavailableMessage: "Touch ID is not ready on this device. Turn it on in the Settings app.",
             failedMessage: "Touch ID did not recognize you. Try again.",
@@ -72,6 +75,7 @@ func biometryPresentation(_ biometryType: LAContextBiometryType) -> BiometryPres
             systemImage: "opticid",
             unlockButtonTitle: "Unlock with Optic ID",
             verifyingButtonTitle: "Verifying Optic ID...",
+            approveButtonTitle: "Approve with Optic ID",
             cancelledMessage: "You cancelled Optic ID. Unlock Vetro to see your Mac.",
             unavailableMessage: "Optic ID is not ready on this device. Turn it on in the Settings app.",
             failedMessage: "Optic ID did not recognize you. Try again.",
@@ -85,6 +89,7 @@ func biometryPresentation(_ biometryType: LAContextBiometryType) -> BiometryPres
             systemImage: "lock.fill",
             unlockButtonTitle: "Unlock",
             verifyingButtonTitle: "Verifying...",
+            approveButtonTitle: "Approve",
             cancelledMessage: "You cancelled the unlock. Unlock Vetro to see your Mac.",
             unavailableMessage: "This device cannot recognize you yet. Set this up in the Settings app.",
             failedMessage: "The check did not work. Try again.",
