@@ -76,7 +76,7 @@ struct HostBiometricUnlockSurfaceTests {
         )
         defer { Task { await harness.stop() } }
 
-        try await focusFirstWindowAndWait(windowID: 4242, on: harness)
+        try await focusAndWait(firstAdvertisedWindow(on: harness), on: harness)
         let windowStartsBeforeLock = await harness.captureSource.windowStartCallCount()
 
         harness.powerPort.setScreenLocked(true)
@@ -381,11 +381,12 @@ extension HostBiometricUnlockSurfaceTests {
             await harness.captureSource.startCallCount() == displayStarts + 1 && harness.controller.isCaptureActive
         }
 
+        let editor = try await firstAdvertisedWindow(on: harness)
         await harness.captureSource.simulateDisplayInactive(reason: .userStopped)
         try await waitUntilMain { harness.controller.isCaptureActive == false }
         #expect(harness.controller.surfaceState.isCaptureSuppressedByUserStop)
 
-        try await focusFirstWindowAndWait(windowID: 7373, on: harness)
+        try await focusAndWait(editor, on: harness)
         #expect(harness.controller.isCaptureActive)
         #expect(!harness.controller.surfaceState.isCaptureSuppressedByUserStop)
 
@@ -431,16 +432,19 @@ private extension HostBiometricUnlockSurfaceTests {
         }
     }
 
-    func focusFirstWindowAndWait(windowID: UInt32, on harness: BiometricUnlockTestHarness) async throws {
+    func firstAdvertisedWindow(on harness: BiometricUnlockTestHarness) async throws -> WindowIdentity {
         let listReq = try ControlMessage.listWindows(requestID: UUID()).encode()
         try await harness.client.sendFrame(WireFrame(channel: .control, payload: listReq))
         try await waitUntilMain { !harness.controller.surfaceState.advertisedWindows.isEmpty }
-        let advertisedID = try #require(harness.controller.surfaceState.advertisedWindows.keys.first)
-        let focusReq = try ControlMessage.focusWindow(requestID: UUID(), identity: advertisedID).encode()
+        return try #require(harness.controller.surfaceState.advertisedWindows.keys.first)
+    }
+
+    func focusAndWait(_ window: WindowIdentity, on harness: BiometricUnlockTestHarness) async throws {
+        let focusReq = try ControlMessage.focusWindow(requestID: UUID(), identity: window).encode()
         try await harness.client.sendFrame(WireFrame(channel: .control, payload: focusReq))
         try await waitUntilMain {
             if case let .window(info) = harness.controller.surfaceState.activeOutcome?.surface {
-                return info.identity.windowID == windowID && harness.controller.isCaptureActive
+                return info.identity.windowID == window.windowID && harness.controller.isCaptureActive
             }
             return false
         }

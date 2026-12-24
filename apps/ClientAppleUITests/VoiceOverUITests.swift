@@ -265,18 +265,6 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "mac-update")
     }
 
-    func testFreeUpSpaceVoiceOverAudit() throws {
-        let app = launch("free-up-space")
-        XCTAssertTrue(app.buttons["cleanup.main"].waitForExistence(timeout: 10))
-        XCTAssertGreaterThanOrEqual(app.buttons["cleanup.main"].frame.height, Self.minTargetPoints)
-        XCTAssertGreaterThan(app.switches.count, 1)
-        try performStrictAudit(on: app, screen: "free-up-space")
-        for name in ["group", "result", "too-old"] {
-            try show("free-up-space-\(name)", in: app)
-            try performStrictAudit(on: app, screen: "free-up-space-\(name)")
-        }
-    }
-
     func testFrenchSessionLaunchRendersLocalizedTextAndPassesAudit() throws {
         let app = launch(
             "workspace-split",
@@ -320,5 +308,35 @@ final class VoiceOverUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
         return app
+    }
+}
+
+extension VoiceOverUITests {
+    func testFreeUpSpaceVoiceOverAudit() throws {
+        let app = launch("free-up-space")
+        XCTAssertTrue(app.buttons["cleanup.main"].waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(app.buttons["cleanup.main"].frame.height, Self.minTargetPoints)
+        XCTAssertGreaterThan(app.switches.count, 1)
+        try performStrictAudit(on: app, screen: "free-up-space")
+        for name in ["group", "result", "too-old"] {
+            try show("free-up-space-\(name)", in: app)
+            try performStrictAudit(on: app, screen: "free-up-space-\(name)")
+        }
+    }
+
+    func testWindowsSheetVoiceOverAudit() throws {
+        let app = launch("display-focus-two")
+        XCTAssertTrue(app.buttons["windows.two"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["windows.two"].isSelected)
+        XCTAssertEqual(app.buttons["windows.two"].value as? String, "Notes and Mail")
+        XCTAssertEqual(app.buttons["windows.half.0"].label, "Left half")
+        XCTAssertEqual(app.buttons["windows.half.1"].label, "Right half")
+        XCTAssertTrue(app.buttons["Downloads, Finder, Bring Here"].exists)
+        try performStrictAudit(on: app, screen: "display-focus-two")
+        for name in ["refused", "view-only", "old-mac"] {
+            try show("display-focus-\(name)", in: app)
+            XCTAssertTrue(app.staticTexts["Windows"].waitForExistence(timeout: 10))
+            try performStrictAudit(on: app, screen: "display-focus-\(name)")
+        }
     }
 }

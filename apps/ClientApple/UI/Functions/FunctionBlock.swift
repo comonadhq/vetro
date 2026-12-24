@@ -121,6 +121,10 @@ struct FunctionNeed: Sendable {
         return sharing.block(facts, nil) ?? (facts.textSizes == .none ? .noVetroDisplay : nil)
     }
 
+    static let windowNames = Self { facts, _ in
+        facts.pictureBlock(for: [.screenLocked, .sharingStopped, .screenRecordingMissing])
+    }
+
     static let unlockedMac = Self { facts, _ in facts.pictureBlock(for: [.screenLocked]) ?? facts.controlBlock }
     static let lockedMac = Self { facts, _ in facts.unlockBlock }
     static let macUpdate = Self { facts, _ in facts.isMacUpdateKnown ? facts.controlBlock : .olderMacApp }

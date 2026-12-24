@@ -14,6 +14,7 @@ struct HostProductivityServices {
     let accessibilityPort: (any AccessibilityPort)?
     let textFocusPort: (any TextFocusPort)?
     let scrollPlacePort: (any ScrollPlacePort)?
+    let windows: HostWindowServices
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
@@ -23,7 +24,8 @@ struct HostProductivityServices {
         gestureShortcutReader: (any SymbolicHotKeyReading)? = nil,
         accessibilityPort: (any AccessibilityPort)? = nil,
         textFocusPort: (any TextFocusPort)? = nil,
-        scrollPlacePort: (any ScrollPlacePort)? = nil
+        scrollPlacePort: (any ScrollPlacePort)? = nil,
+        windows: HostWindowServices = HostWindowServices()
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
@@ -33,6 +35,7 @@ struct HostProductivityServices {
         self.accessibilityPort = accessibilityPort
         self.textFocusPort = textFocusPort
         self.scrollPlacePort = scrollPlacePort
+        self.windows = windows
     }
 
     func scrollPlaces(readsThisMac: Bool) -> ScrollPlaces? {

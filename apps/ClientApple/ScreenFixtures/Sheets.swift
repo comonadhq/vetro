@@ -8,6 +8,10 @@
         case pairMacManual
         case tailnetSignIn
         case displayFocus
+        case displayFocusTwo
+        case displayFocusRefused
+        case displayFocusViewOnly
+        case displayFocusOldMac
         case gestureList
         case toolbarEditor
         case cloudflareAccess
@@ -41,8 +45,12 @@
                 PairingSheetView(store: store, startPage: .manual) { _ in }
             case .tailnetSignIn:
                 TailnetSignInSheetView(store: store, hasStarted: true)
-            case .displayFocus:
-                DisplayFocusSheetView(store: store, displays: Self.displays)
+            case .displayFocus, .displayFocusTwo, .displayFocusRefused, .displayFocusViewOnly, .displayFocusOldMac:
+                DisplayFocusSheetView(store: store, displays: Self.displays) {}
+                    .onAppear {
+                        store.closeWindows()
+                        Self.showWindows(for: fixture, in: store)
+                    }
             case .gestureList:
                 GestureGuideSheetView {}
             case .toolbarEditor:
@@ -80,11 +88,10 @@
                 if let signInURL = URL(string: "https://login.tailscale.com/a/1a2b3c4d5e") {
                     store.tailnetNodeState = .awaitingLogin(signInURL, reason: .notSignedIn)
                 }
-            case .displayFocus:
-                connect(store)
+            case .displayFocus, .displayFocusTwo, .displayFocusRefused, .displayFocusViewOnly, .displayFocusOldMac:
+                connect(store, isInputEnabled: fixture != .displayFocusViewOnly)
                 showVetroDisplay(in: store)
-                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
-                store.displayFocusState.availableWindows = windows
+                showWindows(for: fixture, in: store)
             case .toolbarEditor:
                 store.setToolbarHoldAction(.systemAction(.spotlight), forKeyID: "esc")
                 store.setToolbarHoldAction(.shortcut(.copy), forKeyID: "system-\(SystemAction.missionControl.rawValue)")
@@ -94,8 +101,12 @@
             return store
         }
 
-        private static func connect(_ store: WorkspaceStore) {
-            store.connectionState = .connected(hostName: "Studio Mac", displays: displays, hostInputEnabled: true)
+        private static func connect(_ store: WorkspaceStore, isInputEnabled: Bool = true) {
+            store.connectionState = .connected(
+                hostName: "Studio Mac",
+                displays: displays,
+                hostInputEnabled: isInputEnabled
+            )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
         }
 
@@ -112,22 +123,49 @@
             store.displayFocusState.activeOutcome = outcome
         }
 
-        private static var windows: [WindowDescriptor] {
+        private static func showWindows(for fixture: SheetFixture, in store: WorkspaceStore) {
+            let layout: WindowLayout = fixture == .displayFocusTwo ? .two(11, 12) : .one(11)
+            guard fixture != .displayFocusOldMac else {
+                store.displayFocusState.availableWindows = windows.map(\.window)
+                return
+            }
+            let welcome = FailoverWelcomePayload(
+                hostName: "Studio Mac",
+                displays: displays,
+                inputEnabled: fixture != .displayFocusViewOnly,
+                features: .v1Baseline
+            )
+            if let machine = try? store.makeNegotiatedFailoverStateMachine(
+                peerID: String(repeating: "a", count: 64),
+                welcome: welcome
+            ) {
+                store.sessionStateMachine = machine
+            }
+            store.productivity.windows.board = try? WindowBoard(revision: 1, layout: layout, windows: windows)
+            if fixture == .displayFocusRefused {
+                store.productivity.windows.problem = .refused(.tooLarge, app: "Mail")
+            }
+        }
+
+        private static var windows: [BoardWindow] {
             [
-                (UInt32(11), "Shopping List", "Notes"),
-                (UInt32(12), "Inbox", "Mail"),
-                (UInt32(13), "Downloads", "Finder")
+                (UInt32(11), "Shopping List", "Notes", UInt32(3)),
+                (UInt32(12), "Inbox", "Mail", UInt32(3)),
+                (UInt32(13), "Downloads", "Finder", UInt32(1)),
+                (UInt32(14), "Calendar", "Calendar", UInt32(1))
             ].compactMap { window in
-                guard let identity = try? WindowIdentity(windowID: window.0, ownerPID: 400, catalogRevision: 1) else {
+                guard let identity = try? WindowIdentity(windowID: window.0, ownerPID: 400, catalogRevision: 1),
+                      let descriptor = try? WindowDescriptor(
+                          identity: identity,
+                          title: window.1,
+                          applicationName: window.2,
+                          bundleID: nil,
+                          availability: .visible
+                      )
+                else {
                     return nil
                 }
-                return try? WindowDescriptor(
-                    identity: identity,
-                    title: window.1,
-                    applicationName: window.2,
-                    bundleID: nil,
-                    availability: .visible
-                )
+                return BoardWindow(window: descriptor, displayID: window.3)
             }
         }
     }

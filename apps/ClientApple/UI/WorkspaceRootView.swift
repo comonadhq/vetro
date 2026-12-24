@@ -156,7 +156,7 @@ struct WorkspaceRootView: View {
                 set: { store.displayFocusState.isDisplayFocusSheetPresented = $0 }
             )
         ) {
-            DisplayFocusSheetView(store: store, displays: activeDisplays)
+            DisplayFocusSheetView(store: store, displays: activeDisplays, onOpenMacUpdate: openMacUpdateFromWindows)
         }
         .sheet(
             isPresented: Binding(

@@ -44,6 +44,9 @@ extension HostSessionController {
         if await handleMenuControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
+        if handleWindowsControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
         return await handleHostUpdateControlMessage(message, sessionID: sessionID, on: host)
     }
 

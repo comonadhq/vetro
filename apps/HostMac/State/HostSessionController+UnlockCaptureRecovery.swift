@@ -302,6 +302,7 @@ extension HostSessionController {
             }
             return
         }
+        returnWindowsAfterUnlock()
         guard let sessionID = activeSessionID, let arbiter = sessionArbiter, activeSessionWelcomeSent else {
             return
         }

@@ -5,7 +5,7 @@ extension VetroFunction {
         pointer, touch, splitView, keyboard, deviceKeyboard, commands, keepAsKey, editShortcutBar, dictation,
         unlockMac
     ]
-    static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
+    static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, arrangeWindows]
     static let thisMac = [
         switchMac, macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, trackingSpeed, macResources,
         freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac, endSession
@@ -121,12 +121,14 @@ extension VetroFunction {
         sentence: "Shows one display of the Mac.",
         glyph: KitRowGlyph(systemImage: "display", tint: .blue)
     )
-    static let focusWindow = VetroFunction(
-        id: "focusWindow",
+    static let arrangeWindows = VetroFunction(
+        id: "arrangeWindows",
         place: .windows,
-        title: "Focus Window",
-        sentence: "Fills the screen with one Mac window.",
-        glyph: KitRowGlyph(systemImage: "macwindow", tint: .indigo)
+        title: "Arrange Windows",
+        sentence: "Shows one Mac window large, or two together.",
+        glyph: KitRowGlyph(systemImage: "macwindow", tint: .indigo),
+        words: ["Focus Window"],
+        need: .windowNames
     )
 }
 

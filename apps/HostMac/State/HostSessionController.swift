@@ -72,6 +72,7 @@ final class HostSessionController {
     var care: HostCareState
     var remoteUpdate: HostRemoteUpdateState
     var biometricUnlock: HostBiometricUnlockState
+    var windows: HostWindows
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -244,6 +245,7 @@ final class HostSessionController {
         clipboardClock = productivityServices.clipboardClock
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
         accessibilityReader = Self.makeAccessibilityReader(productivityServices, enableBonjour)
+        windows = HostWindows(services: productivityServices.windows)
         gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
         let resolvedPower = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
         power = resolvedPower

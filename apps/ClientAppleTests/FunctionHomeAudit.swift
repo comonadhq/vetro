@@ -112,7 +112,9 @@ struct FunctionStart {
         Self("chooseMacTextSize(", in: "DisplayFocusSheetView.swift", of: ["textSize"]),
         Self("setOnlyThisDisplay(", in: "DisplayFocusSheetView.swift", of: ["onlyThisDisplay"]),
         Self("selectDisplay(", in: "DisplayFocusSheetView.swift", of: ["displays"]),
-        Self("focusWindow(", in: "DisplayFocusSheetView.swift", of: ["focusWindow"])
+        Self("store.tapWindow(", in: "WindowListSection.swift", of: ["arrangeWindows"]),
+        Self("store.tapOneWindow", in: "WindowPicturesCard.swift", of: ["arrangeWindows"]),
+        Self("store.tapTwoWindows", in: "WindowPicturesCard.swift", of: ["arrangeWindows"])
     ]
 
     private static let inThisMac = [

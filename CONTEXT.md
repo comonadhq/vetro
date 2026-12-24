@@ -80,9 +80,14 @@ _Avoid_: Solo mode, screen off
 _Code_: `OnlyThisDisplayDriver`
 
 **Focus Window**:
-A single macOS application window captured independently by the Host with window-local pointer coordinate mapping.
+A single macOS application window captured independently by the Host with window-local pointer coordinate mapping. The phone shows it after a tap on a window on the first screen, and in Windows when the Host cannot arrange that window.
 _Avoid_: App stream, single-app mode
 _Code_: `WindowIdentity`
+
+**Window Arrangement**:
+One, Two or Bring Here. The Host moves real Mac windows on the shown display and puts them back at the end of the Session.
+_Avoid_: Tiling, window manager
+_Code_: `WindowArrangement`
 
 **Menu Command**:
 One item in the menus of the front Mac app, named by the app and the full menu path. A person finds and runs it from the Client.

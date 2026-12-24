@@ -36,6 +36,10 @@
         case dictationQuestion = "dictation-question"
         case dictationDownload = "dictation-download"
         case displayFocus = "display-focus"
+        case displayFocusTwo = "display-focus-two"
+        case displayFocusRefused = "display-focus-refused"
+        case displayFocusViewOnly = "display-focus-view-only"
+        case displayFocusOldMac = "display-focus-old-mac"
         case gestureList = "gesture-list"
         case toolbarEditor = "toolbar-editor"
         case macResources = "mac-resources"
@@ -189,6 +193,10 @@
             case .dictationQuestion: DictationFixture(step: .question)
             case .dictationDownload: DictationFixture(step: .download)
             case .displayFocus: SheetFixture.displayFocus
+            case .displayFocusTwo: SheetFixture.displayFocusTwo
+            case .displayFocusRefused: SheetFixture.displayFocusRefused
+            case .displayFocusViewOnly: SheetFixture.displayFocusViewOnly
+            case .displayFocusOldMac: SheetFixture.displayFocusOldMac
             case .gestureList: SheetFixture.gestureList
             case .toolbarEditor: SheetFixture.toolbarEditor
             case .macResources: ResourcesFixture.macResources

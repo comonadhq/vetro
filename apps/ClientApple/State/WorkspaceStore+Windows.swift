@@ -174,7 +174,7 @@ extension WorkspaceStore {
     }
 
     func noteWindows(_ windows: [WindowDescriptor]) {
-        guard let key = activeConnectedHostPublicKeyHex else {
+        guard let key = activeConnectedHostPublicKeyHex, !Self.blocksWithNoList.contains(inputBlockReason) else {
             return
         }
         firstScreen.windows[key] = RecentWindows(

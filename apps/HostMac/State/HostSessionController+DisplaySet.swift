@@ -83,6 +83,7 @@ extension HostSessionController {
     func endUnseenVirtualDisplay(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
         let checker = accessibilityChecker
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
+            _ = await prepareWindows(for: nil, sessionID: sessionID)
             let result = await virtualDisplayManager.releaseIfAuthorized(ownerID: sessionID) {
                 checker.isAccessibilityTrusted()
             }

@@ -140,6 +140,7 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
     var releaseCount = 0
     var releaseAllCount = 0
     private var beforeConfigureHook: (@Sendable () async -> Void)?
+    private var beforeReleaseHook: (@Sendable () -> Void)?
     private var pauseNextConfigure = false
     private var configureEntered = false
     private var configureEnteredContinuation: CheckedContinuation<Void, Never>?
@@ -151,6 +152,10 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
 
     func setBeforeConfigureHook(_ hook: (@Sendable () async -> Void)?) {
         beforeConfigureHook = hook
+    }
+
+    func setBeforeReleaseHook(_ hook: @escaping @Sendable () -> Void) {
+        beforeReleaseHook = hook
     }
 
     func armConfigurePause() {
@@ -235,6 +240,7 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
 
     func release(ownerID: UUID) async -> DisplayReleaseReceipt {
         if activeOwner == ownerID {
+            beforeReleaseHook?()
             releaseCount += 1
             activeOwner = nil
             activeID = nil

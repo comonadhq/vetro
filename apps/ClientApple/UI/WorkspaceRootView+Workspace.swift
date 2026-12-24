@@ -49,7 +49,7 @@ extension WorkspaceRootView {
             .background { keyboardCapture(places: places) }
         }
         .ignoresSafeArea(.keyboard)
-        .sensoryFeedback(.success, trigger: store.menus.pressCount)
+        .sensoryFeedback(.success, trigger: store.menus.pressCount + store.windows.doneCount)
         .modifier(
             HingeStateObserverModifier { posture, angle in
                 observedHingePosture = posture
@@ -310,5 +310,11 @@ extension WorkspaceRootView {
                 value: build(regionProxy.frame(in: .named(Self.workspaceCoordinateSpace)))
             )
         }
+    }
+}
+
+extension WorkspaceRootView {
+    func openMacUpdateFromWindows() {
+        Task { await store.updateMacForWindows() }
     }
 }

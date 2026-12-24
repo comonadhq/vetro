@@ -42,27 +42,10 @@ struct MacTextSizePicker: View {
                     .font(.system(size: size.previewPoints, weight: .medium))
                     .frame(height: 32)
                     .accessibilityHidden(true)
-                HStack(spacing: 4) {
-                    if isSelected {
-                        Image(systemName: "checkmark")
-                            .foregroundStyle(palette.textAction.color)
-                            .accessibilityHidden(true)
-                    }
-                    Text(size.title)
-                        .multilineTextAlignment(.center)
-                }
-                .font(.footnote.weight(isSelected ? .semibold : .regular))
+                KitChoiceTitle(title: size.title, isSelected: isSelected)
             }
             .foregroundStyle(palette.textPrimary.color)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 76)
-            .background(palette.canvas.color, in: .rect(cornerRadius: 12))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(isSelected ? palette.textAction.color : .clear, lineWidth: 2)
-            }
-            .contentShape(.rect)
+            .kitChoiceTile(isSelected: isSelected)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])

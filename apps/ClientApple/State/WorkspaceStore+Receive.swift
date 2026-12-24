@@ -101,8 +101,8 @@ extension WorkspaceStore {
             await handleIncomingAddresses(list, token: token)
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult:
             await applyMacAccessControl(message, token: token)
-        case .menuSearchAnswer, .menuRunResult:
-            applyMenuControl(message)
+        case .menuSearchAnswer, .menuRunResult, .windows:
+            await applyToolControl(message)
         case .pong:
             macAnsweredPing()
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
@@ -114,7 +114,7 @@ extension WorkspaceStore {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus, .windows:
+             .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus:
             break
         }
     }
@@ -129,10 +129,19 @@ extension WorkspaceStore {
             }
         case let .surfaceChanged(outcome):
             applySurfaceChanged(outcome)
+            await continueArranging()
         case let .onlyThisDisplayState(isOn):
             deviceDisplay.isOnly = isOn
         default:
             break
+        }
+    }
+
+    private func applyToolControl(_ message: ControlMessage) async {
+        if case let .windows(windows) = message {
+            await handleIncomingWindows(windows)
+        } else {
+            applyMenuControl(message)
         }
     }
 

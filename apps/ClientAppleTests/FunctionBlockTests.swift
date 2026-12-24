@@ -47,9 +47,12 @@ struct FunctionBlockTests {
         #expect(row.function.block(row.facts) == row.block)
     }
 
-    @Test("A function of the Vetro Display has its exact reason [control:display-blocks]", arguments: [
+    @Test("Each tool in Windows has its exact reason [control:display-blocks]", arguments: [
         BlockCase(.vetroDisplay, stopped, .macRefuses(.sharingStopped)),
         BlockCase(.vetroDisplay, locked, nil),
+        BlockCase(.arrangeWindows, stopped, .macRefuses(.sharingStopped)),
+        BlockCase(.arrangeWindows, locked, .macRefuses(.screenLocked)),
+        BlockCase(.arrangeWindows, viewOnly, nil),
         BlockCase(.textSize, stopped, .macRefuses(.sharingStopped)),
         BlockCase(.textSize, locked, .macRefuses(.screenLocked, lockedMac: .unlockHere)),
         BlockCase(.textSize, noUnlock(.needsIPhone), .macRefuses(.screenLocked, lockedMac: .needsIPhone)),

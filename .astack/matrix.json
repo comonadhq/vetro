@@ -55,6 +55,7 @@
     "docs/reference/b20-s7-practice-contract.md",
     "docs/reference/b21-s3-clean-mac-contract.md",
     "docs/reference/b21-s3-mac-status-contract.md",
+    "docs/reference/b20-s16-arrange-windows-contract.md",
     "docs/reference/b20-s5-only-this-display-contract.md",
     "docs/reference/power-request-contract.md",
     "docs/reference/phone-request-contract.md",
@@ -344,6 +345,11 @@
     "apps/HostMacTests/HostStatusReadingTests.swift",
     "apps/ClientAppleTests/MacStatusWidgetTests.swift",
     "apps/ClientAppleTests/MacStatusRefreshTests.swift",
+    "Tests/AccessibilityReaderTests/WindowArrangerTests.swift",
+    "apps/ClientAppleTests/ClientWindowsTests.swift",
+    "apps/HostMacTests/HostWindowsTests.swift",
+    "Tests/CoreProtocolTests/WindowsProtocolTests.swift",
+    "Tests/AccessibilityReaderTests/WindowReturnTests.swift",
     "apps/HostMacTests/HostSessionEndTests.swift",
     "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
     "apps/ClientAppleTests/ClientSessionEndCardTests.swift",
@@ -1554,6 +1560,94 @@
         "widget-clean-connected",
         "widget-clean-cancelled",
         "widget-invalid-launch-refused"
+      ]
+    },
+    {
+      "criterion": "WIN-ONE-1",
+      "controls": [
+        "windows-one",
+        "windows-match",
+        "windows-layout",
+        "windows-center",
+        "client-windows-tap",
+        "client-windows-from-window",
+        "client-windows-lost-display",
+        "client-windows-other-display",
+        "client-windows-old-answer",
+        "client-windows-free"
+      ]
+    },
+    {
+      "criterion": "WIN-TWO-1",
+      "controls": [
+        "windows-two",
+        "host-windows-arrange",
+        "host-windows-again",
+        "client-windows-half"
+      ]
+    },
+    {
+      "criterion": "WIN-ALL-1",
+      "controls": [
+        "open-window-open-sheet",
+        "windows-wire",
+        "windows-limits",
+        "windows-list",
+        "host-windows-list",
+        "client-windows-list",
+        "client-windows-old-mac",
+        "client-windows-unlock"
+      ]
+    },
+    {
+      "criterion": "WIN-BRING-1",
+      "controls": [
+        "windows-bring"
+      ]
+    },
+    {
+      "criterion": "WIN-REFUSE-1",
+      "controls": [
+        "windows-refusal",
+        "windows-put-back",
+        "host-windows-stale",
+        "client-windows-refused",
+        "client-windows-two-refused",
+        "client-windows-no-answer",
+        "client-windows-late"
+      ]
+    },
+    {
+      "criterion": "WIN-RETURN-1",
+      "controls": [
+        "windows-return",
+        "windows-return-slow",
+        "windows-return-shape",
+        "windows-return-refused",
+        "windows-return-person",
+        "windows-shape-race",
+        "host-windows-return",
+        "host-windows-display-off",
+        "host-windows-unlock"
+      ]
+    },
+    {
+      "criterion": "WIN-SAFE-1",
+      "controls": [
+        "windows-direction",
+        "windows-lost-control",
+        "host-windows-blocked",
+        "host-windows-view-only",
+        "host-windows-send",
+        "client-windows-view-only",
+        "client-windows-lock"
+      ]
+    },
+    {
+      "criterion": "WIN-VOICE-1",
+      "controls": [
+        "client-string-catalog",
+        "client-voiceover-audit"
       ]
     },
     {

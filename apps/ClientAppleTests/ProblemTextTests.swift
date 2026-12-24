@@ -20,6 +20,7 @@ struct ProblemTextTests {
             + SurfaceRejectionReason.allCases.map(phone.store.rejectionMessage)
             + SurfaceUnavailableReason.allCases.map(phone.store.unavailableMessage)
             + [phone.store.connectStoppedMessage("Studio"), phone.store.connectNotSavedMessage("Studio")]
+            + [WindowRefusal.cannotMove, .notResponding, .tooLarge, .windowGone].map { $0.message(app: "Mail") }
         for text in texts.map({ String(localized: $0) }) {
             #expect(Self.sentenceCount(of: text) == 2, "\(text)")
         }

@@ -15,6 +15,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let dictationLocale: Locale
     let pasteboard: (any ClientPasteboardAccessing)?
     let menuAnswerLimit: Duration
+    let windowAnswerLimit: Duration
+    let windowArrangeLimit: Duration
     let cleanupAnswerLimit: Duration
     let cleanupLifetime: Duration
     let quitAnswerLimit: Duration
@@ -33,6 +35,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         dictationLocale: Locale = .current,
         pasteboard: (any ClientPasteboardAccessing)? = nil,
         menuAnswerLimit: Duration = .seconds(3),
+        windowAnswerLimit: Duration = .seconds(5),
+        windowArrangeLimit: Duration = .seconds(10),
         cleanupAnswerLimit: Duration = .seconds(70),
         cleanupLifetime: Duration = .seconds(10 * 60),
         quitAnswerLimit: Duration = .seconds(15),
@@ -50,6 +54,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.dictationLocale = dictationLocale
         self.pasteboard = pasteboard
         self.menuAnswerLimit = menuAnswerLimit
+        self.windowAnswerLimit = windowAnswerLimit
+        self.windowArrangeLimit = windowArrangeLimit
         self.cleanupAnswerLimit = cleanupAnswerLimit
         self.cleanupLifetime = cleanupLifetime
         self.quitAnswerLimit = quitAnswerLimit
@@ -106,6 +112,9 @@ final class ClientProductivityState {
     var shortcutEditor: ShortcutEditorState?
     var returnMac: PairedHostRecord?
     @ObservationIgnored var menuSearchTask: Task<Void, Never>?
+    var windows = ClientWindowsState()
+    @ObservationIgnored var windowListTask: Task<Void, Never>?
+    @ObservationIgnored var windowArrangeTask: Task<Void, Never>?
     var dictationState: ClientDictationState = .idle {
         didSet {
             let nextActive = dictationState.isActive

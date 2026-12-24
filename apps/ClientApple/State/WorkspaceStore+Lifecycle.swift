@@ -115,6 +115,7 @@ extension WorkspaceStore {
         stopReconnecting()
         clearCareStateForLockOrPolicy()
         hideCleanupForLock()
+        hideWindowsForLock()
         clearHostUpdateStateForLockOrPolicy()
         videoRenderer.blankForPrivacy()
         privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)

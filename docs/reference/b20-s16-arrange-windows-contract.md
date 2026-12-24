@@ -1,0 +1,141 @@
+# B20/S16 Arrange Windows Contract
+
+This document gives the rules of the Windows tool: One, Two, All Windows and Bring Here (`#250`).
+`docs/reference/b20-s2-device-display-contract.md` holds the Vetro Display. ADR 0011 holds the bytes of tag 63.
+
+## What a tap does
+
+| Tap | Result |
+|---|---|
+| One | The front window of any display fills the shown display |
+| Two | The last 2 windows of any display share the shown display |
+| A name in All Windows | The same as One, for that window |
+| A name with Bring Here | The window comes to the shown display, in front. It keeps its size, or it gets smaller to fit |
+| A row of Two | A menu of all windows changes that half. A choice of the other half swaps the two |
+
+- Each picture shows the result and the app names before the tap (`apps/ClientApple/UI/WindowPicturesCard.swift`).
+- The phone sends the windows that it shows. The Mac never selects a different one.
+- Two is left and right on a wide display, and top and bottom on a tall one. One rule in `CoreProtocol` decides it for both apps (`TwoWindowSplit`).
+- After a success, the sheet closes, the picture fits the screen, and VoiceOver reads the app names. A choice in a row of Two keeps the sheet open.
+- When one window shows alone, the phone first shows the last display again. Then it sends the arrangement.
+
+## The list
+
+- The list has each window on the screens of the Mac from front to back. The windows on the shown display are first.
+- The Mac leaves out its own windows and sheets. Minimized windows and windows on another Space are not in the list.
+- The phone loads the list when the sheet opens, when the picture changes, when a block ends and after a failure. It has no timer, so a row does not move under a finger.
+- A new list makes the names of the old list invalid. A request with an old name moves nothing.
+- A tap on the first screen can wait for its window. The sheet then asks for its list after that window opens or is gone.
+- The old list (tag 13) gives no name from a locked Mac or a Mac with stopped sharing.
+
+## When it does not work
+
+| State | Pictures and list |
+|---|---|
+| The Mac is locked, a person stopped sharing, or Screen Recording is missing | The reason. The Mac sends no name |
+| View-Only, or Accessibility is missing | The list stays. A tap shows the window alone and moves nothing |
+| An older Vetro on the Mac | A row that opens Mac App Update. The old list stays |
+| A locked phone | The sheet closes, and the phone deletes the names |
+
+| Answer of the Mac | One window | Two windows |
+|---|---|---|
+| macOS does not let Vetro move it | The window shows alone, and a line says why | A line in the sheet, and nothing moves |
+| Accessibility for that app is off, or the app does not respond | The same | The same |
+| The window is larger than the display | The window shows alone | The same |
+| The window or the display is gone, or no answer comes in 10 seconds | A line in the sheet and a new list | The same |
+
+## The Mac
+
+- The Host uses only the public Accessibility interface (`Sources/AccessibilityReader/SystemWindowPort.swift`). No public call connects a window number to an Accessibility window.
+- The Host compares the process, the frame within 2 points and the title. When two windows are equal, it asks which one is on top at a free point. It refuses when the answer is not clear.
+- The Host finds all windows before it moves the first one. It writes the size, the place and, when necessary, the size again. Then it reads the frame.
+- After 0.6 seconds, it reads the frame again and writes one more time when macOS moved the window.
+- A window that cannot fill its place goes to the center of it. When the first window needs more than its half, the second one gets the rest.
+- One is active while its window is the front one on the shown display. Two is active while its windows are the front two. A sheet of these windows does not count.
+- When a window does not fit, each window goes back to its place before the tap.
+- Before and after each wait, the Host makes sure that control is still permitted, the Mac is not locked and sharing is on. A password field does not stop a move.
+- A window in full screen does not move. One shows it when it is already on the shown display.
+
+## The return
+
+- The Host remembers the first place of each window that it moves, and nobody else reads this record.
+- At each end of the Session, the Host puts the windows back. It does the same before a Vetro Display goes away. This needs only an unlocked Mac, also in View-Only.
+- First the Host looks which windows are still where it put them. A window that a person moved stays there, and its record goes away.
+- The Host waits at most 300 milliseconds, because the end of a Session has 750 milliseconds. A slow window goes back after that, with 5 tries in 5 seconds.
+- A record goes away only when the window went back, or when the window or its old display is gone.
+- On a locked Mac, the windows go back after the unlock.
+- When the Vetro Display changes its shape, macOS moves its windows. The Host reads their new places and applies an active One or Two again. It does not move a window from Bring Here.
+- A new tap for a window ends the claim of a person. At the end, that window goes back to its first place.
+
+## Limits
+
+- Nobody moved a real window with this code yet. The tests use a model of the Mac windows. The walk below needs a person.
+- The record of old places is in memory. When Vetro stops with a crash, the windows stay where they are.
+- When hosting stops on a locked Mac, the windows stay where they are.
+- When a person unplugs a real display, the Host cannot know who moved its windows before.
+- Nobody measured how many apps fit on a Vetro Display with the size of an iPhone. Text Size in the same sheet makes the display larger.
+- An app with a maximum size does not fill the display. Its window goes to the center.
+- Stage Manager was not part of the tests.
+
+## Acceptance criteria
+
+- Given One, then the front window fills the shown display and is in front [criterion:WIN-ONE-1].
+- Given Two, then two windows share the display, and the person can change each half [criterion:WIN-TWO-1].
+- Given All Windows, then each window shows with its name, and a tap opens it [criterion:WIN-ALL-1].
+- Given a window on another display and Bring Here, then it comes to the shown display [criterion:WIN-BRING-1].
+- Given a window that macOS does not let the Host move, then the phone says so, and no other window moves [criterion:WIN-REFUSE-1].
+- Given an end of the Session or of the Vetro Display, then each moved window goes back to a place that exists [criterion:WIN-RETURN-1].
+- Given a locked Mac, View-Only or stopped sharing, then a tap on the phone moves nothing. A locked or stopped Mac sends no name [criterion:WIN-SAFE-1].
+- Given VoiceOver and each of the nine languages, then each new control has a name, a value and a state [criterion:WIN-VOICE-1].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| WIN-ONE-1 | `windows-one`, `windows-match` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
+| WIN-ONE-1 | `windows-layout`, `windows-center` | `Tests/AccessibilityReaderTests/WindowReturnTests.swift` |
+| WIN-ONE-1 | `client-windows-tap`, `client-windows-from-window`, `client-windows-lost-display`, `client-windows-other-display`, `client-windows-old-answer`, `client-windows-free` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
+| WIN-TWO-1 | `windows-two` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
+| WIN-TWO-1 | `host-windows-arrange`, `host-windows-again` | `apps/HostMacTests/HostWindowsTests.swift` |
+| WIN-TWO-1 | `client-windows-half` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
+| WIN-ALL-1 | `windows-wire`, `windows-limits` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
+| WIN-ALL-1 | `windows-list` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
+| WIN-ALL-1 | `host-windows-list` | `apps/HostMacTests/HostWindowsTests.swift` |
+| WIN-ALL-1 | `client-windows-list`, `client-windows-old-mac`, `client-windows-unlock` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
+| WIN-ALL-1 | `open-window-open-sheet` | `apps/ClientAppleTests/RecentWindowTests.swift` |
+| WIN-BRING-1 | `windows-bring` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
+| WIN-REFUSE-1 | `windows-refusal`, `windows-put-back` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
+| WIN-REFUSE-1 | `host-windows-stale` | `apps/HostMacTests/HostWindowsTests.swift` |
+| WIN-REFUSE-1 | `client-windows-refused`, `client-windows-two-refused`, `client-windows-no-answer`, `client-windows-late` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
+| WIN-RETURN-1 | `windows-return` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
+| WIN-RETURN-1 | `windows-return-slow`, `windows-return-shape`, `windows-return-refused`, `windows-return-person`, `windows-shape-race` | `Tests/AccessibilityReaderTests/WindowReturnTests.swift` |
+| WIN-RETURN-1 | `host-windows-return`, `host-windows-display-off`, `host-windows-unlock` | `apps/HostMacTests/HostWindowsTests.swift` |
+| WIN-SAFE-1 | `windows-direction` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
+| WIN-SAFE-1 | `windows-lost-control` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
+| WIN-SAFE-1 | `host-windows-blocked`, `host-windows-view-only`, `host-windows-send` | `apps/HostMacTests/HostWindowsTests.swift` |
+| WIN-SAFE-1 | `client-windows-view-only`, `client-windows-lock` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
+| WIN-VOICE-1 | `client-string-catalog` | `apps/ClientAppleTests/StringCatalogTests.swift` |
+| WIN-VOICE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
+
+## Walk on a real Mac
+
+| Step | Action | Expected |
+|---|---|---|
+| 1 | Open 5 different apps. Turn on Vetro Display on an iPhone. Tap One. | The front window fills the picture. |
+| 2 | Tap Two, then change each half in the sheet. | Two windows share the display with no gap. |
+| 3 | Do step 2 with each Text Size. Write down each app that is too large. | The sheet names the app, and no window moves. |
+| 4 | Tap Bring Here for a window on the Mac display. | The window comes to the phone, in front. |
+| 5 | Move one of the windows on the Mac by hand. End the Session. | That window stays. The others go back to their old places. |
+| 6 | Lock the Mac, end the Session, then unlock the Mac. | The windows go back after the unlock. |
+| 7 | In System Settings, permit Accessibility only for some apps. Tap One for a different app. | The window shows alone, and a line names the app. |
+| 8 | Do steps 1 to 5 with Stage Manager on. | Write down each window that does not move. |
+
+## Formal model
+
+`formal/ArrangeWindowsSafety.tla` has one window, one Session, one Vetro Display and the lock of the Mac.
+It has these rules:
+
+- A tap moves a window only with permission and on an unlocked Mac. The return needs only an unlocked Mac.
+- When the display goes away, the Host has a claim on each window that was still in its place.
+- A window that a person moved stays there until the next tap for it.
+- A claimed window comes back when the Mac stays unlocked.

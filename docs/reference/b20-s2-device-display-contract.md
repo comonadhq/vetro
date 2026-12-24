@@ -52,7 +52,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 
 ## Windows sheet
 
-- The Windows tool opens one sheet with the switch, Text Size, the displays and the windows.
+- The Windows tool opens one sheet with the windows, the displays, the switch and Text Size (`docs/reference/b20-s16-arrange-windows-contract.md`).
 - The switch shows if the Mac has the display, also while a window or another display is on the screen.
 - Text Size works while the Vetro Display is on the screen. At other times it is dim and gives the reason (`docs/reference/b20-s9-function-search-contract.md`). Each choice is a button of 76 points with a check mark, and VoiceOver reads its name and state.
 - The list of displays always shows. A tap on a display ends Focus Window.
@@ -72,7 +72,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 ## Limits
 
 - Nobody measured the time of a change on a real Mac and a real phone yet. The tests prove the 300 ms wait and the order, not the 2 seconds.
-- macOS decides where the windows go after a new size. The Host moves no window.
+- macOS decides where the windows go after a new size. The Host moves only the windows of an active One or Two.
 - An iPhone in portrait in Split shows 13-point text at 8.1 points at Large, because a Mac display needs 640 points.
 - `docs/reference/b20-s5-only-this-display-contract.md` holds the layout with only the Vetro Display. It is off until a report from a real Mac passes.
 
