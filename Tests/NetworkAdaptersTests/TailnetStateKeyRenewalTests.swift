@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
@@ -30,15 +31,21 @@ struct TailnetStateKeyRenewalTests {
         try FileManager.default.removeItem(at: stateDirectory)
     }
 
-    @Test("A state key that stays reports saved state, and the state files still go [control:state-key-stays]")
-    func stateKeyThatStaysReportsSavedState() async throws {
+    @Test("A state key that stays reports saved state, and a second Sign Out repairs it [control:state-key-stays]")
+    func secondSignOutRepairsAStateKeyThatStays() async throws {
         let stateDirectory = try makeStateDirectory()
+        let driver = FakeTailnetNodeDriver()
+        let isKeychainLocked = Mutex(true)
+        let nextKey = SymmetricKey(size: .bits256)
         let tailnet = HostTailnet(
-            driver: FakeTailnetNodeDriver(),
+            driver: driver,
             configuration: configuration(stateDirectory),
             polling: Self.slowPolling
         ) {
-            throw NetworkAdapterError.peerPersistenceFailed("the Keychain is locked")
+            guard !isKeychainLocked.withLock({ $0 }) else {
+                throw NetworkAdapterError.peerPersistenceFailed("the Keychain is locked")
+            }
+            return nextKey
         }
 
         await #expect(throws: TailnetSignOutError.stateFilesRemain(.stateUnreadable)) {
@@ -49,6 +56,13 @@ struct TailnetStateKeyRenewalTests {
             atPath: stateDirectory.path(percentEncoded: false)
         )
         #expect(leftFiles.isEmpty)
+
+        isKeychainLocked.withLock { $0 = false }
+        try await tailnet.signOut(pairings: InMemoryPeerStore())
+        try await tailnet.signIn()
+
+        #expect(await driver.calls.count { $0 == .logout } == 1)
+        #expect(await driver.lastStartedStateKey == nextKey)
         try FileManager.default.removeItem(at: stateDirectory)
     }
 

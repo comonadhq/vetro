@@ -84,6 +84,7 @@ actor TailnetNodeRuntime {
     private var pollTask: Task<Void, Never>?
     private var generation: UInt64 = 0
     private var lastStartGeneration: UInt64 = 0
+    private var isLoggedOutSinceLastStart = false
     private var failedReadsInARow = 0
     private static let failedReadsInARowThatLoseTheNode = 2
 
@@ -134,6 +135,7 @@ actor TailnetNodeRuntime {
         }
         let started = nextGeneration()
         lastStartGeneration = started
+        isLoggedOutSinceLastStart = false
         try await driver.start(configuration)
         guard await readStatus(generation: started) != .superseded, pollTask == nil else {
             return
@@ -158,19 +160,7 @@ actor TailnetNodeRuntime {
     }
 
     func signOut() async throws(TailnetSignOutError) {
-        let logoutFailure: TailnetDriverError?
-        do throws(TailnetDriverError) {
-            if pollTask == nil {
-                guard mayHoldSavedState() else {
-                    throw .notStarted
-                }
-                try await driver.start(configuration)
-            }
-            try await driver.logout()
-            logoutFailure = nil
-        } catch {
-            logoutFailure = error
-        }
+        let logoutFailure = await logOutUnlessDone()
         let removalFailure: TailnetDriverError?
         do throws(TailnetDriverError) {
             try await reset()
@@ -183,6 +173,25 @@ actor TailnetNodeRuntime {
         }
         if let removalFailure {
             throw .stateFilesRemain(removalFailure)
+        }
+    }
+
+    private func logOutUnlessDone() async -> TailnetDriverError? {
+        guard !isLoggedOutSinceLastStart else {
+            return nil
+        }
+        do throws(TailnetDriverError) {
+            if pollTask == nil {
+                guard mayHoldSavedState() else {
+                    throw .notStarted
+                }
+                try await driver.start(configuration)
+            }
+            try await driver.logout()
+            isLoggedOutSinceLastStart = true
+            return nil
+        } catch {
+            return error
         }
     }
 
