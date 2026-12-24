@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "device-display",
-  "base": "cb44756b97c2fa2cb2d0b4e0737948ce72becd4e",
+  "base": "28ce62730e5a18eea39bc48302fe822fbfd1cf9f",
   "scope": [
     {
       "path": "Sources/CoreProtocol/**",
