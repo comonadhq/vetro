@@ -92,6 +92,7 @@ extension HostSessionController {
         let retiringSessionID = activeSessionID
         isHosting = false
         listeningPort = nil
+        surfaceState.activeWelcomeGate?.close()
         surfaceState.isCaptureSuppressedByUserStop = false
         clearTailnetAdvert(summary: "Stopped")
         activePairingOffer = nil

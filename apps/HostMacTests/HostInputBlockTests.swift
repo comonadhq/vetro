@@ -191,6 +191,20 @@ struct HostInputBlockTests {
         #expect(await engine.currentSurfaceState == .unavailable)
     }
 
+    @Test("Stop Sharing ends the picture before the slow steps of the stop [control:host-stop-ends-picture]")
+    func stopSharingEndsThePictureFirst() async throws {
+        let harness = try await startTwoDisplays()
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        let gate = try #require(harness.controller.surfaceState.activeWelcomeGate)
+        let sendsBeforeTheStop = gate.shouldForwardPacket(isKeyframe: true)
+
+        _ = harness.controller.markHostingStopped()
+
+        #expect(sendsBeforeTheStop)
+        #expect(!gate.shouldForwardPacket(isKeyframe: true))
+    }
+
     private static let firstDisplay = DisplayDescriptor(
         id: 1,
         name: "Built-in",
