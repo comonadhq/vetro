@@ -53,6 +53,7 @@ final class WorkspaceStore {
     var selectedGroupID: String?
     var entitlementSnapshot = ClientEntitlementSnapshot.initial()
     var productLoad: StoreProductLoad?
+    var payment = PaymentFlow()
     var isPlanPagePresented = false
     var activeConnectedHostPublicKeyHex: String?
     var activeTransportRoute: TransportRoute?

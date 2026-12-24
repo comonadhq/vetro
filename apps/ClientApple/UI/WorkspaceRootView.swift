@@ -237,8 +237,8 @@ struct WorkspaceRootView: View {
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.isPlanPagePresented },
                 set: { presented in
-                    if !presented {
-                        store.isPlanPagePresented = false
+                    if !presented, !isPrivacyLocked, store.isPlanPagePresented {
+                        store.closePlanPage()
                     }
                 }
             )

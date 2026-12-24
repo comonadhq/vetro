@@ -18,19 +18,18 @@ struct ClientLegalLinksTests {
         let loadedStore = makeStore(billingClient: StubLegalBillingClient.loaded)
         let lines = try await recognizeRenderedLines(
             in: PersonalUpgradeSheetView(store: loadedStore),
+            size: CGSize(width: 390, height: 1000),
             style: .light,
             waitUntil: { loadedStore.productLoad != nil }
         )
 
-        let plansLine = try #require(firstLine(containing: "Plans", in: lines))
-        let yearlyLine = try #require(firstLine(containing: "Vetro Personal Yearly", in: lines))
-        let lifetimeLine = try #require(firstLine(containing: "Vetro Personal Lifetime", in: lines))
+        let yearlyLine = try #require(firstLine(containing: "Vetro Yearly", in: lines))
+        let lifetimeLine = try #require(firstLine(containing: "Vetro One-Time", in: lines))
         let termsLine = try #require(firstLine(containing: "Terms of Use", in: lines))
         let privacyLine = try #require(firstLine(containing: "Privacy Policy", in: lines))
         let countryLine = try #require(firstLine(containing: "App Store country or region", in: lines))
         let restoreLine = try #require(firstLine(containing: "Restore Purchases", in: lines))
 
-        #expect(plansLine.midYFromTop < yearlyLine.midYFromTop)
         #expect(yearlyLine.midYFromTop < lifetimeLine.midYFromTop)
         #expect(lifetimeLine.midYFromTop < termsLine.midYFromTop)
         #expect(termsLine.midYFromTop < privacyLine.midYFromTop)
@@ -44,14 +43,12 @@ struct ClientLegalLinksTests {
             waitUntil: { failedStore.productLoad != nil }
         )
 
-        let failedPlansLine = try #require(firstLine(containing: "Plans", in: failedLines))
-        let unavailableLine = try #require(firstLine(containing: "Prices are not available", in: failedLines))
-        let retryLine = try #require(firstLine(containing: "Try Again", in: failedLines))
+        let unavailableLine = try #require(firstLine(containing: "No internet connection", in: failedLines))
+        let retryLine = try #require(failedLines.first { $0.text == "Try Again" })
         let failedTermsLine = try #require(firstLine(containing: "Terms of Use", in: failedLines))
         let failedPrivacyLine = try #require(firstLine(containing: "Privacy Policy", in: failedLines))
         let failedRestoreLine = try #require(firstLine(containing: "Restore Purchases", in: failedLines))
 
-        #expect(failedPlansLine.midYFromTop < unavailableLine.midYFromTop)
         #expect(unavailableLine.midYFromTop < retryLine.midYFromTop)
         #expect(retryLine.midYFromTop < failedTermsLine.midYFromTop)
         #expect(failedTermsLine.midYFromTop < failedPrivacyLine.midYFromTop)
@@ -152,13 +149,13 @@ private struct StubLegalBillingClient: StoreKitBillingClient {
         return [
             StoreKitProductInfo(
                 id: StoreKitProductID.personalYearly.rawValue,
-                displayName: "Vetro Personal Yearly",
-                displayPrice: "$15.99"
+                displayName: "Vetro Yearly",
+                displayPrice: "$24.99"
             ),
             StoreKitProductInfo(
                 id: StoreKitProductID.personalLifetime.rawValue,
-                displayName: "Vetro Personal Lifetime",
-                displayPrice: "$39.99"
+                displayName: "Vetro One-Time",
+                displayPrice: "$49.99"
             )
         ]
     }

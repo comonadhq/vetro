@@ -49,6 +49,10 @@
         case tailscalePage = "tailscale-page"
         case tailnetJoinCard = "tailnet-join-card"
         case upgrade
+        case upgradeNoFreeDays = "upgrade-no-free-days"
+        case upgradeEnded = "upgrade-ended"
+        case upgradeCancel = "upgrade-cancel"
+        case upgradePaymentFailed = "upgrade-payment-failed"
         case connectionCheck = "connection-check"
         case lobby
         case lobbyEmpty = "lobby-empty"
@@ -172,7 +176,11 @@
             case .macDetails: MacsFixture.details
             case .tailscalePage: TailnetFixture.page
             case .tailnetJoinCard: TailnetFixture.joinCard
-            case .upgrade: TailnetFixture.upgrade
+            case .upgrade: TailnetFixture.upgrade(.freeDays)
+            case .upgradeNoFreeDays: TailnetFixture.upgrade(.noFreeDays)
+            case .upgradeEnded: TailnetFixture.upgrade(.ended)
+            case .upgradeCancel: TailnetFixture.upgrade(.cancel)
+            case .upgradePaymentFailed: TailnetFixture.upgrade(.paymentFailed)
             case .connectionCheck: TailnetFixture.connectionCheck
             case .lobby: LobbyFixture.populated
             case .lobbyEmpty: LobbyFixture.empty

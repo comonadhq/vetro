@@ -96,6 +96,11 @@ struct SettingsSheetView: View {
     }
 
     private var indexScrollContent: some View {
+        settingsList
+            .task { await store.loadSubscription() }
+    }
+
+    private var settingsList: some View {
         KitScrollPage {
             if filteredRows.isEmpty {
                 KitCard {
@@ -163,7 +168,7 @@ struct SettingsSheetView: View {
                 .foregroundStyle(palette.textSecondary.color)
         case .plan:
             if store.entitlementSnapshot.mode.requiresSubscriptionCheck {
-                Text(store.entitlementSnapshot.plan.title)
+                Text(store.planDetails.title)
                     .foregroundStyle(palette.textSecondary.color)
             }
         case .diagnostics:

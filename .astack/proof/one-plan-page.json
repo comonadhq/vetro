@@ -1,0 +1,249 @@
+{
+  "version": 1,
+  "change": "one-plan-page",
+  "base": "4b348a8e6259d11befbe5187856ab70dffca14c9",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "PAGE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "PAGE-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "CLIENT-LEGAL-LINKS-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "PAGE-2"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "PAGE-4"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "PAGE-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Billing/PlanDetails.swift",
+      "symbol": "PlanDetails"
+    },
+    "terms": [
+      "Client",
+      "Vetro Plan",
+      "Entitlement Mode"
+    ],
+    "invariants": [
+      {
+        "name": "A person who paid once hears of each subscription that still renews.",
+        "modelRef": "NoSilentSecondPayment"
+      },
+      {
+        "name": "One purchase opens the subscription page at most one time.",
+        "modelRef": "OneOpeningForEachPurchase"
+      },
+      {
+        "name": "A person with a yearly plan gets no second yearly offer.",
+        "modelRef": "NoSecondSubscription"
+      },
+      {
+        "name": "A person who paid once sees no price.",
+        "modelRef": "NoPriceAfterAOneTimePurchase"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "PAGE-1",
+        "PAGE-2",
+        "PAGE-3",
+        "PAGE-4",
+        "PAGE-5",
+        "PAGE-6",
+        "PRICE-1",
+        "PRICE-2",
+        "CLIENT-LEGAL-LINKS-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The facts of the plan, the answer of the App Store and the time, and the one page that they give."
+    },
+    "objects": [
+      {
+        "name": "Details",
+        "link": {
+          "path": "apps/ClientApple/Billing/PlanDetails.swift",
+          "symbol": "PlanDetails"
+        }
+      },
+      {
+        "name": "Page",
+        "link": {
+          "path": "apps/ClientApple/UI/PaymentPageState.swift",
+          "symbol": "PaymentPageState"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "paymentPage",
+        "from": "Details",
+        "to": "Page",
+        "link": {
+          "path": "apps/ClientApple/UI/PaymentPageState.swift",
+          "symbol": "PaymentPageState"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two pages are equal when they show the same products, or the same failure, or the same date.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/PaymentPageTests.swift"
+  },
+  "abstraction": {
+    "hides": "The page state hides the products, the free days and the renewal information from the view.",
+    "callersKnow": [
+      "A view draws one state and makes no decision about a price.",
+      "A purchase gives one outcome, and the store closes the page."
+    ],
+    "deletionTest": "Without the state, the view, the Settings page and the tests each repeat the rules for the offers.",
+    "alternatives": [
+      {
+        "name": "The subscription view of Apple",
+        "rejectedBecause": "It sells only the subscriptions of one group, and this offer has a one-time purchase beside it."
+      },
+      {
+        "name": "One page for each case",
+        "rejectedBecause": "The restore, the links and the country line then exist many times."
+      },
+      {
+        "name": "Only a text about the running subscription",
+        "rejectedBecause": "A person can miss it and pay two times."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Payment.swift",
+          "symbol": "purchasePersonal"
+        },
+        "modelAction": "BuyOnce"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Payment.swift",
+          "symbol": "loadSubscription"
+        },
+        "modelAction": "ReadSubscriptionAfterPurchase"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Payment.swift",
+          "symbol": "startRenewalCheck"
+        },
+        "modelAction": "ReadSubscriptionAfterApproval"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Payment.swift",
+          "symbol": "manageSubscription"
+        },
+        "modelAction": "OpenSubscriptionPage"
+      }
+    ],
+    "omitted": [
+      "The model has no failure of a purchase, no App Lock and no pairing. Tests hold the three.",
+      "The model has no dates and no prices. Tests hold the first payment date and each sentence."
+    ]
+  },
+  "model": {
+    "module": "formal/PaymentPageSafety.tla",
+    "config": "formal/PaymentPageSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One person, one own one-time purchase, one approval and 2 openings of the subscription page."
+    ],
+    "fairness": [
+      "WF_vars(ReadSubscriptionAfterPurchase)",
+      "WF_vars(OpenSubscriptionPage)",
+      "WF_vars(ReadSubscriptionAfterApproval)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoSilentSecondPayment",
+      "OneOpeningForEachPurchase",
+      "NoSecondSubscription",
+      "NoPriceAfterAOneTimePurchase"
+    ],
+    "properties": [
+      "APurchaseEndsInAStillPage"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/PaymentPageSafety.tla",
+      "action": "ReadSubscriptionAfterPurchase",
+      "original": "    /\\ IF plan = \"once\" /\\ renews\n",
+      "replacement": "    /\\ IF FALSE\n",
+      "defect": "The page closes after a one-time purchase and says nothing about the running subscription.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSilentSecondPayment"
+      }
+    },
+    {
+      "file": "formal/PaymentPageSafety.tla",
+      "action": "ReadSubscriptionAfterApproval",
+      "original": "    /\\ page' = IF renews THEN \"cancel\" ELSE \"closed\"\n    /\\ isWarned' = (isWarned \\/ renews)\n",
+      "replacement": "    /\\ page' = \"closed\"\n    /\\ isWarned' = isWarned\n",
+      "defect": "An approval that comes later says nothing about the running subscription.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSilentSecondPayment"
+      }
+    },
+    {
+      "file": "formal/PaymentPageSafety.tla",
+      "action": "OpenSubscriptionPage",
+      "original": "    /\\ openings' = openings + 1\n    /\\ step' = \"idle\"\n",
+      "replacement": "    /\\ openings' = openings + 1\n    /\\ step' = step\n",
+      "defect": "The subscription page opens again after each opening.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OneOpeningForEachPurchase"
+      }
+    },
+    {
+      "file": "formal/PaymentPageSafety.tla",
+      "action": "OpenPage",
+      "original": "    /\\ page' = IF plan = \"none\" /\\ renews THEN \"fixPayment\" ELSE \"offers\"\n",
+      "replacement": "    /\\ page' = \"offers\"\n",
+      "defect": "The page sells a second subscription while the App Store tries the first payment again.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSecondSubscription"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody bought the plan in the sandbox with this page yet.",
+    "No native speaker read the 8 translations."
+  ]
+}

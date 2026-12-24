@@ -1,6 +1,6 @@
 # B11/S3 One Plan Contract
 
-This document gives the rule that opens each function of the Client (`#267`).
+This document gives the rule that opens each function of the Client (`#267`). `docs/reference/b11-s3-payment-page-contract.md` gives the facts of the payment page.
 ADR 0014 records the plan, its price and the trial. `docs/plans/vetro-v1/B11.md` holds the decisions D18 to D20.
 
 ## The rule
@@ -58,7 +58,6 @@ ADR 0014 records the plan, its price and the trial. `docs/plans/vetro-v1/B11.md`
 ## Limits
 
 - No route has a limit of its own. The packages know no plan, so a start path that forgets the question has no second check.
-- The payment page still shows the prices of ADR 0010. A later change of `#267` brings the prices and the trial of ADR 0014.
 - When the App Store gives no answer, a tap waits. Nobody measured this time on a device.
 - The local test store moves the paid date itself after a failed payment. So no live test shows the grace period.
 - Nobody held a Session open over a renewal in the sandbox yet.

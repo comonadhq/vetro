@@ -50,9 +50,10 @@ extension WorkspaceStore {
         let previousAccess = planAccess
         entitlementSnapshot = snapshot
         scheduleEntitlementExpiryCheck(for: snapshot)
-        if previousAccess == .needsPlan, planAccess == .open {
+        if !payment.isBuying, previousAccess == .needsPlan, planAccess == .open {
             isPlanPagePresented = false
         }
+        startRenewalCheck()
         await endSessionWithoutPlan()
     }
 
@@ -87,22 +88,6 @@ extension WorkspaceStore {
                 try? await Task.sleep(for: .seconds(waitSeconds))
             }
         }
-    }
-
-    func loadStoreProducts() async {
-        productLoad = nil
-        productLoad = await entitlementAdapter.loadProducts()
-    }
-
-    @discardableResult
-    func purchasePersonal(_ productID: StoreKitProductID) async -> PurchaseOutcome {
-        let outcome = await entitlementAdapter.purchase(productID: productID)
-        await refreshEntitlement()
-        return outcome
-    }
-
-    func restorePurchases() async {
-        await applyEntitlementSnapshot(entitlementAdapter.restorePurchases())
     }
 
     func hosts(inGroupID groupID: String?) -> [PairedHostRecord] {

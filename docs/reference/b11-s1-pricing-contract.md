@@ -3,7 +3,7 @@
 This document gives the facts of the B11/S1 code, each with its file.
 It maps the criteria of B11/S1 to automated controls.
 ADR 0014 ended the limits of ADR 0010, and `docs/reference/b11-s3-one-plan-contract.md` gives the rule that replaced them.
-The prices of ADR 0010 stay in the Client until the payment page of B11/S3.
+`docs/reference/b11-s3-payment-page-contract.md` gives the facts of the payment page.
 The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives the facts of node loss, Sign Out and Renew on the Host.
 
 ## Client Tailnet Node
@@ -16,16 +16,15 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 ## Prices in StoreKit
 
 - The yearly and one-time product IDs do not change (`StoreKitProductID` in `StoreKitEntitlementAdapter.swift`).
-- The test file `apps/ClientAppleTests/Resources/Vetro.storekit` sells the yearly product at 15.99 and the one-time product at 39.99.
+- The test file `apps/ClientAppleTests/Resources/Vetro.storekit` sells the yearly product at 24.99 after 3 free days, and the one-time product at 49.99.
 - The product load gives `StoreProductLoad.loaded` with the products and the storefront code, or `StoreProductLoad.failed` (`apps/ClientApple/Billing/StoreKitBillingClient.swift`). The Client makes up no price.
-- A failed load shows 0 buy rows, no country line, and one line that prices are not available, with a retry. A partial load shows only its loaded rows.
+- A failed load shows 0 buy rows, no country line, and one line with the cause and the next step, with a retry. A partial load shows only its loaded rows.
 - The Client has no Tunnels plan, product ID or purchase path.
 
 ## Payment page
 
-- `PersonalUpgradePlanRow.rows(for:)` takes the title and the price of each row from its loaded product (`apps/ClientApple/UI/PersonalUpgradeSheetView.swift`).
-- The page has one headline, and it names no limit (`PersonalUpgradeCopy.headline` in `apps/ClientApple/Billing/StoreKitUpgradeCopy.swift`).
-- `PersonalUpgradeCopy.appStoreVisibleStrings` holds 0 old prices, 0 Tunnels strings and 0 self-build links.
+- `PaymentPageState` takes the title and the price of each row from its loaded product (`apps/ClientApple/UI/PaymentPageState.swift`).
+- The texts hold 0 old prices, 0 Tunnels strings and 0 self-build links.
 - Below the price rows, the sheet names the App Store country of its prices (`PersonalUpgradeCopy.appStoreCountryLine`).
 - That line reads "App Store country or region: `<country>`". With no storefront, or with an unknown country code, the sheet shows no line.
 - The Client reads the storefront country code when it loads the products (`storefrontCountryCode` in `apps/ClientApple/Billing/StoreKitBillingClient.swift`).
@@ -48,8 +47,8 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 ## Acceptance criteria
 
 - The Client node stops in the background, with the switch off and with no sign-in [criterion:FREE-TAILNET-1].
-- A StoreKit test session on `Vetro.storekit` returns 2 products at 15.99 a year and 39.99 once, with the same 2 product IDs [criterion:PRICE-1].
-- With the 2 products loaded, the upgrade sheet rows show $15.99 a year and $39.99 once. Each row takes its price from its loaded product. A failed load shows 0 buy rows [criterion:PRICE-2].
+- A StoreKit test session on `Vetro.storekit` returns 2 products at 24.99 a year and 49.99 once, with the same 2 product IDs [criterion:PRICE-1].
+- With the 2 products loaded, the payment page shows $24.99 a year and $49.99 once. Each row takes its price from its loaded product. A failed load shows 0 buy rows [criterion:PRICE-2].
 - A storefront of GB gives the country line for the United Kingdom. No storefront gives no country line [criterion:STOREFRONT-1].
 - `reachHost` gives the renew state for an expired key and the sign-in state for a node that never signed in. The lobby card for an expired key names Renew [criterion:RENEW-1].
 
@@ -58,9 +57,9 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
 | FREE-TAILNET-1 | `tn-client-node-gate` | `Tests/NetworkAdaptersTests/ClientTailnetTests.swift` | "Background, switch off or no sign-in opens 0 node sockets" |
-| PRICE-1 | `upgrade-sheet-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "The sheet rows show $15.99 a year and $39.99 once from the 2 loaded products" |
-| PRICE-2 | `upgrade-sheet-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "The sheet rows show $15.99 a year and $39.99 once from the 2 loaded products" |
-| PRICE-2 | `price-load-failure` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "A failed load shows no buy row or country line, and a partial load only its rows" |
+| PRICE-1 | `upgrade-sheet-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "The sheet rows show $24.99 a year and $49.99 once from the 2 loaded products" |
+| PRICE-2 | `upgrade-sheet-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "The sheet rows show $24.99 a year and $49.99 once from the 2 loaded products" |
+| PRICE-2 | `price-load-failure` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "A failed load sells nothing, and a partial load sells only its product" |
 | STOREFRONT-1 | `storefront-line` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "A storefront code gives its country line, and no known storefront gives none" |
 | RENEW-1 | `renew-expired-key` | `Tests/TransportCoreTests/TailnetReachTests.swift` | "An expired key gives Renew, and a node that never signed in gives Sign in" |
 
