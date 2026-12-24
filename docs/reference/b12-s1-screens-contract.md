@@ -69,10 +69,14 @@ The references are input only. This document uses a neutral key for each referen
 | Host | `pair-device` | M1 | The Pair Device sheet with the QR on a white tile with the Vetro mark. |
 | Host | `pair-device-manual` | M1 | The same sheet with the manual details and the code prompt. |
 | Host | `sign-in-approval` | M1 | The sign-in approval panel with a header glyph, a title, one line and 2 buttons. |
-| Host | `general` | M3 | The General pane with the update card, the channel picker and Launch at Startup. |
+| Host | `general` | M3 | The General pane with the update card, the channel picker and Start With the Mac. |
 | Host | `devices` | P2, M2 | The Devices pane with each paired Client and Revoke. |
 | Host | `permissions` | M2 | The Permissions pane with Screen Recording and Accessibility rows. |
-| Host | `menu-bar` | M2 | The menu bar panel with a permission banner. |
+| Host | `setup` | `#261` | The setup with Start With the Mac and Share by Itself. |
+| Host | `menu-bar` | M2 | The menu bar panel with View-Only on. |
+| Host | `menu-bar-ready` | `#261` | The menu bar panel when a phone can connect. |
+| Host | `menu-bar-off` | `#261` | The menu bar panel after Stop Sharing. |
+| Host | `menu-bar-no-device` | `#261` | The menu bar panel with no paired phone. |
 | Host | `menu-bar-sharing` | M2 | The menu bar panel during a Session. |
 
 ## Client kit and gallery
@@ -121,7 +125,7 @@ The references are input only. This document uses a neutral key for each referen
 ## Host Settings window
 
 - `HostSettingsPane.search(_:)` keeps each pane whose title or keyword holds the query, in pane order. No match gives one empty line (`apps/HostMac/UI/Settings/HostSettingsPane.swift`).
-- `HostSettingsPane.firstLaunchPane(for:)` gives Remote Access on a first launch with no saved remote route, and nothing after that.
+- The window shows only the setup until the owner confirms it (`docs/reference/mac-self-start-contract.md`).
 - `HostSettingsRoute` holds the selected pane and the Pair Device sheet state. The app, the menu bar panel and the window share one value (`apps/HostMac/UI/Settings/HostSettingsView.swift`).
 - `RemoteAccessPane` holds the hosting card, the Remote Address row with Copy and Pair, and the Your Tailnet, Access, Connection, Paired Devices and Cloudflare groups (`apps/HostMac/UI/Settings/RemoteAccessPane.swift`).
 - `GeneralPane`, `DevicesPane` and `PermissionsPane` hold the update, launch, paired Client and permission rows (`apps/HostMac/UI/Settings/`).
@@ -144,7 +148,7 @@ The references are input only. This document uses a neutral key for each referen
 ## Acceptance criteria
 
 - Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. A text token set to its card color fails [criterion:KIT-1].
-- An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" lists General only, and "zzz" lists 0 panes and one empty line. A first launch with no remote route opens Remote Access [criterion:PANES-1].
+- An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" lists General only, and "zzz" lists 0 panes and one empty line [criterion:PANES-1].
 - 0 keys share a keycode outside the paired modifiers, and the 4 arrows send 0x7B to 0x7E [criterion:KEYS-1].
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
 - In Settings, "face" keeps App Lock only, "" keeps each row, and "zzz" keeps 0 rows. About holds 0 web addresses [criterion:SETTINGS-1].
@@ -158,7 +162,6 @@ The references are input only. This document uses a neutral key for each referen
 | KIT-1 | `kit-text-contrast` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "Each text token reaches 4.5:1 on each of its surfaces in light and in dark" |
 | KIT-1 | `kit-contrast-negative` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "A text token set to its card color fails on the card in light and in dark" |
 | PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane whose title or keyword holds the query, in order" |
-| PANES-1 | `settings-first-launch` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "A first launch opens Remote Access only when no remote route is saved" |
 | KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Only the two Space keys of the halves send the same key" |
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |
 | QR-1 | `pair-qr-decodes` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A QR detector reads the pairing URI back from the tile with the Vetro mark" |

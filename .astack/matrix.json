@@ -44,7 +44,8 @@
     "docs/reference/website-mac-build-contract.md",
     "docs/reference/ci-checks-contract.md",
     "docs/reference/version-27-contract.md",
-    "docs/reference/still-screen-contract.md"
+    "docs/reference/still-screen-contract.md",
+    "docs/reference/mac-self-start-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -253,7 +254,12 @@
     "Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetWhoisFailureMappingTests.swift",
     "Packages/VetroTailnet/Tests/VetroTailnetTests/LiveTailnetSignOutTests.swift",
     "apps/HostMacTests/HostTailnetStateTests.swift",
-    "apps/ClientAppleTests/ClientTailnetStateKeyTests.swift"
+    "apps/ClientAppleTests/ClientTailnetStateKeyTests.swift",
+    "apps/HostMacTests/HostSetupViewTests.swift",
+    "apps/HostMacTests/HostSharingTests.swift",
+    "apps/HostMacTests/HostConnectStatusTests.swift",
+    "apps/HostMacTests/HostMenuBarTests.swift",
+    "apps/HostMacTests/HostKeeperTests.swift"
   ],
   "links": [
     {
@@ -778,8 +784,7 @@
     {
       "criterion": "PANES-1",
       "controls": [
-        "settings-pane-search",
-        "settings-first-launch"
+        "settings-pane-search"
       ]
     },
     {
@@ -1781,6 +1786,48 @@
         "host-state-folder-private",
         "host-state-key-replaced",
         "client-state-key-replaced"
+      ]
+    },
+    {
+      "criterion": "SELF-SETUP-1",
+      "controls": [
+        "host-setup-screen",
+        "host-setup-confirm"
+      ]
+    },
+    {
+      "criterion": "SELF-SHARE-1",
+      "controls": [
+        "host-share-goal",
+        "host-share-launch",
+        "host-share-owner-stop",
+        "host-share-read-retry",
+        "host-share-view-only",
+        "host-view-only-returns"
+      ]
+    },
+    {
+      "criterion": "SELF-SHARE-2",
+      "controls": [
+        "host-share-no-device"
+      ]
+    },
+    {
+      "criterion": "SELF-STATUS-1",
+      "controls": [
+        "host-status-line",
+        "host-status-first"
+      ]
+    },
+    {
+      "criterion": "SELF-START-1",
+      "controls": [
+        "host-keeper-delays",
+        "host-keeper-quit",
+        "host-run-lock",
+        "host-run-lock-child",
+        "host-login-item",
+        "host-dmg-packaging"
       ]
     }
   ],

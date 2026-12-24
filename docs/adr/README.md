@@ -17,3 +17,4 @@
 | [0013](0013-opt-in-biometric-lock-screen-unlock.md) | Opt-in iPhone biometric approval unlocks a locked Mac login window | Accepted |
 | [0014](0014-one-plan-with-a-trial.md) | One paid plan with a 3-day trial replaces Free and Personal | Accepted |
 | [0015](0015-require-version-27.md) | The apps require macOS 27, iOS 27 and iPadOS 27 | Accepted |
+| [0016](0016-host-keeper-and-automatic-sharing.md) | Vetro for Mac shares after one setup, and a small helper opens it again | Accepted |

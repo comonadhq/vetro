@@ -52,6 +52,11 @@ _Code_: `WebSocketLane`
 The Tailscale node that Vetro runs inside the Host or Client process, named `<device>-vetro`, so neither device needs the Tailscale app.
 _Avoid_: Embedded VPN, built-in Tailscale, tsnet node
 
+**Sharing**:
+The state in which the Host listens, so that a paired Client can connect. One saved choice of the owner turns it on or off.
+_Avoid_: Hosting in UI text, serving
+_Code_: `HostSharingState`
+
 **Remote Setup**:
 The Host flow that signs in to a remote provider, shows one Pairing QR, and shows each Client that joins.
 _Avoid_: Onboarding wizard, sign-up
