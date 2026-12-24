@@ -1,0 +1,294 @@
+{
+  "version": 1,
+  "change": "first-messages",
+  "base": "af038069ab74b1f15db9c1567cee3757720fb329",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "FIRST-MSG-2"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "FIRST-MSG-2"
+    },
+    {
+      "path": "Sources/CryptoNoise/**",
+      "obligation": "FIRST-MSG-6"
+    },
+    {
+      "path": "Tests/CryptoNoiseTests/**",
+      "obligation": "FIRST-MSG-6"
+    },
+    {
+      "path": "Sources/TransportCore/**",
+      "obligation": "FIRST-MSG-6"
+    },
+    {
+      "path": "Tests/TransportCoreTests/**",
+      "obligation": "FIRST-MSG-6"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "FIRST-MSG-6"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "FIRST-MSG-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "FIRST-MSG-5"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "FIRST-MSG-5"
+    },
+    {
+      "path": "SECURITY.md",
+      "obligation": "FIRST-MSG-4"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "FIRST-MSG-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "FIRST-MSG-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "FIRST-MSG-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+      "symbol": "PairingTicket"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Pairing"
+    ],
+    "invariants": [
+      {
+        "name": "A forged answer ends no pairing.",
+        "modelRef": "AForgedAnswerEndsNothing"
+      },
+      {
+        "name": "A decision of the Host reaches the Client.",
+        "modelRef": "ADecisionReachesThePhone"
+      },
+      {
+        "name": "A code is dead after its life, also when the clock went back.",
+        "modelRef": "AnOldCodeIsDead"
+      },
+      {
+        "name": "The Host shows no old code.",
+        "modelRef": "TheMacShowsNoOldCode"
+      },
+      {
+        "name": "A copied first message uses up no code.",
+        "modelRef": "ACopySpendsNoCode"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "FIRST-MSG-1",
+        "FIRST-MSG-2",
+        "FIRST-MSG-3",
+        "FIRST-MSG-4",
+        "FIRST-MSG-5",
+        "FIRST-MSG-6"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The answers that a pairing reads, and the one decision that ends it."
+    },
+    "objects": [
+      {
+        "name": "Code",
+        "link": {
+          "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+          "symbol": "PairingTicket"
+        }
+      },
+      {
+        "name": "Decision",
+        "link": {
+          "path": "Sources/NetworkAdapters/NetworkAdapterError.swift",
+          "symbol": "NetworkAdapterError"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "consume",
+        "from": "Code",
+        "to": "Decision",
+        "link": {
+          "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+          "symbol": "consume"
+        },
+        "effects": [
+          "clock"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two pairings are equal when they end with the same decision on the same address.",
+    "laws": [],
+    "typedWitness": "Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift"
+  },
+  "abstraction": {
+    "hides": "The code hides its two clocks behind the seconds that are left.",
+    "callersKnow": [
+      "A code with 0 seconds left is dead.",
+      "A decision outside the Noise channel is only a failed address."
+    ],
+    "deletionTest": "Without the one rule, the registry, the question to the owner, the renewal and the countdown each compare two clocks.",
+    "alternatives": [
+      {
+        "name": "Read each rejection outside the channel as a failed address, also the refusal of Tailscale",
+        "rejectedBecause": "The person then loses the text about the wrong Tailscale account."
+      },
+      {
+        "name": "Use up a code at the first message",
+        "rejectedBecause": "Any device that reads the first message can then end the pairing."
+      },
+      {
+        "name": "Use only the monotonic clock",
+        "rejectedBecause": "The phone sees only the wall clock time in the code, so the two sides then disagree."
+      },
+      {
+        "name": "Refuse each unknown field of a code",
+        "rejectedBecause": "A later version can add a field that an earlier app can ignore."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/NetworkAdapterError.swift",
+          "symbol": "fromUnverifiedRejectionCode"
+        },
+        "modelAction": "ReadAnswer"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+HandshakeIO.swift",
+          "symbol": "sendAuthenticatedFinalRejection"
+        },
+        "modelAction": "AnswerOfTheHost"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+          "symbol": "secondsLeft"
+        },
+        "modelAction": "PassTime"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/PairingRegistry.swift",
+          "symbol": "activeTicket"
+        },
+        "modelAction": "CopyFirstMessage"
+      }
+    ],
+    "omitted": [
+      "The model has two addresses and one code. Tests hold the silent address and the strict parsers.",
+      "The model has no message sizes. Tests hold the limits."
+    ]
+  },
+  "model": {
+    "module": "formal/FirstMessageSafety.tla",
+    "config": "formal/FirstMessageSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "A code lives 3 steps, and the clock goes back by 2 steps."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "AForgedAnswerEndsNothing",
+      "ADecisionReachesThePhone",
+      "AnOldCodeIsDead",
+      "TheMacShowsNoOldCode",
+      "ACopySpendsNoCode"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/FirstMessageSafety.tla",
+      "action": "ReadAnswer",
+      "original": "    /\\ IF isSigned\n",
+      "replacement": "    /\\ IF TRUE\n",
+      "defect": "The phone trusts an answer that nobody signed.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AForgedAnswerEndsNothing"
+      }
+    },
+    {
+      "file": "formal/FirstMessageSafety.tla",
+      "action": "AnswerOfTheHost",
+      "original": "            /\\ isSigned' = TRUE\n",
+      "replacement": "            /\\ isSigned' = FALSE\n",
+      "defect": "The Mac sends its decision outside the channel.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ADecisionReachesThePhone"
+      }
+    },
+    {
+      "file": "formal/FirstMessageSafety.tla",
+      "action": "AnswerOfTheHost",
+      "original": "    /\\ IF IsLive /\\ ~isSpent\n",
+      "replacement": "    /\\ IF wall < Life /\\ ~isSpent\n",
+      "defect": "Only the wall clock ends a code.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnOldCodeIsDead"
+      }
+    },
+    {
+      "file": "formal/FirstMessageSafety.tla",
+      "action": "PassTime",
+      "original": "    /\\ isShown' = (isShown /\\ age + 1 < Life)\n",
+      "replacement": "    /\\ isShown' = (isShown /\\ wall + 1 < Life)\n",
+      "defect": "The Mac renews its code only by the wall clock.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheMacShowsNoOldCode"
+      }
+    },
+    {
+      "file": "formal/FirstMessageSafety.tla",
+      "action": "CopyFirstMessage",
+      "original": "    /\\ isSpent' = isSpent\n",
+      "replacement": "    /\\ isSpent' = TRUE\n",
+      "defect": "The Mac uses up a code at the first message, before a proof.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ACopySpendsNoCode"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody ran a pairing against a forged answer on a real network yet.",
+    "A device on the network can still use the 32 places of the listener. The limit stops the use of memory, and a phone can then come over Tailscale or a tunnel."
+  ]
+}

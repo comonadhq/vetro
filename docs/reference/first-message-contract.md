@@ -36,6 +36,10 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - The address of a temporary tunnel is a full host name with valid parts before `.trycloudflare.com` (`Sources/TransportCore/EndpointProfile.swift`).
 - The sign-in of Cloudflare Access opens only for a plain host name. Its answer has one nonce and one token (`apps/ClientApple/Security/CloudflareAccessWebSignIn.swift`).
 
+## Formal model
+
+- `formal/FirstMessageSafety.tla` has a pairing over two addresses, a device that forges answers, a code with two clocks and a clock that goes back.
+
 ## Acceptance criteria
 
 - Given a forged answer or a copied first message, then the pairing uses the next address with the same code [criterion:FIRST-MSG-1].
