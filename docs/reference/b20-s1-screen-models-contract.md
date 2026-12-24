@@ -23,7 +23,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - With the keyboard open in Full, the two halves sit at the lower corners when 100 points stay free between them. A narrower screen shows the same keys as Split, and the picture moves above them.
 - An iPhone in landscape is always Full, because a split picture is too small there.
 - A half-open fold puts the picture above the crease and the controls below it. An open fold with a vertical crease puts them side by side.
-- The Client reports the size of the picture region in Split, and of the whole screen in Full, for the shape of the Vetro Display.
+- `docs/reference/b20-s2-device-display-contract.md` holds the region that gives the Vetro Display its shape.
 - The Shortcut Bar takes its height from the trackpad, or from the picture when there is no trackpad. Between two key halves in Full, it sits above the button. In Full it shows only with the keyboard, because nothing but the button stays there.
 
 ## Controls

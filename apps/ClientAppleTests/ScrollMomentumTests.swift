@@ -143,7 +143,7 @@ struct ScrollMomentumTests {
 
         store.scrollMomentumCoast = coast
         setConnected(store, hostInputEnabled: false)
-        await store.releaseHeldInputsForHostViewOnly()
+        await store.releaseHeldInputsWithoutPause()
         #expect(store.scrollMomentumCoast == nil)
         #expect(store.stepActiveScrollMomentum(dt: 1.0 / 60.0) == nil)
 

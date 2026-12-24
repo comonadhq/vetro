@@ -33,7 +33,7 @@ extension KeyboardToolbarTests {
         await store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [button(isDown: true), move], haptic: nil))?
             .value
         #expect(store.keyboardForwarder.effectiveOnScreenModifiers == [.option])
-        await store.releaseHeldInputsForHostViewOnly()
+        await store.releaseHeldInputsWithoutPause()
 
         #expect(await transport.sentInputEvents == [
             .key(scancode: MacKeycodeMap.option, isDown: true, modifiers: [.option]),

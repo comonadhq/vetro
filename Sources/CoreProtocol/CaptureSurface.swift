@@ -44,6 +44,9 @@ public struct VirtualDisplayRequest: Equatable, Sendable {
 public struct RetinaDisplayMode: Equatable, Sendable {
     public static let maxPixelWidth: UInt32 = 5120
     public static let maxPixelHeight: UInt32 = 3200
+    public static let minShortSide = 480.0
+    public static let minLongSide = 640.0
+    private static let minSide: UInt32 = 320
 
     public let pointWidth: UInt32
     public let pointHeight: UInt32
@@ -66,18 +69,27 @@ public struct RetinaDisplayMode: Equatable, Sendable {
     }
 
     public static func resolve(_ request: VirtualDisplayRequest) -> Self {
-        let raw = request.aspect == .retina16by10
-            ? 1.6
-            : Double(request.viewport.width) / Double(request.viewport.height)
-        let aspect = min(2.5, max(0.5, raw))
-        let wantedHeight = request.aspect == .retina16by10
-            ? 1200.0
-            : max(640.0, Double(request.viewport.height) / 2)
-        let maxPointWidth = Double(maxPixelWidth) / 2
-        let maxPointHeight = Double(maxPixelHeight) / 2
-        let height = min(maxPointHeight, min(wantedHeight, maxPointWidth / aspect))
-        let width = max(320.0, height * aspect)
-        return Self(pointWidth: UInt32(width / 2) * 2, pointHeight: UInt32(height / 2) * 2)
+        let wanted = request.aspect == .retina16by10
+            ? (width: 1920.0, height: 1200.0)
+            : (width: Double(request.viewport.width) / 2, height: Double(request.viewport.height) / 2)
+        let grow = max(
+            1,
+            minShortSide / min(wanted.width, wanted.height),
+            minLongSide / max(wanted.width, wanted.height)
+        )
+        let shrink = min(
+            1,
+            Double(maxPixelWidth) / 2 / (wanted.width * grow),
+            Double(maxPixelHeight) / 2 / (wanted.height * grow)
+        )
+        return Self(
+            pointWidth: evenPoints(wanted.width * grow * shrink),
+            pointHeight: evenPoints(wanted.height * grow * shrink)
+        )
+    }
+
+    private static func evenPoints(_ value: Double) -> UInt32 {
+        max(minSide, UInt32((value / 2).rounded()) * 2)
     }
 }
 

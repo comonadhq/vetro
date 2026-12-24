@@ -140,7 +140,7 @@ struct SpaceMouseButtonTests {
         case "keyboard closes": rig.store.selectScreenTool(.keyboard)
         case "model changes": rig.store.selectScreenTool(.touch)
         case "view changes": rig.store.selectScreenTool(.split)
-        case "View-Only starts": await rig.store.releaseHeldInputsForHostViewOnly()
+        case "View-Only starts": await rig.store.releaseHeldInputsWithoutPause()
         default: await rig.store.setWorkspaceFocused(false)
         }
 

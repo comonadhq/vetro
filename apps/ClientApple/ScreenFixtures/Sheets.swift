@@ -25,7 +25,8 @@
     private struct SheetFixtureScreen: View {
         private static let displays = [
             DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2),
-            DisplayDescriptor(id: 2, name: "Built-in Display", width: 1512, height: 982, scaleFactor: 2)
+            DisplayDescriptor(id: 2, name: "Built-in Display", width: 1512, height: 982, scaleFactor: 2),
+            DisplayDescriptor(id: 3, name: "Display 3", width: 960, height: 514, scaleFactor: 2)
         ]
 
         let fixture: SheetFixture
@@ -121,7 +122,7 @@
                 }
             case .displayFocus:
                 connect(store)
-                store.activeDisplayID = 1
+                showVetroDisplay(in: store)
                 store.displayFocusState.availableWindows = windows
             case .deviceGroups:
                 store.deviceGroups = [
@@ -149,6 +150,19 @@
         private static func connect(_ store: WorkspaceStore) {
             store.connectionState = .connected(hostName: "Studio Mac", displays: displays, hostInputEnabled: true)
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
+        }
+
+        private static func showVetroDisplay(in store: WorkspaceStore) {
+            guard let info = try? DisplaySurfaceInfo(
+                      displayID: 3, isVirtual: true, aspect: .viewport, width: 960, height: 514, scaleFactor: 2
+                  ),
+                  let outcome = try? SurfaceOutcome(requestID: nil, surfaceRevision: 1, surface: .display(info))
+            else {
+                return
+            }
+            store.activeDisplayID = info.displayID
+            store.deviceDisplay.vetroDisplayID = info.displayID
+            store.displayFocusState.activeOutcome = outcome
         }
 
         private static var windows: [WindowDescriptor] {

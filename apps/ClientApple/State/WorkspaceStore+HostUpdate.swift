@@ -234,7 +234,6 @@ extension WorkspaceStore {
             reason: RevokeSessionReason.hostUpdating.clientMessage,
             token: token,
             allowAutoFailover: true,
-            preserveVirtualDisplayForFailover: true,
             isHostUpdateRelaunch: true,
             hostUpdateReconnectTarget: targetVersion
         )

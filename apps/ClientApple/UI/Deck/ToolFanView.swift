@@ -42,7 +42,7 @@ extension ScreenTool {
         case .split: "Shows the Mac above and the controls below."
         case .keyboard: "Shows or hides the Mac keyboard."
         case .commands: "Finds and runs a menu command of the Mac app."
-        case .windows: "Selects a window or a display."
+        case .windows: "Selects a window, a display or the Mac text size."
         case .mac: "Opens sound, files, power and care."
         }
     }

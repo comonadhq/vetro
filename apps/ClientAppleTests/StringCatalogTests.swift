@@ -236,11 +236,12 @@ struct StringCatalogTests {
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
             MacKeyboardKeyFace(role: .function).spokenName.key,
             MacKeyboardKeyFace(role: .dictation).spokenName.key,
-            DisplayFocusSheetView.virtualDisplayFooter(canMutate: true).key,
-            DisplayFocusSheetView.virtualDisplayFooter(canMutate: false).key,
+            DisplayFocusSheetView.vetroDisplayText(isPad: true).key,
+            DisplayFocusSheetView.vetroDisplayText(isPad: false).key,
             ClientLegalLinks.sectionTitle.key
         ])
         keys.append(contentsOf: ClientLegalLinks.upgradeSheetLinks.map(\.title.key))
+        keys.append(contentsOf: MacTextSize.allCases.map(\.title.key))
         keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
         keys.append(
             contentsOf: MacKeyboardView.Layer.allCases

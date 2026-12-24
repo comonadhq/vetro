@@ -20,10 +20,6 @@ struct ClientDisplayFocusState: Equatable, Sendable {
     var isLoadingWindows = false
     var isDisplayFocusSheetPresented = false
     var surfaceNoticeBanner: LocalizedStringResource?
-    var desiredVirtualDisplayRequest: VirtualDisplayRequest?
-    var activeVirtualDisplayAspect: DisplayAspect?
-    var lastViewportPixels: ViewportPixels?
-    var lastRequestedViewport: ViewportPixels?
 }
 
 extension WorkspaceStore {
@@ -68,28 +64,6 @@ extension WorkspaceStore {
         lastDispatchedSurfaceRevision ?? displayFocusState.lastNonZeroRevision ?? 1
     }
 
-    func updateViewportPixels(size: CGSize, scale: CGFloat) {
-        let safeScale = max(1, scale)
-        let rawWidth = Int((size.width * safeScale).rounded())
-        let rawHeight = Int((size.height * safeScale).rounded())
-        let clampedWidth = UInt32(
-            clamping: min(max(rawWidth, Int(ViewportPixels.minDimension)), Int(ViewportPixels.maxDimension))
-        )
-        let clampedHeight = UInt32(
-            clamping: min(max(rawHeight, Int(ViewportPixels.minDimension)), Int(ViewportPixels.maxDimension))
-        )
-        if let pixels = try? ViewportPixels(width: clampedWidth, height: clampedHeight) {
-            displayFocusState.lastViewportPixels = pixels
-        }
-    }
-
-    func resolvedViewportPixels(_ override: ViewportPixels? = nil) -> ViewportPixels {
-        override
-            ?? displayFocusState.lastRequestedViewport
-            ?? displayFocusState.lastViewportPixels
-            ?? .defaultFallback
-    }
-
     func selectDisplay(_ displayID: UInt32) async {
         guard connectionState.isConnected else {
             return
@@ -99,40 +73,6 @@ extension WorkspaceStore {
             .selectDisplay(requestID: requestID, displayID: displayID),
             requestID: requestID,
             kind: .selectDisplay(displayID),
-            releaseHeldInputs: true
-        )
-    }
-
-    func enableVirtualDisplay(aspect: DisplayAspect = .viewport, viewport: ViewportPixels? = nil) async {
-        guard connectionState.isConnected else {
-            return
-        }
-        let resolvedViewport = viewport ?? displayFocusState.lastViewportPixels ?? .defaultFallback
-        displayFocusState.lastRequestedViewport = resolvedViewport
-        let request = VirtualDisplayRequest(viewport: resolvedViewport, aspect: aspect)
-        let requestID = UUID()
-        await sendSurfaceRequest(
-            .configureVirtualDisplay(requestID: requestID, request: request),
-            requestID: requestID,
-            kind: .configureVirtualDisplay(request),
-            releaseHeldInputs: true
-        )
-    }
-
-    func setVirtualDisplayAspect(_ aspect: DisplayAspect, viewport: ViewportPixels? = nil) async {
-        await enableVirtualDisplay(aspect: aspect, viewport: viewport)
-    }
-
-    func disableVirtualDisplay() async {
-        guard connectionState.isConnected else {
-            return
-        }
-        displayFocusState.desiredVirtualDisplayRequest = nil
-        let requestID = UUID()
-        await sendSurfaceRequest(
-            .configureVirtualDisplay(requestID: requestID, request: nil),
-            requestID: requestID,
-            kind: .configureVirtualDisplay(nil),
             releaseHeldInputs: true
         )
     }
@@ -165,17 +105,6 @@ extension WorkspaceStore {
         )
     }
 
-    func exitFocusWindow() async {
-        guard case let .connected(_, displays, _) = connectionState else {
-            return
-        }
-        if let targetID = displays.first?.id {
-            await selectDisplay(targetID)
-        } else {
-            await requestSurfaceSync()
-        }
-    }
-
     func requestSurfaceSync() async {
         guard connectionState.isConnected else {
             return
@@ -192,41 +121,14 @@ extension WorkspaceStore {
         displayFocusState.surfaceNoticeBanner = nil
     }
 
-    func resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: Bool) {
+    func resetDisplayFocusStateForSessionEnd() {
         pendingSurfaceRequestTask?.cancel()
         pendingSurfaceRequestTask = nil
         pendingSurfaceWriteCompleted = false
         retiredSurfaceRequestIDs.removeAll()
         lastDispatchedSurfaceRevision = nil
-        let savedVirtualRequest = preserveVirtualDisplayForFailover
-            ? displayFocusState.desiredVirtualDisplayRequest
-            : nil
-        pendingFailoverVirtualDisplayRequest = savedVirtualRequest
-        let measuredViewport = displayFocusState.lastViewportPixels
-        displayFocusState = ClientDisplayFocusState(
-            isDisplayFocusSheetPresented: false,
-            lastViewportPixels: measuredViewport
-        )
-    }
-
-    func restoreVirtualDisplayAfterFailoverIfNeeded(inputEnabled: Bool) {
-        let restoreRequest = pendingFailoverVirtualDisplayRequest
-        pendingFailoverVirtualDisplayRequest = nil
-        guard inputEnabled, let restoreRequest else {
-            return
-        }
-        let sessionToken = activeSessionToken
-        Task { @MainActor [weak self] in
-            guard let self, self.activeSessionToken == sessionToken, self.connectionState.isConnected else {
-                return
-            }
-            let requestID = UUID()
-            await self.sendSurfaceRequest(
-                .configureVirtualDisplay(requestID: requestID, request: restoreRequest),
-                requestID: requestID,
-                kind: .configureVirtualDisplay(restoreRequest)
-            )
-        }
+        displayFocusState = ClientDisplayFocusState()
+        resetDeviceDisplayForSessionEnd()
     }
 
     func applyDisplaysUpdated(_ displays: [DisplayDescriptor]) {
@@ -254,11 +156,15 @@ extension WorkspaceStore {
     }
 
     func applySurfaceChanged(_ outcome: SurfaceOutcome) {
+        var answersDisplayRequest = false
         if let requestID = outcome.requestID {
             guard !retiredSurfaceRequestIDs.contains(requestID),
                   displayFocusState.pendingRequestID == requestID
             else {
                 return
+            }
+            if case .configureVirtualDisplay(.some) = displayFocusState.pendingRequestKind {
+                answersDisplayRequest = true
             }
             clearPendingSurfaceRequest()
         }
@@ -283,6 +189,10 @@ extension WorkspaceStore {
         videoRenderer.applyAuthoritativeSurfaceRevision(outcome.surfaceRevision)
         applySurfaceDescriptor(outcome.surface)
         applySurfaceNotice(outcome: outcome, previousSurface: previousSurface)
+        if answersDisplayRequest {
+            vetroDisplayAnswered(rejection: outcome.rejection)
+        }
+        settleDeviceDisplay()
     }
 
     func handleIncomingProtocolError(_ error: ProtocolError, token: UUID) async {
@@ -305,7 +215,7 @@ extension WorkspaceStore {
         """
     }
 
-    private func sendSurfaceRequest(
+    func sendSurfaceRequest(
         _ message: ControlMessage,
         requestID: UUID,
         kind: PendingSurfaceRequestKind,
@@ -318,12 +228,15 @@ extension WorkspaceStore {
         pendingSurfaceRequestTask?.cancel()
         displayFocusState.pendingRequestID = requestID
         displayFocusState.pendingRequestKind = kind
+        if kind != .surfaceSync {
+            deviceDisplay.isFirstRequestDue = false
+        }
         displayFocusState.surfaceNoticeBanner = nil
         pendingSurfaceWriteCompleted = false
         schedulePendingSurfaceTimeout(requestID: requestID, kind: kind, token: token)
 
         if releaseHeldInputs {
-            await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
+            await releaseHeldInputsWithoutPause()
             guard activeSessionToken == token, displayFocusState.pendingRequestID == requestID else {
                 return
             }
@@ -418,15 +331,7 @@ extension WorkspaceStore {
         case let .display(info):
             activeDisplayID = info.displayID
             if info.isVirtual {
-                displayFocusState.activeVirtualDisplayAspect = info.aspect
-                let aspect = info.aspect ?? .viewport
-                displayFocusState.desiredVirtualDisplayRequest = VirtualDisplayRequest(
-                    viewport: resolvedViewportPixels(),
-                    aspect: aspect
-                )
-            } else {
-                displayFocusState.activeVirtualDisplayAspect = nil
-                displayFocusState.desiredVirtualDisplayRequest = nil
+                vetroDisplayAppeared(info.displayID)
             }
         case .window:
             activeDisplayID = nil
@@ -439,9 +344,6 @@ extension WorkspaceStore {
         guard !keepsStopReason(for: outcome) else { return showInputBlockNotice() }
         if let rejection = outcome.rejection {
             displayFocusState.surfaceNoticeBanner = rejectionMessage(for: rejection)
-            if rejection == .virtualDisplayUnavailable || rejection == .viewOnlyBlocked, !isVirtualDisplayActive {
-                displayFocusState.desiredVirtualDisplayRequest = nil
-            }
             return
         }
         switch outcome.surface {

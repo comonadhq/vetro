@@ -25,6 +25,15 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         inboundQueue = initialInbound
     }
 
+    var displayRequests: [VirtualDisplayRequest?] {
+        sentControlMessages.compactMap { message in
+            guard case let .configureVirtualDisplay(_, request) = message else {
+                return nil
+            }
+            return .some(request)
+        }
+    }
+
     func setFailNextControlWrites(_ count: Int) {
         failControlWritesRemaining = count
     }
@@ -177,7 +186,8 @@ struct DisplayFocusClientFixture {
 func makeDisplayFocusClientFixture(
     inputEnabled: Bool = true,
     surfaceRequestTimeout: Duration = .seconds(5),
-    includeInitialSurfaceAndVideo: Bool = true
+    includeInitialSurfaceAndVideo: Bool = true,
+    productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration()
 ) async throws -> DisplayFocusClientFixture {
     let primary = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
     let secondary = DisplayDescriptor(id: 2, name: "Studio Display", width: 640, height: 360, scaleFactor: 2)
@@ -221,7 +231,8 @@ func makeDisplayFocusClientFixture(
             throw .connectionClosed
         },
         networkPathMonitor: nil,
-        surfaceRequestTimeout: surfaceRequestTimeout
+        surfaceRequestTimeout: surfaceRequestTimeout,
+        productivityConfig: productivityConfig
     )
     await store.loadPairedHosts()
     try await store.connect(to: record)

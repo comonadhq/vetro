@@ -22,6 +22,8 @@ struct HostDisplaySurfaceState {
     var activeDisplayStreamID: UUID?
     var activeWindowEntry: AdvertisedWindowEntry?
     var pendingSurfaceActivationTokens: Set<UUID> = []
+    var hasDeferredDisplayCheck = false
+    var hasDeferredWindowFallback = false
     var hasDeferredUnlockRecovery = false
     var isUnlockCaptureRestartInFlight = false
     var observedLockCycle: UInt64 = 0
@@ -253,6 +255,7 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         guard isHosting, activeSessionID == sessionID else { return }
+        let endsUserStop = surfaceState.isCaptureSuppressedByUserStop
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
             let opEpoch = beginSurfaceOperation()
             let virtualID = await virtualDisplayManager.activeVirtualDisplayID(for: sessionID)
@@ -264,7 +267,8 @@ extension HostSessionController {
                 isVirtual: isVirtual,
                 aspect: aspect,
                 codec: surfaceState.activeCodec,
-                welcomeGate: gate
+                welcomeGate: gate,
+                endsUserStop: endsUserStop
             )
             let result = await activateDisplaySurface(options, sessionID: sessionID)
             guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
@@ -301,6 +305,10 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         guard await allowVirtualDisplayRequest(requestID: requestID, sessionID: sessionID, on: host) else { return }
+        guard request != nil || !showsPictureOfTheMac else {
+            await endUnseenVirtualDisplay(requestID: requestID, sessionID: sessionID, on: host)
+            return
+        }
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
             let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
             let mutation = await performSerializedVirtualDisplayMutation(
@@ -400,6 +408,7 @@ extension HostSessionController {
             )
             return
         }
+        let endsUserStop = surfaceState.isCaptureSuppressedByUserStop
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
             let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
             let liveWindows = await (try? captureCoordinator.listWindows(catalogRevision: identity.catalogRevision)) ??
@@ -420,28 +429,11 @@ extension HostSessionController {
                     entry: verified,
                     requestID: requestID,
                     opEpoch: opEpoch,
-                    sessionID: sessionID
+                    sessionID: sessionID,
+                    endsUserStop: endsUserStop
                 ),
                 on: host
             )
-        }
-    }
-
-    func handleRequestSurfaceSync(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard isHosting, activeSessionID == sessionID else {
-            return
-        }
-        await pushLatestDisplays(sessionID: sessionID, on: host)
-        guard isHosting, activeSessionID == sessionID else {
-            return
-        }
-        let current = surfaceState.activeOutcome ?? SurfaceOutcome.unavailable(.noDisplays, requestID: requestID)
-        if let synced = try? SurfaceOutcome(
-            requestID: requestID,
-            surfaceRevision: current.surfaceRevision,
-            surface: current.surface
-        ) {
-            await sendControl(.surfaceChanged(synced), sessionID: sessionID, on: host)
         }
     }
 

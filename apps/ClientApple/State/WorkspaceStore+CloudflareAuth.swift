@@ -143,6 +143,7 @@ extension WorkspaceStore {
         bumpCloudflareOrphanClearEpoch(for: orphaned)
         pairedHosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
         KeptMenuCommands.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
+        DeviceDisplayPreference.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
         cancelPendingWake(forHostPublicKeyHex: record.publicKeyHex)
         if failoverTargetHost?.publicKeyHex == record.publicKeyHex { cancelFailover() }
         return true

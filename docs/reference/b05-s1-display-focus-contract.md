@@ -5,7 +5,7 @@ This document maps the criteria of B05/S1 to automated Swift Testing controls.
 ## Acceptance criteria
 
 - Host persists each monotonic serial before `Vetro Display` creation, never fabricates bounds, and enters `.unavailable` on zero displays or denial [criterion:VD-CREATE-1].
-- Live `Vetro Display` switches between viewport aspect and 16:10 Retina keep `displayID` and `Session`, and rejected apply keeps the earlier mode [criterion:VD-MODE-1].
+- A live change of the `Vetro Display` size keeps `displayID` and `Session`, and a rejected change keeps the earlier mode [criterion:VD-MODE-1].
 - Host pushes `displaysUpdated` and correlates switches by `requestID`, while Client bounds pending state without optimistic confirmation and fences superseded replies [criterion:VD-SWITCH-1].
 - Focus Window validates advertised and live window identity, maps content pixels, drops padding or occluded hits, and falls back on window loss [criterion:VD-FOCUS-1].
 - Surface changes release held inputs (`InputReleaseReason.surfaceChanged`) and close the input gate, and Dual-WSS input waits for authoritative confirmation and presented video [criterion:VD-INPUT-1].

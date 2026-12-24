@@ -238,7 +238,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     darkSrc: "/screens/client-display-focus-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro Display and Focus screen showing the Vetro Display toggle, physical displays and a Focus Window list",
+    alt: "Windows sheet with the Vetro Display switch, three text sizes, the displays and a Focus Window list",
   },
   {
     id: "files",

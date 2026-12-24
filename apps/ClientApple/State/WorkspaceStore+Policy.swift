@@ -439,7 +439,7 @@ extension WorkspaceStore {
         return enqueueInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
-    func releaseHeldInputsForHostViewOnly() async {
+    func releaseHeldInputsWithoutPause() async {
         resetScrollTrackingForBlockedInput()
         var releaseEvents = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
