@@ -197,7 +197,7 @@ extension ClientQuicTransport {
             hostPublicKey: hostPublicKey,
             pattern: .ik,
             preSharedKey: nil,
-            clientPayload: Data(),
+            clientPayload: HandshakeWireMode.probe.sealedKind,
             onProvisionalSAS: nil,
             keepSessionOpen: false,
             makeWireHeader: { message1 in

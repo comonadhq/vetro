@@ -54,19 +54,21 @@ extension HostSessionArbiter {
     }
 
     func runArbiterNoiseHandshake(
-        pattern: NoisePattern,
-        preSharedKey: NoisePreSharedKey?,
+        mode: HandshakeWireMode,
+        preSharedKey: NoisePreSharedKey? = nil,
         noiseMessage1: Data,
         deriveMediaSubsession: Bool = false
     ) throws(NetworkAdapterError) -> ResponderHandshakeOutput {
         recordNoiseHandshakeAttempt()
-        return try runResponderNoiseHandshake(
+        let output = try runResponderNoiseHandshake(
             hostStaticKey: hostStaticKey,
-            pattern: pattern,
+            pattern: mode.noisePattern,
             preSharedKey: preSharedKey,
             noiseMessage1: noiseMessage1,
             deriveMediaSubsession: deriveMediaSubsession
         )
+        try mode.requireSealedKind(in: output.clientPayload)
+        return output
     }
 
     func authenticatePowerActionPeer(
@@ -90,8 +92,7 @@ extension HostSessionArbiter {
         defer { activePowerActionCount -= 1 }
 
         let responderResult = try runArbiterNoiseHandshake(
-            pattern: .ik,
-            preSharedKey: nil,
+            mode: .powerAction,
             noiseMessage1: noiseMessage1,
             deriveMediaSubsession: false
         )

@@ -143,7 +143,7 @@ public actor ClientQuicTransport {
             hostPublicKey: hostPublicKey,
             pattern: .ik,
             preSharedKey: nil,
-            clientPayload: Data(),
+            clientPayload: HandshakeWireMode.reconnect.sealedKind,
             onProvisionalSAS: nil,
             makeWireHeader: { message1 in
                 .reconnect(noiseMessage1: message1)
@@ -233,7 +233,7 @@ public actor ClientQuicTransport {
             hostPublicKey: hostPublicKey,
             pattern: .ik,
             preSharedKey: nil,
-            clientPayload: Data(),
+            clientPayload: HandshakeWireMode.probe.sealedKind,
             onProvisionalSAS: nil,
             keepSessionOpen: false,
             makeWireHeader: { message1 in

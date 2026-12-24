@@ -37,6 +37,14 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - Each action that opens a Mac asks for an unlocked device: Connect to Host, Connect to Device Group and the Control Center button. The archive check reads this value from the built app and from the widgets.
 - iOS asks before it runs the action. Apple does not promise that Siri hides a name before that.
 
+## The kind of a first message
+
+- A connection and a connection check start with the same kind of first message. One byte outside the encryption names the kind.
+- The phone also writes the kind inside the encrypted part (`HandshakeWireMode.sealedKind` in `Sources/NetworkAdapters/HandshakeWireCodec.swift`). The Host refuses the message when the two do not agree. So a device between the two sides cannot turn a check of this app into a Session.
+- A quick action has its own confirmation text, so it needs no such name.
+- An earlier app names no kind, and an earlier Host does not read it. So the kind stops no earlier build, and the protocol version stays 11.
+- A device between the two sides can still change the kind of a message from an earlier app, until the person updates the app.
+
 ## Acceptance criteria
 
 - Given a phone that locks during a quick action or a wake, then the phone sends nothing more [criterion:PHONE-REQ-1].
@@ -45,6 +53,7 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - Given a quick Sleep during a reconnect to that Mac, then the reconnect stops. A refused Sleep starts it again [criterion:PHONE-REQ-4].
 - Given two wake requests for one Mac, then only the second one sends. A wake sends to at most 4 addresses, and none is of a port with only a 169.254 address [criterion:PHONE-REQ-5].
 - Given an action that opens a Mac, then it asks for an unlocked device [criterion:PHONE-REQ-6].
+- Given a first message that names its kind, when a relay changes the kind outside, then the Host refuses it [criterion:PHONE-REQ-7].
 
 ## Tests
 
@@ -59,3 +68,4 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 | PHONE-REQ-5 | `wake-address-limit` | `Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift` |
 | PHONE-REQ-5 | `wake-no-link-local` | `apps/HostMacTests/HostWakeOnLANTests.swift` |
 | PHONE-REQ-6 | `launch-needs-unlock` | `apps/ClientAppleTests/VetroAppIntentsTests.swift` |
+| PHONE-REQ-7 | `first-message-kind` | `Tests/NetworkAdaptersTests/FirstMessageKindTests.swift` |

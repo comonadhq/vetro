@@ -318,6 +318,7 @@
     "apps/HostMacTests/HostPeerRemovalTests.swift",
     "apps/HostMacTests/HostPowerAnswerTests.swift",
     "apps/ClientAppleTests/QuickSleepMacStateTests.swift",
+    "Tests/NetworkAdaptersTests/FirstMessageKindTests.swift",
     "apps/ClientAppleTests/OpenWindowTests.swift",
     "apps/ClientAppleTests/MacCheckTests.swift"
   ],
@@ -2645,6 +2646,12 @@
         "quick-sleep-fresh",
         "session-sleep-answer",
         "lost-permission-answer"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-7",
+      "controls": [
+        "first-message-kind"
       ]
     }
   ],

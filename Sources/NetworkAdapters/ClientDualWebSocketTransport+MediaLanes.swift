@@ -75,7 +75,7 @@ extension ClientDualWebSocketTransport {
         )
         let message1: Data
         do {
-            message1 = try handshake.writeMessage(payload: Data())
+            message1 = try handshake.writeMessage(payload: HandshakeWireMode.probe.sealedKind)
         } catch {
             throw .noise(error)
         }
