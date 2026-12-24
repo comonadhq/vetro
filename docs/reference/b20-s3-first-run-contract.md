@@ -6,6 +6,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 ## First screen
 
 - With no paired Mac, the Client shows two steps: get Vetro for Mac, then open Pair Device. One button, Scan the Code, opens the scanner (`apps/ClientApple/UI/Macs/FirstMacView.swift`).
+- The first step shows the address `vetro.comonad.co.uk/mac` as text. Send to Mac opens the share sheet of iOS with that address, for example for AirDrop (`MacSetupCard`).
+- On a Mac, the address starts the download. On each other device, it shows a page with no guide and no source link (`apps/website/src/app/mac/page.tsx`).
 - With one or more paired Macs, a plus button adds the next one. No second button does the same.
 - A Mac that the Client finds on the network shows with its name until the person pairs it (`apps/ClientApple/State/NearbyMacs.swift`). The Client compares the first 16 characters of the key.
 - A tap on a found Mac opens the scanner with that name below the title. Any device on the network can send a name, so the name gives no trust.
@@ -54,11 +56,11 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - iOS asks for Local Network at the first start, before a person taps something.
 - When the first connect fails after the scan, the first screen shows the present text of a connect error. `B20/S13` gives it a next step.
 - The simulator has no camera, and no test restarts the Mac app. The walk does both.
-- The first screen names the website and shows no address. The owner decides about the address.
 - Nobody counted the taps with a new person yet. By the code, the path has 3 taps on the phone, and iOS asks for 2 of them.
 
 ## Acceptance criteria
 
+- Given no paired Mac, then the first page names the address for Vetro for Mac and sends it with one button [criterion:FIRST-ADDRESS-1].
 - Given a finished scan, then the Session opens with 0 more taps [criterion:FIRST-OPEN-1].
 - Given a closed sheet or App Lock, then no Session opens later [criterion:FIRST-STOP-1].
 - Given a pairing failure, then one plain sentence says what happened and the next step, in 9 languages [criterion:FIRST-WORDS-1].
@@ -73,6 +75,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 | Criterion | Control | Test file |
 |---|---|---|
+| FIRST-ADDRESS-1 | `client-mac-address` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-OPEN-1 | `client-pair-opens-session` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-OPEN-1 | `client-pair-root` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-STOP-1 | `client-pair-close-no-session` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
