@@ -75,6 +75,17 @@ struct RecentWindowTests {
         #expect(phone.store.firstScreen.windows.isEmpty)
     }
 
+    @Test("Remove Mac ends only the wait for its own Mac [control:recent-windows-other-wait]", arguments: [false, true])
+    func removeMacEndsOnlyItsOwnWait(removesTheWantedMac: Bool) async throws {
+        let phone = try await SessionPhone.start()
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.waitForList()
+        await phone.store.removeHost(removesTheWantedMac ? phone.studio : phone.laptop)
+        #expect((phone.store.firstScreen.wanted == nil) == removesTheWantedMac)
+        await phone.stop()
+    }
+
     @Test("The phone asks for no list while the person or the Mac is busy [control:recent-windows-requests]")
     func noListWhileBusy() async throws {
         let phone = try await SessionPhone.start()

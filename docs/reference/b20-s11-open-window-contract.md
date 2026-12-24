@@ -56,6 +56,6 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 | WINDOW-3 | `open-window-closed`, `open-window-blocked` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-4 | `open-window-locked`, `open-window-phone-unlock` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-5 | `open-window-token`, `connect-tap-replaces`, `open-window-other-request`, `open-window-app-lock`, `open-window-lock-display`, `open-function-one-page` | `apps/ClientAppleTests/OpenWindowTests.swift` |
-| WINDOW-6 | `recent-windows-expire`, `recent-windows-other-mac`, `recent-windows-forget` | `apps/ClientAppleTests/RecentWindowTests.swift` |
+| WINDOW-6 | `recent-windows-expire`, `recent-windows-other-mac`, `recent-windows-forget`, `recent-windows-other-wait` | `apps/ClientAppleTests/RecentWindowTests.swift` |
 
 `formal/OpenWindow.tla` holds the tap, the token, the lock and the list.

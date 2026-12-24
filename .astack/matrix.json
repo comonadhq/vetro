@@ -2553,7 +2553,8 @@
       "controls": [
         "recent-windows-expire",
         "recent-windows-forget",
-        "recent-windows-other-mac"
+        "recent-windows-other-mac",
+        "recent-windows-other-wait"
       ]
     }
   ],

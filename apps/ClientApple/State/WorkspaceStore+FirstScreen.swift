@@ -249,6 +249,5 @@ extension WorkspaceStore {
         firstScreen.missedChecks[publicKeyHex] = nil
         firstScreen.sessionEnds[publicKeyHex] = nil
         firstScreen.windows[publicKeyHex] = nil
-        firstScreen.wanted = nil
     }
 }
