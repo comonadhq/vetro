@@ -576,9 +576,9 @@ app_actions = app_doc.get("actions", {})
 widget_actions = widget_doc.get("actions", {})
 
 for name, expected_discoverable, expected_mode, expected_auth in (
-    ("ConnectToHostIntent", True, 2, None),
-    ("ConnectToGroupIntent", True, 2, None),
-    ("LaunchVetroControlIntent", False, 2, None),
+    ("ConnectToHostIntent", True, 2, 1),
+    ("ConnectToGroupIntent", True, 2, 1),
+    ("LaunchVetroControlIntent", False, 2, 1),
     ("LockHostIntent", True, 1, 1),
     ("SleepHostIntent", True, 1, 1),
     ("WakeHostIntent", True, 1, 1),
@@ -592,13 +592,13 @@ for name, expected_discoverable, expected_mode, expected_auth in (
             sys.exit(f"VetroClient App Intent {name} must require foreground mode")
     elif action.get("supportedModes") != 1:
         sys.exit(f"VetroClient App Intent {name} must support background mode, got: {action.get('supportedModes')}")
-    if expected_auth is not None and action.get("authenticationPolicy") != expected_auth:
+    if action.get("authenticationPolicy") != expected_auth:
         sys.exit(f"VetroClient App Intent {name} must require authentication, got: {action.get('authenticationPolicy')}")
     if action.get("isDiscoverable") is not expected_discoverable:
         sys.exit(f"VetroClient App Intent {name} unexpected isDiscoverable: {action.get('isDiscoverable')}")
 
 for name, expected_auth in (
-    ("LaunchVetroControlIntent", None),
+    ("LaunchVetroControlIntent", 1),
     ("RunHostPowerControlIntent", 1),
 ):
     widget_control = widget_actions.get(name)
@@ -606,7 +606,7 @@ for name, expected_auth in (
         sys.exit(f"VetroWidgets missing {name} metadata for Control Center")
     if widget_control.get("supportedModes") != 2 and widget_control.get("openAppWhenRun") is not True:
         sys.exit(f"VetroWidgets {name} must require foreground mode")
-    if expected_auth is not None and widget_control.get("authenticationPolicy") != expected_auth:
+    if widget_control.get("authenticationPolicy") != expected_auth:
         sys.exit(f"VetroWidgets {name} must require authentication, got: {widget_control.get('authenticationPolicy')}")
     if widget_control.get("isDiscoverable") is not False:
         sys.exit(f"VetroWidgets {name} must not be discoverable: {widget_control.get('isDiscoverable')}")
@@ -1582,6 +1582,7 @@ app_doc = {
             "identifier": "ConnectToHostIntent",
             "fullyQualifiedTypeName": "VetroClient.ConnectToHostIntent",
             "supportedModes": 2,
+            "authenticationPolicy": 1,
             "isDiscoverable": True,
             "title": {"key": "Connect to Host", "alternatives": []},
             "descriptionMetadata": {
@@ -1594,6 +1595,7 @@ app_doc = {
             "identifier": "ConnectToGroupIntent",
             "fullyQualifiedTypeName": "VetroClient.ConnectToGroupIntent",
             "supportedModes": 2,
+            "authenticationPolicy": 1,
             "isDiscoverable": True,
             "title": {"key": "Connect to Device Group", "alternatives": []},
             "descriptionMetadata": {
@@ -1606,6 +1608,7 @@ app_doc = {
             "identifier": "LaunchVetroControlIntent",
             "fullyQualifiedTypeName": "VetroClient.LaunchVetroControlIntent",
             "supportedModes": 2,
+            "authenticationPolicy": 1,
             "isDiscoverable": False,
             "title": {"key": "Connect to Host", "alternatives": []},
             "descriptionMetadata": {
@@ -1740,6 +1743,7 @@ widget_doc = {
             "identifier": "LaunchVetroControlIntent",
             "fullyQualifiedTypeName": "VetroWidgets.LaunchVetroControlIntent",
             "supportedModes": 2,
+            "authenticationPolicy": 1,
             "isDiscoverable": False,
             "title": {"key": "Connect to Host", "alternatives": []},
             "descriptionMetadata": {
@@ -1920,6 +1924,26 @@ PY
   fi
   if [[ "$meta_err" != *"must not duplicate"* ]]; then
     echo "Expected duplicate shortcut intent error, got: $meta_err" >&2
+    exit 1
+  fi
+
+  local open_widget="$TMP_ROOT/meta_widget_no_unlock"
+  cp -R "$meta_widget" "$open_widget"
+  python3 - "$open_widget/Metadata.appintents/extract.actionsdata" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    doc = json.load(f)
+doc["actions"]["LaunchVetroControlIntent"]["authenticationPolicy"] = 0
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(doc, f)
+PY
+  local open_widget_err=""
+  if open_widget_err=$(audit_app_intents_metadata "$meta_app" "$open_widget" 2>&1); then
+    echo "Expected Control Center launch with no unlock negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$open_widget_err" != *"LaunchVetroControlIntent must require authentication"* ]]; then
+    echo "Expected missing unlock error, got: $open_widget_err" >&2
     exit 1
   fi
 

@@ -244,6 +244,7 @@ struct LaunchVetroControlIntent: AppIntent {
     static let title: LocalizedStringResource = "Connect to Host"
     static let description = IntentDescription("Launch Vetro and connect to a paired Host.")
     static let supportedModes: IntentModes = .foreground
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let isDiscoverable = false
 
     @Parameter(title: "Host")

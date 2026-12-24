@@ -2435,6 +2435,12 @@
       ]
     },
     {
+      "criterion": "PHONE-REQ-6",
+      "controls": [
+        "launch-needs-unlock"
+      ]
+    },
+    {
       "criterion": "HOME-1",
       "controls": [
         "settings-in-session",

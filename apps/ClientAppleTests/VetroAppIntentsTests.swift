@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 import Testing
 @testable import VetroClient
@@ -93,6 +94,13 @@ struct VetroAppIntentsTests {
 
         let matchedGroups = try await groupQuery.entities(matching: "home")
         #expect(matchedGroups.map(\.name) == ["Home"])
+    }
+
+    @Test("Each action that opens a Mac asks for an unlocked device [control:launch-needs-unlock]")
+    func launchActionsNeedAnUnlockedDevice() {
+        #expect(ConnectToHostIntent.authenticationPolicy == .requiresAuthentication)
+        #expect(ConnectToGroupIntent.authenticationPolicy == .requiresAuthentication)
+        #expect(LaunchVetroControlIntent.authenticationPolicy == .requiresAuthentication)
     }
 
     @Test(

@@ -1,6 +1,6 @@
 # Power and wake requests of the phone
 
-This contract gives the facts of issues #211, #219, #220, #221 and #225.
+This contract gives the facts of issues #211, #217, #219, #220, #221 and #225.
 A quick action is a Lock or a Sleep with no Session. A wake sends the start signal to a Mac on the local network.
 Both come from Siri, Shortcuts, Control Center or a widget.
 
@@ -30,6 +30,11 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - A wake sends to at most 4 different network addresses, in their order (`HostWakeInfo.firstUniqueAddresses`).
 - The Host gives no address of a network port that has only a 169.254 address, because the phone never sends there.
 
+## Actions that open a Mac
+
+- Each action that opens a Mac asks for an unlocked device: Connect to Host, Connect to Device Group and the Control Center button. The archive check reads this value from the built app and from the widgets.
+- iOS asks before it runs the action. Apple does not promise that Siri hides a name before that.
+
 ## Acceptance criteria
 
 - Given a phone that locks during a quick action or a wake, then the phone sends nothing more [criterion:PHONE-REQ-1].
@@ -37,6 +42,7 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - Given a Mac that a person removes, then its requests end and requests for other Macs stay [criterion:PHONE-REQ-3].
 - Given a quick Sleep during a reconnect to that Mac, then the reconnect stops. A refused Sleep starts it again [criterion:PHONE-REQ-4].
 - Given two wake requests for one Mac, then only the second one sends. A wake sends to at most 4 addresses, and none is of a port with only a 169.254 address [criterion:PHONE-REQ-5].
+- Given an action that opens a Mac, then it asks for an unlocked device [criterion:PHONE-REQ-6].
 
 ## Tests
 
@@ -49,3 +55,4 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 | PHONE-REQ-5 | `wake-replaced`, `wake-other-mac` | `apps/ClientAppleTests/ReplacedWakeTests.swift` |
 | PHONE-REQ-5 | `wake-address-limit` | `Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift` |
 | PHONE-REQ-5 | `wake-no-link-local` | `apps/HostMacTests/HostWakeOnLANTests.swift` |
+| PHONE-REQ-6 | `launch-needs-unlock` | `apps/ClientAppleTests/VetroAppIntentsTests.swift` |

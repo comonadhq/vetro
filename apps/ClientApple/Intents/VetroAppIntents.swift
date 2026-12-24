@@ -55,6 +55,7 @@ struct ConnectToHostIntent: AppIntent {
     static let title: LocalizedStringResource = "Connect to Host"
     static let description = IntentDescription("Open Vetro and connect to a paired Host.")
     static let supportedModes: IntentModes = .foreground
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Host")
     var host: WidgetHostEntity
@@ -76,6 +77,7 @@ struct ConnectToGroupIntent: AppIntent {
     static let title: LocalizedStringResource = "Connect to Device Group"
     static let description = IntentDescription("Open Vetro for a paired Device Group.")
     static let supportedModes: IntentModes = .foreground
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Device Group")
     var group: WidgetGroupEntity
