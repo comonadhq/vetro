@@ -57,6 +57,34 @@ struct CloudflareAuthCallbackTests {
         release.cancel()
         await rig.keyGate.release()
     }
+
+    @Test(
+        "A request that is no page load gets no redirect [control:cf-callback-page-load]",
+        .loopbackNetwork,
+        arguments: ["iframe", "image", "empty"]
+    )
+    func requestThatIsNoPageLoadGetsNoRedirect(destination: String) async throws {
+        let rig = try await AuthCallbackRig()
+        await rig.keyGate.release()
+        let answer = try await rig.answer(headers: ["Sec-Fetch-Site: cross-site", "Sec-Fetch-Dest: \(destination)"])
+        #expect(answer.hasPrefix("HTTP/1.1 403 Forbidden"))
+        #expect(!answer.contains("cf_authorization"))
+        await rig.server.stop()
+    }
+
+    @Test("The return from the login page of another site gets the redirect", .loopbackNetwork)
+    func returnFromTheLoginPageGetsTheRedirect() async throws {
+        let rig = try await AuthCallbackRig()
+        await rig.keyGate.release()
+        let answer = try await rig.answer(headers: [
+            "Sec-Fetch-Site: cross-site",
+            "Sec-Fetch-Mode: navigate",
+            "Sec-Fetch-Dest: document"
+        ])
+        #expect(answer.hasPrefix("HTTP/1.1 302 Found"))
+        #expect(answer.contains("vetro://cf-access-callback#cf_authorization=\(rig.token)&nonce=\(rig.nonce)"))
+        await rig.server.stop()
+    }
 }
 
 private struct GatedKeyFetcher: CloudflareJWKSFetcher {

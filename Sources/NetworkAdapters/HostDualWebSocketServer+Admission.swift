@@ -110,6 +110,12 @@ extension HostDualWebSocketServer {
             )
             return
         }
+        guard request.headers["sec-fetch-dest", default: "document"] == "document" else {
+            await stream.sendFinalRawBytesAndClose(
+                WebSocketHTTPCodec.errorResponse(statusCode: 403, reason: "Forbidden")
+            )
+            return
+        }
         guard let rawJWT = CloudflareAccessJWKSValidator.extractJWT(fromHeaders: request.headers) else {
             let err = NetworkAdapterError.cloudflareAccessUnauthorized("missing Cf-Access-Jwt-Assertion header")
             await sendUpgradeRejectionAndClose(err, on: stream)
