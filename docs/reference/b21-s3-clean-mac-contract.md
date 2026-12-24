@@ -127,7 +127,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-SIM-1 | `clean-simulator-program` | `apps/HostMacTests/SimulatorControlTests.swift` |
 | CLEAN-LOG-1 | `clean-audit`, `clean-audit-first` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-result` | `apps/ClientAppleTests/CleanupModelTests.swift` |
-| CLEAN-PHONE-1 | `client-clean-flow`, `client-clean-early`, `client-clean-close`, `client-clean-lock`, `client-clean-time` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
+| CLEAN-PHONE-1 | `client-clean-flow`, `client-clean-early`, `client-clean-close`, `client-clean-lock`, `client-clean-time`, `client-clean-older-mac` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | CLEAN-PHONE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 | OPEN-APPS-1 | `open-apps-memory`, `open-apps-quit`, `open-apps-listed`, `open-apps-view-only` | `apps/HostMacTests/HostOpenAppsTests.swift` |
 | OPEN-APPS-1 | `client-open-apps-rows`, `client-open-apps-quit` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |

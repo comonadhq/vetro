@@ -50,6 +50,19 @@ struct CleanupModelTests {
         #expect(model.chosen[.trash] == [2])
     }
 
+    @Test("A group that the Mac sends two times counts one time")
+    func repeatedGroupCountsOneTime() throws {
+        var model = CleanupModel()
+        model.startScan()
+        let group = try CleanupSamples.group(.cachesAndLogs)
+        model.receive(.group(group))
+        model.toggle(0, in: .cachesAndLogs)
+        model.receive(.group(group))
+        #expect(model.groups.count == 1)
+        #expect(model.chosen[.cachesAndLogs] == [1])
+        #expect(model.freedSize.bytes == 1000)
+    }
+
     @Test("A tap on the circle of Large Files never selects all of them")
     func largeFilesNeedTheirOwnTap() throws {
         var model = try CleanupSamples.model()

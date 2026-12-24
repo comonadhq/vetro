@@ -21,11 +21,12 @@ struct CareAvailableBiometricPort: BiometricAuthPort {
 enum ClientCareTestSupport {
     static func makeConnectedCareStore(
         productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration(),
-        macUnlockAuthenticator: MacUnlockBiometricAuthenticator = MacUnlockBiometricAuthenticator()
+        macUnlockAuthenticator: MacUnlockBiometricAuthenticator = MacUnlockBiometricAuthenticator(),
+        features: ProtocolFeatureSet = .v1Baseline
     ) async throws -> (WorkspaceStore, RecordingCareControlTransport) {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
-        let transport = RecordingCareControlTransport()
+        let transport = RecordingCareControlTransport(features: features)
         let store = WorkspaceStore(
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
@@ -178,6 +179,12 @@ actor RecordingCareControlTransport: ClientTransportSession {
     private var shouldFailNextSend = false
     private var sendHoldContinuation: CheckedContinuation<Void, Never>?
 
+    private let features: ProtocolFeatureSet
+
+    init(features: ProtocolFeatureSet = .v1Baseline) {
+        self.features = features
+    }
+
     var isHoldingSend: Bool {
         sendHoldContinuation != nil
     }
@@ -245,7 +252,12 @@ actor RecordingCareControlTransport: ClientTransportSession {
             initialFramesQueued = true
             let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
             let payload = (try? ControlMessage.welcome(
-                WelcomePayload(hostName: "Studio Mac", displays: [display], inputEnabled: true)
+                WelcomePayload(
+                    hostName: "Studio Mac",
+                    displays: [display],
+                    inputEnabled: true,
+                    features: features
+                )
             ).encode()) ?? Data()
             if let frame = try? WireFrame(channel: .control, payload: payload) {
                 inboundQueue.append(frame)

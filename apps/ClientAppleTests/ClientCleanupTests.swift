@@ -173,6 +173,18 @@ struct ClientCleanupTests {
         await phone.end()
     }
 
+    @Test("An older Mac gets no request, and the page says to update it [control:client-clean-older-mac]")
+    func olderMacGetsNoRequest() async throws {
+        let phone = try await CleanupPhone.connect(features: .v1Baseline.subtracting(.groupedCleanup))
+        await phone.store.openFreeUpSpace()
+        await phone.store.scanForCleanup()
+        #expect(phone.store.activeCareSheet == .freeUpSpace)
+        #expect(!phone.store.isCleanupKnownToMac)
+        #expect(phone.store.cleanup.model.phase == .idle)
+        #expect(await phone.sent.isEmpty)
+        await phone.end()
+    }
+
     @Test("Answers to other requests change nothing")
     func otherAnswersChangeNothing() async throws {
         let phone = try await CleanupPhone.connect()
@@ -193,13 +205,15 @@ struct CleanupPhone {
 
     static func connect(
         answerLimit: Duration = .seconds(30),
-        lifetime: Duration = .seconds(600)
+        lifetime: Duration = .seconds(600),
+        features: ProtocolFeatureSet = .v1Baseline
     ) async throws -> Self {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore(
             productivityConfig: ClientProductivityConfiguration(
                 cleanupAnswerLimit: answerLimit,
                 cleanupLifetime: lifetime
-            )
+            ),
+            features: features
         )
         return Self(store: store, transport: transport)
     }
