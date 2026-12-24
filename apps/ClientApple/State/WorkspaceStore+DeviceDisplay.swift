@@ -102,10 +102,8 @@ extension WorkspaceStore {
             deviceDisplay.accepted = AcceptedDeviceDisplay(request: request, textSize: deviceDisplay.choice.textSize)
         case .virtualDisplayUnavailable where !isVirtualDisplayActive:
             saveDeviceDisplayChoice { $0.isOn = false }
-        case .modeApplyRejected:
+        case .some:
             restoreAcceptedTextSize()
-        default:
-            break
         }
     }
 

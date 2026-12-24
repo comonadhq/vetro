@@ -153,13 +153,16 @@ struct ClientDeviceDisplayTests {
         await phone.stop()
     }
 
-    @Test("A refused text size goes back, and a second tap asks again [control:device-display-text-back]")
-    func refusedTextSizeGoesBack() async throws {
+    @Test(
+        "A refused text size goes back, and a second tap asks again [control:device-display-text-back]",
+        arguments: [SurfaceRejectionReason.modeApplyRejected, .viewOnlyBlocked, .captureFailed]
+    )
+    func refusedTextSizeGoesBack(rejection: SurfaceRejectionReason) async throws {
         let phone = try await DisplayPhone.start()
         await phone.turnOn()
         try await phone.answer(with: phone.vetroDisplay, revision: 2)
         await phone.store.chooseMacTextSize(.moreSpace)
-        try await phone.answer(with: phone.vetroDisplay, revision: 2, rejection: .modeApplyRejected)
+        try await phone.answer(with: phone.vetroDisplay, revision: 2, rejection: rejection)
 
         #expect(phone.store.deviceDisplay.choice.textSize == .standard)
         #expect(phone.saved == DeviceDisplayChoice(isOn: true, textSize: .standard))
