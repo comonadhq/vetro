@@ -1,6 +1,6 @@
 import { code, link, text } from "@/lib/rich-text";
 import { site } from "@/lib/site";
-import { encryptionRuns, planBeforeFirstSession, reportingRuns, routeRuns } from "@/lib/technical-copy";
+import { encryptionRuns, lockScreenRule, planBeforeFirstSession, reportingRuns, routeRuns } from "@/lib/technical-copy";
 
 import { guideScreens } from "@/lib/guide-screens";
 import { illustratedStep, type Guide } from "@/lib/guide-types";
@@ -240,7 +240,7 @@ export const guides: readonly Guide[] = [
     documentTitle: "Control a headless Mac mini from iPhone | Vetro",
     description:
       "If your Mac has no screen, Vetro can open a display sized to your iPhone or iPad. Leave the Mac signed in. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.",
-    updated: "2026-12-10",
+    updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
@@ -268,7 +268,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you, and it doesn't unlock the Mac with a saved password. If the virtual display isn't available, Vetro keeps to a physical display.",
+            "If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you. If the virtual display isn't available, Vetro keeps to a physical display.",
           ),
         ],
       },
@@ -578,7 +578,7 @@ export const guides: readonly Guide[] = [
     documentTitle: "How Vetro keeps a session private | Vetro for Mac",
     description:
       "What you see and type is encrypted on your Mac before it leaves, on Wi-Fi, on Tailscale, and through a Cloudflare Tunnel.",
-    updated: "2026-12-10",
+    updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
@@ -603,7 +603,7 @@ export const guides: readonly Guide[] = [
         kind: "prose",
         runs: [
           text(
-            "A badge shows on your Mac while someone's connected. You can disconnect any paired device from the Mac menu. Vetro asks for Screen Recording, Accessibility, and optional App Management if you remove Mac apps remotely. It doesn't bypass the Lock Screen, Secure Input fields or FileVault. Missing Accessibility permission leaves Vetro view-only.",
+            `A badge shows on your Mac while someone's connected. You can disconnect any paired device from the Mac menu. Vetro asks for Screen Recording, Accessibility, and optional App Management if you remove Mac apps remotely. ${lockScreenRule} Missing Accessibility permission leaves Vetro view-only.`,
           ),
         ],
       },
@@ -626,7 +626,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you, and it doesn't unlock the Mac.",
+            "If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.",
           ),
         ],
       },
@@ -702,7 +702,7 @@ export const guides: readonly Guide[] = [
     description:
       "Vetro is MIT-licensed remote control for a Mac you own. Read the code, build the apps, and report a security problem in private.",
     published: "2026-12-08",
-    updated: "2026-12-10",
+    updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
@@ -753,7 +753,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "You can read the code and build it. Vetro still does not bypass the Lock Screen, Secure Input or FileVault. The build steps are in the repository.",
+            `You can read the code and build it. ${lockScreenRule} The build steps are in the repository.`,
           ),
         ],
       },
@@ -852,7 +852,7 @@ export const guides: readonly Guide[] = [
           ],
           [
             text(
-              "Privacy and source. Every frame and keystroke is encrypted on the Mac before it leaves, on every route. The code is MIT-licensed on GitHub. Vetro does not bypass the Lock Screen, Secure Input or FileVault.",
+              `Privacy and source. Every frame and keystroke is encrypted on the Mac before it leaves, on every route. The code is MIT-licensed on GitHub. ${lockScreenRule}`,
             ),
           ],
           [
@@ -886,7 +886,7 @@ export const guides: readonly Guide[] = [
     description:
       "If Vetro will not connect, check Start Hosting, Screen Recording, Accessibility, the pairing code and the sign-in after a restart.",
     published: "2026-12-08",
-    updated: "2026-12-10",
+    updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
@@ -921,7 +921,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "These checks are the ones Vetro documents. Vetro does not unlock the Mac, bypass the Lock Screen, or sign in after a restart. If the virtual display is unavailable, Vetro stays on a physical display.",
+            `These checks are the ones Vetro documents. Vetro does not sign in after a restart. ${lockScreenRule} If the virtual display is unavailable, Vetro stays on a physical display.`,
           ),
         ],
       },

@@ -4,6 +4,9 @@ import { site } from "@/lib/site";
 export const planBeforeFirstSession =
   "With no plan yet, Vetro first shows the plan. The yearly plan starts with 3 free days. Then tap your Mac to connect.";
 
+export const lockScreenRule =
+  "Vetro does not bypass the Lock Screen, Secure Input or FileVault. If you turn on Remote Lock Screen Unlock on the Mac, the Mac keeps your login password in its Keychain, and a paired iPhone can unlock it after Face ID or Touch ID.";
+
 export const encryptionRuns: readonly TextRun[] = [
   text(
     "Pairing uses Noise_IKpsk2_25519_ChaChaPoly_SHA256. Once a Mac is paired, the next connection uses Noise_IK_25519_ChaChaPoly_SHA256. They run on Apple CryptoKit. Every route uses them, including a connection on the Mac itself. Outer TLS or WireGuard is extra, and the session doesn't trust it. Pairing exchanges static X25519 keys and a one-time 256-bit pre-shared key. An unknown phone fails the first handshake message, and the Mac keeps no state for that attempt. Replayed frames are rejected, and encryption stops before the nonce counter would wrap.",

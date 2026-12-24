@@ -292,7 +292,7 @@ export const whereItems: readonly CopyBlock[] = [
     title: "With a Mac mini that has no monitor.",
     body: [
       text(
-        "Vetro Display creates a Retina virtual screen sized to your iPhone or iPad. The Mac needs to be awake and signed in, and Vetro can't get past the Lock Screen or FileVault.",
+        "Vetro Display creates a Retina virtual screen sized to your iPhone or iPad. The Mac needs to be awake and signed in, and Vetro can't get past FileVault. A paired iPhone can unlock the Lock Screen only if you turn that on at the Mac.",
       ),
     ],
   },

@@ -479,6 +479,23 @@ test("each guide that opens the Mac after the scan names the plan first", () => 
   }
 });
 
+test("each text about the Lock Screen names the unlock that the owner can turn on", () => {
+  const copy = [
+    ...copyStrings(guides),
+    ...faqs.map(faqAnswerText),
+    ...whereItems.map((item) => plainText(item.body)),
+    ...llmsTxt().split("\n"),
+  ];
+  const lockScreen = copy.filter((entry) => /Lock Screen/.test(entry));
+  assert.ok(lockScreen.length > 0);
+  for (const entry of lockScreen) {
+    assert.match(entry, /a paired iPhone can unlock/i);
+  }
+  for (const entry of copy) {
+    assert.doesNotMatch(entry, /(doesn't|does not) unlock the Mac/);
+  }
+});
+
 test("the site offers one plan and no free Mac [control:site-one-plan]", () => {
   const oldOffers = [/Vetro Personal/, /free tier/i, /\bOne (paired )?Mac (is )?free/i, /Device Groups/];
   const files = walk("src").filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
