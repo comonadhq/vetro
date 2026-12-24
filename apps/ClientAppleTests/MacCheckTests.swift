@@ -91,6 +91,8 @@ struct MacCheckTests {
         await store.checkMacs()
         #expect(store.macState(of: mac) == .missed(.noNetwork))
         #expect(await checks.all.isEmpty)
+        store.recordWidgetHostPowerState(forHostPublicKeyHex: mac.publicKeyHex, powerState: .awake)
+        #expect(store.macState(of: mac) == .missed(.noNetwork))
 
         await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
         store.setDiscoveredHostsForTesting([

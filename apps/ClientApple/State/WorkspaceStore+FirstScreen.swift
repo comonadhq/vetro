@@ -35,7 +35,10 @@ struct FirstScreenRuntime {
 
 extension WorkspaceStore {
     func macState(of host: PairedHostRecord) -> MacState {
-        MacState.of(
+        guard hasNetwork else {
+            return .missed(.noNetwork)
+        }
+        return MacState.of(
             fact: firstScreen.facts[host.publicKeyHex],
             missed: firstScreen.missedChecks[host.publicKeyHex],
             isRouteStarting: isTailnetStarting(for: host),
@@ -64,6 +67,10 @@ extension WorkspaceStore {
             waitingForRoute: pairedHosts.filter(isTailnetStarting).map(\.publicKeyHex),
             isFree: isFreeToCheck
         )
+    }
+
+    private var hasNetwork: Bool {
+        lastNetworkPathSnapshot?.isSatisfied != false
     }
 
     private var isFreeToCheck: Bool {
@@ -131,7 +138,7 @@ extension WorkspaceStore {
     }
 
     private func answer(of host: PairedHostRecord) async -> MacAnswer {
-        guard lastNetworkPathSnapshot?.isSatisfied != false else {
+        guard hasNetwork else {
             return .missed(.noNetwork)
         }
         let nearby = await nearbyAnswer(of: host)
