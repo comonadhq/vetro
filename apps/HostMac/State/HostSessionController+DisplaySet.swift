@@ -11,7 +11,7 @@ extension HostSessionController {
         else { return }
         let inputSurface = await inputEngine.currentSurfaceState
         guard isHosting, activeSessionID == sessionID else { return }
-        guard surfaceState.pendingSurfaceActivationTokens.isEmpty else {
+        guard activeSessionWelcomeSent, surfaceState.pendingSurfaceActivationTokens.isEmpty else {
             surfaceState.hasDeferredDisplayCheck = true
             return
         }
@@ -49,6 +49,14 @@ extension HostSessionController {
             )
             await fallbackToAvailableDisplay(fallback, on: arbiter)
         }
+    }
+
+    func runDeferredDisplayCheckIfNeeded() async {
+        guard activeSessionWelcomeSent, surfaceState.hasDeferredDisplayCheck,
+              surfaceState.pendingSurfaceActivationTokens.isEmpty
+        else { return }
+        surfaceState.hasDeferredDisplayCheck = false
+        await handleSystemDisplaysReconfigured()
     }
 
     var showsPictureOfTheMac: Bool {

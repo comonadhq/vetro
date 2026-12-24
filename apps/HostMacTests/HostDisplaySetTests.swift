@@ -99,6 +99,34 @@ struct HostDisplaySetTests {
         #expect(controller.surfaceState.isCaptureSuppressedByUserStop)
     }
 
+    @Test("A display change before the welcome waits for the welcome [control:host-display-set-welcome]")
+    func changeBeforeTheWelcomeWaits() async throws {
+        let harness = try await start(sendHello: false)
+        defer { Task { await harness.stop() } }
+        try await waitUntilMain { harness.controller.activeSessionID != nil }
+        await harness.controller.handleSystemDisplaysReconfigured()
+        await harness.captureSource.holdNextStart()
+        try await harness.sendHello()
+        await harness.captureSource.awaitHeldStart()
+        await harness.captureSource.setDisplays([resized])
+        await harness.controller.handleSystemDisplaysReconfigured()
+        await harness.captureSource.releaseHeldStart()
+
+        guard case let .welcome(welcome) = try await harness.nextControlMessage() else {
+            Issue.record("The welcome is not the first message")
+            return
+        }
+        #expect(welcome.displays == [builtIn, external])
+        #expect(try await harness.awaitNextSurfaceOutcome().surface == Self.surface(of: builtIn))
+        #expect(try await harness.awaitNextSurfaceOutcome().surface == Self.surface(of: resized))
+        #expect(try await harness.awaitMessage(Self.displayList) == [resized])
+    }
+
+    private static func displayList(in message: ControlMessage) -> [DisplayDescriptor]? {
+        guard case let .displaysUpdated(displays) = message else { return nil }
+        return displays
+    }
+
     private static func surface(of display: DisplayDescriptor) throws -> SurfaceDescriptor {
         try .display(DisplaySurfaceInfo(
             displayID: display.id,
@@ -110,11 +138,12 @@ struct HostDisplaySetTests {
         ))
     }
 
-    private func start() async throws -> BiometricUnlockTestHarness {
+    private func start(sendHello: Bool = true) async throws -> BiometricUnlockTestHarness {
         try await BiometricUnlockTestHarness.start(
             initialScreenLocked: false,
             expectedPasswordToUnlock: nil,
-            displays: [builtIn, external]
+            displays: [builtIn, external],
+            sendHello: sendHello
         )
     }
 }

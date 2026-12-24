@@ -308,6 +308,7 @@ extension HostSessionController {
         await sendHostWakeInfoIfNegotiated(sessionID: sessionID, on: host)
         await sendInitialHostLockStateIfNegotiated(sessionID: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
+        await runDeferredDisplayCheckIfNeeded()
     }
 
     private func activateIncomingSessionState(

@@ -55,10 +55,7 @@ extension HostSessionController {
     ) async {
         surfaceState.pendingSurfaceActivationTokens.remove(token)
         await drainDeferredUnlockRecoveryIfNeeded(sessionID: sessionID, on: host)
-        if surfaceState.hasDeferredDisplayCheck, surfaceState.pendingSurfaceActivationTokens.isEmpty {
-            surfaceState.hasDeferredDisplayCheck = false
-            await handleSystemDisplaysReconfigured()
-        }
+        await runDeferredDisplayCheckIfNeeded()
     }
 
     private func drainDeferredUnlockRecoveryIfNeeded(
