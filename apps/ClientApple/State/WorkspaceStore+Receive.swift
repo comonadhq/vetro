@@ -202,7 +202,7 @@ extension WorkspaceStore {
         _ = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         if !welcome.inputEnabled {
             cancelDictationSynchronously(reason: .viewOnly)
-            await releaseHeldInputsForHostViewOnly()
+            await releaseHeldInputsWithoutPause()
         }
         restoreScreenSetup()
         loadDeviceDisplayChoice()
@@ -257,7 +257,7 @@ extension WorkspaceStore {
             cancelPendingMacUnlockFlow(clearNotice: false)
             clearCareStateForLockOrPolicy()
             clearHostUpdateAwaitingFlagsForViewOnly()
-            await releaseHeldInputsForHostViewOnly()
+            await releaseHeldInputsWithoutPause()
         }
     }
 }

@@ -121,6 +121,24 @@ struct ClientDeviceDisplayTests {
         #expect(phone.saved == nil)
     }
 
+    @Test("A new size of the phone keeps the keyboard and releases held keys [control:device-display-keys]")
+    func newSizeKeepsTheKeyboard() async throws {
+        let phone = try await DisplayPhone.start(saved: DeviceDisplayChoice(isOn: true, textSize: .standard))
+        await phone.store.enqueuePhysicalKeyDown(hidUsageCode: 4, modifiers: [])?.value
+        phone.show(width: 1210)
+        try await phone.wait { await phone.requests().count == 1 }
+        try await phone.wait { await phone.keys().last == .key(scancode: 0, isDown: false, modifiers: []) }
+
+        let request = try #require(phone.store.displayFocusState.pendingRequestID)
+        try await enqueueSurfaceAndKeyframe(
+            on: phone.transport, info: phone.vetroDisplay, revision: 2, requestID: request
+        )
+        try await phone.wait { phone.store.readyInputSurfaceRevision == 2 }
+        await phone.store.enqueuePhysicalKeyDown(hidUsageCode: 5, modifiers: [])?.value
+        try await phone.wait { await phone.keys().last == .key(scancode: 11, isDown: true, modifiers: []) }
+        await phone.stop()
+    }
+
     @Test("The switch shows the display that the Mac has [control:device-display-switch]")
     func switchShowsTheDisplayOfTheMac() async throws {
         let phone = try await DisplayPhone.start()
@@ -198,6 +216,10 @@ private struct DisplayPhone {
 
     func requests() async -> [VirtualDisplayRequest?] {
         await transport.displayRequests
+    }
+
+    func keys() async -> [InputEvent] {
+        await transport.sentSurfaceInputs.map(\.event)
     }
 
     func answer(

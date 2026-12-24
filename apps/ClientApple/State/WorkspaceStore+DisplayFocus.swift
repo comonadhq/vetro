@@ -229,7 +229,7 @@ extension WorkspaceStore {
         schedulePendingSurfaceTimeout(requestID: requestID, kind: kind, token: token)
 
         if releaseHeldInputs {
-            await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
+            await releaseHeldInputsWithoutPause()
             guard activeSessionToken == token, displayFocusState.pendingRequestID == requestID else {
                 return
             }

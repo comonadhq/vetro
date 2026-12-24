@@ -227,7 +227,7 @@ struct FullScreenTrackpadModeTests {
             displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 1600, height: 900, scaleFactor: 2)],
             hostInputEnabled: false
         )
-        await store.releaseHeldInputsForHostViewOnly()
+        await store.releaseHeldInputsWithoutPause()
 
         let swipe = SyntheticDirectTouch(location: CGPoint(x: 80, y: 90))
         view.touchesBegan([swipe], with: nil)
