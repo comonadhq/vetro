@@ -148,6 +148,34 @@ struct HostSharingTests {
         #expect(!next.interactivePolicyAllowedMirror.isAllowed())
     }
 
+    @Test(
+        "With no Session, a return of Accessibility restores the choice of the owner [control:host-view-only-returns]",
+        arguments: [false, true]
+    )
+    func accessibilityReturnRestoresTheChoice(ownerWantsViewOnly: Bool) async throws {
+        let accessibility = StubAccessibilityChecker(trusted: false)
+        let settings = HostSharingSettings.inMemory(wish: .on)
+        settings.setIsViewOnly(ownerWantsViewOnly)
+        let controller = try HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            accessibilityChecker: accessibility,
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            sharingSettings: settings
+        )
+        await controller.recheckPermissions()
+        let isForced = controller.isForcedViewOnly && controller.isViewOnly
+
+        accessibility.setTrusted(true)
+        await controller.recheckPermissions()
+
+        #expect(isForced)
+        #expect(controller.isViewOnly == ownerWantsViewOnly)
+        #expect(controller.interactivePolicyAllowedMirror.isAllowed() == !ownerWantsViewOnly)
+    }
+
     private func makeController(settings: HostSharingSettings, peers: [PairedPeer]) -> HostSessionController {
         makeController(settings: settings, store: InMemoryPeerStore(initialPeers: peers))
     }

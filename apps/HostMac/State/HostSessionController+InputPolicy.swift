@@ -233,6 +233,9 @@ extension HostSessionController {
         if accessibilityChecker.isAccessibilityTrusted() {
             let wasForced = isForcedViewOnly
             isForcedViewOnly = false
+            if wasForced, activeSessionID == nil {
+                isViewOnly = sharing.settings.isViewOnly
+            }
             refreshFileWriteAuthorityGate()
             refreshCareAuthorityGate()
             refreshRemoteUpdateAuthorityGate()
