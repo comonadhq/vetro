@@ -1,0 +1,355 @@
+{
+  "version": 1,
+  "change": "clean-mac",
+  "base": "95279abb014232e0b08d607a9778d61e4446a94f",
+  "scope": [
+    {
+      "path": "apps/HostMac/Care/**",
+      "obligation": "CLEAN-ONLY-1"
+    },
+    {
+      "path": "apps/HostMac/State/**",
+      "obligation": "CLEAN-RIGHTS-1"
+    },
+    {
+      "path": "apps/HostMac/Power/**",
+      "obligation": "CLEAN-ONLY-1"
+    },
+    {
+      "path": "apps/HostMac/Productivity/**",
+      "obligation": "OPEN-APPS-1"
+    },
+    {
+      "path": "apps/HostMac/UI/**",
+      "obligation": "CLEAN-ACCESS-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "CLEAN-GROUPS-1"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "CLEAN-PHONE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "CLEAN-PHONE-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "CLEAN-PHONE-1"
+    },
+    {
+      "path": "apps/website/**",
+      "obligation": "CLEAN-PHONE-1"
+    },
+    {
+      "path": "Sources/**",
+      "obligation": "CLEAN-WIRE-1"
+    },
+    {
+      "path": "Tests/**",
+      "obligation": "CLEAN-WIRE-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "CLEAN-ONLY-1"
+    },
+    {
+      "path": "CONTEXT.md",
+      "obligation": "CLEAN-ONLY-1"
+    },
+    {
+      "path": "README.md",
+      "obligation": "CLEAN-ACCESS-1"
+    },
+    {
+      "path": "SECURITY.md",
+      "obligation": "CLEAN-ACCESS-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "CLEAN-ONLY-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "CLEAN-ONLY-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Care/CleanupScanner.swift",
+      "symbol": "CleanupScanner"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session",
+      "Care Preview",
+      "Cleanup Group"
+    ],
+    "invariants": [
+      {
+        "name": "Only the chosen items of the newest list go.",
+        "modelRef": "OnlyTheListGoes"
+      },
+      {
+        "name": "Nothing goes with no control.",
+        "modelRef": "NothingGoesWithNoControl"
+      },
+      {
+        "name": "Nothing goes after Stop.",
+        "modelRef": "NothingGoesAfterStop"
+      },
+      {
+        "name": "An old list removes nothing.",
+        "modelRef": "AnOldListRemovesNothing"
+      },
+      {
+        "name": "An open app keeps its files.",
+        "modelRef": "AnOpenAppKeepsItsFiles"
+      },
+      {
+        "name": "A personal file is on only after a tap.",
+        "modelRef": "PersonalFilesNeedATap"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CLEAN-SIZE-1",
+        "CLEAN-AGE-1",
+        "CLEAN-DEFAULT-1",
+        "CLEAN-GROUPS-1",
+        "CLEAN-PRIVATE-1",
+        "CLEAN-ONLY-1",
+        "CLEAN-TRASH-1",
+        "CLEAN-ACCESS-1",
+        "CLEAN-RIGHTS-1",
+        "CLEAN-TREE-1",
+        "CLEAN-SIM-1",
+        "CLEAN-LOG-1",
+        "CLEAN-PHONE-1",
+        "OPEN-APPS-1",
+        "CLEAN-WIRE-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "One list of junk in groups, the choice of a person, and the result of the removal."
+    },
+    "objects": [
+      {
+        "name": "List",
+        "link": {
+          "path": "Sources/CoreProtocol/CleanupGroups.swift",
+          "symbol": "CleanupGroup"
+        }
+      },
+      {
+        "name": "Choice",
+        "link": {
+          "path": "Sources/CoreProtocol/CleanupGroups.swift",
+          "symbol": "CleanupSelection"
+        }
+      },
+      {
+        "name": "Result",
+        "link": {
+          "path": "Sources/CoreProtocol/CleanupGroups.swift",
+          "symbol": "CleanupResult"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "selection",
+        "from": "List",
+        "to": "Choice",
+        "link": {
+          "path": "apps/ClientApple/State/CleanupModel.swift",
+          "symbol": "selection"
+        },
+        "effects": []
+      },
+      {
+        "name": "clean",
+        "from": "Choice",
+        "to": "Result",
+        "link": {
+          "path": "apps/HostMac/State/HostSessionController+Cleaning.swift",
+          "symbol": "clean"
+        },
+        "effects": [
+          "fs-read",
+          "fs-write",
+          "network"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two cleans are equal when they remove the same items and write the same audit entries.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/CleanupModelTests.swift"
+  },
+  "abstraction": {
+    "hides": "The scanner hides the places, the ages, the open apps and the walk of the disk from the Session code.",
+    "callersKnow": [
+      "A scan reports one group after the other.",
+      "A target is valid only for the newest list and for 10 minutes.",
+      "A removal step can say that the Mac lost control."
+    ],
+    "deletionTest": "Without the type, the Session code and each removal repeat the places and the safety rules of nine groups.",
+    "alternatives": [
+      {
+        "name": "One message with the full list at the end",
+        "rejectedBecause": "A person waits up to a minute with no size, and 60 KiB does not hold all groups."
+      },
+      {
+        "name": "The phone sends paths",
+        "rejectedBecause": "A changed phone could then name any file of the Mac."
+      },
+      {
+        "name": "Delete personal files at once",
+        "rejectedBecause": "A wrong tap on a large file must stay recoverable."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/Care/CleanupScanner.swift",
+          "symbol": "scan"
+        },
+        "modelAction": "ListItem"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Care/CarePolicy.swift",
+          "symbol": "confirmCleanup"
+        },
+        "modelAction": "Confirm"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Care/CleanupRemover.swift",
+          "symbol": "remove"
+        },
+        "modelAction": "RemoveItem"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/CleanupModel.swift",
+          "symbol": "toggle"
+        },
+        "modelAction": "Choose"
+      }
+    ],
+    "omitted": [
+      "The model has three items. Tests hold the nine groups, the sizes and the limit of 500 items.",
+      "The model removes an item in one step. Tests hold a stop in the middle of a folder and the return of the rest.",
+      "The model has no audit log. Tests hold the start entry before each removal."
+    ]
+  },
+  "model": {
+    "module": "formal/CleanMacSafety.tla",
+    "config": "formal/CleanMacSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Three items, two scans, and a list that lives two steps."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "OnlyTheListGoes",
+      "NothingGoesWithNoControl",
+      "NothingGoesAfterStop",
+      "AnOldListRemovesNothing",
+      "AnOpenAppKeepsItsFiles",
+      "PersonalFilesNeedATap"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "Confirm",
+      "original": "    /\\ confirmed' = choice\n",
+      "replacement": "    /\\ confirmed' = listed\n",
+      "defect": "The Mac removes the full list and not the choice.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyTheListGoes"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "RemoveItem",
+      "original": "    /\\ item \\in confirmed \\ removed\n    /\\ control\n",
+      "replacement": "    /\\ item \\in confirmed \\ removed\n",
+      "defect": "A removal goes on after the phone lost control.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingGoesWithNoControl"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "RemoveItem",
+      "original": "    /\\ control\n    /\\ ~stopped\n    /\\ item \\notin busy\n",
+      "replacement": "    /\\ control\n    /\\ item \\notin busy\n",
+      "defect": "Stop does not reach the removal.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingGoesAfterStop"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "Confirm",
+      "original": "    /\\ age < Lifetime\n    /\\ choice # {}\n",
+      "replacement": "    /\\ choice # {}\n",
+      "defect": "A list has no age.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnOldListRemovesNothing"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "RemoveItem",
+      "original": "    /\\ item \\notin busy\n    /\\ removed'",
+      "replacement": "    /\\ removed'",
+      "defect": "The Mac does not look for an open app again before the removal.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnOpenAppKeepsItsFiles"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "ListItem",
+      "original": "    /\\ choice' = choice \\cup ({item} \\cap MadeAgain)\n",
+      "replacement": "    /\\ choice' = choice \\cup {item}\n",
+      "defect": "Each new item is on, also a personal file.",
+      "expect": {
+        "kind": "invariant",
+        "name": "PersonalFilesNeedATap"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody compared the shown space with a real Mac before and after a clean yet.",
+    "Nobody gave Full Disk Access to a signed build on macOS 27.3 yet, so the way of macOS to close the app is not proved.",
+    "The scan of a home folder with a million files was not measured."
+  ]
+}
