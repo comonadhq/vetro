@@ -22,10 +22,11 @@ extension WorkspaceRootView {
 
     @ViewBuilder
     func approvalPanel(in places: SessionPlaces) -> some View {
-        if places.panel != nil, let card = store.approvalCard {
+        if let panel = places.panel, let card = store.approvalCard {
             ApprovalPanelView(
                 store: store,
                 card: card,
+                height: panel.panel.height,
                 bottomInset: places.snapshot.safeArea.bottom,
                 trailingInset: places.snapshot.safeArea.trailing
             )

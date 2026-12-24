@@ -35,6 +35,10 @@
         case approvalInMacPanel = "approval-in-mac-panel"
         case approvalEnded = "approval-ended"
         case approvalPairAgain = "approval-pair-again"
+        case approvalCommandStrip = "approval-command-strip"
+        case approvalCommand = "approval-command"
+        case approvalCommandLong = "approval-command-long"
+        case approvalCommandDone = "approval-command-done"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
@@ -186,6 +190,10 @@
             case .approvalInMacPanel: ApprovalFixture.inMacPanel
             case .approvalEnded: ApprovalFixture.ended
             case .approvalPairAgain: ApprovalFixture.pairAgain
+            case .approvalCommandStrip: ApprovalFixture.commandStrip
+            case .approvalCommand: ApprovalFixture.command
+            case .approvalCommandLong: ApprovalFixture.commandLong
+            case .approvalCommandDone: ApprovalFixture.commandDone
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn

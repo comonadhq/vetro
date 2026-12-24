@@ -35,7 +35,7 @@ extension HostSessionController {
         else {
             return .notAsked(.noDevice)
         }
-        guard negotiated.contains(.approvals) else {
+        guard negotiated.contains(subject.features) else {
             return .notAsked(.olderDevice)
         }
         guard isApprovalAllowed else {

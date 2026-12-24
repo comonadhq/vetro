@@ -32,7 +32,7 @@ extension ControlMessage {
         if try encodeHostAddressMessage(&writer) {
             return
         }
-        if encodeApprovalMessage(&writer) {
+        if try encodeApprovalMessage(&writer) {
             return
         }
         try encodeSurfaceMessage(&writer)

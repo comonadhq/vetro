@@ -99,6 +99,12 @@ extension WorkspaceStore {
         approvals.answersFrom = now + ClientApprovals.settlingTime
     }
 
+    func approvalEndWasSeen(_ id: UUID) {
+        if isApprovalPanelOpen {
+            approvals.inbox.noteEndWasSeen(of: id)
+        }
+    }
+
     func readApprovalBiometrics() {
         guard isApprovalPanelOpen, approvalCard?.phase == .asking else {
             return

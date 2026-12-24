@@ -6,12 +6,12 @@ private let palette = KitPalette.standard
 struct ApprovalPanelView: View {
     let store: WorkspaceStore
     let card: ApprovalCard
+    let height: CGFloat
     let bottomInset: CGFloat
     let trailingInset: CGFloat
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AccessibilityFocusState private var isTitleFocused: Bool
-    @State private var height: CGFloat = 0
 
     private static let shortResultTime = Duration.seconds(2)
     private static let lowestPinnedHeight: CGFloat = 500
@@ -25,7 +25,7 @@ struct ApprovalPanelView: View {
     }
 
     private var pinsAnswers: Bool {
-        !isLargeText || height >= Self.lowestPinnedHeight
+        dynamicTypeSize <= .large || height >= Self.lowestPinnedHeight
     }
 
     var body: some View {
@@ -43,7 +43,6 @@ struct ApprovalPanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(palette.canvas.color)
         .contentShape(.rect)
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
         .onAppear { store.approvalPanelAppeared() }
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { store.leaveApproval(card.id) }
@@ -87,6 +86,9 @@ struct ApprovalPanelView: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($isTitleFocused)
                     Text(card.request.subject.effect(on: macName))
+                    if case let .agentCommand(command) = card.request.subject {
+                        ApprovalCommandView(command: command) { store.approvalEndWasSeen(card.id) }
+                    }
                     Text(card.request.subject.note)
                         .font(.footnote)
                         .foregroundStyle(palette.textSecondary.color)
@@ -118,7 +120,9 @@ struct ApprovalPanelView: View {
 
     private var line: some View {
         let problem = store.approvals.problem
-        return Text(problem ?? "No answer in time means no.")
+        let hint: LocalizedStringResource = card.isRead
+            ? "No answer in time means no." : "Scroll to the end of the command to approve it."
+        return Text(problem ?? hint)
             .font(problem == nil ? .footnote : .subheadline.weight(.medium))
             .foregroundStyle(problem == nil ? palette.textSecondary.color : palette.textPrimary.color)
             .fixedSize(horizontal: false, vertical: true)
@@ -172,7 +176,7 @@ struct ApprovalPanelView: View {
         ) {
             store.approve(card.id)
         }
-        .disabled(isChecking || store.macUnlockState.isInProgress)
+        .disabled(isChecking || !card.isRead || store.macUnlockState.isInProgress)
         .accessibilityLabel(Text(isChecking ? biometry.verifyingButtonTitle : biometry.approveButtonTitle))
         .accessibilityInputLabels([Text("Approve")])
         .accessibilityIdentifier("approval.approve")

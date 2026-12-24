@@ -5,30 +5,57 @@ extension ApprovalSubject {
     var kind: LocalizedStringResource {
         switch self {
         case .test: "Test request"
+        case .agentCommand: "Run a command"
         }
     }
 
     var title: LocalizedStringResource {
         switch self {
         case .test: "Approve a Test?"
+        case .agentCommand: "Run This Command?"
         }
     }
 
     func effect(on macName: String) -> LocalizedStringResource {
         switch self {
-        case .test: "\(macName) shows that your answer arrived. Nothing else happens."
+        case .test:
+            "\(macName) shows that your answer arrived. Nothing else happens."
+        case .agentCommand:
+            "A coding agent asks. The command runs with all your rights on \(macName)."
         }
     }
 
     var note: LocalizedStringResource {
         switch self {
         case .test: "Requests reach this device only while Vetro is open and connected to the Mac."
+        case .agentCommand: "Vetro does not check what the command does."
         }
     }
 
     func doneText(on macName: String) -> LocalizedStringResource {
         switch self {
-        case .test: "The test worked. \(macName) has your answer."
+        case .test:
+            "The test worked. \(macName) has your answer."
+        case .agentCommand:
+            "The agent on \(macName) can run it. Vetro does not see its result."
+        }
+    }
+
+    func noApprovalText(on macName: String) -> LocalizedStringResource {
+        switch self {
+        case .test:
+            "Nothing happened on \(macName)."
+        case .agentCommand:
+            "This phone sent no approval. Look at \(macName) to see what happened."
+        }
+    }
+
+    func withdrawnText(on macName: String) -> LocalizedStringResource {
+        switch self {
+        case .test:
+            "Nothing happened on \(macName)."
+        case .agentCommand:
+            "The agent does not wait any more. Look at \(macName) to see what happened."
         }
     }
 }
@@ -74,8 +101,7 @@ extension ApprovalCard {
         for subject: ApprovalSubject,
         on macName: String
     ) -> ApprovalResult {
-        let nothing: LocalizedStringResource = "Nothing happened on \(macName)."
-        return switch end {
+        switch end {
         case .done:
             ApprovalResult(
                 title: "Approved",
@@ -85,17 +111,21 @@ extension ApprovalCard {
         case .denied:
             ApprovalResult(
                 title: "Denied",
-                sentence: nothing,
+                sentence: subject.noApprovalText(on: macName),
                 glyph: KitRowGlyph(systemImage: "xmark.circle.fill", tint: .gray)
             )
         case .expired:
             ApprovalResult(
                 title: "Time Ran Out",
-                sentence: nothing,
+                sentence: subject.noApprovalText(on: macName),
                 glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange)
             )
         case .withdrawn:
-            ApprovalResult(title: "The Request Ended", sentence: nothing, glyph: .warning)
+            ApprovalResult(
+                title: "The Request Ended",
+                sentence: subject.withdrawnText(on: macName),
+                glyph: .warning
+            )
         case .changed:
             ApprovalResult(
                 title: "The Request Changed",

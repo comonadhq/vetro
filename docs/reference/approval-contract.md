@@ -40,7 +40,8 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - While the panel is open, keys, taps and drags do not reach the Mac. Keys that a person holds go up.
 - Approve and Deny ignore a tap in the first 0.7 seconds, because a finger can still be on its way from the keyboard.
 - The panel does not change the size that the Mac uses for the Vetro Display.
-- At the accessibility text sizes, the panel covers the picture. Both answers stay on the screen when it is 500 points high or more. On a lower screen, the person scrolls to them.
+- At the accessibility text sizes, the panel covers the picture.
+- Both answers stay on the screen when the panel is 500 points high or more. On a lower screen with a larger text than usual, the person scrolls to them.
 - After the Mac ended the request, Approved and Denied close the panel after 2 seconds and the strip after 6 seconds. Each other result stays until the person closes it.
 - A result in the strip waits while the phone connects again. The strip drops a request that the Mac withdrew before anybody opened it, with no message.
 - After an answer, the time goes away. The phone says "sending" until the answer leaves, and then that it waits for the Mac.

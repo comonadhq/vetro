@@ -2,17 +2,18 @@ import Foundation
 
 private enum ApprovalSubjectKind: UInt8 {
     case test = 1
+    case agentCommand = 2
 }
 
 extension ControlMessage {
-    func encodeApprovalMessage(_ writer: inout BinaryWriter) -> Bool {
+    func encodeApprovalMessage(_ writer: inout BinaryWriter) throws(ProtocolError) -> Bool {
         switch self {
         case let .approvalRequest(request):
             writer.writeUInt8(Tag.approvalRequest.rawValue)
             writer.writeUUID(request.id)
             writer.writeRawBytes(request.nonce)
             writer.writeUInt8(request.secondsLeft)
-            Self.encodeApprovalSubject(request.subject, into: &writer)
+            try Self.encodeApprovalSubject(request.subject, into: &writer)
         case let .approvalAnswer(answer):
             writer.writeUInt8(Tag.approvalAnswer.rawValue)
             writer.writeUUID(answer.id)
@@ -57,10 +58,17 @@ extension ControlMessage {
         }
     }
 
-    private static func encodeApprovalSubject(_ subject: ApprovalSubject, into writer: inout BinaryWriter) {
+    private static func encodeApprovalSubject(
+        _ subject: ApprovalSubject,
+        into writer: inout BinaryWriter
+    ) throws(ProtocolError) {
         switch subject {
         case .test:
             writer.writeUInt8(ApprovalSubjectKind.test.rawValue)
+        case let .agentCommand(request):
+            writer.writeUInt8(ApprovalSubjectKind.agentCommand.rawValue)
+            try writer.writeString(request.folder, maxBytes: AgentCommand.maxFolderBytes)
+            try writer.writeString(request.command, maxBytes: AgentCommand.maxCommandBytes)
         }
     }
 
@@ -71,6 +79,11 @@ extension ControlMessage {
         }
         return switch kind {
         case .test: .test
+        case .agentCommand:
+            try .agentCommand(AgentCommand(
+                folder: reader.readString(maxBytes: AgentCommand.maxFolderBytes),
+                command: reader.readString(maxBytes: AgentCommand.maxCommandBytes)
+            ))
         }
     }
 }

@@ -20,6 +20,13 @@ public struct ApprovalCard: Equatable, Identifiable, Sendable {
     public let request: ApprovalRequest
     public let endsAt: ContinuousClock.Instant
     public fileprivate(set) var phase = ApprovalCardPhase.asking
+    public fileprivate(set) var isRead: Bool
+
+    fileprivate init(_ request: ApprovalRequest, endsAt: ContinuousClock.Instant) {
+        self.request = request
+        self.endsAt = endsAt
+        isRead = !request.subject.mustBeReadToTheEnd
+    }
 
     public var id: UUID {
         request.id
@@ -44,7 +51,7 @@ public struct ApprovalInbox: Equatable, Sendable {
 
     public mutating func receive(_ request: ApprovalRequest, at now: ContinuousClock.Instant) {
         let seconds = max(1, Int(request.secondsLeft) - Self.secondsOnTheWay)
-        let card = ApprovalCard(request: request, endsAt: now + .seconds(seconds))
+        let card = ApprovalCard(request, endsAt: now + .seconds(seconds))
         if shown == nil {
             shown = card
         } else if shown?.id != request.id {
@@ -52,8 +59,14 @@ public struct ApprovalInbox: Equatable, Sendable {
         }
     }
 
+    public mutating func noteEndWasSeen(of id: UUID) {
+        if shown?.id == id {
+            shown?.isRead = true
+        }
+    }
+
     public mutating func startCheck(of id: UUID, at now: ContinuousClock.Instant) -> ApprovalRequest? {
-        guard let card = shown, card.id == id, card.phase == .asking, card.isInTime(at: now) else {
+        guard let card = shown, card.id == id, card.phase == .asking, card.isRead, card.isInTime(at: now) else {
             return nil
         }
         shown?.phase = .checkingPerson

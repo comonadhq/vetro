@@ -117,3 +117,8 @@ _Code_: `CarePreview`
 The answer of a person on a paired Client that lets the Host do one exact thing one time. It needs a fresh Face ID or Touch ID.
 _Avoid_: Consent, permission, confirmation
 _Code_: `ApprovalLedger`
+
+**Agent Request**:
+The question of a coding agent on the Mac for the permission to run one command. An Approval on a paired Client allows it one time.
+_Avoid_: Agent approval, tool call
+_Code_: `AgentCommand`

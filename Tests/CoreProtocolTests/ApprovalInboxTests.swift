@@ -39,6 +39,23 @@ struct ApprovalInboxTests {
         #expect(inbox.prepareAnswer(to: request.id, .denied, at: start) == nil)
     }
 
+    @Test("Approval of a command needs its last line, and a denial does not [control:approval-read-first]")
+    func commandNeedsReading() throws {
+        var inbox = ApprovalInbox()
+        let command = try request(subject: .agentCommand(AgentCommand(folder: "/a", command: "ls")))
+        inbox.receive(command, at: start)
+        var unread = inbox
+
+        #expect(inbox.shown?.isRead == false)
+        #expect(inbox.startCheck(of: command.id, at: start) == nil)
+        #expect(unread.prepareAnswer(to: command.id, .denied, at: start)?.decision == .denied)
+
+        inbox.noteEndWasSeen(of: UUID())
+        #expect(inbox.startCheck(of: command.id, at: start) == nil)
+        inbox.noteEndWasSeen(of: command.id)
+        #expect(inbox.startCheck(of: command.id, at: start) == command)
+    }
+
     @Test("A failed check keeps the request open for another try or a denial [control:approval-try-again]")
     func failedCheckKeepsTheRequest() throws {
         var inbox = ApprovalInbox()
@@ -140,12 +157,12 @@ struct ApprovalInboxTests {
         return inbox
     }
 
-    private func request(seconds: UInt8 = 120) throws -> ApprovalRequest {
+    private func request(seconds: UInt8 = 120, subject: ApprovalSubject = .test) throws -> ApprovalRequest {
         try ApprovalRequest(
             id: UUID(),
             nonce: Data((0 ..< 32).map { _ in UInt8.random(in: 0 ... 255) }),
             secondsLeft: seconds,
-            subject: .test
+            subject: subject
         )
     }
 }

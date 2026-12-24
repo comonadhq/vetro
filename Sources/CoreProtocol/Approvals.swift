@@ -2,10 +2,26 @@ import Foundation
 
 public enum ApprovalSubject: Equatable, Sendable {
     case test
+    case agentCommand(AgentCommand)
 
     public var label: String {
         switch self {
         case .test: "test"
+        case .agentCommand: "agent_command"
+        }
+    }
+
+    public var features: ProtocolFeatureSet {
+        switch self {
+        case .test: .approvals
+        case .agentCommand: [.approvals, .agentCommands]
+        }
+    }
+
+    var mustBeReadToTheEnd: Bool {
+        switch self {
+        case .test: false
+        case .agentCommand: true
         }
     }
 }
@@ -65,6 +81,8 @@ public enum ApprovalEnd: UInt8, CaseIterable, Equatable, Sendable {
 extension ControlMessage {
     var answerFeature: (feature: ProtocolFeatureSet, name: String)? {
         switch self {
+        case let .approvalRequest(request) where request.subject.features.contains(.agentCommands):
+            (request.subject.features, "agentCommands")
         case .approvalRequest, .approvalAnswer, .approvalEnded:
             (.approvals, "approvals")
         default:
