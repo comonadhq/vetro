@@ -35,6 +35,7 @@ struct ClientInputBlockTests {
     @Test("A tap on Command during View-Only does not wait for the next letter [control:client-view-only-modifier]")
     func viewOnlyKeepsNoTappedModifier() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        try await ClientCareTestSupport.waitUntilCareCondition { store.readyInputSurfaceRevision != nil }
         store.toggleOnScreenModifier(.command)
         #expect(store.keyboardForwarder.onScreenModifiers == [.command])
         store.toggleOnScreenModifier(.command)
