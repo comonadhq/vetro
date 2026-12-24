@@ -6,6 +6,8 @@ struct CleanupGroupPage: View {
     let model: CleanupModel
     let toggle: (Int?) -> Void
 
+    @KitCheckWidth private var checkWidth
+
     private struct Row: Identifiable {
         let id: Int
         let item: CleanupItem
@@ -45,7 +47,7 @@ struct CleanupGroupPage: View {
         VStack(alignment: .leading, spacing: 8) {
             KitLazyCard(
                 items: findings.items.enumerated().map { Row(id: $0, item: $1) },
-                dividerLeading: KitCheckRow.checkWidth
+                dividerLeading: checkWidth
             ) { row in
                 KitCheckRow(
                     title: Text(verbatim: row.item.name),

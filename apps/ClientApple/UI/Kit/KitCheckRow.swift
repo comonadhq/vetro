@@ -8,9 +8,16 @@ enum KitCheckMark: Equatable, Sendable {
     case mixed
 }
 
-struct KitCheckRow: View {
-    static let checkWidth: CGFloat = 54
+@propertyWrapper
+struct KitCheckWidth: DynamicProperty {
+    @ScaledMetric(relativeTo: .title2) private var circle: CGFloat = 22
 
+    var wrappedValue: CGFloat {
+        circle + 2 * KitMetrics.rowInset
+    }
+}
+
+struct KitCheckRow: View {
     let title: Text
     var size: Text?
     var subtitle: Text?
@@ -20,6 +27,7 @@ struct KitCheckRow: View {
     var open: (() -> Void)?
 
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
+    @KitCheckWidth private var checkWidth
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.isEnabled) private var isEnabled
 
@@ -41,7 +49,7 @@ struct KitCheckRow: View {
             }
         }
         .opacity(isEnabled ? 1 : 0.45)
-        .containerValue(\.kitDividerLeading, mark == nil ? KitMetrics.rowInset : Self.checkWidth)
+        .containerValue(\.kitDividerLeading, mark == nil ? KitMetrics.rowInset : checkWidth)
     }
 
     private func separateActions(open: @escaping () -> Void) -> some View {
@@ -54,7 +62,7 @@ struct KitCheckRow: View {
             if let mark, let toggle {
                 Button(action: toggle) {
                     Color.clear
-                        .frame(width: Self.checkWidth)
+                        .frame(width: checkWidth)
                         .frame(maxHeight: .infinity)
                         .contentShape(.rect)
                 }
@@ -73,7 +81,7 @@ struct KitCheckRow: View {
                     .font(.title2)
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(mark == .off ? palette.textSecondary.color : .white, KitTint.blue.color)
-                    .frame(width: Self.checkWidth)
+                    .frame(width: checkWidth)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {

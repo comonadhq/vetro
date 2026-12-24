@@ -87,6 +87,7 @@ struct FreeUpSpaceSheetView: View {
                 headline
                 sections
             }
+            .scrollEdgeEffectStyle(.hard, for: .bottom)
             .safeAreaBar(edge: .bottom) {
                 VStack(spacing: 12) {
                     progressCard
