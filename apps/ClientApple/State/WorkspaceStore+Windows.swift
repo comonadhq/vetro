@@ -69,7 +69,7 @@ extension WorkspaceStore {
 
     func askAgainForWantedWindow() async {
         guard let wanted = firstScreen.wanted, wanted.window != nil, wanted.identity == nil,
-              inputBlockReason != .screenLocked
+              inputBlockReason != .screenLocked, !faceIDLockController.shouldBlockVideoFrames
         else {
             return
         }
@@ -82,7 +82,7 @@ extension WorkspaceStore {
 
     func openWantedWindow() async {
         guard let wanted = firstScreen.wanted, let window = wanted.window, wanted.identity == nil,
-              inputBlockReason != .screenLocked
+              inputBlockReason != .screenLocked, !faceIDLockController.shouldBlockVideoFrames
         else {
             return
         }

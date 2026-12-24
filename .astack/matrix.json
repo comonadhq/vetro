@@ -2531,7 +2531,8 @@
     {
       "criterion": "WINDOW-4",
       "controls": [
-        "open-window-locked"
+        "open-window-locked",
+        "open-window-phone-unlock"
       ]
     },
     {

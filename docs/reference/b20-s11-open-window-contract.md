@@ -25,7 +25,7 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 - A window opens in the new list of the Mac by its window number and its process number.
 - With no such window, the person sees the desktop with its saved Vetro Display. A message says that the Mac does not show the window now, because it can be closed, minimized or in another Space. VoiceOver speaks the message.
 - When the Mac shares nothing or has no permission for the screen, the wait ends, and the message of the Mac gives the reason.
-- On a locked Mac, the window opens one time after the unlock.
+- On a locked Mac, the window opens one time after the unlock. This holds also for an unlock from the phone with App Lock on.
 - Another request of the person for a display or a window ends the wait. App Lock ends it also, and nothing opens behind the lock page.
 - A function of the Session opens its place after the connection. It starts nothing. With more than one Mac, the row asks which Mac.
 - Search the Mac menus opens Commands with the same word. It also asks which Mac.
@@ -54,7 +54,7 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 | WINDOW-1 | `first-screen-windows` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | WINDOW-2 | `open-window-exact`, `open-window-two-lists`, `open-function-after-connect` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-3 | `open-window-closed`, `open-window-blocked` | `apps/ClientAppleTests/OpenWindowTests.swift` |
-| WINDOW-4 | `open-window-locked` | `apps/ClientAppleTests/OpenWindowTests.swift` |
+| WINDOW-4 | `open-window-locked`, `open-window-phone-unlock` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-5 | `open-window-token`, `connect-tap-replaces`, `open-window-other-request`, `open-window-app-lock` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-6 | `recent-windows-expire`, `recent-windows-other-mac`, `recent-windows-forget` | `apps/ClientAppleTests/RecentWindowTests.swift` |
 

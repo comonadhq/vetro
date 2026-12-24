@@ -28,6 +28,7 @@ extension WorkspaceStore {
                 return Task { @MainActor [weak self] in
                     await focusTask?.value
                     await audioTask?.value
+                    await self?.askAgainForWantedWindow()
                     if requiresSubscriptionCheck {
                         await self?.refreshEntitlement()
                     }
@@ -96,8 +97,10 @@ extension WorkspaceStore {
         }
     }
 
-    private func hideSessionForLock(in targetWindows: [UIWindow]?) {
-        firstScreen.wanted = nil
+    private func hideSessionForLock(in targetWindows: [UIWindow]?, keepsWantedPlace: Bool = false) {
+        if !keepsWantedPlace {
+            firstScreen.wanted = nil
+        }
         firstScreen.arrived = nil
         clearMenuState()
         cancelActivePowerActionTasks()
@@ -119,7 +122,7 @@ extension WorkspaceStore {
             }
             return
         }
-        hideSessionForLock(in: nil)
+        hideSessionForLock(in: nil, keepsWantedPlace: ownerApproved)
         reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
         _ = syncAudioLifecycleSynchronously()
     }

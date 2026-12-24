@@ -165,6 +165,34 @@ struct OpenWindowTests {
         await phone.stop()
     }
 
+    @Test("With App Lock on, an unlock from the phone opens the tapped window [control:open-window-phone-unlock]")
+    func unlockFromThePhoneOpensTheWindow() async throws {
+        let phone = try await SessionPhone.start(isLocked: true)
+        let store = phone.store
+        #expect(await store.unlockWithFaceID())
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.waitForList()
+        try await phone.receive(phone.lockState(isLocked: true))
+        try await phone.receive(.inputBlock(.screenLocked))
+        try await phone.wait("the lock of the Mac") { store.inputBlockReason == .screenLocked }
+
+        let prompt = try #require(store.faceIDLockController.beginExternalBiometricPrompt())
+        _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [])
+        store.endMacUnlockPrompt(prompt, ownerApproved: true)
+        #expect(store.faceIDLockController.shouldBlockVideoFrames)
+        try await phone.receive(phone.lockState(isLocked: false))
+        try await phone.receive(.inputBlock(nil))
+        try await phone.wait("the unlock of the Mac") { store.inputBlockReason == nil }
+        #expect(await phone.lists().count == 1)
+
+        await store.handleScenePhaseChange(.active)
+        try await phone.wait("the next list") { await phone.lists().count == 2 }
+        try await phone.answerList([notes], revision: 10)
+        try await phone.wait("the window") { await phone.focused().count == 1 }
+        await phone.stop()
+    }
+
     @Test("App Lock ends the wait for a place [control:open-window-app-lock]")
     func appLockEndsTheWait() async throws {
         let phone = try await SessionPhone.start(isLocked: true)
