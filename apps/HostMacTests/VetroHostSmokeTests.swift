@@ -31,6 +31,7 @@ struct VetroHostSmokeTests {
         #expect(plist["LSApplicationCategoryType"] as? String == "public.app-category.utilities")
         #expect(plist["NSBonjourServices"] as? [String] == ["_vetro._udp"])
         #expect((plist["NSLocalNetworkUsageDescription"] as? String)?.contains("Vetro for Mac") == true)
+        #expect((plist["NSDownloadsFolderUsageDescription"] as? String)?.contains("Downloads") == true)
         #expect(plist["SUEnableAutomaticChecks"] as? Bool == true)
         let feedURL = (plist["SUFeedURL"] as? String) ?? ""
         let publicKey = (plist["SUPublicEDKey"] as? String) ?? ""
