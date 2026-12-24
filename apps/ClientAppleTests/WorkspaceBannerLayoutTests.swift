@@ -38,6 +38,27 @@ struct WorkspaceBannerLayoutTests {
         #expect(measured.videoFrame.insetBy(dx: -1, dy: -1).contains(measured.statusBannerFrame))
     }
 
+    @Test(
+        "Each button of a message has 44 points, and a long text uses more lines [control:banner-target]",
+        arguments: DynamicTypeSize.allCases
+    )
+    func bannerButtonHasAFullTarget(size: DynamicTypeSize) {
+        let button = UIHostingController(rootView: KitBannerButton(title: "Stop") {}.dynamicTypeSize(size))
+        let fit = button.sizeThatFits(in: CGSize(width: 300, height: 1000))
+        #expect(min(fit.width, fit.height) >= 44)
+
+        func height(_ text: String) -> CGFloat {
+            UIHostingController(rootView: KitBanner {
+                KitBannerSymbol(systemImage: "lock.fill")
+            } message: {
+                Text(verbatim: text)
+            } actions: {
+                KitBannerButton(title: "Unlock") {}
+            }.dynamicTypeSize(size)).sizeThatFits(in: CGSize(width: 402, height: 4000)).height
+        }
+        #expect(height(String(repeating: "The Mac is locked. ", count: 9)) > height("The Mac is locked."))
+    }
+
     private func measure(
         view: ScreenView,
         observation: FoldObservation,
