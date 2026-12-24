@@ -2,10 +2,16 @@ import CoreProtocol
 import Foundation
 import UIKit
 
+struct AcceptedDeviceDisplay: Equatable, Sendable {
+    let request: VirtualDisplayRequest
+    let textSize: MacTextSize
+}
+
 struct ClientDeviceDisplay: Equatable, Sendable {
     var choice = DeviceDisplayChoice.firstUse(isPad: false)
     var fit: DisplayFit?
     var sentRequest: VirtualDisplayRequest?
+    var accepted: AcceptedDeviceDisplay?
     var vetroDisplayID: UInt32?
     var isFirstRequestDue = false
 
@@ -90,10 +96,25 @@ extension WorkspaceStore {
         }
     }
 
-    func vetroDisplayAnswered(_: VirtualDisplayRequest, rejection: SurfaceRejectionReason?) {
-        if rejection == .virtualDisplayUnavailable, !isVirtualDisplayActive {
+    func vetroDisplayAnswered(_ request: VirtualDisplayRequest, rejection: SurfaceRejectionReason?) {
+        switch rejection {
+        case nil:
+            deviceDisplay.accepted = AcceptedDeviceDisplay(request: request, textSize: deviceDisplay.choice.textSize)
+        case .virtualDisplayUnavailable where !isVirtualDisplayActive:
             saveDeviceDisplayChoice { $0.isOn = false }
+        case .modeApplyRejected:
+            restoreAcceptedTextSize()
+        default:
+            break
         }
+    }
+
+    private func restoreAcceptedTextSize() {
+        guard let accepted = deviceDisplay.accepted, accepted.textSize != deviceDisplay.choice.textSize else {
+            return
+        }
+        saveDeviceDisplayChoice { $0.textSize = accepted.textSize }
+        deviceDisplay.sentRequest = accepted.request
     }
 
     func resetDeviceDisplayForSessionEnd() {
