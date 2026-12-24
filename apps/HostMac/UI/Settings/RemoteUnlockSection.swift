@@ -58,7 +58,7 @@ struct RemoteUnlockSection: View {
 
     var body: some View {
         let presentation = Self.statusPresentation(for: controller.biometricUnlock)
-        KitSectionHeader(title: "Remote Lock Screen Unlock")
+        KitSectionHeader(title: "Lock Screen")
         KitCard {
             KitRow(
                 glyph: KitRowGlyph(
@@ -148,7 +148,7 @@ struct RemoteUnlockSetupSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Enable Remote Lock Screen Unlock")
+            Text("Turn On Unlock With iPhone")
                 .font(.headline)
 
             Text(

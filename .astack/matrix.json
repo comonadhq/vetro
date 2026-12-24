@@ -2205,6 +2205,7 @@
         "client-setup-plain-words",
         "client-setup-plain-texts",
         "client-typed-words",
+        "mac-unlock-one-name",
         "client-mac-button-name",
         "client-pair-answer",
         "client-pair-reason-shows"

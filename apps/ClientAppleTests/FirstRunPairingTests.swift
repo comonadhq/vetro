@@ -84,6 +84,18 @@ struct FirstRunPairingTests {
         }
     }
 
+    @Test("The Mac app has one name for the unlock from the iPhone [control:mac-unlock-one-name]")
+    func macHasOneNameForTheUnlock() throws {
+        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "HostMac")
+        let files = try #require(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        let texts = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
+        #expect(texts.contains("title: \"Unlock With iPhone\""))
+        #expect(!texts.contains("Remote unlock"))
+        #expect(!texts.contains("Remote Lock Screen"))
+    }
+
     @Test("The phone shows a code only on a route that asks [control:client-code-only-when-asked]", arguments: [
         (["lan://127.0.0.1:50000"], nil, [false]),
         (["lan://127.0.0.1:50000", "cfq://one-two.trycloudflare.com"], nil, [false]),

@@ -63,7 +63,8 @@ extension HostSessionController {
             auditWriter: care.unlockAuditWriter
         )
         if !erased {
-            biometricUnlock.lastErrorMessage = "Remote unlock is off, but the Mac Keychain item could not be deleted."
+            biometricUnlock.lastErrorMessage =
+                "Unlock With iPhone is off, but the Mac Keychain item could not be deleted."
         }
         syncBiometricUnlockState()
         await broadcastCurrentHostLockState()
@@ -76,7 +77,7 @@ extension HostSessionController {
         let erased = unlockCoordinator.retryPendingEraseIfNeeded()
         if !erased {
             biometricUnlock.lastErrorMessage =
-                "Remote unlock is off, but the Mac Keychain item could not be deleted yet."
+                "Unlock With iPhone is off, but the Mac Keychain item could not be deleted yet."
         }
         syncBiometricUnlockState()
         await broadcastCurrentHostLockState()
@@ -94,7 +95,7 @@ extension HostSessionController {
             auditWriter: care.unlockAuditWriter
         )
         if !erased {
-            let message = "Remote unlock turned off after device removal, but the Keychain item could not be erased."
+            let message = "Unlock With iPhone turned off after the removal, but the Keychain item could not be deleted."
             biometricUnlock.lastErrorMessage = message
             lastError = HostErrorNotice(
                 area: .session,
