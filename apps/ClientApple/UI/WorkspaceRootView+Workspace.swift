@@ -42,6 +42,7 @@ extension WorkspaceRootView {
                 store.settleDeviceDisplay()
             }
         }
+        .ignoresSafeArea(.keyboard)
         .sensoryFeedback(.success, trigger: store.menus.pressCount)
         .modifier(
             HingeStateObserverModifier { posture, angle in

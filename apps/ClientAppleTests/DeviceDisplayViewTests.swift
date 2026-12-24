@@ -35,6 +35,25 @@ struct DeviceDisplayViewTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("The keyboard of the phone does not change the Mac display [control:device-display-ios-keyboard]")
+    func phoneKeyboardKeepsTheShape() async throws {
+        let phone = try await makePhone()
+        phone.store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        try await TestWindowLease.withWindow(frame: scene.screen.bounds) { window in
+            mount(phone.store, in: window)
+            try await waitForClientCondition { phone.store.deviceDisplay.fit != nil }
+            let fit = try #require(phone.store.deviceDisplay.fit)
+
+            let keyboard = KeyboardWatch()
+            phone.store.openMenuSearch()
+            try await waitForClientCondition(timeout: .seconds(5), label: "the keyboard") { keyboard.isShown }
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(phone.store.deviceDisplay.fit == fit)
+        }
+        await phone.store.disconnect(reason: "test complete")
+    }
+
     private func makePhone() async throws -> DisplayFocusClientFixture {
         try await makeDisplayFocusClientFixture(
             productivityConfig: ClientProductivityConfiguration(displaySettleTime: .milliseconds(30))
@@ -54,5 +73,24 @@ struct DeviceDisplayViewTests {
             info: info, surfaceRevision: revision, requestID: request
         ))
         try await waitForClientCondition { phone.store.displayFocusState.pendingRequestID == nil }
+    }
+}
+
+@MainActor
+private final class KeyboardWatch {
+    private(set) var isShown = false
+    private var watch: Task<Void, Never>?
+
+    init() {
+        watch = Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardDidShowNotification)
+                .map({ _ in }) {
+                self?.isShown = true
+            }
+        }
+    }
+
+    deinit {
+        watch?.cancel()
     }
 }
