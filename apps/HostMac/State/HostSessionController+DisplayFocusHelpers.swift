@@ -170,6 +170,7 @@ extension HostSessionController {
             requestID: activation.requestID,
             rejection: activation.rejection ?? .windowUnavailable
         )
+        surfaceState.hasDeferredWindowFallback = true
         await publishSurfaceOutcome(unavailable, sessionID: activation.sessionID, on: host)
     }
 

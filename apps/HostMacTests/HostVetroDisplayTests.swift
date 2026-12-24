@@ -130,6 +130,26 @@ struct HostVetroDisplayTests {
         #expect(shown.displayID == 1)
     }
 
+    @Test("A window that is gone before its start leaves a display [control:host-vetro-window-gone]")
+    func windowThatIsGoneLeavesADisplay() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        let window = try await firstWindow(harness)
+
+        await harness.captureSource.blockNextWindowStart(throwing: .windowNotFound(55))
+        let request = UUID()
+        try await harness.send(.focusWindow(requestID: request, identity: window))
+        await harness.captureSource.awaitWindowStartEntered()
+        await harness.captureSource.releaseBlockedWindowStart()
+
+        #expect(try await harness.answer(to: request).rejection == .windowUnavailable)
+        guard case let .display(shown) = try await harness.awaitNextSurfaceOutcome().surface else {
+            Issue.record("The next picture is no display")
+            return
+        }
+        #expect(shown.displayID == 1)
+    }
+
     @Test("The end of a display that is not on the screen keeps the picture [control:host-vetro-off-unseen]")
     func endOfAnUnseenDisplayKeepsThePicture() async throws {
         let harness = try await start()
