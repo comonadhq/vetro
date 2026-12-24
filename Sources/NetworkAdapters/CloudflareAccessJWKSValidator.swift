@@ -383,7 +383,7 @@ enum CloudflareJWSVerifier {
         }
         let modulus = try CloudflareJWSParser.decodeBase64URL(nRaw)
         let exponent = try CloudflareJWSParser.decodeBase64URL(eRaw)
-        guard modulus.count >= 256, !exponent.isEmpty else {
+        guard modulus.drop(while: { $0 == 0 }).count >= 256, !exponent.isEmpty else {
             throw .cloudflareAccessUnauthorized("RSA JWK key size below minimum")
         }
         let derKey = buildPKCS1RSAPublicKeyDER(modulus: modulus, exponent: exponent)

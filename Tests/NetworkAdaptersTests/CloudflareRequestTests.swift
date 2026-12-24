@@ -94,6 +94,41 @@ struct CloudflareRequestTests {
         let otherNames = ["Cf-Access-Jwt-Assertion": "a.b.c", "Accept": "x", "accept": "y"]
         #expect(CloudflareAccessJWKSValidator.extractJWT(fromHeaders: otherNames) == "a.b.c")
     }
+
+    @Test("Zero bytes do not make a short RSA key long enough [control:cf-rsa-length]", arguments: [
+        (bits: 1024, zeroBytes: 128, isAccepted: false),
+        (bits: 2048, zeroBytes: 1, isAccepted: true)
+    ])
+    func zeroBytesDoNotMakeAShortKeyLongEnough(bits: Int, zeroBytes: Int, isAccepted: Bool) async throws {
+        let fixture = try await makeRS256Fixture(kid: "rsa", bits: bits, zeroBytes: zeroBytes)
+        let validator = try CloudflareAccessJWKSValidator(
+            policy: CloudflareAccessPolicy(teamDomain: "team.cloudflareaccess.com", requiredAudience: "aud"),
+            fetcher: FixedKeyFetcher(keys: JSONSerialization.data(withJSONObject: ["keys": [fixture.jwk]])),
+            clock: { 1_800_000_000 }
+        )
+        let token = try fixture.signJWT([
+            "iss": "https://team.cloudflareaccess.com",
+            "aud": ["aud"],
+            "exp": 1_800_000_900
+        ])
+        if isAccepted {
+            #expect(try await validator.validate(jwt: token).issuer == "https://team.cloudflareaccess.com")
+        } else {
+            await #expect(throws: NetworkAdapterError.cloudflareAccessUnauthorized(
+                "RSA JWK key size below minimum"
+            )) {
+                _ = try await validator.validate(jwt: token)
+            }
+        }
+    }
+}
+
+private struct FixedKeyFetcher: CloudflareJWKSFetcher {
+    let keys: Data
+
+    func fetchJWKS(from _: URL) async throws(NetworkAdapterError) -> Data {
+        keys
+    }
 }
 
 private struct StubWeb: Sendable {
