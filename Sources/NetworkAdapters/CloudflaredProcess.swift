@@ -22,7 +22,7 @@ import Synchronization
             let pipe = Pipe()
             process.executableURL = request.executableURL
             process.arguments = request.arguments
-            process.environment = ProcessInfo.processInfo.environment.merging(request.environment) { _, new in new }
+            process.environment = request.environment
             process.standardOutput = readsStandardOutput ? pipe : FileHandle.nullDevice
             process.standardError = pipe
             do {

@@ -190,7 +190,7 @@ import TransportCore
         ) async throws(CloudflareSignInFailure) {
             let handle = try await launch(
                 arguments: ["tunnel", "--no-autoupdate", "login"],
-                environment: ["HOME": stagingDir.path],
+                environment: ["HOME": stagingDir.path, "PATH": "/usr/bin:/bin"],
                 failureKind: .cloudflaredUnavailable
             )
             let exitCode: Int32
