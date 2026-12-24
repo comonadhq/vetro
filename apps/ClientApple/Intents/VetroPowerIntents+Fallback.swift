@@ -15,6 +15,7 @@ struct FallbackPowerDependencies {
     let snapshotStore: WidgetSnapshotStore
     let reloadTimelines: @Sendable () -> Void
     let shortPowerSender: OSSurfacePowerCoordinator.ShortPowerActionSender?
+    var deviceLock = DeviceLockWatch()
 
     @MainActor
     static func live() -> Self {
@@ -72,7 +73,8 @@ extension OSSurfacePowerCoordinator {
                 )
             },
             clock: { Int64(Date().timeIntervalSince1970) },
-            onHostMissing: {}
+            onHostMissing: {},
+            deviceLock: dependencies.deviceLock
         )
     }
 
@@ -100,7 +102,7 @@ extension OSSurfacePowerCoordinator {
                 hostPublicKey: hostPublicKey,
                 canSendPowerFrame: canSendPowerFrame
             )
-            await tailnetLease.end(waitSeconds: 0.25)
+            await Task { await tailnetLease.end(waitSeconds: 0.25) }.value
             return outcome
         }
     }

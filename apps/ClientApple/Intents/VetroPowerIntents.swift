@@ -42,12 +42,25 @@ struct OSSurfacePowerCoordinator: Sendable {
     let updatePowerStateSnapshot: @Sendable (UUID, WidgetHostPowerState, Int64) async -> Void
     let clock: @Sendable () -> Int64
     let onHostMissing: @Sendable () async -> Void
+    var deviceLock = DeviceLockWatch()
 
     func runPowerIntent(
         hostID: UUID,
         action: PowerActionKind,
         source _: OSSurfacePowerSource = .appIntent
     ) async -> OSSurfacePowerExecutionResult {
+        let run = await deviceLock.run {
+            await runWhileUnlocked(hostID: hostID, action: action)
+        }
+        switch run.value {
+        case .failed(.appLocked) where run.deviceLocked:
+            return .failed(.keychainLocked)
+        default:
+            return run.value
+        }
+    }
+
+    private func runWhileUnlocked(hostID: UUID, action: PowerActionKind) async -> OSSurfacePowerExecutionResult {
         let initialAuth = await authorizationState()
         if let blocked = blockedError(from: initialAuth, expectedGeneration: initialAuth.lockGeneration) {
             return .failed(blocked)
@@ -76,9 +89,13 @@ struct OSSurfacePowerCoordinator: Sendable {
                 resolved.identityKey,
                 canSendPowerFrame
             )
-            if case .cancelled = outcome {
-                let blocked = await checkAuthorizationError(expectedGeneration: expectedGeneration) ?? .appLocked
-                return .failed(blocked)
+            switch outcome {
+            case .cancelled, .unreachable:
+                if let blocked = await checkAuthorizationError(expectedGeneration: expectedGeneration) {
+                    return .failed(blocked)
+                }
+            default:
+                break
             }
             return await finalizeOutcome(
                 outcome,

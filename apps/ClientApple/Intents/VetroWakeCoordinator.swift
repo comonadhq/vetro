@@ -69,8 +69,21 @@ struct OSSurfaceWakeCoordinator: Sendable {
     let clock: @Sendable () -> Int64
     let timeoutSeconds: TimeInterval
     let onHostMissing: @Sendable () async -> Void
+    var deviceLock = DeviceLockWatch()
 
     func runWakeIntent(hostID: UUID) async -> OSSurfaceWakeExecutionResult {
+        let run = await deviceLock.run {
+            await runWhileUnlocked(hostID: hostID)
+        }
+        switch run.value {
+        case .failed(.appLocked) where run.deviceLocked, .failed(.cancelled) where run.deviceLocked:
+            return .failed(.keychainLocked)
+        default:
+            return run.value
+        }
+    }
+
+    private func runWhileUnlocked(hostID: UUID) async -> OSSurfaceWakeExecutionResult {
         let initialAuth = await authorizationState()
         if let blocked = blockedError(from: initialAuth, expectedGeneration: initialAuth.lockGeneration) {
             return .failed(blocked)
@@ -285,6 +298,7 @@ struct FallbackWakeDependencies {
     let hasLocalNetwork: @Sendable () async -> Bool
     let wakeExecutor: OSSurfaceWakeCoordinator.WakeExecutor?
     let timeoutSeconds: TimeInterval
+    var deviceLock = DeviceLockWatch()
 
     @MainActor
     static func live() -> Self {
@@ -345,7 +359,8 @@ extension OSSurfaceWakeCoordinator {
             },
             clock: { Int64(Date().timeIntervalSince1970) },
             timeoutSeconds: dependencies.timeoutSeconds,
-            onHostMissing: {}
+            onHostMissing: {},
+            deviceLock: dependencies.deviceLock
         )
     }
 }

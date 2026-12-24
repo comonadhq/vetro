@@ -53,6 +53,7 @@
     "docs/reference/b20-s3-first-run-contract.md",
     "docs/reference/b20-s7-practice-contract.md",
     "docs/reference/power-request-contract.md",
+    "docs/reference/phone-request-contract.md",
     "docs/reference/b20-s8-function-homes-contract.md",
     "docs/reference/b20-s9-function-search-contract.md",
     "docs/reference/b20-s10-first-screen-macs-contract.md",
@@ -301,6 +302,7 @@
     "apps/ClientAppleTests/ClientPlanAccessTests.swift",
     "Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift",
     "apps/HostMacTests/HostPowerAuthorityTests.swift",
+    "apps/ClientAppleTests/PhonePowerRequestTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
@@ -2387,6 +2389,12 @@
         "quick-lock-once",
         "quick-lock-after-refusal",
         "quick-lock-fresh"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-1",
+      "controls": [
+        "fallback-ends-at-lock"
       ]
     },
     {
