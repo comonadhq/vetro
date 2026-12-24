@@ -102,7 +102,7 @@ struct PairingSheetView: View {
     }
 
     private func show(_ next: PairingSheetPage) {
-        attempt.lookAgain()
+        attempt.clearError()
         page = next
     }
 
@@ -127,8 +127,8 @@ private extension PairingSheetView {
             palette.card.color
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
-                    if attempt.scan == .waitingForTap {
-                        StoppedScannerView(onScan: attempt.lookAgain)
+                    if attempt.needsTap(in: store) {
+                        StoppedScannerView { attempt.lookAgain(in: store) }
                     } else {
                         QRCameraScannerView(
                             onScannedCode: { code in

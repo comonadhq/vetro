@@ -87,6 +87,34 @@ struct PairingSheetTests {
         #expect(text.localizedCaseInsensitiveContains("Sign in to your tailnet"))
     }
 
+    @Test("The camera sends nothing while a code waits for Tailscale [control:client-pair-waiting-camera]")
+    func cameraWaitsWithTheCode() async throws {
+        let transport = CodeWatchingTransport()
+        let store = try join.makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            transportFactory: { _ in transport }
+        )
+        let uri = try ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion)
+        let waiting = try store.pendingTailnetPairing(
+            after: .unreached,
+            uri: uri,
+            payload: QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: 1500)
+        )
+        store.pendingTailnetPairing = waiting
+        let attempt = PairingAttempt()
+        attempt.scanned(uri, in: store) { _ in }
+        #expect(!attempt.isRunning)
+        #expect(store.pendingTailnetPairing == waiting)
+
+        attempt.lookAgain(in: store)
+        #expect(store.pendingTailnetPairing == nil)
+        attempt.scanned(uri, in: store) { _ in }
+        try await waitForClientCondition { !attempt.isRunning }
+        #expect(await transport.gaveCode.count == 1)
+    }
+
     @Test("A closed sheet forgets the code that waits for Tailscale [control:client-pair-close-forgets]")
     func closedSheetForgetsTheWaitingCode() async throws {
         let transport = RecordingRouteTransport(failHosts: ["192.168.1.20": .connectionFailed("timed out")])

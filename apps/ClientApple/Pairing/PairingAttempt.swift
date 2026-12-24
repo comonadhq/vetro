@@ -113,7 +113,7 @@ final class PairingAttempt {
         in store: WorkspaceStore,
         onEnd: @escaping @MainActor (PairingEnd) -> Void
     ) {
-        guard scan == .looking, !deadCodes.contains(code) else {
+        guard scan == .looking, !needsTap(in: store), !deadCodes.contains(code) else {
             return
         }
         start(.qrURI(code), in: store, onEnd: onEnd)
@@ -162,11 +162,24 @@ final class PairingAttempt {
         errorMessage = message
     }
 
-    func lookAgain() {
-        errorMessage = nil
-        if scan == .waitingForTap {
+    func needsTap(in store: WorkspaceStore) -> Bool {
+        switch scan {
+        case .looking: store.pendingTailnetPairing != nil
+        case .stopped: false
+        case .waitingForTap: true
+        }
+    }
+
+    func lookAgain(in store: WorkspaceStore) {
+        store.pendingTailnetPairing = nil
+        clearError()
+        if !isRunning {
             scan = .looking
         }
+    }
+
+    func clearError() {
+        errorMessage = nil
     }
 
     private static func pair(

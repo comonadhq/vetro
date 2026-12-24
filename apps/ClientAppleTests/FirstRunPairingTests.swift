@@ -151,7 +151,7 @@ struct FirstRunPairingTests {
         #expect(attempt.errorMessage?.key == "Another device controls this Mac. End that Session, then pair again.")
         #expect(attempt.scan == .waitingForTap)
 
-        attempt.lookAgain()
+        attempt.lookAgain(in: store)
         #expect(attempt.errorMessage == nil)
         attempt.scanned(code, in: store) { _ in }
         try await waitForClientCondition { !attempt.isRunning }
