@@ -229,7 +229,7 @@
     "apps/HostMacTests/HostBiometricUnlockConsoleGuardTests.swift",
     "apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift",
     "apps/ClientAppleTests/ClientBiometricUnlockTests.swift",
-    "apps/ClientAppleTests/ClientBiometricUnlockTests+Owner.swift",
+    "apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift",
     "Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift",
     "Tests/NetworkAdaptersTests/ReconnectReplayDoSTests.swift",
     "Tests/NetworkAdaptersTests/TailnetIngressScopeTests.swift",

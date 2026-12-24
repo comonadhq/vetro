@@ -58,10 +58,10 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 | UNLOCK-6 | `client-biometric-unlock` | `apps/ClientAppleTests/ClientBiometricUnlockTests.swift` | "iPad idiom hides and refuses Mac unlock with 0 biometric prompts and 0 wire requests" |
 | UNLOCK-6 | `client-localization-export` | `scripts/check-client-localizations.sh` | "VetroClient and VetroWidgets Release localizations verified" |
 | UNLOCK-6 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient and VetroWidgets Release archive verified" |
-| UNLOCK-7 | `app-lock-after-prompt` | `apps/ClientAppleTests/ClientBiometricUnlockTests+Owner.swift` | "An unlock prompt that ends in an inactive app locks Vetro at once" |
-| UNLOCK-8 | `unlock-pairing-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockTests+Owner.swift` | "An iPhone with other biometrics than at the Pairing asks for no unlock" |
-| UNLOCK-8 | `unlock-pairing-saves-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockTests+Owner.swift` | "Each Pairing saves the biometrics of that moment" |
-| UNLOCK-9 | `unlock-plan-ends` | `apps/ClientAppleTests/ClientBiometricUnlockTests+Owner.swift` | "A plan that ends stops an open unlock prompt" |
+| UNLOCK-7 | `app-lock-after-prompt` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "An unlock prompt that ends in an inactive app locks Vetro at once" |
+| UNLOCK-8 | `unlock-pairing-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "An iPhone with other biometrics than at the Pairing asks for no unlock" |
+| UNLOCK-8 | `unlock-pairing-saves-biometrics` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "Each Pairing saves the biometrics of that moment" |
+| UNLOCK-9 | `unlock-plan-ends` | `apps/ClientAppleTests/ClientBiometricUnlockOwnerTests.swift` | "A plan that ends stops an open unlock prompt" |
 
 ## Formal model
 
