@@ -47,6 +47,9 @@ struct StartTests {
             phone.store.selectScreenTool(.pointer)
             await phone.store.disconnect(reason: "user disconnected")
         }
+        phone.store.changeStart { $0.macs[phone.studio.publicKeyHex] = MacStart(view: .split) }
+        #expect(phone.store.startChoices.setup(of: phone.studio.publicKeyHex).view == .split)
+        #expect(phone.store.startChoices.setup(of: phone.laptop.publicKeyHex).view == .full)
         phone.store.changeStart { $0.macs[phone.studio.publicKeyHex] = MacStart() }
         #expect(phone.store.startChoices.setup(of: phone.studio.publicKeyHex) == phone.store.startChoices.setup)
     }
