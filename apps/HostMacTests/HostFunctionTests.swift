@@ -117,6 +117,8 @@ struct HostSources {
         "signInToCloudflare(": ["HostCloudflareSectionView.swift"],
         "revokePeer(": ["DevicesPane.swift"],
         "sendTestApproval(": ["ApprovalsPane.swift"],
+        "previewAgentHook(": ["AgentHookSection.swift"],
+        "turnOffAgentHook(": ["AgentHookSection.swift"],
         "checkForUpdates(": ["GeneralPane.swift"],
         "setIncludesBetaUpdates(": ["GeneralPane.swift"],
         "disableRemoteUnlock(": ["RemoteUnlockSection.swift"],
@@ -189,7 +191,7 @@ private extension HostSettingsPane {
         switch self {
         case .remoteAccess: ["RemoteAccessPane.swift", "TailnetGroup.swift", "HostCloudflareSectionView.swift"]
         case .devices: ["DevicesPane.swift"]
-        case .approvals: ["ApprovalsPane.swift"]
+        case .approvals: ["ApprovalsPane.swift", "AgentHookSection.swift"]
         case .general: ["GeneralPane.swift"]
         case .permissions: ["PermissionsPane.swift", "RemoteUnlockSection.swift"]
         }

@@ -1,3 +1,4 @@
+import AgentHook
 import CryptoNoise
 import Foundation
 import NetworkAdapters
@@ -10,6 +11,8 @@ enum PaneFixture: View {
     case devices
     case approvals
     case approvalsWaiting
+    case approvalsAgentOn
+    case approvalsAgentPaused
     case permissions
     case permissionsSomeApps
     case permissionsShortcutWarning
@@ -22,8 +25,15 @@ enum PaneFixture: View {
         switch self {
         case .general: .general
         case .devices: .devices
-        case .approvals, .approvalsWaiting: .approvals
+        case .approvals, .approvalsWaiting, .approvalsAgentOn, .approvalsAgentPaused: .approvals
         case .permissions, .permissionsSomeApps, .permissionsShortcutWarning: .permissions
+        }
+    }
+
+    fileprivate var height: CGFloat {
+        switch self {
+        case .approvalsAgentOn, .approvalsAgentPaused: 720
+        default: 560
         }
     }
 
@@ -41,6 +51,14 @@ enum PaneFixture: View {
         case .approvalsWaiting:
             let host = makeRemoteSetupHost(hostTailnet: nil)
             host.approvalTest = .waiting(deviceName: "iPhone 18 Pro")
+            return host
+        case .approvalsAgentOn, .approvalsAgentPaused:
+            let host = makeRemoteSetupHost(hostTailnet: nil)
+            host.agentHook.services.settings.save(AgentHookPlace.settings())
+            host.agentHook.server = AgentHookServer(path: "") { _, _ in }
+            for _ in 1 ... (self == .approvalsAgentPaused ? AgentHookPause.mostRefusals : 1) {
+                host.agentHook.pause.note(isRefusal: true, at: .now)
+            }
             return host
         case .permissions:
             let host = makeRemoteSetupHost(hostTailnet: nil)
@@ -133,9 +151,30 @@ private struct PaneScreen: View {
                 lifecycleStore: lifecycleStore,
                 route: .constant(HostSettingsRoute(pane: fixture.pane))
             )
-            .frame(width: 880, height: 560)
+            .frame(width: 880, height: fixture.height)
         case let .failure(error):
             Text(verbatim: "The \(fixture) fixture failed: \(error)")
+        }
+    }
+}
+
+struct AgentHookSheetFixture: View {
+    @State private var host = makeRemoteSetupHost(hostTailnet: nil)
+    @State private var change: AgentHookChange?
+
+    init() {
+        let settings = Data("{\n  \"model\": \"opus\"\n}\n".utf8)
+        let before = try? AgentHookSettings(settings)
+        let after = try? before?.turningOn(helper: "/Applications/VetroHost.app" + AgentHookSettings.helperPath)
+        let change = after.map {
+            AgentHookChange(file: AgentHookPlace.settings(), before: before, withoutVetro: before, after: $0)
+        }
+        _change = State(initialValue: change)
+    }
+
+    var body: some View {
+        if let change {
+            AgentHookSheet(controller: host, change: change)
         }
     }
 }

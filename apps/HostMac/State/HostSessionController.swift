@@ -74,6 +74,7 @@ final class HostSessionController {
     var remoteUpdate: HostRemoteUpdateState
     var biometricUnlock: HostBiometricUnlockState
     var approvalTest = HostApprovalTest.notSent
+    var agentHook: HostAgentHookState
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -202,6 +203,7 @@ final class HostSessionController {
         powerServices: HostPowerServices = HostPowerServices(),
         careServices: HostCareServices = HostCareServices(),
         unlockServices: HostUnlockServices = HostUnlockServices(),
+        agentHookServices: HostAgentHookServices = .temporary(),
         remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil,
         remoteUpdateRelaunchDefaults: UserDefaults? = nil,
         localProtocolFeatures: ProtocolFeatureSet = .v1Baseline,
@@ -252,6 +254,7 @@ final class HostSessionController {
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
         unlockPasswordInjector = inputInjector
         (unlockCoordinator, approvalDesk) = Self.makeUnlockParts(unlockServices, enableBonjour, clock)
+        agentHook = HostAgentHookState(services: agentHookServices)
         biometricUnlock = Self.makeUnlockState(unlockCoordinator, resolvedPower)
         remoteUpdate = Self.makeRemoteUpdateState(remoteUpdateDriver, remoteUpdateRelaunchDefaults)
         self.identityStore = identityStore
@@ -348,6 +351,7 @@ extension HostSessionController {
         followTailnetNodeState()
         installRemoteUpdateCallbacks()
         unlockCoordinator.onAutomaticErase = { [weak self] in self?.syncBiometricUnlockState() }
+        startAgentHookIfOn()
     }
 
     func startHosting(port: UInt16 = 0) async throws {

@@ -126,6 +126,7 @@ enum HostAppBootstrap {
             unlockServices: HostUnlockServices(
                 settings: HostRemoteUnlockSettings(defaults: liveDefaults)
             ),
+            agentHookServices: .live(defaults: liveDefaults),
             remoteUpdateDriver: remoteUpdateDriver,
             remoteUpdateRelaunchDefaults: liveDefaults,
             onlyThisDisplay: onlyThisDisplay,

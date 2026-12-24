@@ -59,6 +59,7 @@ struct ApprovalsPane: View {
                 text: "A request reaches a device only while it controls this Mac and Vetro is open there. "
                     + "No answer in 2 minutes means no. View-Only stops each request."
             )
+            AgentHookSection(controller: controller)
         }
     }
 }

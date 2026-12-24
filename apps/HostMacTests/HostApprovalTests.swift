@@ -152,12 +152,12 @@ struct HostApprovalTests {
     }
 }
 
-private struct ApprovalEnding: Equatable {
+struct ApprovalEnding: Equatable {
     let id: UUID
     let end: ApprovalEnd
 }
 
-private extension BiometricUnlockTestHarness {
+extension BiometricUnlockTestHarness {
     func nextApprovalRequest() async throws -> ApprovalRequest {
         try await awaitMessage { message in
             if case let .approvalRequest(request) = message { request } else { nil }

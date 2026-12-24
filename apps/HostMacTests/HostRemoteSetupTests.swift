@@ -394,7 +394,8 @@ func makeRemoteSetupHost(
     openURL: @escaping @MainActor (URL) -> Void = { _ in },
     cloudflareConfigStore: HostCloudflareConfigStore? = nil,
     accessibilityChecker: any AccessibilityPermissionChecking = StubAccessibilityChecker(trusted: true),
-    screenRecordingChecker: any ScreenRecordingPermissionChecking = StubScreenRecordingChecker(granted: true)
+    screenRecordingChecker: any ScreenRecordingPermissionChecking = StubScreenRecordingChecker(granted: true),
+    agentHookServices: HostAgentHookServices = .temporary()
 ) -> HostSessionController {
     HostSessionController(
         hostStaticKey: NoisePrivateKey(),
@@ -410,6 +411,7 @@ func makeRemoteSetupHost(
         cloudflareConfigStore: cloudflareConfigStore,
         clock: clock,
         remoteSetupClock: remoteSetupClock,
+        agentHookServices: agentHookServices,
         openURL: openURL
     )
 }

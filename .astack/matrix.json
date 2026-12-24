@@ -63,6 +63,7 @@
     "docs/reference/b20-s10-first-screen-macs-contract.md",
     "docs/reference/b20-s11-open-window-contract.md",
     "docs/reference/approval-contract.md",
+    "docs/reference/agent-permission-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
@@ -383,6 +384,12 @@
     "Tests/CoreProtocolTests/ApprovalInboxTests.swift",
     "apps/ClientAppleTests/ApprovalPanelTests.swift",
     "apps/ClientAppleTests/ApprovalPlacementTests.swift",
+    "Tests/CoreProtocolTests/AgentCommandTests.swift",
+    "Tests/AgentHookTests/AgentHookRequestTests.swift",
+    "Tests/AgentHookTests/AgentHookServerTests.swift",
+    "Tests/AgentHookTests/AgentHookSettingsTests.swift",
+    "apps/HostMacTests/HostAgentHookSettingsTests.swift",
+    "apps/HostMacTests/HostAgentHookTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -3806,6 +3813,87 @@
         "approval-short-result",
         "approval-large-answers",
         "approval-strip-no-answer"
+      ]
+    },
+    {
+      "criterion": "AGENT-1",
+      "controls": [
+        "agent-command-wire",
+        "agent-command-limits",
+        "agent-command-feature"
+      ]
+    },
+    {
+      "criterion": "AGENT-2",
+      "controls": [
+        "agent-request-fields",
+        "agent-request-rights",
+        "agent-answer-output"
+      ]
+    },
+    {
+      "criterion": "AGENT-3",
+      "controls": [
+        "agent-link-answer",
+        "agent-link-closed",
+        "agent-link-gone",
+        "agent-link-private",
+        "agent-link-places",
+        "agent-link-stop",
+        "agent-link-taken"
+      ]
+    },
+    {
+      "criterion": "AGENT-4",
+      "controls": [
+        "agent-settings-undo",
+        "agent-settings-empty",
+        "agent-settings-own-text",
+        "agent-settings-tools",
+        "agent-settings-add",
+        "agent-settings-moved",
+        "agent-settings-foreign",
+        "agent-settings-refused",
+        "host-agent-change",
+        "host-agent-replace",
+        "host-agent-old-problem",
+        "host-agent-entry-left",
+        "host-agent-file",
+        "host-agent-stale",
+        "host-agent-restart"
+      ]
+    },
+    {
+      "criterion": "AGENT-5",
+      "controls": [
+        "host-agent-allow",
+        "host-agent-deny",
+        "host-agent-no-decision",
+        "host-agent-gone",
+        "host-agent-off",
+        "host-agent-quit"
+      ]
+    },
+    {
+      "criterion": "AGENT-6",
+      "controls": [
+        "host-agent-pause",
+        "host-agent-pause-time"
+      ]
+    },
+    {
+      "criterion": "AGENT-7",
+      "controls": [
+        "agent-hidden-marks",
+        "agent-unusual-signs",
+        "agent-long-line",
+        "approval-read-first",
+        "approval-command-end",
+        "approval-command-low-screen",
+        "approval-command-text",
+        "approval-command-rows",
+        "approval-command-strip",
+        "approval-command-ended"
       ]
     },
     {

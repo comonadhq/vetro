@@ -200,6 +200,53 @@ targets:
       - target: CoreProtocol_macOS
         embed: false
 
+  AgentHook:
+    type: framework
+    platform: macOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: Sources/AgentHook
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: AgentHook
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+
+  VetroAsk:
+    type: tool
+    platform: macOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: apps/HostAgentHook
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.host.ask
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+      configs:
+        Debug:
+          CODE_SIGN_IDENTITY: "-"
+        SelfHostedDebug:
+          CODE_SIGN_IDENTITY: "-"
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Developer ID Application"
+          DEVELOPMENT_TEAM: 2NXKTJVY86
+          OTHER_CODE_SIGN_FLAGS: "--timestamp"
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+        SelfHostedRelease:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Developer ID Application"
+          DEVELOPMENT_TEAM: 2NXKTJVY86
+          OTHER_CODE_SIGN_FLAGS: "--timestamp"
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+    dependencies:
+      - target: AgentHook
+        embed: false
+
   VirtualDisplaySPI:
     type: framework
     platform: macOS
@@ -356,6 +403,8 @@ targets:
         embed: false
       - target: AccessibilityReader
         embed: false
+      - target: AgentHook
+        embed: false
       - target: VirtualDisplaySPI
         embed: false
       - target: VirtualDisplayRuntime
@@ -367,6 +416,12 @@ targets:
         copy:
           destination: wrapper
           subpath: Contents/Library/LoginItems
+      - target: VetroAsk
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
 
   VetroHostTests:
     type: bundle.unit-test
@@ -400,6 +455,9 @@ targets:
         embed: false
         link: false
       - target: InputEngine
+        embed: false
+        link: false
+      - target: AgentHook
         embed: false
         link: false
       - target: AccessibilityReader

@@ -57,7 +57,7 @@ final class HostApprovalDesk {
 
     private let nonceGenerator: @Sendable () -> Data
     private let clock: any Clock<Duration>
-    private let monotonicNow: @Sendable () -> ContinuousClock.Instant
+    let monotonicNow: @Sendable () -> ContinuousClock.Instant
 
     private var ledger = ApprovalLedger()
     private var events: AsyncStream<ApprovalEvent>.Continuation?

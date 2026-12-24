@@ -194,6 +194,7 @@ extension HostSessionController {
         remoteUpdate.committedRelaunchResume = nil
         remoteUpdate.authorityGate.clearRelaunchCommitted()
         remoteUpdate.resetFlowState()
+        startAgentHookIfOn()
         refreshRemoteUpdateAuthorityGate()
         let failureTask = enqueueRemoteUpdateAuditAndSend { [weak self] in
             guard let self, let committedPeer else { return }
@@ -231,6 +232,7 @@ extension HostSessionController {
         remoteUpdate.committedRelaunchResume = nil
         remoteUpdate.authorityGate.clearRelaunchCommitted()
         remoteUpdate.resetFlowState()
+        startAgentHookIfOn()
         await (committedPeer?.host ?? sessionArbiter)?.resumeAcceptingNewSessionsAfterFailedUpdate()
         if let committedPeer {
             _ = await recordHostUpdateAudit(
