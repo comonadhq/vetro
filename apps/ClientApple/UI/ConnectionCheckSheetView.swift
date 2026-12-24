@@ -195,24 +195,27 @@ private struct ConnectionCheckRouteRow: View {
             )
             .padding(.top, 2)
             VStack(alignment: .leading, spacing: 6) {
-                nameLine {
-                    Text(result.route.localizedDisplayName)
-                        .font(.body)
-                        .foregroundStyle(palette.textPrimary.color)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    statusBadge
-                }
-                Text(verbatim: result.route.canonicalString)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(palette.textSecondary.color)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if let detailLine {
-                    Text(detailLine)
-                        .font(.footnote)
+                VStack(alignment: .leading, spacing: 6) {
+                    nameLine {
+                        Text(result.route.localizedDisplayName)
+                            .font(.body)
+                            .foregroundStyle(palette.textPrimary.color)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        statusBadge
+                    }
+                    Text(verbatim: result.route.canonicalString)
+                        .font(.caption.monospaced())
                         .foregroundStyle(palette.textSecondary.color)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let detailLine {
+                        Text(detailLine)
+                            .font(.footnote)
+                            .foregroundStyle(palette.textSecondary.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .accessibilityElement(children: .combine)
                 if let action = routeAction {
                     Button(action: action.perform) {
                         Text(action.title)
