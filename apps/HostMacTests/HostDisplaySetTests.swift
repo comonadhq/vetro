@@ -45,6 +45,18 @@ struct HostDisplaySetTests {
         #expect(try next.surface == (Self.surface(of: resized)))
         await harness.controller.handleSystemDisplaysReconfigured()
         #expect(harness.controller.activeSurfaceOutcome?.surfaceRevision == next.surfaceRevision)
+
+        let moved = DisplayBounds(originX: 1920, originY: 0, width: 1440, height: 900)
+        harness.captureSource.displayBounds.set(moved)
+        await harness.controller.handleSystemDisplaysReconfigured()
+        let last = try await harness.awaitNextSurfaceOutcome()
+        #expect(last.surfaceRevision == next.surfaceRevision + 1)
+        let input = await harness.controller.inputEngine.currentSurfaceState
+        guard case let .ready(.display(_, _, clickArea)) = input else {
+            Issue.record("The Mac takes no clicks")
+            return
+        }
+        #expect(clickArea == moved)
     }
 
     @Test("A request that starts during a display check keeps its answer [control:host-display-set-late]")

@@ -1,15 +1,31 @@
 import CapturePipeline
 import CoreProtocol
 import Foundation
+import InputEngine
+import Synchronization
 
 protocol DisplayListDouble: Actor {
     var displays: [DisplayDescriptor] { get }
     func setDisplays(_ next: [DisplayDescriptor])
 }
 
+final class DisplayBoundsBox: Sendable {
+    private let current = Mutex(DisplayBounds.defaultBounds)
+
+    var value: DisplayBounds {
+        current.withLock { $0 }
+    }
+
+    func set(_ bounds: DisplayBounds) {
+        current.withLock { $0 = bounds }
+    }
+}
+
 actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, DisplayListDouble {
+    nonisolated let displayBounds = DisplayBoundsBox()
     private let heldStartGate = UnlockAsyncTestGate()
     private let heldListGate = UnlockAsyncTestGate()
+    private let heldWindowListGate = UnlockAsyncTestGate()
     private(set) var displays: [DisplayDescriptor]
     private var windows: [AdvertisedWindowEntry]
     private var starts = 0
@@ -46,6 +62,9 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     func holdNextStart() async { await heldStartGate.arm() }
     func awaitHeldStart() async { await heldStartGate.awaitEntered() }
     func releaseHeldStart() async { await heldStartGate.release() }
+    func holdNextWindowList() async { await heldWindowListGate.arm() }
+    func awaitHeldWindowList() async { await heldWindowListGate.awaitEntered() }
+    func releaseHeldWindowList() async { await heldWindowListGate.release() }
     func holdNextList() async { await heldListGate.arm() }
     func awaitHeldList() async { await heldListGate.awaitEntered() }
     func releaseHeldList() async { await heldListGate.release() }
@@ -117,7 +136,8 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     }
 
     func listWindows(catalogRevision: UInt64) async throws(CaptureError) -> [AdvertisedWindowEntry] {
-        windows.compactMap { entry in
+        await heldWindowListGate.pauseIfArmed()
+        return windows.compactMap { entry in
             guard let id = try? WindowIdentity(
                       windowID: entry.descriptor.identity.windowID,
                       ownerPID: entry.descriptor.identity.ownerPID,

@@ -221,6 +221,7 @@ final class BiometricUnlockTestHarness {
         parts: HarnessControllerDeps
     ) throws -> HostSessionController {
         let clockBox = parts.clockBox
+        let displayBounds = parts.captureSource.displayBounds
         return try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
@@ -230,7 +231,7 @@ final class BiometricUnlockTestHarness {
             inputInjector: parts.injector,
             accessibilityChecker: parts.accessibilityChecker,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds },
+            displayBoundsResolver: { _ in displayBounds.value },
             virtualDisplayManager: parts.virtualDisplays,
             tailnetSettings: makeIsolatedHostTailnetSettings(),
             clock: { clockBox.now() },
