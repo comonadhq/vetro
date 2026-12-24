@@ -47,7 +47,7 @@ public struct CloudflareAccessPolicy: Equatable, Sendable {
         allowedEmails: Set<String>? = nil,
         allowedClockSkewSeconds: Int64 = 30
     ) {
-        let normalizedTeam = teamDomain.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+        let normalizedTeam = teamDomain.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")).lowercased()
         if normalizedTeam.hasPrefix("https://") {
             expectedIssuer = normalizedTeam
         } else {

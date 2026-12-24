@@ -70,6 +70,20 @@ struct CloudflareRequestTests {
             #expect(!stub.requests.contains("http://assets.example/plain"))
         }
     #endif
+
+    @Test("A team domain that is no plain host name is refused [control:cf-team-domain]", arguments: [
+        "team.cloudflareaccess.com?x=1", "team.cloudflareaccess.com#f", "user:pw@team.cloudflareaccess.com",
+        "team.cloudflareaccess.com:8443", "team.cloudflareaccess.com/path", "http://team.cloudflareaccess.com",
+        "localhost"
+    ])
+    func teamDomainThatIsNoHostNameIsRefused(domain: String) {
+        let refusal = NetworkAdapterError.cloudflareJWKSUnavailable("invalid Cloudflare Access team domain")
+        #expect(throws: refusal) {
+            _ = try CloudflareAccessJWKSValidator(
+                policy: CloudflareAccessPolicy(teamDomain: domain, requiredAudience: "aud")
+            )
+        }
+    }
 }
 
 private struct StubWeb: Sendable {

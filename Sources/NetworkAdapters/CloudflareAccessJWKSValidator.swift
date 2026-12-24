@@ -91,9 +91,9 @@ public actor CloudflareAccessJWKSValidator {
         cacheTTLSeconds: Int64 = 900,
         minRefreshIntervalSeconds: Int64 = 30
     ) throws(NetworkAdapterError) {
-        guard let url = URL(string: "\(policy.expectedIssuer)/cdn-cgi/access/certs"),
-              url.scheme?.lowercased() == "https",
-              url.host != nil
+        let teamHost = String(policy.expectedIssuer.dropFirst("https://".count))
+        guard CloudflareHostname(validating: teamHost)?.rawValue == teamHost,
+              let url = URL(string: "\(policy.expectedIssuer)/cdn-cgi/access/certs")
         else {
             throw .cloudflareJWKSUnavailable("invalid Cloudflare Access team domain")
         }
