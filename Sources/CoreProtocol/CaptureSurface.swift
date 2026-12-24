@@ -46,6 +46,7 @@ public struct RetinaDisplayMode: Equatable, Sendable {
     public static let maxPixelHeight: UInt32 = 3200
     private static let minShortSide = 480.0
     private static let minLongSide = 640.0
+    private static let minSide: UInt32 = 320
 
     public let pointWidth: UInt32
     public let pointHeight: UInt32
@@ -88,7 +89,7 @@ public struct RetinaDisplayMode: Equatable, Sendable {
     }
 
     private static func evenPoints(_ value: Double) -> UInt32 {
-        UInt32((value / 2).rounded()) * 2
+        max(minSide, UInt32((value / 2).rounded()) * 2)
     }
 }
 

@@ -13,7 +13,9 @@ struct CaptureSurfaceTests {
             ShapeCase(viewport: (2752, 2064), points: (1376, 1032)),
             ShapeCase(viewport: (2580, 3440), points: (1200, 1600)),
             ShapeCase(viewport: (400, 300), points: (640, 480)),
-            ShapeCase(viewport: (6000, 1000), points: (2560, 426))
+            ShapeCase(viewport: (6000, 1000), points: (2560, 426)),
+            ShapeCase(viewport: (ViewportPixels.maxDimension, ViewportPixels.minDimension), points: (2560, 320)),
+            ShapeCase(viewport: (ViewportPixels.minDimension, ViewportPixels.maxDimension), points: (320, 1600))
         ]
     )
     func displayKeepsTheShape(shape: ShapeCase) throws {
