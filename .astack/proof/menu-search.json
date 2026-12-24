@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "menu-search",
-  "base": "73cccf5fd46a0ca60387a97f5e8d044acbf0ef8f",
+  "base": "b03c16f6bb6d0a33a3434d20fa6c520afba5b62a",
   "scope": [
     {
       "path": "Sources/AccessibilityReader/**",
