@@ -34,4 +34,22 @@ extension FirstPracticeTests {
         }
         await store.disconnect(reason: "done")
     }
+
+    @Test("A pairing ends the Session that opened under its page [control:client-pair-ends-session]")
+    func pairingEndsAnOpenSession() async throws {
+        let session = GatedOrderTransport(pauseFirstInput: false)
+        let store = try await Self.connect(
+            Defaults(hasEndedPractice: true).values,
+            transport: session,
+            pairing: GatedOrderTransport(pauseFirstInput: false)
+        )
+
+        _ = try await store.pairWithQRURI(
+            FirstRunPairingTests.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()
+        )
+
+        #expect(await session.closed)
+        #expect(store.activeTransport == nil)
+        #expect(store.connectionState == .disconnected)
+    }
 }

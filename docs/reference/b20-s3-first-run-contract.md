@@ -62,7 +62,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 - Given no paired Mac, then the first page names the address for Vetro for Mac and sends it with one button [criterion:FIRST-ADDRESS-1].
 - Given a finished scan, then the Session opens with 0 more taps [criterion:FIRST-OPEN-1].
-- Given a closed sheet or App Lock, then no Session opens later [criterion:FIRST-STOP-1].
+- Given a closed sheet or App Lock, then no Session opens later. A pairing also ends a Session that opened under its page [criterion:FIRST-STOP-1].
 - Given a pairing failure, then one plain sentence says what happened and the next step, in 9 languages [criterion:FIRST-WORDS-1].
 - Given a code that needs no check on the Mac, then the phone shows no digits [criterion:FIRST-DIGITS-1].
 - Given a found Mac or an address, then only the scanned code starts a pairing [criterion:FIRST-TRUST-1].
@@ -80,6 +80,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-OPEN-1 | `client-pair-root` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-STOP-1 | `client-pair-close-no-session` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-STOP-1 | `client-pair-close-forgets`, `client-pair-lock` | `apps/ClientAppleTests/PairingSheetTests.swift` |
+| FIRST-STOP-1 | `client-pair-ends-session` | `apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift` |
 | FIRST-WORDS-1 | `client-setup-plain-words`, `client-setup-plain-texts`, `client-typed-words`, `client-mac-button-name` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-WORDS-1 | `client-pair-answer`, `client-pair-reason-shows` | `apps/ClientAppleTests/PairingSheetTests.swift` |
 | FIRST-DIGITS-1 | `client-code-only-when-asked` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |

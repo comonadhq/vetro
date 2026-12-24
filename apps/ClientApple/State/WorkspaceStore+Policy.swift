@@ -154,6 +154,9 @@ extension WorkspaceStore {
             operationState = .idle
             holdScreen(for: .pairing, false)
         }
+        if activeTransport != nil {
+            await disconnect(reason: "Pairing another Mac.")
+        }
         lastErrorMessage = nil
         connectionState = .pairing(provisionalSAS: nil)
         let authStore = cloudflareAuthStore

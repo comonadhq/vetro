@@ -2188,7 +2188,8 @@
       "controls": [
         "client-pair-close-no-session",
         "client-pair-close-forgets",
-        "client-pair-lock"
+        "client-pair-lock",
+        "client-pair-ends-session"
       ]
     },
     {
