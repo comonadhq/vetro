@@ -91,15 +91,33 @@ struct PairingEntry: Equatable, Identifiable, Sendable {
     var macName: String?
 }
 
+enum PairingScan: Equatable, Sendable {
+    case looking
+    case stopped
+    case waitingForTap
+}
+
 @MainActor
 @Observable
 final class PairingAttempt {
     private(set) var isRunning = false
     private(set) var errorMessage: LocalizedStringResource?
     private(set) var updateNotice: LocalizedStringResource?
-    private(set) var scanResetToken = 0
+    private(set) var scan = PairingScan.looking
     var auth = PairingCloudflareAuthState()
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var deadCodes: Set<String> = []
+
+    func scanned(
+        _ code: String,
+        in store: WorkspaceStore,
+        onEnd: @escaping @MainActor (PairingEnd) -> Void
+    ) {
+        guard scan == .looking, !deadCodes.contains(code) else {
+            return
+        }
+        start(.qrURI(code), in: store, onEnd: onEnd)
+    }
 
     func start(
         _ source: PairingAuthRetrySource,
@@ -112,6 +130,7 @@ final class PairingAttempt {
         errorMessage = nil
         updateNotice = nil
         auth.clearAll()
+        scan = .stopped
         isRunning = true
         task = Task {
             let result = await Self.pair(source, in: store)
@@ -133,13 +152,21 @@ final class PairingAttempt {
         task = nil
     }
 
-    func askForNewScan(because message: LocalizedStringResource) {
+    func askForNewCode(after deadCode: String, because message: LocalizedStringResource) {
+        deadCodes.insert(deadCode)
         errorMessage = message
-        scanResetToken &+= 1
+        scan = .looking
     }
 
-    func clearError() {
+    func showCameraError(_ message: LocalizedStringResource) {
+        errorMessage = message
+    }
+
+    func lookAgain() {
         errorMessage = nil
+        if scan == .waitingForTap {
+            scan = .looking
+        }
     }
 
     private static func pair(
@@ -157,7 +184,7 @@ final class PairingAttempt {
     }
 
     private func show(_ error: ClientPairingError, after source: PairingAuthRetrySource) {
-        scanResetToken &+= 1
+        scan = .waitingForTap
         guard error != .hostAppOutdated, error != .clientAppOutdated else {
             updateNotice = error.userMessage
             return
@@ -166,5 +193,17 @@ final class PairingAttempt {
             auth.recordAuthRequired(hostname: hostname, retrySource: source)
         }
         errorMessage = error.userMessage
+        if case let .qrURI(code) = source, error.isDeadCode {
+            askForNewCode(after: code, because: error.userMessage)
+        }
+    }
+}
+
+private extension ClientPairingError {
+    var isDeadCode: Bool {
+        switch self {
+        case .invalidQRCode, .expiredPayload: true
+        default: false
+        }
     }
 }

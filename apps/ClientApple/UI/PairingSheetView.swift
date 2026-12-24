@@ -98,16 +98,18 @@ struct PairingSheetView: View {
     }
 
     private func show(_ next: PairingSheetPage) {
-        attempt.clearError()
+        attempt.lookAgain()
         page = next
     }
 
     private func pair(_ source: PairingAuthRetrySource) {
-        attempt.start(source, in: store) { end in
-            switch end {
-            case let .paired(record): onPaired(record)
-            case .needsPersonal: dismiss()
-            }
+        attempt.start(source, in: store, onEnd: finish)
+    }
+
+    private func finish(_ end: PairingEnd) {
+        switch end {
+        case let .paired(record): onPaired(record)
+        case .needsPersonal: dismiss()
         }
     }
 }
@@ -121,15 +123,18 @@ private extension PairingSheetView {
             palette.card.color
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
-                    QRCameraScannerView(
-                        resetToken: attempt.scanResetToken,
-                        onScannedCode: { code in
-                            pair(.qrURI(code))
-                        },
-                        onCameraError: { error in
-                            attempt.askForNewScan(because: error.userMessage)
-                        }
-                    )
+                    if attempt.scan == .waitingForTap {
+                        StoppedScannerView(onScan: attempt.lookAgain)
+                    } else {
+                        QRCameraScannerView(
+                            onScannedCode: { code in
+                                attempt.scanned(code, in: store, onEnd: finish)
+                            },
+                            onCameraError: { error in
+                                attempt.showCameraError(error.userMessage)
+                            }
+                        )
+                    }
                 }
                 .overlay {
                     ViewfinderCorners()
@@ -277,12 +282,37 @@ private extension PairingSheetView {
             pair(.qrURI(pending.uri))
         case .rescan:
             store.pendingTailnetPairing = nil
-            attempt.askForNewScan(
+            attempt.askForNewCode(
+                after: pending.uri,
                 because: "Sign-in took longer than the pairing code lasts. Scan the new code on your Mac."
             )
         case .waitForReach, nil:
             break
         }
+    }
+}
+
+private struct StoppedScannerView: View {
+    let onScan: () -> Void
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "qrcode.viewfinder")
+                .font(.system(size: 64, weight: .light))
+                .foregroundStyle(palette.textSecondary.color)
+                .accessibilityHidden(true)
+            Button(action: onScan) {
+                Text("Scan the Code")
+                    .font(.body.weight(.semibold))
+                    .padding(.horizontal, 12)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(KitTint.blue.color)
+            .controlSize(.large)
+            .accessibilityIdentifier("pairing.scanButton")
+        }
+        .padding(KitMetrics.rowInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

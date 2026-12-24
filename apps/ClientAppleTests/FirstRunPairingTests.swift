@@ -99,18 +99,41 @@ struct FirstRunPairingTests {
         #expect(attempt.errorMessage == nil)
     }
 
-    @Test("A failed scan says why and lets the camera scan again [control:client-pair-scan-again]")
-    func failedScanScansAgain() async throws {
-        let store = Self.makeStore(transport: CodeWatchingTransport(failure: .hostBusy))
+    @Test("A failure stops the camera, and one tap starts it again [control:client-pair-scan-again]")
+    func failureStopsTheCamera() async throws {
+        let transport = CodeWatchingTransport(failure: .hostBusy)
+        let store = Self.makeStore(transport: transport)
         let attempt = PairingAttempt()
-        var ends: [PairingEnd] = []
-        try attempt.start(.qrURI(Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()), in: store) {
-            ends.append($0)
+        let code = try Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()
+        for _ in 1 ... 3 {
+            attempt.scanned(code, in: store) { _ in }
+            try await waitForClientCondition { !attempt.isRunning }
         }
-        try await waitForClientCondition { !attempt.isRunning }
-        #expect(ends.isEmpty)
+        #expect(await transport.gaveCode.count == 1)
         #expect(attempt.errorMessage?.key == "Another device controls this Mac. End that Session, then scan again.")
-        #expect(attempt.scanResetToken == 1)
+        #expect(attempt.scan == .waitingForTap)
+
+        attempt.lookAgain()
+        #expect(attempt.errorMessage == nil)
+        attempt.scanned(code, in: store) { _ in }
+        try await waitForClientCondition { !attempt.isRunning }
+        #expect(await transport.gaveCode.count == 2)
+    }
+
+    @Test("The camera goes on after a wrong code and ignores that code [control:client-pair-dead-code]")
+    func cameraGoesOnAfterAWrongCode() async throws {
+        let store = Self.makeStore(transport: CodeWatchingTransport())
+        let attempt = PairingAttempt()
+        attempt.scanned("https://example.com", in: store) { _ in }
+        try await waitForClientCondition { !attempt.isRunning }
+        #expect(attempt.errorMessage == ClientPairingError.invalidQRCode("").userMessage)
+
+        attempt.scanned("https://example.com", in: store) { _ in }
+        #expect(!attempt.isRunning)
+        try attempt.scanned(Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI(), in: store) { _ in }
+        try await waitForClientCondition { !attempt.isRunning }
+        #expect(attempt.errorMessage == nil)
+        #expect(store.pairedHosts.count == 1)
     }
 
     @Test("A found Mac shows until it is paired [control:client-nearby-macs]")
