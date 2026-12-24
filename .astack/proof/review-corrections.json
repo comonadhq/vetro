@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "review-corrections",
-  "base": "586bff8b0f024102deceb65d6737bcb414a31c47",
+  "base": "279a670e97b0f9fa1186e6418b92f34a73bad545",
   "scope": [
     {
       "path": "apps/ClientApple/**",

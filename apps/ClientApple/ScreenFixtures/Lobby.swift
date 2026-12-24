@@ -112,6 +112,7 @@
                     Self.bookKey: MacFact(condition: .asleep, atUnixSeconds: Self.fixtureNow)
                 ]
                 store.firstScreen.windows[Self.studioKey] = Self.recentWindows
+                store.firstScreen.sessionEnds[Self.studioKey] = Self.fixtureNow
             }
         }
 
