@@ -122,18 +122,29 @@ struct RemoteUnlockSection: View {
     }
 }
 
-private struct RemoteUnlockSetupSheet: View {
+@MainActor
+@Observable
+final class RemoteUnlockDraft {
+    var password = ""
+    var confirmation = ""
+
+    var isComplete: Bool {
+        !password.isEmpty && password == confirmation
+    }
+
+    func clear() {
+        password = ""
+        confirmation = ""
+    }
+}
+
+struct RemoteUnlockSetupSheet: View {
     let controller: HostSessionController
+    @State var draft = RemoteUnlockDraft()
 
     @Environment(\.dismiss) private var dismiss
-    @State private var password = ""
-    @State private var confirmPassword = ""
     @State private var errorMessage: String?
     @State private var isSaving = false
-
-    private var canSave: Bool {
-        !password.isEmpty && password == confirmPassword && !isSaving
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -151,13 +162,13 @@ private struct RemoteUnlockSetupSheet: View {
             .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 8) {
-                SecureField("Mac login password", text: $password)
+                SecureField("Mac login password", text: $draft.password)
                     .textFieldStyle(.roundedBorder)
-                SecureField("Confirm Mac login password", text: $confirmPassword)
+                SecureField("Confirm Mac login password", text: $draft.confirmation)
                     .textFieldStyle(.roundedBorder)
             }
 
-            if !confirmPassword.isEmpty, password != confirmPassword {
+            if !draft.confirmation.isEmpty, draft.password != draft.confirmation {
                 Text("Passwords do not match.")
                     .font(.footnote)
                     .foregroundStyle(palette.textDestructive.color)
@@ -171,7 +182,7 @@ private struct RemoteUnlockSetupSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel") {
-                    clearAndDismiss()
+                    dismiss()
                 }
                 .buttonStyle(.kit())
                 .disabled(isSaving)
@@ -180,32 +191,28 @@ private struct RemoteUnlockSetupSheet: View {
                     savePassword()
                 }
                 .buttonStyle(.kit(.prominent))
-                .disabled(!canSave)
+                .disabled(!draft.isComplete || isSaving)
             }
         }
         .padding(20)
         .frame(width: 440)
+        .onDisappear {
+            draft.clear()
+        }
     }
 
     private func savePassword() {
-        let candidate = password
+        let candidate = draft.password
         isSaving = true
         errorMessage = nil
         Task {
             do {
                 try await controller.enableRemoteUnlock(password: candidate)
-                clearAndDismiss()
+                dismiss()
             } catch {
                 errorMessage = "Could not save password to this Mac's Keychain."
                 isSaving = false
             }
         }
-    }
-
-    private func clearAndDismiss() {
-        password = ""
-        confirmPassword = ""
-        isSaving = false
-        dismiss()
     }
 }

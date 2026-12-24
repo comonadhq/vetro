@@ -310,7 +310,7 @@ private final class SimulatedDualKeychain: Sendable {
                         return SecurityKeychainOperations.statusItemNotFound
                     }
                     if returnData {
-                        result?.pointee = data as CFData
+                        result?.pointee = NSMutableData(data: data)
                     }
                     return SecurityKeychainOperations.statusSuccess
                 }

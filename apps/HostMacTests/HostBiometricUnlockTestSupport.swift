@@ -9,9 +9,16 @@ import Testing
 @testable import VetroHost
 
 final class MutableTestClockBox: @unchecked Sendable {
-    private let current = Mutex<Int64>(1_800_000_000)
-    func now() -> Int64 { current.withLock { $0 } }
-    func advance(by seconds: Int64) { current.withLock { $0 += seconds } }
+    private let wallSeconds = Mutex<Int64>(1_800_000_000)
+    private let uptime = Mutex(ContinuousClock.now)
+
+    func now() -> Int64 { wallSeconds.withLock { $0 } }
+    func monotonicNow() -> ContinuousClock.Instant { uptime.withLock { $0 } }
+    func stepWallClock(by seconds: Int64) { wallSeconds.withLock { $0 += seconds } }
+    func advance(by seconds: Int64) {
+        stepWallClock(by: seconds)
+        uptime.withLock { $0 += .seconds(seconds) }
+    }
 }
 
 final class UnlockVerifyingHIDInjector: HIDEventInjector, @unchecked Sendable {
@@ -245,7 +252,8 @@ final class BiometricUnlockTestHarness {
                 wakeSettleDelay: .zero,
                 preReturnSettleDelay: .zero,
                 unlockPollInterval: .zero,
-                unlockPollAttempts: 3
+                unlockPollAttempts: 3,
+                monotonicNow: { clockBox.monotonicNow() }
             ),
             localProtocolFeatures: .v1Baseline
         )

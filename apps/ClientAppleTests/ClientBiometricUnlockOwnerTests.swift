@@ -193,6 +193,34 @@ extension ClientBiometricUnlockTests {
         #expect(await sentOutcomes(on: transport).isEmpty)
     }
 
+    @Test("A Mac that opens during the prompt shows no failure on the phone [control:client-unlock-open-mac]")
+    func macThatOpensDuringThePromptShowsNoFailure() async throws {
+        let gate = BiometricContinuationGate()
+        let (store, transport) = try await makeConnectedStore(
+            authenticator: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                evaluateBiometrics: { _ in await gate.wait() },
+                readBiometricState: { pairedBiometrics }
+            )
+        )
+        try await startPrompt(store: store, transport: transport)
+        let requestID = try #require(store.macUnlockState.activeRequestID)
+        let prompt = store.macUnlockRuntime.promptTask
+
+        try await transport.enqueueControl(.hostLockState(Self.unlockedHostState))
+        try await waitForCondition { !store.macUnlockState.isInProgress }
+        await gate.resume(with: .cancelled)
+        await prompt?.value
+        let token = store.activeSessionToken
+        await store.handleIncomingUnlockResult(
+            UnlockResultPayload(requestID: requestID, status: .refusedExpiredOrReplay),
+            token: token
+        )
+
+        #expect(store.macUnlockBannerPresentation == .none)
+        await store.disconnect(reason: "test complete")
+    }
+
     private func startPrompt(store: WorkspaceStore, transport: ScriptedHostUpdateTransport) async throws {
         try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { store.canOfferBiometricMacUnlock }

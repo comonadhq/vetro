@@ -41,7 +41,7 @@ extension HostSessionController {
     func enableRemoteUnlock(password: String) async throws(HostUnlockPasswordStoreError) {
         biometricUnlock.lastErrorMessage = nil
         do {
-            try await unlockCoordinator.enableRemoteUnlock(password: password, auditWriter: care.auditWriter)
+            try await unlockCoordinator.enableRemoteUnlock(password: password, auditWriter: care.unlockAuditWriter)
         } catch {
             biometricUnlock.lastErrorMessage = error == .emptyPassword
                 ? "Enter your Mac login password."
@@ -60,7 +60,7 @@ extension HostSessionController {
             reason: .disabled,
             deviceName: "This Mac",
             peerKeyFingerprint: "local_owner",
-            auditWriter: care.auditWriter
+            auditWriter: care.unlockAuditWriter
         )
         if !erased {
             biometricUnlock.lastErrorMessage = "Remote unlock is off, but the Mac Keychain item could not be deleted."
@@ -91,7 +91,7 @@ extension HostSessionController {
             reason: .erasedOnRevoke,
             deviceName: revokedPeerName,
             peerKeyFingerprint: CareAuditFormatter.peerKeyFingerprint(for: revokedPeerPublicKey),
-            auditWriter: care.auditWriter
+            auditWriter: care.unlockAuditWriter
         )
         if !erased {
             let message = "Remote unlock turned off after device removal, but the Keychain item could not be erased."
@@ -202,7 +202,7 @@ extension HostSessionController {
             requestID: requestID,
             peer: peer,
             gates: gates,
-            auditWriter: care.auditWriter
+            auditWriter: care.unlockAuditWriter
         )
         syncBiometricUnlockState()
         guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
@@ -265,18 +265,28 @@ extension HostSessionController {
             approval,
             peer: peer,
             hooks: hooks,
-            auditWriter: care.auditWriter
+            auditWriter: care.unlockAuditWriter
         )
-        syncBiometricUnlockState()
-        if result.status == .refusedAccessibilityDenied {
-            _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
-        }
+        await showProblems(of: result)
         guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return
         }
         await sendControl(.unlockResult(result), sessionID: sessionID, on: host)
         if result.status == .unlocked {
             await handleObservedScreenLockChange(false)
+        }
+    }
+
+    private func showProblems(of result: UnlockResultPayload) async {
+        syncBiometricUnlockState()
+        if unlockCoordinator.hasLogFailure {
+            lastError = HostErrorNotice(
+                area: .session,
+                message: "Vetro did not unlock this Mac, because it could not write its log."
+            )
+        }
+        if result.status == .refusedAccessibilityDenied {
+            _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
         }
     }
 

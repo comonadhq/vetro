@@ -52,6 +52,7 @@ struct HostBiometricUnlockSecurityTests {
         #expect(badNonceResult == UnlockResultPayload(requestID: badNonceID, status: .refusedExpiredOrReplay))
         #expect(harness.injector.count() == 0)
 
+        harness.clockBox.advance(by: 60)
         for _ in 0 ..< 3 {
             let attemptID = UUID()
             let challenge = try await harness.requestChallenge(requestID: attemptID)

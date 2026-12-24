@@ -44,16 +44,19 @@ struct HostUnlockPasswordStore: HostUnlockPasswordStoring {
     }
 
     func loadPassword() throws(HostUnlockPasswordStoreError) -> String? {
-        let rawData: Data?
+        var bytes: Data
         do {
-            rawData = try backend.readData(service: service, account: account)
+            guard let stored = try backend.readSecretData(service: service, account: account) else {
+                return nil
+            }
+            bytes = stored
         } catch {
             throw .keychainUnavailable("Unlock secret is unavailable in the Mac Keychain")
         }
-        guard let rawData else {
-            return nil
+        defer {
+            bytes.resetBytes(in: 0 ..< bytes.count)
         }
-        guard let decoded = String(data: rawData, encoding: .utf8), !decoded.isEmpty else {
+        guard let decoded = String(data: bytes, encoding: .utf8), !decoded.isEmpty else {
             throw .keychainUnavailable("Stored unlock secret could not be decoded")
         }
         return decoded

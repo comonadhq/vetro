@@ -296,7 +296,7 @@ struct HostBiometricUnlockTests {
         #expect(try store.loadPassword() == nil)
         #expect(auditLog.snapshot().map { "\($0.action):\($0.result)" } == [
             "biometric_unlock_opt_in:enabled",
-            "biometric_unlock_attempt:challenge_issued",
+            "biometric_unlock_attempt:challenge_issued", "biometric_unlock_attempt:started",
             "biometric_unlock_attempt:unlocked",
             "biometric_unlock_erase:erased_on_revoke"
         ])

@@ -5,11 +5,11 @@ extension HostBiometricUnlockCoordinator {
     func mintChallenge(
         requestID: UUID,
         peer: UnlockPeerContext,
-        now: Int64,
+        now: ContinuousClock.Instant,
         auditWriter: CareAuditWriter
     ) async -> UnlockChallengeIssueOutcome {
         let nonce = nonceGenerator()
-        let expiresAt = UInt64(max(0, now)) &+ UnlockChallengePayload.challengeTTLSeconds
+        let expiresAt = UInt64(max(0, clock())) &+ UnlockChallengePayload.challengeTTLSeconds
         let challengeID = UUID()
         guard let payload = try? UnlockChallengePayload(
             requestID: requestID,
@@ -17,7 +17,7 @@ extension HostBiometricUnlockCoordinator {
             nonce: nonce,
             expiresAtUnixSeconds: expiresAt
         ) else {
-            await recordAttemptStatus(
+            await recordRefusal(
                 .failedUnlockDidNotClear,
                 requestID: requestID,
                 peer: peer,
@@ -28,8 +28,7 @@ extension HostBiometricUnlockCoordinator {
         let isReplacingSameSession: Bool = if let existing = activeChallenge {
             existing.sessionID == peer.sessionID
                 && existing.peerPublicKeyHex == peer.peerPublicKey.hexString
-                && now >= 0
-                && UInt64(now) <= existing.expiresAtUnixSeconds
+                && existing.isAlive(at: now)
         } else {
             false
         }
@@ -39,37 +38,55 @@ extension HostBiometricUnlockCoordinator {
             requestID: requestID,
             challengeID: challengeID,
             nonce: nonce,
-            expiresAtUnixSeconds: expiresAt
+            issuedAt: now
         )
         if !isReplacingSameSession {
-            let subject = UnlockAuditSubject(
-                deviceName: peer.deviceName,
-                peerKeyFingerprint: peer.peerKeyFingerprint,
-                sessionID: peer.sessionID,
-                requestID: requestID
-            )
-            _ = await recordAudit(
-                action: .biometricUnlockAttempt,
-                result: .challengeIssued,
-                subject: subject,
+            await recordWithinBudget(
+                .challengeIssued,
+                subject: UnlockAuditSubject(peer: peer, requestID: requestID),
                 auditWriter: auditWriter
             )
         }
         return .issued(payload)
     }
 
-    func verifyGatesAndRunUnlock(hooks: UnlockExecutionHooks) async -> UnlockActionStatus {
+    func runUnlock(
+        requestID: UUID,
+        peer: UnlockPeerContext,
+        hooks: UnlockExecutionHooks,
+        auditWriter: CareAuditWriter
+    ) async -> UnlockResultPayload {
         let startEpoch = policyEpoch
-        if let syncRefusal = checkLiveApprovalGates(hooks: hooks, expectedEpoch: startEpoch) {
-            return syncRefusal
+        if let refusal = await checkPairedApprovalGates(hooks: hooks, expectedEpoch: startEpoch) {
+            return await finishAttempt(refusal, requestID: requestID, peer: peer, auditWriter: auditWriter)
+        }
+        let subject = UnlockAuditSubject(peer: peer, requestID: requestID)
+        let reservation = await auditWriter.reserveForConfirm(
+            auditAttempt(.biometricUnlockAttempt, outcome: .started, subject: subject)
+        )
+        hasLogFailure = reservation == nil
+        guard let reservation else {
+            return UnlockResultPayload(requestID: requestID, status: .failedUnlockDidNotClear)
+        }
+        let status = await executeWakeTypeAndVerify(expectedEpoch: startEpoch, hooks: hooks)
+        _ = await auditWriter.completeConfirm(
+            auditAttempt(.biometricUnlockAttempt, outcome: .biometricUnlock(.status(status)), subject: subject),
+            reservation: reservation
+        )
+        return UnlockResultPayload(requestID: requestID, status: status)
+    }
+
+    func checkPairedApprovalGates(
+        hooks: UnlockExecutionHooks,
+        expectedEpoch: UInt64
+    ) async -> UnlockActionStatus? {
+        if let refusal = checkLiveApprovalGates(hooks: hooks, expectedEpoch: expectedEpoch) {
+            return refusal
         }
         guard await hooks.isPeerPaired() else {
             return .refusedNotOptedIn
         }
-        if let postPairRefusal = checkLiveApprovalGates(hooks: hooks, expectedEpoch: startEpoch) {
-            return postPairRefusal
-        }
-        return await executeWakeTypeAndVerify(expectedEpoch: startEpoch, hooks: hooks)
+        return checkLiveApprovalGates(hooks: hooks, expectedEpoch: expectedEpoch)
     }
 
     func executeWakeTypeAndVerify(
@@ -170,28 +187,26 @@ extension HostBiometricUnlockCoordinator {
         }
     }
 
-    func consumeMatchingChallenge(
-        approval: UnlockApprovalPayload,
-        peer: UnlockPeerContext,
-        now: Int64
+    func takeChallenge(
+        matching approval: UnlockApprovalPayload,
+        from peer: UnlockPeerContext,
+        now: ContinuousClock.Instant
     ) -> Bool {
         guard let current = activeChallenge else {
             return false
         }
-        let matchesChallenge = current.sessionID == peer.sessionID
+        activeChallenge = nil
+        return current.isAlive(at: now)
+            && current.sessionID == peer.sessionID
             && current.peerPublicKeyHex == peer.peerPublicKey.hexString
             && current.requestID == approval.requestID
             && current.challengeID == approval.challengeID
             && Self.constantTimeEqual(current.nonce, approval.nonce)
-        let isUnexpired = now >= 0 && UInt64(now) <= current.expiresAtUnixSeconds
-        if !isUnexpired || matchesChallenge {
-            activeChallenge = nil
-        }
-        return matchesChallenge && isUnexpired
     }
 
-    func pruneRateLimitWindow(now: Int64) {
-        attemptTimestamps.removeAll { now - $0 >= Self.rateLimitWindowSeconds }
+    func hasAttemptLeft(at now: ContinuousClock.Instant) -> Bool {
+        attemptTimes.removeAll { now - $0 >= Self.rateLimitWindow }
+        return attemptTimes.count < Self.maxAttemptsPerWindow
     }
 
     func finishAttempt(
@@ -200,26 +215,55 @@ extension HostBiometricUnlockCoordinator {
         peer: UnlockPeerContext,
         auditWriter: CareAuditWriter
     ) async -> UnlockResultPayload {
-        await recordAttemptStatus(status, requestID: requestID, peer: peer, auditWriter: auditWriter)
+        _ = await recordAudit(
+            action: .biometricUnlockAttempt,
+            result: .status(status),
+            subject: UnlockAuditSubject(peer: peer, requestID: requestID),
+            auditWriter: auditWriter
+        )
         return UnlockResultPayload(requestID: requestID, status: status)
     }
 
-    func recordAttemptStatus(
+    func refuse(
+        _ status: UnlockActionStatus,
+        requestID: UUID,
+        peer: UnlockPeerContext,
+        auditWriter: CareAuditWriter
+    ) async -> UnlockResultPayload {
+        await recordRefusal(status, requestID: requestID, peer: peer, auditWriter: auditWriter)
+        return UnlockResultPayload(requestID: requestID, status: status)
+    }
+
+    func recordRefusal(
         _ status: UnlockActionStatus,
         requestID: UUID,
         peer: UnlockPeerContext,
         auditWriter: CareAuditWriter
     ) async {
-        let subject = UnlockAuditSubject(
-            deviceName: peer.deviceName,
-            peerKeyFingerprint: peer.peerKeyFingerprint,
-            sessionID: peer.sessionID,
-            requestID: requestID
+        await recordWithinBudget(
+            .status(status),
+            subject: UnlockAuditSubject(peer: peer, requestID: requestID),
+            auditWriter: auditWriter
         )
+    }
+
+    func recordWithinBudget(
+        _ result: BiometricUnlockAuditResult,
+        subject: UnlockAuditSubject,
+        auditWriter: CareAuditWriter
+    ) async {
+        let now = monotonicNow()
+        refusalRecordTimes.removeAll { now - $0 >= Self.rateLimitWindow }
+        guard refusalRecordTimes.count < Self.maxRefusalRecordsPerWindow else {
+            return
+        }
+        refusalRecordTimes.append(now)
+        let isLast = refusalRecordTimes.count == Self.maxRefusalRecordsPerWindow
         _ = await recordAudit(
             action: .biometricUnlockAttempt,
-            result: .status(status),
+            result: result,
             subject: subject,
+            note: isLast ? "next_refusals_not_recorded" : nil,
             auditWriter: auditWriter
         )
     }
@@ -228,25 +272,35 @@ extension HostBiometricUnlockCoordinator {
         action: HostAuditAction,
         result: BiometricUnlockAuditResult,
         subject: UnlockAuditSubject,
+        note: String? = nil,
         auditWriter: CareAuditWriter
     ) async -> Bool {
-        let denials: [CareAuditDenial] = switch result {
-        case let .status(status) where status != .unlocked:
-            [CareAuditDenial(path: nil, reason: status.label)]
-        case .status, .challengeIssued, .enabled, .disabled, .erasedOnRevoke:
-            []
+        await auditWriter.record(
+            auditAttempt(action, outcome: .biometricUnlock(result), subject: subject, note: note)
+        )
+    }
+
+    func auditAttempt(
+        _ action: HostAuditAction,
+        outcome: CareAuditOutcome,
+        subject: UnlockAuditSubject,
+        note: String? = nil
+    ) -> CareAuditAttempt {
+        let refusal: String? = if case let .biometricUnlock(.status(status)) = outcome, status != .unlocked {
+            status.label
+        } else {
+            nil
         }
-        let attempt = CareAuditAttempt(
+        return CareAuditAttempt(
             deviceName: subject.deviceName,
             peerKeyFingerprint: subject.peerKeyFingerprint,
             sessionID: subject.sessionID,
             requestID: subject.requestID,
             previewID: nil,
             auditAction: action,
-            denials: denials,
-            outcome: .biometricUnlock(result)
+            denials: [refusal, note].compactMap(\.self).map { CareAuditDenial(path: nil, reason: $0) },
+            outcome: outcome
         )
-        return await auditWriter.record(attempt)
     }
 
     static func constantTimeEqual(_ lhs: Data, _ rhs: Data) -> Bool {
