@@ -129,8 +129,9 @@ struct PairDeviceSheet: View {
                 KitGlyphTile(systemImage: "checkmark", tint: .green, size: 56)
                     .accessibilityHidden(true)
                 Button("Pair Another Device") {
-                    controller.dismissPairingOffer()
-                    showOffer(.qrCode)
+                    requestedMode = .qrCode
+                    pairingFailure = nil
+                    controller.pairAnotherDevice()
                 }
                 .buttonStyle(.kit())
             }
@@ -233,7 +234,7 @@ struct PairDeviceSheet: View {
     private var offerRenewalKey: String {
         [
             "\(controller.isHosting)",
-            "\(controller.sessionClearedPairingOfferCount)",
+            "\(controller.pairingOfferRenewalCount)",
             requestedMode.map(String.init(describing:)) ?? "initial",
             "\(renewalRequestNonce)",
             controller.activePairingOffer?.manualCodeCheck == .denied ? "denied" : "open",

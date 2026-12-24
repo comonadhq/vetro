@@ -364,6 +364,8 @@
             switch event {
             case let .connected(session):
                 await context.inputEngine.activateSession(session.sessionID, inputEnabled: true)
+            case .pairingFailed:
+                break
             case let .disconnected(sessionID, _, _):
                 await context.inputEngine.endSession(sessionID, reason: .disconnect)
                 await context.coordinator.stop(ownerID: sessionID)

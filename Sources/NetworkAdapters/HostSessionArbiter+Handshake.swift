@@ -9,13 +9,6 @@ private extension PeerRouteContext {
     }
 }
 
-struct MediaRegistrationHooks: Sendable {
-    let sessionRegistrar: HostSessionArbiter.MediaSubsessionRegistrar?
-    let probeRegistrar: HostSessionArbiter.MediaProbeRegistrar?
-
-    static let none = Self(sessionRegistrar: nil, probeRegistrar: nil)
-}
-
 extension HostSessionArbiter {
     func requireUnmarkedPeer(_ publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
         try ensurePeerNotRevoking(publicKey)
@@ -36,13 +29,19 @@ extension HostSessionArbiter {
         }
         switch clientMessage {
         case let .pairing(ticketID, noiseMessage1):
-            return try await authenticatePairingPeer(
-                ticketID: ticketID,
-                noiseMessage1: noiseMessage1,
-                routeContext: routeContext,
-                on: channel,
-                mediaRegistrar: mediaHooks.sessionRegistrar
-            )
+            let ticket = try await pairingRegistry.consume(ticketID: ticketID, nowUnixSeconds: clock())
+            do throws(NetworkAdapterError) {
+                return try await authenticatePairingPeer(
+                    ticket: ticket,
+                    noiseMessage1: noiseMessage1,
+                    routeContext: routeContext,
+                    on: channel,
+                    mediaRegistrar: mediaHooks.sessionRegistrar
+                )
+            } catch {
+                await sessionEventHandler?(.pairingFailed(offerID: ticket.offerID))
+                throw error
+            }
         case let .reconnect(noiseMessage1):
             return try await authenticateReconnectPeer(
                 noiseMessage1: noiseMessage1,
@@ -69,13 +68,12 @@ extension HostSessionArbiter {
     }
 
     private func authenticatePairingPeer(
-        ticketID: Data,
+        ticket: PairingTicket,
         noiseMessage1: Data,
         routeContext: PeerRouteContext,
         on channel: any HostSessionWireChannel,
         mediaRegistrar: MediaSubsessionRegistrar?
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
-        let ticket = try await pairingRegistry.consume(ticketID: ticketID, nowUnixSeconds: clock())
         let responderResult = try runArbiterNoiseHandshake(
             pattern: .ikPSK2,
             preSharedKey: ticket.preSharedKey,

@@ -29,8 +29,9 @@ struct HostPairDeviceSheetTests {
         try await Task.sleep(for: .milliseconds(300))
         #expect(controller.activePairingOffer == nil)
 
-        controller.dismissPairingOffer()
-        let next = try await controller.beginPairing(mode: .qrCode)
+        controller.pairAnotherDevice()
+        try await waitUntilMain { controller.activePairingOffer != nil }
+        let next = try #require(controller.activePairingOffer)
         #expect(!controller.hasPairedNewDevice)
         let client = ClientQuicTransport(clientStaticKey: phone)
         defer { Task { await client.close() } }
@@ -41,6 +42,36 @@ struct HostPairDeviceSheetTests {
         )
         try await waitUntilMain { hasReplacedPairingOffer(next, on: controller) }
         #expect(!controller.hasPairedNewDevice)
+    }
+
+    @Test("A refused pairing gets a new code one time [control:host-pair-refused-code]")
+    func refusedPairingGetsANewCode() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        let (_, window) = show(controller)
+        defer { window.orderOut(nil) }
+        try await waitUntilMain { controller.activePairingOffer != nil }
+        let first = try #require(controller.activePairingOffer)
+        let owner = ClientQuicTransport()
+        defer { Task { await owner.close() } }
+        try await pair(owner, with: first, on: controller)
+        try await waitUntilMain { controller.activePeerName == "Owner iPhone" }
+
+        controller.pairAnotherDevice()
+        try await waitUntilMain { controller.activePairingOffer != nil }
+        let used = try #require(controller.activePairingOffer)
+        await #expect(throws: NetworkAdapterError.hostBusy) {
+            try await pair(NoisePrivateKey(), with: used, on: controller)
+        }
+        try await waitUntilMain { hasReplacedPairingOffer(used, on: controller) }
+        let next = try #require(controller.activePairingOffer)
+
+        await #expect(throws: NetworkAdapterError.pairingTokenReplayed) {
+            try await pair(NoisePrivateKey(), with: used, on: controller)
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(controller.activePairingOffer == next)
     }
 
     @Test(
@@ -81,7 +112,7 @@ struct HostPairDeviceSheetTests {
     private func show(_ controller: HostSessionController) -> (NSView, NSWindow) {
         let sheet = NSHostingView(rootView: PairDeviceSheet(controller: controller))
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 420),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 640),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -99,6 +130,14 @@ struct HostPairDeviceSheetTests {
     ) async throws {
         let client = ClientQuicTransport(clientStaticKey: phone)
         defer { Task { await client.close() } }
+        try await pair(client, with: offer, on: controller)
+    }
+
+    private func pair(
+        _ client: ClientQuicTransport,
+        with offer: ActivePairingOffer,
+        on controller: HostSessionController
+    ) async throws {
         _ = try await client.pair(
             host: "127.0.0.1",
             port: #require(controller.listeningPort),

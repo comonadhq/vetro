@@ -102,6 +102,8 @@ extension HostSessionController {
         switch event {
         case let .connected(session):
             await handleConnectedSession(session)
+        case let .pairingFailed(offerID):
+            replaceUsedPairingOffer(offerID)
         case let .disconnected(sessionID, _, _):
             disarmSessionSubsystems(forSession: sessionID)
             let wasActive = activeSessionID == sessionID
@@ -330,7 +332,7 @@ extension HostSessionController {
         if activePairingOffer != nil {
             activePairingOffer = nil
             hasPairedNewDevice = session.wasNewlyPaired
-            sessionClearedPairingOfferCount &+= 1
+            pairingOfferRenewalCount &+= 1
         }
         return (previousSessionID, previousGrant)
     }

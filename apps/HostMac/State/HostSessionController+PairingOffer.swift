@@ -40,6 +40,19 @@ extension HostSessionController {
         pendingPairingInvalidationTask = task
     }
 
+    func pairAnotherDevice() {
+        dismissPairingOffer()
+        pairingOfferRenewalCount &+= 1
+    }
+
+    func replaceUsedPairingOffer(_ offerID: UUID) {
+        guard activePairingOffer?.ticket.offerID == offerID else {
+            return
+        }
+        activePairingOffer = nil
+        pairingOfferRenewalCount &+= 1
+    }
+
     func endPairing() async {
         dismissPairingOffer()
         await pendingPairingInvalidationTask?.value
