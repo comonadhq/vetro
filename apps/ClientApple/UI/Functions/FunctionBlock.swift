@@ -16,6 +16,7 @@ enum FunctionBlock: Equatable, Sendable {
     case oneTextSize
     case noBiometry
     case macIsUnlocked
+    case macIsLockedHere
     case onlyOnIPhone
     case unlockIsOff
     case noRoomToSplit
@@ -38,6 +39,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .oneTextSize: "This screen shape has one text size."
         case .noBiometry: "Face ID or Touch ID is not ready on this device."
         case .macIsUnlocked: "The Mac is not locked."
+        case .macIsLockedHere: "The Mac is locked."
         case .onlyOnIPhone: "This works only on iPhone."
         case .unlockIsOff: "This Mac does not let your phone unlock it."
         case .noRoomToSplit: "The screen is too low for this."
@@ -62,6 +64,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .oneTextSize: "Turn the device to get more sizes."
         case .noBiometry: "Turn it on in the Settings app."
         case .macIsUnlocked: "Use it when the Mac is locked."
+        case .macIsLockedHere: "Tap Unlock on the Mac picture."
         case .onlyOnIPhone: "Unlock it on the Mac to continue."
         case .unlockIsOff: "Turn on Unlock With iPhone in Vetro for Mac."
         case .noRoomToSplit: "Turn the device upright."
@@ -101,10 +104,10 @@ struct FunctionNeed: Sendable {
     static let noOtherFile = Self { facts, _ in facts.controlBlock ?? (facts.isSendingFile ? .fileIsOnItsWay : nil) }
     static let sharing = Self { facts, _ in facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) }
     static let textSizes = Self { facts, _ in
-        facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped, .screenLocked]) ?? facts.textSizes.block
+        facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) ?? facts.lockBlock ?? facts.textSizes.block
     }
 
-    static let unlockedMac = Self { facts, _ in facts.pictureBlock(for: [.screenLocked]) ?? facts.controlBlock }
+    static let unlockedMac = Self { facts, _ in facts.lockBlock ?? facts.controlBlock }
     static let lockedMac = Self { facts, _ in facts.unlockBlock }
     static let macUpdate = Self { facts, _ in facts.isMacUpdateKnown ? facts.controlBlock : .olderMacApp }
     static let wake = Self { facts, mac in mac.flatMap(facts.wakeBlock) }
@@ -176,6 +179,13 @@ private extension FunctionFacts {
 
     func pictureBlock(for reasons: [InputBlockReason]) -> FunctionBlock? {
         reasons.first { $0 == macBlock }.map(FunctionBlock.macRefuses)
+    }
+
+    var lockBlock: FunctionBlock? {
+        guard macBlock == .screenLocked else {
+            return nil
+        }
+        return unlockBlock == nil ? .macIsLockedHere : .macRefuses(.screenLocked)
     }
 
     var unlockBlock: FunctionBlock? {

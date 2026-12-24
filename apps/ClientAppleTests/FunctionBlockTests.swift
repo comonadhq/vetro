@@ -14,7 +14,12 @@ struct FunctionBlockTests {
         BlockCase(.lockMac, FunctionFacts(), .needsSession),
         BlockCase(.lockMac, session, nil),
         BlockCase(.lockMac, viewOnly, .macRefuses(.viewOnly)),
-        BlockCase(.lockMac, locked, .macRefuses(.screenLocked)),
+        BlockCase(.lockMac, locked, .macIsLockedHere),
+        BlockCase(
+            .lockMac,
+            facts { ($0.macBlock, $0.isUnlockOn) = (.screenLocked, false) },
+            .macRefuses(.screenLocked)
+        ),
         BlockCase(.sendFile, viewOnly, .macRefuses(.viewOnly)),
         BlockCase(.sendFile, locked, nil),
         BlockCase(.sendFile, facts { ($0.hasPlan, $0.isInputOpen) = (false, false) }, .needsPlan),
@@ -45,7 +50,8 @@ struct FunctionBlockTests {
         BlockCase(.vetroDisplay, stopped, .macRefuses(.sharingStopped)),
         BlockCase(.vetroDisplay, locked, nil),
         BlockCase(.textSize, stopped, .macRefuses(.sharingStopped)),
-        BlockCase(.textSize, locked, .macRefuses(.screenLocked)),
+        BlockCase(.textSize, locked, .macIsLockedHere),
+        BlockCase(.textSize, facts { ($0.macBlock, $0.isIPhone) = (.screenLocked, false) }, .macRefuses(.screenLocked)),
         BlockCase(.textSize, facts { $0.textSizes = .none }, .noVetroDisplay),
         BlockCase(.textSize, facts { $0.textSizes = .notShown }, .vetroDisplayNotShown),
         BlockCase(.textSize, facts { $0.textSizes = .one }, .oneTextSize),
