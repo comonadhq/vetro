@@ -12,10 +12,12 @@ This document gives the rules for the start, the sharing and the status line of 
 - With no paired phone, the Host listens only while Pair Device or Remote Access is open, or while a remote sign-in is in progress.
 - The pass asks for port 47800, and then for any free port. After a failure it tries again each 10 seconds.
 - When the Keychain does not give the device list, the pass keeps the listener as it is and reads the list again.
-- A stop ends the sharing at once and does not wait for a pass. The same teardown closes the listener.
+- A stop ends the sharing at once and does not wait for a pass. From that moment, the Host sends no new picture frame. The same teardown closes the listener.
+- A stop keeps the open Pair Device or Remote Access step. A new start on the same page thus listens again.
 - A start that ends after a stop finds a new hosting number and closes its listener.
 - With sharing off, the sign-in and tunnel buttons are off, and one line says to start sharing.
-- When the network returns, the Host starts a saved tunnel again only when its last start failed. A tunnel that the owner stopped stays off.
+- When the network returns, the Host starts a saved tunnel again only when its last start failed.
+- The Host saves a stop of the tunnel. The tunnel stays off at each later start, until the owner starts it or signs in again.
 - An update from the phone starts sharing one time, also before the setup. A later launch then waits for the setup.
 - A failed update does not start sharing after a stop by the owner.
 
@@ -58,8 +60,8 @@ This document gives the rules for the start, the sharing and the status line of 
 | SELF-SETUP-1 | `host-setup-screen`, `host-setup-confirm` | `apps/HostMacTests/HostSetupViewTests.swift` |
 | SELF-SHARE-1 | `host-share-goal`, `host-share-launch`, `host-share-owner-stop`, `host-share-read-retry`, `host-share-view-only`, `host-view-only-returns` | `apps/HostMacTests/HostSharingTests.swift` |
 | SELF-SHARE-1 | `host-share-failed-update` | `apps/HostMacTests/HostRemoteUpdateRelaunchTests.swift` |
-| SELF-SHARE-1 | `host-cf-network-return` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
-| SELF-SHARE-2 | `host-share-no-device`, `host-share-sign-in`, `host-share-update-resume` | `apps/HostMacTests/HostSharingTests.swift` |
+| SELF-SHARE-1 | `host-cf-network-return`, `host-cf-tunnel-stays-off` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
+| SELF-SHARE-2 | `host-share-no-device`, `host-share-sign-in`, `host-share-update-resume`, `host-share-same-page` | `apps/HostMacTests/HostSharingTests.swift` |
 | SELF-STATUS-1 | `host-status-line` | `apps/HostMacTests/HostConnectStatusTests.swift` |
 | SELF-STATUS-1 | `host-status-first` | `apps/HostMacTests/HostMenuBarTests.swift` |
 | SELF-START-1 | `host-keeper-delays`, `host-keeper-quit`, `host-run-lock`, `host-run-lock-child`, `host-login-item` | `apps/HostMacTests/HostKeeperTests.swift` |

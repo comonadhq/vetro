@@ -1698,7 +1698,9 @@
         "host-user-stop-display-change",
         "host-user-stop-reconnect",
         "host-user-stop-new-surface",
-        "capture-user-stop-first"
+        "host-stop-ends-picture",
+        "capture-user-stop-first",
+        "client-stop-reason-stays"
       ]
     },
     {
@@ -1810,7 +1812,8 @@
         "host-share-view-only",
         "host-view-only-returns",
         "host-share-failed-update",
-        "host-cf-network-return"
+        "host-cf-network-return",
+        "host-cf-tunnel-stays-off"
       ]
     },
     {
@@ -1818,7 +1821,8 @@
       "controls": [
         "host-share-no-device",
         "host-share-sign-in",
-        "host-share-update-resume"
+        "host-share-update-resume",
+        "host-share-same-page"
       ]
     },
     {
