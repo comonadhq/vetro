@@ -27,7 +27,6 @@ struct WorkspaceRootView: View {
     @State var showingSettingsSheet = false
     @State var detailsHost: PairedHostRecord?
     @State var pendingSheet: PendingRootSheet?
-    @State var showingPairingSheet = false
     @State var showingInputCheck = false
     @State var showingGroupManager = false
     @State var showingFileImporter = false
@@ -78,7 +77,7 @@ struct WorkspaceRootView: View {
                 WorkspaceLobbyView(
                     store: store,
                     onOpenSettings: { showingSettingsSheet = true },
-                    onOpenPairing: { showingPairingSheet = true },
+                    onOpenPairing: { store.pairingEntry = PairingEntry() },
                     onOpenMacDetails: { detailsHost = $0 },
                     onOpenConnectionCheck: { connectionCheckHost = $0 },
                     onOpenCloudflareAuth: { cloudflareAuthHostname = $0 },
@@ -130,8 +129,11 @@ struct WorkspaceRootView: View {
                 onOpenTailnetSignIn: { queueAfterDetails(.tailnetSignIn($0)) }
             )
         }
-        .sheet(isPresented: unlockedSheetBinding($showingPairingSheet)) {
-            PairingSheetView(store: store)
+        .sheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: presentPendingSheet) { entry in
+            PairingSheetView(store: store, macName: entry.macName) { record in
+                pendingSheet = .connect(record)
+                store.pairingEntry = nil
+            }
         }
         .sheet(isPresented: unlockedSheetBinding($showingInputCheck)) {
             InputCheckSheetView(store: store)
@@ -320,7 +322,7 @@ extension WorkspaceRootView {
                 || isMacPanelPresented
                 || store.menus.isSheetPresented
                 || detailsHost != nil
-                || showingPairingSheet
+                || store.pairingEntry != nil
                 || showingInputCheck
                 || showingGroupManager
                 || showingFileImporter
@@ -408,6 +410,10 @@ private extension WorkspaceRootView {
         )
     }
 
+    var pairingEntryBinding: Binding<PairingEntry?> {
+        Binding(get: { store.pairingEntry }, set: { store.pairingEntry = $0 })
+    }
+
     func queueAfterSettings(_ next: PendingRootSheet) {
         pendingSheet = next
         showingSettingsSheet = false
@@ -429,7 +435,7 @@ private extension WorkspaceRootView {
         store.closeMenuSearch()
         detailsHost = nil
         pendingSheet = nil
-        showingPairingSheet = false
+        store.pairingEntry = nil
         showingInputCheck = false
         showingGroupManager = false
         showingFileImporter = false
@@ -458,7 +464,7 @@ private extension WorkspaceRootView {
         case let .connect(host):
             Task { try? await store.connect(to: host) }
         case .pairing:
-            showingPairingSheet = true
+            store.pairingEntry = PairingEntry()
         case .groupManager:
             showingGroupManager = true
         case let .connectionCheck(host):

@@ -180,6 +180,7 @@ final class WorkspaceStore {
     var isRemoteAccessOn: Bool
     private(set) var clientDeviceName: String
     var pendingTailnetPairing: PendingTailnetPairing?
+    var pairingEntry: PairingEntry?
     var tailnetSignInPhase: TailnetSignInPhase = .idle
     var tailnetSignInSheet: TailnetSignInSheet?
     var tailnetSignOutFailure: TailnetSignOutError?

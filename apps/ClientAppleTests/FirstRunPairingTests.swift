@@ -67,6 +67,50 @@ struct FirstRunPairingTests {
         #expect(await transport.gaveCode == [true])
     }
 
+    @Test("A scan ends with one paired Mac, also for a Mac with a Tailscale route [control:client-pair-opens-session]")
+    func scanEndsWithOneMac() async throws {
+        for endpoints in [["lan://127.0.0.1:50000"], ["lan://127.0.0.1:50000", studioTailnetEndpoint]] {
+            let store = Self.makeStore(transport: CodeWatchingTransport())
+            let attempt = PairingAttempt()
+            var ends: [PairingEnd] = []
+            try attempt.start(.qrURI(Self.code(endpoints: endpoints).encodeURI()), in: store) { ends.append($0) }
+            try await waitForClientCondition { !attempt.isRunning }
+            #expect(store.pairedHosts.count == 1)
+            #expect(ends == store.pairedHosts.map(PairingEnd.paired))
+        }
+    }
+
+    @Test("A sheet that closes during the pairing opens no Session later [control:client-pair-close-no-session]")
+    func closedSheetOpensNoSession() async throws {
+        let transport = CodeWatchingTransport(isHeld: true)
+        let store = Self.makeStore(transport: transport)
+        let attempt = PairingAttempt()
+        var ends: [PairingEnd] = []
+        try attempt.start(.qrURI(Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()), in: store) {
+            ends.append($0)
+        }
+        try await waitForClientCondition { await transport.gaveCode.count == 1 }
+        attempt.cancel()
+        await transport.release()
+        try await waitForClientCondition { !attempt.isRunning }
+        #expect(ends.isEmpty)
+        #expect(attempt.errorMessage == nil)
+    }
+
+    @Test("A failed scan says why and lets the camera scan again [control:client-pair-scan-again]")
+    func failedScanScansAgain() async throws {
+        let store = Self.makeStore(transport: CodeWatchingTransport(failure: .hostBusy))
+        let attempt = PairingAttempt()
+        var ends: [PairingEnd] = []
+        try attempt.start(.qrURI(Self.code(endpoints: ["lan://127.0.0.1:50000"]).encodeURI()), in: store) {
+            ends.append($0)
+        }
+        try await waitForClientCondition { !attempt.isRunning }
+        #expect(ends.isEmpty)
+        #expect(attempt.errorMessage?.key == "Another device controls this Mac. End that Session, then scan again.")
+        #expect(attempt.scanResetToken == 1)
+    }
+
     static func code(endpoints: [String], key: NoisePublicKey = NoisePrivateKey().publicKey) throws -> PairingPayload {
         try PairingPayload(
             hostPublicKey: key,
@@ -110,9 +154,18 @@ struct FirstRunPairingTests {
 actor CodeWatchingTransport: ClientTransportSession {
     private(set) var gaveCode: [Bool] = []
     private let failure: NetworkAdapterError?
+    private var isHeld: Bool
+    private var held: CheckedContinuation<Void, Never>?
 
-    init(failure: NetworkAdapterError? = nil) {
+    init(failure: NetworkAdapterError? = nil, isHeld: Bool = false) {
         self.failure = failure
+        self.isHeld = isHeld
+    }
+
+    func release() {
+        isHeld = false
+        held?.resume()
+        held = nil
     }
 
     func pair(
@@ -120,6 +173,9 @@ actor CodeWatchingTransport: ClientTransportSession {
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
     ) async throws(NetworkAdapterError) -> String {
         gaveCode.append(onProvisionalSAS != nil)
+        if isHeld {
+            await withCheckedContinuation { held = $0 }
+        }
         if let failure {
             throw failure
         }

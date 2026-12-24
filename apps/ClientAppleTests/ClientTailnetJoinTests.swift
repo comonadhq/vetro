@@ -2,8 +2,10 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import SwiftUI
 import Testing
 import TransportCore
+import UIKit
 @testable import VetroClient
 
 @MainActor
@@ -67,6 +69,36 @@ struct ClientTailnetJoinTests {
             #expect(store.pendingTailnetPairing == expected)
             #expect(store.pendingTailnetPairingStep() == .waitForReach(.signIn))
         }
+    }
+
+    @Test("A pairing in the open sheet opens the Session with no tap [control:client-pair-root]")
+    func pairingInTheSheetOpensTheSession() async throws {
+        let transport = RecordingRouteTransport(failHosts: ["192.168.1.20": .connectionFailed("timed out")])
+        let store = try makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            transport: transport
+        )
+        await store.startDiscoveryAndLoad()
+        await store.handleScenePhaseChange(.active)
+        _ = try? await store.pairWithQRURI(Self.pairingURI(version: PairingPayload.currentVersion))
+        #expect(store.pendingTailnetPairing != nil)
+
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.makeKeyAndVisible()
+            store.pairingEntry = PairingEntry()
+            try await waitForClientCondition { window.rootViewController?.presentedViewController != nil }
+            await store.signInToTailnet(deviceName: "iPhone 18 Pro")
+
+            try await waitForClientCondition(timeout: .seconds(8), label: "the Session") {
+                await !transport.connectAttempts.isEmpty
+            }
+            #expect(store.pairedHosts.count == 1)
+            #expect(store.pairingEntry == nil)
+        }
+        await store.disconnect(reason: "test complete")
     }
 
     @Test("A Host that refuses a node of another user keeps the QR and names both accounts")
