@@ -95,6 +95,7 @@ struct MacCheckTests {
         #expect(store.macState(of: mac) == .missed(.noNetwork))
 
         await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
+        #expect(store.macState(of: mac) == .known(.awake, battery: nil))
         store.setDiscoveredHostsForTesting([
             DiscoveredLocalHost(
                 serviceName: "A",
