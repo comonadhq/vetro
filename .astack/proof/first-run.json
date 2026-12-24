@@ -226,6 +226,13 @@
       },
       {
         "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+PairingOffer.swift",
+          "symbol": "markPairingOfferUsed"
+        },
+        "modelAction": "Scan"
+      },
+      {
+        "concrete": {
           "path": "apps/ClientApple/Pairing/PairingAttempt.swift",
           "symbol": "lookAgain"
         },
@@ -235,7 +242,6 @@
     "omitted": [
       "The texts, the digits and the found names have no steps in time. Tests hold them.",
       "The expiry of a code is in HostRemoteSetupTests.",
-      "The Mac shows the code while a pairing with no approval runs, for less than one second. With an approval it hides the code. A test holds this.",
       "The rule for one device that controls the Mac is in the arbiter. A test holds the line that names it."
     ]
   },
@@ -311,10 +317,10 @@
     },
     {
       "file": "formal/FirstRun.tla",
-      "action": "PairingFails",
-      "original": "    /\\ code' = \"none\"\n",
-      "replacement": "    /\\ code' = \"used\"\n",
-      "defect": "The Mac keeps the code of a failed pairing.",
+      "action": "Scan",
+      "original": "    /\\ shown' = FALSE\n",
+      "replacement": "    /\\ shown' = TRUE\n",
+      "defect": "The Mac still shows a code that a phone already used.",
       "expect": {
         "kind": "invariant",
         "name": "NobodySeesAUsedCode"

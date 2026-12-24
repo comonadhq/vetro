@@ -23,7 +23,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - A refused Tailscale account is not such an answer, because another route can still work. So the Cloudflare sign-in comes before it.
 - Only an unreached Mac, or a Mac that refuses the Tailscale account, offers the Tailscale sign-in.
 - A failure stops the camera, and one tap on Scan the Code starts it again (`PairingScan`). So the reason and an open sign-in sheet stay.
-- A code that waits for Tailscale is the one exception. The open sheet uses it again by itself when Tailscale is ready. Until then, the camera is off, and the reason shows above the sign-in.
+- A code that waits for Tailscale is the one exception. The open sheet uses it again by itself when Tailscale is ready. Until then, the camera is off, and the reason of that code shows above the sign-in. A failure of typed details shows only on its own page.
 - After a code that can never work, the camera continues and ignores that code. Such a code is too old, or it is not from Vetro.
 
 ## After the scan
@@ -43,8 +43,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - An open sheet does not stop a quit of the Mac app. Without this rule, macOS cannot restart it.
 - After a new device pairs, the sheet says so and makes no new code. Pair Another Device makes one.
 - When a known device connects while a code shows, the sheet makes a new code, as before.
-- A pairing uses its code at the first message. When that pairing fails, the arbiter reports it, and the sheet makes the next code at once. A second use of the same code makes no new code.
-- While the Mac asks for an approval, the sheet shows only the question. The code is used at that moment.
+- A pairing uses its code at the first message. The arbiter reports this, and the sheet hides the code and its buttons until the pairing ends. It shows the question of an approval, or that a device is pairing.
+- When that pairing fails, the arbiter reports it, and the sheet makes the next code at once. A second use of the same code makes no new code.
 - Only one device controls the Mac. While a Session is open, the sheet names that device above the code and on the page after a pairing.
 - The status line counts a new device at once.
 
@@ -85,7 +85,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-CODE-1 | `host-pair-no-new-code`, `host-pair-status`, `host-pair-late-success` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 | FIRST-RETRY-1 | `client-pair-scan-again`, `client-pair-dead-code` | `apps/ClientAppleTests/FirstRunPairingTests.swift` |
 | FIRST-RETRY-1 | `client-pair-waiting-camera` | `apps/ClientAppleTests/PairingSheetTests.swift` |
-| FIRST-RETRY-1 | `host-pair-refused-code` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
+| FIRST-RETRY-1 | `pairing-events` | `Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift` |
+| FIRST-RETRY-1 | `host-pair-refused-code`, `host-pair-used-code` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 | FIRST-RETRY-1 | `host-pair-hides-used` | `apps/HostMacTests/HostPairingApprovalTests.swift` |
 | FIRST-BUSY-1 | `host-pair-busy-line` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 

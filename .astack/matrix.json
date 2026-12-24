@@ -2086,7 +2086,9 @@
         "client-pair-dead-code",
         "client-pair-waiting-camera",
         "host-pair-refused-code",
-        "host-pair-hides-used"
+        "host-pair-hides-used",
+        "host-pair-used-code",
+        "pairing-events"
       ]
     },
     {
