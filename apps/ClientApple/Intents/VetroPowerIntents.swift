@@ -178,8 +178,6 @@ struct OSSurfacePowerCoordinator: Sendable {
             .failed(.appLocked)
         case .replyUncertain:
             .failed(.replyUncertain)
-        case .tierRestricted:
-            .failed(.tierRestricted)
         case .authFailed:
             .failed(.authFailed)
         case .hostUnsupported:
@@ -265,8 +263,6 @@ enum OSSurfacePowerDialogCopy {
             PersonalUpgradeCopy.actionNeedsPlan
         case .hostViewOnly:
             "Power actions require full control."
-        case .tierRestricted:
-            "Remote power actions require Vetro Personal."
         default:
             nil
         }

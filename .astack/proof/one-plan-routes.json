@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "change": "one-plan-routes",
+  "base": "25c9f33cfe1bef7649001c40ba9bf0fb9ae1fded",
+  "scope": [
+    {
+      "path": "Sources/**",
+      "obligation": "PLAN-3"
+    },
+    {
+      "path": "Tests/**",
+      "obligation": "PLAN-3"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "PLAN-3"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "PLAN-3"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "PLAN-3"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "PLAN-3"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "PLAN-3"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/ClientFailoverTypes.swift",
+      "symbol": "FailoverCycleContext"
+    },
+    "terms": [
+      "Client",
+      "Pairing",
+      "Session",
+      "Vetro Plan"
+    ],
+    "invariants": [
+      {
+        "name": "No probe runs and no route holds a Session with no plan.",
+        "modelRef": "SessionNeedsPlan"
+      },
+      {
+        "name": "The first route that answers wins only after each better route failed.",
+        "modelRef": "OrderedRoutePriority"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "PLAN-3"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The saved routes of one Mac in their order, and one outcome of a dial over them."
+    },
+    "objects": [
+      {
+        "name": "Routes",
+        "link": {
+          "path": "Sources/TransportCore/EndpointProfile.swift",
+          "symbol": "TransportRoute"
+        }
+      },
+      {
+        "name": "Outcome",
+        "link": {
+          "path": "apps/ClientApple/State/ClientFailoverTypes.swift",
+          "symbol": "FailoverCycleOutcome"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "runFailoverCycle",
+        "from": "Routes",
+        "to": "Outcome",
+        "link": {
+          "path": "apps/ClientApple/State/ClientRouteDialer.swift",
+          "symbol": "runFailoverCycle"
+        },
+        "effects": [
+          "network"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two outcomes are equal when they install the same route or name the same failure.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/ClientFailoverEdgeRegressionTests.swift"
+  },
+  "abstraction": {
+    "hides": "The dialer hides the order, the probes and the address lookup of each route.",
+    "callersKnow": [
+      "A caller asks for the plan before a dial.",
+      "A dial tries each saved route and never asks about the plan."
+    ],
+    "deletionTest": "Without the dialer, the connect, the reconnect and the power path each hold the route order.",
+    "alternatives": [
+      {
+        "name": "Keep the rule with a fixed answer",
+        "rejectedBecause": "It refuses nothing, and each dial, probe and test carries it."
+      },
+      {
+        "name": "Ask for the plan before each route",
+        "rejectedBecause": "The plan is the same for each route, so one question before the dial is enough."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/ClientRouteDialer.swift",
+          "symbol": "probeCandidate"
+        },
+        "modelAction": "StartProbe"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/ClientRouteDialer+FailoverDial.swift",
+          "symbol": "dialSuffix"
+        },
+        "modelAction": "InstallWinner"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+          "symbol": "endSessionWithoutPlan"
+        },
+        "modelAction": "EndPlan"
+      }
+    ],
+    "omitted": [
+      "The model has no pairing dial and no Connection Check. Both need no plan.",
+      "The model has 4 fixed routes. Tests hold the address lookup and the two addresses of one route."
+    ]
+  },
+  "model": {
+    "module": "formal/TransportFailoverSafety.tla",
+    "config": "formal/TransportFailoverSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One Mac, 4 routes, 4 sets of routes that answer and 2 Sessions."
+    ],
+    "fairness": [
+      "WF_vars(FlushPendingRelease)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "SessionNeedsPlan",
+      "OrderedRoutePriority",
+      "SymmetricTeardownAndInputRelease",
+      "EpochFencedCongestion"
+    ],
+    "properties": [
+      "DroppedInputsEventuallyRelease"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/TransportFailoverSafety.tla",
+      "action": "StartProbe",
+      "original": "    /\\ hasPlan\n    /\\ probeState' = [probeState EXCEPT ![r] = \"running\"]\n",
+      "replacement": "    /\\ probeState' = [probeState EXCEPT ![r] = \"running\"]\n",
+      "defect": "A reconnect probes a route with no plan.",
+      "expect": {
+        "kind": "invariant",
+        "name": "SessionNeedsPlan"
+      }
+    },
+    {
+      "file": "formal/TransportFailoverSafety.tla",
+      "action": "InstallWinner",
+      "original": "    /\\ \\A h \\in Routes : h < r => probeState[h] = \"failed\"\n",
+      "replacement": "",
+      "defect": "A slow route wins before a better route failed.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OrderedRoutePriority"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody measured a reconnect over the 4 routes on a real iPhone with this build yet."
+  ]
+}

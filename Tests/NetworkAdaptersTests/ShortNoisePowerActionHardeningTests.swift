@@ -75,7 +75,6 @@ struct ShortNoisePowerActionHardeningTests {
                 .cloudflareNamedTunnel(hostname: "mac.example.com")
             ],
             hostPublicKey: hostKey.publicKey,
-            hostAllowance: .personal,
             timeoutSeconds: 0.12
         )
         quicReplyHold.release()
@@ -242,7 +241,6 @@ struct ShortNoisePowerActionHardeningTests {
                 .localNetwork(host: "mac.local", port: 8443)
             ],
             hostPublicKey: hostPublicKey,
-            hostAllowance: .personal,
             timeoutSeconds: 0.12
         )
         wssReplyHold.release()

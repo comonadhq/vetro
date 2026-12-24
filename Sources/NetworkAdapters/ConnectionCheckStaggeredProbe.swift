@@ -10,13 +10,11 @@ struct ProbeAttemptOutcome: Sendable {
 private enum StaggeredProbeEvent: Sendable {
     case probeFinished(ProbeAttemptOutcome)
     case launchNext(Int)
-    case entitlementChecked(index: Int, access: RouteAccess)
 }
 
 struct StaggeredProbeRunner {
     let target: ResolvedDialTarget
     let hostPublicKey: NoisePublicKey
-    let hostAllowance: @Sendable () async -> HostAllowance
     let deadline: ContinuousClock.Instant
     let maxStagger: TimeInterval
     let probeAttempt: @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> ProbeAttemptOutcome
@@ -24,24 +22,20 @@ struct StaggeredProbeRunner {
     private let stream: AsyncStream<StaggeredProbeEvent>
     private let continuation: AsyncStream<StaggeredProbeEvent>.Continuation
     private var nextIndex = 0
-    private var pendingAuthIndex: Int?
     private var inFlightCount = 0
     private var lastUnreachable: RouteDiagnosticStatus?
     private var activeTasks: [Task<Void, Never>] = []
-    private var authTask: Task<Void, Never>?
     private var staggerTask: Task<Void, Never>?
 
     init(
         target: ResolvedDialTarget,
         hostPublicKey: NoisePublicKey,
-        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         deadline: ContinuousClock.Instant,
         maxStagger: TimeInterval,
         probeAttempt: @escaping @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> ProbeAttemptOutcome
     ) {
         self.target = target
         self.hostPublicKey = hostPublicKey
-        self.hostAllowance = hostAllowance
         self.deadline = deadline
         self.maxStagger = maxStagger
         self.probeAttempt = probeAttempt
@@ -70,18 +64,6 @@ struct StaggeredProbeRunner {
                 return nil
             }
             return requestLaunchNextHost()
-        case let .entitlementChecked(index, access):
-            guard pendingAuthIndex == index, nextIndex == index else {
-                return nil
-            }
-            pendingAuthIndex = nil
-            authTask = nil
-            switch access {
-            case .allowed:
-                return startHostProbe(at: index)
-            case let .needsPersonal(denial):
-                return ConnectionCheckEngine.tierRestrictedStatus(for: denial)
-            }
         case let .probeFinished(outcome):
             inFlightCount -= 1
             if outcome.settlesRoute {
@@ -89,9 +71,6 @@ struct StaggeredProbeRunner {
             }
             lastUnreachable = outcome.status
             guard inFlightCount == 0 else {
-                return nil
-            }
-            if pendingAuthIndex != nil {
                 return nil
             }
             if nextIndex < target.dialHosts.count {
@@ -102,25 +81,11 @@ struct StaggeredProbeRunner {
     }
 
     private mutating func requestLaunchNextHost() -> RouteDiagnosticStatus? {
-        guard nextIndex < target.dialHosts.count, pendingAuthIndex == nil else {
+        guard nextIndex < target.dialHosts.count else {
             return nil
         }
         if Task.isCancelled {
             return .unreachable(.connectionClosedBeforeHandshake)
-        }
-        if case .tailnet = target.effectiveRoute {
-            let expectedIndex = nextIndex
-            pendingAuthIndex = expectedIndex
-            let allowance = hostAllowance
-            let route = target.effectiveRoute
-            let eventSink = continuation
-            authTask = Task {
-                let access = await routeAccess(route, for: allowance())
-                if !Task.isCancelled {
-                    eventSink.yield(.entitlementChecked(index: expectedIndex, access: access))
-                }
-            }
-            return nil
         }
         return startHostProbe(at: nextIndex)
     }
@@ -177,9 +142,6 @@ struct StaggeredProbeRunner {
     private func cancelPendingAsync() {
         continuation.finish()
         let queue = DispatchQueue.global(qos: .utility)
-        if let pendingAuth = authTask {
-            queue.async { pendingAuth.cancel() }
-        }
         if let pendingStagger = staggerTask {
             queue.async { pendingStagger.cancel() }
         }

@@ -114,7 +114,6 @@
     "apps/ClientAppleTests/VetroClientSmokeTests.swift",
     "apps/ClientAppleTests/TailnetExpiryFailoverTests.swift",
     "apps/ClientAppleTests/SignInApprovalSenderTests.swift",
-    "Tests/TransportCoreTests/RouteAccessTests.swift",
     "Tests/TransportCoreTests/TailnetReachTests.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift",
     "scripts/verify-xcode-cloud-setup.sh",
@@ -692,12 +691,6 @@
       "controls": [
         "rename-returned-name-line",
         "rename-saved-name-wins"
-      ]
-    },
-    {
-      "criterion": "FREE-ROUTE-1",
-      "controls": [
-        "free-route-access"
       ]
     },
     {

@@ -206,7 +206,6 @@ struct ClientFeatureNegotiationTests {
                 welcomeTimeoutSeconds: 1.0
             ),
             isValid: { true },
-            hostAllowance: { .personal },
             onAttemptingRoute: { _ in }
         )
     }

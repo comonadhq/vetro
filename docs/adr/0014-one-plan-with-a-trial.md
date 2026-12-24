@@ -62,6 +62,8 @@ rung R4
 - A sale at 15 percent commission brings $21.24 a year or $42.49 once in the US, before company tax. At 30 percent it brings $17.49 or $34.99.
 - The company must keep the promise of included functions to each buyer. A later function that needs a paid service stays outside the plan.
 
+> Amended 2026-12-24: B11/S3 deletes `routeAccess` and `HostAllowance` too. The packages know no plan, and each start path of the Client asks for the plan one time.
+
 ## Alternatives considered
 
 - Keep Free with one Mac, as ADR 0010 D1 says. Rejected by the owner, because one offer is simpler and the self-build is free.

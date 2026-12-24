@@ -167,7 +167,6 @@ extension WorkspaceStore {
             clientName: clientDeviceName,
             nowUnixSeconds: clock(),
             biometricState: macUnlockAuthenticator.biometricState(),
-            hostAllowance: { _ in .personal },
             hostAddressResolver: hostAddressResolver,
             tailnetDialEndpoint: { await dials.dialEndpoint(for: $0) },
             transportFactory: transportFactory,

@@ -55,7 +55,6 @@ extension WorkspaceStore {
             let results = await engine.diagnoseRoutes(
                 routes,
                 hostPublicKey: hostKey,
-                hostAllowance: { .personal },
                 timeoutSeconds: timeoutSeconds
             )
             await dials.end()
@@ -225,8 +224,7 @@ extension WorkspaceStore {
                 await MainActor.run {
                     self?.activeSessionToken == token && self?.activeConnectToken == token
                 }
-            },
-            hostAllowance: { .personal }
+            }
         )
         let dialTask = Task<(sas: String, route: TransportRoute), Error> {
             try await dialer.dialInitialConnection(context: context)

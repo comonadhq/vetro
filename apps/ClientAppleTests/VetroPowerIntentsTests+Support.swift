@@ -98,7 +98,6 @@ extension VetroPowerIntentsTests {
                     action,
                     routes: hostRecord.parsedRoutes,
                     hostPublicKey: hostPublicKey,
-                    hostAllowance: .personal,
                     canSendPowerFrame: canSendPowerFrame
                 )
             },

@@ -159,7 +159,6 @@ extension ClientWakeOnLANTests {
                 identityStore: identityStore,
                 clientName: "iPhone",
                 nowUnixSeconds: 1_900_000_000,
-                hostAllowance: { _ in .personal },
                 hostAddressResolver: { _ in ["192.168.1.20"] },
                 transportFactory: { _ in ScriptedHostUpdateTransport() }
             )

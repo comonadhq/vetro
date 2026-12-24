@@ -98,7 +98,6 @@ extension OSSurfacePowerCoordinator {
                 action,
                 routes: record.parsedRoutes,
                 hostPublicKey: hostPublicKey,
-                hostAllowance: { .personal },
                 canSendPowerFrame: canSendPowerFrame
             )
             await tailnetLease.end(waitSeconds: 0.25)

@@ -6,15 +6,6 @@ ADR 0014 ended the limits of ADR 0010, and `docs/reference/b11-s3-one-plan-contr
 The prices of ADR 0010 stay in the Client until the payment page of B11/S3.
 The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives the facts of node loss, Sign Out and Renew on the Host.
 
-## Route check for each Host
-
-- `routeAccess` decides one route for one Host allowance (`Sources/TransportCore/RouteAccess.swift`). It is a pure function with no I/O.
-- `HostAllowance` has 3 cases: `free(.included)` or `free(.extra)`, `personal` and `selfBuilt`.
-- A local network route gives `allowed` on each allowance.
-- A tailnet route gives `allowed` on `personal`, on `selfBuilt` and on `free(.included)`. On `free(.extra)` it gives `needsPersonal(.extraHost)`.
-- A Named or Quick Cloudflare Tunnel route gives `allowed` on `personal` and `selfBuilt`. On Free it gives `needsPersonal(.cloudflareTunnel)`.
-- The Client passes `personal` for each Host, so the rule refuses no route now.
-
 ## Client Tailnet Node
 
 - `clientNodeCommand` reads only the app presence and the Remote access switch (`Sources/TransportCore/TailnetNodeState.swift`). The plan is not an input.
@@ -56,7 +47,6 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 
 ## Acceptance criteria
 
-- For a Free allowance, `routeAccess` passes the local network route of each Host, the tailnet route of the included Host only, and 0 Cloudflare routes. On Personal and self-built, it passes each route [criterion:FREE-ROUTE-1].
 - The Client node stops in the background, with the switch off and with no sign-in [criterion:FREE-TAILNET-1].
 - A StoreKit test session on `Vetro.storekit` returns 2 products at 15.99 a year and 39.99 once, with the same 2 product IDs [criterion:PRICE-1].
 - With the 2 products loaded, the upgrade sheet rows show $15.99 a year and $39.99 once. Each row takes its price from its loaded product. A failed load shows 0 buy rows [criterion:PRICE-2].
@@ -67,7 +57,6 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| FREE-ROUTE-1 | `free-route-access` | `Tests/TransportCoreTests/RouteAccessTests.swift` | "Free passes LAN and included Host tailnet only. Personal and self-built pass all" |
 | FREE-TAILNET-1 | `tn-client-node-gate` | `Tests/NetworkAdaptersTests/ClientTailnetTests.swift` | "Background, switch off or no sign-in opens 0 node sockets" |
 | PRICE-1 | `upgrade-sheet-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "The sheet rows show $15.99 a year and $39.99 once from the 2 loaded products" |
 | PRICE-2 | `upgrade-sheet-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "The sheet rows show $15.99 a year and $39.99 once from the 2 loaded products" |

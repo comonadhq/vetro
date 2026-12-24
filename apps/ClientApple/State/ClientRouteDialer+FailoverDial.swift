@@ -25,18 +25,12 @@ extension ClientRouteDialer {
 
     func dialSuffix(
         _ candidates: [RankedCandidate],
-        routeDenial: RouteDenial?,
         context: FailoverCycleContext
     ) async -> FailoverCycleOutcome {
         var lastFailure: String?
-        var routeDenial = routeDenial
         for candidate in candidates {
             guard await context.isValid(), !Task.isCancelled else {
                 return .cancelled
-            }
-            if case let .needsPersonal(denial) = await context.access(candidate.route) {
-                routeDenial = routeDenial ?? denial
-                continue
             }
             await context.onAttemptingRoute(candidate.route)
             switch await dialAndAwaitWelcome(candidate: candidate, context: context) {
@@ -54,7 +48,7 @@ extension ClientRouteDialer {
                 lastFailure = detail
             }
         }
-        return .failed(lastFailure, routeDenial: routeDenial)
+        return .failed(lastFailure)
     }
 
     private func dialAndAwaitWelcome(
@@ -79,13 +73,13 @@ extension ClientRouteDialer {
             }
             return .routeFailed("\(error)")
         }
-        guard await isRouteAuthorizedAndValid(candidate.route, context: context) else {
+        guard await context.isValid(), !Task.isCancelled else {
             await transport.close()
             return .cancelled
         }
         switch await exchangeHelloAndWelcome(on: transport, context: context) {
         case let .welcome(payload, framesBeforeWelcome):
-            guard await isRouteAuthorizedAndValid(candidate.route, context: context) else {
+            guard await context.isValid(), !Task.isCancelled else {
                 await transport.close()
                 return .cancelled
             }
@@ -111,13 +105,6 @@ extension ClientRouteDialer {
         }
     }
 
-    private func isRouteAuthorizedAndValid(_ route: TransportRoute, context: FailoverCycleContext) async -> Bool {
-        guard !Task.isCancelled, await context.isValid() else {
-            return false
-        }
-        return await context.access(route) == .allowed
-    }
-
     private func openCandidateTransport(
         _ candidate: RankedCandidate,
         on transport: any ClientTransportSession,
@@ -140,9 +127,6 @@ extension ClientRouteDialer {
                 return try await openQuicTarget(target, on: transport, context: context)
             }
         case let .dualWSS(endpoint):
-            guard await context.access(candidate.route) == .allowed else {
-                throw .connectionClosed
-            }
             do {
                 return try await withTaskCancellationHandler {
                     try await transport.connect(
@@ -183,7 +167,7 @@ extension ClientRouteDialer {
     ) async throws(NetworkAdapterError) -> String {
         var lastError: NetworkAdapterError = .connectionFailed("No dial hosts")
         for dialHost in target.dialHosts {
-            guard await isRouteAuthorizedAndValid(target.effectiveRoute, context: context) else {
+            guard await context.isValid(), !Task.isCancelled else {
                 throw .connectionClosed
             }
             do throws(NetworkAdapterError) {
