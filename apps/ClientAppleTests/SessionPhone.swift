@@ -21,6 +21,7 @@ final class TestClock: Sendable {
 
 final class TransportShelf: Sendable {
     private let made = Mutex<[ScriptedDisplayFocusTransport]>([])
+    private let isNextHeld = Mutex(false)
 
     var last: ScriptedDisplayFocusTransport? {
         made.withLock { $0.last }
@@ -30,8 +31,16 @@ final class TransportShelf: Sendable {
         made.withLock { $0.count }
     }
 
+    func holdNext() {
+        isNextHeld.withLock { $0 = true }
+    }
+
     func next(with frames: [WireFrame]) -> ScriptedDisplayFocusTransport {
-        let transport = ScriptedDisplayFocusTransport(initialInbound: frames)
+        let isHeld = isNextHeld.withLock { held in
+            defer { held = false }
+            return held
+        }
+        let transport = ScriptedDisplayFocusTransport(initialInbound: frames, waitsAtGate: isHeld)
         made.withLock { $0.append(transport) }
         return transport
     }

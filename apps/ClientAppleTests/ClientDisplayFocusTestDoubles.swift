@@ -20,9 +20,28 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     private var stallNextWrite = false
     private var stalledWriteContinuation: CheckedContinuation<Void, any Error>?
     private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
+    private var isGateClosed: Bool
+    private var gate: CheckedContinuation<Void, Never>?
 
-    init(initialInbound: [WireFrame] = []) {
+    init(initialInbound: [WireFrame] = [], waitsAtGate: Bool = false) {
         inboundQueue = initialInbound
+        isGateClosed = waitsAtGate
+    }
+
+    var hasVisitorAtGate: Bool {
+        gate != nil
+    }
+
+    func openGate() {
+        isGateClosed = false
+        gate?.resume()
+        gate = nil
+    }
+
+    private func passGate() async {
+        if isGateClosed {
+            await withCheckedContinuation { gate = $0 }
+        }
     }
 
     var displayRequests: [VirtualDisplayRequest?] {
@@ -74,7 +93,8 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     }
 
     func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
-        "123-456"
+        await passGate()
+        return "123-456"
     }
 
     func connect(
@@ -82,7 +102,8 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         port _: UInt16,
         hostPublicKey _: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
-        "123-456"
+        await passGate()
+        return "123-456"
     }
 
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
@@ -129,6 +150,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
 
     func close() async {
         closed = true
+        openGate()
         stalledWriteContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
         stalledWriteContinuation = nil
         receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)

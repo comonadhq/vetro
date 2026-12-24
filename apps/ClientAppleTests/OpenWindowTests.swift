@@ -147,11 +147,13 @@ struct OpenWindowTests {
         #expect(await phone.focused().isEmpty)
         await phone.stop()
 
+        phone.shelf.holdNext()
         phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
-        try await phone.wait("the attempt") { phone.store.pendingConnectAttempt != nil }
+        try await phone.wait("the held connection") { await phone.shelf.last?.hasVisitorAtGate == true }
         let token = try #require(phone.store.pendingConnectAttempt?.token)
         await phone.store.cancelPendingConnect(token: token, reason: "test")
         #expect(phone.store.firstScreen.wanted == nil)
+        await phone.shelf.last?.openGate()
     }
 
     @Test("A tap on another Mac replaces the first connection [control:connect-tap-replaces]")
