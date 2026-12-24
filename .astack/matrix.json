@@ -2500,7 +2500,8 @@
       "controls": [
         "app-switcher-cover",
         "app-switcher-no-mac",
-        "app-switcher-waiting-mac"
+        "app-switcher-waiting-mac",
+        "app-switcher-pair-page"
       ]
     },
     {

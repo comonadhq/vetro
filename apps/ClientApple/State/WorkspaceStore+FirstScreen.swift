@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreProtocol
 import Foundation
 import NetworkAdapters
@@ -27,6 +28,10 @@ struct FirstScreenRuntime {
     var windows: [String: RecentWindows] = [:]
     var wanted: WantedPlace?
     var arrived: VetroFunction?
+    var isCameraQuestionDue: @MainActor () -> Bool = {
+        AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined
+    }
+
     var windowsPause = Duration.seconds(1)
     var windowsLife = Duration.seconds(RecentWindows.freshSeconds)
     var windowsTask: Task<Void, Never>?

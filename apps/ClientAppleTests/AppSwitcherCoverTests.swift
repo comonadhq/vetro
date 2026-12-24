@@ -63,6 +63,20 @@ struct AppSwitcherCoverTests {
         }
     }
 
+    @Test(
+        "Pair Mac gets the cover, but not behind the camera question [control:app-switcher-pair-page]",
+        arguments: [false, true]
+    )
+    func pairPageGetsTheCover(isCameraQuestionDue: Bool) async throws {
+        let store = try await Self.makeStore()
+        store.firstScreen.isCameraQuestionDue = { isCameraQuestionDue }
+        store.pairingEntry = PairingEntry()
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
+            #expect(store.privacyCoverCoordinator.hasInstalledCover == !isCameraQuestionDue)
+        }
+    }
+
     @Test("The screen stays on only while the Mac picture shows [control:session-screen-on]")
     func screenStaysOnWhileTheMacShows() async throws {
         let lock = FaceIDLockController(
