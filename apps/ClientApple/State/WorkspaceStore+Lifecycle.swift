@@ -99,7 +99,7 @@ extension WorkspaceStore {
 
     private func hideSessionForLock(in targetWindows: [UIWindow]?, keepsWantedPlace: Bool = false) {
         if !keepsWantedPlace {
-            firstScreen.wanted = nil
+            stopWaitingForPlace()
         }
         firstScreen.arrived = nil
         clearMenuState()

@@ -5,8 +5,8 @@ import Testing
 
 @MainActor
 extension SessionPhone {
-    static func start(wantsVetroDisplay: Bool) async throws -> Self {
-        let phone = try await start()
+    static func start(wantsVetroDisplay: Bool, isLocked: Bool = false) async throws -> Self {
+        let phone = try await start(isLocked: isLocked)
         if wantsVetroDisplay {
             var choice = DeviceDisplayChoice.firstUse(isPad: false)
             choice.isOn = true

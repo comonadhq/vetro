@@ -96,6 +96,14 @@ extension WorkspaceStore {
         await focusWindow(match.identity)
     }
 
+    func stopWaitingForPlace() {
+        if connectionState.isConnected, let wanted = firstScreen.wanted, wanted.window != nil, wanted.identity == nil {
+            wantedWindowDidNotOpen()
+        } else {
+            firstScreen.wanted = nil
+        }
+    }
+
     func wantedWindowDidNotOpen() {
         firstScreen.wanted = nil
         deviceDisplay.isFirstRequestDue = deviceDisplay.choice.isOn

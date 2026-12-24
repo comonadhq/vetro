@@ -2541,7 +2541,8 @@
         "open-window-token",
         "connect-tap-replaces",
         "open-window-other-request",
-        "open-window-app-lock"
+        "open-window-app-lock",
+        "open-window-lock-display"
       ]
     },
     {

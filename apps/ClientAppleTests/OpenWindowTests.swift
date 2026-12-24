@@ -193,6 +193,20 @@ struct OpenWindowTests {
         await phone.stop()
     }
 
+    @Test("After App Lock ends the wait, the saved Vetro Display returns [control:open-window-lock-display]")
+    func savedDisplayReturnsAfterAppLock() async throws {
+        let phone = try await SessionPhone.start(wantsVetroDisplay: true, isLocked: true)
+        #expect(await phone.store.unlockWithFaceID())
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.waitForList()
+        #expect(!phone.store.deviceDisplay.isFirstRequestDue)
+        _ = phone.store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [])
+        #expect(phone.store.firstScreen.wanted == nil)
+        #expect(phone.store.deviceDisplay.isFirstRequestDue)
+        await phone.stop()
+    }
+
     @Test("App Lock ends the wait for a place [control:open-window-app-lock]")
     func appLockEndsTheWait() async throws {
         let phone = try await SessionPhone.start(isLocked: true)
