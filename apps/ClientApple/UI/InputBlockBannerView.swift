@@ -21,7 +21,7 @@ extension InputBlockReason {
         case .accessibilityMissing: "Open Vetro on the Mac and allow control of all apps."
         case .screenRecordingMissing: "Open Vetro on the Mac and allow Screen Recording."
         case .screenLocked: lockedMac.sentence
-        case .passwordField: "macOS blocks remote input there. Finish it on the Mac."
+        case .passwordField: "Vetro sends no input now. Finish it on the Mac, or click outside the field there."
         case .sharingStopped: "Tap Windows and choose a display to start again."
         }
     }

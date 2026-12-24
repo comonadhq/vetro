@@ -35,6 +35,36 @@ struct HostInputBlockTests {
         #expect(harness.injector.count() == 1)
     }
 
+    @Test(
+        "The phone learns in 1 second, with no touch, of an open password field [control:host-input-block-watch]"
+    )
+    func phoneLearnsOfThePasswordFieldWithNoTouch() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+
+        for (change, reason) in [(true, InputBlockReason.passwordField), (false, nil)] {
+            harness.powerPort.setSecureEventInputEnabled(change)
+            let start = ContinuousClock.now
+            #expect(try await nextBlock(harness) == reason)
+            #expect(.now - start < .seconds(1))
+        }
+
+        harness.powerPort.setScreenLocked(true)
+        #expect(try await nextBlock(harness) == .screenLocked)
+        #expect(harness.controller.currentInputBlock == .screenLocked)
+        #expect(harness.injector.count() == 0)
+    }
+
+    private func nextBlock(_ harness: BiometricUnlockTestHarness) async throws -> InputBlockReason? {
+        try await harness.awaitMessage { message -> InputBlockReason?? in
+            if case let .inputBlock(reason) = message { .some(reason) } else { nil }
+        }
+    }
+
     @Test("View-Only, a locked screen and a lost Accessibility permission each give their own reason")
     func eachPolicyGivesItsOwnReason() async throws {
         let harness = try await BiometricUnlockTestHarness.start(

@@ -81,9 +81,9 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 ## Blocked input
 
 - `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then a stop on the Mac, the permissions, View-Only and an open password field.
-- The Host sends `ControlMessage.inputBlock` only when the reason changes. An input event starts the check for a password field, so the Host needs no timer.
+- The Host sends `ControlMessage.inputBlock` only when the reason changes. The Host looks again each half second while a Session is open, so the phone learns of a password field with no touch.
 - One reason is only about the front app. `docs/reference/accessibility-permission-contract.md` gives it.
-- macOS refuses all remote input while a password field is open, also the pointer. The Host keeps that rule and never types there.
+- While a password field is open, the Host sends no key, no click and no pointer move. The owner decides the pointer rule (`#257`).
 - When someone stops sharing on the Mac, the Host refuses input at once (`suppressCaptureAfterUserStop` in `apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift`). It starts no picture by itself, also after a display change. The picture starts again when the phone chooses a display or a window. A new Session does not end the stop, and the return of an earlier Vetro Display does not end it. A stop and a new start of the sharing on the Mac do.
 - The Client shows the state and 1 next step in a banner for 6 seconds, or for 20 seconds with VoiceOver (`apps/ClientApple/UI/InputBlockBannerView.swift`). A new touch or key press shows it again.
 - `docs/reference/session-end-contract.md` holds the step for a locked Mac, and the texts for an ended Session.
@@ -118,6 +118,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Given Touch, then the Mac cursor is in no picture, also after a new display, window or Session. In Split View, one arrow shows only while the trackpad or a mouse moves the pointer [criterion:SM-CURSOR-1].
 - Given the arrow of the Client, then its tip is on the place that Vetro clicks [criterion:SM-ARROW-1].
 - Given a locked, View-Only or refused Mac, or an open password field, then the Host sends 1 reason and injects 0 events. The Client names the state and 1 next step [criterion:SM-BLOCK-1].
+- Given a password field that opens or closes with no touch on the phone, then the phone learns it in 1 second [criterion:SM-BLOCK-2].
 - Given a person stops sharing on the Mac, then the Host injects 0 later events and starts 0 pictures. A choice of a display or a window on the phone starts the picture again [criterion:SM-STOP-1].
 
 ## Tests
@@ -166,6 +167,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-BLOCK-1 | `client-input-block-notice`, `client-view-only-modifier` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
+| SM-BLOCK-2 | `host-input-block-watch` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-STOP-1 | `host-user-stop-input`, `host-user-stop-display-change`, `host-user-stop-reconnect`, `host-user-stop-new-surface`, `host-stop-ends-picture` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-STOP-1 | `capture-user-stop-first` | `Tests/CapturePipelineTests/CaptureUserStopPropagationTests.swift` |
 | SM-STOP-1 | `client-stop-reason-stays` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |

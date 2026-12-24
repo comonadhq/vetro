@@ -14,6 +14,8 @@ private extension InputEvent {
 }
 
 extension HostSessionController {
+    private static let inputBlockLookInterval = Duration.milliseconds(500)
+
     var currentInputBlock: InputBlockReason? {
         if power.powerControlPort.isScreenLockedForInput() {
             return .screenLocked
@@ -36,6 +38,10 @@ extension HostSessionController {
         return nil
     }
 
+    private var reportedInputBlock: InputBlockReason? {
+        currentInputBlock ?? (surfaceState.isFrontAppBlocked ? .accessibilityMissing : nil)
+    }
+
     func lookAgainAtFrontApp(before event: InputEvent) {
         if surfaceState.isFrontAppBlocked, event.isPress {
             _ = refreshFrontAppBlock()
@@ -52,6 +58,24 @@ extension HostSessionController {
         return true
     }
 
+    func watchInputBlock(sessionID: UUID, on host: HostSessionArbiter) async {
+        guard await host.negotiatedFeatures(for: sessionID)?.contains(.inputBlockReasons) == true else {
+            return
+        }
+        Task { [weak self] in
+            while true {
+                try? await Task.sleep(for: Self.inputBlockLookInterval)
+                guard let self, self.isHosting, self.activeSessionID == sessionID, self.activeSessionWelcomeSent else {
+                    return
+                }
+                if self.reportedInputBlock != self.surfaceState.lastSentInputBlock,
+                   await !self.refusesRegularInput(sessionID: sessionID, on: host) {
+                    await self.publishInputBlockIfChanged(sessionID: sessionID, on: host)
+                }
+            }
+        }
+    }
+
     func publishInputBlockIfChanged(sessionID: UUID, on host: HostSessionArbiter) async {
         guard let negotiated = await host.negotiatedFeatures(for: sessionID),
               negotiated.contains(.inputBlockReasons),
@@ -61,7 +85,7 @@ extension HostSessionController {
         else {
             return
         }
-        let block = currentInputBlock ?? (surfaceState.isFrontAppBlocked ? .accessibilityMissing : nil)
+        let block = reportedInputBlock
         guard surfaceState.lastSentInputBlock != block else {
             return
         }

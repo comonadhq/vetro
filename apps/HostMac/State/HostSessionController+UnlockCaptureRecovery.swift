@@ -250,7 +250,7 @@ extension HostSessionController {
         return await refusesRegularInput(sessionID: sessionID, on: host) ? nil : phase
     }
 
-    private func refusesRegularInput(sessionID: UUID, on host: HostSessionArbiter) async -> Bool {
+    func refusesRegularInput(sessionID: UUID, on host: HostSessionArbiter) async -> Bool {
         guard let blockReason = regularInputBlockReason() else {
             return false
         }

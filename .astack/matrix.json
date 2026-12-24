@@ -2202,6 +2202,12 @@
       ]
     },
     {
+      "criterion": "SM-BLOCK-2",
+      "controls": [
+        "host-input-block-watch"
+      ]
+    },
+    {
       "criterion": "SM-STOP-1",
       "controls": [
         "host-user-stop-input",

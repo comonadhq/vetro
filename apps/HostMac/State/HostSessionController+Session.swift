@@ -333,6 +333,7 @@ extension HostSessionController {
         await sendInitialHostLockStateIfNegotiated(sessionID: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         await followNewAddresses(sessionID: sessionID, on: host)
+        await watchInputBlock(sessionID: sessionID, on: host)
         await runDeferredDisplayCheckIfNeeded()
     }
 

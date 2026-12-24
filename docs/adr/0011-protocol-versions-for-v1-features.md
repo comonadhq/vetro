@@ -86,6 +86,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-24: `#245` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 28 (`jobs`) inside `v1Baseline`. `ControlMessage` allocates tags 103 to 105 in `ControlMessage+JobCodec.swift`. Tag 103 (`jobRequest`) carries byte 1 (`follow`), 2 (`stop`), 3 (`press`) or 4 (`open`) and the job ID. A press and an open also carry the question ID and the surface revision, and a press carries the button from 0 to 5. Tag 104 (`jobState`) carries the job ID, the app, the title and one phase. Tag 105 (`jobAnswerResult`) carries the question ID and one typed result. A name has at most 256 bytes, a message 1024 bytes and a question 6 buttons. `SessionStateMachine` checks the direction, the negotiation and bit 28.
 
+> Amended 2026-12-24: `#257` changes when the Host sends tag 51 and not its bytes. The Host looks each half second while a Session is open. An open password field still costs 1 message, and its end costs 1 more.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

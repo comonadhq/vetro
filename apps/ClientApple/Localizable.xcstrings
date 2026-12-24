@@ -67718,6 +67718,65 @@
         }
       }
     },
+    "Vetro sends no input now. Finish it on the Mac, or click outside the field there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro sendet gerade keine Eingaben. Schließe es auf dem Mac ab oder klicke dort neben das Feld."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro sends no input now. Finish it on the Mac, or click outside the field there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro no envía nada ahora. Termínalo en el Mac o haz clic allí fuera del campo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro n’envoie aucune saisie pour le moment. Terminez sur le Mac, ou cliquez-y en dehors du champ."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro non invia alcun input adesso. Completa sul Mac oppure fai clic lì fuori dal campo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在Vetroは入力を送信しません。Macで入力を終えるか、Macで欄の外をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 Vetro가 입력을 보내지 않습니다. Mac에서 완료하거나 Mac에서 입력란 바깥을 클릭하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro não envia nada agora. Termine no Mac ou clique lá fora do campo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro 目前不发送输入。请在 Mac 上完成，或在 Mac 上点按该栏外部。"
+          }
+        }
+      }
+    },
     "Vetro shows your Macs first, a Mac opens %@, and your finger %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -74676,65 +74735,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话期间的功能"
-          }
-        }
-      }
-    },
-    "macOS blocks remote input there. Finish it on the Mac." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS sperrt dort Eingaben aus der Ferne. Gib es am Mac ein."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS blocks remote input there. Finish it on the Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS bloquea ahí la entrada remota. Complétalo en el Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS y bloque la saisie à distance. Terminez sur le Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS blocca lì l’input remoto. Completa sul Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOSはそこへのリモート入力をブロックします。Macで入力してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS가 해당 입력란의 원격 입력을 차단합니다. Mac에서 입력하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O macOS bloqueia a entrada remota nesse campo. Conclua no Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS 会阻止在此处远程输入。请在 Mac 上完成。"
           }
         }
       }
