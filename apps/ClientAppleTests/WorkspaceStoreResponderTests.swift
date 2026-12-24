@@ -334,7 +334,9 @@ struct WorkspaceStoreConcurrencyTests {
         await firstTransport.waitUntilPairingPaused()
 
         await #expect(
-            throws: ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
+            throws: ClientPairingError.transportFailed(
+                "Vetro is busy with another connection. Wait until it ends, then try again."
+            )
         ) {
             _ = try await store.pairWithQRURI(uri)
         }

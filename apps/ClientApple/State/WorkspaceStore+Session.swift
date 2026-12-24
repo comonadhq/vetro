@@ -31,7 +31,7 @@ extension WorkspaceStore {
     ) async throws {
         let canProceed = operationState == .idle || (replacePendingConnect && operationState == .connecting)
         guard canProceed else {
-            throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
+            throw ClientPairingError.busyWithAnotherConnection
         }
         let routeSelection = InitialRouteSelectionSnapshot(
             preferRemoteOverLocalNetwork: preferRemoteOverLocalNetwork,

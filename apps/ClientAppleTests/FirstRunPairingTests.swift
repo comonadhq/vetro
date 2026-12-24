@@ -13,6 +13,10 @@ private let unreached = """
 This device did not reach the Mac. Use the same Wi-Fi network, and allow Local Network for Vetro in Settings.
 """
 
+private let internalNames = [
+    "noise", "base64url", "x25519", "lan", "quic", "handshake", "keychain", "host", "tailnet"
+]
+
 @Suite("A new person pairs with one scan")
 @MainActor
 struct FirstRunPairingTests {
@@ -57,7 +61,7 @@ struct FirstRunPairingTests {
     func setupTextsUsePlainWords() throws {
         for error in [
             ClientPairingError.cameraPermissionDenied, .invalidQRCode("no endpoints in payload"), .expiredPayload,
-            .persistenceFailed("errSecInteractionNotAllowed"), .tailnetPeerDenied
+            .persistenceFailed("errSecInteractionNotAllowed"), .tailnetPeerDenied, .busyWithAnotherConnection
         ] {
             #expect(!String(localized: error.userMessage).contains("errSec"))
             #expect(!String(localized: error.userMessage).contains("endpoints"))
@@ -256,8 +260,7 @@ struct FirstRunPairingTests {
         let entry = try #require(catalog.strings[key], "\(key)")
         for language in StringCatalogTests.expectedLanguages {
             let text = try #require(entry.localizations?[language]?.stringUnit?.value, "\(language) \(key)")
-            let words = Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init))
-            let internalNames = ["Noise", "base64url", "X25519", "LAN", "QUIC", "handshake", "Keychain", "Host"]
+            let words = Set(text.split { !$0.isLetter && !$0.isNumber }.map { $0.lowercased() })
             #expect(words.isDisjoint(with: internalNames), "\(language): \(text)")
         }
     }

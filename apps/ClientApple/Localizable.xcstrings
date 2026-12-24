@@ -3843,65 +3843,6 @@
         }
       }
     },
-    "Another pairing or connection attempt is already in progress." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein anderer Kopplungs- oder Verbindungsversuch läuft bereits."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Another pairing or connection attempt is already in progress."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya hay otro intento de enlace o conexión en curso."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une autre tentative de jumelage ou de connexion est déjà en cours."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un altro tentativo di abbinamento o connessione è già in corso."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "別のペアリングまたは接続処理がすでに進行中です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 페어링 또는 연결 시도가 이미 진행 중입니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Outra tentativa de emparelhamento ou conexão já está em andamento."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另一项配对或连接尝试正在进行中。"
-          }
-        }
-      }
-    },
     "Another transfer is active" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52907,65 +52848,6 @@
         }
       }
     },
-    "This Mac does not allow this device on its tailnet." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Mac erlaubt dieses Gerät nicht in seinem Tailnet."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Mac does not allow this device on its tailnet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Mac no permite este dispositivo en su tailnet."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce Mac n’autorise pas cet appareil sur son tailnet."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo Mac non consente l’accesso a questo dispositivo sulla propria tailnet."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このMacは、このデバイスのTailnet接続を許可していません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Mac은 해당 Tailnet에서 이 기기를 허용하지 않습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Mac não permite este dispositivo em sua tailnet."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Mac 不允许此设备接入其 Tailnet。"
-          }
-        }
-      }
-    },
     "This Mac is already running the latest signed release." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -54319,6 +54201,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此密钥已过期。请从 Mac 拷贝新的“Pre-Shared Key”。"
+          }
+        }
+      }
+    },
+    "This Mac allows only its own Tailscale account. Sign in to Tailscale with the account of the Mac, then pair again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac erlaubt nur sein eigenes Tailscale-Konto. Melde dich mit dem Konto des Mac bei Tailscale an und kopple erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac allows only its own Tailscale account. Sign in to Tailscale with the account of the Mac, then pair again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac solo permite su propia cuenta de Tailscale. Inicia sesión en Tailscale con la cuenta del Mac y vuelve a enlazar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac n’autorise que son propre compte Tailscale. Connectez-vous à Tailscale avec le compte du Mac, puis recommencez le jumelage."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Mac consente solo il proprio account Tailscale. Accedi a Tailscale con l’account del Mac, quindi ripeti l’abbinamento."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacは自身のTailscaleアカウントのみを許可しています。MacのアカウントでTailscaleにサインインしてから、もう一度ペアリングしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac은 자체 Tailscale 계정만 허용합니다. Mac의 계정으로 Tailscale에 로그인한 다음 다시 페어링하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac permite apenas a própria conta do Tailscale. Inicie sessão no Tailscale com a conta do Mac e emparelhe novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Mac 仅允许其自己的 Tailscale 账户。请使用 Mac 的账户登录 Tailscale，然后重新配对。"
           }
         }
       }
@@ -60455,6 +60396,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac 版 Vetro 随后会显示二维码。"
+          }
+        }
+      }
+    },
+    "Vetro is busy with another connection. Wait until it ends, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro ist mit einer anderen Verbindung beschäftigt. Warte, bis sie endet, und versuche es erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro is busy with another connection. Wait until it ends, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro está ocupado con otra conexión. Espera a que termine e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro est occupé par une autre connexion. Attendez qu’elle se termine, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro è occupato con un’altra connessione. Attendi che finisca, quindi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetroは別の接続を処理中です。終了してから、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro가 다른 연결을 처리하고 있습니다. 끝날 때까지 기다린 다음 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro está ocupado com outra conexão. Aguarde até que ela termine e tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro 正忙于另一个连接。请等待其结束，然后重试。"
           }
         }
       }

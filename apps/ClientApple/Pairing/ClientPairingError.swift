@@ -29,6 +29,10 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case hostAppOutdated
     case clientAppOutdated
 
+    static let busyWithAnotherConnection = Self.transportFailed(
+        "Vetro is busy with another connection. Wait until it ends, then try again."
+    )
+
     var userMessage: LocalizedStringResource {
         switch self {
         case .cameraPermissionDenied:
@@ -55,7 +59,10 @@ enum ClientPairingError: Error, Equatable, Sendable {
         case .refused(.notSaved):
             "The Mac could not save the pairing. Open Vetro for Mac, then pair again."
         case .tailnetPeerDenied:
-            "This Mac does not allow this device on its tailnet."
+            """
+            This Mac allows only its own Tailscale account. \
+            Sign in to Tailscale with the account of the Mac, then pair again.
+            """
         case .tierLimitReached:
             "Free includes 1 Mac on the local network or Tailscale. Upgrade to Vetro Personal for unlimited Macs."
         case .routeNeedsPersonal(.extraHost):

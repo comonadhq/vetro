@@ -181,7 +181,7 @@ extension WorkspaceStore {
 
     func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {
         guard operationState == .idle else {
-            throw .transportFailed("Another pairing or connection attempt is already in progress.")
+            throw .busyWithAnotherConnection
         }
         cancelFailover()
         operationState = .pairing
