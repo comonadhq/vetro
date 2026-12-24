@@ -185,6 +185,7 @@ final class VoiceOverUITests: XCTestCase {
 
         try show("settings-device-groups", in: app)
         XCTAssertTrue(app.staticTexts["Device Groups"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.textFields["Name"].exists)
         try performStrictAudit(on: app, screen: "settings-device-groups")
 
         try show("mac-update", in: app)
@@ -234,7 +235,7 @@ final class VoiceOverUITests: XCTestCase {
             if let element = issue.element, element.frame.minY > systemKeyboardTop {
                 return true
             }
-            let place = issue.element.map { "\($0.label) at \($0.frame)" } ?? "no element"
+            let place = issue.element.map { "\($0.label) at \($0.frame)" } ?? issue.detailedDescription
             issues.append("\(issue.auditType.rawValue): \(issue.compactDescription) [\(place)]")
             return true
         }

@@ -165,6 +165,7 @@ struct KitFieldRow<Field: View>: View {
     private let title: LocalizedStringResource
     private let field: Field
 
+    @Namespace private var labelAndField
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -180,12 +181,13 @@ struct KitFieldRow<Field: View>: View {
             Text(title)
                 .foregroundStyle(palette.textPrimary.color)
                 .fixedSize(horizontal: !isStacked, vertical: true)
-                .accessibilityHidden(true)
+                .accessibilityLabeledPair(role: .label, id: "field", in: labelAndField)
             field
                 .multilineTextAlignment(isStacked ? .leading : .trailing)
                 .foregroundStyle(palette.textPrimary.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(Text(title))
+                .accessibilityLabeledPair(role: .content, id: "field", in: labelAndField)
         }
         .font(.body)
         .padding(.horizontal, KitMetrics.rowInset)

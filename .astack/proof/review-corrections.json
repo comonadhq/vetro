@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "review-corrections",
-  "base": "810c13354e563c47172759fa9cab05ce4b0e5d2e",
+  "base": "bc6a438424ca548dd3d1fcfc4ea87439f174a97d",
   "scope": [
     {
       "path": "apps/ClientApple/**",
@@ -9,6 +9,10 @@
     },
     {
       "path": "apps/ClientAppleTests/**",
+      "obligation": "WINDOW-5"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
       "obligation": "WINDOW-5"
     },
     {
