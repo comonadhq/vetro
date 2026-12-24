@@ -65,7 +65,8 @@ struct FunctionBlockTests {
             facts { ($0.macBlock, $0.isInputOpen) = (.screenLocked, false) },
             .macRefuses(.viewOnly)
         ),
-        BlockCase(.unlockMac, facts { $0.isIPhone = false }, .onlyOnIPhone)
+        BlockCase(.unlockMac, facts { $0.isIPhone = false }, .onlyOnIPhone),
+        BlockCase(.unlockMac, FunctionFacts(isIPhone: false), .onlyOnIPhone)
     ])
     private func unlockHasItsExactReason(row: BlockCase) {
         #expect(row.function.block(row.facts) == row.block)

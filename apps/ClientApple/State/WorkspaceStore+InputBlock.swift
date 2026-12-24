@@ -30,6 +30,14 @@ extension WorkspaceStore {
         inputBlockReason == .sharingStopped && (outcome.rejection != nil || outcome.surfaceRevision == 0)
     }
 
+    func showMacLock() async {
+        showInputBlockNotice()
+        try? await Task.sleep(for: firstScreen.windowsPause)
+        if connectionState.isConnected, inputBlockReason == nil {
+            displayFocusState.surfaceNoticeBanner = "The Mac is not locked. You can use it now."
+        }
+    }
+
     func showInputBlockNotice() {
         guard inputBlockReason != nil, !screenState.isBlockNoticeVisible else {
             return

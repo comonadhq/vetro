@@ -61,7 +61,7 @@ extension WorkspaceRootView {
                 selectTool(.keyboard)
             }
         case .macPicture:
-            store.showInputBlockNotice()
+            Task { await store.showMacLock() }
         case .commands:
             store.openMenuSearch()
         case .firstScreen:

@@ -237,6 +237,21 @@ struct OpenWindowTests {
         await phone.stop()
     }
 
+    @Test("Unlock Mac says when the Mac is not locked [control:unlock-open-mac]", arguments: [false, true])
+    func unlockSaysThatTheMacIsNotLocked(isLocked: Bool) async throws {
+        let phone = try await SessionPhone.start()
+        try await phone.store.connect(to: phone.studio)
+        try await phone.waitForList()
+        if isLocked {
+            try await phone.receive(.inputBlock(.screenLocked))
+            try await phone.wait("the lock") { phone.store.inputBlockReason == .screenLocked }
+        }
+        await phone.store.showMacLock()
+        let notice: LocalizedStringResource = "The Mac is not locked. You can use it now."
+        #expect(phone.store.displayFocusState.surfaceNoticeBanner == (isLocked ? nil : notice))
+        await phone.stop()
+    }
+
     @Test("A page that the person opens during the connection stays alone [control:open-function-one-page]")
     func openPageWinsOverAWaitingPlace() async throws {
         let store = try await SessionPhone.start().store

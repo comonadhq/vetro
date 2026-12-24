@@ -150,6 +150,9 @@ struct FunctionFacts: Equatable, Sendable {
 
 extension VetroFunction {
     func block(_ facts: FunctionFacts, mac: PairedHostRecord? = nil) -> FunctionBlock? {
+        if self == .unlockMac, !facts.isIPhone {
+            return .onlyOnIPhone
+        }
         if facts.isConnected, place == .firstScreen {
             return .needsNoSession
         }

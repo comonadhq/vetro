@@ -43,6 +43,7 @@ Add a function in four steps:
 - The reasons of a blocked Mac are the texts of `InputBlockReason`.
 - In Controls, Split View stays and is dim when the screen is too low. VoiceOver reads the reason there, and Commands shows it, because the fan has no room for a sentence.
 - While a file is on its way, This Mac shows Cancel Transfer in the place of Send File.
+- Unlock Mac is off on an iPad, also with no Session. On an iPhone, a message says when the Mac is not locked.
 - A locked Mac reports only the lock. When its input is also off, the phone cannot see if View-Only or a missing permission stops it. The reason is then View-Only.
 
 ## Limits
@@ -68,4 +69,5 @@ Add a function in four steps:
 | FIND-3 | `function-search-macs` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-4 | `tool-blocks`, `display-blocks`, `unlock-blocks`, `device-blocks`, `wake-blocks` | `apps/ClientAppleTests/FunctionBlockTests.swift` |
 | FIND-4 | `function-stays` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
+| FIND-4 | `unlock-open-mac` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | FIND-4 | `view-only-keeps-tools` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
