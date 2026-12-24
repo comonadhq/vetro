@@ -1,0 +1,100 @@
+# B23/S1 Menu Search Contract
+
+This document gives the rules of Commands: a person finds and runs a menu command of the front Mac app from the phone (`#251`).
+The plan in `docs/plans/vetro-v1/B23.md` holds the decisions. `docs/adr/0011-protocol-versions-for-v1-features.md` holds the message numbers.
+
+## Mac reader
+
+- `Sources/AccessibilityReader` is the one place that reads other apps through Accessibility. It runs on its own serial queue, so a slow app does not hold the Host.
+- Each search reads the menus again. The reader keeps no menu name.
+- The reader never opens a menu. It skips the Apple menu and a menu with more than 200 items.
+- A search stops after 700 ms or 3000 items. It then sends the matches of the part that it read, and it says that more can match.
+- `MenuRules.offered` decides what one menu gives. The search and the press both use it, so a hidden command cannot run.
+- A title that starts with the text comes first, then a title with all words, then a command whose menu has the word.
+
+## Personal names
+
+- The Mac sends 20 matches or fewer, and no other menu name.
+- Recent documents, recent folders, windows, history and bookmarks stay on the Mac. The reader knows them by the action name of the menu item, which does not change with the language.
+- In a browser, a command in the first level needs a letter shortcut or an action that no other item of the menu has. A command in a submenu needs a letter shortcut.
+- When one item of a menu gives no answer, the reader drops the menu.
+- Limit: some apps use one action name for each item. A recent file of such an app can be in an answer when it matches the word. The paired phone sees and controls the same screen, so this gives it no new right.
+
+## Press
+
+- A command has a name: the app and the full menu path. The Host finds exactly one item with that name again, or it refuses.
+- Two items with one path are one command only when they share an action that no other item has. Else the row is not available.
+- `InputEngine.performWhenInputAllowed` runs the press directly after the gate of a key press. The gate reads view-only, the lock, Secure Input, the Accessibility permission, the Session and the surface revision.
+- Held keys go up first. When a release fails, the press does not run.
+- The last look reads the title, the action and the state one more time. The Host then sends one press and never repeats it.
+- An app that gives no answer to the press gives `unconfirmed`, because a dialog can hold the answer.
+
+## Phone
+
+- Commands is a tool of the fan (`apps/ClientApple/UI/Deck/ToolFanView.swift`). It opens one sheet with the field above the keyboard.
+- A search starts 150 ms after the last letter. Only the answer to the newest search shows. After 3 seconds with no answer, the sheet says so and gives Try Again.
+- A tap on a row is the only way to run a command. Return runs nothing.
+- The phone sends one run at a time. A run that waits behind another message goes away when the Mac is blocked or the Session ends.
+- `VetroAction` is the one definition of each Vetro action. The This Mac panel and the list both use it.
+- A pin keeps a command as a key in the bar. The phone saves the kept commands for each Mac and deletes them with the Pairing.
+
+## Measurements
+
+The report is off by default. This command prints times and counts, and no menu title:
+
+```sh
+VETRO_LIVE_MENUS=1 swift test --filter LiveMenuReport
+```
+
+On an M5 Max with macOS 27.3, five open apps gave these times:
+
+| App | Search | Second look at one command |
+|---|---|---|
+| Finder | 55 ms | 1.6 ms |
+| Four other apps | 15 to 66 ms | 0.9 to 2.1 ms |
+
+Nobody measured an older Mac, or a browser with a history.
+
+## Acceptance criteria
+
+- Given a word, then the list shows the matching commands of the front app with their menu, state and shortcut [criterion:MENU-FIND-1].
+- Given a personal name that matches the word, then it stays on the Mac [criterion:MENU-NAMES-1].
+- Given a tap, then exactly the command of the row runs one time, or the phone says why not [criterion:MENU-RUN-1].
+- Given a view-only Session, a locked Mac, Secure Input or an earlier picture, then 0 commands run. A blocked Mac sends 0 names [criterion:MENU-GATE-1].
+- Given a slow app or a lost answer, then input continues and the phone says so in 3 seconds [criterion:MENU-SLOW-1].
+- Given a kept command, then its key shows only while its app is in front, and it goes away with the Pairing [criterion:MENU-KEEP-1].
+- Given the messages, then each one keeps its bytes, its limits, its direction and bit 14 [criterion:MENU-WIRE-1].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| MENU-FIND-1 | `menu-search-matches` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
+| MENU-FIND-1 | `menu-word-match`, `menu-shortcut` | `Tests/AccessibilityReaderTests/MenuRulesTests.swift` |
+| MENU-FIND-1 | `client-menu-shortcut`, `tool-fan-angle` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-NAMES-1 | `menu-personal-names` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
+| MENU-RUN-1 | `menu-press-exact`, `menu-press-front`, `menu-press-once` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
+| MENU-RUN-1 | `host-menu-run` | `apps/HostMacTests/HostMenuCommandTests.swift` |
+| MENU-RUN-1 | `client-menu-run-once` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-GATE-1 | `gated-action-blocked`, `gated-action-release` | `Tests/InputEngineTests/GatedActionTests.swift` |
+| MENU-GATE-1 | `host-menu-blocked`, `host-menu-stale` | `apps/HostMacTests/HostMenuCommandTests.swift` |
+| MENU-GATE-1 | `client-menu-blocked`, `client-menu-clears` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-SLOW-1 | `menu-search-limits`, `menu-search-refusals` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
+| MENU-SLOW-1 | `host-menu-newest` | `apps/HostMacTests/HostMenuCommandTests.swift` |
+| MENU-SLOW-1 | `client-menu-newest`, `client-menu-no-answer` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-KEEP-1 | `client-menu-kept` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-WIRE-1 | `menu-command-wire`, `menu-command-limits`, `menu-command-direction` | `Tests/CoreProtocolTests/MenuCommandProtocolTests.swift` |
+
+## Walk on a real Mac
+
+| Step | Action | Expected |
+|---|---|---|
+| 1 | Run 10 commands in 3 apps, one of them in a submenu. | Each command runs one time. |
+| 2 | Run Print or Export, which open a dialog. | The dialog opens. The phone can say to look at the Mac. |
+| 3 | Search the title of a page from the history of Safari and of one other browser. | The list does not show it. |
+| 4 | Keep a command, restart the phone app and open the Mac app of the command. | The key is in the bar and runs the command. |
+| 5 | Lock the Mac and tap a kept key. | No command runs, and the phone says that the Mac is locked. |
+
+## Formal model
+
+`formal/HostInputSafety.tla` has a prepared press. TLC finds 624 states and no error. A press with no gate breaks `NoInjectionWhenBlocked`.

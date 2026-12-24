@@ -29,7 +29,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 ## Controls
 
 - `ToolFanView` shows one button. In Split it stays on the trackpad. In Full it floats at the lower right corner, or between the two key halves, and it fades after 3 seconds (`apps/ClientApple/UI/Deck/ToolFanView.swift`).
-- The fan shows Pointer, Touch, Split View, Keyboard, Windows and This Mac, each with a name and a symbol. A white edge marks each active tool.
+- The fan shows Pointer, Touch, Split View, Keyboard, Commands, Windows and This Mac, each with a name and a symbol. Its blades divide 85 degrees, and no blade covers a name. A white edge marks each active tool.
 - With VoiceOver, an accessibility text size or a window that is too short for the fan, a list replaces the fan. The list sits above the button. In a short window it sits beside the button. It scrolls when the space is small. A check mark shows each active tool.
 - An open fan is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it, and a closed fan has no hidden tools.
 - `MacPanelView` holds sound, clipboard, files, zoom, resources, power, care, help and End Session (`apps/ClientApple/UI/Deck/MacPanelView.swift`). It replaces the top strip, the deck bar and both More menus. A check mark shows that Clipboard Sync or the Shortcut Bar is on.

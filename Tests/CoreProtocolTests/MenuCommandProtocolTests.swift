@@ -14,7 +14,7 @@ struct MenuCommandProtocolTests {
         #expect(try run.encode() == Data([54] + idBytes + [0, 0, 0, 0, 0, 0, 0, 7, 0, 5] + Array("a.b.c".utf8) + path))
     }
 
-    @Test("Each search answer comes back as it was [control:menu-command-wire]")
+    @Test("Each search answer comes back as it was")
     func answersComeBack() throws {
         let app = try MenuApp(bundleID: appID(), name: "Editor")
         let rows = try [
@@ -39,7 +39,7 @@ struct MenuCommandProtocolTests {
     }
 
     @Test(
-        "Each run result keeps its byte [control:menu-command-wire]",
+        "Each run result keeps its byte",
         arguments: [
             (.pressed, [1]),
             (.unconfirmed, [2]),
@@ -86,7 +86,7 @@ struct MenuCommandProtocolTests {
         }
     }
 
-    @Test("Text outside the limits is refused [control:menu-command-limits]")
+    @Test("Text outside the limits is refused")
     func textOutsideTheLimitsIsRefused() throws {
         #expect(throws: ProtocolError.self) { _ = try MenuSearchText("") }
         #expect(throws: ProtocolError.self) { _ = try MenuSearchText(String(repeating: "a", count: 129)) }

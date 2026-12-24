@@ -43,7 +43,7 @@ struct HostMenuCommandTests {
         #expect(mac.menus.pressed.isEmpty)
     }
 
-    @Test("A Mac that locks during a search sends the reason and no names [control:host-menu-blocked]")
+    @Test("A Mac that locks during a search sends the reason and no names")
     func lockDuringASearch() async throws {
         let mac = try await MenuMac.start()
         defer { Task { await mac.harness.stop() } }

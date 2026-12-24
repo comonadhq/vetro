@@ -61,7 +61,7 @@ struct ClientMenuCommandTests {
     }
 
     @Test(
-        "A run with no answer is not sent again, and the phone says to look at the Mac [control:client-menu-run-once]"
+        "A run with no answer is not sent again, and the phone says to look at the Mac"
     )
     func runWithNoAnswer() async throws {
         let phone = try await MenuPhone.start(answerLimit: .milliseconds(80))
@@ -119,7 +119,7 @@ struct ClientMenuCommandTests {
         #expect(KeptMenuCommands.load(hostKey: hostKey, from: defaults).isEmpty)
     }
 
-    @Test("One damaged entry does not delete the other kept commands [control:client-menu-kept]")
+    @Test("One damaged entry does not delete the other kept commands")
     func damagedEntryIsDropped() throws {
         let defaults = try #require(UserDefaults(suiteName: "vetro.menu.\(UUID().uuidString)"))
         let save = try MenuCommandName(app: MenuPhone.appID(), path: ["File", "Save"])

@@ -24,7 +24,7 @@ struct GatedActionTests {
         #expect(setup.runs.withLock { $0 } == 0)
     }
 
-    @Test("A view-only, ended or older Session runs no action [control:gated-action-blocked]")
+    @Test("A view-only, ended or older Session runs no action")
     func otherSessionStatesRunNoAction() async throws {
         let setup = try await GateSetup()
         await #expect(throws: InputEngineError.staleSurfaceToken) { try await setup.run(revision: setup.revision + 1) }

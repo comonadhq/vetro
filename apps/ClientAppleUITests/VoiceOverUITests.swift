@@ -89,6 +89,21 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Connection Check"].waitForExistence(timeout: 10))
     }
 
+    func testCommandsNamesEachRowAndItsKey() throws {
+        let app = launch("workspace-commands")
+        let rows = app.buttons.matching(identifier: "commands.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(rows.element(boundBy: 0).label, "Save, File, Command S")
+        XCTAssertEqual(rows.element(boundBy: 1).label, "Save As…, File, Option Shift Command S")
+        XCTAssertEqual(rows.element(boundBy: 3).label, "Last Saved, File ▸ Revert To · Not available now")
+        XCTAssertFalse(rows.element(boundBy: 3).isEnabled)
+
+        let keep = app.buttons.matching(identifier: "commands.keep")
+        XCTAssertEqual(keep.element(boundBy: 0).label, "Remove Key")
+        XCTAssertEqual(keep.element(boundBy: 2).label, "Keep as Key")
+        try performStrictAudit(on: app, screen: "workspace-commands")
+    }
+
     func testFullSessionVoiceOverAudit() throws {
         let app = launch("workspace-full-touch")
         let videoSurface = app.otherElements["workspace.videoSurface"]

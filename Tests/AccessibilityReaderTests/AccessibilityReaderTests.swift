@@ -71,7 +71,7 @@ struct AccessibilityReaderTests {
         #expect(refusal(preparation) == .commandNotFound)
     }
 
-    @Test("One bookmark in a folder stays on the Mac [control:menu-personal-names]")
+    @Test("One bookmark in a folder stays on the Mac")
     func bookmarkInAFolderStays() async throws {
         let folder = FakeItem("Folder", items: [FakeItem("Secret plan", action: "goTo:")])
         let menus = FakeMenus([FakeItem("Bookmarks", items: [folder, FakeItem("Edit Secret", action: "edit:")])])
@@ -79,7 +79,7 @@ struct AccessibilityReaderTests {
         #expect(try await rows(menus, "secret", isBrowser: true).map(\.path.last) == ["Edit Secret"])
     }
 
-    @Test("A menu with an item that cannot be read gives no names [control:menu-personal-names]")
+    @Test("A menu with an item that cannot be read gives no names")
     func menuThatIsNotCompleteGivesNoNames() async throws {
         let menus = FakeMenus([FakeItem("Recent", items: [
             FakeItem("Secret plan"),
@@ -90,7 +90,7 @@ struct AccessibilityReaderTests {
         #expect(try await rows(menus, "secret").isEmpty)
     }
 
-    @Test("The Apple menu is never a part of the search [control:menu-personal-names]")
+    @Test("The Apple menu is never a part of the search")
     func appleMenuIsNotRead() async throws {
         #expect(try await rows(FakeMenus([]), "lock").isEmpty)
     }
@@ -103,7 +103,7 @@ struct AccessibilityReaderTests {
         #expect(menus.pressed == ["PDF…"])
     }
 
-    @Test("A command that changed does not run [control:menu-press-exact]")
+    @Test("A command that changed does not run")
     func changedCommandDoesNotRun() async throws {
         let file = FakeItem("File", items: [
             FakeItem("Undo Typing", action: "undo:"),
@@ -130,7 +130,7 @@ struct AccessibilityReaderTests {
         #expect(disabled.pressed.isEmpty)
     }
 
-    @Test("Two items with one title and one action are one command [control:menu-press-exact]")
+    @Test("Two items with one title and one action are one command")
     func twinItemsAreOneCommand() async throws {
         let menus = FakeMenus([FakeItem("View", items: [
             FakeItem("Zoom In", action: "zoomIn:", key: "+"),
@@ -199,7 +199,7 @@ struct AccessibilityReaderTests {
         #expect(try await rows(menus, "window zoom") == [Row(["Window", "Zoom"], isAvailable: true, key: nil)])
     }
 
-    @Test("A slow app gives the part that the search read in 700 ms [control:menu-search-limits]")
+    @Test("A slow app gives the part that the search read in 700 ms")
     func slowAppGivesAPart() async throws {
         let menus = FakeMenus((0 ..< 40).map { FakeItem("Menu \($0)", items: [FakeItem("Zoom \($0)")]) })
         menus.state.withLock { $0.readDuration = .milliseconds(10) }
@@ -215,7 +215,7 @@ struct AccessibilityReaderTests {
         #expect(start.duration(to: menus.now) == .milliseconds(710))
     }
 
-    @Test("A slow app blocks only the queue of the reader [control:menu-search-limits]")
+    @Test("A slow app blocks only the queue of the reader")
     func readsUseTheirOwnQueue() async throws {
         let menus = FakeMenus([FakeItem("File", items: [FakeItem("Save")])])
         _ = try await rows(menus, "save")
@@ -223,7 +223,7 @@ struct AccessibilityReaderTests {
         #expect(menus.state.withLock { $0.queues } == ["uk.co.comonad.vetro.host.accessibility"])
     }
 
-    @Test("A search that a newer one replaced gives no answer [control:menu-search-limits]")
+    @Test("A search that a newer one replaced gives no answer")
     func cancelledSearchGivesNoAnswer() async throws {
         let reader = reader(FakeMenus([FakeItem("File", items: [FakeItem("Save")])]))
         let front = try front()
