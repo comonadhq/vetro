@@ -55,7 +55,11 @@ extension LiveTailnetNodeDriverTests {
                 stateDirectory: sealed.stateDirectory,
                 stateKey: SymmetricKey(size: .bits256)
             )
-            let tailnet = ClientTailnet(driver: driver, configuration: lostKey)
+            let tailnet = ClientTailnet(
+                driver: driver,
+                configuration: lostKey,
+                renewStateKey: freshStateKey
+            )
 
             var failedStart: TailnetNodeState?
             do throws(TailnetDriverError) {

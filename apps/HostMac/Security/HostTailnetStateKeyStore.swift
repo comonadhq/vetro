@@ -28,6 +28,10 @@ struct HostTailnetStateKeyStore: Sendable {
             }
             return SymmetricKey(data: savedBytes)
         }
+        return try replaceKey()
+    }
+
+    func replaceKey() throws(NetworkAdapterError) -> SymmetricKey {
         let freshKey = SymmetricKey(size: .bits256)
         try backend.writeData(freshKey.withUnsafeBytes { Data($0) }, service: service, account: account)
         return freshKey

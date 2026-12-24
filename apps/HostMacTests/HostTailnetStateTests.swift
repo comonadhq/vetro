@@ -28,6 +28,23 @@ struct HostTailnetStateTests {
         try FileManager.default.removeItem(at: support)
     }
 
+    @Test("Host Sign Out replaces the saved state key [control:host-state-key-replaced]")
+    func signOutReplacesTheSavedStateKey() async throws {
+        let support = try makeSupportDirectory()
+        let stateKeyStore = HostTailnetStateKeyStore(backend: StubIdentityKeychainBackend())
+        let tailnet = try makeTailnet(stateKeyStore: stateKeyStore, in: support)
+        let keyBefore = try stateKeyStore.loadOrCreateKey()
+
+        await #expect(throws: TailnetSignOutError.logoutFailed(.notStarted)) {
+            try await tailnet.signOut(pairings: InMemoryPeerStore())
+        }
+
+        let keyAfter = try stateKeyStore.loadOrCreateKey()
+        #expect(keyAfter != keyBefore)
+        #expect(keyAfter.bitCount == 256)
+        try FileManager.default.removeItem(at: support)
+    }
+
     private func makeSupportDirectory() throws -> URL {
         let support = FileManager.default.temporaryDirectory.appending(path: "vetro-support-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: support, withIntermediateDirectories: false)

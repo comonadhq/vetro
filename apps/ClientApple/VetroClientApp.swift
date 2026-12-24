@@ -164,18 +164,25 @@ enum ClientAppBootstrap {
     }
 
     @MainActor
-    static func makeClientTailnet(settings: ClientTailnetSettings) -> ClientTailnet? {
+    static func makeClientTailnet(
+        settings: ClientTailnetSettings,
+        stateKeyStore: ClientTailnetStateKeyStore = ClientTailnetStateKeyStore(),
+        driver: any TailnetNodeDriver = LiveTailnetNodeDriver(),
+        stateDirectory: () throws -> URL = { try ClientTailnetStateKeyStore.stateDirectory() }
+    ) -> ClientTailnet? {
         let configuration: TailnetNodeConfiguration
         do {
             configuration = try TailnetNodeConfiguration(
                 nodeName: settings.nodeName ?? .vetroNode(deviceName: ClientTailnetSettings.deviceModelName()),
-                stateDirectory: ClientTailnetStateKeyStore.stateDirectory(),
-                stateKey: ClientTailnetStateKeyStore().loadOrCreateKey()
+                stateDirectory: stateDirectory(),
+                stateKey: stateKeyStore.loadOrCreateKey()
             )
         } catch {
             return nil
         }
-        return ClientTailnet(driver: LiveTailnetNodeDriver(), configuration: configuration)
+        return ClientTailnet(driver: driver, configuration: configuration) {
+            try stateKeyStore.replaceKey()
+        }
     }
 }
 

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Network
 import TransportCore
@@ -34,13 +35,28 @@ public actor HostTailnet {
     private var isChangingNode = false
     private var nodeChangeWaiters: [CheckedContinuation<Void, Never>] = []
 
-    public init(driver: any TailnetNodeDriver, configuration: TailnetNodeConfiguration) {
-        self.init(driver: driver, configuration: configuration, polling: .standard)
+    /// Each Sign Out and each state reset calls `renewStateKey`, so the next sign-in uses a new state key.
+    public init(
+        driver: any TailnetNodeDriver,
+        configuration: TailnetNodeConfiguration,
+        renewStateKey: @escaping TailnetStateKeyRenewal
+    ) {
+        self.init(driver: driver, configuration: configuration, polling: .standard, renewStateKey: renewStateKey)
     }
 
-    init(driver: any TailnetNodeDriver, configuration: TailnetNodeConfiguration, polling: TailnetStatusPolling) {
+    init(
+        driver: any TailnetNodeDriver,
+        configuration: TailnetNodeConfiguration,
+        polling: TailnetStatusPolling,
+        renewStateKey: @escaping TailnetStateKeyRenewal = { SymmetricKey(size: .bits256) }
+    ) {
         self.driver = driver
-        runtime = TailnetNodeRuntime(driver: driver, configuration: configuration, polling: polling)
+        runtime = TailnetNodeRuntime(
+            driver: driver,
+            configuration: configuration,
+            polling: polling,
+            renewStateKey: renewStateKey
+        )
     }
 
     public func stateUpdates() async -> AsyncStream<TailnetNodeState> {

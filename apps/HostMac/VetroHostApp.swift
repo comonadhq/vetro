@@ -135,7 +135,8 @@ enum HostAppBootstrap {
                 nodeName: settings.nodeName ?? .vetroNode(deviceName: deviceName),
                 stateDirectory: stateDirectory,
                 stateKey: stateKey
-            )
+            ),
+            renewStateKey: { try stateKeyStore.replaceKey() }
         )
     }
 

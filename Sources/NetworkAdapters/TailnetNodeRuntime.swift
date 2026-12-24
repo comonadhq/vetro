@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import TransportCore
 
@@ -20,6 +21,9 @@ public extension TailnetNodeState {
         }
     }
 }
+
+/// Makes a new state key and saves it in place of the last one, so that a copy of old state files stays unreadable.
+public typealias TailnetStateKeyRenewal = @Sendable () throws -> SymmetricKey
 
 struct TailnetStatusPolling: Sendable {
     static let standard = TailnetStatusPolling(interval: .seconds(2), maxBackoff: .seconds(60))
@@ -71,6 +75,7 @@ actor TailnetNodeRuntime {
 
     private let driver: any TailnetNodeDriver
     private var configuration: TailnetNodeConfiguration
+    private let renewStateKey: TailnetStateKeyRenewal
     private let polling: TailnetStatusPolling
     private let now: @Sendable () -> Date
     private(set) var state: TailnetNodeState = .stopped
@@ -85,10 +90,12 @@ actor TailnetNodeRuntime {
         driver: any TailnetNodeDriver,
         configuration: TailnetNodeConfiguration,
         polling: TailnetStatusPolling,
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() },
+        renewStateKey: @escaping TailnetStateKeyRenewal = { SymmetricKey(size: .bits256) }
     ) {
         self.driver = driver
         self.configuration = configuration
+        self.renewStateKey = renewStateKey
         self.polling = polling
         self.now = now
     }
@@ -206,7 +213,7 @@ actor TailnetNodeRuntime {
             return
         }
         do throws(TailnetDriverError) {
-            try removeStateFiles()
+            try eraseState()
         } catch {
             publish(tailnetNodeState(from: .failure(error), now: now()))
             throw error
@@ -241,6 +248,21 @@ actor TailnetNodeRuntime {
             ).isEmpty
         } catch {
             return true
+        }
+    }
+
+    private func eraseState() throws(TailnetDriverError) {
+        let nextKey = try? renewStateKey()
+        if let nextKey {
+            configuration = TailnetNodeConfiguration(
+                nodeName: configuration.nodeName,
+                stateDirectory: configuration.stateDirectory,
+                stateKey: nextKey
+            )
+        }
+        try removeStateFiles()
+        guard nextKey != nil else {
+            throw .stateUnreadable
         }
     }
 
