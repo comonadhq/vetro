@@ -38,19 +38,10 @@ struct DiagnosticsSettingsView: View {
                 Use a 240 fps camera spot check for end-to-end latency.
                 """
             ) {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "waveform.path.ecg", tint: .blue),
-                    title: "Record Walk Trace"
-                ) {
-                    Toggle(
-                        "Record Walk Trace",
-                        isOn: Binding(
-                            get: { trace.isEnabled },
-                            set: { trace.setEnabled($0) }
-                        )
-                    )
-                    .labelsHidden()
-                }
+                FunctionSwitch(
+                    .recordTiming,
+                    isOn: Binding(get: { trace.isEnabled }, set: { trace.setEnabled($0) })
+                )
                 KitValueRow(title: "Recorded Frames", verbatimValue: "\(traceSummary.frameCount)")
                 if traceSummary.unmeasuredFrameCount > 0 {
                     KitValueRow(title: "Unmeasured Frames", verbatimValue: "\(traceSummary.unmeasuredFrameCount)")
@@ -95,7 +86,7 @@ struct DiagnosticsSettingsView: View {
     private var inputCheckSection: some View {
         let forwarder = store.keyboardForwarder
         let counters = forwarder.counters
-        return KitSection(header: "Input Check", footer: "Shows if keys, fingers and pictures arrive.") {
+        return KitSection(header: VetroFunction.inputCheck.title, footer: VetroFunction.inputCheck.sentence) {
             KitValueRow(title: "State", value: forwarder.isForwardingPaused ? "Paused" : "Active")
             KitValueRow(title: "Held Keys", verbatimValue: "\(forwarder.heldScancodes.count)")
             KitValueRow(title: "Keys Pressed", verbatimValue: "\(counters.keysPressedCount)")
@@ -106,6 +97,7 @@ struct DiagnosticsSettingsView: View {
             KitValueRow(title: "System Actions", verbatimValue: "\(counters.systemActionsCount)")
             KitValueRow(title: "Last Event", value: counters.lastEventSummary)
         }
+        .home(.inputCheck)
     }
 
     private func formattedMilliseconds(_ value: Double?) -> String {

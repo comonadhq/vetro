@@ -30,7 +30,7 @@ extension WorkspaceRootView {
             .persistentSystemOverlays(layout.pose == .full ? .hidden : .automatic)
             .statusBarHidden(layout.pose == .full)
             .sheet(isPresented: isCommandsSheetPresented, onDismiss: runAfterMacPanel) {
-                commandsSheet(canSplit: FoldGeometryAdapter.canSplit(snapshot))
+                commandsSheet(facts: functionFacts(in: snapshot))
             }
             .onChange(of: layout.videoFrame.size, initial: true) { _, size in
                 store.pictureRegionChanged(to: size)
@@ -206,7 +206,7 @@ extension WorkspaceRootView {
         ToolFanView(
             setup: store.screenSetup,
             isOverPicture: layout.pose == .full,
-            canSplit: FoldGeometryAdapter.canSplit(snapshot),
+            facts: functionFacts(in: snapshot),
             blockedReason: store.inputBlockReason?.title,
             fanFits: FoldGeometryAdapter.fanFits(above: buttonCenter, snapshot: snapshot),
             listFrame: FoldGeometryAdapter.toolListFrame(for: buttonCenter, snapshot: snapshot)

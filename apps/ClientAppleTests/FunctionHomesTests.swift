@@ -81,15 +81,13 @@ struct FunctionHomesTests {
     func eachSwitchChangesItsOwnState() async throws {
         let phone = try await makeDisplayFocusClientFixture()
         let store = phone.store
-        #expect(store.macSwitches.map { String(localized: $0.action.title) } == [
-            "Mac Sound", "Clipboard Sync", "Shortcut Bar"
-        ])
+        #expect(store.macSwitches.map(\.function) == [.macSound, .clipboardSync, .shortcutBar])
         for index in store.macSwitches.indices {
-            let before = store.macSwitches.map(\.action.isOn)
-            await store.macSwitches[index].action.run()
+            let before = store.macSwitches.map(\.isOn)
+            await store.macSwitches[index].run()
             var expected = before
             expected[index].toggle()
-            #expect(store.macSwitches.map(\.action.isOn) == expected)
+            #expect(store.macSwitches.map(\.isOn) == expected)
         }
         await store.disconnect(reason: "test complete")
     }
@@ -147,10 +145,11 @@ struct FunctionHomesTests {
     @Test("Wake Mac is off for the Mac of the Session [control:wake-not-in-session]")
     func wakeIsOffForTheMacOfTheSession() async throws {
         let phone = try await makeDisplayFocusClientFixture()
+        phone.store.wakeEntitlementStatusProvider = { .granted }
         let host = try #require(phone.store.pairedHosts.first)
-        #expect(try await text(of: host, in: phone.store).contains("This Mac is awake."))
+        #expect(try await text(of: host, in: phone.store).contains("This Mac is awake"))
         await phone.store.disconnect(reason: "test complete")
-        #expect(try await text(of: host, in: phone.store).contains("Wakes this Mac on the same network."))
+        #expect(try await text(of: host, in: phone.store).contains("does not know how to wake"))
     }
 
     private func text(of host: PairedHostRecord, in store: WorkspaceStore) async throws -> String {

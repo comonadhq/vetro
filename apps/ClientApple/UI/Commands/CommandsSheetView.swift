@@ -5,42 +5,43 @@ private let palette = KitPalette.standard
 
 struct CommandsSheetView: View {
     let store: WorkspaceStore
+    let facts: FunctionFacts
     let actions: [VetroAction]
+    let openHome: (FunctionHit) -> Void
     let closeThen: (@escaping () -> Void) -> Void
 
     @FocusState private var isFieldFocused: Bool
-
-    private static let maxVetroRows = 3
 
     private var word: String {
         store.menus.word.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var vetroRows: [VetroAction] {
+    private var functionHits: [FunctionHit] {
         guard !word.isEmpty, store.menus.searchID == nil || notice != nil else {
             return []
         }
-        return Array(actions.filter { $0.isEnabled && $0.matches(word) }.prefix(Self.maxVetroRows))
+        let macs = store.pairedHosts.filter(store.hasSession) + store.pairedHosts.filter { !store.hasSession(with: $0) }
+        return VetroFunction.hitsInCommands(for: word, macs: macs, facts: facts)
     }
 
     var body: some View {
         KitSheet(title: "Commands", verbatimSubtitle: appName, onClose: store.closeMenuSearch) {
-            VStack(spacing: 0) {
-                KitScrollPage {
-                    if let notice {
-                        noticeCard(notice)
-                        if word.isEmpty {
-                            keptCard
-                        }
-                    } else if word.isEmpty {
-                        startCards
-                    } else {
-                        matchCards
+            KitScrollPage {
+                if let notice {
+                    noticeCard(notice)
+                    if word.isEmpty {
+                        keptCard
                     }
-                    if !vetroRows.isEmpty {
-                        KitCard { ForEach(vetroRows) { vetroRow($0) } }
-                    }
+                } else if word.isEmpty {
+                    startCards
+                } else {
+                    matchCards
                 }
+                if !functionHits.isEmpty {
+                    KitCard { ForEach(functionHits) { functionRow($0) } }
+                }
+            }
+            .safeAreaBar(edge: .bottom, spacing: 0) {
                 KitSearchField(
                     prompt: "Search Commands",
                     identifier: "commands.searchField",
@@ -147,23 +148,17 @@ struct CommandsSheetView: View {
             .joined(separator: ", ")
     }
 
-    private func vetroRow(_ action: VetroAction) -> some View {
-        KitRow(
-            glyph: KitRowGlyph(systemImage: action.systemImage, tint: .blue),
-            title: action.title,
-            verbatimSubtitle: "Vetro",
-            action: { closeThen { Task { await action.run() } } },
-            trailing: {
-                if action.isOn {
-                    Image(systemName: "checkmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(KitTint.blue.color)
-                        .accessibilityHidden(true)
+    private func functionRow(_ hit: FunctionHit) -> some View {
+        let action = actions.first { $0.function == hit.function }
+        return FunctionHitRow(hit: hit, isOn: action?.isOn ?? false, opensPage: action == nil) {
+            closeThen {
+                if let action {
+                    Task { await action.run() }
+                } else {
+                    openHome(hit)
                 }
             }
-        )
-        .accessibilityAddTraits(action.isOn ? [.isSelected] : [])
-        .accessibilityIdentifier("commands.action.\(action.id)")
+        }
     }
 
     private func messageCard(_ message: LocalizedStringResource) -> some View {

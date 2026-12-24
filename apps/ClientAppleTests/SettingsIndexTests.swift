@@ -4,35 +4,14 @@ import Testing
 
 @Suite("Settings Index")
 struct SettingsIndexTests {
-    @Test("Search keeps matching rows and maps face to App Lock only [control:settings-search-filters-rows]")
-    func searchFiltersSettingsRows() {
-        let all = SettingsIndex.settingsSearch("")
-        #expect(all.map(\.destination) == [
-            .tailscale,
-            .deviceGroups,
-            .general,
-            .keyboardTrackpad,
-            .security,
-            .plan,
-            .diagnostics,
-            .about
+    @Test("Settings has eight rows in three cards [control:settings-rows]")
+    func settingsHasEightRows() {
+        #expect(SettingsIndex.rows.map(\.destination) == [
+            .tailscale, .deviceGroups, .general, .keyboardTrackpad, .security, .plan, .diagnostics, .about
         ])
-
-        let faceMatches = SettingsIndex.settingsSearch("face")
-        #expect(faceMatches.map(\.destination) == [.security])
-        #expect(faceMatches.first?.subtitle == "App Lock")
-
-        let trimmedUpper = SettingsIndex.settingsSearch("  TAILSCALE  ")
-        #expect(trimmedUpper.map(\.destination) == [.tailscale])
-
-        let noticeMatches = SettingsIndex.settingsSearch("notices")
-        #expect(noticeMatches.map(\.destination) == [.about])
-
-        let emptyMatches = SettingsIndex.settingsSearch("zzz")
-        #expect(emptyMatches.isEmpty)
-        let emptyMessage = SettingsIndex.emptyMessage(for: "zzz")
-        #expect(emptyMessage.key == "No Results for “%@”")
-        #expect(String(localized: emptyMessage) == "No Results for “zzz”")
+        #expect(SettingsIndex.rows.map(\.destination) == SettingsDestination.allCases)
+        #expect(SettingsSectionKind.allCases.map { kind in SettingsIndex.rows.filter { $0.section == kind }.count }
+            == [2, 3, 3])
     }
 
     @Test("About page contains zero web addresses")

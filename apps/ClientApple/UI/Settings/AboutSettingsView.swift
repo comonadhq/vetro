@@ -44,10 +44,7 @@ struct AboutSettingsView: View {
                                 Text(verbatim: entry.license)
                                     .font(.subheadline)
                                     .foregroundStyle(palette.textSecondary.color)
-                                Image(systemName: "chevron.forward")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(palette.textSecondary.color)
-                                    .accessibilityHidden(true)
+                                KitChevron()
                             }
                         }
                     )
@@ -61,14 +58,12 @@ struct AboutSettingsView: View {
                             Text(verbatim: "\(content.thirdPartyNotices.count)")
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(palette.textSecondary.color)
-                            Image(systemName: "chevron.forward")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(palette.textSecondary.color)
-                                .accessibilityHidden(true)
+                            KitChevron()
                         }
                     }
                 )
             }
+            .home(.licenses)
         }
         .sheet(item: $selectedLicense) { entry in
             ThirdPartyNoticeDetailSheet(entry: entry, onClose: { selectedLicense = nil })

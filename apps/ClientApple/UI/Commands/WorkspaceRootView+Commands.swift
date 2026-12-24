@@ -5,30 +5,70 @@ extension WorkspaceRootView {
         Binding(get: { store.menus.isSheetPresented }, set: { if !$0 { store.closeMenuSearch() } })
     }
 
-    private func searchableActions(canSplit: Bool) -> [VetroAction] {
-        let tools = ScreenTool.offered(canSplit: canSplit).filter { $0 != .commands }.map { tool in
-            VetroAction(id: tool.rawValue, title: tool.title, systemImage: tool.systemImage) { selectTool(tool) }
-        }
-        let sendFile = VetroAction(
-            id: "sendFile",
-            title: "Send File",
-            systemImage: "arrow.up.doc",
-            isEnabled: store.isEffectiveInputEnabled && store.fileTransferMenuMode == .send
-        ) { showingFileImporter = true }
-        let endSession = VetroAction(id: "endSession", title: "End Session", systemImage: "xmark.circle") {
-            await store.disconnect(reason: "user disconnected")
-        }
-        return tools + store.macSwitches.map(\.action) + [store.sendClipboardAction, sendFile]
-            + store.macToolActions + [endSession]
+    func functionFacts(in snapshot: FoldGeometrySnapshot) -> FunctionFacts {
+        var facts = store.functionFacts
+        facts.canSplit = FoldGeometryAdapter.canSplit(snapshot)
+        return facts
     }
 
-    func commandsSheet(canSplit: Bool) -> some View {
+    private var sessionActions: [VetroAction] {
+        let tools = ScreenTool.allCases.compactMap { tool in
+            tool.function.map { function in
+                VetroAction(function, isOn: store.screenSetup.isActive(tool)) { selectTool(tool) }
+            }
+        }
+        let sendFile = VetroAction(.sendFile) { showingFileImporter = true }
+        let endSession = VetroAction(.endSession) { await store.disconnect(reason: "user disconnected") }
+        return tools + store.macSwitches + [store.sendClipboardAction, sendFile] + store.macToolActions + [endSession]
+    }
+
+    func commandsSheet(facts: FunctionFacts) -> some View {
         CommandsSheetView(
             store: store,
-            actions: searchableActions(canSplit: canSplit)
+            facts: facts,
+            actions: sessionActions,
+            openHome: openHome
         ) { action in
             afterMacPanel = action
             store.closeMenuSearch()
         }
+    }
+
+    func openHome(of hit: FunctionHit) {
+        store.shownFunction = hit.function
+        switch hit.function.place {
+        case .settings:
+            store.openPage = .settings
+        case .macDetails:
+            store.openPage = hit.mac.map(WorkspacePage.macDetails)
+        case .paymentPage:
+            store.isPlanPagePresented = true
+        case .thisMac:
+            isMacPanelPresented = true
+        case .windows:
+            store.displayFocusState.isDisplayFocusSheetPresented = true
+        case .controls:
+            isToolFanOpen = true
+        case .macKeyboard:
+            if !store.screenSetup.isKeyboardShown {
+                selectTool(.keyboard)
+            }
+        case .macPicture:
+            store.showInputBlockNotice()
+        case .commands:
+            store.openMenuSearch()
+        case .firstScreen:
+            store.openFirstScreenFunction(of: hit)
+        }
+    }
+}
+
+private extension WorkspaceStore {
+    func openFirstScreenFunction(of hit: FunctionHit) {
+        guard let mac = hit.mac else {
+            pairingEntry = PairingEntry()
+            return
+        }
+        Task { try? await connect(to: mac) }
     }
 }

@@ -9,6 +9,20 @@
         case populated
         case empty
         case found
+        case search
+        case searchEmpty
+
+        fileprivate var query: String {
+            switch self {
+            case .populated, .empty, .found: ""
+            case .search: "mac"
+            case .searchEmpty: "zzz"
+            }
+        }
+
+        fileprivate var hasMacs: Bool {
+            self != .empty && self != .found
+        }
 
         var body: some View {
             LobbyFixtureScreen(fixture: self)
@@ -52,7 +66,7 @@
             )
             let store = Self.makeStore(backend: backend, hostStore: hostStore)
             switch fixture {
-            case .populated:
+            case .populated, .search, .searchEmpty:
                 Self.seedRunningTailnet(in: store)
             case .found:
                 store.setDiscoveredHostsForTesting([Self.foundMac])
@@ -63,15 +77,23 @@
         }
 
         var body: some View {
-            WorkspaceLobbyView(
-                store: store,
-                onOpenSettings: {},
-                onOpenPairing: { _ in },
-                onOpenMacDetails: { _ in },
-                onOpenTailnetSignIn: { _ in }
-            )
+            Group {
+                if fixture.query.isEmpty {
+                    WorkspaceRootView(store: store)
+                } else {
+                    WorkspaceLobbyView(
+                        store: store,
+                        initialQuery: fixture.query,
+                        onOpenSettings: {},
+                        onOpenPairing: { _ in },
+                        onOpenMacDetails: { _ in },
+                        onOpenTailnetSignIn: { _ in },
+                        onOpenHome: { _ in }
+                    )
+                }
+            }
             .task {
-                guard fixture == .populated else {
+                guard fixture.hasMacs else {
                     return
                 }
                 _ = try? await hostStore.saveHost(studioHost)

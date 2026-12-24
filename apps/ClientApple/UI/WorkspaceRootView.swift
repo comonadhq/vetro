@@ -69,7 +69,8 @@ struct WorkspaceRootView: View {
                     onOpenSettings: { store.openPage = .settings },
                     onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
                     onOpenMacDetails: { store.openPage = .macDetails($0) },
-                    onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 }
+                    onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 },
+                    onOpenHome: openHome
                 )
             }
 
@@ -96,7 +97,10 @@ struct WorkspaceRootView: View {
         .sheet(item: unlockedItemSheetBinding(openPageBinding), onDismiss: presentPendingSheet) { page in
             switch page {
             case .settings:
-                SettingsSheetView(store: store) { closePage(thenOpen: .planPage) }
+                SettingsSheetView(
+                    store: store,
+                    initialDestination: store.shownFunction?.place.settingsDestination
+                ) { closePage(thenOpen: .planPage) }
             case let .macDetails(host):
                 MacDetailsSheetView(store: store, host: host) { closePage(thenOpen: .tailnetSignIn($0)) }
             }
@@ -224,7 +228,11 @@ struct WorkspaceRootView: View {
                 isMacPanelPresented = false
             }
         }
+        .showingFunctions(of: store)
         .onChange(of: isAnyModalPresented) { _, modalPresented in
+            if !modalPresented {
+                store.shownFunction = nil
+            }
             Task {
                 await store.setModalPresented(modalPresented)
             }

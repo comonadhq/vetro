@@ -26,7 +26,6 @@ enum LAContextBiometryType: Equatable, CaseIterable, Sendable {
 struct BiometryPresentation: Equatable, Sendable {
     let displayName: LocalizedStringResource
     let systemImage: String
-    let toggleTitle: LocalizedStringResource
     let unlockButtonTitle: LocalizedStringResource
     let verifyingButtonTitle: LocalizedStringResource
     let cancelledMessage: LocalizedStringResource
@@ -40,7 +39,6 @@ func biometryPresentation(_ biometryType: LAContextBiometryType) -> BiometryPres
         BiometryPresentation(
             displayName: "Face ID",
             systemImage: "faceid",
-            toggleTitle: "Face ID Lock",
             unlockButtonTitle: "Unlock with Face ID",
             verifyingButtonTitle: "Verifying Face ID...",
             cancelledMessage: "Face ID was cancelled. Desktop frames remain hidden until unlocked.",
@@ -51,7 +49,6 @@ func biometryPresentation(_ biometryType: LAContextBiometryType) -> BiometryPres
         BiometryPresentation(
             displayName: "Touch ID",
             systemImage: "touchid",
-            toggleTitle: "Touch ID Lock",
             unlockButtonTitle: "Unlock with Touch ID",
             verifyingButtonTitle: "Verifying Touch ID...",
             cancelledMessage: "Touch ID was cancelled. Desktop frames remain hidden until unlocked.",
@@ -62,7 +59,6 @@ func biometryPresentation(_ biometryType: LAContextBiometryType) -> BiometryPres
         BiometryPresentation(
             displayName: "Optic ID",
             systemImage: "opticid",
-            toggleTitle: "Optic ID Lock",
             unlockButtonTitle: "Unlock with Optic ID",
             verifyingButtonTitle: "Verifying Optic ID...",
             cancelledMessage: "Optic ID was cancelled. Desktop frames remain hidden until unlocked.",
@@ -73,7 +69,6 @@ func biometryPresentation(_ biometryType: LAContextBiometryType) -> BiometryPres
         BiometryPresentation(
             displayName: "App Lock",
             systemImage: "lock.fill",
-            toggleTitle: "App Lock",
             unlockButtonTitle: "Unlock",
             verifyingButtonTitle: "Verifying...",
             cancelledMessage: "Unlock was cancelled. Desktop frames remain hidden until unlocked.",

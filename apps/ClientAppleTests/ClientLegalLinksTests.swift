@@ -76,9 +76,10 @@ struct ClientLegalLinksTests {
         #expect(firstLine(containing: "Terms of Use", in: planLines) != nil)
         #expect(firstLine(containing: "Privacy Policy", in: planLines) != nil)
 
-        #expect(SettingsIndex.settingsSearch("Privacy Policy").map(\.destination) == [.security, .plan])
-        #expect(SettingsIndex.settingsSearch("Legal").map(\.destination) == [.security, .plan])
-        #expect(SettingsIndex.settingsSearch("Terms of Use").map(\.destination) == [.plan])
+        for word in ["Privacy Policy", "Legal", "Terms of Use"] {
+            let hits = VetroFunction.hits(for: word, macs: [], facts: FunctionFacts())
+            #expect(hits.map(\.function.place) == [.settings(.plan)])
+        }
     }
 
     @Test("Legal links stay unconditional in Release builds and obey resolver laws [control:client-legal-links-laws]")

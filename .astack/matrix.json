@@ -52,7 +52,8 @@
     "docs/reference/b20-s2-device-display-contract.md",
     "docs/reference/b20-s3-first-run-contract.md",
     "docs/reference/b20-s7-practice-contract.md",
-    "docs/reference/b20-s8-function-homes-contract.md"
+    "docs/reference/b20-s8-function-homes-contract.md",
+    "docs/reference/b20-s9-function-search-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -297,7 +298,9 @@
     "apps/ClientAppleTests/FunctionHomesTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
-    "apps/ClientAppleUITests/FunctionHomesUITests.swift"
+    "apps/ClientAppleUITests/FunctionHomesUITests.swift",
+    "apps/ClientAppleTests/VetroFunctionTests.swift",
+    "apps/ClientAppleTests/FunctionBlockTests.swift"
   ],
   "links": [
     {
@@ -995,7 +998,7 @@
     {
       "criterion": "SETTINGS-1",
       "controls": [
-        "settings-search-filters-rows"
+        "settings-rows"
       ]
     },
     {
@@ -2373,6 +2376,43 @@
       "controls": [
         "sheet-title-fits",
         "switch-words-whole"
+      ]
+    },
+    {
+      "criterion": "FIND-1",
+      "controls": [
+        "function-one-home",
+        "settings-rows"
+      ]
+    },
+    {
+      "criterion": "FIND-2",
+      "controls": [
+        "function-search-home",
+        "function-search-order",
+        "function-names",
+        "function-page-opens",
+        "function-mark-ends",
+        "first-screen-search-opens",
+        "commands-open-homes"
+      ]
+    },
+    {
+      "criterion": "FIND-3",
+      "controls": [
+        "function-search-macs"
+      ]
+    },
+    {
+      "criterion": "FIND-4",
+      "controls": [
+        "tool-blocks",
+        "display-blocks",
+        "unlock-blocks",
+        "device-blocks",
+        "wake-blocks",
+        "function-stays",
+        "view-only-keeps-tools"
       ]
     }
   ],

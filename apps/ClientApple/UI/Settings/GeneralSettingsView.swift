@@ -13,7 +13,7 @@ struct GeneralSettingsView: View {
     var body: some View {
         KitScrollPage {
             KitSection(
-                header: "Appearance",
+                header: VetroFunction.appearance.title,
                 footer: "System matches your device light and dark appearance automatically."
             ) {
                 ForEach(ClientAppearancePreference.allCases) { option in
@@ -32,6 +32,7 @@ struct GeneralSettingsView: View {
                     )
                 }
             }
+            .home(.appearance)
         }
     }
 

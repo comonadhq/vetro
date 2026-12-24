@@ -7,7 +7,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. `docs/adr/0007-vir
 
 - One rule gives the size on each device. The Mac size is the region of the picture times 0.8 (Large), 1 (Standard) or 1.25 (More Space). On an iPhone, it is 1.6 times more.
 - The short side is 480 Mac points or more, and the long side is 640 or more. For a small region, all three sizes grow by the same factor, so they stay different.
-- In a tall and narrow window, the three sizes share the range that the Mac permits. When that range is empty, the sheet does not show Text Size.
+- In a tall and narrow window, the three sizes share the range that the Mac permits. When that range is empty, Text Size stays in the sheet, is dim and gives the reason.
 - The phone calculates the size (`apps/ClientApple/Layout/DisplayFit.swift`). It sends two pixels for each Mac point.
 - The Mac keeps the shape of the request. Its limit is 2560 x 1600 points, and each side is 320 points or more (`RetinaDisplayMode.resolve`).
 - The Host captures the Vetro Display at its real pixels. It captures a Mac display at its points.
@@ -52,7 +52,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 
 - The Windows tool opens one sheet with the switch, Text Size, the displays and the windows.
 - The switch shows if the Mac has the display, also while a window or another display is on the screen.
-- Text Size shows while the Vetro Display is on the screen. Each choice is a button of 76 points with a check mark, and VoiceOver reads its name and state.
+- Text Size works while the Vetro Display is on the screen. At other times it is dim and gives the reason (`docs/reference/b20-s9-function-search-contract.md`). Each choice is a button of 76 points with a check mark, and VoiceOver reads its name and state.
 - The list of displays always shows. A tap on a display ends Focus Window.
 - When the switch goes off while a window or another display is on the screen, that picture stays.
 

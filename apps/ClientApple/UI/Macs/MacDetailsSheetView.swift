@@ -145,6 +145,7 @@ struct MacDetailsSheetView: View {
                             .foregroundStyle(palette.textSecondary.color)
                             .lineLimit(1)
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
@@ -154,7 +155,7 @@ struct MacDetailsSheetView: View {
         KitSection(header: "Details") {
             KitRow(
                 glyph: KitRowGlyph(systemImage: selectedKind.systemImage, tint: .blue),
-                title: "Mac Kind"
+                title: VetroFunction.macKind.title
             ) {
                 Picker("Mac Kind", selection: $selectedKind) {
                     ForEach(MacDeviceKind.allCases) { kind in
@@ -166,64 +167,68 @@ struct MacDetailsSheetView: View {
                     MacDeviceKind.save(nextKind, for: host)
                 }
             }
-            if !store.deviceGroups.isEmpty {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "square.stack.3d.up.fill", tint: .indigo),
-                    title: "Device Group"
-                ) {
-                    Picker(
-                        "Device Group",
-                        selection: Binding(
-                            get: { host.groupID ?? "" },
-                            set: { nextID in
-                                Task { await store.assignHost(host, toGroupID: nextID.isEmpty ? nil : nextID) }
-                            }
-                        )
-                    ) {
-                        Text("Ungrouped").tag("")
-                        ForEach(store.deviceGroups) { group in
-                            Text(verbatim: group.name).tag(group.id)
-                        }
-                    }
-                    .labelsHidden()
-                }
+            .home(.macKind)
+            groupRow(host: host)
+        }
+    }
+
+    private func groupRow(host: PairedHostRecord) -> some View {
+        let function = VetroFunction.deviceGroupOfMac
+        let block = store.block(of: function)
+        return KitRow(
+            glyph: function.glyph,
+            title: function.title,
+            verbatimSubtitle: block.map { function.line(blockedBy: $0) }
+        ) {
+            if block == nil {
+                groupPicker(host: host)
             }
         }
+        .environment(\.isKitRowDimmed, block != nil)
+        .home(.deviceGroupOfMac)
+    }
+
+    private func groupPicker(host: PairedHostRecord) -> some View {
+        Picker(
+            selection: Binding(
+                get: { host.groupID ?? "" },
+                set: { nextID in
+                    Task { await store.assignHost(host, toGroupID: nextID.isEmpty ? nil : nextID) }
+                }
+            )
+        ) {
+            Text("Ungrouped").tag("")
+            ForEach(store.deviceGroups) { group in
+                Text(verbatim: group.name).tag(group.id)
+            }
+        } label: {
+            Text(VetroFunction.deviceGroupOfMac.title)
+        }
+        .labelsHidden()
     }
 
     private func connectionSection(host: PairedHostRecord) -> some View {
         KitCard {
-            KitLinkRow(
-                glyph: KitRowGlyph(systemImage: "waveform.path.ecg", tint: .green),
-                title: "Connection Check",
-                sentence: "Tests each way to this Mac and connects with one."
-            ) { openPage = .connectionCheck }
+            FunctionRow(.connectionCheck) { openPage = .connectionCheck }
             if let hostname = host.cloudflareNamedHostname {
-                KitLinkRow(
-                    glyph: KitRowGlyph(systemImage: "person.badge.key.fill", tint: .orange),
-                    title: "Cloudflare Sign-In",
-                    sentence: "Signs this device in to the address of this Mac.",
+                FunctionRow(
+                    .cloudflareSignIn,
                     value: isSignedInToCloudflare.map { $0 ? "Signed in" : "Signed out" }
                 ) { openPage = .cloudflareSignIn(hostname: hostname) }
             }
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "sun.max.fill", tint: .orange),
-                title: "Wake Mac",
-                subtitle: store.hasSession(with: host) ? "This Mac is awake." : "Wakes this Mac on the same network.",
-                action: {
-                    dismiss()
-                    Task { _ = await store.wakeHost(host) }
-                }
-            )
-            .disabled(store.hasSession(with: host))
+            FunctionRow(.wakeMac, block: store.block(of: .wakeMac, mac: host), opensPage: false) {
+                dismiss()
+                Task { _ = await store.wakeHost(host) }
+            }
         }
     }
 
     private func removeSection(host: PairedHostRecord) -> some View {
         KitCard {
-            KitActionRow(title: "Remove Mac", role: .destructive) {
+            KitActionRow(title: VetroFunction.removeMac.title, role: .destructive) {
                 removalState.requestRemoval(of: host)
             }
+            .home(.removeMac)
         }
     }
 }

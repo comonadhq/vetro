@@ -11,6 +11,7 @@
         case workspaceFullKeyboard = "workspace-full-keyboard"
         case workspaceFan = "workspace-fan"
         case workspaceMacPanel = "workspace-mac-panel"
+        case workspaceMacPanelViewOnly = "workspace-mac-panel-view-only"
         case workspaceCommands = "workspace-commands"
         case workspaceCommandsStart = "workspace-commands-start"
         case workspaceTabletop = "workspace-tabletop"
@@ -33,7 +34,6 @@
         case privacyLock = "privacy-lock"
         case failoverBanner = "failover-banner"
         case settings
-        case settingsSearchEmpty = "settings-search-empty"
         case settingsDeviceGroups = "settings-device-groups"
         case settingsGeneral = "settings-general"
         case settingsKeyboardTrackpad = "settings-keyboard-trackpad"
@@ -54,6 +54,8 @@
         case lobby
         case lobbyEmpty = "lobby-empty"
         case lobbyFound = "lobby-found"
+        case lobbySearch = "lobby-search"
+        case lobbySearchEmpty = "lobby-search-empty"
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
@@ -136,6 +138,7 @@
             case .workspaceFullKeyboard: WorkspaceFixture.fullKeyboard
             case .workspaceFan: WorkspaceFixture.fan
             case .workspaceMacPanel: WorkspaceFixture.macPanel
+            case .workspaceMacPanelViewOnly: WorkspaceFixture.macPanelViewOnly
             case .workspaceCommands: WorkspaceFixture.commands
             case .workspaceCommandsStart: WorkspaceFixture.commandsStart
             case .workspaceTabletop: WorkspaceFixture.tabletop
@@ -158,7 +161,6 @@
             case .privacyLock: SheetFixture.privacyLock
             case .failoverBanner: SheetFixture.failoverBanner
             case .settings: SettingsFixture.root
-            case .settingsSearchEmpty: SettingsFixture.searchEmpty
             case .settingsDeviceGroups: SettingsFixture.deviceGroups
             case .settingsGeneral: SettingsFixture.general
             case .settingsKeyboardTrackpad: SettingsFixture.keyboardTrackpad
@@ -179,6 +181,8 @@
             case .lobby: LobbyFixture.populated
             case .lobbyEmpty: LobbyFixture.empty
             case .lobbyFound: LobbyFixture.found
+            case .lobbySearch: LobbyFixture.search
+            case .lobbySearchEmpty: LobbyFixture.searchEmpty
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
             }
         }

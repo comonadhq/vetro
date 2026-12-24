@@ -42,11 +42,8 @@ enum SettingsSectionKind: Int, CaseIterable, Identifiable, Sendable {
 struct SettingsRow: Equatable, Identifiable, Sendable {
     let destination: SettingsDestination
     let section: SettingsSectionKind
-    let title: LocalizedStringResource
-    let subtitle: LocalizedStringResource?
     let systemImage: String
     let tint: KitTint
-    let keywords: [LocalizedStringResource]
 
     var id: SettingsDestination {
         destination
@@ -131,98 +128,29 @@ struct AboutSettingsContent: Equatable, Sendable {
 }
 
 enum SettingsIndex {
-    static let allRows: [SettingsRow] = [
+    static let rows = [
         SettingsRow(
             destination: .tailscale,
             section: .connections,
-            title: "Tailscale",
-            subtitle: nil,
             systemImage: "point.3.connected.trianglepath.dotted",
-            tint: .teal,
-            keywords: ["Remote Access", "Tailnet", "Sign In", "Relay"]
+            tint: .teal
         ),
         SettingsRow(
             destination: .deviceGroups,
             section: .connections,
-            title: "Device Groups",
-            subtitle: nil,
             systemImage: "square.stack.3d.up.fill",
-            tint: .indigo,
-            keywords: ["Groups"]
+            tint: .indigo
         ),
-        SettingsRow(
-            destination: .general,
-            section: .preferences,
-            title: "General",
-            subtitle: nil,
-            systemImage: "gearshape.fill",
-            tint: .gray,
-            keywords: ["Appearance", "Theme", "Light", "Dark", "System"]
-        ),
+        SettingsRow(destination: .general, section: .preferences, systemImage: "gearshape.fill", tint: .gray),
         SettingsRow(
             destination: .keyboardTrackpad,
             section: .preferences,
-            title: "Keyboard & Trackpad",
-            subtitle: nil,
             systemImage: "keyboard.fill",
-            tint: .indigo,
-            keywords: ["Pointer", "Scroll", "Shortcuts", "Gestures", "Trackpad", "Arrange Keys"]
+            tint: .indigo
         ),
-        SettingsRow(
-            destination: .security,
-            section: .preferences,
-            title: "Security",
-            subtitle: "App Lock",
-            systemImage: "lock.fill",
-            tint: .green,
-            keywords: ["App Lock", "Face ID", "Touch ID", "Optic ID", "Privacy", "Privacy Policy", "Legal", "Biometry"]
-        ),
-        SettingsRow(
-            destination: .plan,
-            section: .account,
-            title: "Plan",
-            subtitle: nil,
-            systemImage: "sparkles",
-            tint: .purple,
-            keywords: [
-                "Subscription", "Restore", "Cancel", "Legal", "Terms of Use", "Privacy Policy"
-            ]
-        ),
-        SettingsRow(
-            destination: .diagnostics,
-            section: .account,
-            title: "Diagnostics",
-            subtitle: nil,
-            systemImage: "waveform.path.ecg",
-            tint: .orange,
-            keywords: ["Input Check", "Mode", "Video Decoder", "Frames", "Protocol", "Connection"]
-        ),
-        SettingsRow(
-            destination: .about,
-            section: .account,
-            title: "About",
-            subtitle: nil,
-            systemImage: "info.circle.fill",
-            tint: .gray,
-            keywords: ["Version", "Build", "Licenses", "Licences", "Third-Party", "Notices", "Open Source"]
-        )
+        SettingsRow(destination: .security, section: .preferences, systemImage: "lock.fill", tint: .green),
+        SettingsRow(destination: .plan, section: .account, systemImage: "sparkles", tint: .purple),
+        SettingsRow(destination: .diagnostics, section: .account, systemImage: "waveform.path.ecg", tint: .orange),
+        SettingsRow(destination: .about, section: .account, systemImage: "info.circle.fill", tint: .gray)
     ]
-
-    static func settingsSearch(_ query: String) -> [SettingsRow] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else {
-            return allRows
-        }
-        return allRows.filter { row in
-            let candidates = [row.title] + (row.subtitle.map { [$0] } ?? []) + row.keywords
-            return candidates.contains {
-                String(localized: $0).localizedStandardContains(needle) || $0.key.localizedStandardContains(needle)
-            }
-        }
-    }
-
-    static func emptyMessage(for query: String) -> LocalizedStringResource {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return "No Results for “\(needle)”"
-    }
 }

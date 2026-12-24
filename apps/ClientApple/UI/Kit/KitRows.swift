@@ -2,6 +2,10 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
+extension EnvironmentValues {
+    @Entry var isKitRowDimmed = false
+}
+
 struct KitRowGlyph: Sendable {
     let systemImage: String
     let tint: KitTint
@@ -21,6 +25,7 @@ struct KitRow<Trailing: View>: View {
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isKitRowDimmed) private var isDimmed
 
     init(
         glyph: KitRowGlyph? = nil,
@@ -127,14 +132,15 @@ struct KitRow<Trailing: View>: View {
     @ViewBuilder
     private func tile(size: CGFloat) -> some View {
         if let glyph {
-            KitGlyphTile(systemImage: glyph.systemImage, tint: glyph.tint, size: size)
+            KitGlyphTile(systemImage: glyph.systemImage, tint: isDimmed ? .gray : glyph.tint, size: size)
+                .opacity(isDimmed ? 0.5 : 1)
         }
     }
 
     private var texts: some View {
         VStack(alignment: .leading, spacing: 2) {
             titleText
-                .foregroundStyle(palette.textPrimary.color)
+                .foregroundStyle(isDimmed ? palette.textSecondary.color : palette.textPrimary.color)
             if let subtitleText {
                 subtitleText
                     .font(.subheadline)
@@ -188,6 +194,15 @@ extension KitRow where Trailing == EmptyView {
         self.init(glyph: glyph, verbatimTitle: verbatimTitle, verbatimSubtitle: verbatimSubtitle, action: action) {
             EmptyView()
         }
+    }
+}
+
+struct KitChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.forward")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(palette.textSecondary.color)
+            .accessibilityHidden(true)
     }
 }
 

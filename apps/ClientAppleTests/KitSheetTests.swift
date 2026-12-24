@@ -21,12 +21,7 @@ struct KitSheetTests {
     @Test("The largest text size keeps the words of a switch whole [control:switch-words-whole]")
     func largestTextSizeKeepsTheWordsOfASwitch() async throws {
         let card = KitCard {
-            KitSwitchRow(
-                glyph: KitRowGlyph(systemImage: "command", tint: .blue),
-                title: "Clipboard Sync",
-                sentence: "Text that you copy on the Mac is also ready here.",
-                isOn: .constant(true)
-            )
+            FunctionSwitch(.clipboardSync, isOn: .constant(true))
         }.environment(\.dynamicTypeSize, .accessibility5)
 
         let words = try await recognizeRenderedLines(in: card, size: CGSize(width: 339, height: 900), style: .light)

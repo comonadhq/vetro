@@ -12,12 +12,17 @@ struct TailnetPageView: View {
         TailnetStallScope(phase: store.reachNodeState) { isStalled, onRetry in
             TailnetActionScope(store: store, retryHost: nil, onRetry: onRetry) { perform in
                 KitScrollPage {
-                    statusSection(isStalled: isStalled, perform: perform)
+                    account(isHere: !store.isTailnetSignOutOffered) {
+                        statusSection(isStalled: isStalled, perform: perform)
+                    }
                     deviceNameSection
+                        .home(.deviceName)
                     if let snapshot = store.tailnetStatus {
                         nodeSections(snapshot)
                     }
-                    signOutAndFootnoteSection(perform: perform)
+                    account(isHere: store.isTailnetSignOutOffered) {
+                        signOutAndFootnoteSection(perform: perform)
+                    }
                 }
                 .background(palette.canvas.color.ignoresSafeArea())
             }
@@ -26,6 +31,15 @@ struct TailnetPageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await store.tailnetPageDidOpen()
+        }
+    }
+
+    @ViewBuilder
+    private func account(isHere: Bool, @ViewBuilder content: () -> some View) -> some View {
+        if isHere {
+            content().home(.tailscaleAccount)
+        } else {
+            content()
         }
     }
 
@@ -84,26 +98,19 @@ struct TailnetPageView: View {
     }
 
     private var remoteAccessToggle: some View {
-        KitRow(
-            glyph: KitRowGlyph(systemImage: "antenna.radiowaves.left.and.right", tint: .blue),
-            title: "Remote access",
-            subtitle: "Vetro reaches your tailnet by itself. No VPN app is needed."
-        ) {
-            Toggle(
-                "Remote access",
-                isOn: Binding(
-                    get: { store.isRemoteAccessOn },
-                    set: { isOn in
-                        Task {
-                            if case let .asksFirst(macName) = await store.changeRemoteAccess(to: isOn) {
-                                macNameToAsk = macName
-                            }
+        FunctionSwitch(
+            .remoteAccess,
+            isOn: Binding(
+                get: { store.isRemoteAccessOn },
+                set: { isOn in
+                    Task {
+                        if case let .asksFirst(macName) = await store.changeRemoteAccess(to: isOn) {
+                            macNameToAsk = macName
                         }
                     }
-                )
+                }
             )
-            .labelsHidden()
-        }
+        )
         .confirmationDialog(
             "Turn Off Remote Access?",
             isPresented: Binding(get: { macNameToAsk != nil }, set: { if !$0 { macNameToAsk = nil } }),

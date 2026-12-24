@@ -8,16 +8,8 @@ struct KeyboardTrackpadSettingsView: View {
     var body: some View {
         KitScrollPage {
             KitCard {
-                KitLinkRow(
-                    glyph: KitRowGlyph(systemImage: "slider.horizontal.3", tint: .indigo),
-                    title: "Arrange Keys",
-                    sentence: "Changes the order of the special keys and what a hold does."
-                ) { showingToolbarEditor = true }
-                KitLinkRow(
-                    glyph: KitRowGlyph(systemImage: "hand.draw", tint: .blue),
-                    title: "Gestures",
-                    sentence: "Lists what each finger gesture does."
-                ) { showingGestureList = true }
+                FunctionRow(.arrangeKeys) { showingToolbarEditor = true }
+                FunctionRow(.gestures) { showingGestureList = true }
             }
         }
         .sheet(isPresented: $showingGestureList) {

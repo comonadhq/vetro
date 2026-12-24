@@ -40,6 +40,31 @@ struct WorkspaceLobbyView: View {
     let onOpenPairing: (String?) -> Void
     let onOpenMacDetails: (PairedHostRecord) -> Void
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
+    let onOpenHome: (FunctionHit) -> Void
+
+    @State private var query: String
+
+    init(
+        store: WorkspaceStore,
+        initialQuery: String = "",
+        onOpenSettings: @escaping () -> Void,
+        onOpenPairing: @escaping (String?) -> Void,
+        onOpenMacDetails: @escaping (PairedHostRecord) -> Void,
+        onOpenTailnetSignIn: @escaping (TailnetSignInSheet) -> Void,
+        onOpenHome: @escaping (FunctionHit) -> Void
+    ) {
+        self.store = store
+        self.onOpenSettings = onOpenSettings
+        self.onOpenPairing = onOpenPairing
+        self.onOpenMacDetails = onOpenMacDetails
+        self.onOpenTailnetSignIn = onOpenTailnetSignIn
+        self.onOpenHome = onOpenHome
+        _query = State(initialValue: initialQuery)
+    }
+
+    private var isSearching: Bool {
+        !store.pairedHosts.isEmpty && query.contains { !$0.isWhitespace }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -60,21 +85,20 @@ struct WorkspaceLobbyView: View {
                     }
                 }
 
-                if store.pairedHosts.isEmpty {
-                    FirstMacView()
+                if isSearching {
+                    results
                 } else {
-                    if !store.deviceGroups.isEmpty {
-                        deviceGroupFilterRow
-                    }
-                    pairedMacsCard
+                    macs
                 }
-
-                if !store.newNearbyMacs.isEmpty {
-                    NearbyMacsSection(macs: store.newNearbyMacs, onPair: onOpenPairing)
-                }
-
-                if store.pairedHosts.isEmpty {
-                    MacSetupCard()
+            }
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                if !store.pairedHosts.isEmpty {
+                    KitSearchField(
+                        prompt: "Search Macs and Functions",
+                        identifier: "lobby.searchField",
+                        text: $query
+                    )
+                    .submitLabel(.search)
                 }
             }
             if store.pairedHosts.isEmpty {
@@ -90,6 +114,44 @@ struct WorkspaceLobbyView: View {
         .background(palette.canvas.color.ignoresSafeArea())
     }
 
+    @ViewBuilder
+    private var macs: some View {
+        if store.pairedHosts.isEmpty {
+            FirstMacView()
+        } else {
+            if !store.deviceGroups.isEmpty {
+                deviceGroupFilterRow
+            }
+            pairedMacsCard
+        }
+        if !store.newNearbyMacs.isEmpty {
+            NearbyMacsSection(macs: store.newNearbyMacs, onPair: onOpenPairing)
+        }
+        if store.pairedHosts.isEmpty {
+            MacSetupCard()
+        }
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        let found = FirstScreenSearch(query: query, macs: store.pairedHosts, facts: store.functionFacts)
+        if found.isEmpty {
+            KitNoResults(query: query)
+        }
+        if !found.macs.isEmpty {
+            KitSection(header: "Macs") {
+                ForEach(found.macs) { pairedMacRow($0) }
+            }
+        }
+        if !found.functions.isEmpty {
+            KitSection(header: "Functions") {
+                ForEach(found.functions) { hit in
+                    FunctionHitRow(hit: hit, isOn: false) { onOpenHome(hit) }
+                }
+            }
+        }
+    }
+
     private var headerBar: some View {
         HStack(spacing: 8) {
             KitBarButton(kind: .settings, action: onOpenSettings)
@@ -97,6 +159,7 @@ struct WorkspaceLobbyView: View {
             Text("Vetro").kitBarTitle()
             KitBarButton(kind: .addMac) { onOpenPairing(nil) }
                 .accessibilityIdentifier("lobby.addMacButton")
+                .home(.pairing)
                 .opacity(store.pairedHosts.isEmpty ? 0 : 1)
                 .accessibilityHidden(store.pairedHosts.isEmpty)
                 .disabled(store.pairedHosts.isEmpty)

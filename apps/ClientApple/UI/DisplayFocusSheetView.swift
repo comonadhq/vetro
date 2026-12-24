@@ -1,6 +1,5 @@
 import CoreProtocol
 import SwiftUI
-import UIKit
 
 private let palette = KitPalette.standard
 
@@ -53,56 +52,20 @@ struct DisplayFocusSheetView: View {
         store.displayFocusState.pendingRequestID != nil
     }
 
-    nonisolated static func vetroDisplayText(isPad: Bool) -> LocalizedStringResource {
-        isPad
-            ? "Gives the Mac a display in the shape of this iPad."
-            : "Gives the Mac a display in the shape of this iPhone."
-    }
-
-    nonisolated static func virtualDisplayUnavailableHint(canMutate: Bool) -> LocalizedStringResource? {
-        WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: canMutate)
-    }
-
     private var virtualDisplaySection: some View {
-        KitSection(footer: vetroDisplayFooter) {
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "rectangle.inset.filled.and.person.filled", tint: .teal),
-                title: "Vetro Display",
-                subtitle: Self.vetroDisplayText(isPad: UIDevice.current.userInterfaceIdiom == .pad)
-            ) {
-                Toggle("Vetro Display", isOn: vetroDisplayBinding)
-                    .labelsHidden()
-                    .disabled(!store.canMutateVirtualDisplay || isRequestPending)
-                    .accessibilityHint(
-                        Self.virtualDisplayUnavailableHint(canMutate: store.canMutateVirtualDisplay)
-                            .map { Text($0) } ?? Text(verbatim: "")
-                    )
-                    .accessibilityIdentifier("windows.vetroDisplay")
+        let sizeBlock = store.block(of: .textSize)
+        return KitCard {
+            FunctionSwitch(.vetroDisplay, block: store.block(of: .vetroDisplay), isOn: vetroDisplayBinding)
+                .disabled(isRequestPending)
+            MacTextSizePicker(selection: store.deviceDisplay.choice.textSize, block: sizeBlock) { size in
+                Task { await store.chooseMacTextSize(size) }
             }
-            if offersTextSizes {
-                MacTextSizePicker(selection: store.deviceDisplay.choice.textSize) { size in
-                    Task { await store.chooseMacTextSize(size) }
-                }
-                .disabled(!store.canMutateVirtualDisplay || isRequestPending)
-            }
+            .disabled(sizeBlock != nil || isRequestPending)
         }
-    }
-
-    private var offersTextSizes: Bool {
-        store.isVirtualDisplayActive && store.deviceDisplay.fit?.offersTextSizes != false
-    }
-
-    private var vetroDisplayFooter: LocalizedStringResource? {
-        guard store.canMutateVirtualDisplay else {
-            return "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
-        }
-        return offersTextSizes
-            ? "Large shows bigger Mac text. More Space shows more of the Mac."
-            : nil
     }
 
     private var displaysSection: some View {
-        KitSection(header: "Displays") {
+        KitSection(header: VetroFunction.displays.title, footer: VetroFunction.displays.sentence) {
             if displays.isEmpty {
                 KitRow(title: "No active displays reported by Host.")
             } else {
@@ -122,12 +85,13 @@ struct DisplayFocusSheetView: View {
                 }
             }
         }
+        .home(.displays)
     }
 
     private var focusWindowSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                KitSectionHeader(title: "Focus Window")
+                KitSectionHeader(title: VetroFunction.focusWindow.title)
                 Button {
                     Task { await store.refreshWindowCatalog() }
                 } label: {
@@ -144,7 +108,9 @@ struct DisplayFocusSheetView: View {
             KitCard {
                 windowRows
             }
+            KitFooter(text: VetroFunction.focusWindow.sentence)
         }
+        .home(.focusWindow)
     }
 
     @ViewBuilder private var windowRows: some View {

@@ -181,6 +181,7 @@ final class WorkspaceStore {
     var pendingTailnetPairing: PendingTailnetPairing?
     var pairingEntry: PairingEntry?
     var openPage: WorkspacePage?
+    var shownFunction: VetroFunction?
     var tailnetSignInPhase: TailnetSignInPhase = .idle
     var tailnetSignInSheet: TailnetSignInSheet?
     var tailnetSignOutFailure: TailnetSignOutError?

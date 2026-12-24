@@ -1,0 +1,222 @@
+import SwiftUI
+
+private let palette = KitPalette.standard
+
+extension View {
+    func home(_ function: VetroFunction) -> some View {
+        modifier(FunctionHome(function: function))
+    }
+
+    func scrollsToShownFunction() -> some View {
+        modifier(ShownFunctionScroll())
+    }
+
+    func showingFunctions(of store: WorkspaceStore) -> some View {
+        environment(store)
+            .task(id: store.shownFunction) {
+                if let function = store.shownFunction {
+                    try? await Task.sleep(for: .seconds(4))
+                    store.endShowing(function)
+                }
+            }
+    }
+}
+
+private struct FunctionHome: ViewModifier {
+    let function: VetroFunction
+
+    @Environment(WorkspaceStore.self) private var store: WorkspaceStore?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AccessibilityFocusState private var hasVoiceOver: Bool
+    @State private var isMarked = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(KitTint.blue.color.opacity(isMarked ? 0.18 : 0))
+                    .allowsHitTesting(false)
+            }
+            .accessibilityFocused($hasVoiceOver)
+            .id(function.id)
+            .task(id: store?.shownFunction) {
+                guard let store, store.shownFunction == function else {
+                    return
+                }
+                mark(true)
+                try? await Task.sleep(for: .milliseconds(700))
+                hasVoiceOver = !Task.isCancelled
+                try? await Task.sleep(for: .seconds(1))
+                mark(false)
+                store.endShowing(function)
+            }
+    }
+
+    private func mark(_ isOn: Bool) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
+            isMarked = isOn
+        }
+    }
+}
+
+private struct ShownFunctionScroll: ViewModifier {
+    @Environment(WorkspaceStore.self) private var store: WorkspaceStore?
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.task(id: store?.shownFunction) {
+                if let function = store?.shownFunction {
+                    try? await Task.sleep(for: .milliseconds(80))
+                    proxy.scrollTo(function.id, anchor: .top)
+                }
+            }
+        }
+    }
+}
+
+struct FunctionRow: View {
+    let function: VetroFunction
+    let value: LocalizedStringResource?
+    let block: FunctionBlock?
+    let opensPage: Bool
+    let action: () -> Void
+
+    init(
+        _ function: VetroFunction,
+        value: LocalizedStringResource? = nil,
+        block: FunctionBlock? = nil,
+        opensPage: Bool = true,
+        action: @escaping () -> Void
+    ) {
+        self.function = function
+        self.value = value
+        self.block = block
+        self.opensPage = opensPage
+        self.action = action
+    }
+
+    var body: some View {
+        BlockableRow(
+            function: function,
+            line: function.line(blockedBy: block),
+            isBlocked: block != nil,
+            action: action
+        ) {
+            HStack(spacing: 8) {
+                if let value {
+                    Text(value)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textSecondary.color)
+                }
+                if opensPage {
+                    KitChevron()
+                }
+            }
+        }
+        .home(function)
+    }
+}
+
+struct FunctionHitRow: View {
+    let hit: FunctionHit
+    let isOn: Bool
+    var opensPage = true
+    let open: () -> Void
+
+    var body: some View {
+        BlockableRow(function: hit.function, line: line, isBlocked: hit.block != nil, action: open) {
+            if isOn {
+                Image(systemName: "checkmark")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(palette.textAction.color)
+                    .accessibilityHidden(true)
+            } else if opensPage, hit.block == nil {
+                KitChevron()
+            }
+        }
+        .accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .accessibilityIdentifier("function.hit.\(hit.function.id)")
+    }
+
+    private var line: String {
+        let line = hit.function.line(blockedBy: hit.block)
+        return hit.mac.map { "\($0.hostName) · \(line)" } ?? line
+    }
+}
+
+private struct BlockableRow<Trailing: View>: View {
+    let function: VetroFunction
+    let line: String
+    let isBlocked: Bool
+    let action: () -> Void
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        let row = KitRow(
+            glyph: function.glyph,
+            title: function.title,
+            verbatimSubtitle: line,
+            action: isBlocked ? nil : action
+        ) {
+            trailing
+        }
+        if isBlocked {
+            row
+                .environment(\.isKitRowDimmed, true)
+                .accessibilityRepresentation {
+                    Button {} label: { Text(verbatim: "\(String(localized: function.title)), \(line)") }
+                        .disabled(true)
+                }
+        } else {
+            row
+        }
+    }
+}
+
+struct FunctionSwitch: View {
+    let function: VetroFunction
+    let block: FunctionBlock?
+    @Binding var isOn: Bool
+
+    init(_ function: VetroFunction, block: FunctionBlock? = nil, isOn: Binding<Bool>) {
+        self.function = function
+        self.block = block
+        _isOn = isOn
+    }
+
+    var body: some View {
+        KitRow(
+            glyph: function.glyph,
+            title: function.title,
+            verbatimSubtitle: function.line(blockedBy: block)
+        ) {
+            control
+        }
+        .environment(\.isKitRowDimmed, block != nil)
+        .accessibilityRepresentation {
+            control.accessibilityHint(Text(verbatim: function.line(blockedBy: block)))
+        }
+        .home(function)
+    }
+
+    private var control: some View {
+        Toggle(isOn: $isOn) { Text(function.title) }
+            .labelsHidden()
+            .disabled(block != nil)
+            .accessibilityIdentifier("function.\(function.id)")
+    }
+}
+
+private extension WorkspaceStore {
+    func endShowing(_ function: VetroFunction) {
+        if shownFunction == function {
+            shownFunction = nil
+        }
+    }
+}
+
+extension VetroFunction {
+    func line(blockedBy block: FunctionBlock?) -> String {
+        block?.text ?? String(localized: sentence)
+    }
+}

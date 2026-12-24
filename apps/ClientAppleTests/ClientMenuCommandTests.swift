@@ -179,7 +179,13 @@ struct ClientMenuCommandTests {
         try phone.store.setKept(true, phone.command("Save"))
         phone.store.handleIncomingInputBlock(.screenLocked)
 
-        let sheet = CommandsSheetView(store: phone.store, actions: [], closeThen: { _ in })
+        let sheet = CommandsSheetView(
+            store: phone.store,
+            facts: phone.store.functionFacts,
+            actions: [],
+            openHome: { _ in },
+            closeThen: { _ in }
+        )
         let text = try await recognizeRenderedLines(in: sheet, style: .light).map(\.text).joined(separator: " ")
 
         #expect(text.contains("The Mac is locked"), "\(text)")

@@ -39,7 +39,7 @@ The plan in `docs/plans/vetro-v1/B23.md` holds the decisions. `docs/adr/0011-pro
 - A tap on a row is the only way to run a command. Return runs nothing.
 - The phone sends one run at a time. A run that waits behind another message goes away when the Mac was blocked in that time or the Session ends.
 - After a password field, the phone still asks the Mac, because the Mac tells the end of that block only after the next request.
-- `VetroAction` is the one definition of each Vetro action. The This Mac panel and the list both use it.
+- The list also finds each function of Vetro (`docs/reference/b20-s9-function-search-contract.md`). `VetroAction` runs a function in This Mac and in the list.
 - The sheet shows the kept commands before the first letter, because the Full view shows the bar only with the keyboard.
 - A pin keeps a command as a key in the bar, and it is the only place that removes the key. This also works while the Mac blocks input. The phone saves the kept commands for each Mac and deletes them with the Pairing.
 

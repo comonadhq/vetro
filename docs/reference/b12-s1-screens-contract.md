@@ -44,12 +44,11 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
 | Client | `privacy-lock` | P1 | The Vetro mark, one title and one glass Unlock button. |
 | Client | `failover-banner` | W1 | The failover banner as a glass capsule. |
-| Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, close button and bottom search. |
-| Client | `settings-search-empty` | P1 | The Settings search empty card for a query with 0 matches. |
+| Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, and close button. |
 | Client | `settings-general` | P1 | The General page with Appearance options for System, Light and Dark. |
 | Client | `settings-keyboard-trackpad` | P3 | The Keyboard and Trackpad page with Arrange Keys and Gestures. |
-| Client | `settings-security` | P1 | The Security page with the device biometry lock switch and session protection rows. |
-| Client | `settings-plan` | P1 | The Plan page with the current plan, See Prices and Restore Purchases. |
+| Client | `settings-security` | P1 | The Security page with the App Lock switch and session protection rows. |
+| Client | `settings-plan` | P1 | The Plan page with the current plan, See Prices and the legal links. |
 | Client | `settings-diagnostics` | P3 | The Diagnostics page with build mode, protocol, session, Input Check and video decoder rows. |
 | Client | `settings-about` | P1 | The About page with version, build mode and open-source licenses, with 0 web addresses. |
 | Client | `settings-device-groups` | `#262` | The Device Groups page with each group, its count of Macs and an Add row. |
@@ -63,6 +62,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `upgrade-payment-failed` | `#267` | The page while the App Store tries a failed payment again. |
 | Client | `connection-check` | P5 | The Connection Check sheet with the Tailnet reach card, grouped route diagnostics and Run Again. |
 | Client | `lobby` | P2 | The lobby with Settings and Add Mac buttons and one card of Macs. |
+| Client | `lobby-search`, `lobby-search-empty` | `#262` | The results of the search on the first screen, and the card for no result. |
 | Client | `lobby-found` | `#241` | The first screen with a Mac that the Client finds on the network. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
@@ -114,8 +114,8 @@ The references are input only. This document uses a neutral key for each referen
 
 ## Client Settings, lobby, iPad full-screen pose and biometry (B12/S2)
 
-- `SettingsIndex.settingsSearch(_:)` keeps each row whose title or keyword holds the query, in section order (`apps/ClientApple/UI/Settings/SettingsIndex.swift`).
-- `SettingsSheetView` groups the 8 destinations in 3 cards with a bottom search field (`apps/ClientApple/UI/Settings/SettingsSheetView.swift`).
+- `SettingsIndex.rows` holds the 8 rows of Settings (`apps/ClientApple/UI/Settings/SettingsIndex.swift`).
+- `SettingsSheetView` shows them in 3 cards (`apps/ClientApple/UI/Settings/SettingsSheetView.swift`). `docs/reference/b20-s9-function-search-contract.md` holds the search.
 - `ClientAppearancePreference` stores System, Light or Dark and applies it at app launch (`apps/ClientApple/VetroClientApp.swift`).
 - `AboutSettingsContent` holds the version, build mode and open-source licenses, with 0 web addresses (`apps/ClientApple/UI/Settings/AboutSettingsView.swift`).
 - `docs/reference/b20-s8-function-homes-contract.md` gives the place of each function. It replaces the Macs page and the Cloudflare page of this contract.
@@ -126,7 +126,7 @@ The references are input only. This document uses a neutral key for each referen
 - `FoldGeometryAdapter` resolves `.fullScreen` on an iPad with a hardware keyboard or pointer, so the video fills the safe area (`apps/ClientApple/Layout/FoldGeometryAdapter.swift`).
 - `HardwareInputObserverModifier` tracks connected keyboards and pointers, and `WorkspaceRootView` keeps `More` on screen in a dark overlay bar (`apps/ClientApple/Layout/WorkspaceLayoutObservers.swift`).
 - `biometryPresentation(_:)` maps `LAContextBiometryType` to Face ID, Touch ID, Optic ID or App Lock labels and glyphs (`apps/ClientApple/Security/BiometryPresentation.swift`).
-- `FaceIDLockController`, `PrivacyLockOverlayView` and `SecuritySettingsView` read `lockPresentation` instead of fixed Face ID text (`apps/ClientApple/Security/FaceIDLockController.swift`).
+- `FaceIDLockController` and `PrivacyLockOverlayView` read `lockPresentation` instead of fixed Face ID text (`apps/ClientApple/Security/FaceIDLockController.swift`).
 
 ## Host Settings window
 
@@ -158,8 +158,8 @@ The references are input only. This document uses a neutral key for each referen
 - An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" lists General only, and "zzz" lists 0 panes and one empty line [criterion:PANES-1].
 - 0 keys share a keycode outside the paired modifiers, and the 4 arrows send 0x7B to 0x7E [criterion:KEYS-1].
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
-- In Settings, "face" keeps App Lock only, "" keeps each row, and "zzz" keeps 0 rows. About holds 0 web addresses [criterion:SETTINGS-1].
-- Face ID, Touch ID, Optic ID and no biometry map to their own label and glyph. Lock toggle, overlay and messages read that function [criterion:BIOMETRY-1].
+- Settings has 8 rows in 3 cards. About holds 0 web addresses [criterion:SETTINGS-1].
+- Face ID, Touch ID, Optic ID and no biometry map to their own label and glyph. The overlay and the messages read that function [criterion:BIOMETRY-1].
 - The trackpad stays blank at rest, lights a dot matrix under touches, pulls dots on springs, and fades to idle on lift. Its display link stops when idle or detached, and Reduced Motion clears displacement [criterion:TRACKPAD-DOTS-1].
 
 ## Controls
@@ -173,7 +173,7 @@ The references are input only. This document uses a neutral key for each referen
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |
 | QR-1 | `pair-qr-decodes` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A QR detector reads the pairing URI back from the tile with the Vetro mark" |
 | QR-1 | `pair-qr-blank-tile` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A blank tile with the Vetro mark decodes to nothing" |
-| SETTINGS-1 | `settings-search-filters-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Search keeps matching rows and maps face to App Lock only" |
+| SETTINGS-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Settings has eight rows in three cards" |
 | BIOMETRY-1 | `biometry-presentation-maps-all-types` | `apps/ClientAppleTests/BiometryPresentationTests.swift` | "Biometry types map to their own labels and glyphs" |
 | TRACKPAD-DOTS-1 | `trackpad-dot-matrix` | `apps/ClientAppleTests/TrackpadDotFieldTests.swift` | "Idle field renders zero dots and touch illuminates a smooth radial gradient" |
 

@@ -212,6 +212,7 @@ struct PersonalUpgradeSheetView: View {
         KitCard {
             KitActionRow(title: PersonalUpgradeCopy.restoreLabel, action: restorePurchases)
                 .disabled(isBusy)
+                .home(.restorePurchases)
         }
     }
 

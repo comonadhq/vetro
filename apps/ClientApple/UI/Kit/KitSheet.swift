@@ -121,6 +121,7 @@ struct KitScrollPage<Content: View>: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .scrollsToShownFunction()
     }
 }
 

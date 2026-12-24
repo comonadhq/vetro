@@ -26,6 +26,7 @@ struct WorkspaceMacUnlockBannerView: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(KitTint.blue.color)
                 .accessibilityIdentifier("workspace.macUnlockButton")
+                .home(.unlockMac)
             }
         }
         .padding(.horizontal, 16)

@@ -5,7 +5,6 @@
 
     enum SettingsFixture: View {
         case root
-        case searchEmpty
         case deviceGroups
         case general
         case keyboardTrackpad
@@ -35,7 +34,6 @@
         var body: some View {
             SettingsSheetView(
                 store: store,
-                initialQuery: fixture == .searchEmpty ? "zzz" : "",
                 initialDestination: destination,
                 initialShowingThirdPartyNotices: fixture == .notices,
                 aboutContent: AboutSettingsContent(version: "1.0", build: "28", buildMode: "Client ready")
@@ -54,7 +52,7 @@
 
         private var destination: SettingsDestination? {
             switch fixture {
-            case .root, .searchEmpty: nil
+            case .root: nil
             case .deviceGroups: .deviceGroups
             case .general: .general
             case .keyboardTrackpad: .keyboardTrackpad

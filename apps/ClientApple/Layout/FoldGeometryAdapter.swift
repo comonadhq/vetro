@@ -243,7 +243,7 @@ enum FoldGeometryAdapter {
     }
 
     static func fanFits(above button: CGPoint, snapshot: FoldGeometrySnapshot) -> Bool {
-        button.y - snapshot.safeArea.top >= ToolFanGeometry.reach(for: ScreenTool.offered(canSplit: canSplit(snapshot)))
+        button.y - snapshot.safeArea.top >= ToolFanGeometry.reach
     }
 
     static func toolListFrame(for button: CGPoint, snapshot: FoldGeometrySnapshot) -> CGRect {

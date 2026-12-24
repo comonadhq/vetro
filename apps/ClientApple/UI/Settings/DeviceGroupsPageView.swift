@@ -60,6 +60,7 @@ struct DeviceGroupsPageView: View {
                 presetButtons
             }
         }
+        .home(.deviceGroups)
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .listSectionSpacing(28)

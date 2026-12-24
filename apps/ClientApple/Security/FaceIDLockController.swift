@@ -124,6 +124,7 @@ final class FaceIDLockController {
     private(set) var isAuthenticating = false
     private(set) var lastAuthOutcome: BiometricAuthOutcome?
     private(set) var blockedFrameCount = 0
+    private(set) var canUseBiometrics: Bool
 
     private let authPort: any BiometricAuthPort
     private let preferences: any ClientPreferenceBackend
@@ -141,6 +142,7 @@ final class FaceIDLockController {
         self.authPort = authPort
         self.preferences = preferences
         sceneState = initialSceneState
+        canUseBiometrics = authPort.canEvaluateBiometrics()
         let enabled = preferences.bool(forKey: Self.preferenceKey)
         isLockEnabled = enabled
         isLocked = enabled
@@ -149,10 +151,6 @@ final class FaceIDLockController {
 
     var shouldBlockVideoFrames: Bool {
         isPrivacyBlanked || isLocked
-    }
-
-    var canUseBiometrics: Bool {
-        authPort.canEvaluateBiometrics()
     }
 
     var lockPresentation: BiometryPresentation {
@@ -285,6 +283,7 @@ final class FaceIDLockController {
     }
 
     func handleSceneDidBecomeActive() {
+        canUseBiometrics = authPort.canEvaluateBiometrics()
         sceneState = .active
         if !isLockEnabled {
             isPrivacyBlanked = false

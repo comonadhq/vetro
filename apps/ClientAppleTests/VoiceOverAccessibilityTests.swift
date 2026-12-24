@@ -58,9 +58,6 @@ struct VoiceOverAccessibilityTests {
             == unavailable)
         #expect(WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: false)?.key
             == WorkspaceAccessibilityCopy.viewOnlyInputUnavailableHint.key)
-        #expect(DisplayFocusSheetView.virtualDisplayUnavailableHint(canMutate: false)?.key
-            == WorkspaceAccessibilityCopy.viewOnlyInputUnavailableHint.key)
-        #expect(DisplayFocusSheetView.virtualDisplayUnavailableHint(canMutate: true) == nil)
 
         store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
         store.entitlementSnapshot = .initial(for: .storeKitManaged)

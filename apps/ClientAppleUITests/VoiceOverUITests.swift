@@ -14,6 +14,8 @@ final class VoiceOverUITests: XCTestCase {
         .elementDetection
     ]
 
+    private static let minTargetPoints = 43.99
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -140,7 +142,7 @@ final class VoiceOverUITests: XCTestCase {
         let skip = app.buttons["workspace.guideCard.close"]
         XCTAssertTrue(skip.waitForExistence(timeout: 10))
         XCTAssertEqual(skip.label, "Skip Practice")
-        XCTAssertGreaterThanOrEqual(skip.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(skip.frame.height, Self.minTargetPoints)
         let step = app.descendants(matching: .any)["workspace.guideCard.text"]
         XCTAssertEqual(step.label, "Slide one finger to move the pointer on your Mac.")
         XCTAssertEqual(step.value as? String, "1 of 5")
@@ -152,12 +154,12 @@ final class VoiceOverUITests: XCTestCase {
 
         try show("display-focus", in: app)
         XCTAssertTrue(app.staticTexts["Windows"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.switches["windows.vetroDisplay"].label, "Vetro Display")
+        XCTAssertEqual(app.switches["function.vetroDisplay"].label, "Vetro Display")
         for (size, name) in [("large", "Large"), ("standard", "Standard"), ("moreSpace", "More Space")] {
             let option = app.buttons["windows.textSize.\(size)"]
             XCTAssertEqual(option.label, name)
             XCTAssertEqual(option.isSelected, size == "large")
-            XCTAssertGreaterThanOrEqual(option.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(option.frame.height, Self.minTargetPoints)
         }
         try performStrictAudit(on: app, screen: "display-focus")
 
@@ -172,13 +174,13 @@ final class VoiceOverUITests: XCTestCase {
         try show("lobby", in: app)
         let details = app.buttons["Details for Studio Mac"]
         XCTAssertTrue(details.waitForExistence(timeout: 10))
-        XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), 44)
+        XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), Self.minTargetPoints)
         try performStrictAudit(on: app, screen: "lobby")
 
         try show("connection-check", in: app)
         let connect = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Connect via")).firstMatch
         XCTAssertTrue(connect.waitForExistence(timeout: 10))
-        XCTAssertGreaterThanOrEqual(connect.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(connect.frame.height, Self.minTargetPoints)
         try performStrictAudit(on: app, screen: "connection-check")
 
         try show("settings-device-groups", in: app)

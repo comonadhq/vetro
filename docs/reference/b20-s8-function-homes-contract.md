@@ -32,15 +32,18 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Appearance | Settings, General |
 | Arrange Keys, Gestures | Settings, Keyboard & Trackpad |
 | App Lock | Settings, Security |
-| Vetro Plan | Settings, Plan |
-| Input Check, Record Walk Trace | Settings, Diagnostics |
+| Vetro Plan, Legal | Settings, Plan |
+| Restore Purchases | The payment page, which Settings, Plan opens |
+| Input Check, Record Timing | Settings, Diagnostics |
 | Licenses | Settings, About |
 
-Add a row to this table for each new function. This Mac takes a `VetroAction` in `macToolActions`, or a `VetroSwitch` in `macSwitches` (`apps/ClientApple/UI/Commands/VetroAction.swift`). Commands shows both by itself.
+Add a row to this table for each new function.
+
+Security also shows the Privacy Policy link, because `docs/reference/b06-s3-legal-links-contract.md` asks for it there.
 
 ## This Mac
 
-- Each switch has one sentence that says what it does. `KitSwitchRow` does not build without a sentence (`apps/ClientApple/UI/Kit/KitLinkRow.swift`).
+- Each switch has one sentence that says what it does (`FunctionSwitch` in `apps/ClientApple/UI/Functions/FunctionRows.swift`).
 - Mac Details and Settings open from this panel. The panel closes first, and the Session stays.
 - End Session stays at the bottom edge. The other controls scroll above it.
 
@@ -105,6 +108,6 @@ Add a row to this table for each new function. This Mac takes a `VetroAction` in
 
 ## Limits
 
-- `B20/S9` adds the list in the code, the search and the test that fails for a second home. Until then, this table is the list.
+- `docs/reference/b20-s9-function-search-contract.md` holds the list in the code and the test that fails for a second home.
 - The website still names the old places. `apps/website/src/lib/guides.ts`, `workspace-guides.ts` and `guide-screens.ts` need new texts and pictures with the release of this version.
 - No person walked the new places yet.

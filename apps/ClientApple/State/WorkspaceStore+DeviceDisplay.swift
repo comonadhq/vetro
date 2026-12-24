@@ -32,10 +32,14 @@ extension WorkspaceStore {
         if case let .configureVirtualDisplay(request) = displayFocusState.pendingRequestKind {
             return request != nil
         }
+        return isVirtualDisplayActive || hasVetroDisplay
+    }
+
+    var hasVetroDisplay: Bool {
         guard case let .connected(_, displays, _) = connectionState else {
             return false
         }
-        return isVirtualDisplayActive || displays.contains { $0.id == deviceDisplay.vetroDisplayID }
+        return displays.contains { $0.id == deviceDisplay.vetroDisplayID }
     }
 
     func shownName(of display: DisplayDescriptor) -> String {

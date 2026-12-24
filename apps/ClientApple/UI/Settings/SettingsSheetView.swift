@@ -10,13 +10,11 @@ struct SettingsSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(ClientAppearancePreference.storageKey) private var appearanceRawValue = ClientAppearancePreference
         .system.rawValue
-    @State private var query: String
     @State private var activeDestination: SettingsDestination?
     @State private var showingThirdPartyNotices: Bool
 
     init(
         store: WorkspaceStore,
-        initialQuery: String = "",
         initialDestination: SettingsDestination? = nil,
         initialShowingThirdPartyNotices: Bool = false,
         aboutContent: AboutSettingsContent = .live(),
@@ -25,17 +23,12 @@ struct SettingsSheetView: View {
         self.store = store
         self.aboutContent = aboutContent
         self.onOpenPlanPage = onOpenPlanPage
-        _query = State(initialValue: initialQuery)
         _activeDestination = State(initialValue: initialDestination)
         _showingThirdPartyNotices = State(initialValue: initialShowingThirdPartyNotices)
     }
 
     private var appearance: ClientAppearancePreference {
         ClientAppearancePreference(rawValue: appearanceRawValue) ?? .system
-    }
-
-    private var filteredRows: [SettingsRow] {
-        SettingsIndex.settingsSearch(query)
     }
 
     private var sheetTitle: LocalizedStringResource {
@@ -64,42 +57,19 @@ struct SettingsSheetView: View {
                         destinationView(activeDestination)
                     }
                 } else {
-                    VStack(spacing: 0) {
-                        indexScrollContent
-                        KitSearchField(
-                            prompt: "Search Settings",
-                            identifier: "settings.searchField",
-                            text: $query
-                        )
-                    }
+                    settingsList
+                        .task { await store.loadSubscription() }
                 }
             }
         )
     }
 
-    private var indexScrollContent: some View {
-        settingsList
-            .task { await store.loadSubscription() }
-    }
-
     private var settingsList: some View {
         KitScrollPage {
-            if filteredRows.isEmpty {
+            ForEach(SettingsSectionKind.allCases) { section in
                 KitCard {
-                    Text(SettingsIndex.emptyMessage(for: query))
-                        .font(.body)
-                        .foregroundStyle(palette.textSecondary.color)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, KitMetrics.rowInset)
-                        .padding(.vertical, 24)
-                }
-            } else {
-                let grouped = groupedSections(for: filteredRows)
-                ForEach(grouped, id: \.section) { group in
-                    KitCard {
-                        ForEach(group.rows) { row in
-                            settingsRowView(row)
-                        }
+                    ForEach(SettingsIndex.rows.filter { $0.section == section }) { row in
+                        settingsRowView(row)
                     }
                 }
             }
@@ -109,8 +79,7 @@ struct SettingsSheetView: View {
     private func settingsRowView(_ row: SettingsRow) -> some View {
         KitRow(
             glyph: KitRowGlyph(systemImage: row.systemImage, tint: row.tint),
-            title: row.title,
-            subtitle: query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : row.subtitle,
+            title: row.destination.pageTitle,
             action: { activeDestination = row.destination },
             trailing: {
                 HStack(spacing: 8) {
@@ -173,13 +142,6 @@ struct SettingsSheetView: View {
                 content: aboutContent,
                 onOpenThirdPartyNotices: { showingThirdPartyNotices = true }
             )
-        }
-    }
-
-    private func groupedSections(for rows: [SettingsRow]) -> [(section: SettingsSectionKind, rows: [SettingsRow])] {
-        SettingsSectionKind.allCases.compactMap { section in
-            let sectionRows = rows.filter { $0.section == section }
-            return sectionRows.isEmpty ? nil : (section: section, rows: sectionRows)
         }
     }
 }

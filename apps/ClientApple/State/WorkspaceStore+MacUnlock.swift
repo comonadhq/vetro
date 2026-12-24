@@ -36,7 +36,11 @@ extension WorkspaceStore {
             && macUnlockAuthenticator.isSupportedDevice
             && negotiatedProtocolFeatures?.contains(.biometricLockScreenUnlock) == true
             && macUnlockState.hostLockState?.isScreenLocked == true
-            && macUnlockState.hostLockState?.isRemoteUnlockEnabled == true
+            && isMacUnlockReady
+    }
+
+    var isMacUnlockReady: Bool {
+        macUnlockState.hostLockState?.isRemoteUnlockEnabled == true
             && macUnlockState.hostLockState?.isRemoteUnlockConfigured == true
     }
 

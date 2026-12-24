@@ -60,7 +60,6 @@ struct BiometryPresentationTests {
 
         #expect(controller.lockPresentation.displayName == "Touch ID")
         #expect(controller.lockPresentation.systemImage == "touchid")
-        #expect(controller.lockPresentation.toggleTitle == "Touch ID Lock")
         #expect(controller.enableLock() == false)
         #expect(controller.lastAuthOutcome == .unavailable("Touch ID is unavailable on this device."))
     }
@@ -68,7 +67,6 @@ struct BiometryPresentationTests {
     private func localizedTexts(of presentation: BiometryPresentation) -> [String] {
         [
             presentation.displayName,
-            presentation.toggleTitle,
             presentation.unlockButtonTitle,
             presentation.verifyingButtonTitle,
             presentation.cancelledMessage,

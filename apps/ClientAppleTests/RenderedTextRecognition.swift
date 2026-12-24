@@ -49,6 +49,13 @@ func recognizeRenderedLines(
 }
 
 @MainActor
+func recognizedText(in view: UIView) throws -> String {
+    try [3, 2].flatMap { try recognizedLines(in: renderedImage(of: view, scale: $0)) }
+        .map(\.text)
+        .joined(separator: " ")
+}
+
+@MainActor
 private func renderedImage(of view: UIView, scale: CGFloat) -> UIImage {
     let format = UIGraphicsImageRendererFormat()
     format.scale = scale

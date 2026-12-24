@@ -3,10 +3,6 @@ import SwiftUI
 struct SecuritySettingsView: View {
     let store: WorkspaceStore
 
-    private var presentation: BiometryPresentation {
-        store.faceIDLockController.lockPresentation
-    }
-
     private var authFailureMessage: String? {
         switch store.faceIDLockController.lastAuthOutcome {
         case let .unavailable(reason), let .failed(reason):
@@ -19,36 +15,25 @@ struct SecuritySettingsView: View {
     var body: some View {
         KitScrollPage {
             KitSection(
-                header: "App Lock",
                 footer: "When enabled, Vetro hides the Mac preview in the App Switcher and asks to unlock on return."
             ) {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: presentation.systemImage, tint: .green),
-                    title: presentation.toggleTitle
-                ) {
-                    Toggle(
-                        String(localized: presentation.toggleTitle),
-                        isOn: Binding(
-                            get: { store.faceIDLockController.isLockEnabled },
-                            set: { nextValue in
-                                if nextValue {
-                                    _ = store.faceIDLockController.enableLock()
-                                } else {
-                                    Task {
-                                        _ = await store.disableAppLockWithFaceID()
-                                    }
+                FunctionSwitch(
+                    .appLock,
+                    block: store.block(of: .appLock),
+                    isOn: Binding(
+                        get: { store.faceIDLockController.isLockEnabled },
+                        set: { nextValue in
+                            if nextValue {
+                                _ = store.faceIDLockController.enableLock()
+                            } else {
+                                Task {
+                                    _ = await store.disableAppLockWithFaceID()
                                 }
                             }
-                        )
+                        }
                     )
-                    .labelsHidden()
-                    .disabled(
-                        store.faceIDLockController.isLocked
-                            || store.faceIDLockController.isAuthenticating
-                            || (!store.faceIDLockController.isLockEnabled && !store.faceIDLockController
-                                .canUseBiometrics)
-                    )
-                }
+                )
+                .disabled(store.faceIDLockController.isLocked || store.faceIDLockController.isAuthenticating)
             }
 
             KitSection(header: "Session Protection") {

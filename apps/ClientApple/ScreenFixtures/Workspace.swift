@@ -13,6 +13,7 @@
         case fullKeyboard
         case fan
         case macPanel
+        case macPanelViewOnly
         case commands
         case commandsStart
         case tabletop
@@ -33,7 +34,7 @@
         fileprivate var setup: ScreenSetup {
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel,
-                 .commands, .commandsStart, .practice:
+                 .macPanelViewOnly, .commands, .commandsStart, .practice:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
             case .fullTouch, .practiceTouch, .hint: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
@@ -93,7 +94,7 @@
                     foldObservationOverride: foldObservation(in: proxy.size),
                     observesHardwareInput: false,
                     isToolFanOpen: fixture == .fan,
-                    isMacPanelPresented: fixture == .macPanel
+                    isMacPanelPresented: fixture == .macPanel || fixture == .macPanelViewOnly
                 )
             }
             .overlay(alignment: .topTrailing) {
@@ -168,7 +169,7 @@
             store.connectionState = .connected(
                 hostName: "Studio Mac",
                 displays: [display],
-                hostInputEnabled: !flags.isViewOnly
+                hostInputEnabled: !flags.isViewOnly && fixture != .macPanelViewOnly
             )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
             if flags.showShortcutBar {

@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "change": "one-search",
+  "base": "2356cdb763da3c00cd8d846d77cd12f0311bdf5a",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "FIND-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "FIND-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "FIND-2"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "FIND-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "FIND-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "FIND-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/UI/Functions/VetroFunction.swift",
+      "symbol": "VetroFunction"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "A function that cannot work starts nothing.",
+        "modelRef": "ABlockedFunctionStaysOff"
+      },
+      {
+        "name": "A result opens the place of its own function.",
+        "modelRef": "AResultOpensItsOwnPlace"
+      },
+      {
+        "name": "A page that the person opens has no mark of an earlier search.",
+        "modelRef": "APageOpenedByHandHasNoMark"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "FIND-1",
+        "FIND-2",
+        "FIND-3",
+        "FIND-4"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The reason that stops a function, or no reason, for one set of facts."
+    },
+    "objects": [
+      {
+        "name": "Function",
+        "link": {
+          "path": "apps/ClientApple/UI/Functions/VetroFunction.swift",
+          "symbol": "VetroFunction"
+        }
+      },
+      {
+        "name": "Block",
+        "link": {
+          "path": "apps/ClientApple/UI/Functions/FunctionBlock.swift",
+          "symbol": "FunctionBlock"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "block",
+        "from": "Function",
+        "to": "Block",
+        "link": {
+          "path": "apps/ClientApple/UI/Functions/FunctionBlock.swift",
+          "symbol": "block"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two functions are equal when they have the same ID.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/FunctionBlockTests.swift"
+  },
+  "abstraction": {
+    "hides": "The list hides the place, the texts, the symbol and the need of a function from each screen.",
+    "callersKnow": [
+      "A row, a switch and a tile take their texts from the function.",
+      "A block has one reason and one next step."
+    ],
+    "deletionTest": "Without the type, each screen and both searches hold their own names, sentences and rules.",
+    "alternatives": [
+      {
+        "name": "An index of the Settings pages",
+        "rejectedBecause": "It cannot find a function of This Mac or of one Mac."
+      },
+      {
+        "name": "Hide a function that cannot work",
+        "rejectedBecause": "The person then thinks that the function is missing."
+      },
+      {
+        "name": "An enum with one large switch",
+        "rejectedBecause": "One change then touches four long switches, and three streams add functions at the same time."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/Commands/WorkspaceRootView+Commands.swift",
+          "symbol": "openHome"
+        },
+        "modelAction": "OpenHome"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/Commands/CommandsSheetView.swift",
+          "symbol": "functionRow"
+        },
+        "modelAction": "RunAction"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/Functions/FunctionSearch.swift",
+          "symbol": "hits"
+        },
+        "modelAction": "OpenSearch"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/Functions/FunctionRows.swift",
+          "symbol": "FunctionHome"
+        },
+        "modelAction": "EndMark"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+          "symbol": "shownFunction"
+        },
+        "modelAction": "ClosePage"
+      }
+    ],
+    "omitted": [
+      "The model has four functions, one for each kind of rule. A table test holds each reason.",
+      "The model does not hold the order of the results.",
+      "A source test holds the count of the places."
+    ]
+  },
+  "model": {
+    "module": "formal/FunctionSearch.tla",
+    "config": "formal/FunctionSearch.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Four functions, one search field and one page."
+    ],
+    "fairness": [
+      "WF_vars(EndMark)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "ABlockedFunctionStaysOff",
+      "AResultOpensItsOwnPlace",
+      "APageOpenedByHandHasNoMark"
+    ],
+    "properties": [
+      "EachMarkGoesAway"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/FunctionSearch.tla",
+      "action": "RunAction",
+      "original": "    /\\ ~IsBlocked(function)\n    /\\ search' = FALSE\n    /\\ startedBlocked'",
+      "replacement": "    /\\ search' = FALSE\n    /\\ startedBlocked'",
+      "defect": "A tap on a dim function starts it.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ABlockedFunctionStaysOff"
+      }
+    },
+    {
+      "file": "formal/FunctionSearch.tla",
+      "action": "OpenHome",
+      "original": "    /\\ page' = function\n",
+      "replacement": "    /\\ page' \\in Functions\n",
+      "defect": "A result opens the place of another function.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AResultOpensItsOwnPlace"
+      }
+    },
+    {
+      "file": "formal/FunctionSearch.tla",
+      "action": "GoBack",
+      "original": "    /\\ page' = \"list\"\n    /\\ asked' = \"none\"\n    /\\ marked' = \"none\"\n",
+      "replacement": "    /\\ page' = \"list\"\n    /\\ asked' = \"none\"\n    /\\ marked' = marked\n",
+      "defect": "The mark stays after a Back, so the page shows it again.",
+      "expect": {
+        "kind": "invariant",
+        "name": "APageOpenedByHandHasNoMark"
+      }
+    }
+  ],
+  "limits": [
+    "No person searched the functions in each of the nine languages yet."
+  ]
+}
