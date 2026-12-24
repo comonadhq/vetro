@@ -10,14 +10,15 @@ public struct PreparedPress: Sendable {
     let processID: Int32
     let port: any AccessibilityPort
 
-    public func perform() -> MenuRunOutcome {
+    public func refusal() -> MenuRunOutcome? {
         do {
-            if let refusal = try refusalNow() {
-                return refusal
-            }
+            return try refusalNow()
         } catch {
             return .refusal(for: error)
         }
+    }
+
+    public func perform() -> MenuRunOutcome {
         do {
             try port.press(node.element)
             return .pressed

@@ -53,6 +53,45 @@ struct HostMenuCommandTests {
         #expect(try await mac.search("save") == .inputBlocked(.screenLocked))
     }
 
+    @Test(
+        "An answer that waits stays on a Mac that locks or opens a password field [control:host-menu-send]"
+    )
+    func waitingAnswerStaysOnABlockedMac() async throws {
+        let mac = try await MenuMac.start()
+        defer { Task { await mac.harness.stop() } }
+        let permit = mac.harness.controller.makeLiveInputSendAuthorization()
+        #expect(permit.isAuthorized())
+
+        mac.harness.powerPort.setSecureEventInputEnabled(true)
+        #expect(!permit.isAuthorized())
+        mac.harness.powerPort.setSecureEventInputEnabled(false)
+        mac.harness.powerPort.setScreenLocked(true)
+        #expect(!permit.performAuthorizedSubmit { Issue.record("The names left a locked Mac") })
+    }
+
+    @Test("A Mac where a person stopped sharing sends no names")
+    func stoppedSharingSendsNoNames() async throws {
+        let mac = try await MenuMac.start()
+        defer { Task { await mac.harness.stop() } }
+        mac.harness.controller.surfaceState.isCaptureSuppressedByUserStop = true
+
+        #expect(try await mac.search("save") == .inputBlocked(.sharingStopped))
+        #expect(try await mac.run("Save") == .inputBlocked(.sharingStopped))
+    }
+
+    @Test("A closed password field opens the search again [control:host-menu-password]")
+    func closedPasswordFieldOpensTheSearch() async throws {
+        let mac = try await MenuMac.start()
+        defer { Task { await mac.harness.stop() } }
+        mac.harness.powerPort.setSecureEventInputEnabled(true)
+        #expect(try await mac.run("Save") == .inputBlocked(.passwordField))
+        #expect(mac.harness.controller.surfaceState.lastSentInputBlock == .passwordField)
+
+        mac.harness.powerPort.setSecureEventInputEnabled(false)
+        _ = try await mac.search("save")
+        #expect(mac.harness.controller.surfaceState.lastSentInputBlock == nil)
+    }
+
     @Test("A run for an earlier picture or another app does nothing [control:host-menu-stale]")
     func staleRunDoesNothing() async throws {
         let mac = try await MenuMac.start()

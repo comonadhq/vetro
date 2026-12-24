@@ -38,6 +38,18 @@ struct GatedActionTests {
         #expect(setup.runs.withLock { $0 } == 0)
     }
 
+    @Test("A password field that opens during the last look stops the action")
+    func passwordFieldDuringTheLastLook() async throws {
+        let setup = try await GateSetup()
+        await #expect(throws: InputEngineError.secureEventInputActive) {
+            try await setup.run {
+                setup.mac.state.withLock { $0.isSecureInput = true }
+                return nil
+            }
+        }
+        #expect(setup.runs.withLock { $0 } == 0)
+    }
+
     @Test("Held keys go up before the action, and a key that stays down stops it [control:gated-action-release]")
     func heldKeysGoUpFirst() async throws {
         let setup = try await GateSetup()
@@ -134,11 +146,16 @@ private final class GateSetup: Sendable {
         #expect(await engine.commitSurface(.window(window), token: token))
     }
 
-    func run(revision: UInt64? = nil, sessionID: UUID? = nil) async throws -> InjectedHIDAction? {
+    func run(
+        revision: UInt64? = nil,
+        sessionID: UUID? = nil,
+        lastLook: @escaping @Sendable () -> InjectedHIDAction?? = { nil }
+    ) async throws -> InjectedHIDAction? {
         try await engine.performWhenInputAllowed(
             surfaceRevision: revision ?? self.revision,
             sessionID: sessionID ?? self.sessionID,
-            sessionPhase: phase
+            sessionPhase: phase,
+            unless: lastLook
         ) {
             self.runs.withLock { $0 += 1 }
             return self.mac.state.withLock { $0.lastAction }

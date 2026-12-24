@@ -14,16 +14,22 @@ extension HostSessionController {
         case let .searchMenuCommands(requestID, text):
             productivity.menuSearchTask?.cancel()
             productivity.menuSearchTask = Task { @MainActor [weak self] in
-                guard let self,
-                      let outcome = await self.menuSearchOutcome(for: text),
+                guard let self else {
+                    return
+                }
+                if self.surfaceState.lastSentInputBlock != nil {
+                    await self.publishInputBlockIfChanged(sessionID: sessionID, on: host)
+                }
+                guard let outcome = await self.menuSearchOutcome(for: text),
                       !Task.isCancelled, self.activeSessionID == sessionID
                 else {
                     return
                 }
-                await self.sendControl(.menuSearchAnswer(requestID: requestID, outcome), sessionID: sessionID, on: host)
+                await self.sendMenuAnswer(outcome, to: requestID, sessionID: sessionID, on: host)
             }
             return true
         case let .runMenuCommand(requestID, surfaceRevision, command):
+            productivity.menuSearchTask?.cancel()
             let outcome = await runMenuCommand(
                 command,
                 surfaceRevision: surfaceRevision,
@@ -34,6 +40,43 @@ extension HostSessionController {
             return true
         default:
             return false
+        }
+    }
+
+    func makeLiveInputSendAuthorization() -> ControlSendAuthorization {
+        let permitted = makeLiveAccessibilitySendAuthorization()
+        let mac = power.powerControlPort
+        let isOpen: @Sendable () -> Bool = { !mac.isScreenLockedForInput() && !mac.isSecureEventInputEnabled() }
+        return ControlSendAuthorization(
+            isAuthorized: { isOpen() && permitted.isAuthorized() },
+            performAuthorizedSubmit: { submit in isOpen() && permitted.performAuthorizedSubmit(submit) }
+        )
+    }
+
+    private func sendMenuAnswer(
+        _ outcome: MenuSearchOutcome,
+        to requestID: UUID,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        guard case .found = outcome,
+              let payload = try? ControlMessage.menuSearchAnswer(requestID: requestID, outcome).encode(),
+              let frame = try? WireFrame(channel: .control, payload: payload)
+        else {
+            await sendControl(.menuSearchAnswer(requestID: requestID, outcome), sessionID: sessionID, on: host)
+            return
+        }
+        let isSent = try? await host.sendFrameIfAuthorized(
+            frame,
+            forSession: sessionID,
+            authorization: makeLiveInputSendAuthorization()
+        )
+        if isSent == false, let block = currentInputBlock {
+            await sendControl(
+                .menuSearchAnswer(requestID: requestID, .inputBlocked(block)),
+                sessionID: sessionID,
+                on: host
+            )
         }
     }
 
@@ -69,6 +112,7 @@ extension HostSessionController {
                     surfaceRevision: surfaceRevision,
                     sessionID: sessionID,
                     sessionPhase: phase,
+                    unless: press.refusal,
                     press.perform
                 )
             } catch {

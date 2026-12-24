@@ -6,6 +6,7 @@ public extension InputEngine {
         surfaceRevision: UInt64,
         sessionID: UUID,
         sessionPhase: SessionPhase,
+        unless refusal: @Sendable () -> Outcome?,
         _ action: @Sendable () -> Outcome
     ) throws(InputEngineError) -> Outcome {
         try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
@@ -15,6 +16,10 @@ public extension InputEngine {
         }
         enqueueAndDeliverReleases(reason: .gatedAction, canDeliverNow: false)
         try deliverPendingReleasesOrThrow()
+        if let refusal = refusal() {
+            return refusal
+        }
+        try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
         return action()
     }
 }
