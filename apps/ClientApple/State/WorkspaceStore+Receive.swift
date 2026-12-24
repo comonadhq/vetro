@@ -219,6 +219,7 @@ extension WorkspaceStore {
         )
         if let activeHex = activeConnectedHostPublicKeyHex {
             recordWidgetHostPowerState(forHostPublicKeyHex: activeHex, powerState: .awake)
+            refreshStatusOfConnectedHost()
         }
         _ = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         if !welcome.inputEnabled {
@@ -233,6 +234,7 @@ extension WorkspaceStore {
         await openWantedPlace(token: token)
         askForRecentWindowsSoon()
         await askForOneResourceSample()
+        await openRequestedCleanup()
     }
 
     private func validateWelcomeActivation(token: UUID) async -> Bool {

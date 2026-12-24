@@ -48,6 +48,8 @@
         case freeUpSpacePartial = "free-up-space-partial"
         case freeUpSpaceTooOld = "free-up-space-too-old"
         case freeUpSpaceOldMac = "free-up-space-old-mac"
+        case macStatusWidgets = "mac-status-widgets"
+        case macStatusWidgetsMore = "mac-status-widgets-more"
         case appPreview = "app-preview"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
@@ -199,6 +201,8 @@
             case .freeUpSpacePartial: CareFixture.partialResult
             case .freeUpSpaceTooOld: CareFixture.tooOld
             case .freeUpSpaceOldMac: CareFixture.oldMac
+            case .macStatusWidgets: MacStatusFixture.numbers
+            case .macStatusWidgetsMore: MacStatusFixture.others
             case .appPreview: CareFixture.appPreview
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock

@@ -142,6 +142,8 @@ final class ClientProductivityState {
     var care = ClientCareState()
     var cleanup = ClientCleanupState()
     @ObservationIgnored var cleanupWatch: Task<Void, Never>?
+    @ObservationIgnored var requestedCleanupHostID: UUID?
+    @ObservationIgnored var statusRefreshes: [UUID: ClientStatusRefresh] = [:]
     var openApps = ClientOpenAppsState()
     var hostUpdate = ClientHostUpdateState()
 

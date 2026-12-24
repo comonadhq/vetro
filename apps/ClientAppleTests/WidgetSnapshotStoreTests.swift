@@ -173,6 +173,9 @@ struct WidgetSnapshotStoreTests {
         let groupID = UUID()
         #expect(try WidgetLaunchRoute.parseLaunchURL(WidgetLaunchRoute.url(for: .host(hostID))) == .host(hostID))
         #expect(try WidgetLaunchRoute.parseLaunchURL(WidgetLaunchRoute.url(for: .group(groupID))) == .group(groupID))
+        let clean = WidgetLaunchRoute.url(for: .freeUpSpace(hostID))
+        #expect(clean.absoluteString == "vetro://clean?host=\(hostID.uuidString.lowercased())")
+        #expect(try WidgetLaunchRoute.parseLaunchURL(clean) == .freeUpSpace(hostID))
 
         let publicKeyHex = String(repeating: "a", count: 64)
         let disallowedCases: [(String, WidgetLaunchError)] = [
@@ -190,6 +193,9 @@ struct WidgetSnapshotStoreTests {
             ("vetro://connect:443?host=\(hostID.uuidString)", .unexpectedPathComponents),
             ("vetro://connect?host=\(hostID.uuidString)#frag", .unexpectedFragment),
             ("vetro://connect", .missingIdentifier),
+            ("vetro://clean", .missingIdentifier),
+            ("vetro://clean?group=\(groupID.uuidString)", .unexpectedQueryItems),
+            ("vetro://clean?host=\(hostID.uuidString)&confirm=1", .unexpectedQueryItems),
             ("vetro://connect?host=", .missingIdentifier),
             ("vetro://connect?%68ost=\(hostID.uuidString)", .unexpectedQueryItems),
             ("vetro://connect?host=\(hostID.uuidString)&extra=1", .unexpectedQueryItems),

@@ -161,6 +161,7 @@ final class WidgetSnapshotWriteCoordinator: Sendable {
                 WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == update.hostID
             }) else {
                 try? snapshotStore.removeHost(id: update.hostID, nowUnixSeconds: update.nowUnixSeconds)
+                try? WidgetMacStatusStore(backend: snapshotStore.backend).remove(update.hostID)
                 reloadTimelines()
                 return
             }

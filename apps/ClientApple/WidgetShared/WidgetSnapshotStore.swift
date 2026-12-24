@@ -225,7 +225,8 @@ struct WidgetSnapshotStore: Sendable {
                 powerState: powerState,
                 lastConnectedAtUnixSeconds: host.lastConnectedAtUnixSeconds,
                 updatedAtUnixSeconds: nowUnixSeconds,
-                powerStateUpdatedAtUnixSeconds: powerState == .unknown ? nil : nowUnixSeconds
+                powerStateUpdatedAtUnixSeconds: powerState == .unknown ? nil : nowUnixSeconds,
+                kind: host.kind
             )
         }
         let bounded = WidgetSnapshotPayload.boundedForStorage(

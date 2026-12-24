@@ -26,6 +26,7 @@ struct HostPowerState {
     let powerControlPort: any HostPowerControlPort
     let resourceSampler: any HostResourceSampling
     let sleepObserver: any HostSystemSleepObserving
+    let readStatus: HostPowerServices.StatusReading
     let callGate = HostPowerCallGate()
     var sleepInFlightSessionID: UUID?
     var isQuickSleepInFlight = false
@@ -55,6 +56,9 @@ struct HostPowerState {
             ?? (enableBonjour ? SystemHostResourceSampler() : StaticHostResourceSampler(snapshot: nil))
         sleepObserver = services.sleepObserver
             ?? (enableBonjour ? SystemSleepObserver() : InertSystemSleepObserver())
+        let systemReading: HostPowerServices.StatusReading = { await SystemHostResourceSampler.readStatus() }
+        let noReading: HostPowerServices.StatusReading = { nil }
+        readStatus = services.statusReading ?? (enableBonjour ? systemReading : noReading)
     }
 }
 

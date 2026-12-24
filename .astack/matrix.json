@@ -54,6 +54,7 @@
     "docs/reference/b20-s3-first-run-contract.md",
     "docs/reference/b20-s7-practice-contract.md",
     "docs/reference/b21-s3-clean-mac-contract.md",
+    "docs/reference/b21-s3-mac-status-contract.md",
     "docs/reference/b20-s5-only-this-display-contract.md",
     "docs/reference/power-request-contract.md",
     "docs/reference/phone-request-contract.md",
@@ -338,6 +339,11 @@
     "apps/ClientAppleTests/CleanupModelTests.swift",
     "apps/ClientAppleTests/ClientCleanupTests.swift",
     "apps/ClientAppleTests/ClientOpenAppsTests.swift",
+    "Tests/NetworkAdaptersTests/HostStatusRequestTests.swift",
+    "Tests/CoreProtocolTests/HostStatusProtocolTests.swift",
+    "apps/HostMacTests/HostStatusReadingTests.swift",
+    "apps/ClientAppleTests/MacStatusWidgetTests.swift",
+    "apps/ClientAppleTests/MacStatusRefreshTests.swift",
     "apps/HostMacTests/HostSessionEndTests.swift",
     "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
     "apps/ClientAppleTests/ClientSessionEndCardTests.swift",
@@ -1485,6 +1491,69 @@
       "criterion": "CARE-1",
       "controls": [
         "care-policy-uninstall"
+      ]
+    },
+    {
+      "criterion": "STATUS-ANSWER-1",
+      "controls": [
+        "status-answer",
+        "host-status-answer",
+        "host-status-not-ready"
+      ]
+    },
+    {
+      "criterion": "STATUS-SAFE-1",
+      "controls": [
+        "status-only-paired",
+        "status-one-message",
+        "status-stalled",
+        "status-removed-late",
+        "status-places",
+        "status-wire",
+        "status-no-session"
+      ]
+    },
+    {
+      "criterion": "STATUS-TIME-1",
+      "controls": [
+        "status-first-route",
+        "status-time-limit",
+        "tailnet-dial-cancel"
+      ]
+    },
+    {
+      "criterion": "STATUS-AGE-1",
+      "controls": [
+        "widget-status-state",
+        "widget-status-speech",
+        "widget-status-date"
+      ]
+    },
+    {
+      "criterion": "STATUS-REFRESH-1",
+      "controls": [
+        "widget-refresh",
+        "widget-refresh-app-lock",
+        "widget-refresh-no-plan",
+        "widget-status-record",
+        "widget-status-too-old"
+      ]
+    },
+    {
+      "criterion": "STATUS-PRIVATE-1",
+      "controls": [
+        "widget-refresh-locked",
+        "widget-status-choice",
+        "widget-snapshot-and-lockscreen-safety"
+      ]
+    },
+    {
+      "criterion": "STATUS-CLEAN-1",
+      "controls": [
+        "widget-clean-link",
+        "widget-clean-connected",
+        "widget-clean-cancelled",
+        "widget-invalid-launch-refused"
       ]
     },
     {

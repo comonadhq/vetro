@@ -35,7 +35,48 @@ extension WorkspaceStore {
                 request: request,
                 cancelEpoch: cancelEpoch
             )
+        case let .freeUpSpace(hostUUID):
+            let outcome = await resolveAndExecuteHostSurfaceLaunch(
+                hostUUID: hostUUID,
+                request: request,
+                cancelEpoch: cancelEpoch
+            )
+            await finishRequestedCleanup(hostID: hostUUID, outcome: outcome)
+            return outcome
         }
+    }
+
+    func rememberRequestedCleanup(_ target: WidgetLaunchTarget) {
+        productivity.requestedCleanupHostID = if case let .freeUpSpace(hostID) = target { hostID } else { nil }
+    }
+
+    private func finishRequestedCleanup(hostID: UUID, outcome: OSSurfaceLaunchOutcome) async {
+        switch outcome {
+        case .alreadyConnected:
+            await openRequestedCleanup()
+        case .startedConnect, .deferred:
+            break
+        default:
+            if productivity.requestedCleanupHostID == hostID {
+                productivity.requestedCleanupHostID = nil
+            }
+        }
+    }
+
+    func openRequestedCleanup() async {
+        guard let requested = productivity.requestedCleanupHostID,
+              let publicKeyHex = activeConnectedHostPublicKeyHex,
+              WidgetHostSnapshot.stableHostID(forPublicKeyHex: publicKeyHex) == requested
+        else {
+            return
+        }
+        productivity.requestedCleanupHostID = nil
+        guard canControlHostCare else {
+            lastErrorMessage = ControlRefusal.text
+            return
+        }
+        await closeOpenCareSheet()
+        await openFreeUpSpace()
     }
 
     private func resolveAndExecuteHostSurfaceLaunch(
@@ -168,7 +209,10 @@ extension WorkspaceStore {
                 return .cancelled
             }
         } else {
-            triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false)
+            triggerSurfaceLaunchSheetDismissal(
+                keepsPlanPage: false,
+                keepsCleanup: request.target == .freeUpSpace(hostUUID)
+            )
         }
         if connectionState.isConnected, activeConnectedHostPublicKeyHex == host.publicKeyHex {
             return .alreadyConnected(hostID: hostUUID)

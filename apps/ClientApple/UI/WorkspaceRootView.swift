@@ -223,7 +223,7 @@ struct WorkspaceRootView: View {
             }
         }
         .onChange(of: store.surfaceLaunchSheetDismissal) { _, dismissal in
-            dismissSheets(keepsPlanPage: dismissal.keepsPlanPage)
+            dismissSheets(keepsPlanPage: dismissal.keepsPlanPage, keepsCleanup: dismissal.keepsCleanup)
         }
         .onAppear {
             if store.faceIDLockController.shouldBlockVideoFrames {
@@ -373,12 +373,12 @@ private extension WorkspaceRootView {
         dismissSheets(keepsPlanPage: false)
     }
 
-    func dismissSheets(keepsPlanPage: Bool) {
+    func dismissSheets(keepsPlanPage: Bool, keepsCleanup: Bool = false) {
         store.pairingEntry = nil
-        dismissSheetsExceptPairing(keepsPlanPage: keepsPlanPage)
+        dismissSheetsExceptPairing(keepsPlanPage: keepsPlanPage, keepsCleanup: keepsCleanup)
     }
 
-    func dismissSheetsExceptPairing(keepsPlanPage: Bool) {
+    func dismissSheetsExceptPairing(keepsPlanPage: Bool, keepsCleanup: Bool = false) {
         store.openPage = nil
         isToolFanOpen = false
         isMacPanelPresented = false
@@ -390,7 +390,9 @@ private extension WorkspaceRootView {
         store.displayFocusState.isDisplayFocusSheetPresented = false
         Task { await store.closeResourceSheet() }
         store.closeHostUpdateSheet()
-        Task { await store.closeOpenCareSheet() }
+        if !keepsCleanup {
+            Task { await store.closeOpenCareSheet() }
+        }
         store.dismissSleepConfirmation()
         if !keepsPlanPage {
             store.isPlanPagePresented = false

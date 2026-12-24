@@ -112,7 +112,9 @@ final class SystemHostResourceSampler: HostResourceSampling {
             return nil
         }
         let memory = HostResourceCalculator.memoryBytes(from: memorySample)
-        let disk = HostDiskSpace.read()
+        guard let disk = HostDiskSpace.read() else {
+            return nil
+        }
         let uptimeSeconds = UInt64(max(0, ProcessInfo.processInfo.systemUptime))
         let battery = readInternalBatteryState()
 
@@ -121,11 +123,20 @@ final class SystemHostResourceSampler: HostResourceSampling {
             memoryUsedBytes: memory.usedBytes,
             memoryAvailableBytes: memory.availableBytes,
             memoryTotalBytes: memorySample.totalBytes,
-            diskAvailableBytes: disk?.availableBytes ?? 0,
-            diskTotalBytes: disk?.totalBytes ?? 1,
+            diskAvailableBytes: disk.availableBytes,
+            diskTotalBytes: disk.totalBytes,
             uptimeSeconds: uptimeSeconds,
             battery: battery
         )
+    }
+
+    static func readStatus(pause: Duration = .milliseconds(500)) async -> HostResourceSnapshot? {
+        await Task.detached(priority: .userInitiated) {
+            let sampler = SystemHostResourceSampler()
+            sampler.previousCPU.withLock { $0 = sampler.readCPUTicks() }
+            try? await Task.sleep(for: pause)
+            return sampler.sampleSnapshot()
+        }.value
     }
 
     private func readCPUTicks() -> HostCPUTickSample? {

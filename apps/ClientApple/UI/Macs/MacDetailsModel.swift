@@ -1,35 +1,8 @@
 import Foundation
 import TransportCore
 
-enum MacDeviceKind: String, CaseIterable, Identifiable, Sendable {
+extension MacDeviceKind {
     static let storagePrefix = "uk.co.comonad.vetro.client.macKind."
-
-    case laptop
-    case desktop
-    case mini
-    case studio
-
-    var id: String {
-        rawValue
-    }
-
-    var title: LocalizedStringResource {
-        switch self {
-        case .laptop: "MacBook"
-        case .desktop: "Desktop Mac"
-        case .mini: "Mac mini"
-        case .studio: "Mac Studio"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .laptop: "laptopcomputer"
-        case .desktop: "desktopcomputer"
-        case .mini: "macmini.fill"
-        case .studio: "macstudio.fill"
-        }
-    }
 
     static func inferred(from hostName: String) -> Self {
         let lower = hostName.lowercased()

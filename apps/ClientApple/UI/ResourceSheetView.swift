@@ -81,7 +81,7 @@ enum ResourceSheetFormatter {
                 title: "Battery",
                 value: "\(battery.percent)%",
                 subtitle: battery.isCharging ? "Charging" : nil,
-                systemImage: battery.isCharging ? "battery.100percent.bolt" : "battery.75percent",
+                systemImage: WidgetMacNumbers.batterySymbol(battery.percent, isCharging: battery.isCharging),
                 tint: battery.percent <= 20 ? .red : .green
             ))
         }

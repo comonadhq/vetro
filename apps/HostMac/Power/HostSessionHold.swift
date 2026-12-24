@@ -1,3 +1,4 @@
+import CoreProtocol
 import Foundation
 import IOKit.pwr_mgt
 import Synchronization
@@ -56,6 +57,8 @@ final class NoOpPowerAssertionPort: PowerAssertionPort {
 }
 
 struct HostPowerServices {
+    typealias StatusReading = @Sendable () async -> HostResourceSnapshot?
+
     let assertionPort: (any PowerAssertionPort)?
     let powerControlPort: (any HostPowerControlPort)?
     let lockPollInterval: Duration
@@ -66,6 +69,7 @@ struct HostPowerServices {
     let resourceClock: any Clock<Duration>
     let sleepObserver: (any HostSystemSleepObserving)?
     let sleepNoticeLife: Duration
+    let statusReading: StatusReading?
 
     init(
         assertionPort: (any PowerAssertionPort)? = nil,
@@ -77,7 +81,8 @@ struct HostPowerServices {
         resourceWatchInterval: Duration = .seconds(2),
         resourceClock: any Clock<Duration> = ContinuousClock(),
         sleepObserver: (any HostSystemSleepObserving)? = nil,
-        sleepNoticeLife: Duration = .seconds(30)
+        sleepNoticeLife: Duration = .seconds(30),
+        statusReading: StatusReading? = nil
     ) {
         self.assertionPort = assertionPort
         self.powerControlPort = powerControlPort
@@ -89,6 +94,7 @@ struct HostPowerServices {
         self.resourceClock = resourceClock
         self.sleepObserver = sleepObserver
         self.sleepNoticeLife = sleepNoticeLife
+        self.statusReading = statusReading
     }
 }
 

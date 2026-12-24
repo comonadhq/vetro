@@ -41,6 +41,9 @@ extension HostSessionController {
             }
             return await self.handleShortPowerAction(request)
         }
+        await arbiter.setStatusHandler { [weak self] in
+            await self?.readHostStatus()
+        }
     }
 
     func awaitManualSASConfirmation(_ request: ManualSASRequest) async -> Bool {

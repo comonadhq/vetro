@@ -4,6 +4,7 @@ import Observation
 struct SurfaceLaunchSheetDismissal: Equatable, Sendable {
     var epoch: UInt64 = 0
     var keepsPlanPage = false
+    var keepsCleanup = false
 }
 
 struct PendingSurfaceConnect: Equatable, Sendable {
@@ -297,10 +298,10 @@ final class OSSurfaceLaunchCoordinator {
         if awaiting.target == target {
             return true
         }
-        if case let .host(targetHostID) = target {
-            return state.awaitingWelcomeHostID == targetHostID
+        return switch target {
+        case let .host(hostID), let .freeUpSpace(hostID): state.awaitingWelcomeHostID == hostID
+        case .group: false
         }
-        return false
     }
 
     private func clearAwaitingWelcomeState() {
