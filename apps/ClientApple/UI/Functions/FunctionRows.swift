@@ -4,7 +4,16 @@ private let palette = KitPalette.standard
 
 extension View {
     func home(_ function: VetroFunction) -> some View {
-        modifier(FunctionHome(function: function))
+        modifier(FunctionHome(function: function, shape: AnyShape(.rect(cornerRadius: 18)), tint: KitTint.blue.color))
+    }
+
+    @ViewBuilder
+    func home(ofTool tool: ScreenTool, shape: some Shape, tint: Color) -> some View {
+        if let function = tool.function {
+            modifier(FunctionHome(function: function, shape: AnyShape(shape), tint: tint))
+        } else {
+            self
+        }
     }
 
     func scrollsToShownFunction() -> some View {
@@ -24,6 +33,8 @@ extension View {
 
 private struct FunctionHome: ViewModifier {
     let function: VetroFunction
+    let shape: AnyShape
+    let tint: Color
 
     @Environment(WorkspaceStore.self) private var store: WorkspaceStore?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -33,8 +44,8 @@ private struct FunctionHome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {
-                RoundedRectangle(cornerRadius: 18)
-                    .fill(KitTint.blue.color.opacity(isMarked ? 0.18 : 0))
+                shape
+                    .fill(tint.opacity(isMarked ? 0.18 : 0))
                     .allowsHitTesting(false)
             }
             .accessibilityFocused($hasVoiceOver)

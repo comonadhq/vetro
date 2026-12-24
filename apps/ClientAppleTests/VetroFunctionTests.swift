@@ -173,6 +173,32 @@ struct VetroFunctionTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
+    @Test(
+        "A search marks the control in the fan and in its list [control:function-mark-controls]",
+        arguments: [false, true]
+    )
+    func searchMarksAControlOfTheFan(fanFits: Bool) async throws {
+        let phone = try await makeDisplayFocusClientFixture()
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            window.rootViewController = UIHostingController(rootView: ToolFanView(
+                setup: phone.store.screenSetup,
+                isOverPicture: true,
+                facts: FunctionFacts(isConnected: true),
+                blockedReason: nil,
+                fanFits: fanFits,
+                listFrame: CGRect(x: 0, y: 0, width: 300, height: 600),
+                isOpen: .constant(true),
+                onSelect: { _ in }
+            ).environment(phone.store))
+            window.makeKeyAndVisible()
+            phone.store.shownFunction = .splitView
+            try await waitForClientCondition(timeout: .seconds(6), label: "the end of the mark") {
+                phone.store.shownFunction == nil
+            }
+        }
+        await phone.store.disconnect(reason: "test complete")
+    }
+
     private func search(_ query: String, facts: FunctionFacts) -> FirstScreenSearch {
         FirstScreenSearch(query: query, macs: [Self.studio, Self.laptop], facts: facts)
     }

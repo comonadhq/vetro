@@ -213,6 +213,7 @@ struct ToolFanView: View {
         }
         .buttonStyle(ToolBladeButtonStyle())
         .disabled(block != nil)
+        .home(ofTool: tool, shape: bladeShape, tint: .white)
         .shadow(color: .black.opacity(0.28), radius: 8, y: 3)
         .accessibilityLabel(Text(tool.title))
         .accessibilityHint(hint(of: tool, blockedBy: block))
@@ -278,6 +279,7 @@ struct ToolFanView: View {
                 .accessibilityHint(hint(of: tool, blockedBy: block))
                 .accessibilityAddTraits(setup.isActive(tool) ? [.isSelected] : [])
                 .accessibilityIdentifier("workspace.tool.\(tool.rawValue)")
+                .home(ofTool: tool, shape: .rect(cornerRadius: 12), tint: KitTint.blue.color)
             }
         }
         .padding(.vertical, 8)
