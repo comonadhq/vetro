@@ -44,8 +44,8 @@ public struct VirtualDisplayRequest: Equatable, Sendable {
 public struct RetinaDisplayMode: Equatable, Sendable {
     public static let maxPixelWidth: UInt32 = 5120
     public static let maxPixelHeight: UInt32 = 3200
-    private static let minShortSide = 480.0
-    private static let minLongSide = 640.0
+    public static let minShortSide = 480.0
+    public static let minLongSide = 640.0
     private static let minSide: UInt32 = 320
 
     public let pointWidth: UInt32

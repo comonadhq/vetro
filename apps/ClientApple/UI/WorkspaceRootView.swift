@@ -23,7 +23,6 @@ struct WorkspaceRootView: View {
     #if DEBUG
         var showPrivacySnapshotSentinel = false
     #endif
-    @Environment(\.displayScale) var displayScale
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @State var showingSettingsSheet = false
     @State var detailsHost: PairedHostRecord?

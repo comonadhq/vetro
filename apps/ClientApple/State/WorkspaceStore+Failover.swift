@@ -49,7 +49,6 @@ extension WorkspaceStore {
         failoverTask = nil
         failoverTargetHost = nil
         pendingHostUpdateReconnect = nil
-        pendingFailoverVirtualDisplayRequest = nil
         failoverStatus = .idle
         if case .reconnecting = connectionState {
             connectionState = .disconnected
@@ -152,15 +151,13 @@ extension WorkspaceStore {
         await tearDownDroppedSession(
             reason: dropReason,
             token: token,
-            allowAutoFailover: false,
-            preserveVirtualDisplayForFailover: !suppressAutoFailoverForSleep
+            allowAutoFailover: false
         )
         guard !suppressAutoFailoverForSleep,
               failoverGeneration == expectedGeneration,
               activeConnectToken == nil,
               !connectionState.isConnected
         else {
-            pendingFailoverVirtualDisplayRequest = nil
             return
         }
         beginAutomaticFailover(for: record, reason: failoverReason)
@@ -453,7 +450,7 @@ extension WorkspaceStore {
                 framesBeforeWelcome: session.framesBeforeWelcome
             )
         }
-        restoreVirtualDisplayAfterFailoverIfNeeded(inputEnabled: session.welcome.inputEnabled)
+        loadDeviceDisplayChoice()
         Task { @MainActor [weak self] in await self?.sendInitialProductivityStateOnWelcome() }
     }
 

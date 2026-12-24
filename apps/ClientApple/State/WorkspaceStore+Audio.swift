@@ -15,6 +15,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let dictationLocale: Locale
     let pasteboard: (any ClientPasteboardAccessing)?
     let menuAnswerLimit: Duration
+    let displaySettleTime: Duration
 
     init(
         audioLeaseInterval: Duration = .milliseconds(1500),
@@ -28,7 +29,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         dictationBackend: (any OnDeviceDictationBackend)? = nil,
         dictationLocale: Locale = .current,
         pasteboard: (any ClientPasteboardAccessing)? = nil,
-        menuAnswerLimit: Duration = .seconds(3)
+        menuAnswerLimit: Duration = .seconds(3),
+        displaySettleTime: Duration = .milliseconds(300)
     ) {
         self.audioLeaseInterval = audioLeaseInterval
         self.audioClock = audioClock
@@ -42,6 +44,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.dictationLocale = dictationLocale
         self.pasteboard = pasteboard
         self.menuAnswerLimit = menuAnswerLimit
+        self.displaySettleTime = displaySettleTime
     }
 }
 

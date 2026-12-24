@@ -150,7 +150,8 @@ final class WorkspaceStore {
     @ObservationIgnored var pendingSurfaceRequestTask: Task<Void, Never>?
     @ObservationIgnored var pendingSurfaceWriteCompleted = false
     @ObservationIgnored var retiredSurfaceRequestIDs: Set<UUID> = []
-    @ObservationIgnored var pendingFailoverVirtualDisplayRequest: VirtualDisplayRequest?
+    var deviceDisplay = ClientDeviceDisplay()
+    @ObservationIgnored var deviceDisplayTask: Task<Void, Never>?
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
     var pendingConnectAttempt: PendingConnectAttempt?
     var pendingWakeAttempt: PendingWakeAttempt?

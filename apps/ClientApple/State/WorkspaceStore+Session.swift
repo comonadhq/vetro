@@ -143,7 +143,7 @@ extension WorkspaceStore {
         )
         try nextMachine.completeHandshake(peerID: draft.record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
-        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
+        resetDisplayFocusStateForSessionEnd()
         resetDispatchedInputTracking()
         activeTransportRoute = draft.route
         activeShortAuthenticationString = draft.sas
@@ -289,7 +289,7 @@ extension WorkspaceStore {
         sessionStateMachine.close(reason: reason)
         resetMacUnlockStateForSessionEnd()
         resetClientProductivitySynchronouslyForSessionEnd()
-        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
+        resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
         cursorState.resetCueAndDrag()
         clearConnectedSessionMetadata()
@@ -351,7 +351,6 @@ extension WorkspaceStore {
         reason: LocalizedStringResource,
         token: UUID,
         allowAutoFailover: Bool,
-        preserveVirtualDisplayForFailover: Bool? = nil,
         isHostUpdateRelaunch: Bool = false,
         hostUpdateReconnectTarget: HostUpdateVersionInfo? = nil
     ) async {
@@ -375,8 +374,7 @@ extension WorkspaceStore {
         resetDroppedSessionRuntimeState(
             token: token,
             reason: reason,
-            relaunchInProgress: relaunchInProgress,
-            preserveVirtualDisplay: preserveVirtualDisplayForFailover ?? effectiveAllowAutoFailover
+            relaunchInProgress: relaunchInProgress
         )
         let postDropContext = DroppedSessionReconnectContext(
             reason: reason,
@@ -410,8 +408,7 @@ extension WorkspaceStore {
     private func resetDroppedSessionRuntimeState(
         token: UUID,
         reason: LocalizedStringResource,
-        relaunchInProgress: Bool,
-        preserveVirtualDisplay: Bool
+        relaunchInProgress: Bool
     ) {
         resetLocalInputStateForSessionEnd()
         activeSessionToken = UUID()
@@ -429,7 +426,7 @@ extension WorkspaceStore {
         receiveLoopTask = nil
         sessionStateMachine.close(reason: String(localized: reason))
         resetMacUnlockStateForSessionEnd()
-        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: preserveVirtualDisplay)
+        resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
         clearConnectedSessionMetadata()

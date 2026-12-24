@@ -36,7 +36,7 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
         self.displayLayer = displayLayer
         synchronizer = AVSampleBufferRenderSynchronizer()
         receiver = synchronizer.sampleBufferReceiver(adding: displayLayer.sampleBufferRenderer)
-        displayLayer.videoGravity = .resizeAspect
+        displayLayer.videoGravity = .resize
         bindDisplayLayer(displayLayer)
     }
 

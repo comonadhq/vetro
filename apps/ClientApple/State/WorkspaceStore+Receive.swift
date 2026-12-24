@@ -205,6 +205,7 @@ extension WorkspaceStore {
             await releaseHeldInputsForHostViewOnly()
         }
         restoreScreenSetup()
+        loadDeviceDisplayChoice()
         presentGestureGuideIfNeededForConnectedSession()
         await sendInitialProductivityStateOnWelcome()
     }

@@ -105,10 +105,6 @@ struct WorkspaceLayoutRects: Equatable, Sendable {
         return true
     }
 
-    func displaySize(on containerSize: CGSize) -> CGSize {
-        pose == .full ? containerSize : videoFrame.size
-    }
-
     var dividerFrame: CGRect? {
         guard canResizePicture, let trackpadFrame else {
             return nil

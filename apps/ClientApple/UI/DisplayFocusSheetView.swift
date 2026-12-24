@@ -8,27 +8,11 @@ struct DisplayFocusSheetView: View {
     let displays: [DisplayDescriptor]
     @Environment(\.dismiss) private var dismiss
 
-    private var activeAspectBinding: Binding<DisplayAspect> {
-        Binding(
-            get: { store.displayFocusState.activeVirtualDisplayAspect ?? .viewport },
-            set: { aspect in
-                Task { await store.setVirtualDisplayAspect(aspect) }
-            }
-        )
-    }
-
     private var virtualDisplayToggleBinding: Binding<Bool> {
         Binding(
-            get: { store.isVirtualDisplayActive },
-            set: { enabled in
-                Task {
-                    if enabled {
-                        let aspect = store.displayFocusState.activeVirtualDisplayAspect ?? .viewport
-                        await store.enableVirtualDisplay(aspect: aspect)
-                    } else {
-                        await store.disableVirtualDisplay()
-                    }
-                }
+            get: { store.isVetroDisplayOn },
+            set: { isOn in
+                Task { await store.setVetroDisplay(isOn: isOn) }
             }
         )
     }
@@ -95,21 +79,6 @@ struct DisplayFocusSheetView: View {
                     )
                     .accessibilityIdentifier("displayFocus.vetroDisplayToggle")
             }
-            if store.isVirtualDisplayActive {
-                Picker("Aspect", selection: activeAspectBinding) {
-                    Text("Viewport").tag(DisplayAspect.viewport)
-                    Text("16:10 Retina").tag(DisplayAspect.retina16by10)
-                }
-                .pickerStyle(.segmented)
-                .disabled(!store.canMutateVirtualDisplay || isRequestPending)
-                .accessibilityHint(
-                    Self.virtualDisplayUnavailableHint(canMutate: store.canMutateVirtualDisplay)
-                        .map { Text($0) } ?? Text(verbatim: "")
-                )
-                .accessibilityIdentifier("displayFocus.aspectPicker")
-                .padding(.horizontal, KitMetrics.rowInset)
-                .padding(.vertical, 12)
-            }
         }
     }
 
@@ -154,20 +123,6 @@ struct DisplayFocusSheetView: View {
                 .disabled(store.displayFocusState.isLoadingWindows)
             }
             KitCard {
-                if let focused = store.focusedWindowInfo {
-                    KitRow(
-                        glyph: KitRowGlyph(systemImage: "macwindow", tint: .purple),
-                        title: "Focused: \(focused.applicationName)",
-                        verbatimSubtitle: focused.title.isEmpty ? nil : focused.title
-                    ) {
-                        Button("Exit Focus") {
-                            Task { await store.exitFocusWindow() }
-                        }
-                        .buttonStyle(.plain)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(palette.textAction.color)
-                    }
-                }
                 windowRows
             }
         }

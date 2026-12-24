@@ -32,13 +32,14 @@ extension WorkspaceRootView {
             .sheet(isPresented: isCommandsSheetPresented, onDismiss: runAfterMacPanel) {
                 commandsSheet(canSplit: FoldGeometryAdapter.canSplit(snapshot))
             }
-            .onAppear {
-                store.pictureRegionChanged(to: layout.videoFrame.size)
-                store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
-            }
-            .onChange(of: layout.videoFrame.size) { _, size in
+            .onChange(of: layout.videoFrame.size, initial: true) { _, size in
                 store.pictureRegionChanged(to: size)
-                store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
+            }
+            .onChange(of: FoldGeometryAdapter.displayFit(for: snapshot), initial: true) { _, fit in
+                store.displayFitChanged(to: fit)
+            }
+            .onChange(of: store.canRequestDeviceDisplay) {
+                store.settleDeviceDisplay()
             }
         }
         .sensoryFeedback(.success, trigger: store.menus.pressCount)
