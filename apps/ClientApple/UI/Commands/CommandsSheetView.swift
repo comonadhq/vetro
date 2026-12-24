@@ -50,7 +50,6 @@ struct CommandsSheetView: View {
         }
         .onAppear { isFieldFocused = true }
         .onChange(of: store.canUseMenuCommands) { store.searchMenus() }
-        .accessibilityIdentifier("workspace.commands")
     }
 
     private var appName: String? {

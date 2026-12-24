@@ -171,7 +171,8 @@
                 ),
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
-                networkPathMonitor: nil
+                networkPathMonitor: nil,
+                productivityConfig: ClientProductivityConfiguration(menuAnswerLimit: .seconds(3600))
             )
             store.activeConnectedHostPublicKeyHex = host.publicKeyHex
             let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
