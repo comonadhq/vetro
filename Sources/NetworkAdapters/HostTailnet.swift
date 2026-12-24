@@ -273,7 +273,9 @@ public actor HostTailnet {
         }
         let target = RelayedNode(state)
         guard target != current.relayedNode else {
-            checkPeers(of: current.arbiter)
+            if target != nil {
+                checkPeers(of: current.arbiter)
+            }
             return
         }
         await driver.closeRelays()

@@ -44,7 +44,7 @@ The B10/S1 contract in `docs/reference/b10-s1-tailnet-node-contract.md` gives th
 - While the node runs, each status read makes the Host run whois again for the peer of each tailnet Session (`recheckTailnetPeers` in `Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift`).
 - A new tag, another user, an expired key or a device that is not in the tailnet can fail the policy. That peer loses its Session at once, also when it is offline (`TailnetSignerPolicy.authorize` in `Sources/TransportCore/AccessPolicy.swift`).
 - The online flag tells only if the peer has a connection to the coordination server. A phone that changes its network can lose that connection for a moment, and its Session still works.
-- So an offline peer that the policy allows, or a failed whois, ends the Session only after 15 checks in a row (`unprovenTailnetChecksThatEndASession`). That is about 30 s, or 45 s when each lookup reaches its limit of 3 s. One good check sets the count to 0.
+- So an offline peer that the policy allows, or a failed whois, ends the Session only after 15 checks in a row (`unprovenTailnetChecksThatEndASession`). That is about 30 s. When each lookup reaches its limit of 3 s, the Host skips each second status read, and the time is about 60 s. One good check sets the count to 0.
 - The check runs in its own task (`checkPeers` in `Sources/NetworkAdapters/HostTailnet.swift`). So a node loss and a Sign Out end the Session also while a lookup waits.
 - A change of the Host policy is stricter. An offline peer or a failed whois then ends the Session at once.
 - A whois reply with no online flag means that the server does not tell it. The Host then uses the peer as online.
