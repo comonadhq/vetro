@@ -21,7 +21,23 @@ struct QuickSleepReconnectTests {
         await findANetwork(store)
 
         #expect(store.failoverStatus == .idle)
+        #expect(store.endedSession?.end == .macSlept)
         #expect(harness.effects.entries == ["sleep"])
+    }
+
+    @Test("A quick Sleep replaces an older card of that Mac only [control:client-end-quick-sleep]")
+    func quickSleepReplacesAnOlderCard() async throws {
+        let harness = try await PlanHarness.make(mode: .selfBuilt)
+        let store = harness.store
+
+        store.showSessionEnd(.networkFailed, of: harness.studio)
+        _ = await harness.sleepBook()
+        #expect(store.endedSession?.end == .networkFailed)
+        store.showSessionEnd(.networkFailed, of: harness.book)
+        _ = await harness.sleepBook()
+
+        #expect(store.endedSession?.end == .macSlept)
+        #expect(store.endedSession?.macName == "MacBook Pro")
     }
 
     @Test("A reconnect in progress closes when a quick Sleep starts [control:quick-sleep-closes-dial]")
@@ -32,7 +48,7 @@ struct QuickSleepReconnectTests {
         )
         let harness = try await PlanHarness.make(mode: .selfBuilt, transport: transport)
         let store = harness.store
-        store.beginAutomaticFailover(for: harness.book, reason: "Wi-Fi connection lost")
+        store.beginAutomaticFailover(for: harness.book)
         let reconnect = store.failoverTask
         await dial.waitUntilEntered()
         let answer = answerSleep(with: .done, on: store)
@@ -123,6 +139,7 @@ struct QuickSleepReconnectTests {
         #expect(store.failoverStatus == .idle)
         #expect(harness.effects.entries.isEmpty)
         #expect(store.quickSleepHolds.isEmpty)
+        #expect(store.endedSession?.end == .macSlept)
     }
 
     @Test(
@@ -142,7 +159,7 @@ struct QuickSleepReconnectTests {
         await answering.waitUntilEntered()
         let token = store.activeSessionToken
         let drop = Task {
-            await store.tearDownDroppedSession(reason: "Wi-Fi connection lost", token: token, allowAutoFailover: true)
+            await store.tearDownDroppedSession(end: .networkFailed, token: token, allowAutoFailover: true)
         }
         await closing.waitUntilEntered()
 
@@ -162,6 +179,7 @@ struct QuickSleepReconnectTests {
         await store.failoverTask?.value
 
         #expect(harness.effects.entries == (answer == .done ? [] : ["probe 192.168.1.21"]))
+        #expect((store.endedSession?.end == .macSlept) == (answer == .done))
     }
 
     @Test(
@@ -202,14 +220,11 @@ struct QuickSleepReconnectTests {
         case person
     }
 
-    private static let waitingForNetwork = FailoverStatus.waitingForNetwork(
-        hostName: "MacBook Pro",
-        detail: "Waiting for network connection."
-    )
+    private static let waitingForNetwork = FailoverStatus.waitingForNetwork(hostName: "MacBook Pro")
 
     private func waitForANetwork(_ harness: PlanHarness) {
         harness.store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)
-        harness.store.beginAutomaticFailover(for: harness.book, reason: "Wi-Fi connection lost")
+        harness.store.beginAutomaticFailover(for: harness.book)
         #expect(harness.store.failoverStatus == Self.waitingForNetwork)
     }
 

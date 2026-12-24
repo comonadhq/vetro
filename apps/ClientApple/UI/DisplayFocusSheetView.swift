@@ -118,7 +118,7 @@ struct DisplayFocusSheetView: View {
     @ViewBuilder
     private func screenRecordingRow(orTitle title: LocalizedStringResource) -> some View {
         if let block = store.inputBlockReason, block == .screenRecordingMissing {
-            KitRow(title: block.title, subtitle: block.nextStep)
+            KitRow(title: block.title, subtitle: store.nextStep(for: block))
         } else {
             KitRow(title: title)
         }

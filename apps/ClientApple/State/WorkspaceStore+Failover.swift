@@ -55,10 +55,6 @@ extension WorkspaceStore {
         }
     }
 
-    func invalidateFailoverForLock() {
-        cancelFailover()
-    }
-
     func handleNetworkPathChange(_ next: NetworkPathSnapshot) async {
         let previous = lastNetworkPathSnapshot
         lastNetworkPathSnapshot = next
@@ -66,7 +62,7 @@ extension WorkspaceStore {
         if connectionState.isConnected,
            let route = activeTransportRoute {
             if route.isLocalNetwork, !next.isSatisfied || !next.hasLocalNetworkInterface {
-                await triggerLANLossFailover(pathSnapshot: next)
+                await failOverFromActiveSession()
             }
             return
         }
@@ -84,20 +80,24 @@ extension WorkspaceStore {
             failoverGeneration &+= 1
             failoverTask?.cancel()
             failoverTask = nil
-            failoverStatus = .waitingForNetwork(hostName: target.hostName, detail: "Waiting for network connection.")
+            failoverStatus = .waitingForNetwork(hostName: target.hostName)
+            lastErrorMessage = nil
             if case .reconnecting = connectionState {
                 connectionState = .disconnected
             }
             return
         }
-        launchFailoverTask(for: target, reason: "Network path changed")
+        launchFailoverTask(for: target)
     }
 
-    func beginAutomaticFailover(for record: PairedHostRecord, reason: LocalizedStringResource?) {
-        guard !faceIDLockController.shouldBlockVideoFrames,
-              pairedHosts.contains(where: { $0.publicKeyHex == record.publicKeyHex })
-        else {
+    func beginAutomaticFailover(for record: PairedHostRecord) {
+        guard pairedHosts.contains(where: { $0.publicKeyHex == record.publicKeyHex }) else {
             cancelFailover()
+            return
+        }
+        guard !faceIDLockController.shouldBlockVideoFrames else {
+            cancelFailover()
+            showSessionEnd(.networkFailed, of: record)
             return
         }
         failoverTargetHost = record
@@ -105,57 +105,27 @@ extension WorkspaceStore {
             failoverGeneration &+= 1
             failoverTask?.cancel()
             failoverTask = nil
-            failoverStatus = .waitingForNetwork(hostName: record.hostName, detail: "Waiting for network connection.")
+            failoverStatus = .waitingForNetwork(hostName: record.hostName)
+            lastErrorMessage = nil
             connectionState = .disconnected
             return
         }
-        launchFailoverTask(for: record, reason: reason)
+        launchFailoverTask(for: record)
     }
 
     func failOverFromTailnetNodeLoss() async {
         guard connectionState.isConnected, case .tailnet = activeTransportRoute else { return }
-        await failOverFromActiveSession(
-            dropReason: "The tailnet connection of this device ended",
-            failoverReason: "The tailnet connection of this device ended"
-        )
+        await failOverFromActiveSession()
     }
 
-    private func triggerLANLossFailover(pathSnapshot: NetworkPathSnapshot) async {
-        await failOverFromActiveSession(
-            dropReason: pathSnapshot.isSatisfied ? "Wi-Fi connection lost" : "Network unavailable",
-            failoverReason: "Wi-Fi connection lost"
-        )
-    }
-
-    private func failOverFromActiveSession(
-        dropReason: LocalizedStringResource,
-        failoverReason: LocalizedStringResource
-    ) async {
-        guard let activeKey = activeConnectedHostPublicKeyHex,
-              let record = pairedHosts.first(where: { $0.publicKeyHex == activeKey })
-        else {
+    private func failOverFromActiveSession() async {
+        guard pairedHosts.contains(where: { $0.publicKeyHex == activeConnectedHostPublicKeyHex }) else {
             return
         }
-        let token = activeSessionToken
-        let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
-        let expectedGeneration = failoverGeneration
-        noteSessionEnd(suppressAutoFailoverForSleep ? .macSleeps : .lost)
-        await tearDownDroppedSession(
-            reason: dropReason,
-            token: token,
-            allowAutoFailover: false
-        )
-        guard !suppressAutoFailoverForSleep,
-              failoverGeneration == expectedGeneration,
-              activeConnectToken == nil,
-              !connectionState.isConnected
-        else {
-            return
-        }
-        beginAutomaticFailover(for: record, reason: failoverReason)
+        await tearDownDroppedSession(end: .networkFailed, token: activeSessionToken, allowAutoFailover: true)
     }
 
-    private func launchFailoverTask(for record: PairedHostRecord, reason: LocalizedStringResource?) {
+    private func launchFailoverTask(for record: PairedHostRecord) {
         failoverGeneration &+= 1
         let generation = failoverGeneration
         failoverTask?.cancel()
@@ -168,7 +138,7 @@ extension WorkspaceStore {
             maxCycles: maxCycles
         )
         connectionState = .reconnecting(hostName: record.hostName)
-        lastErrorMessage = reason
+        lastErrorMessage = nil
         guard quickSleepHolds[record.publicKeyHex] == nil else {
             failoverTask = nil
             return
@@ -195,25 +165,21 @@ extension WorkspaceStore {
         guard let identity = try? identityStore.loadOrCreateStaticKey(),
               let hostKey = try? record.noisePublicKey()
         else {
-            finishFailoverFailure(
-                generation: generation,
-                detail: "Missing client identity or host key.",
-                keepTarget: false
-            )
+            endFailover(.deviceDataUnavailable, of: record, generation: generation)
             return
         }
         guard var planner = makeFailoverPlanner(for: record) else {
-            exhaustFailover(for: record, generation: generation, problem: ConnectionProblem.noAddress)
+            exhaustFailover(for: record, generation: generation, end: .notConnected(.noAddress))
             return
         }
         var cycleNumber = 0
-        var problem = ConnectionProblem.network
+        var lastEnd = SessionEnd.networkFailed
         while !Task.isCancelled, isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) {
             let cycle: FailoverCycle
             do {
                 cycle = try planner.nextCycle()
             } catch {
-                exhaustFailover(for: record, generation: generation, problem: problem)
+                exhaustFailover(for: record, generation: generation, end: lastEnd)
                 return
             }
             cycleNumber += 1
@@ -237,8 +203,8 @@ extension WorkspaceStore {
             let dials = makeTailnetDials()
             let outcome = await makeRouteDialer(dials: dials).runFailoverCycle(context: cycleContext)
             await dials.end()
-            if case let .failed(error?) = outcome {
-                problem = ConnectionProblem.text(of: error)
+            if case let .failed(error?) = outcome, let failure = FailedConnection(error) {
+                lastEnd = .notConnected(failure)
             }
             if await !handleFailoverCycleOutcome(outcome, record: latestRecord, generation: generation) {
                 return
@@ -323,31 +289,24 @@ extension WorkspaceStore {
             await installFailoverSession(session, record: record, generation: generation)
             return false
         case .noEligibleRoutes:
-            exhaustFailover(for: record, generation: generation, problem: ConnectionProblem.noAddress)
+            exhaustFailover(for: record, generation: generation, end: .notConnected(.noAddress))
             return false
         case let .hostWideRejected(error):
             noteSupportDetail(error)
-            finishFailoverFailure(
-                generation: generation,
-                detail: ConnectionProblem.text(of: error),
-                keepTarget: false
-            )
+            endFailover(SessionEnd(ConnectionCheckEngine.status(of: error)), of: record, generation: generation)
             return false
         case let .incompatibleProtocolVersion(version):
-            finishFailoverFailure(
-                generation: generation,
-                detail: unsupportedProtocolVersionMessage(version),
-                keepTarget: false
-            )
+            noteSupportDetail(ProtocolError.unsupportedProtocolVersion(version))
+            endFailover(.unreadableAnswer, of: record, generation: generation)
             return false
         case let .revoked(reason):
-            finishFailoverFailure(generation: generation, detail: reason.clientMessage, keepTarget: false)
+            endFailover(SessionEnd(reason), of: record, generation: generation)
             return false
         case .cancelled:
             return false
         case let .failed(error):
             if pendingHostUpdateReconnect == nil, let error {
-                showProblem(ConnectionProblem.text(of: error), causedBy: error)
+                noteSupportDetail(error)
             }
             return true
         }
@@ -368,11 +327,7 @@ extension WorkspaceStore {
         else {
             await session.transport.close()
             if !persisted {
-                finishFailoverFailure(
-                    generation: generation,
-                    detail: "Failed to save host connection state.",
-                    keepTarget: false
-                )
+                endFailover(.deviceDataUnavailable, of: record, generation: generation)
             }
             return
         }
@@ -389,8 +344,8 @@ extension WorkspaceStore {
             nextMachine = try makeNegotiatedFailoverStateMachine(peerID: record.publicKeyHex, welcome: session.welcome)
         } catch {
             Task { await session.transport.close() }
-            let detail: LocalizedStringResource = "Protocol error: \(String(describing: error))"
-            finishFailoverFailure(generation: generation, detail: detail, keepTarget: false)
+            noteSupportDetail(error)
+            endFailover(.unreadableAnswer, of: record, generation: generation)
             return
         }
         let token = UUID()
@@ -442,29 +397,47 @@ extension WorkspaceStore {
         }
     }
 
-    private func exhaustFailover(
-        for record: PairedHostRecord,
-        generation: UInt64,
-        problem: LocalizedStringResource
-    ) {
-        guard failoverGeneration == generation else { return }
-        let detail = consumePostHostUpdateExhaustionDetail(defaultDetail: problem)
-        failoverTask = nil
-        failoverStatus = .exhausted(hostName: record.hostName, detail: detail)
-        connectionState = .failed(detail)
-        lastErrorMessage = detail
+    func makeNegotiatedFailoverStateMachine(
+        peerID: String,
+        welcome: FailoverWelcomePayload
+    ) throws(ProtocolError) -> SessionStateMachine {
+        var nextMachine = SessionStateMachine(
+            role: .client,
+            requiresNegotiation: false,
+            localFeatures: localProtocolFeatures
+        )
+        try nextMachine.completeHandshake(peerID: peerID, inputEnabled: welcome.inputEnabled)
+        let payload = try ControlMessage.welcome(
+            WelcomePayload(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                hostName: welcome.hostName,
+                displays: welcome.displays,
+                inputEnabled: welcome.inputEnabled,
+                features: welcome.features
+            )
+        ).encode()
+        _ = try nextMachine.handleIncomingFrame(WireFrame(channel: .control, payload: payload))
+        return nextMachine
     }
 
-    private func finishFailoverFailure(generation: UInt64, detail: LocalizedStringResource, keepTarget: Bool) {
+    private func exhaustFailover(for record: PairedHostRecord, generation: UInt64, end lastEnd: SessionEnd) {
+        guard failoverGeneration == generation else { return }
+        let end = pendingHostUpdateReconnect == nil ? lastEnd : .updateNotFinished
+        pendingHostUpdateReconnect = nil
+        failoverTask = nil
+        failoverStatus = .exhausted
+        connectionState = .failed(end.message(macName: record.hostName))
+        showSessionEnd(end, of: record)
+    }
+
+    private func endFailover(_ end: SessionEnd, of record: PairedHostRecord, generation: UInt64) {
         guard failoverGeneration == generation else { return }
         failoverTask = nil
-        if !keepTarget {
-            failoverTargetHost = nil
-        }
+        failoverTargetHost = nil
         pendingHostUpdateReconnect = nil
         failoverStatus = .idle
-        connectionState = .failed(detail)
-        lastErrorMessage = detail
+        connectionState = .failed(end.message(macName: record.hostName))
+        showSessionEnd(end, of: record)
     }
 
     private func isFailoverGenerationValid(_ generation: UInt64, hostPublicKeyHex: String) -> Bool {

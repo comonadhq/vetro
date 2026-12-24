@@ -132,7 +132,7 @@ struct ClientPowerControlTests {
         _ = try #require(await store.requestSleepMac())
 
         let dropTask = Task { @MainActor in
-            await store.tearDownDroppedSession(reason: "drop", token: token, allowAutoFailover: true)
+            await store.tearDownDroppedSession(end: .networkFailed, token: token, allowAutoFailover: true)
         }
         await Task.yield()
         await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
@@ -175,13 +175,8 @@ struct ClientPowerControlTests {
         return (store, transport)
     }
 
-    @Test("Sleep and revoked reasons map to Client copy, and the Session shows it [control:client-revoke-reason-copy]")
+    @Test("A sleep reason ends the Session with its own text [control:client-revoke-reason-copy]")
     func revokeReasonCodesMapToExpectedClientCopy() async throws {
-        #expect(String(localized: RevokeSessionReason.hostSleeping.clientMessage)
-            .localizedCaseInsensitiveContains("sleep"))
-        #expect(String(localized: RevokeSessionReason.peerRevoked.clientMessage)
-            .localizedCaseInsensitiveContains("revoked"))
-
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
         let host = PairedHostRecord(
@@ -210,7 +205,11 @@ struct ClientPowerControlTests {
             payload: ControlMessage.revokeSession(reason: .hostSleeping).encode()
         ))
         try await waitUntilPowerCondition { store.connectionState == .disconnected }
-        #expect(store.lastErrorMessage == RevokeSessionReason.hostSleeping.clientMessage)
+        #expect(store.endedSession == EndedSession(
+            end: .macSlept,
+            macName: "Studio Mac",
+            hostPublicKeyHex: host.publicKeyHex
+        ))
         #expect(store.failoverStatus == .idle)
     }
 

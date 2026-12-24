@@ -141,6 +141,7 @@ extension WorkspaceStore {
         _ request: OSSurfacePowerRequest
     ) async -> OSSurfacePowerExecutionResult {
         let hostName = pairedHostName(for: request.hostID)
+        let cardBefore = endedSession
         let taskID = UUID()
         let task = Task<OSSurfacePowerExecutionResult, Never> { @MainActor [weak self] in
             guard let self else {
@@ -171,10 +172,30 @@ extension WorkspaceStore {
             hostName: currentHostName ?? "Mac"
         )
         productivity.lastPowerActionNotice = notice
-        if case let .failed(error) = result, error != .needsPlan {
+        if case let .failed(error) = result, error != .needsPlan,
+           error == .replyUncertain || !hasNewSleepCard(ofHost: request.hostID, since: cardBefore) {
             lastErrorMessage = notice
         }
+        if case let .succeeded(update) = result, update.powerState == .asleep {
+            replaceOldCard(ofSleepingHost: request.hostID)
+        }
         return result
+    }
+
+    private func hasNewSleepCard(ofHost hostID: UUID, since cardBefore: EndedSession?) -> Bool {
+        guard let card = endedSession, card != cardBefore else {
+            return false
+        }
+        return card.end == .macSlept && card.isOf(hostID: hostID)
+    }
+
+    private func replaceOldCard(ofSleepingHost hostID: UUID) {
+        guard let card = endedSession, card.end != .macSlept, card.isOf(hostID: hostID),
+              let host = pairedHosts.first(where: { $0.publicKeyHex == card.hostPublicKeyHex })
+        else {
+            return
+        }
+        showSessionEnd(.macSlept, of: host)
     }
 
     private func pairedHostName(for hostID: UUID) -> String? {

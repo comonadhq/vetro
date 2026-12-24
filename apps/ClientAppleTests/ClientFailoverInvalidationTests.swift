@@ -85,7 +85,7 @@ struct ClientFailoverInvalidationTests {
         )
         await store.startDiscoveryAndLoad()
         monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
-        store.beginAutomaticFailover(for: record, reason: "dropped")
+        store.beginAutomaticFailover(for: record)
 
         await pauseGate.waitUntilEntered()
         #expect(store.failoverStatus.isReconnecting)
@@ -100,7 +100,7 @@ struct ClientFailoverInvalidationTests {
             }
             return false
         }
-        #expect(String(localized: store.failoverStatus.titleText).contains("Waiting for network"))
+        #expect(store.failoverStatus == .waitingForNetwork(hostName: "Banner Mac"))
         #expect(store.connectionState == .disconnected)
 
         store.cancelFailover()
@@ -217,7 +217,7 @@ private extension ClientFailoverInvalidationTests {
         let harness = try await makeInvalidationHarness(pauseAtWelcome: pauseAtWelcome)
         await harness.store.startDiscoveryAndLoad()
         harness.monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
-        harness.store.beginAutomaticFailover(for: harness.record, reason: "invalidation check")
+        harness.store.beginAutomaticFailover(for: harness.record)
         await harness.gate.waitUntilEntered()
         let staleFailover = harness.store.failoverTask
 
@@ -319,7 +319,7 @@ private extension ClientFailoverInvalidationTests {
             failoverConfig: makeFastFailoverConfig(maxCycles: 3, staggerDelay: .milliseconds(80))
         )
         await store.loadPairedHosts()
-        store.beginAutomaticFailover(for: record, reason: "test \(String(describing: error))")
+        store.beginAutomaticFailover(for: record)
         try await waitUntilFailoverCondition {
             if case .failed = store.connectionState {
                 return true
@@ -327,6 +327,7 @@ private extension ClientFailoverInvalidationTests {
             return false
         }
         #expect(store.failoverStatus == .idle)
+        #expect(store.endedSession?.end == SessionEnd(ConnectionCheckEngine.status(of: error)))
         #expect(dialedLowerPriority.withLock { $0 } == false)
     }
 
@@ -360,7 +361,7 @@ private extension ClientFailoverInvalidationTests {
             failoverConfig: makeFastFailoverConfig(maxCycles: 2, staggerDelay: .milliseconds(1))
         )
         await store.loadPairedHosts()
-        store.beginAutomaticFailover(for: record, reason: "test Access \(String(describing: error))")
+        store.beginAutomaticFailover(for: record)
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
         #expect(try store.activeTransportRoute == studioTailnetRoute())
         await store.disconnect(reason: "done")

@@ -69,7 +69,7 @@ extension WorkspaceStore {
             saveLeftOpenMac()
             cancelPendingMacUnlockFlow(clearNotice: false)
             if pendingHostUpdateReconnect != nil {
-                cancelFailover()
+                stopReconnecting()
             }
         }
         if faceIDLockController.shouldBlockVideoFrames {
@@ -109,7 +109,7 @@ extension WorkspaceStore {
         clearMenuState()
         cancelActivePowerActionTasks()
         cancelPendingWake()
-        invalidateFailoverForLock()
+        stopReconnecting()
         clearCareStateForLockOrPolicy()
         clearHostUpdateStateForLockOrPolicy()
         videoRenderer.blankForPrivacy()

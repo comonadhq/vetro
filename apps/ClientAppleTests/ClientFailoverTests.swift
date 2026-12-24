@@ -148,7 +148,7 @@ struct ClientFailoverTests {
         )
         await store.loadPairedHosts()
 
-        store.beginAutomaticFailover(for: record, reason: "Wi-Fi connection lost")
+        store.beginAutomaticFailover(for: record)
 
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
         #expect(try store.activeTransportRoute == studioTailnetRoute())
@@ -183,7 +183,7 @@ struct ClientFailoverTests {
         )
         await store.loadPairedHosts()
 
-        store.beginAutomaticFailover(for: record, reason: "dropped")
+        store.beginAutomaticFailover(for: record)
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
         let surface = try makeDisplayInfo(id: 1, width: 320, height: 180)
         try await candidate.enqueueInbound(
@@ -201,13 +201,13 @@ struct ClientFailoverTests {
             dialedTargets: dialedTargets,
             bonjourAvailable: bonjourAvailable
         )
-        store.beginAutomaticFailover(for: record, reason: "test bonjour")
+        store.beginAutomaticFailover(for: record)
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
         #expect(dialedTargets.get() == ["bonjour"])
         await store.disconnect(reason: "phase 1 done")
 
         bonjourAvailable.set(false)
-        store.beginAutomaticFailover(for: record, reason: "test alias")
+        store.beginAutomaticFailover(for: record)
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
         #expect(store.activeTransportRoute == .cloudflareNamedTunnel(hostname: "alias.example.com"))
         #expect(!dialedTargets.get().contains("100.80.12.7:54321"))
@@ -367,7 +367,7 @@ private extension ClientFailoverTests {
             )
         )
         await store.loadPairedHosts()
-        store.beginAutomaticFailover(for: record, reason: "test \(label)")
+        store.beginAutomaticFailover(for: record)
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
         #expect(try store.activeTransportRoute == studioTailnetRoute())
         let transports = created.withLock { $0 }
@@ -419,14 +419,9 @@ private extension ClientFailoverTests {
         let cellular = NetworkPathSnapshot(isSatisfied: true, kind: .cellular)
         monitor.emit(cellular)
         try await waitUntilFailoverCondition { store.lastNetworkPathSnapshot == cellular }
-        store.beginAutomaticFailover(for: record, reason: "all unreachable")
+        store.beginAutomaticFailover(for: record)
         let failover = try #require(store.failoverTask)
-        try await waitUntilFailoverCondition {
-            if case .exhausted = store.failoverStatus {
-                return true
-            }
-            return false
-        }
+        try await waitUntilFailoverCondition { store.failoverStatus == .exhausted }
         #expect(store.connectionState.isReconnecting == false)
         #expect(probeCalls.withLock { $0 } == 3)
         #expect(sleepDurations.withLock { $0 } == [.milliseconds(1000), .milliseconds(2000)])
@@ -471,7 +466,7 @@ private extension ClientFailoverTests {
             networkPathMonitor: nil
         )
         await store.startDiscoveryAndLoad()
-        store.beginAutomaticFailover(for: remoteRecord, reason: "Wi-Fi connection lost")
+        store.beginAutomaticFailover(for: remoteRecord)
         await store.failoverTask?.value
         #expect(remoteProbes.withLock { $0 } == 0)
         #expect(store.connectionState == .disconnected)

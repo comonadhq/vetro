@@ -10,7 +10,7 @@ import TransportCore
 struct TailnetExpiryFailoverTests {
     enum Outcome: Equatable {
         case lanSession
-        case exhausted(String)
+        case exhausted
         case keptTailnetSession
         case keptLANSession
     }
@@ -55,7 +55,7 @@ struct TailnetExpiryFailoverTests {
                 testDescription: "expired key with no LAN route",
                 state: .signedOut(.keyExpired),
                 hasLANRoute: false,
-                outcome: .exhausted("Tailscale does not reach this Mac now. Open Settings, then Tailscale.")
+                outcome: .exhausted
             ),
             NodeLossRow(
                 testDescription: "a node that starts again",
@@ -80,7 +80,7 @@ struct TailnetExpiryFailoverTests {
         let lanInReach = AtomicBox(row.startsOnLAN)
         let store = makeStore(hostStore: hostStore, keychain: keychain, nodeRuns: nodeRuns, lanInReach: lanInReach)
         await store.startDiscoveryAndLoad()
-        store.beginAutomaticFailover(for: pairedHosts[0], reason: "open the first Session")
+        store.beginAutomaticFailover(for: pairedHosts[0])
         await store.failoverTask?.value
         let tailnetRoute = try studioTailnetRoute()
         let lanRoute = TransportRoute.localNetwork(host: "192.168.1.30", port: 54321)
@@ -97,14 +97,11 @@ struct TailnetExpiryFailoverTests {
             #expect(failoverStartedInThatUpdate)
             #expect(store.connectionState.isConnected)
             #expect(store.activeTransportRoute == lanRoute)
-        case let .exhausted(detail):
+        case .exhausted:
             #expect(failoverStartedInThatUpdate)
-            if case let .exhausted(hostName, actualDetail) = store.failoverStatus {
-                #expect(hostName == "Studio Mac")
-                #expect(String(localized: actualDetail) == detail)
-            } else {
-                Issue.record("Expected exhausted failover status, got \(String(describing: store.failoverStatus))")
-            }
+            #expect(store.failoverStatus == .exhausted)
+            #expect(store.endedSession?.end.nextStep(wake: .atTheMac) == ConnectionProblem.tailscaleOutOfReach)
+            #expect(store.endedSession?.macName == "Studio Mac")
         case .keptTailnetSession, .keptLANSession:
             #expect(!failoverStartedInThatUpdate)
             #expect(store.connectionState.isConnected)

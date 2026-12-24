@@ -124,6 +124,29 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "workspace-full-keyboard")
     }
 
+    func testEndedSessionAndLockedMacNameTheCauseAndTheStep() throws {
+        let app = launch("lobby-asleep")
+        let ended = app.descendants(matching: .any)["lobby.sessionEnd"]
+        XCTAssertTrue(ended.waitForExistence(timeout: 10))
+        XCTAssertEqual(ended.label, "Studio Mac went to sleep.")
+        XCTAssertEqual(ended.value as? String, "Wake it from here. This works on the network of the Mac.")
+        XCTAssertEqual(app.buttons["lobby.sessionEnd.action"].label, "Wake Mac")
+        try performStrictAudit(on: app, screen: "lobby-asleep")
+
+        try show("workspace-locked", in: app)
+        let locked = app.descendants(matching: .any)["workspace.inputBlockBanner"]
+        XCTAssertTrue(locked.waitForExistence(timeout: 5))
+        XCTAssertEqual(locked.label, "The Mac is locked.")
+        XCTAssertEqual(
+            locked.value as? String,
+            "Turn on Unlock With iPhone in Vetro for Mac."
+        )
+
+        try show("lobby-waiting", in: app)
+        XCTAssertTrue(app.staticTexts["This device has no network."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["vetro.failoverBanner.cancel"].isHittable)
+    }
+
     func testViewOnlyAndForcedReadOnlySessionVoiceOverAudit() throws {
         let viewOnly = launch(
             "workspace-split",

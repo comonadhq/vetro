@@ -204,14 +204,13 @@ struct StringCatalogTests {
         #expect(frOneSkipped == "2 éléments supprimés (4 MB), 1 ignoré.")
     }
 
-    @Test("Every revoke reason, unlock notice, gesture guide, and accessibility key exists in Localizable.xcstrings")
+    @Test("Every unlock notice, gesture guide, and accessibility key exists in Localizable.xcstrings")
     @MainActor
     func coreModelKeysExistInLocalizableCatalog() throws {
         let localizableURL = repositoryRootURL().appendingPathComponent("apps/ClientApple/Localizable.xcstrings")
         let localizable = try StringCatalogFile.load(from: localizableURL)
 
         var keys: [String] = []
-        keys.append(contentsOf: RevokeSessionReason.allCases.map(\.clientMessage.key))
         keys.append(contentsOf: UnlockActionStatus.allCases.map { WorkspaceStore.macUnlockNotice(for: $0).key })
         keys.append(contentsOf: TouchGestureCategory.allCases.map(\.title.key))
         keys.append(

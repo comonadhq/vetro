@@ -9,12 +9,13 @@ extension View {
         }
     }
 
-    func kitSpeaking(_ sentences: [LocalizedStringResource]) -> some View {
+    func kitSpeaking(_ sentences: [LocalizedStringResource], about name: String? = nil) -> some View {
         task(id: sentences) {
             guard !sentences.isEmpty else {
                 return
             }
-            let text = sentences.map { String(localized: $0) }.joined(separator: " ")
+            let subject = name.map { ["\($0),"] } ?? []
+            let text = (subject + sentences.map { String(localized: $0) }).joined(separator: " ")
             AccessibilityNotification.Announcement(text).post()
         }
     }

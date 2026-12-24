@@ -206,22 +206,10 @@ extension WorkspaceStore {
         settleDeviceDisplay()
     }
 
-    func handleIncomingProtocolError(_ error: ProtocolError, token: UUID) async {
+    func handleUnreadableAnswer(_ error: ProtocolError, token: UUID) async {
+        noteSupportDetail(error)
         cancelFailover()
-        let reason = protocolErrorMessage(for: error)
-        await tearDownDroppedSession(reason: reason, token: token, allowAutoFailover: false)
-    }
-
-    func protocolErrorMessage(for error: ProtocolError) -> LocalizedStringResource {
-        if case let .unsupportedProtocolVersion(version) = error {
-            return unsupportedProtocolVersionMessage(version)
-        }
-        return "Session closed due to protocol error: \(String(describing: error))"
-    }
-
-    func unsupportedProtocolVersionMessage(_ version: UInt16) -> LocalizedStringResource {
-        noteSupportDetail("protocol \(version), this app \(ControlMessage.currentProtocolVersion)")
-        return "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
+        await tearDownDroppedSession(end: .unreadableAnswer, token: token, allowAutoFailover: false)
     }
 
     func sendSurfaceRequest(
@@ -316,7 +304,7 @@ extension WorkspaceStore {
             }
             if !self.pendingSurfaceWriteCompleted {
                 await self.tearDownDroppedSession(
-                    reason: "Display request write stalled.",
+                    end: .networkFailed,
                     token: token,
                     allowAutoFailover: true
                 )

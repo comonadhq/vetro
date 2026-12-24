@@ -94,10 +94,6 @@ enum ClientHostUpdateCopy {
         "Reconnected to \(hostName), still running version \(currentVersion)."
     }
 
-    static var reconnectExhaustedMessage: LocalizedStringResource {
-        "Could not reconnect after the Mac update. Try connecting again."
-    }
-
     static func versionDisplay(_ info: HostUpdateVersionInfo) -> String {
         "v\(info.version) (\(info.build))"
     }
@@ -231,7 +227,7 @@ extension WorkspaceStore {
             return
         }
         await tearDownDroppedSession(
-            reason: RevokeSessionReason.hostUpdating.clientMessage,
+            end: .macAppUpdates,
             token: token,
             allowAutoFailover: true,
             isHostUpdateRelaunch: true,
@@ -298,12 +294,6 @@ extension WorkspaceStore {
         }
     }
 
-    func consumePostHostUpdateExhaustionDetail(defaultDetail: LocalizedStringResource) -> LocalizedStringResource {
-        let hadHostUpdate = pendingHostUpdateReconnect != nil
-        pendingHostUpdateReconnect = nil
-        return hadHostUpdate ? ClientHostUpdateCopy.reconnectExhaustedMessage : defaultDetail
-    }
-
     func beginPostHostUpdateReconnect(for record: PairedHostRecord, targetVersion: HostUpdateVersionInfo?) {
         guard isSceneActive,
               !faceIDLockController.shouldBlockVideoFrames,
@@ -313,7 +303,7 @@ extension WorkspaceStore {
             return
         }
         pendingHostUpdateReconnect = PendingHostUpdateReconnect(targetVersion: targetVersion)
-        beginAutomaticFailover(for: record, reason: nil)
+        beginAutomaticFailover(for: record)
     }
 
     func failoverStatusForCycle(

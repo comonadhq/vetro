@@ -19,29 +19,32 @@ struct FailoverStatusBannerView: View {
                         .foregroundStyle(palette.textSecondary.color)
                 }
             } actions: {
-                KitBannerButton(
-                    title: store.failoverStatus.isReconnecting ? "Cancel" : "Dismiss",
-                    tint: palette.textAction.color
-                ) { store.cancelFailover() }
+                KitBannerButton(title: "Cancel", tint: palette.textAction.color) { store.stopReconnecting() }
                     .accessibilityIdentifier("vetro.failoverBanner.cancel")
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("vetro.failoverBanner")
+            .kitSpeaking(spokenSentences)
         }
+    }
+
+    private var spokenSentences: [LocalizedStringResource] {
+        guard case .waitingForNetwork = store.failoverStatus else {
+            return []
+        }
+        return [store.failoverStatus.titleText, store.failoverStatus.detailText]
     }
 
     @ViewBuilder
     private var statusIcon: some View {
         switch store.failoverStatus {
-        case .idle:
+        case .idle, .exhausted:
             EmptyView()
         case .reconnecting, .reconnectingAfterHostUpdate:
             ProgressView()
                 .controlSize(.small)
         case .waitingForNetwork:
             Image(systemName: "wifi.slash")
-                .foregroundStyle(KitTint.orange.color)
-        case .exhausted:
-            Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(KitTint.orange.color)
         }
     }

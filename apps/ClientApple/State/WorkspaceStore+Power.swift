@@ -76,7 +76,7 @@ extension WorkspaceStore {
         }
         if let target = failoverTargetHost, target.publicKeyHex == host.publicKeyHex,
            failoverTask == nil, failoverStatus.isReconnecting {
-            beginAutomaticFailover(for: target, reason: lastErrorMessage)
+            beginAutomaticFailover(for: target)
         }
     }
 
@@ -107,7 +107,9 @@ extension WorkspaceStore {
             && closingDroppedSession?.hostPublicKeyHex == publicKeyHex
         if failoverTargetHost?.publicKeyHex == publicKeyHex || isClosingItsSession {
             cancelFailover()
-            recordWidgetHostPowerState(forHostPublicKeyHex: publicKeyHex, powerState: .asleep)
+            if let host = pairedHosts.first(where: { $0.publicKeyHex == publicKeyHex }) {
+                showSessionEnd(.macSlept, of: host)
+            }
         }
     }
 

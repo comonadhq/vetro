@@ -58,6 +58,9 @@
         case lobbyFound = "lobby-found"
         case lobbySearch = "lobby-search"
         case lobbySearchEmpty = "lobby-search-empty"
+        case lobbyAsleep = "lobby-asleep"
+        case lobbyNoNetwork = "lobby-no-network"
+        case lobbyWaiting = "lobby-waiting"
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
@@ -187,6 +190,9 @@
             case .lobbyFound: LobbyFixture.found
             case .lobbySearch: LobbyFixture.search
             case .lobbySearchEmpty: LobbyFixture.searchEmpty
+            case .lobbyAsleep: LobbyFixture.asleep
+            case .lobbyNoNetwork: LobbyFixture.noNetwork
+            case .lobbyWaiting: LobbyFixture.waiting
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
             }
         }

@@ -1,0 +1,263 @@
+import CoreProtocol
+import Foundation
+import NetworkAdapters
+
+enum WakeReach: Equatable, Sendable {
+    case fromHere
+    case onTheSameNetwork
+    case atTheMac
+}
+
+enum SessionEndAction: Equatable, Sendable {
+    case wake
+    case connect
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .wake: "Wake Mac"
+        case .connect: "Connect Again"
+        }
+    }
+}
+
+struct EndedSession: Equatable, Sendable {
+    let end: SessionEnd
+    let macName: String
+    let hostPublicKeyHex: String?
+
+    func isOf(hostID: UUID) -> Bool {
+        hostPublicKeyHex.map { WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0) == hostID } ?? false
+    }
+}
+
+struct FailedConnection: Equatable, Sendable {
+    static let noAddress = Self(text: ConnectionProblem.noAddress, canTryAgain: false)
+
+    let text: LocalizedStringResource
+    let canTryAgain: Bool
+
+    private init(text: LocalizedStringResource, canTryAgain: Bool) {
+        self.text = text
+        self.canTryAgain = canTryAgain
+    }
+
+    init(_ status: RouteDiagnosticStatus) {
+        self.init(
+            text: status.localizedDetail ?? ConnectionProblem.network,
+            canTryAgain: Self.canTryAgain(after: status)
+        )
+    }
+
+    private static func canTryAgain(after status: RouteDiagnosticStatus) -> Bool {
+        switch status {
+        case .authFailed(.hostRejectedClientKey), .authFailed(.hostIdentityMismatch),
+             .authFailed(.cloudflareAccessSignInRequired), .authFailed(.cloudflareAccessDenied),
+             .peerDeniedByHost, .unreachable(.differentAppVersion), .unreachable(.quickTunnelExpired):
+            false
+        case .reachable, .authFailed(.quickTunnelApprovalDenied), .unreachable:
+            true
+        }
+    }
+
+    init?(_ error: any Error) {
+        switch error {
+        case let error as NetworkAdapterError:
+            self.init(ConnectionCheckEngine.status(of: error))
+        case ClientPairingError.transportFailed(ConnectionProblem.noAddress):
+            self = .noAddress
+        case ClientPairingError.transportFailed, ClientPairingError.unreached:
+            self.init(text: ConnectionProblem.text(of: error), canTryAgain: true)
+        default:
+            return nil
+        }
+    }
+}
+
+enum SessionEnd: Equatable, Sendable {
+    case macSlept
+    case macAppClosed
+    case sharingOff
+    case macAppUpdates
+    case updateNotFinished
+    case accessRefused
+    case deviceDataUnavailable
+    case notConnected(FailedConnection)
+
+    static let accessRemoved = Self(.authFailed(.hostRejectedClientKey))
+    static let deniedByCloudflare = Self(.authFailed(.cloudflareAccessDenied))
+    static let macBusy = Self(.unreachable(.hostBusy))
+    static let networkFailed = Self(.unreachable(.connectionFailed(detail: "")))
+    static let signInNeeded = Self(.authFailed(.cloudflareAccessSignInRequired))
+    static let unreadableAnswer = Self(.unreachable(.differentAppVersion))
+
+    init(_ status: RouteDiagnosticStatus) {
+        self = .notConnected(FailedConnection(status))
+    }
+
+    init(_ reason: RevokeSessionReason) {
+        self = switch reason {
+        case .peerRevoked: .accessRemoved
+        case .hostSleeping: .macSlept
+        case .hostStopped: .sharingOff
+        case .sessionPreempted: .macBusy
+        case .policyDenied: .accessRefused
+        case .hostUpdating: .macAppUpdates
+        }
+    }
+
+    func message(macName: String) -> LocalizedStringResource {
+        title(macName: macName) ?? nextStep(wake: .atTheMac)
+    }
+
+    func title(macName: String) -> LocalizedStringResource? {
+        switch self {
+        case .macSlept: "\(macName) went to sleep."
+        case .macAppClosed: "Vetro closed on \(macName)."
+        case .sharingOff: "Sharing is off on \(macName)."
+        case .macAppUpdates: "Vetro restarts on \(macName) for an update."
+        case .updateNotFinished: "Vetro on \(macName) did not return after the update."
+        case .accessRefused: "\(macName) refused the connection."
+        case .deviceDataUnavailable, .notConnected: nil
+        }
+    }
+
+    func nextStep(wake: WakeReach) -> LocalizedStringResource {
+        switch self {
+        case .macSlept: Self.wakeStep(wake)
+        case .macAppClosed: "Open Vetro on the Mac to connect again."
+        case .sharingOff: "Turn it on in Vetro on the Mac."
+        case .macAppUpdates: "Connect again in a minute."
+        case .updateNotFinished: "Connect again. The Mac can need more time."
+        case .accessRefused: "Check who can connect in Vetro on the Mac."
+        case .deviceDataUnavailable: SavedDataProblem.ofThisDevice
+        case let .notConnected(failure): failure.text
+        }
+    }
+
+    private static func wakeStep(_ wake: WakeReach) -> LocalizedStringResource {
+        switch wake {
+        case .fromHere: "Wake it from here. This works on the network of the Mac."
+        case .onTheSameNetwork: "Join the network of the Mac to wake it from here."
+        case .atTheMac: "Wake it at the Mac."
+        }
+    }
+
+    func action(wake: WakeReach) -> SessionEndAction? {
+        switch self {
+        case .macSlept: wake == .fromHere ? .wake : nil
+        case .macAppUpdates, .updateNotFinished, .deviceDataUnavailable: .connect
+        case .macAppClosed, .sharingOff, .accessRefused: nil
+        case let .notConnected(failure): failure.canTryAgain ? .connect : nil
+        }
+    }
+
+    var lastWordOfTheMac: MacLastWord {
+        switch self {
+        case .macSlept: .macSleeps
+        case .macAppUpdates, .updateNotFinished, .deviceDataUnavailable: .lost
+        case .macAppClosed, .sharingOff, .accessRefused: .closed
+        case .notConnected: [.accessRemoved, .macBusy, .unreadableAnswer].contains(self) ? .closed : .lost
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .macSlept: "moon.zzz.fill"
+        case .macAppClosed: "macwindow"
+        case .sharingOff: "rectangle.on.rectangle.slash"
+        case .macAppUpdates, .updateNotFinished: "arrow.triangle.2.circlepath"
+        case .accessRefused: "hand.raised.fill"
+        case .deviceDataUnavailable, .notConnected: "exclamationmark.triangle.fill"
+        }
+    }
+}
+
+extension WorkspaceStore {
+    var macDisplayName: String {
+        switch connectionState {
+        case let .connected(hostName, _, _), let .connecting(hostName), let .reconnecting(hostName):
+            hostName
+        case .disconnected, .pairing, .failed:
+            pendingConnectAttempt?.hostName ?? "Mac"
+        }
+    }
+
+    func showSessionEnd(_ end: SessionEnd, of record: PairedHostRecord) {
+        if end == .macSlept, !isKnownAsleep(record) {
+            recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .asleep)
+        }
+        lastErrorMessage = nil
+        endedSession = EndedSession(end: end, macName: record.hostName, hostPublicKeyHex: record.publicKeyHex)
+    }
+
+    func endOfFailedConnection(_ error: any Error, to record: PairedHostRecord) -> SessionEnd? {
+        guard let failure = FailedConnection(error), let answer = MacAnswer(connectFailure: error) else {
+            return nil
+        }
+        let seenAt = firstScreen.facts[record.publicKeyHex]?.atUnixSeconds
+        noteAnswer(
+            hasNetwork ? answer : .missed(.noNetwork),
+            of: record.publicKeyHex,
+            isOld: seenAt != pendingConnectAttempt?.macSeenAtUnixSeconds
+        )
+        guard hasNetwork else {
+            return .networkFailed
+        }
+        let provesNothing = [.missed(.noAnswer), .missed(.outOfReach)].contains(answer)
+        return provesNothing && isKnownAsleep(record) ? .macSlept : .notConnected(failure)
+    }
+
+    func closeCard(of end: SessionEnd, forMac publicKeyHex: String) {
+        if endedSession?.end == end, endedSession?.hostPublicKeyHex == publicKeyHex {
+            endedSession = nil
+        }
+    }
+
+    private func isKnownAsleep(_ host: PairedHostRecord) -> Bool {
+        let fact = firstScreen.facts[host.publicKeyHex]
+        return fact?.condition == .asleep && fact?.isFresh(at: clock()) == true
+    }
+
+    func stopReconnecting() {
+        let target = failoverStatus.isVisibleBanner ? failoverTargetHost : nil
+        let end: SessionEnd = pendingHostUpdateReconnect == nil ? .networkFailed : .macAppUpdates
+        cancelFailover()
+        if let target {
+            showSessionEnd(end, of: target)
+        }
+    }
+
+    func wakeReach(of ended: EndedSession) -> WakeReach {
+        guard let host = pairedHost(of: ended),
+              host.localNetworkRoute != nil,
+              block(of: .wakeMac, mac: host) == nil
+        else {
+            return .atTheMac
+        }
+        return currentHasLocalNetworkForWake() ? .fromHere : .onTheSameNetwork
+    }
+
+    func run(_ action: SessionEndAction, for ended: EndedSession) async {
+        guard let host = pairedHost(of: ended) else {
+            return
+        }
+        switch action {
+        case .wake: _ = await wakeHost(host)
+        case .connect: openMac(host)
+        }
+    }
+
+    private func pairedHost(of ended: EndedSession) -> PairedHostRecord? {
+        pairedHosts.first { $0.publicKeyHex == ended.hostPublicKeyHex }
+    }
+}
+
+extension MacAnswer {
+    init?(connectFailure error: any Error) {
+        switch error {
+        case let error as NetworkAdapterError: self = Self(ConnectionCheckEngine.status(of: error))
+        case ClientPairingError.transportFailed, ClientPairingError.unreached: self = .missed(.noAnswer)
+        default: return nil
+        }
+    }
+}

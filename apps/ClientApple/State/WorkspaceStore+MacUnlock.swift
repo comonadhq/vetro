@@ -135,7 +135,7 @@ extension WorkspaceStore {
             return
         }
         let startLockGeneration = faceIDLockController.lockGeneration
-        let hostName = connectedMacDisplayName
+        let hostName = macDisplayName
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
         macUnlockState.isAwaitingChallenge = false
@@ -283,13 +283,6 @@ extension WorkspaceStore {
     func resetMacUnlockStateForSessionEnd() {
         cancelPendingMacUnlockFlow(clearNotice: true)
         macUnlockState.hostLockState = nil
-    }
-
-    private var connectedMacDisplayName: String {
-        if case let .connected(hostName, _, _) = connectionState {
-            return hostName
-        }
-        return "Mac"
     }
 
     static let pairMacAgainNotice: LocalizedStringResource =

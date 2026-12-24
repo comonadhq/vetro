@@ -62,6 +62,9 @@ struct WorkspaceLobbyView: View {
             if let attempt = store.pendingConnectAttempt {
                 connectingCard(attempt: attempt)
             }
+            if let ended = store.endedSession {
+                SessionEndCardView(store: store, ended: ended)
+            }
             if let errorMessage = store.lastErrorMessage {
                 KitCard {
                     KitRow(

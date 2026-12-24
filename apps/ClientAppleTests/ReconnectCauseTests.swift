@@ -96,12 +96,13 @@ struct ReconnectCauseTests {
             hasTailscaleSignIn: hasTailscaleSignIn
         )
 
-        store.beginAutomaticFailover(for: mac, reason: nil)
+        store.beginAutomaticFailover(for: mac)
         await store.failoverTask?.value
 
-        #expect(store.failoverStatus.titleText.key == "Could not reconnect to %@")
-        #expect(String(localized: store.failoverStatus.detailText) == text)
-        #expect(store.lastErrorMessage.map { String(localized: $0) } == text)
+        #expect(store.failoverStatus == .exhausted)
+        #expect(store.endedSession?.macName == "Studio Mac")
+        #expect(store.endedSession.map { String(localized: $0.end.nextStep(wake: .atTheMac)) } == text)
+        #expect(store.lastErrorMessage == nil)
     }
 
     private func makePhone(

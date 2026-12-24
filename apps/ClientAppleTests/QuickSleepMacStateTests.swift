@@ -21,6 +21,8 @@ struct QuickSleepMacStateTests {
         #expect(!harness.effects.entries.contains("probe 192.168.1.21"))
         await sleepGate.release()
         #expect(await sleeping.value == .failed(.replyUncertain))
+        #expect(store.lastErrorMessage.map { String(localized: $0) }
+            == "MacBook Pro did not confirm the sleep. Look at the Mac before you try again.")
         await store.checkMacs()
 
         #expect(store.firstScreen.facts[harness.book.publicKeyHex]?.condition == .asleep)
@@ -138,7 +140,7 @@ struct QuickSleepMacStateTests {
 
     private func dropTheSession(of store: WorkspaceStore) async {
         await store.tearDownDroppedSession(
-            reason: "Wi-Fi connection lost",
+            end: .networkFailed,
             token: store.activeSessionToken,
             allowAutoFailover: true
         )

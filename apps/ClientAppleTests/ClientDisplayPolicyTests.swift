@@ -106,11 +106,10 @@ struct ClientDisplayPolicyTests {
         )
         await store.loadPairedHosts()
         try await store.connect(to: record)
-        try await waitForClientCondition {
-            !store.connectionState.isConnected
-                && store.lastErrorMessage?.key
-                == "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
-        }
+        try await waitForClientCondition { store.endedSession != nil }
+        #expect(store.endedSession?.end == .unreadableAnswer)
+        #expect(store.endedSession?.macName == "Legacy Mac")
+        #expect(!store.connectionState.isConnected)
         #expect(store.failoverStatus == .idle)
 
         let outcome = await runFailoverDialAgainstV1Welcome(

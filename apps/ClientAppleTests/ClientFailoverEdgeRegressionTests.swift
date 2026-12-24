@@ -135,7 +135,7 @@ struct ClientFailoverEdgeRegressionTests {
         await store.startDiscoveryAndLoad()
         keychain.setFailWrites(true)
 
-        store.beginAutomaticFailover(for: hostRecord, reason: "dropped")
+        store.beginAutomaticFailover(for: hostRecord)
         try await waitUntilFailoverCondition {
             if case .failed = store.connectionState {
                 return true
@@ -144,6 +144,7 @@ struct ClientFailoverEdgeRegressionTests {
         }
         #expect(await candidate.closed)
         #expect(store.failoverStatus == .idle)
+        #expect(store.endedSession?.end == .deviceDataUnavailable)
     }
 
     @Test("Preserved revocation before hello send stops failover instead of dialing next route")
@@ -236,7 +237,7 @@ struct ClientFailoverEdgeRegressionTests {
             )
         )
         await store.startDiscoveryAndLoad()
-        store.beginAutomaticFailover(for: oldHost, reason: "dropped")
+        store.beginAutomaticFailover(for: oldHost)
         await probeGate.waitUntilEntered()
         let failover = try #require(store.failoverTask)
         #expect(store.failoverStatus.isReconnecting)
@@ -294,7 +295,7 @@ struct ClientFailoverEdgeRegressionTests {
             )
         )
         await store.startDiscoveryAndLoad()
-        store.beginAutomaticFailover(for: hostRecord, reason: "dropped")
+        store.beginAutomaticFailover(for: hostRecord)
         try await waitUntilFailoverCondition {
             store.connectionState.isConnected
         }

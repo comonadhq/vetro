@@ -307,6 +307,8 @@
     "apps/HostMacTests/HostPairingApprovalTests.swift",
     "apps/HostMacTests/HostPairDeviceSheetTests.swift",
     "apps/ClientAppleTests/ClientPlanAccessTests.swift",
+    "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
+    "apps/ClientAppleTests/ClientSessionEndTests.swift",
     "Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift",
     "apps/HostMacTests/HostPowerAuthorityTests.swift",
     "apps/ClientAppleTests/PhonePowerRequestTests.swift",
@@ -2392,6 +2394,41 @@
       "criterion": "PLAN-8",
       "controls": [
         "client-self-build-access"
+      ]
+    },
+    {
+      "criterion": "END-CLIENT-1",
+      "controls": [
+        "client-end-reasons",
+        "client-end-unreadable",
+        "client-end-card",
+        "client-end-own-causes",
+        "client-end-retry",
+        "client-end-connect-again",
+        "client-end-app-lock",
+        "client-end-update",
+        "client-end-largest-text",
+        "client-end-card-closes",
+        "client-end-newer-state"
+      ]
+    },
+    {
+      "criterion": "END-CLIENT-2",
+      "controls": [
+        "client-end-wake",
+        "client-end-widget",
+        "client-end-own-sleep",
+        "client-end-wake-live",
+        "client-end-wake-run",
+        "client-end-asleep-tap",
+        "client-end-quick-sleep"
+      ]
+    },
+    {
+      "criterion": "END-CLIENT-3",
+      "controls": [
+        "client-end-network",
+        "client-end-offline"
       ]
     },
     {

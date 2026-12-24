@@ -161,7 +161,7 @@ extension ClientPlanAccessTests {
         let store = harness.store
         harness.billing.setVerifiedProductIDs(yearlyPlanIDs)
         let gate = harness.billing.holdAnswers()
-        store.beginAutomaticFailover(for: harness.book, reason: "Wi-Fi connection lost")
+        store.beginAutomaticFailover(for: harness.book)
         let reconnect = store.failoverTask
         await gate.waitUntilEntered()
 

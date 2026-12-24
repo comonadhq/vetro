@@ -66,6 +66,9 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby` | P2 | The lobby with Settings and Add Mac buttons and one card of Macs. |
 | Client | `lobby-search`, `lobby-search-empty` | `#262` | The results of the search on the first screen, and the card for no result. |
 | Client | `lobby-found` | `#241` | The first screen with a Mac that the Client finds on the network. |
+| Client | `lobby-asleep` | `#238` | The first screen after the Mac went to sleep, with Wake Mac. |
+| Client | `lobby-no-network` | `#238` | The first screen after all reconnect tries failed, with Connect Again. |
+| Client | `lobby-waiting` | `#238` | The first screen while this device has no network. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
 | Host | `remote-access` | M2 | The Remote Access pane with the hosting card, the Remote Address row and the 6 groups. |

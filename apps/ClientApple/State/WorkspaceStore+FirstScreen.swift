@@ -74,7 +74,7 @@ extension WorkspaceStore {
         )
     }
 
-    private var hasNetwork: Bool {
+    var hasNetwork: Bool {
         lastNetworkPathSnapshot?.isSatisfied != false
     }
 
@@ -96,7 +96,12 @@ extension WorkspaceStore {
         await checkMacs(each: true)
     }
 
-    func checkMacsAfterSignIn() {
+    func checkMacsAfterSignIn(to hostname: String) {
+        let signedIn = CloudflareAuthStore.normalizeHostname(hostname)
+        for host in pairedHosts where host.cloudflareNamedHostnames.contains(signedIn) {
+            closeCard(of: .signInNeeded, forMac: host.publicKeyHex)
+            closeCard(of: .deniedByCloudflare, forMac: host.publicKeyHex)
+        }
         firstScreen.missedChecks = [:]
         Task { await checkMacs() }
     }
@@ -123,15 +128,18 @@ extension WorkspaceStore {
     }
 
     private func check(_ host: PairedHostRecord) async {
-        let before = firstScreen.facts[host.publicKeyHex]?.atUnixSeconds
+        let key = host.publicKeyHex
+        let before = firstScreen.facts[key]?.atUnixSeconds
         let answer = await answer(of: host)
         guard !Task.isCancelled, pairedHosts.contains(where: { $0.publicKeyHex == host.publicKeyHex }) else {
             return
         }
-        let key = host.publicKeyHex
+        noteAnswer(answer, of: key, isOld: firstScreen.facts[key]?.atUnixSeconds != before)
+    }
+
+    func noteAnswer(_ answer: MacAnswer, of key: String, isOld: Bool) {
         let now = clock()
         firstScreen.now = now
-        let isOld = firstScreen.facts[key]?.atUnixSeconds != before
         let known = firstScreen.facts[key].flatMap { $0.isFresh(at: now) ? $0.condition : nil }
         switch (answer, known) {
         case (.awake, nil), (.awake, .asleep):
@@ -196,6 +204,9 @@ extension WorkspaceStore {
     }
 
     func noteMac(_ publicKeyHex: String, is powerState: WidgetHostPowerState, at now: Int64) {
+        if powerState == .awake || powerState == .locked {
+            closeCard(of: .macSlept, forMac: publicKeyHex)
+        }
         firstScreen.now = now
         firstScreen.missedChecks[publicKeyHex] = nil
         firstScreen.facts[publicKeyHex] = MacCondition(powerState).map { condition in

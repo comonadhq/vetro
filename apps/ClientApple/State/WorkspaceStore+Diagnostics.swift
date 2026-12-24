@@ -159,7 +159,7 @@ extension WorkspaceStore {
             hostKey = try record.noisePublicKey()
         } catch {
             let message: LocalizedStringResource = (error as? ClientPairingError)?.userMessage
-                ?? "This device could not read its saved data. Unlock it, then try again."
+                ?? SavedDataProblem.ofThisDevice
             connectionState = .failed(message)
             showProblem(message, causedBy: error)
             throw error
@@ -199,6 +199,13 @@ extension WorkspaceStore {
         activeTransport = nil
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
+        if let record = pairedHosts.first(where: { $0.publicKeyHex == hostKey }),
+           let end = endOfFailedConnection(error, to: record) {
+            noteSupportDetail(error)
+            connectionState = .failed(end.message(macName: record.hostName))
+            showSessionEnd(end, of: record)
+            return true
+        }
         let message = ConnectionProblem.text(of: error)
         connectionState = .failed(message)
         showProblem(message, causedBy: error)

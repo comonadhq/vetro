@@ -179,13 +179,8 @@ extension ClientPlanAccessTests {
         let harness = try await PlanHarness.make(productIDs: yearlyPlanIDs)
         let store = harness.store
         store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)
-        store.beginAutomaticFailover(for: harness.book, reason: "Wi-Fi connection lost")
-        #expect(
-            store.failoverStatus == .waitingForNetwork(
-                hostName: "MacBook Pro",
-                detail: "Waiting for network connection."
-            )
-        )
+        store.beginAutomaticFailover(for: harness.book)
+        #expect(store.failoverStatus == .waitingForNetwork(hostName: "MacBook Pro"))
 
         harness.billing.setVerifiedProductIDs([])
         await store.refreshEntitlement()

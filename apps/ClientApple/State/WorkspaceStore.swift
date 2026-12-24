@@ -70,7 +70,12 @@ final class WorkspaceStore {
     var isSceneActive = true
     private(set) var isModalPresented = false
     var isResponderFocused = true
-    var lastErrorMessage: LocalizedStringResource?
+    var endedSession: EndedSession?
+    var lastErrorMessage: LocalizedStringResource? {
+        didSet {
+            endedSession = nil
+        }
+    }
 
     var isWorkspaceFocused: Bool {
         isSceneActive

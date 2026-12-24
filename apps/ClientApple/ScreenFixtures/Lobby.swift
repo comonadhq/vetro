@@ -12,10 +12,13 @@
         case found
         case search
         case searchEmpty
+        case asleep
+        case noNetwork
+        case waiting
 
         fileprivate var query: String {
             switch self {
-            case .populated, .empty, .found: ""
+            case .populated, .empty, .found, .asleep, .noNetwork, .waiting: ""
             case .search: "mac"
             case .searchEmpty: "zzz"
             }
@@ -54,7 +57,8 @@
                 ],
                 pairedAtUnixSeconds: Self.fixtureNow - 86400,
                 lastConnectedAtUnixSeconds: Self.fixtureNow - 1200,
-                stableNodeID: "nStudio1CNTRL"
+                stableNodeID: "nStudio1CNTRL",
+                wakeMACAddresses: ["02:11:22:33:44:55"]
             )
             laptopHost = PairedHostRecord(
                 hostName: "MacBook Pro",
@@ -67,8 +71,10 @@
             )
             let store = Self.makeStore(backend: backend, hostStore: hostStore)
             switch fixture {
-            case .populated, .search, .searchEmpty:
+            case .populated, .search, .searchEmpty, .asleep, .noNetwork, .waiting:
                 Self.seedRunningTailnet(in: store)
+                store.wakeEntitlementStatusProvider = { .granted }
+                store.wakeHasLocalNetworkOverride = { true }
             case .found:
                 store.setDiscoveredHostsForTesting([Self.foundMac])
             case .empty:
@@ -113,6 +119,16 @@
                 ]
                 store.firstScreen.windows[Self.studioKey] = Self.recentWindows
                 store.firstScreen.sessionEnds[Self.studioKey] = Self.fixtureNow
+                switch fixture {
+                case .asleep: store.showSessionEnd(.macSlept, of: studioHost)
+                case .noNetwork:
+                    store.firstScreen.facts[Self.studioKey] = nil
+                    store.showSessionEnd(.networkFailed, of: studioHost)
+                case .waiting:
+                    store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)
+                    store.failoverStatus = .waitingForNetwork(hostName: studioHost.hostName)
+                case .populated, .empty, .found, .search, .searchEmpty: break
+                }
             }
         }
 

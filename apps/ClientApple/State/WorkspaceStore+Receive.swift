@@ -23,7 +23,7 @@ extension WorkspaceStore {
                 if activeSessionToken == token {
                     noteSupportDetail(error)
                     await tearDownDroppedSession(
-                        reason: ConnectionProblem.network,
+                        end: .networkFailed,
                         token: token,
                         allowAutoFailover: true
                     )
@@ -47,7 +47,7 @@ extension WorkspaceStore {
         do {
             action = try sessionStateMachine.handleIncomingFrame(frame)
         } catch {
-            await handleIncomingProtocolError(error, token: token)
+            await handleUnreadableAnswer(error, token: token)
             return
         }
         switch action {
@@ -67,8 +67,7 @@ extension WorkspaceStore {
                 await tearDownForHostUpdateRelaunch(targetVersion: target, token: token)
             } else {
                 cancelFailover()
-                noteSessionEnd(reason == .hostSleeping ? .macSleeps : .closed)
-                await tearDownDroppedSession(reason: reason.clientMessage, token: token, allowAutoFailover: false)
+                await tearDownDroppedSession(end: SessionEnd(reason), token: token, allowAutoFailover: false)
             }
         case .acceptInput, .acceptMedia:
             break
