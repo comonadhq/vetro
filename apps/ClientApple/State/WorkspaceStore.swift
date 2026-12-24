@@ -199,7 +199,7 @@ final class WorkspaceStore {
     @ObservationIgnored var inFlightSurfaceLaunchToken: PendingSurfaceConnect?
     @ObservationIgnored var pendingControlCenterPowerRequest: PendingControlCenterPowerRequest?
     @ObservationIgnored var controlCenterPowerTask: Task<Void, Never>?
-    @ObservationIgnored var activePowerActionTasks: [UUID: Task<OSSurfacePowerExecutionResult, Never>] = [:]
+    @ObservationIgnored var activePowerActionTasks: [UUID: ActivePowerActionTask] = [:]
     @ObservationIgnored var quickSleepHolds: [String: QuickSleepHold] = [:]
     @ObservationIgnored var closingDroppedSession: ClosingDroppedSession?
     @ObservationIgnored var isProtectedDataAvailable: (@MainActor @Sendable () -> Bool)?

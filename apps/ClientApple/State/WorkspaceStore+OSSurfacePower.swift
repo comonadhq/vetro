@@ -15,6 +15,11 @@ struct PendingControlCenterPowerRequest: Equatable, Sendable {
     }
 }
 
+struct ActivePowerActionTask {
+    let hostID: UUID
+    let task: Task<OSSurfacePowerExecutionResult, Never>
+}
+
 extension WorkspaceStore {
     func handleOSSurfacePowerRequest(_ request: OSSurfacePowerRequest) async -> OSSurfacePowerExecutionResult {
         if request.source == .controlCenter {
@@ -65,8 +70,8 @@ extension WorkspaceStore {
         controlCenterPowerTask = nil
         let running = activePowerActionTasks
         activePowerActionTasks.removeAll()
-        for task in running.values {
-            task.cancel()
+        for entry in running.values {
+            entry.task.cancel()
         }
     }
 
@@ -125,6 +130,7 @@ extension WorkspaceStore {
     private func executeOSSurfacePowerRequest(
         _ request: OSSurfacePowerRequest
     ) async -> OSSurfacePowerExecutionResult {
+        let hostName = pairedHostName(for: request.hostID)
         let taskID = UUID()
         let task = Task<OSSurfacePowerExecutionResult, Never> { @MainActor [weak self] in
             guard let self else {
@@ -137,26 +143,31 @@ extension WorkspaceStore {
                 source: request.source
             )
         }
-        activePowerActionTasks[taskID] = task
+        activePowerActionTasks[taskID] = ActivePowerActionTask(hostID: request.hostID, task: task)
         let result = await withTaskCancellationHandler {
             await task.value
         } onCancel: {
             task.cancel()
         }
         activePowerActionTasks.removeValue(forKey: taskID)
-        let fallbackName = pairedHosts.first(where: {
-            WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == request.hostID
-        })?.hostName ?? "Host"
+        let currentHostName = pairedHostName(for: request.hostID)
+        if hostName != nil, currentHostName == nil, result == .failed(.appLocked) {
+            return .failed(.hostNotFound)
+        }
         let notice = OSSurfacePowerDialogCopy.message(
             for: result,
             action: request.action,
-            hostName: fallbackName
+            hostName: currentHostName ?? "Host"
         )
         productivity.lastPowerActionNotice = notice
         if case let .failed(error) = result, error != .needsPlan {
             lastErrorMessage = notice
         }
         return result
+    }
+
+    private func pairedHostName(for hostID: UUID) -> String? {
+        pairedHosts.first { WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == hostID }?.hostName
     }
 
     private func makeOSSurfacePowerCoordinator() -> OSSurfacePowerCoordinator {

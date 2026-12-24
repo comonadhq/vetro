@@ -159,6 +159,7 @@ extension WorkspaceStore {
         KeptMenuCommands.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
         DeviceDisplayPreference.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
         cancelPendingWake(forHostPublicKeyHex: record.publicKeyHex)
+        cancelPowerActions(forHostPublicKeyHex: record.publicKeyHex)
         if failoverTargetHost?.publicKeyHex == record.publicKeyHex { cancelFailover() }
         return true
     }

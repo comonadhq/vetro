@@ -60,6 +60,17 @@ extension WorkspaceStore {
         }
     }
 
+    func cancelPowerActions(forHostPublicKeyHex publicKeyHex: String) {
+        let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: publicKeyHex)
+        if pendingControlCenterPowerRequest?.hostID == hostID {
+            pendingControlCenterPowerRequest = nil
+        }
+        for (taskID, entry) in activePowerActionTasks where entry.hostID == hostID {
+            activePowerActionTasks.removeValue(forKey: taskID)
+            entry.task.cancel()
+        }
+    }
+
     var canControlHostPower: Bool {
         connectionState.isConnected && isEffectiveInputEnabled
     }

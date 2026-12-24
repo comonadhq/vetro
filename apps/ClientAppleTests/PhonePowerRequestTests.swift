@@ -51,6 +51,55 @@ struct PhonePowerRequestTests {
         #expect(harness.effects.entries == ["lock"])
     }
 
+    @Test("Removing a Mac ends its quick action, and the other Mac keeps its own [control:removed-mac-no-action]")
+    func removedMacGetsNoAction() async throws {
+        let harness = try await PlanHarness.make(mode: .selfBuilt)
+        let store = harness.store
+        let effects = harness.effects
+        let gate = LifecycleGate()
+        let started = AsyncStream<Void>.makeStream()
+        store.shortPowerQUICSenderOverride = { request, host, _ throws(NetworkAdapterError) in
+            started.continuation.yield()
+            await gate.enterAndWait()
+            guard !Task.isCancelled, await request.canSendPowerFrame() else {
+                throw .powerActionCancelledByCaller
+            }
+            effects.append("\(request.action) \(host)")
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+        let removed = Task { await harness.lock(harness.bookID) }
+        let kept = Task { await harness.lock(harness.studioID) }
+        for await _ in started.stream.prefix(2) {}
+
+        await store.removeHost(harness.book)
+        await gate.release()
+
+        #expect(await removed.value == .failed(.hostNotFound))
+        #expect(await kept.value == .succeeded(
+            HostPowerUpdate(hostID: harness.studioID, hostName: "Studio Mac", powerState: .locked)
+        ))
+        #expect(effects.entries == ["lock 192.168.1.20"])
+        #expect(store.lastErrorMessage == nil)
+        #expect(store.activePowerActionTasks.isEmpty)
+    }
+
+    @Test(
+        "Removing a Mac clears only its own waiting Control Center request [control:removed-mac-no-request]",
+        arguments: [true, false]
+    )
+    func removedMacClearsItsWaitingRequest(removesTheTarget: Bool) async throws {
+        let harness = try await PlanHarness.make(mode: .selfBuilt)
+        let store = harness.store
+        store.pendingControlCenterPowerRequest = PendingControlCenterPowerRequest(
+            request: OSSurfacePowerRequest(hostID: harness.bookID, action: .sleep, source: .controlCenter),
+            lockGeneration: 0
+        )
+
+        await store.removeHost(removesTheTarget ? harness.book : harness.studio)
+
+        #expect((store.pendingControlCenterPowerRequest == nil) == removesTheTarget)
+    }
+
     private func makeFallbackPower(
         _ harness: PlanHarness,
         center: NotificationCenter,

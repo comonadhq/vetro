@@ -2411,6 +2411,13 @@
       ]
     },
     {
+      "criterion": "PHONE-REQ-3",
+      "controls": [
+        "removed-mac-no-action",
+        "removed-mac-no-request"
+      ]
+    },
+    {
       "criterion": "HOME-1",
       "controls": [
         "settings-in-session",

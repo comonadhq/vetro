@@ -1,6 +1,6 @@
 # Power and wake requests of the phone
 
-This contract gives the facts of issues #211 and #219.
+This contract gives the facts of issues #211, #219 and #220.
 A quick action is a Lock or a Sleep with no Session. A wake sends the start signal to a Mac on the local network.
 Both come from Siri, Shortcuts, Control Center or a widget.
 
@@ -9,6 +9,11 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - `DeviceLockWatch` listens for the lock of the phone while a quick action or a wake runs (`apps/ClientApple/Security/DeviceLockWatch.swift`). At the lock it stops the request at once.
 - The watch is a part of each request. So it also works with no app window and with no app process before the request.
 - After the lock, the person reads "Unlock this device to access paired Hosts.".
+
+## A Mac that a person removes
+
+- To remove a Mac also stops its running quick action and clears its waiting Control Center request (`apps/ClientApple/State/WorkspaceStore+Power.swift`). Requests for other Macs stay.
+- The phone does this after the Keychain confirms the removal. A removal that fails stops nothing.
 
 ## A quick Sleep and the reconnect
 
@@ -21,6 +26,7 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 ## Acceptance criteria
 
 - Given a phone that locks during a quick action or a wake, then the phone sends nothing more [criterion:PHONE-REQ-1].
+- Given a Mac that a person removes, then its requests end and requests for other Macs stay [criterion:PHONE-REQ-3].
 - Given a quick Sleep during a reconnect to that Mac, then the reconnect stops. A refused Sleep starts it again [criterion:PHONE-REQ-4].
 
 ## Tests
@@ -28,4 +34,5 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 | Criterion | Control | Test file |
 |---|---|---|
 | PHONE-REQ-1 | `fallback-ends-at-lock` | `apps/ClientAppleTests/PhonePowerRequestTests.swift` |
+| PHONE-REQ-3 | `removed-mac-no-action`, `removed-mac-no-request` | `apps/ClientAppleTests/PhonePowerRequestTests.swift` |
 | PHONE-REQ-4 | `quick-sleep-ends-reconnect`, `quick-sleep-closes-dial`, `refused-sleep-reconnects`, `other-action-keeps-reconnect`, `two-quick-sleeps`, `drop-during-quick-sleep`, `ended-reconnect-stays-ended` | `apps/ClientAppleTests/QuickSleepReconnectTests.swift` |
