@@ -19,7 +19,7 @@ extension ClientPairingTests {
                 context: Self.tailnetPairingContext(transport: transport) { _ in .free(.extra) }
             )
         }
-        let unresolvedTailnetError = await #expect(throws: ClientPairingError.self) {
+        await #expect(throws: ClientPairingError.unreached) {
             _ = try await QRScannerAdapter().pairHost(
                 request: .qr(includedHostPayload),
                 context: Self.tailnetPairingContext(
@@ -28,10 +28,6 @@ extension ClientPairingTests {
                     hostAllowance: { _ in .free(.included) }
                 )
             )
-        }
-        guard case .transportFailed? = unresolvedTailnetError else {
-            Issue.record("Expected a transport failure, got \(String(describing: unresolvedTailnetError))")
-            return
         }
         #expect(await transport.pairCalls.map(\.host) == ["192.168.1.40", "192.168.1.40"])
     }

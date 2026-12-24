@@ -13,6 +13,26 @@ import UIKit
 struct PairingSheetTests {
     private let join = ClientTailnetJoinTests()
 
+    @Test(
+        "An answer from the Mac shows its reason and no Tailscale sign-in [control:client-pair-answer]",
+        arguments: [
+            (NetworkAdapterError.hostBusy, ClientPairingError.refused(.busy)),
+            (.pairingTokenReplayed, .expiredPayload)
+        ]
+    )
+    func answerOfTheMacShowsItsReason(answer: NetworkAdapterError, failure: ClientPairingError) async throws {
+        let store = try join.makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            transport: RecordingRouteTransport(failHosts: ["192.168.1.20": answer])
+        )
+        await #expect(throws: failure) {
+            try await store.pairWithQRURI(ClientTailnetJoinTests.pairingURI(version: PairingPayload.currentVersion))
+        }
+        #expect(store.pendingTailnetPairing == nil)
+    }
+
     @Test("A pairing in the open sheet opens the Session with no tap [control:client-pair-root]")
     func pairingInTheSheetOpensTheSession() async throws {
         let transport = RecordingRouteTransport(failHosts: ["192.168.1.20": .connectionFailed("timed out")])

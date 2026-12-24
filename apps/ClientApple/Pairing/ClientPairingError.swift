@@ -7,6 +7,12 @@ enum CloudflareAccessFailureReason: Equatable, Sendable {
     case policyDenied
 }
 
+enum PairingRefusal: Equatable, Sendable {
+    case notAccepted
+    case busy
+    case notSaved
+}
+
 enum ClientPairingError: Error, Equatable, Sendable {
     case cameraPermissionDenied
     case invalidQRCode(String)
@@ -14,6 +20,8 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case expiredPayload
     case persistenceFailed(String)
     case transportFailed(LocalizedStringResource)
+    case unreached
+    case refused(PairingRefusal)
     case tailnetPeerDenied
     case tierLimitReached
     case routeNeedsPersonal(RouteDenial)
@@ -35,6 +43,17 @@ enum ClientPairingError: Error, Equatable, Sendable {
             "This device could not save the pairing. Unlock it, then try again."
         case let .transportFailed(reason):
             reason
+        case .unreached:
+            """
+            This device did not reach the Mac. Use the same Wi-Fi network, \
+            and allow Local Network for Vetro in Settings.
+            """
+        case .refused(.notAccepted):
+            "The Mac did not accept the pairing. Scan the new code on your Mac."
+        case .refused(.busy):
+            "Another device controls this Mac. End that Session, then scan again."
+        case .refused(.notSaved):
+            "The Mac could not save the pairing. Open Vetro for Mac, then scan again."
         case .tailnetPeerDenied:
             "This Mac does not allow this device on its tailnet."
         case .tierLimitReached:
@@ -59,43 +78,85 @@ enum ClientPairingError: Error, Equatable, Sendable {
 }
 
 extension ClientPairingError {
-    static func sentence(for error: NetworkAdapterError) -> LocalizedStringResource {
+    static func failure(for error: NetworkAdapterError) -> Self {
         switch error {
         case .pairingNotActive, .pairingTokenExpired, .pairingTokenReplayed, .quickTunnelDisabled, .quickTunnelExpired:
-            ClientPairingError.expiredPayload.userMessage
-        case .manualVerificationDenied, .quickTunnelApprovalDenied, .unauthorizedPeer:
-            "The Mac did not accept the pairing. Scan the new code on your Mac."
+            .expiredPayload
+        case .manualVerificationDenied, .quickTunnelApprovalDenied, .unauthorizedPeer, .noise, .protocolViolation,
+             .invalidHandshakeHeader:
+            .refused(.notAccepted)
         case .hostBusy:
-            "Another device controls this Mac. End that Session, then scan again."
+            .refused(.busy)
         case .peerPersistenceFailed:
-            "The Mac could not save the pairing. Open Vetro for Mac, then scan again."
+            .refused(.notSaved)
         case let .unverifiedHandshakeRejection(code):
-            sentence(forCode: code)
+            failure(forCode: code)
         case .identityGenerationFailed, .listenerFailed, .connectionFailed, .connectionClosed, .requestTimedOut,
-             .invalidHandshakeHeader, .messageTooLarge, .tailscaleLocalAPIUnavailable, .tailscalePeerDenied,
-             .cloudflareAccessUnauthorized, .cloudflareAccessForbidden, .cloudflareJWKSUnavailable,
-             .dualWebSocketMediaBindFailed, .cloudflaredUnavailable, .hostDoesNotSupportQuickPower,
-             .powerActionReplyUncertain, .powerActionCancelledByCaller, .noise, .protocolViolation:
-            """
-            This device did not reach the Mac. Use the same Wi-Fi network, \
-            and allow Local Network for Vetro in Settings.
-            """
+             .messageTooLarge, .tailscaleLocalAPIUnavailable, .tailscalePeerDenied, .cloudflareAccessUnauthorized,
+             .cloudflareAccessForbidden, .cloudflareJWKSUnavailable, .dualWebSocketMediaBindFailed,
+             .cloudflaredUnavailable, .hostDoesNotSupportQuickPower, .powerActionReplyUncertain,
+             .powerActionCancelledByCaller:
+            .unreached
         }
     }
 
-    private static func sentence(forCode code: HandshakeRejectionCode) -> LocalizedStringResource {
+    private static func failure(forCode code: HandshakeRejectionCode) -> Self {
         switch code {
         case .pairingExpired, .pairingReplayed, .quickTunnelUnavailable:
-            sentence(for: .pairingTokenExpired)
+            .expiredPayload
         case .hostBusy:
-            sentence(for: NetworkAdapterError.hostBusy)
+            .refused(.busy)
         case .peerPersistenceFailed:
-            sentence(for: .peerPersistenceFailed(""))
+            .refused(.notSaved)
         case .unauthorizedPeer, .manualVerificationDenied, .quickTunnelApprovalDenied, .authenticationFailed:
-            sentence(for: NetworkAdapterError.manualVerificationDenied)
+            .refused(.notAccepted)
         case .tailscalePeerDenied, .tailscaleLocalAPIUnavailable, .cloudflareAccessDenied,
              .dualWebSocketMediaBindFailed:
-            sentence(for: .connectionClosed)
+            .unreached
         }
+    }
+}
+
+struct PairingRouteResults {
+    var routeDenial: RouteDenial?
+    var hasUnresolvedTailnetRoute = false
+    private var answer = ClientPairingError.unreached
+    private var isDeniedByTailnetHost = false
+    private var cloudflare: (hostname: String, reason: CloudflareAccessFailureReason)?
+
+    init(routeDenial: RouteDenial?) {
+        self.routeDenial = routeDenial
+    }
+
+    mutating func note(
+        _ error: NetworkAdapterError?,
+        cloudflare: (hostname: String, reason: CloudflareAccessFailureReason)?
+    ) {
+        self.cloudflare = cloudflare ?? self.cloudflare
+        guard let error else {
+            return
+        }
+        if case .tailscalePeerDenied = error {
+            isDeniedByTailnetHost = true
+        }
+        if answer == .unreached {
+            answer = .failure(for: error)
+        }
+    }
+
+    var failure: ClientPairingError {
+        if answer != .unreached {
+            return answer
+        }
+        if let cloudflare {
+            return .cloudflareAccessRequired(hostname: cloudflare.hostname, reason: cloudflare.reason)
+        }
+        if isDeniedByTailnetHost {
+            return .tailnetPeerDenied
+        }
+        if let routeDenial, !hasUnresolvedTailnetRoute {
+            return .routeNeedsPersonal(routeDenial)
+        }
+        return .unreached
     }
 }

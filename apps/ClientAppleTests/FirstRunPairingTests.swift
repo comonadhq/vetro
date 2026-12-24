@@ -17,9 +17,11 @@ struct FirstRunPairingTests {
     @Test("Each pairing failure has a plain sentence with a next step [control:client-setup-plain-words]", arguments: [
         (NetworkAdapterError.connectionFailed("NWError 61"), unreached),
         (.requestTimedOut, unreached),
+        (.unverifiedHandshakeRejection(.tailscalePeerDenied), unreached),
         (.pairingTokenExpired, "This code is too old. Scan the new code on your Mac."),
         (.unverifiedHandshakeRejection(.pairingReplayed), "This code is too old. Scan the new code on your Mac."),
         (.manualVerificationDenied, "The Mac did not accept the pairing. Scan the new code on your Mac."),
+        (.noise(.authenticationFailed), "The Mac did not accept the pairing. Scan the new code on your Mac."),
         (
             .unverifiedHandshakeRejection(.hostBusy),
             "Another device controls this Mac. End that Session, then scan again."
@@ -27,7 +29,7 @@ struct FirstRunPairingTests {
         (.peerPersistenceFailed("disk"), "The Mac could not save the pairing. Open Vetro for Mac, then scan again.")
     ])
     func failuresUsePlainWords(error: NetworkAdapterError, sentence: String) throws {
-        #expect(ClientPairingError.transportFailed(ClientPairingError.sentence(for: error)).userMessage.key == sentence)
+        #expect(ClientPairingError.failure(for: error).userMessage.key == sentence)
         try Self.expectPlainWords(in: sentence)
     }
 

@@ -161,7 +161,7 @@ extension WorkspaceStore {
         let deniedNodeLoginName: String?
         if case .tailnetPeerDenied = error, case let .running(node) = tailnetNodeState {
             deniedNodeLoginName = node.account.loginName
-        } else if case .transportFailed = error {
+        } else if error == .unreached {
             deniedNodeLoginName = nil
         } else {
             return nil
