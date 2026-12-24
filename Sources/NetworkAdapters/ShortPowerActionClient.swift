@@ -25,6 +25,14 @@ public struct ShortPowerActionRequestContext: Sendable {
     }
 }
 
+func requirePowerPermission(
+    _ canSendPowerFrame: @Sendable () async -> Bool
+) async throws(NetworkAdapterError) {
+    guard !Task.isCancelled, await canSendPowerFrame(), !Task.isCancelled else {
+        throw .powerActionCancelledByCaller
+    }
+}
+
 public enum ShortPowerActionOutcome: Equatable, Sendable {
     case completed(result: PowerActionResult, route: TransportRoute)
     case cancelled

@@ -304,6 +304,7 @@
     "apps/HostMacTests/HostPowerAuthorityTests.swift",
     "apps/ClientAppleTests/PhonePowerRequestTests.swift",
     "apps/ClientAppleTests/QuickSleepReconnectTests.swift",
+    "Tests/NetworkAdaptersTests/QuickPowerPermissionTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
@@ -2415,6 +2416,12 @@
       "controls": [
         "removed-mac-no-action",
         "removed-mac-no-request"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-2",
+      "controls": [
+        "locked-phone-no-probe"
       ]
     },
     {

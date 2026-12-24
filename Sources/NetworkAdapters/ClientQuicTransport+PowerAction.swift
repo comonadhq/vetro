@@ -71,11 +71,13 @@ extension ClientQuicTransport {
                 throw .powerActionReplyUncertain("\(error)")
             }
             if error == .noise(.authenticationFailed) {
+                try await requirePowerPermission(request.canSendPowerFrame)
                 try await checkOlderHostQuickPowerSupport(
                     endpoint: endpoint,
                     hostPublicKey: hostPublicKey,
                     deadline: deadline
                 )
+                try await requirePowerPermission(request.canSendPowerFrame)
                 throw .noise(.authenticationFailed)
             }
             throw error
@@ -88,9 +90,7 @@ extension ClientQuicTransport {
         lifetime: CompositeSocketLifetime,
         submission: PowerActionSubmissionFlag
     ) async throws(NetworkAdapterError) -> PowerActionResult {
-        guard !Task.isCancelled, await request.canSendPowerFrame() else {
-            throw .powerActionCancelledByCaller
-        }
+        try await requirePowerPermission(request.canSendPowerFrame)
         let streamChannel = try await openIsolatedPowerStreamChannel(to: endpoint, lifetime: lifetime)
 
         do throws(NetworkAdapterError) {
@@ -103,9 +103,7 @@ extension ClientQuicTransport {
                 requestID: request.requestID,
                 session: &session
             )
-            guard !Task.isCancelled, await request.canSendPowerFrame() else {
-                throw .powerActionCancelledByCaller
-            }
+            try await requirePowerPermission(request.canSendPowerFrame)
             submission.markSubmitted()
             try await streamChannel.sendLengthPrefixedCiphertext(requestCiphertext)
 
