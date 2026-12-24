@@ -1,6 +1,7 @@
 import Foundation
 import NetworkAdapters
 import TransportCore
+import VirtualDisplayRuntime
 
 extension HostSessionController {
     var isCloudflareSignInAvailable: Bool {
@@ -35,12 +36,16 @@ extension HostSessionController {
             lastError = HostErrorNotice(area: .tunnel, message: cloudflareSetupStep.line)
             return
         }
-        cloudflareSignInTask?.cancel()
+        let lastTask = cloudflareSignInTask
+        lastTask?.cancel()
         let attemptID = UUID()
         cloudflareSignInAttemptID = attemptID
         let subdomain = preferredCloudflareSubdomain
         let task = Task { @MainActor [weak self] in
-            guard let self else {
+            if let lastTask {
+                _ = await TeardownDeadline.wait(for: lastTask, until: .now + .milliseconds(750))
+            }
+            guard let self, isSignInAttemptCurrent(attemptID) else {
                 return
             }
             await runCloudflareSignInFlow(

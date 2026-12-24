@@ -85,6 +85,28 @@ struct HostCloudflareTeardownTests {
         signIn.cancel()
     }
 
+    @Test("A quit waits for each sign-in that still cleans up [control:host-cf-quit-retry]")
+    func quitWaitsForEachSignInThatStillCleansUp() async throws {
+        let provisioner = SlowCleanupProvisioner(cleanup: .milliseconds(200), nextCleanup: .zero)
+        let controller = try makeSignInController(
+            runner: StubHostCloudflaredRunner(stderrLines: []),
+            configStore: HostCloudflareConfigStore(backend: InMemoryHostCFKeychain()),
+            provisioner: provisioner
+        )
+        try await controller.startHosting(port: 0)
+        let first = Task { await controller.signInToCloudflare(loopbackPort: 0) }
+        for await _ in provisioner.started {
+            break
+        }
+        controller.cancelCloudflareSignIn()
+        let second = Task { await controller.signInToCloudflare(loopbackPort: 0) }
+        try await Task.sleep(for: .milliseconds(20))
+        await controller.shutdownForTermination()
+        #expect(provisioner.running == 0)
+        first.cancel()
+        second.cancel()
+    }
+
     private func startTunnel(on controller: HostSessionController) async throws {
         try await controller.startHosting(port: 0)
         _ = try await controller.startCloudflareNamedTunnel(
@@ -99,11 +121,14 @@ struct HostCloudflareTeardownTests {
 private final class SlowCleanupProvisioner: CloudflaredSignInProvisioning {
     let started: AsyncStream<Void>
     private let startedContinuation: AsyncStream<Void>.Continuation
-    private let cleanup: Duration
+    private let cleanups: Mutex<[Duration]>
+    private let nextCleanup: Duration
     private let cleanState = Mutex(false)
+    private let runningCount = Mutex(0)
 
-    init(cleanup: Duration) {
-        self.cleanup = cleanup
+    init(cleanup: Duration, nextCleanup: Duration? = nil) {
+        cleanups = Mutex([cleanup])
+        self.nextCleanup = nextCleanup ?? cleanup
         (started, startedContinuation) = AsyncStream.makeStream()
     }
 
@@ -111,16 +136,23 @@ private final class SlowCleanupProvisioner: CloudflaredSignInProvisioning {
         cleanState.withLock { $0 }
     }
 
+    var running: Int {
+        runningCount.withLock { $0 }
+    }
+
     func signInAndProvision(
         preferredSubdomain _: CloudflareTunnelName,
         onSignInURL _: @escaping @Sendable (URL) async -> Void,
         onPhaseChange _: @escaping @Sendable (CloudflareSignInState) async -> Void
     ) async throws(CloudflareSignInFailure) -> CloudflareProvisionedTunnel {
+        let cleanup = cleanups.withLock { $0.popLast() } ?? nextCleanup
+        runningCount.withLock { $0 += 1 }
+        defer { runningCount.withLock { $0 -= 1 } }
         startedContinuation.yield()
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(5))
         }
-        let slowEnd = Task { [cleanup] in try? await Task.sleep(for: cleanup) }
+        let slowEnd = Task { try? await Task.sleep(for: cleanup) }
         await slowEnd.value
         cleanState.withLock { $0 = true }
         throw .signInCancelled

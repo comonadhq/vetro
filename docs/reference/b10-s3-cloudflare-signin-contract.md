@@ -35,7 +35,8 @@ It also holds the owner live spike and device walk script for B10/S3 step 6.
 - `terminate()` returns after the exit of the program. After 500 ms, the Host ends it by force.
 - Each sign-in locks its staging folder. When the Host starts, it removes each `vetro-cf-signin-` folder that has no lock. It skips links and other names.
 - A stop closes the tunnel connection and the local connection of the phone at the same time as `cloudflared`.
-- A quit has 750 ms. It stops `cloudflared` first, so the end by force after 500 ms comes in time. It also waits for the cleanup of a sign-in, also after a cancel.
+- A quit has 750 ms. It stops `cloudflared` first, so the end by force after 500 ms comes in time. It also waits for the cleanup of each sign-in, also after a cancel. A new sign-in waits for the cleanup of the last one, at most 750 ms.
+- After a crash of the Host, a sign-in program can live on for some time and write its file one more time. The next start of the Host removes that file.
 - `formal/CloudflareSignInCleanup.tla` models the folder, the lock, a crash and a second copy of the app.
 
 ## Requests to Cloudflare
@@ -78,7 +79,7 @@ The owner runs this script in B10/S3 step 6 with a Cloudflare account, a zone an
 - Host signs in to Cloudflare from Remote Access and starts `cf://`. Pair Device QR includes `cf://`. Access values apply live, Sign Out keeps Pairings and 0 API tokens stay [criterion:CF-HOST-SIGNIN-1].
 - Client Settings places Cloudflare after Tailscale and matches Cloudflare search queries. The page shows paired tunnel states, prompts Personal on Free and surfaces Access errors in Connection Check [criterion:CF-CLIENT-SETTINGS-1].
 - A callback gives no redirect after a policy change, after a stop or for a request that is no page load. The return from the login page gets the redirect. The phone uses a private session and only the fragment [criterion:CF-CALLBACK-1].
-- `cloudflared` gets only its own variables and no settings of the user. No secret file and no program stay after a cancel, a quit or a new start of the Host [criterion:CF-PROCESS-1].
+- `cloudflared` gets only its own variables and no settings of the user. No secret file and no program stay after a cancel or a quit. A new start of the Host removes each abandoned folder [criterion:CF-PROCESS-1].
 - A request to Cloudflare has a limit, refuses an unsafe redirect and refuses an unsafe name, ID, header or key [criterion:CF-REQUEST-1].
 
 ## Controls
@@ -88,5 +89,5 @@ The owner runs this script in B10/S3 step 6 with a Cloudflare account, a zone an
 | CF-CALLBACK-1 | `cf-callback-policy-change`, `cf-callback-stop`, `cf-callback-page-load`, `cf-callback-503` | `Tests/NetworkAdaptersTests/CloudflareAuthCallbackTests.swift` |
 | CF-CALLBACK-1 | `client-cf-fragment-token`, `client-cf-private-session` | `apps/ClientAppleTests/CloudflareAccessWebSignInTests.swift` |
 | CF-PROCESS-1 | `cfd-exact-environment`, `cfd-exit-wait`, `cfd-cancel-leaves-nothing`, `cfd-stale-folders` | `Tests/NetworkAdaptersTests/CloudflaredProcessTests.swift` |
-| CF-PROCESS-1 | `host-cf-stop-order`, `host-cf-quit-cleanup`, `host-cf-quit-order` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
+| CF-PROCESS-1 | `host-cf-stop-order`, `host-cf-quit-cleanup`, `host-cf-quit-order`, `host-cf-quit-retry` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
 | CF-REQUEST-1 | `cf-jwks-bounds`, `cf-api-bounds`, `cfd-download-redirect`, `cf-team-domain`, `cf-duplicate-headers`, `cf-rsa-length` | `Tests/NetworkAdaptersTests/CloudflareRequestTests.swift` |
