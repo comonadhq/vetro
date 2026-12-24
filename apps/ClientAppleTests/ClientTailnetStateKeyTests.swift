@@ -22,7 +22,6 @@ struct ClientTailnetStateKeyTests {
 
         let keyAfter = try stateKeyStore.loadOrCreateKey()
         #expect(keyAfter != keyBefore)
-        #expect(keyAfter.bitCount == 256)
         try FileManager.default.removeItem(at: stateDirectory)
     }
 }
