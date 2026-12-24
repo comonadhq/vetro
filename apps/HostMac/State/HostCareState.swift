@@ -133,6 +133,7 @@ struct HostCareServices: Sendable {
     let filePort: (any CareFilePort)?
     let runningAppsPort: (any RunningApplicationsPort)?
     let auditLog: (any CareAuditLogging)?
+    let unlockAuditLog: (any CareAuditLogging)?
     let walkTimeLimit: Duration
     let clock: @Sendable () -> ContinuousClock.Instant
 
@@ -144,6 +145,7 @@ struct HostCareServices: Sendable {
         filePort: (any CareFilePort)? = nil,
         runningAppsPort: (any RunningApplicationsPort)? = nil,
         auditLog: (any CareAuditLogging)? = nil,
+        unlockAuditLog: (any CareAuditLogging)? = nil,
         walkTimeLimit: Duration = HostCleanup.defaultWalkTimeLimit,
         clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
@@ -154,6 +156,7 @@ struct HostCareServices: Sendable {
         self.filePort = filePort
         self.runningAppsPort = runningAppsPort
         self.auditLog = auditLog
+        self.unlockAuditLog = unlockAuditLog ?? auditLog
         self.walkTimeLimit = walkTimeLimit
         self.clock = clock
     }
@@ -195,6 +198,7 @@ final class CareAuditWriter: Sendable {
 struct HostCareState {
     let auditLog: any CareAuditLogging
     let auditWriter: CareAuditWriter
+    let unlockAuditWriter: CareAuditWriter
     let cleanup: HostCleanup
     let uninstall: HostUninstall
     let authorityGate = HostCareAuthorityGate()
@@ -203,14 +207,16 @@ struct HostCareState {
     init(services: HostCareServices = HostCareServices(), enableBonjour: Bool = false) {
         let resolvedHome = services.homeDirectoryPath
             ?? FileManager.default.homeDirectoryForCurrentUser.path
+        let auditDirectory = HostAuditLog.defaultApplicationSupportDirectory(
+            homeDirectoryURL: URL(fileURLWithPath: resolvedHome, isDirectory: true)
+        )
         let resolvedAuditLog: any CareAuditLogging = services.auditLog ?? (
+            enableBonjour ? HostAuditLog(directoryURL: auditDirectory) : InMemoryCareAuditLog()
+        )
+        let resolvedUnlockAuditLog: any CareAuditLogging = services.unlockAuditLog ?? (
             enableBonjour
-                ? HostAuditLog(
-                    directoryURL: HostAuditLog.defaultApplicationSupportDirectory(
-                        homeDirectoryURL: URL(fileURLWithPath: resolvedHome, isDirectory: true)
-                    )
-                )
-                : InMemoryCareAuditLog()
+                ? HostAuditLog(directoryURL: auditDirectory.appendingPathComponent("unlock", isDirectory: true))
+                : resolvedAuditLog
         )
         let resolvedFilePort: any CareFilePort = services.filePort ?? (
             enableBonjour ? CareFiles() : InertCareFilePort()
@@ -220,6 +226,7 @@ struct HostCareState {
         )
         auditLog = resolvedAuditLog
         auditWriter = CareAuditWriter(auditLog: resolvedAuditLog)
+        unlockAuditWriter = CareAuditWriter(auditLog: resolvedUnlockAuditLog)
         cleanup = HostCleanup(
             homeDirectoryPath: resolvedHome,
             auditLogDirectoryPath: resolvedAuditLog.protectedDirectoryPath,

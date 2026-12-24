@@ -234,6 +234,7 @@
     "apps/ClientAppleTests/ClientWakeOnLANTests.swift",
     "Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift",
     "apps/HostMacTests/HostBiometricUnlockTests.swift",
+    "apps/HostMacTests/HostUnlockChallengeTests.swift",
     "apps/HostMacTests/HostBiometricUnlockTests+Security.swift",
     "apps/HostMacTests/HostBiometricUnlockConsoleGuardTests.swift",
     "apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift",
@@ -1663,6 +1664,37 @@
       "controls": [
         "unlock-plan-ends",
         "unlock-waiting-approval"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-10",
+      "controls": [
+        "host-unlock-monotonic-expiry",
+        "host-unlock-monotonic-window"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-11",
+      "controls": [
+        "host-unlock-wrong-answer",
+        "host-unlock-log-first",
+        "host-unlock-own-log",
+        "host-unlock-log-budget"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-12",
+      "controls": [
+        "host-unlock-new-lock",
+        "client-unlock-open-mac"
+      ]
+    },
+    {
+      "criterion": "UNLOCK-13",
+      "controls": [
+        "host-unlock-password-bytes",
+        "host-unlock-keychain-copy",
+        "host-unlock-sheet-clear"
       ]
     },
     {

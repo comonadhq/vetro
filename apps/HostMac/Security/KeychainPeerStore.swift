@@ -6,6 +6,7 @@ import TransportCore
 protocol KeychainRecordBackend: Sendable {
     func hasData(service: String, account: String) throws(NetworkAdapterError) -> Bool
     func readData(service: String, account: String) throws(NetworkAdapterError) -> Data?
+    func readSecretData(service: String, account: String) throws(NetworkAdapterError) -> Data?
     func writeData(
         _ data: Data,
         service: String,
@@ -18,6 +19,10 @@ protocol KeychainRecordBackend: Sendable {
 extension KeychainRecordBackend {
     func hasData(service: String, account: String) throws(NetworkAdapterError) -> Bool {
         try readData(service: service, account: account) != nil
+    }
+
+    func readSecretData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
+        try readData(service: service, account: account)
     }
 
     func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {

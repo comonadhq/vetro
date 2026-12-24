@@ -211,6 +211,11 @@ extension WorkspaceStore {
            result.status != .unlocked {
             return
         }
+        if macUnlockState.activeRequestID == nil,
+           macUnlockState.hostLockState?.isScreenLocked == false,
+           result.status != .unlocked {
+            return
+        }
         if macUnlockState.activeRequestID == result.requestID || macUnlockState.activeRequestID == nil {
             cancelPendingMacUnlockFlow(clearNotice: false)
         }
