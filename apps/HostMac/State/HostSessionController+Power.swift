@@ -146,17 +146,22 @@ extension HostSessionController {
     }
 
     func handleSleepMac(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard !power.isAnySleepInFlight,
-              let allowed = await verifyPowerActionAllowed(
-                  action: .sleep,
-                  requestID: requestID,
-                  sessionID: sessionID,
-                  on: host
-              ),
-              allowed,
-              !power.isAnySleepInFlight,
-              canStartPowerCall(for: sessionID)
-        else {
+        guard let allowed = await verifyPowerActionAllowed(
+            action: .sleep,
+            requestID: requestID,
+            sessionID: sessionID,
+            on: host
+        ), allowed, canStartPowerCall(for: sessionID) else {
+            return
+        }
+        guard !power.isAnySleepInFlight else {
+            await sendPowerResult(
+                requestID: requestID,
+                action: .sleep,
+                status: .refusedNotReady,
+                sessionID: sessionID,
+                on: host
+            )
             return
         }
         guard power.powerControlPort.canSleepSystem() else {

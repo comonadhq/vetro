@@ -2576,7 +2576,8 @@
     {
       "criterion": "POWER-REQ-6",
       "controls": [
-        "quick-sleep-fresh"
+        "quick-sleep-fresh",
+        "session-sleep-answer"
       ]
     }
   ],
