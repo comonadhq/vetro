@@ -312,6 +312,7 @@
     "Tests/NetworkAdaptersTests/FirstMessageLimitTests.swift",
     "Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift",
     "apps/HostMacTests/HostPairingCodeClockTests.swift",
+    "apps/ClientAppleTests/CloudflareSignInParserTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
@@ -2487,6 +2488,15 @@
         "approval-clock-step",
         "host-code-clock-step",
         "host-code-clock-forward"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-6",
+      "controls": [
+        "pairing-code-strict",
+        "quick-tunnel-host-strict",
+        "sign-in-host-strict",
+        "sign-in-answer-strict"
       ]
     },
     {

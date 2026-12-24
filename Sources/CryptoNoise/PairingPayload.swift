@@ -135,25 +135,39 @@ public struct PairingPayload: Equatable, Sendable {
         else {
             throw .invalidPairingPayload("invalid URI structure")
         }
+        try requireCurrentVersion(items.first { $0.name == "v" }?.value)
+        guard components.user == nil,
+              components.password == nil,
+              components.port == nil,
+              components.path.isEmpty || components.path == "/",
+              components.fragment == nil
+        else {
+            throw .invalidPairingPayload("unexpected URI component")
+        }
+        var names: Set<String> = []
         var fields: [String: String] = [:]
         for item in items {
-            if let value = item.value {
-                fields[item.name] = value
+            guard names.insert(item.name).inserted else {
+                throw .invalidPairingPayload("duplicate field \(item.name)")
             }
+            fields[item.name] = item.value
         }
         return fields
+    }
+
+    private static func requireCurrentVersion(_ rawVersion: String?) throws(NoiseError) {
+        guard let rawVersion, let version = Int(rawVersion) else {
+            throw .invalidPairingPayload("missing version")
+        }
+        guard version == currentVersion else {
+            throw .unsupportedPairingVersion(version)
+        }
     }
 
     private static func parseRequiredFields(
         _ fields: [String: String],
         nowUnixSeconds: Int64
     ) throws(NoiseError) -> RequiredURIFields {
-        guard let versionString = fields["v"], let version = Int(versionString) else {
-            throw .invalidPairingPayload("missing version")
-        }
-        guard version == currentVersion else {
-            throw .unsupportedPairingVersion(version)
-        }
         guard let keyString = fields["k"] else {
             throw .invalidPairingPayload("missing host key")
         }

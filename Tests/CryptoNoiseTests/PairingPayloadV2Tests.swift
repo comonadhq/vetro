@@ -29,6 +29,49 @@ struct PairingPayloadV2Tests {
         }
     }
 
+    @Test(
+        "A code with a second field of the same name or an extra part is refused [control:pairing-code-strict]",
+        arguments: [
+            ("vetro://pair?", "vetro://pair?v=2&"),
+            ("vetro://pair?", "vetro://pair?n&"),
+            ("vetro://pair?", "vetro://pair?%6E=Other&"),
+            ("vetro://pair?", "vetro://pair/more?"),
+            ("vetro://pair?", "vetro://user@pair?"),
+            ("vetro://pair?", "vetro://user:word@pair?"),
+            ("vetro://pair?", "vetro://pair:80?"),
+            ("&n=Studio", "&n=Studio#more")
+        ]
+    )
+    func ambiguousCodeIsRefused(part: String, replacement: String) throws {
+        let code = try Self.makePayload(stableNodeID: nil, signerLoginName: nil).encodeURI()
+        let changed = code.replacingOccurrences(of: part, with: replacement)
+        try #require(changed != code)
+
+        #expect {
+            try PairingPayload.decodeURI(changed, nowUnixSeconds: Self.nowUnixSeconds)
+        } throws: { error in
+            guard case .invalidPairingPayload = error as? NoiseError else {
+                return false
+            }
+            return true
+        }
+    }
+
+    @Test("A code that a share sheet wrote with a slash still opens")
+    func codeWithASlashOpens() throws {
+        let payload = try Self.makePayload()
+        let shared = payload.encodeURI().replacingOccurrences(of: "vetro://pair?", with: "vetro://pair/?")
+
+        #expect(try PairingPayload.decodeURI(shared, nowUnixSeconds: Self.nowUnixSeconds) == payload)
+    }
+
+    @Test("A code of a later version with other parts still asks for an update")
+    func laterVersionIsReadFirst() {
+        #expect(throws: NoiseError.unsupportedPairingVersion(3)) {
+            try PairingPayload.decodeURI("vetro://pair/more?v=3&k=a&k=b#part", nowUnixSeconds: Self.nowUnixSeconds)
+        }
+    }
+
     @Test("A payload with each field survives an encode and decode", arguments: [
         ("nTk3c9CNTRL", "owner@example.com"),
         (String(repeating: "N", count: 64), String(repeating: "é", count: 127))

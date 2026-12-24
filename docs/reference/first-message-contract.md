@@ -27,6 +27,15 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - The monotonic clock also counts the time while the Mac sleeps.
 - The time for the owner to answer, the renewal of the code and the countdown on the Mac use the same rule. The renewal reads both clocks each second.
 
+## Strict parsers
+
+- A pairing code has each field one time, and no user, password, port, fragment or path. A single slash after `pair` is fine, because some apps add it to a link.
+- The Client reads the version first. So a code of a later version still asks the person to update Vetro.
+- A single unknown field is fine.
+- An address in a code has only a host and a port, and no user, query, fragment or path.
+- The address of a temporary tunnel is a full host name with valid parts before `.trycloudflare.com` (`Sources/TransportCore/EndpointProfile.swift`).
+- The sign-in of Cloudflare Access opens only for a plain host name. Its answer has one nonce and one token (`apps/ClientApple/Security/CloudflareAccessWebSignIn.swift`).
+
 ## Acceptance criteria
 
 - Given a forged answer or a copied first message, then the pairing uses the next address with the same code [criterion:FIRST-MSG-1].
@@ -34,6 +43,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - Given an address that never answers, then the pairing leaves it after 10 seconds [criterion:FIRST-MSG-3].
 - Given a request or a message over its limit, then the Host stops to read it and ends the connection [criterion:FIRST-MSG-4].
 - Given a clock that goes back, then a code, the question to the owner and the countdown keep their time [criterion:FIRST-MSG-5].
+- Given a code, an address or a sign-in answer with a second meaning, then the Client refuses it [criterion:FIRST-MSG-6].
 
 ## Tests
 
@@ -48,3 +58,6 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-4 | `short-power-preauth-frame-bounds`, `short-power-unauth-connection-cap` | `Tests/NetworkAdaptersTests/ShortNoisePowerActionDoSBoundsTests.swift` |
 | FIRST-MSG-5 | `pairing-code-both-clocks`, `approval-clock-step` | `Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift` |
 | FIRST-MSG-5 | `host-code-clock-step`, `host-code-clock-forward` | `apps/HostMacTests/HostPairingCodeClockTests.swift` |
+| FIRST-MSG-6 | `pairing-code-strict` | `Tests/CryptoNoiseTests/PairingPayloadV2Tests.swift` |
+| FIRST-MSG-6 | `quick-tunnel-host-strict` | `Tests/TransportCoreTests/FailoverPlannerTests.swift` |
+| FIRST-MSG-6 | `sign-in-host-strict`, `sign-in-answer-strict` | `apps/ClientAppleTests/CloudflareSignInParserTests.swift` |

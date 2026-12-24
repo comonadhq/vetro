@@ -59,7 +59,7 @@ public enum TransportRoute: Equatable, Hashable, Sendable {
             throw .invalidEndpoint("malformed endpoint")
         }
         let host = stripBrackets(rawHost)
-        guard isSafeHost(host) else {
+        guard isSafeHost(host), hasOnlyHostAndPort(components) else {
             throw .invalidEndpoint("malformed endpoint")
         }
 
@@ -80,7 +80,10 @@ public enum TransportRoute: Equatable, Hashable, Sendable {
             return .cloudflareNamedTunnel(hostname: host.lowercased())
         case "cfq":
             let lower = host.lowercased()
-            guard components.port == nil, !lower.contains(":"), lower.hasSuffix(".trycloudflare.com") else {
+            guard components.port == nil,
+                  lower.hasSuffix(".trycloudflare.com"),
+                  CloudflareHostname(validating: lower)?.rawValue == lower
+            else {
                 throw .invalidEndpoint("quick tunnel host must end with .trycloudflare.com")
             }
             return .cloudflareQuickTunnel(hostname: lower)
@@ -108,6 +111,14 @@ public enum TransportRoute: Equatable, Hashable, Sendable {
             throw .invalidEndpoint("port must be between 1 and 65535")
         }
         return UInt16(rawPort)
+    }
+
+    private static func hasOnlyHostAndPort(_ components: URLComponents) -> Bool {
+        components.user == nil
+            && components.password == nil
+            && (components.path.isEmpty || components.path == "/")
+            && components.query == nil
+            && components.fragment == nil
     }
 
     private static func isSafeHost(_ host: String) -> Bool {
