@@ -14,6 +14,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let dictationBackend: (any OnDeviceDictationBackend)?
     let dictationLocale: Locale
     let pasteboard: (any ClientPasteboardAccessing)?
+    let menuAnswerLimit: Duration
 
     init(
         audioLeaseInterval: Duration = .milliseconds(1500),
@@ -26,7 +27,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         toolbarDefaults: UserDefaults? = nil,
         dictationBackend: (any OnDeviceDictationBackend)? = nil,
         dictationLocale: Locale = .current,
-        pasteboard: (any ClientPasteboardAccessing)? = nil
+        pasteboard: (any ClientPasteboardAccessing)? = nil,
+        menuAnswerLimit: Duration = .seconds(3)
     ) {
         self.audioLeaseInterval = audioLeaseInterval
         self.audioClock = audioClock
@@ -39,6 +41,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.dictationBackend = dictationBackend
         self.dictationLocale = dictationLocale
         self.pasteboard = pasteboard
+        self.menuAnswerLimit = menuAnswerLimit
     }
 }
 
@@ -83,6 +86,8 @@ final class ClientProductivityState {
     var frontmostAppBundleID: FrontmostAppBundleID?
     var activeShortcutPreset: ShortcutPreset = .universal
     var isShortcutBarVisible = false
+    var menus = ClientMenuState()
+    @ObservationIgnored var menuSearchTask: Task<Void, Never>?
     var dictationState: ClientDictationState = .idle {
         didSet {
             let nextActive = dictationState.isActive
@@ -109,6 +114,8 @@ final class ClientProductivityState {
     var care = ClientCareState()
     var hostUpdate = ClientHostUpdateState()
 
+    static let shortcutBarKey = "uk.co.comonad.vetro.client.shortcutBarVisible"
+
     init() {}
 
     init(from config: ClientProductivityConfiguration) {
@@ -116,6 +123,7 @@ final class ClientProductivityState {
         isClipboardSyncEnabled = config.clipboardDefaults?.bool(
             forKey: ClientClipboardPreference.storageKey
         ) ?? false
+        isShortcutBarVisible = config.toolbarDefaults?.bool(forKey: Self.shortcutBarKey) ?? false
     }
 }
 
@@ -299,6 +307,7 @@ extension WorkspaceStore {
         productivity.isResourceSheetPresented = false
         productivity.isResourceWatchActive = false
         productivity.latestResourceSnapshot = nil
+        clearMenuState()
         clearCareStateForLockOrPolicy()
         clearHostUpdateStateForLockOrPolicy()
     }

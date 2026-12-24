@@ -25,6 +25,7 @@ enum ScreenTool: String, CaseIterable, Identifiable, Sendable {
     case touch
     case split
     case keyboard
+    case commands
     case windows
     case mac
 
@@ -58,7 +59,7 @@ struct ScreenSetup: Equatable, Sendable {
         case .touch: next.model = .touch
         case .split: next.view = view == .split ? .full : .split
         case .keyboard: next.isKeyboardShown.toggle()
-        case .windows, .mac: break
+        case .commands, .windows, .mac: break
         }
         return next
     }
@@ -69,7 +70,7 @@ struct ScreenSetup: Equatable, Sendable {
         case .touch: model == .touch
         case .split: view == .split
         case .keyboard: isKeyboardShown
-        case .windows, .mac: false
+        case .commands, .windows, .mac: false
         }
     }
 

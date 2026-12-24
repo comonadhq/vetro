@@ -19,16 +19,21 @@ extension WorkspaceStore {
     }
 
     func toggleShortcutBar() {
-        productivity.isShortcutBarVisible.toggle()
+        setShortcutBarVisible(!productivity.isShortcutBarVisible)
     }
 
     func setShortcutBarVisible(_ visible: Bool) {
         productivity.isShortcutBarVisible = visible
+        productivityConfig.toolbarDefaults?.set(visible, forKey: ClientProductivityState.shortcutBarKey)
     }
 
     func handleIncomingFrontmostApp(_ bundleID: FrontmostAppBundleID?) {
         productivity.frontmostAppBundleID = bundleID
         productivity.activeShortcutPreset = ShortcutPreset.forFrontmostApp(bundleID)
+        loadKeptMenuCommands()
+        if menus.isSheetPresented {
+            searchMenus()
+        }
     }
 
     func triggerShortcut(_ binding: ShortcutBinding) async {

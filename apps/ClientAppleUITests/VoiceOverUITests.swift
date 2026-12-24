@@ -57,6 +57,7 @@ final class VoiceOverUITests: XCTestCase {
             "touch": "Touch",
             "split": "Split View",
             "keyboard": "Keyboard",
+            "commands": "Commands",
             "windows": "Windows",
             "mac": "This Mac"
         ]

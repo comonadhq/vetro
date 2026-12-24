@@ -11,6 +11,8 @@
         case workspaceFullKeyboard = "workspace-full-keyboard"
         case workspaceFan = "workspace-fan"
         case workspaceMacPanel = "workspace-mac-panel"
+        case workspaceCommands = "workspace-commands"
+        case workspaceCommandsStart = "workspace-commands-start"
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
         case workspaceBlocked = "workspace-blocked"
@@ -130,6 +132,8 @@
             case .workspaceFullKeyboard: WorkspaceFixture.fullKeyboard
             case .workspaceFan: WorkspaceFixture.fan
             case .workspaceMacPanel: WorkspaceFixture.macPanel
+            case .workspaceCommands: WorkspaceFixture.commands
+            case .workspaceCommandsStart: WorkspaceFixture.commandsStart
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked

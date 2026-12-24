@@ -319,6 +319,7 @@ extension WorkspaceRootView {
         !isPrivacyLocked
             && (showingSettingsSheet
                 || isMacPanelPresented
+                || store.menus.isSheetPresented
                 || detailsHost != nil
                 || showingPairingSheet
                 || showingInputCheck
@@ -426,6 +427,7 @@ private extension WorkspaceRootView {
         showingSettingsSheet = false
         isToolFanOpen = false
         isMacPanelPresented = false
+        store.closeMenuSearch()
         detailsHost = nil
         pendingSheet = nil
         showingPairingSheet = false

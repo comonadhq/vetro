@@ -38,6 +38,13 @@ extension WorkspaceRootView {
                 store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
             }
         }
+        .sheet(isPresented: commandsSheet, onDismiss: runAfterMacPanel) {
+            CommandsSheetView(store: store, actions: searchableActions, isReadOnlyMac: isReadOnlyMac) { action in
+                afterMacPanel = action
+                store.closeMenuSearch()
+            }
+        }
+        .sensoryFeedback(.success, trigger: store.menus.pressCount)
         .modifier(
             HingeStateObserverModifier { posture, angle in
                 observedHingePosture = posture
@@ -234,6 +241,26 @@ extension WorkspaceRootView {
         }
     }
 
+    private var commandsSheet: Binding<Bool> {
+        Binding(get: { store.menus.isSheetPresented }, set: { if !$0 { store.closeMenuSearch() } })
+    }
+
+    private var searchableActions: [VetroAction] {
+        let tools = ScreenTool.offered(canSplit: false).filter { $0 != .commands }.map { tool in
+            VetroAction(id: tool.rawValue, title: tool.title, systemImage: tool.systemImage) { selectTool(tool) }
+        }
+        let sendFile = VetroAction(
+            id: "sendFile",
+            title: "Send File",
+            systemImage: "arrow.up.doc",
+            isEnabled: store.isEffectiveInputEnabled && store.fileTransferMenuMode == .send
+        ) { showingFileImporter = true }
+        let endSession = VetroAction(id: "endSession", title: "End Session", systemImage: "xmark.circle") {
+            await store.disconnect(reason: "user disconnected")
+        }
+        return tools + store.soundAndClipboardActions + [sendFile] + store.macToolActions + [endSession]
+    }
+
     private func runAfterMacPanel() {
         let action = afterMacPanel
         afterMacPanel = nil
@@ -248,6 +275,8 @@ extension WorkspaceRootView {
             isMacPanelPresented = true
         case .windows:
             store.displayFocusState.isDisplayFocusSheetPresented = true
+        case .commands:
+            store.openMenuSearch()
         case .pointer, .touch, .split, .keyboard:
             withAnimation(Self.layoutAnimation(reduceMotion: reduceMotion)) {
                 store.selectScreenTool(tool)
@@ -297,6 +326,8 @@ struct WorkspaceStatusBannersOverlay: View {
             bannerSlot { WorkspaceMacUnlockBannerView(store: store) }
         } else if let inputBlock = store.visibleInputBlock {
             bannerSlot { InputBlockBannerView(reason: inputBlock) { store.dismissInputBlockNotice() } }
+        } else if let menuNotice = store.menus.notice {
+            bannerSlot { dismissibleStatusBanner(menuNotice, systemImage: "command") { store.dismissMenuNotice() } }
         } else if let transferText = store.fileTransferProgress.summaryText,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot { fileTransferBanner(transferText) }

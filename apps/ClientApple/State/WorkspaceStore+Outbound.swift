@@ -14,7 +14,7 @@ enum OutboundFrameEntry {
     case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
     case careControl(WireFrame, generation: UInt64, onResult: (@MainActor (Bool) -> Void)?)
     case clipboardEnableControl(WireFrame, generation: UInt64)
-    case unlockAnswer(WireFrame, UnlockApprovalPayload)
+    case controlWhile(WireFrame, isWanted: @MainActor () -> Bool)
     case ordinaryInput(OutboundOrdinaryInput)
     case dictatedInput(InputEvent, WireFrame, surfaceRevision: UInt64, dictationEpoch: UInt64)
     case releaseInput(InputEvent, surfaceRevision: UInt64)
@@ -57,15 +57,15 @@ extension WorkspaceStore {
         return didSend
     }
 
-    func sendUnlockAnswer(_ answer: UnlockApprovalPayload) async {
+    func sendControlMessage(_ message: ControlMessage, while isWanted: @escaping @MainActor () -> Bool) async {
         guard let transport = activeTransport,
-              let payload = try? ControlMessage.submitUnlockApproval(answer).encode(),
+              let payload = try? message.encode(),
               let frame = try? WireFrame(channel: .control, payload: payload)
         else {
             return
         }
-        await enqueueOrderedFrames([.unlockAnswer(frame, answer)], transport: transport, token: activeSessionToken)?
-            .value
+        let entry = OutboundFrameEntry.controlWhile(frame, isWanted: isWanted)
+        await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
     }
 
     func makeClipboardEnableEntry(generation: UInt64) -> OutboundFrameEntry? {
@@ -229,8 +229,10 @@ extension WorkspaceStore {
                 return
             }
             try? await transport.sendFrame(frame)
-        case let .unlockAnswer(frame, answer):
-            await sendQueuedUnlockAnswer(answer, frame: frame, over: transport)
+        case let .controlWhile(frame, isWanted):
+            if isWanted() {
+                try? await transport.sendFrame(frame)
+            }
         case let .ordinaryInput(ordinary):
             await sendOrdinaryInput(ordinary, over: transport)
         case let .dictatedInput(event, frame, surfaceRevision, dictationEpoch):
@@ -260,17 +262,6 @@ extension WorkspaceStore {
         } catch {
             return false
         }
-    }
-
-    private func sendQueuedUnlockAnswer(
-        _ answer: UnlockApprovalPayload,
-        frame: WireFrame,
-        over transport: any ClientTransportSession
-    ) async {
-        guard answer.biometricOutcome != .authenticated || macUnlockState.activeRequestID == answer.requestID else {
-            return
-        }
-        try? await transport.sendFrame(frame)
     }
 
     private func sendOrdinaryInput(
