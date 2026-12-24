@@ -122,7 +122,10 @@ struct HostBiometricUnlockSurfaceTests {
         _ = try await harness.awaitLockState()
 
         await harness.captureSource.releaseBlockedStopCapture()
-        try await Task.sleep(for: .milliseconds(30))
+        try await waitUntilMain {
+            await harness.captureSource.startCallCount() == startsBeforeInactive + 1
+                && harness.controller.isCaptureActive
+        }
 
         #expect(harness.controller.isCaptureActive == true)
         #expect(await harness.captureSource.startCallCount() == startsBeforeInactive + 1)

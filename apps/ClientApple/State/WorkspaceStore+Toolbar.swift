@@ -1,4 +1,3 @@
-import CoreProtocol
 import Foundation
 
 extension WorkspaceStore {
@@ -37,45 +36,5 @@ extension WorkspaceStore {
         let normalized = configuration.normalized()
         touchAndToolbar.toolbarConfiguration = normalized
         KeyboardToolbarPreference.save(normalized, to: productivityConfig.toolbarDefaults)
-    }
-
-    func beginHeldOnScreenModifier(_ modifier: ToolbarModifierKey) async {
-        guard connectionState.isConnected,
-              activeTransport != nil,
-              isWorkspaceFocused,
-              isEffectiveInputEnabled,
-              readyInputSurfaceRevision != nil
-        else {
-            return
-        }
-        let events = keyboardForwarder.beginHeldOnScreenModifier(modifier)
-        guard !events.isEmpty else {
-            return
-        }
-        await dispatchInputEvents(events)
-    }
-
-    func endHeldOnScreenModifier(_ modifier: ToolbarModifierKey) async {
-        let events = keyboardForwarder.endHeldOnScreenModifier(modifier)
-        guard !events.isEmpty else {
-            return
-        }
-        await dispatchInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
-    }
-
-    func triggerToolbarShortcut(_ preset: ToolbarShortcutPreset) async {
-        guard connectionState.isConnected,
-              activeTransport != nil,
-              isWorkspaceFocused,
-              isEffectiveInputEnabled,
-              readyInputSurfaceRevision != nil
-        else {
-            return
-        }
-        let events = keyboardForwarder.triggerShortcut(
-            scancode: preset.scancode,
-            modifiers: preset.modifiers
-        )
-        await dispatchInputEvents(events, allowKeyUpCleanup: true)
     }
 }

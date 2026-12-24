@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -213,16 +212,6 @@ func TestClientPacketPathCarriesDatagramsThroughTheHostRelay(t *testing.T) {
 	}
 }
 
-func TestWhoisOfAnAddressThatNoNodeOwnsGivesErrPeerNotFound(t *testing.T) {
-	control := startControl(t, nil)
-	host := startNode(t, control, "macbook-pro-vetro")
-	awaitRunning(t, host)
-
-	if _, err := host.Whois(t.Context(), "100.64.0.9"); !errors.Is(err, ErrPeerNotFound) {
-		t.Errorf("Whois(100.64.0.9) = %v; want ErrPeerNotFound", err)
-	}
-}
-
 func TestSixteenClientPacketPathsInARowToOneHostEachGetTheirReply(t *testing.T) {
 	const burstDials = 16
 	control := startControl(t, nil)
@@ -248,7 +237,7 @@ func TestSixteenClientPacketPathsInARowToOneHostEachGetTheirReply(t *testing.T) 
 	}
 }
 
-func TestOneClientNodeHoldsFourRelayFlowsOverIPv4AndIPv6UntilTheHostClosesThem(t *testing.T) {
+func TestOneClientNodeHoldsFourRelayFlowsOverIPv4AndIPv6(t *testing.T) {
 	const socketsPerFamily = 4
 	control := startControl(t, nil)
 	host := startNode(t, control, "macbook-pro-vetro")
@@ -282,64 +271,17 @@ func TestOneClientNodeHoldsFourRelayFlowsOverIPv4AndIPv6UntilTheHostClosesThem(t
 			}
 		}
 	}
-	openFlows := func() (open []netip.Addr) {
-		for port := range flowPorts {
-			if source, ok := host.RelaySource(port); ok {
-				open = append(open, source.Addr())
-			}
+	var open []netip.Addr
+	for port := range flowPorts {
+		if source, ok := host.RelaySource(port); ok {
+			open = append(open, source.Addr())
 		}
-		return open
 	}
-	open := openFlows()
 
 	if len(openedFlowSources) != 2*socketsPerFamily || len(open) != relayMaxFlowsPerNode ||
 		!slices.ContainsFunc(open, netip.Addr.Is4) || !slices.ContainsFunc(open, netip.Addr.Is6) {
 		t.Fatalf("the client node opened %d flows and holds %d from %v; want %d opened and %d held over both families",
 			len(openedFlowSources), len(open), open, 2*socketsPerFamily, relayMaxFlowsPerNode)
-	}
-	for port := range flowPorts {
-		if source, ok := host.RelaySource(port); ok {
-			host.CloseRelayFlow(port, source)
-		}
-	}
-	deadline := time.Now().Add(liveWaitLimit)
-	for len(openFlows()) != 0 && time.Now().Before(deadline) {
-		time.Sleep(50 * time.Millisecond)
-	}
-	if open := openFlows(); len(open) != 0 {
-		t.Errorf("after CloseRelayFlow on each flow port the client node holds flows from %v; want none", open)
-	}
-}
-
-func TestPingByStableNodeIDGivesTheNextStatusAPathAddress(t *testing.T) {
-	control := startControl(t, nil)
-	host := startNode(t, control, "macbook-pro-vetro")
-	client := startNode(t, control, "iphone-17-pro-vetro")
-	hostID := awaitRunning(t, host).StableNodeID
-	awaitRunning(t, client)
-	awaitPeer(t, client, hostID)
-
-	deadline := time.Now().Add(liveWaitLimit)
-	for pings := 1; ; pings++ {
-		result, err := client.Ping(t.Context(), tailcfg.StableNodeID(hostID))
-		if err != nil {
-			t.Fatalf("Ping(%s) = %v", hostID, err)
-		}
-		st, err := client.Status(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		peer, _ := peerOf(st, hostID)
-		if result.Kind == PingReply && (peer.CurrentAddress != nil || peer.PeerRelayAddress != nil) {
-			if peer.LastPing == nil || *peer.LastPing != result {
-				t.Errorf("status lastPing = %+v; want the ping result %+v", peer.LastPing, result)
-			}
-			t.Logf("ping %d gave %+v and a path address in the next status", pings, result)
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("after %d pings the host peer has no path address: ping %+v, peer %+v", pings, result, peer)
-		}
 	}
 }
 

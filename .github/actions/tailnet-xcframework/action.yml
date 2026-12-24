@@ -1,0 +1,48 @@
+name: VetroTailnetGo.xcframework
+description: Restore the library that matches the Go sources and the committed checksum, or build it.
+inputs:
+  verify:
+    description: Prove a reproducible build when the store has no library for these sources, and store it.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Read the Xcode build
+      id: xcode
+      shell: bash
+      run: xcodebuild -version | sed -n 's/^Build version /build=/p' >> "$GITHUB_OUTPUT"
+
+    - name: Restore the library
+      id: store
+      uses: actions/cache/restore@v6
+      with:
+        path: Packages/VetroTailnet/build/VetroTailnetGo.xcframework
+        key: tailnet-xcframework-${{ steps.xcode.outputs.build }}-${{ hashFiles('Packages/VetroTailnet/go/**', '!Packages/VetroTailnet/go/**/*_test.go', 'Packages/VetroTailnet/headers/**', 'Packages/VetroTailnet/VetroTailnetGo.xcframework.sha256', 'scripts/build-tailnet-xcframework.sh') }}
+
+    - name: Install Go
+      if: steps.store.outputs.cache-hit != 'true'
+      uses: actions/setup-go@v7
+      with:
+        go-version-file: Packages/VetroTailnet/go/go.mod
+        cache: false
+
+    - name: Build the library
+      if: steps.store.outputs.cache-hit != 'true' && inputs.verify != 'true'
+      shell: bash
+      run: ./scripts/build-tailnet-xcframework.sh
+
+    - name: Prove a reproducible build
+      if: steps.store.outputs.cache-hit != 'true' && inputs.verify == 'true'
+      shell: bash
+      run: ./scripts/build-tailnet-xcframework.sh --verify
+
+    - name: Check the library against the committed checksum
+      shell: bash
+      run: ./scripts/build-tailnet-xcframework.sh --check
+
+    - name: Store the proved library
+      if: steps.store.outputs.cache-hit != 'true' && inputs.verify == 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: Packages/VetroTailnet/build/VetroTailnetGo.xcframework
+        key: ${{ steps.store.outputs.cache-primary-key }}

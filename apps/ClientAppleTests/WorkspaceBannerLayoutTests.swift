@@ -1,0 +1,84 @@
+import CoreGraphics
+import CoreProtocol
+import SwiftUI
+import Testing
+import UIKit
+@testable import VetroClient
+
+@MainActor
+@Suite("Workspace Status Banners", .serialized, .timeLimit(.minutes(1)))
+struct WorkspaceBannerLayoutTests {
+    @Test("A banner stays on the picture and clear of every control [control:banner-clear-of-controls]", arguments: [
+        ScreenView.split, .full
+    ])
+    func bannerStaysClearOfControls(view: ScreenView) async throws {
+        let measured = try await measure(
+            view: view,
+            observation: .unavailable,
+            size: CGSize(width: 402, height: 874)
+        )
+        #expect(measured.videoFrame.insetBy(dx: -1, dy: -1).contains(measured.statusBannerFrame))
+        #expect(!measured.statusBannerFrame.intersects(measured.toolButtonFrame))
+        #expect(!measured.statusBannerFrame.intersects(measured.keyboardFrame))
+    }
+
+    @Test("A banner stays in the picture pane of an open fold [control:banner-clear-of-crease]")
+    func bannerStaysClearOfCrease() async throws {
+        let crease = CGRect(x: 338, y: 0, width: 24, height: 420)
+        let measured = try await measure(
+            view: .split,
+            observation: FoldObservation(
+                hingePosture: .fullyOpen,
+                hingeAngleDegrees: 180,
+                divisionRegion: FoldDivisionRegion(frame: crease, isActive: true)
+            ),
+            size: CGSize(width: 700, height: 420)
+        )
+        #expect(!measured.statusBannerFrame.intersects(crease))
+        #expect(measured.videoFrame.insetBy(dx: -1, dy: -1).contains(measured.statusBannerFrame))
+    }
+
+    private func measure(
+        view: ScreenView,
+        observation: FoldObservation,
+        size: CGSize
+    ) async throws -> WorkspaceMeasuredFrames {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false
+        )
+        let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
+        store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
+        store.applyScreenSetup(ScreenSetup(model: .pointer, view: view, isKeyboardShown: true))
+        store.productivity.dictationState = .listening(volatileText: "Testing dictation")
+        return try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: size)) { window in
+            var measured = WorkspaceMeasuredFrames()
+            let host = UIHostingController(rootView: WorkspaceRootView(
+                store: store,
+                foldObservationOverride: observation,
+                onMeasuredFramesChange: { measured = $0 }
+            ))
+            host.safeAreaRegions = []
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            try await waitUntil {
+                window.layoutIfNeeded()
+                return measured.statusBannerFrame.height > 20
+                    && measured.toolButtonFrame.width > 40
+                    && measured.videoFrame.width > 100
+            }
+            return measured
+        }
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !condition() {
+            try #require(ContinuousClock.now < deadline, "The layout did not settle")
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+}

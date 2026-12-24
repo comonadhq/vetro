@@ -219,6 +219,7 @@ private extension ClientFailoverInvalidationTests {
         harness.monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
         harness.store.beginAutomaticFailover(for: harness.record, reason: "invalidation check")
         await harness.gate.waitUntilEntered()
+        let staleFailover = harness.store.failoverTask
 
         switch trigger {
         case .disconnect:
@@ -245,8 +246,9 @@ private extension ClientFailoverInvalidationTests {
         }
 
         await harness.gate.release()
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(await harness.staleTransport.closed)
+        await staleFailover?.value
+        try await waitUntilFailoverCondition { await harness.staleTransport.closed }
+        await harness.store.failoverTask?.value
         if trigger == .hostSwitch {
             #expect(harness.store.activeConnectedHostPublicKeyHex == harness.otherHost.publicKeyHex)
             await harness.store.disconnect(reason: "cleanup")
@@ -279,10 +281,11 @@ private extension ClientFailoverInvalidationTests {
         await store.loadPairedHosts()
         try await store.connect(to: record, preferredRoute: .localNetwork(host: "192.168.1.30", port: 54321))
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        let receiveLoop = try #require(store.receiveLoopTask)
         let revokePayload = try ControlMessage.revokeSession(reason: .peerRevoked).encode()
         try await activeTransport.enqueueInbound(WireFrame(channel: .control, payload: revokePayload))
-        try await waitUntilFailoverCondition { store.connectionState == .disconnected }
-        try await Task.sleep(for: .milliseconds(50))
+        await receiveLoop.value
+        #expect(store.connectionState == .disconnected)
         #expect(probeCount.withLock { $0 } == 0)
         #expect(store.failoverStatus == .idle)
     }

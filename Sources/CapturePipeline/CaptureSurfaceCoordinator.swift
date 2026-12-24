@@ -14,7 +14,7 @@
         let inputEngine: InputEngine
     }
 
-    private struct WindowFrameEvent: Sendable {
+    struct WindowFrameEvent: Sendable {
         let buffer: CapturedPixelBuffer
         let timestampUs: UInt64
         let geometry: CapturedWindowFrameGeometry?
@@ -45,6 +45,7 @@
                 return false
             }
             activeSurfaceRevision = revision
+            latestFrame = nil
             pendingForceKeyframe = true
             return true
         }
@@ -283,6 +284,25 @@
             context: WindowStreamContext,
             onGeometryChanged: @escaping @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
         ) async {
+            guard isCapturing, captureEpoch == context.epoch, isNewestCapture(frame.timestampUs) else {
+                return
+            }
+            var next: WindowFrameEvent? = frame
+            while let current = next {
+                next = nil
+                await sendWindowFrame(current, context: context, onGeometryChanged: onGeometryChanged)
+                if captureEpoch == context.epoch, !isUpdatingWindowGeometry {
+                    next = heldWindowFrame
+                    heldWindowFrame = nil
+                }
+            }
+        }
+
+        private func sendWindowFrame(
+            _ frame: WindowFrameEvent,
+            context: WindowStreamContext,
+            onGeometryChanged: @escaping @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
+        ) async {
             guard isCapturing,
                   captureEpoch == context.epoch,
                   activeOwnerID == context.ownerID,
@@ -290,10 +310,16 @@
             else {
                 return
             }
-            guard !isUpdatingWindowGeometry, let geometry = frame.geometry else {
+            guard let geometry = frame.geometry else {
                 droppedFrameCount &+= 1
                 return
             }
+            guard !isUpdatingWindowGeometry else {
+                droppedFrameCount &+= 1
+                heldWindowFrame = frame
+                return
+            }
+            heldWindowFrame = nil
             if lastWindowGeometry == nil {
                 guard await commitInitialWindowGeometry(geometry, context: context) else {
                     droppedFrameCount &+= 1
@@ -319,7 +345,7 @@
                 }
                 lastWindowGeometry = geometry
             }
-            await handleCapturedFrame(frame.buffer, timestampUs: frame.timestampUs, epoch: context.epoch)
+            await storeAndSend(frame.buffer, timestampUs: frame.timestampUs, epoch: context.epoch)
         }
 
         private func commitInitialWindowGeometry(
@@ -363,17 +389,15 @@
             else {
                 return
             }
-            if reason == .userStopped {
-                captureEpoch &+= 1
-                let previous = detachActiveResources()
-                lastInactiveReason = InactiveStreamRecord(
-                    ownerID: context.ownerID,
-                    streamID: context.streamID,
-                    reason: .userStopped
-                )
-                await captureSource.stopCapture(streamID: context.streamID)
-                await previous.encoder?.invalidate()
-            }
+            captureEpoch &+= 1
+            let previous = detachActiveResources()
+            lastInactiveReason = InactiveStreamRecord(
+                ownerID: context.ownerID,
+                streamID: context.streamID,
+                reason: reason
+            )
+            await captureSource.stopCapture(streamID: context.streamID)
+            await previous.encoder?.invalidate()
             if let onInactiveWithReason = callbacks.onWindowInactiveWithReason {
                 await onInactiveWithReason(context.ownerID, context.streamID, reason)
             } else if reason != .userStopped {

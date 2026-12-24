@@ -111,11 +111,13 @@
                 CongestionSnapshot(rttMs: 25, pendingMediaFrames: 0, packetLossRatio: 0.0)
             )
             #expect(recovered.frameAction == .forceKeyframe)
+            try await waitUntil { receivedPackets.withLock { $0.count } == 2 }
+            #expect(receivedPackets.withLock { $0.map(\.timestampUs) } == [100_000, 120_000])
+            #expect(receivedPackets.withLock { $0[1].isKeyframe } == true)
 
             let buffer3 = try makeSyntheticPixelBuffer(width: 640, height: 360, fillByte: 0x90)
             await fakeSource.emitFrame(buffer3, timestampUs: 140_000)
-            try await waitUntil { receivedPackets.withLock { $0.count } >= 2 }
-            #expect(receivedPackets.withLock { $0[1].isKeyframe } == true)
+            try await waitUntil { receivedPackets.withLock { $0.count } == 3 }
 
             await coordinator.stop()
             #expect(await coordinator.isCapturing == false)
@@ -123,7 +125,7 @@
             let buffer4 = try makeSyntheticPixelBuffer(width: 640, height: 360, fillByte: 0xB0)
             await fakeSource.emitLateFrameAfterStop(buffer4, timestampUs: 160_000)
             try await Task.sleep(for: .milliseconds(25))
-            #expect(receivedPackets.withLock { $0.count } == 2)
+            #expect(receivedPackets.withLock { $0.count } == 3)
         }
 
         @Test("VideoEncoderConfiguration rejects non-positive dimensions, frame rate, and bitrate")
@@ -413,19 +415,5 @@
             memset(baseAddress, Int32(fillByte), bytesPerRow * height)
         }
         return CapturedPixelBuffer(buffer)
-    }
-
-    private func waitUntil(
-        timeout: Duration = .seconds(2),
-        condition: @Sendable () async -> Bool
-    ) async throws {
-        let deadline = ContinuousClock.now + timeout
-        while ContinuousClock.now < deadline {
-            if await condition() {
-                return
-            }
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        Issue.record("Timed out waiting for async capture condition")
     }
 #endif

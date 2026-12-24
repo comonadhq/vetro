@@ -131,7 +131,7 @@ extension HostBiometricUnlockCoordinator {
     }
 
     func checkChallengePreconditions(gates: UnlockRuntimeGates) -> UnlockActionStatus? {
-        guard isOptedIn, gates.isPeerPaired else { return .refusedNotOptedIn }
+        guard isOptedIn, !hasPendingErase, gates.isPeerPaired else { return .refusedNotOptedIn }
         guard gates.isAccessibilityTrusted else { return .refusedAccessibilityDenied }
         guard !gates.isViewOnly else { return .refusedViewOnly }
         guard gates.unlockSessionState.isEligibleForRemoteUnlock else { return .refusedNotLocked }
@@ -139,7 +139,7 @@ extension HostBiometricUnlockCoordinator {
     }
 
     func checkLiveApprovalGates(hooks: UnlockExecutionHooks, expectedEpoch: UInt64) -> UnlockActionStatus? {
-        guard isOptedIn else { return .refusedNotOptedIn }
+        guard isOptedIn, !hasPendingErase else { return .refusedNotOptedIn }
         guard hooks.isAccessibilityTrusted() else { return .refusedAccessibilityDenied }
         guard !hooks.isViewOnly() else { return .refusedViewOnly }
         guard hooks.unlockSessionState().isEligibleForRemoteUnlock else { return .refusedNotLocked }

@@ -8,6 +8,9 @@ struct PredictedCursorState: Equatable, Sendable {
     private(set) var normalizedPosition: CGPoint
     private(set) var zoomScale: CGFloat
     private(set) var viewportOffset: CGPoint
+    private(set) var pictureLift: CGFloat = 0
+    private(set) var isMousePointer = false
+    private(set) var settledZoomCount = 0
     var isHoldCueActive: Bool
     var isDragging: Bool
 
@@ -26,21 +29,12 @@ struct PredictedCursorState: Equatable, Sendable {
     }
 
     @discardableResult
-    mutating func applyRelativeDelta(
-        dx: CGFloat,
-        dy: CGFloat,
-        surfaceSize: CGSize,
-        sensitivity: CGFloat = 1.15
-    ) -> CGPoint {
-        let width = max(surfaceSize.width, 1)
-        let height = max(surfaceSize.height, 1)
-        let scaledDeltaX = (dx * sensitivity) / width
-        let scaledDeltaY = (dy * sensitivity) / height
-        let nextPoint = CGPoint(
-            x: normalizedPosition.x + scaledDeltaX,
-            y: normalizedPosition.y + scaledDeltaY
-        )
-        normalizedPosition = Self.clampedUnitPoint(nextPoint)
+    mutating func movePointer(by delta: CGVector, pictureSize: CGSize) -> CGPoint {
+        normalizedPosition = Self.clampedUnitPoint(CGPoint(
+            x: normalizedPosition.x + delta.dx / (max(pictureSize.width, 1) * zoomScale),
+            y: normalizedPosition.y + delta.dy / (max(pictureSize.height, 1) * zoomScale)
+        ))
+        isMousePointer = false
         followPointerWithinViewport()
         return normalizedPosition
     }
@@ -49,10 +43,11 @@ struct PredictedCursorState: Equatable, Sendable {
     mutating func applyAbsolutePosition(
         normalizedX: CGFloat,
         normalizedY: CGFloat,
-        followViewport: Bool = true
+        isFromMouse: Bool = true
     ) -> CGPoint {
         normalizedPosition = Self.clampedUnitPoint(CGPoint(x: normalizedX, y: normalizedY))
-        if followViewport {
+        isMousePointer = isFromMouse
+        if isFromMouse {
             followPointerWithinViewport()
         }
         return normalizedPosition
@@ -76,6 +71,7 @@ struct PredictedCursorState: Equatable, Sendable {
     mutating func setZoomScale(_ scale: CGFloat, centeredAt center: CGPoint) {
         zoomScale = Self.clampedZoomScale(scale)
         recenterViewport(around: center)
+        settleZoom()
     }
 
     mutating func setZoomScale(
@@ -90,7 +86,7 @@ struct PredictedCursorState: Equatable, Sendable {
             viewportOffset = .zero
             return
         }
-        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        let fitted = shownPictureRect(videoSize: videoSize, in: containerSize)
         guard fitted.width > 0, fitted.height > 0 else {
             recenterViewportForPointer()
             return
@@ -119,6 +115,10 @@ struct PredictedCursorState: Equatable, Sendable {
         )
     }
 
+    mutating func settleZoom() {
+        settledZoomCount += 1
+    }
+
     mutating func resetCueAndDrag() {
         isHoldCueActive = false
         isDragging = false
@@ -137,6 +137,41 @@ struct PredictedCursorState: Equatable, Sendable {
         let originX = (containerSize.width - fittedWidth) * 0.5
         let originY = (containerSize.height - fittedHeight) * 0.5
         return CGRect(x: originX, y: originY, width: fittedWidth, height: fittedHeight)
+    }
+
+    func shownPictureRect(videoSize: CGSize, in containerSize: CGSize) -> CGRect {
+        Self.fittedVideoRect(videoSize: videoSize, in: containerSize).offsetBy(dx: 0, dy: -pictureLift)
+    }
+
+    mutating func keepPointer(in band: ClosedRange<CGFloat>?, videoSize: CGSize, containerSize: CGSize) {
+        pictureLift = lift(keepingPointerIn: band, videoSize: videoSize, containerSize: containerSize)
+    }
+
+    mutating func movePicture(toLift lift: CGFloat) {
+        pictureLift = lift
+    }
+
+    func lift(
+        keepingPointerIn band: ClosedRange<CGFloat>?,
+        videoSize: CGSize,
+        containerSize: CGSize,
+        startsFresh: Bool = false
+    ) -> CGFloat {
+        guard let band, !isMousePointer else {
+            return 0
+        }
+        var start = self
+        if startsFresh {
+            start.pictureLift = 0
+        }
+        guard isCursorVisibleInViewport else {
+            return start.pictureLift
+        }
+        let pointerY = start.cursorPoint(in: containerSize, videoSize: videoSize).y
+        if pointerY > band.upperBound {
+            return start.pictureLift + pointerY - band.upperBound
+        }
+        return max(0, start.pictureLift - max(0, band.lowerBound - pointerY))
     }
 
     var isCursorVisibleInViewport: Bool {
@@ -162,13 +197,13 @@ struct PredictedCursorState: Equatable, Sendable {
     }
 
     func cursorPoint(in containerSize: CGSize, videoSize: CGSize) -> CGPoint {
-        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        let fitted = shownPictureRect(videoSize: videoSize, in: containerSize)
         let localPoint = cursorPoint(in: fitted.size)
         return CGPoint(x: fitted.origin.x + localPoint.x, y: fitted.origin.y + localPoint.y)
     }
 
     func normalizedPoint(for containerPoint: CGPoint, in containerSize: CGSize, videoSize: CGSize) -> CGPoint {
-        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        let fitted = shownPictureRect(videoSize: videoSize, in: containerSize)
         guard fitted.width > 0, fitted.height > 0 else {
             return normalizedPosition
         }

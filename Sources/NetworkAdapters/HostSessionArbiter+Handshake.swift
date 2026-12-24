@@ -76,8 +76,7 @@ extension HostSessionArbiter {
         mediaRegistrar: MediaSubsessionRegistrar?
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         let ticket = try await pairingRegistry.consume(ticketID: ticketID, nowUnixSeconds: clock())
-        let responderResult = try runResponderNoiseHandshake(
-            hostStaticKey: hostStaticKey,
+        let responderResult = try runArbiterNoiseHandshake(
             pattern: .ikPSK2,
             preSharedKey: ticket.preSharedKey,
             noiseMessage1: noiseMessage1,
@@ -85,12 +84,10 @@ extension HostSessionArbiter {
         )
         let remoteKey = responderResult.transport.remoteStaticPublicKey
         let attemptRevocationGeneration = revocationGenerations[remoteKey] ?? 0
-        let attemptID: UUID
         do throws(NetworkAdapterError) {
             try await requireUnmarkedPeer(remoteKey)
-            attemptID = try reserveHandshakeSlot(
+            try ensureHandshakeSlotAvailable(
                 for: remoteKey,
-                on: channel,
                 listenerID: routeContext.listenerID,
                 acceptedEpoch: routeContext.acceptedEpoch,
                 expectedRevocationGeneration: attemptRevocationGeneration
@@ -101,16 +98,18 @@ extension HostSessionArbiter {
             }
             throw error
         }
-        defer { releaseHandshakeSlot(attemptID) }
 
-        let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
-        try await channel.sendHandshakeBytes(message2Bytes)
-
-        var transport = responderResult.transport
-        let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
-        try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
-        do throws(NetworkAdapterError) {
-            try ensurePendingAttemptValid(attemptID)
+        var transport = try await sendMessage2AndConfirm(responder: responderResult, on: channel)
+        let confirmedContext = ConfirmedHandshakeContext(
+            remoteKey: remoteKey,
+            routeContext: routeContext,
+            expectedRevocationGeneration: attemptRevocationGeneration,
+            channel: channel
+        )
+        return try await withConfirmedHandshakeSlot(
+            confirmedContext,
+            transport: &transport
+        ) { attemptID, session throws(NetworkAdapterError) in
             try await verifyPairingApprovals(
                 attemptID: attemptID,
                 ticket: ticket,
@@ -125,12 +124,7 @@ extension HostSessionArbiter {
                 channel: channel,
                 mediaRegistrar: mediaRegistrar
             )
-            return try await persistAndInstallPairedPeer(persistContext, transport: &transport)
-        } catch {
-            if error == .unauthorizedPeer || error == .hostBusy {
-                await sendAuthenticatedFinalRejection(error.rejectionCode, transport: &transport, on: channel)
-            }
-            throw error
+            return try await persistAndInstallPairedPeer(persistContext, transport: &session)
         }
     }
 
@@ -149,6 +143,15 @@ extension HostSessionArbiter {
         routeContext: PeerRouteContext,
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) {
+        defer {
+            if activePairingOfferID == ticket.offerID {
+                activePairingOfferID = nil
+            }
+            pairingRegistry.retireOffer(offerID: ticket.offerID)
+        }
+        guard activePairingOfferID == ticket.offerID, pairingRegistry.isOfferCurrent(ticket.offerID) else {
+            throw supersededOfferRejectionError(ticket: ticket, routeContext: routeContext)
+        }
         let sas = responderResult.transport.shortAuthenticationString
         if ticket.mode.requiresManualSASConfirmation {
             let confirmed = await awaitManualSASConfirmation(
@@ -176,6 +179,19 @@ extension HostSessionArbiter {
             }
             try ensurePendingAttemptValid(attemptID)
         }
+    }
+
+    private func supersededOfferRejectionError(
+        ticket: PairingTicket,
+        routeContext: PeerRouteContext
+    ) -> NetworkAdapterError {
+        if ticket.mode.requiresManualSASConfirmation {
+            return .manualVerificationDenied
+        }
+        if routeContext.requiresQuickTunnelApproval {
+            return .quickTunnelApprovalDenied
+        }
+        return .pairingNotActive
     }
 
     private func persistAndInstallPairedPeer(
@@ -264,8 +280,7 @@ extension HostSessionArbiter {
         on channel: any HostSessionWireChannel,
         mediaRegistrar: MediaSubsessionRegistrar?
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
-        let responderResult = try runResponderNoiseHandshake(
-            hostStaticKey: hostStaticKey,
+        let responderResult = try runArbiterNoiseHandshake(
             pattern: .ik,
             preSharedKey: nil,
             noiseMessage1: noiseMessage1,
@@ -273,7 +288,6 @@ extension HostSessionArbiter {
         )
         let remoteKey = responderResult.transport.remoteStaticPublicKey
         let expectedRevocationGeneration = revocationGenerations[remoteKey] ?? 0
-        let attemptID: UUID
         do throws(NetworkAdapterError) {
             try await requireUnmarkedPeer(remoteKey)
             let peers = try await peerStore.loadPeers()
@@ -281,9 +295,8 @@ extension HostSessionArbiter {
             guard responderResult.transport.isRemoteStaticAuthorized(in: allowedKeys) else {
                 throw .unauthorizedPeer
             }
-            attemptID = try reserveHandshakeSlot(
+            try ensureHandshakeSlotAvailable(
                 for: remoteKey,
-                on: channel,
                 listenerID: routeContext.listenerID,
                 acceptedEpoch: routeContext.acceptedEpoch,
                 expectedRevocationGeneration: expectedRevocationGeneration
@@ -294,16 +307,18 @@ extension HostSessionArbiter {
             }
             throw error
         }
-        defer { releaseHandshakeSlot(attemptID) }
 
-        let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
-        try await channel.sendHandshakeBytes(message2Bytes)
-
-        var transport = responderResult.transport
-        let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
-        try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
-        do throws(NetworkAdapterError) {
-            try ensurePendingAttemptValid(attemptID)
+        var transport = try await sendMessage2AndConfirm(responder: responderResult, on: channel)
+        let confirmedContext = ConfirmedHandshakeContext(
+            remoteKey: remoteKey,
+            routeContext: routeContext,
+            expectedRevocationGeneration: expectedRevocationGeneration,
+            channel: channel
+        )
+        return try await withConfirmedHandshakeSlot(
+            confirmedContext,
+            transport: &transport
+        ) { attemptID, session throws(NetworkAdapterError) in
             try await saveTailnetNodeID(
                 of: remoteKey,
                 routeContext: routeContext,
@@ -319,13 +334,20 @@ extension HostSessionArbiter {
                 mediaRegistrar: mediaRegistrar,
                 mediaSubsession: responderResult.mediaSubsession
             )
-            return try await installActiveSession(request, transport: &transport)
-        } catch {
-            if error == .unauthorizedPeer || error == .hostBusy {
-                await sendAuthenticatedFinalRejection(error.rejectionCode, transport: &transport, on: channel)
-            }
-            throw error
+            return try await installActiveSession(request, transport: &session)
         }
+    }
+
+    private func sendMessage2AndConfirm(
+        responder: ResponderHandshakeOutput,
+        on channel: any HostSessionWireChannel
+    ) async throws(NetworkAdapterError) -> TransportSession {
+        let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responder.message2).encode()
+        try await channel.sendHandshakeBytes(message2Bytes)
+        var transport = responder.transport
+        let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
+        try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
+        return transport
     }
 
     private func saveTailnetNodeID(
@@ -361,8 +383,7 @@ extension HostSessionArbiter {
         on channel: any HostSessionWireChannel,
         mediaProbeRegistrar: MediaProbeRegistrar?
     ) async throws(NetworkAdapterError) {
-        let responderResult = try runResponderNoiseHandshake(
-            hostStaticKey: hostStaticKey,
+        let responderResult = try runArbiterNoiseHandshake(
             pattern: .ik,
             preSharedKey: nil,
             noiseMessage1: noiseMessage1,
@@ -425,12 +446,19 @@ extension HostSessionArbiter {
             abort: { Task { await channel.close() } },
             waitForClosure: { await channel.close() }
         )
-        return try await withSocketDeadline(
+        let confirmation = try await withSocketDeadline(
             deadlineFromNow(seconds: handshakeTimeoutSeconds),
             lifetime: lifetime
         ) {
             try await channel.readHandshakeConfirmation()
         }
+        guard confirmation.count <= HandshakeConfirmation.maxConfirmationCiphertextBytes else {
+            throw .messageTooLarge(
+                maxBytes: HandshakeConfirmation.maxConfirmationCiphertextBytes,
+                actual: confirmation.count
+            )
+        }
+        return confirmation
     }
 
     func sendAuthenticatedPreConfirmRejection(

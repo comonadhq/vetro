@@ -111,6 +111,7 @@ struct HostDisplayFocusRound4Tests {
     @Test("Disconnect releases virtual display even when capture stop hangs")
     func disconnectReleasesVirtualDisplayWhenCaptureStopHangs() async throws {
         let fixture = try await startSessionWithVirtualDisplay()
+        fixture.controller.teardownStepCap = .milliseconds(20)
         let stopGate = Round4PauseGate()
         await stopGate.armNext()
         await fixture.captureDouble.setOnStopHook { await stopGate.intercept() }
@@ -141,6 +142,7 @@ struct HostDisplayFocusRound4Tests {
     @Test("Preemption releases prior virtual display even when capture stop hangs")
     func preemptionReleasesVirtualDisplayWhenCaptureStopHangs() async throws {
         let fixture = try await startSessionWithVirtualDisplay()
+        fixture.controller.teardownStepCap = .milliseconds(20)
         let stopGate = Round4PauseGate()
         await stopGate.armNext()
         await fixture.captureDouble.setOnStopHook { await stopGate.intercept() }
@@ -234,6 +236,7 @@ struct HostDisplayFocusRound4Tests {
     @Test("Disconnect releases virtual display within shared deadline when input teardown stalls")
     func disconnectReleasesVirtualDisplayWhenInputTeardownStalls() async throws {
         let fixture = try await startSessionWithVirtualDisplay()
+        fixture.controller.teardownStepCap = .milliseconds(20)
         let policyGate = Round4PauseGate()
         await policyGate.armNext()
         let blockerTask = Task { @MainActor in

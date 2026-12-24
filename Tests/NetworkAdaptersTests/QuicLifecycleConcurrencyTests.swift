@@ -394,6 +394,7 @@ extension QuicLifecycleConcurrencyTests {
         #expect(await server.acceptedChannels.count == hostChannelsPerQuicClient)
 
         await server.stop()
+        #expect(await server.boundPort == nil)
         #expect(await server.acceptedChannels.isEmpty)
         let restartedPort = try await server.listen(port: 0)
 

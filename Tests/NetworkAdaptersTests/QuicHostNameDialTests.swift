@@ -27,118 +27,6 @@ struct QuicHostNameDialTests {
     func twoIPLiteralNameDialsConnectOnFormerClientPort(host: NWEndpoint.Host) async throws {
         try await expectTwoDialsConnectOnFormerClientPort(toward: host, earlierClientDial: host)
     }
-
-    @Test("Failed or cancelled former-port release stops the earlier Host listener")
-    func failedOrCancelledFormerPortReleaseStopsEarlierHost() async throws {
-        let simulatedFailure = NetworkAdapterError.listenerFailed("simulated probe failure")
-        let failureHost = HostQuicServer(hostStaticKey: NoisePrivateKey(), peerStore: InMemoryPeerStore())
-        let failureReleaseState = Mutex<(port: UInt16, boundPort: UInt16?)?>(nil)
-        await #expect(throws: simulatedFailure) {
-            _ = try await acquireFormerClientPort(
-                using: failureHost,
-                toward: .ipv4(.loopback),
-                bindScope: .ipv4,
-                releasePort: { _, port, _ in
-                    let boundPort = await failureHost.boundPort
-                    failureReleaseState.withLock { $0 = (port, boundPort) }
-                    throw simulatedFailure
-                }
-            )
-        }
-        let observedFailure = try #require(failureReleaseState.withLock { $0 })
-        #expect(observedFailure.port > 0)
-        #expect(observedFailure.boundPort == observedFailure.port)
-        #expect(await failureHost.boundPort == nil)
-
-        let cancelHost = HostQuicServer(hostStaticKey: NoisePrivateKey(), peerStore: InMemoryPeerStore())
-        let cancelReleaseState = Mutex<(port: UInt16, boundPort: UInt16?)?>(nil)
-        await #expect(throws: CancellationError.self) {
-            _ = try await acquireFormerClientPort(
-                using: cancelHost,
-                toward: .ipv4(.loopback),
-                bindScope: .ipv4,
-                releasePort: { _, port, _ in
-                    let boundPort = await cancelHost.boundPort
-                    cancelReleaseState.withLock { $0 = (port, boundPort) }
-                    throw CancellationError()
-                }
-            )
-        }
-        let observedCancel = try #require(cancelReleaseState.withLock { $0 })
-        #expect(observedCancel.port > 0)
-        #expect(observedCancel.boundPort == observedCancel.port)
-        #expect(await cancelHost.boundPort == nil)
-    }
-
-    @Test("UDP port release probe polls only on EADDRINUSE and reports other socket errors immediately")
-    func udpPortReleaseProbeReportsNonInUseErrorsImmediately() async throws {
-        let socketAttempts = Mutex(0)
-        var socketError: NetworkAdapterError?
-        do {
-            try await waitUntilUDPPortReleased(41234, bindScope: .ipv4) { _, _ in
-                socketAttempts.withLock { $0 += 1 }
-                return .failed(operation: "socket", code: EMFILE)
-            }
-        } catch let error as NetworkAdapterError {
-            socketError = error
-        }
-        #expect(socketAttempts.withLock { $0 } == 1)
-        #expect(socketError == .listenerFailed("former Client UDP port 41234 probe socket failed with errno \(EMFILE)"))
-
-        let optAttempts = Mutex(0)
-        var optError: NetworkAdapterError?
-        do {
-            try await waitUntilUDPPortReleased(41234, bindScope: .ipv6) { _, _ in
-                optAttempts.withLock { $0 += 1 }
-                return .failed(operation: "setsockopt", code: EINVAL)
-            }
-        } catch let error as NetworkAdapterError {
-            optError = error
-        }
-        #expect(optAttempts.withLock { $0 } == 1)
-        #expect(
-            optError == .listenerFailed("former Client UDP port 41234 probe setsockopt failed with errno \(EINVAL)")
-        )
-
-        let pollAttempts = Mutex(0)
-        try await waitUntilUDPPortReleased(41234, bindScope: nil) { _, _ in
-            let attempt = pollAttempts.withLock { current -> Int in
-                current += 1
-                return current
-            }
-            return attempt == 1 ? .inUse : .available
-        }
-        #expect(pollAttempts.withLock { $0 } == 2)
-    }
-
-    @Test("UDP port release probe throws CancellationError when cancelled before or during an available probe")
-    func udpPortReleaseProbeChecksCancellationBeforeAvailableProbe() async {
-        let preCancelProbeCalls = Mutex(0)
-        let preCancelled = Task {
-            withUnsafeCurrentTask { $0?.cancel() }
-            try await waitUntilUDPPortReleased(41234, bindScope: .ipv4) { _, _ in
-                preCancelProbeCalls.withLock { $0 += 1 }
-                return .available
-            }
-        }
-        await #expect(throws: CancellationError.self) {
-            try await preCancelled.value
-        }
-        #expect(preCancelProbeCalls.withLock { $0 } == 0)
-
-        let duringProbeCalls = Mutex(0)
-        let cancelledDuringProbe = Task {
-            try await waitUntilUDPPortReleased(41234, bindScope: .ipv4) { _, _ in
-                duringProbeCalls.withLock { $0 += 1 }
-                withUnsafeCurrentTask { $0?.cancel() }
-                return .available
-            }
-        }
-        await #expect(throws: CancellationError.self) {
-            try await cancelledDuringProbe.value
-        }
-        #expect(duringProbeCalls.withLock { $0 } == 1)
-    }
 }
 
 enum LoopbackAddress: String, CaseIterable, Sendable {
@@ -214,13 +102,12 @@ private func expectTwoDialsConnectOnFormerClientPort(
 func acquireFormerClientPort(
     using earlierHost: HostQuicServer,
     toward host: NWEndpoint.Host,
-    bindScope: LoopbackAddress? = nil,
-    releasePort: (NWEndpoint.Host, UInt16, LoopbackAddress?) async throws -> UInt16 = dialAndReleaseLocalPort
+    bindScope: LoopbackAddress? = nil
 ) async throws -> UInt16 {
     let earlierPort = try await earlierHost.listen(port: 0)
     let outcome: Result<UInt16, any Error>
     do {
-        outcome = try await .success(releasePort(host, earlierPort, bindScope))
+        outcome = try await .success(dialAndReleaseLocalPort(toward: host, port: earlierPort, bindScope: bindScope))
     } catch {
         outcome = .failure(error)
     }
@@ -228,10 +115,10 @@ func acquireFormerClientPort(
     return try outcome.get()
 }
 
-func dialAndReleaseLocalPort(
+private func dialAndReleaseLocalPort(
     toward host: NWEndpoint.Host,
     port: UInt16,
-    bindScope: LoopbackAddress? = nil
+    bindScope: LoopbackAddress?
 ) async throws -> UInt16 {
     let localPort = try await dialAndCancelQUICLocalPort(toward: host, port: port)
     try await waitUntilUDPPortReleased(localPort, bindScope: bindScope)
@@ -273,15 +160,13 @@ private enum UDPPortProbeOutcome: Equatable, Sendable {
 
 private func waitUntilUDPPortReleased(
     _ port: UInt16,
-    bindScope: LoopbackAddress?,
-    probe: (UInt16, LoopbackAddress?) -> UDPPortProbeOutcome = probeLocalUDPPort
+    bindScope: LoopbackAddress?
 ) async throws {
     let deadline = ContinuousClock.now + .seconds(5)
     while true {
         try Task.checkCancellation()
-        switch probe(port, bindScope) {
+        switch probeLocalUDPPort(port, bindScope: bindScope) {
         case .available:
-            try Task.checkCancellation()
             return
         case .inUse:
             guard ContinuousClock.now < deadline else {

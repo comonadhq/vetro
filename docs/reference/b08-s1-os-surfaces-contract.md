@@ -82,7 +82,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 | OSSURF-12 | `host-short-noise-power-action` | `apps/HostMacTests/HostShortPowerActionTests.swift` | "No-Session short Noise Lock and Sleep run with 0 Sessions" |
 | OSSURF-12 | `os-surface-power-intents` | `apps/ClientAppleTests/VetroPowerIntentsTests.swift` | "Power intents enforce requiresAuthentication, Face ID lock, locked Keychain, and view-only refusal with 0 desktop frames" |
 | OSSURF-12 | `widget-power-staleness` | `apps/ClientAppleTests/VetroPowerIntentsTests.swift` | "Widget power state marks stale at 5 minutes and preserves prior snapshot on write error" |
-| OSSURF-13 | `client-version-1-0` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "VetroClient builds with CFBundleShortVersionString 1.0" |
+| OSSURF-13 | `client-version-1-0` | `apps/ClientAppleTests/VetroClientSmokeTests.swift` | "VetroClient declares its Bonjour service and version 1.0" |
 | OSSURF-13 | `client-privacy-manifest` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "PrivacyInfo.xcprivacy declares required-reason APIs and zero tracking" |
 | OSSURF-13 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient and VetroWidgets Release archive verified" |
 | OSSURF-13 | `client-release-audit-isolation` | `scripts/verify-client-release-archive.sh` | "VetroClient and VetroWidgets Release archive verified" |

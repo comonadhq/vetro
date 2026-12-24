@@ -210,11 +210,11 @@ private extension HostLiveAccessibilityRevocationTests {
             await rigL.controller.evaluateInteractiveAccess(forSession: sidL)
         }
         let directDec = await rigR.controller.evaluateInteractiveAccess(forSession: sidR)
-        let snapL = await capturePolicySnapshot(rigL, sessionID: sidL, decision: leftDec)
-        let snapR = await capturePolicySnapshot(rigR, sessionID: sidR, decision: directDec)
+        let snapL = try await capturePolicySnapshot(rigL, sessionID: sidL, decision: leftDec)
+        let snapR = try await capturePolicySnapshot(rigR, sessionID: sidR, decision: directDec)
         #expect(snapL == snapR && snapL.decision == .refusedViewOnly)
         #expect(snapL.isForcedViewOnly && !snapL.careGateArmed && !snapL.fileGateActive)
-        #expect(snapL.frames == [.setInputEnabled(false)])
+        #expect(snapL.frames == [.setInputEnabled(false), .inputBlock(.accessibilityMissing)])
         #expect(await rigL.controller.ensureAccessibilityTrustedOrForceViewOnly() == false)
 
         let rigRight = try await LiveAccessibilityRig.makeConnected()
@@ -256,24 +256,28 @@ private extension HostLiveAccessibilityRevocationTests {
                 await rigR.controller.evaluateInteractiveAccess(forSession: sidR)
             }
         }
-        let snapL = await capturePolicySnapshot(rigL, sessionID: sidL, decision: decL)
-        let snapR = await capturePolicySnapshot(rigR, sessionID: sidR, decision: decR)
+        let snapL = try await capturePolicySnapshot(rigL, sessionID: sidL, decision: decL)
+        let snapR = try await capturePolicySnapshot(rigR, sessionID: sidR, decision: decR)
         #expect(snapL == snapR && snapL.decision == .refusedViewOnly)
         #expect(snapL.isForcedViewOnly && !snapL.careGateArmed && !snapL.fileGateActive)
-        #expect(snapL.frames == [.setInputEnabled(false)])
+        #expect(snapL.frames == [.setInputEnabled(false), .inputBlock(.accessibilityMissing)])
     }
 
     func capturePolicySnapshot(
         _ rig: LiveAccessibilityRig,
         sessionID: UUID,
         decision: InteractiveAccessDecision
-    ) async -> HostPolicySnapshot {
+    ) async throws -> HostPolicySnapshot {
+        let pong = ControlMessage.pong(timestampMs: 1)
+        try await sendControlMessage(.ping(timestampMs: 1), on: rig.client)
         var frames: [ControlMessage] = []
-        while let wire = await receiveFrameWithTimeout(on: rig.client, timeout: .milliseconds(80)) {
-            if wire.channel == .control, let message = try? ControlMessage.decode(wire.payload) {
-                frames.append(message)
+        while frames.last != pong {
+            let wire = try await rig.client.receiveFrame()
+            if wire.channel == .control {
+                try frames.append(ControlMessage.decode(wire.payload))
             }
         }
+        frames.removeLast()
         let careArmed = rig.controller.care.authorityGate.captureConfirmGrant(for: sessionID) != nil
         let fileActive = rig.controller.productivity.fileWriteAuthorityGate.map { !$0.gate.isRevoked } ?? false
         return HostPolicySnapshot(

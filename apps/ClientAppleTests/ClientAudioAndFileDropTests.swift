@@ -168,7 +168,8 @@ struct ClientAudioAndFileDropTests {
         #expect(await waitUntilClientCondition { await transport.sentControls.contains(.clientActivity(.background)) })
 
         await transport.deliverInbound(audioFrame)
-        try await Task.sleep(for: .milliseconds(30))
+        try await transport.deliverPing(timestampMs: 901)
+        #expect(await waitUntilClientCondition { await transport.sentControls.contains(.pong(timestampMs: 901)) })
         #expect(sink.playedBufferCount == 1)
         #expect(store.audioController.discardedPacketCount >= 1)
     }

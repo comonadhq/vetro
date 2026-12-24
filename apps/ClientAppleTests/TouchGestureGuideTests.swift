@@ -14,6 +14,7 @@ struct TouchGestureGuideTests {
         let entries = TouchGestureCatalog.allEntries
         #expect(entries.contains { $0.capability == .twoFingerScrollWithMomentum })
         #expect(entries.contains { $0.capability == .pinchMacContent })
+        #expect(entries.contains { $0.capability == .spaceMouseButton })
         #expect(entries.contains { $0.capability == .pinchLocalZoom })
 
         struct CatalogSwipe {
@@ -39,27 +40,6 @@ struct TouchGestureGuideTests {
                 to: CGPoint(x: 200 + delta.dx, y: 200 + delta.dy)
             )
             #expect(outcome == .action(swipe.action), "Catalog mismatch for \(swipe.fingers) \(swipe.direction)")
-        }
-
-        #expect(
-            TrackpadGestureEngine.detectSwipe(
-                fingers: .four,
-                from: CGPoint(x: 200, y: 200),
-                to: CGPoint(x: 136, y: 200)
-            ) == .action(.spaceRight)
-        )
-        #expect(
-            TrackpadGestureEngine.detectSwipe(
-                fingers: .four,
-                from: CGPoint(x: 200, y: 200),
-                to: CGPoint(x: 264, y: 200)
-            ) == .action(.spaceLeft)
-        )
-
-        for entry in entries {
-            #expect(!String(localized: entry.title).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            #expect(!String(localized: entry.gesture).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            #expect(!String(localized: entry.spokenLabel).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
 

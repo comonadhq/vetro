@@ -7,12 +7,19 @@ import VideoToolbox
 @testable import VetroClient
 
 enum TestVideoEncoderHelper {
-    private static let startCode = Data([0x00, 0x00, 0x00, 0x01])
-    private static let cachedH264Payloads = Mutex<(keyframe: Data, delta: Data)?>(nil)
+    typealias SamplePackets = (keyframe: VideoFramePacket, delta: VideoFramePacket)
 
-    static func encodeSamplePackets(codec: VideoCodec) throws -> (keyframe: VideoFramePacket, delta: VideoFramePacket) {
+    private static let startCode = Data([0x00, 0x00, 0x00, 0x01])
+    private static let cachedSamplePackets = Mutex<[VideoCodec: SamplePackets]>([:])
+
+    static func encodeSamplePackets(codec: VideoCodec) throws -> SamplePackets {
+        if let cached = cachedSamplePackets.withLock({ $0[codec] }) {
+            return cached
+        }
         let stream = try encodeStreamPackets(codec: codec, frameCount: 2)
-        return (stream[0], stream[1])
+        let packets: SamplePackets = (stream[0], stream[1])
+        cachedSamplePackets.withLock { $0[codec] = packets }
+        return packets
     }
 
     static func encodeStreamPackets(
@@ -272,13 +279,8 @@ enum TestVideoEncoderHelper {
 
 extension TestVideoEncoderHelper {
     static func cachedH264KeyframeAndDeltaPayloads() throws -> (keyframe: Data, delta: Data) {
-        if let cached = cachedH264Payloads.withLock({ $0 }) {
-            return cached
-        }
         let pair = try encodeSamplePackets(codec: .h264)
-        let payloads = (pair.keyframe.payload, pair.delta.payload)
-        cachedH264Payloads.withLock { $0 = payloads }
-        return payloads
+        return (pair.keyframe.payload, pair.delta.payload)
     }
 
     static func makeVideoWireFrame(

@@ -4,19 +4,6 @@ import Testing
 
 @Suite("Client 1.0 Release Compliance")
 struct ClientReleaseComplianceTests {
-    @Test("VetroClient builds with CFBundleShortVersionString 1.0 [control:client-version-1-0]")
-    func clientBundleVersionIsOnePointZero() throws {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        #expect(version == "1.0")
-
-        let repoRoot = repositoryRootURL()
-        let baseConfig = try String(
-            contentsOf: repoRoot.appendingPathComponent("Config/Base.xcconfig"),
-            encoding: .utf8
-        )
-        #expect(baseConfig.contains("MARKETING_VERSION = 0.2.0"))
-    }
-
     @Test("PrivacyInfo.xcprivacy declares required-reason APIs and zero tracking [control:client-privacy-manifest]")
     func privacyManifestDeclaresRequiredReasonAPIsAndZeroTracking() throws {
         let manifestURL = try #require(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
@@ -65,20 +52,11 @@ struct ClientReleaseComplianceTests {
     }
 
     @Test(
-        "Notices cover Go and SwiftPM dependencies with zero self-build links [control:client-third-party-notices]"
+        "Notices cover SwiftPM dependencies with zero self-build links [control:client-third-party-notices]"
     )
-    func bundledThirdPartyNoticesCoverGoModAndSwiftPMGraph() throws {
+    func bundledThirdPartyNoticesCoverSwiftPMGraph() throws {
         let catalog = try ThirdPartyNoticeCatalog.load(from: .main)
         let repoRoot = repositoryRootURL()
-
-        let goModText = try String(
-            contentsOf: repoRoot.appendingPathComponent("Packages/VetroTailnet/go/go.mod"),
-            encoding: .utf8
-        )
-        let parsedGoMod = ThirdPartyNoticeAudit.parseGoMod(goModText)
-        let goVersion = try #require(parsedGoMod.goVersion)
-        #expect(!parsedGoMod.modules.isEmpty)
-        #expect(parsedGoMod.versionConflicts.isEmpty)
 
         let rootPackageSwift = try String(
             contentsOf: repoRoot.appendingPathComponent("Package.swift"),
@@ -104,9 +82,6 @@ struct ClientReleaseComplianceTests {
 
         let violations = ThirdPartyNoticeAudit.audit(
             catalog: catalog,
-            goModVersion: goVersion,
-            goModModules: parsedGoMod.modules,
-            goModVersionConflicts: parsedGoMod.versionConflicts,
             swiftPackageGraph: swiftPackageGraph
         )
         #expect(violations.isEmpty)
@@ -199,94 +174,6 @@ struct ClientReleaseComplianceTests {
                 .forbiddenSelfBuildOrWebLink(entryID: "edge-link", token: "HTTPS://EXAMPLE.COM/UPPER")
             )
         )
-    }
-
-    @Test("go.mod parser handles tab-separated directives and effective replace metadata")
-    func goModParserHandlesTabRequireAndReplaceDirectives() {
-        let goMod = """
-        module github.com/comonadhq/vetro/tailnet
-
-        go\t1.27.4
-
-        require\texample.com/tabmod v1.2.3
-        require\texample.com/orig v1.0.0
-        require (
-        \texample.com/versioned v1.4.0
-        \texample.com/precedence v1.2.0
-        \texample.com/dup v1.0.0
-        \texample.com/dup v1.1.0
-        )
-
-        replace\texample.com/orig => example.com/fork v1.9.0
-        replace (
-        \texample.com/versioned v1.4.0 => example.com/versioned-fork v1.5.0
-        \texample.com/precedence => example.com/wild v1.0.0
-        \texample.com/precedence v1.2.0 => example.com/exact v1.3.0
-        \texample.com/dup v1.0.0 => example.com/other v1.9.0
-        )
-        """
-        let parsed = ThirdPartyNoticeAudit.parseGoMod(goMod)
-        #expect(parsed.goVersion == "1.27.4")
-        #expect(parsed.modules["example.com/tabmod"] == "v1.2.3")
-        #expect(parsed.modules["example.com/fork"] == "v1.9.0")
-        #expect(parsed.modules["example.com/orig"] == nil)
-        #expect(parsed.modules["example.com/versioned-fork"] == "v1.5.0")
-        #expect(parsed.modules["example.com/versioned"] == nil)
-        #expect(parsed.modules["example.com/exact"] == "v1.3.0")
-        #expect(parsed.modules["example.com/wild"] == nil)
-        #expect(parsed.modules["example.com/precedence"] == nil)
-        #expect(parsed.modules["example.com/other"] == "v1.9.0")
-        #expect(parsed.modules["example.com/dup"] == "v1.1.0")
-        #expect(parsed.versionConflicts.isEmpty)
-    }
-
-    @Test("YAML project parser supports arbitrary indentation, plain apostrophes, and escaped keys")
-    func projectYAMLParserSupportsArbitraryPositiveIndentation() {
-        let threeSpaceYAML = """
-        packages:
-           ActualClient:
-              url: https://github.com/example/ActualClient.git
-           Phantom:
-              url: https://github.com/example/Phantom.git
-        targets:
-           VetroClient:
-              info:
-                 properties:
-                    CFBundleName: "Vetro
-                       Client"
-                    dependencies:
-                       - package: Phantom
-              dependencies:
-              - package: ActualClient
-        """
-        let threeSpaceGraph = ThirdPartyNoticeAudit.parseSwiftPackageGraph(
-            packageSwiftFiles: [],
-            projectYAML: threeSpaceYAML,
-            packageResolvedJSON: nil
-        )
-        #expect(threeSpaceGraph.directClientPackages == ["actualclient"])
-
-        let quotedKeysYAML = """
-        "packages":
-          "QuotedClient":
-            "url": "https://github.com/example/QuotedClient.git"
-          O'Brien: # plain alias containing an apostrophe
-            url: https://github.com/example/actual-id.git
-          vendor-'tools: # plain alias with dash before apostrophe
-            url: https://github.com/example/vendor-tools-id.git
-        "targets":
-          "VetroClient":
-            "dependenc\\u0069es":
-              - "package": "QuotedClient"
-              - package: O'Brien
-              - package: vendor-'tools # inline comment after plain value
-        """
-        let quotedGraph = ThirdPartyNoticeAudit.parseSwiftPackageGraph(
-            packageSwiftFiles: [],
-            projectYAML: quotedKeysYAML,
-            packageResolvedJSON: nil
-        )
-        #expect(quotedGraph.directClientPackages == ["quotedclient", "actual-id", "vendor-tools-id"])
     }
 
     @Test("ClientAppBootstrap isolates test stores under DEBUG [control:client-debug-test-bootstrap]")

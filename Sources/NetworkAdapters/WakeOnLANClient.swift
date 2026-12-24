@@ -12,7 +12,7 @@ public struct WakeOnLANRequest: Sendable {
     public let macAddresses: [MACAddress]
     public let lanRoute: TransportRoute?
     public let hostPublicKey: NoisePublicKey
-    public let hasLocalNetwork: Bool
+    public let hasLocalNetwork: @Sendable () async -> Bool
     public let entitlementStatus: WakeOnLANEntitlementStatus
     public let timeoutSeconds: TimeInterval
     public let burstCount: Int
@@ -23,7 +23,7 @@ public struct WakeOnLANRequest: Sendable {
         macAddresses: [MACAddress],
         lanRoute: TransportRoute?,
         hostPublicKey: NoisePublicKey,
-        hasLocalNetwork: Bool,
+        hasLocalNetwork: @escaping @Sendable () async -> Bool,
         entitlementStatus: WakeOnLANEntitlementStatus,
         timeoutSeconds: TimeInterval = 20.0,
         burstCount: Int = 3,
@@ -67,8 +67,12 @@ public enum WakeOnLANError: Error, Equatable, Sendable {
 }
 
 public struct WakeOnLANClient: Sendable {
-    public typealias BroadcastTargetProvider = @Sendable () -> [String]
-    public typealias BroadcastSender = @Sendable (Data, [String], UInt16) throws(WakeOnLANBroadcastError) -> Void
+    public typealias BroadcastTargetProvider = @Sendable () -> [WakeOnLANInterfaceTarget]
+    public typealias BroadcastSender = @Sendable (
+        Data,
+        [WakeOnLANInterfaceTarget],
+        UInt16
+    ) throws(WakeOnLANBroadcastError) -> Void
     public typealias HostReadinessProber = @Sendable (
         String,
         UInt16,
@@ -86,9 +90,9 @@ public struct WakeOnLANClient: Sendable {
 
     public init(
         clientStaticKey: NoisePrivateKey,
-        broadcastTargets: @escaping BroadcastTargetProvider = { WakeOnLANBroadcastTargets.liveTargets() },
+        broadcastTargets: @escaping BroadcastTargetProvider = { WakeOnLANBroadcastTargets.liveBoundTargets() },
         sendBroadcast: @escaping BroadcastSender = { packet, targets, port throws(WakeOnLANBroadcastError) in
-            try UDPWakeOnLANBroadcaster.send(packet: packet, toBroadcastAddresses: targets, port: port)
+            try UDPWakeOnLANBroadcaster.send(packet: packet, to: targets, port: port)
         },
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
@@ -113,7 +117,7 @@ public struct WakeOnLANClient: Sendable {
     }
 
     public init(
-        broadcastTargets: @escaping BroadcastTargetProvider = { [WakeOnLANBroadcastTargets.limitedBroadcastAddress] },
+        broadcastTargets: @escaping BroadcastTargetProvider,
         sendBroadcast: @escaping BroadcastSender,
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
@@ -149,7 +153,7 @@ public struct WakeOnLANClient: Sendable {
             if attempt <= request.burstCount {
                 switch await sendMagicPacketBurst(
                     macAddresses: request.macAddresses,
-                    targets: validated.targets,
+                    hasLocalNetwork: request.hasLocalNetwork,
                     canProceed: request.canProceed
                 ) {
                 case let .success(sent):
@@ -186,7 +190,6 @@ private extension WakeOnLANClient {
         let host: String
         let port: UInt16
         let hostPublicKey: NoisePublicKey
-        let targets: [String]
     }
 
     enum ProbeAttemptOutcome {
@@ -205,14 +208,11 @@ private extension WakeOnLANClient {
         guard !request.macAddresses.isEmpty else {
             return .failure(.missingMACAddress)
         }
-        guard request.hasLocalNetwork,
+        guard await request.hasLocalNetwork(),
               let lanRoute = request.lanRoute,
-              case let .localNetwork(host, port) = lanRoute
+              case let .localNetwork(host, port) = lanRoute,
+              !broadcastTargets().isEmpty
         else {
-            return .failure(.notOnLocalNetwork)
-        }
-        let targets = broadcastTargets()
-        guard !targets.isEmpty else {
             return .failure(.notOnLocalNetwork)
         }
         return .success(
@@ -220,8 +220,7 @@ private extension WakeOnLANClient {
                 route: lanRoute,
                 host: host,
                 port: port,
-                hostPublicKey: request.hostPublicKey,
-                targets: targets
+                hostPublicKey: request.hostPublicKey
             )
         )
     }
@@ -279,7 +278,7 @@ private extension WakeOnLANClient {
 
     func sendMagicPacketBurst(
         macAddresses: [MACAddress],
-        targets: [String],
+        hasLocalNetwork: @Sendable () async -> Bool,
         canProceed: @Sendable () async -> Bool
     ) async -> Result<Int, WakeOnLANError> {
         var sentCount = 0
@@ -287,9 +286,22 @@ private extension WakeOnLANClient {
             guard !Task.isCancelled, await canProceed() else {
                 return .failure(.cancelled)
             }
+            guard await hasLocalNetwork() else {
+                return .failure(.notOnLocalNetwork)
+            }
+            guard !Task.isCancelled, await canProceed() else {
+                return .failure(.cancelled)
+            }
+            let liveTargets = broadcastTargets()
+            guard !liveTargets.isEmpty else {
+                return .failure(.notOnLocalNetwork)
+            }
+            guard !Task.isCancelled else {
+                return .failure(.cancelled)
+            }
             let packet = WakeOnLANPacket.buildMagicPacket(for: mac)
             do {
-                try sendBroadcast(packet, targets, WakeOnLANPacket.defaultPort)
+                try sendBroadcast(packet, liveTargets, WakeOnLANPacket.defaultPort)
                 sentCount += 1
             } catch {
                 switch error {

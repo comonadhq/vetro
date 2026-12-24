@@ -79,15 +79,18 @@ public actor QuicStreamChannel {
         case .probe:
             return try await .probe(noiseMessage1: readHandshakeNoiseMessage1())
         case .powerAction:
-            return try await .powerAction(noiseMessage1: readHandshakeNoiseMessage1())
+            let limit = HandshakeClientMessage.maxPowerActionNoiseMessage1Bytes
+            return try await .powerAction(noiseMessage1: readHandshakeNoiseMessage1(maxBytes: limit))
         }
     }
 
-    private func readHandshakeNoiseMessage1() async throws(NetworkAdapterError) -> Data {
+    private func readHandshakeNoiseMessage1(
+        maxBytes: Int = HandshakeState.maxHandshakeMessageBytes
+    ) async throws(NetworkAdapterError) -> Data {
         let lengthBytes = try await readExact(count: 2)
         let messageLength = decodeBigEndianUInt16(lengthBytes)
-        guard messageLength <= HandshakeState.maxHandshakeMessageBytes else {
-            throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: messageLength)
+        guard messageLength <= maxBytes else {
+            throw .messageTooLarge(maxBytes: maxBytes, actual: messageLength)
         }
         return try await readExact(count: messageLength)
     }
@@ -228,16 +231,12 @@ public actor QuicStreamChannel {
                         minimumIncompleteLength: 1,
                         maximumLength: maxLength
                     ) { content, _, isComplete, error in
-                        let shouldResume = resumed.withLock { alreadyResumed in
-                            if alreadyResumed {
-                                return false
-                            }
-                            alreadyResumed = true
+                        let shouldResume = resumed.withLock { already in
+                            guard !already else { return false }
+                            already = true
                             return true
                         }
-                        guard shouldResume else {
-                            return
-                        }
+                        guard shouldResume else { return }
                         if let content, !content.isEmpty {
                             continuation.resume(returning: content)
                         } else if let error {
@@ -278,16 +277,12 @@ func waitUntilConnectionReady(
                     guard let outcome = connectionReadyOutcome(state) else {
                         return
                     }
-                    let shouldResume = resumed.withLock { alreadyResumed in
-                        guard !alreadyResumed else {
-                            return false
-                        }
-                        alreadyResumed = true
+                    let shouldResume = resumed.withLock { already in
+                        guard !already else { return false }
+                        already = true
                         return true
                     }
-                    guard shouldResume else {
-                        return
-                    }
+                    guard shouldResume else { return }
                     connection.stateUpdateHandler = nil
                     continuation.resume(with: outcome)
                 }
@@ -330,16 +325,12 @@ func startListenerAndAwaitPort(
                     guard let outcome = listenerStateOutcome(state, port: nwListener.port?.rawValue) else {
                         return
                     }
-                    let shouldResume = resumed.withLock { alreadyResumed in
-                        guard !alreadyResumed else {
-                            return false
-                        }
-                        alreadyResumed = true
+                    let shouldResume = resumed.withLock { already in
+                        guard !already else { return false }
+                        already = true
                         return true
                     }
-                    guard shouldResume else {
-                        return
-                    }
+                    guard shouldResume else { return }
                     continuation.resume(with: outcome)
                 }
                 nwListener.start(queue: queue)

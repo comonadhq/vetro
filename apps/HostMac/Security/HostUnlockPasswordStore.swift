@@ -156,36 +156,57 @@ final class InMemoryHostUnlockPasswordStore: HostUnlockPasswordStoring {
 
 final class HostRemoteUnlockSettings: @unchecked Sendable {
     static let optInKey = "uk.co.comonad.vetro.host.remoteUnlockEnabled"
+    static let pendingEraseKey = "uk.co.comonad.vetro.host.remoteUnlockPendingErase"
+
+    private struct InMemoryState {
+        var isOptedIn: Bool
+        var isPendingErase: Bool
+    }
 
     private let defaults: UserDefaults?
-    private let inMemoryFlag: Mutex<Bool>?
+    private let inMemoryState: Mutex<InMemoryState>?
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
-        inMemoryFlag = nil
+        inMemoryState = nil
     }
 
-    private init(initialOptIn: Bool) {
+    private init(initialOptIn: Bool, initialPendingErase: Bool) {
         defaults = nil
-        inMemoryFlag = Mutex<Bool>(initialOptIn)
+        inMemoryState = Mutex(InMemoryState(isOptedIn: initialOptIn, isPendingErase: initialPendingErase))
     }
 
-    static func inMemory(isOptedIn: Bool = false) -> HostRemoteUnlockSettings {
-        HostRemoteUnlockSettings(initialOptIn: isOptedIn)
+    static func inMemory(isOptedIn: Bool = false, isPendingErase: Bool = false) -> HostRemoteUnlockSettings {
+        HostRemoteUnlockSettings(initialOptIn: isOptedIn, initialPendingErase: isPendingErase)
     }
 
     var isOptedIn: Bool {
         if let defaults {
             return defaults.bool(forKey: Self.optInKey)
         }
-        return inMemoryFlag?.withLock { $0 } ?? false
+        return inMemoryState?.withLock(\.isOptedIn) ?? false
     }
 
     func setOptedIn(_ enabled: Bool) {
         if let defaults {
             defaults.set(enabled, forKey: Self.optInKey)
         } else {
-            inMemoryFlag?.withLock { $0 = enabled }
+            inMemoryState?.withLock { $0.isOptedIn = enabled }
+        }
+    }
+
+    var isPendingErase: Bool {
+        if let defaults {
+            return defaults.bool(forKey: Self.pendingEraseKey)
+        }
+        return inMemoryState?.withLock(\.isPendingErase) ?? false
+    }
+
+    func setPendingErase(_ pending: Bool) {
+        if let defaults {
+            defaults.set(pending, forKey: Self.pendingEraseKey)
+        } else {
+            inMemoryState?.withLock { $0.isPendingErase = pending }
         }
     }
 }

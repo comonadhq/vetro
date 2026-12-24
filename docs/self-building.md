@@ -4,13 +4,13 @@ Vetro is MIT-licensed open-source software.
 
 The macOS `Host` application is always free. The App Store `Client` build uses on-device `StoreKit` 2 subscriptions to fund development, notarization, and maintenance.
 
-You can compile Vetro from source with billing disabled. Self-built binaries unlock all local, BYO transport, and self-hosted relay features with zero `StoreKit` prompts and zero telemetry. Managed relays hosted by Comonad still require the Tunnels plan.
+You can compile Vetro from source with billing disabled. Self-built binaries unlock all local, BYO transport, and self-hosted relay features with zero `StoreKit` prompts and zero telemetry. Relays that Comonad hosts are not a part of a self-build.
 
 ## Prerequisites
 
-- macOS 26 or later.
-- iOS 26 or iPadOS 26 or later for the `Client`.
-- Xcode 26 or later with Swift 6.2.
+- macOS 27 or later, on Apple silicon.
+- iOS 27 or iPadOS 27 or later for the `Client`.
+- Xcode 27 or later.
 - `XcodeGen` installed with Homebrew (`brew install xcodegen`).
 - Go 1.27.4, the version on the `go` line of `Packages/VetroTailnet/go/go.mod`.
 - An Apple ID for Xcode code signatures. A free account signs personal builds for 7 days. A paid Developer account from Apple signs builds for 1 year.

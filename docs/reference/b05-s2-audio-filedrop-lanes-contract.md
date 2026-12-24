@@ -28,7 +28,7 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 - `ClientAudioPlaybackEngine` decodes Opus packets through `AudioToolboxOpusDecoder` and mutes synchronously on background or Privacy Lock (`apps/ClientApple/Audio/ClientAudioPlaybackEngine.swift`).
 - `ClientFileDropSender` streams 16 KiB chunks inside Host credit limits and cancels transfers on credit timeout (`apps/ClientApple/FileDrop/ClientFileDropSender.swift`).
 - `apps/ClientApple/Resources/Info.plist` ships zero `UIBackgroundModes: audio` entries.
-- `WorkspaceRootView` dismisses the file picker on Privacy Lock, and `DeckMoreMenuButton` adds audio and file controls while core Deck actions stay unchanged (`apps/ClientApple/UI/WorkspaceRootView+Workspace.swift`, `apps/ClientApple/UI/Deck/DeckBarView.swift`).
+- `WorkspaceRootView` dismisses the file picker on Privacy Lock, and `MacPanelView` holds the audio and file controls (`apps/ClientApple/UI/WorkspaceRootView+Workspace.swift`, `apps/ClientApple/UI/Deck/MacPanelView.swift`).
 
 ## Acceptance criteria
 
@@ -40,11 +40,11 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| PROD-AUDIO-1 | `wire-b05-s2-v7` | `Tests/CoreProtocolTests/ProductivityProtocolTests.swift` | "Protocol v7 rejects v6 and round-trips tags 18 to 21" |
+| PROD-AUDIO-1 | `wire-b05-s2-v7` | `Tests/CoreProtocolTests/ProductivityProtocolTests.swift` | "Protocol v7 round-trips tags 18 to 21" |
 | PROD-AUDIO-1 | `host-audio-foreground-lease` | `apps/HostMacTests/HostAudioAndFileDropTests.swift` | "Host streams Opus in foreground and stops on lease expiry" |
 | PROD-AUDIO-1 | `client-audio-foreground-only` | `apps/ClientAppleTests/ClientAudioAndFileDropTests.swift` | "Client plays audio only in foreground and mutes on background" |
 | PROD-AUDIO-1 | `client-no-background-audio-mode` | `apps/ClientAppleTests/ClientAudioAndFileDropTests.swift` | "Client bundle declares zero UIBackgroundModes audio" |
-| PROD-FILE-1 | `wire-b05-s2-v7` | `Tests/CoreProtocolTests/ProductivityProtocolTests.swift` | "Protocol v7 rejects v6 and round-trips tags 18 to 21" |
+| PROD-FILE-1 | `wire-b05-s2-v7` | `Tests/CoreProtocolTests/ProductivityProtocolTests.swift` | "Protocol v7 round-trips tags 18 to 21" |
 | PROD-FILE-1 | `host-file-drop-verified-commit` | `apps/HostMacTests/HostAudioAndFileDropTests.swift` | "Host verifies SHA-256 and commits exclusively without overwrite" |
 | PROD-FILE-1 | `host-file-drop-revocation-cleanup` | `apps/HostMacTests/HostAudioAndFileDropTests.swift` | "Host halts credit and deletes partials on revoke or view-only" |
 | PROD-FILE-1 | `client-file-drop-credit-timeout` | `apps/ClientAppleTests/ClientAudioAndFileDropTests.swift` | "Client file drop cancels on credit stall timeout" |

@@ -3,8 +3,6 @@ import CryptoNoise
 import Foundation
 import SwiftUI
 import Testing
-import UIKit
-import Vision
 @testable import VetroClient
 
 extension ClientCareTests {
@@ -96,7 +94,7 @@ extension ClientCareTests {
             freedBytes: 1024
         )
         try await ClientCareTestSupport.enqueueControl(.careActionResult(doneResult), on: transport)
-        try await Task.sleep(for: .milliseconds(80))
+        try await ClientCareTestSupport.waitUntilEarlierFramesHandled(on: transport, pingTimestamp: 901)
 
         #expect(store.careState.lastResult == nil)
         #expect(store.careState.statusMessage == nil)
@@ -340,6 +338,7 @@ extension ClientCareTests {
             for: CleanupSheetView(store: store, hostName: "Studio Mac") {}
         )
         #expect(cleanupText.contains("Space to Free"))
+        #expect(cleanupText.contains("retry.bin"))
         #expect(cleanupText.contains("Could not send request to this Mac."))
 
         _ = try #require(await store.openRemoveAppSheet())
@@ -366,6 +365,7 @@ extension ClientCareTests {
             for: RemoveAppSheetView(store: store, hostName: "Studio Mac") {}
         )
         #expect(uninstallText.contains("Sketch"))
+        #expect(uninstallText.contains("Move Sketch to Trash"))
         #expect(uninstallText.contains("Could not send request to this Mac."))
 
         await store.disconnect(reason: "test complete")
@@ -411,46 +411,13 @@ extension ClientCareTests {
         )
         #expect(visibleText.contains("Skipped Paths"))
         #expect(visibleText.contains("locked.bin"))
-        #expect(visibleText.contains("Permission denied by macOS"))
+        #expect(visibleText.lowercased().contains("permission denied by macos"))
         #expect(visibleText.contains("2 more protected or unreadable paths skipped."))
 
         await store.disconnect(reason: "test complete")
     }
 
-    #if DEBUG
-        @Test("Screen export care fixtures render populated cleanup and app previews")
-        func careScreenFixturesRenderPopulatedPreviews() async throws {
-            let cleanupText = try await renderedVisibleText(for: CareFixture.cleanupPreview)
-            #expect(cleanupText.contains("Space to Free"))
-            #expect(cleanupText.contains("com.figma.Desktop"))
-
-            let appText = try await renderedVisibleText(for: CareFixture.appPreview)
-            #expect(appText.contains("Sketch"))
-            #expect(appText.contains("Move Sketch to Trash"))
-        }
-    #endif
-
     func renderedVisibleText(for view: some View) async throws -> String {
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
-            let controller = UIHostingController(rootView: view)
-            window.rootViewController = controller
-            window.makeKeyAndVisible()
-            window.layoutIfNeeded()
-            try await Task.sleep(for: .milliseconds(50))
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 2
-            let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
-            let image = renderer.image { _ in
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            }
-            let cgImage = try #require(image.cgImage)
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = false
-            try VNImageRequestHandler(cgImage: cgImage).perform([request])
-            return (request.results ?? [])
-                .compactMap { $0.topCandidates(1).first?.string }
-                .joined(separator: " ")
-        }
+        try await recognizeRenderedLines(in: view).map(\.text).joined(separator: " ")
     }
 }

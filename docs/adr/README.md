@@ -11,7 +11,9 @@
 | [0007](0007-virtual-display-and-media-channels.md) | Vetro Host isolates virtual display SPI and upgrades CoreProtocol to v2 media surfaces | Accepted |
 | [0008](0008-tailnet-node-and-one-qr-remote-setup.md) | Host and Client run their own Tailnet Node and pair remote access from one QR | Accepted |
 | [0009](0009-protocol-v3-client-sign-in-request.md) | CoreProtocol upgrades to version 3 for the Client sign-in request | Accepted |
-| [0010](0010-pricing-v2.md) | Pricing v2 gives Free one Mac over Tailscale and replaces Cloud Pro with a Tunnels plan | Accepted |
+| [0010](0010-pricing-v2.md) | Pricing v2 gives Free one Mac over Tailscale and replaces Cloud Pro with a Tunnels plan | Superseded by 0014 |
 | [0011](0011-protocol-versions-for-v1-features.md) | CoreProtocol upgrades to version 4 and reserves wire numbers for v1.0 features | Accepted |
 | [0012](0012-short-noise-power-action.md) | Short authenticated Noise connections run Lock and Sleep without opening a Session | Accepted |
 | [0013](0013-opt-in-biometric-lock-screen-unlock.md) | Opt-in iPhone biometric approval unlocks a locked Mac login window | Accepted |
+| [0014](0014-one-plan-with-a-trial.md) | One paid plan with a 3-day trial replaces Free and Personal | Accepted |
+| [0015](0015-require-version-27.md) | The apps require macOS 27, iOS 27 and iPadOS 27 | Accepted |

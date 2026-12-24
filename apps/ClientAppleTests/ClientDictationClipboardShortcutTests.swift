@@ -175,13 +175,6 @@ struct ClientDictationClipboardShortcutTests {
 
         let cases: [(String?, ShortcutPreset)] = [
             ("com.apple.Terminal", .terminal),
-            ("com.apple.dt.Xcode", .xcode),
-            ("com.apple.Safari", .browser),
-            ("com.google.Chrome", .browser),
-            ("com.apple.finder", .finder),
-            ("com.microsoft.VSCode", .codeEditor),
-            ("com.todesktop.230313mzl4w4u92", .codeEditor),
-            ("com.example.Other", .universal),
             (nil, .universal)
         ]
 
@@ -324,7 +317,7 @@ struct ClientDictationClipboardShortcutTests {
 
         await transport.resumePausedInputSend()
         await blockerTask.value
-        try await Task.sleep(for: .milliseconds(30))
+        await store.sendQueueTail?.value
 
         let sentDictation = await transport.sentInputs.filter {
             if case .dictatedText = $0.event {

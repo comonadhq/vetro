@@ -170,7 +170,10 @@ struct HostGestureShortcutTests {
         #expect(reader.readCount() >= 1)
         #expect(controller.hasVisibleGestureShortcutAlert)
 
-        let initialText = try visibleText(of: PermissionsPane(controller: controller))
+        let initialText = try visibleText(
+            of: PermissionsPane(controller: controller),
+            expecting: ["Mission Control", "Control-Up"]
+        )
         #expect(initialText.contains("Mission Control"))
         #expect(initialText.contains("Control-Up"))
 
@@ -178,11 +181,14 @@ struct HostGestureShortcutTests {
         #expect(!controller.hasVisibleGestureShortcutAlert)
         #expect(controller.hasDismissedGestureShortcutAlert)
 
-        let dismissedMenuText = try visibleText(of: HostMenuBarView(
-            controller: controller,
-            version: "v1.0.0 (1)",
-            settingsRoute: .constant(.remoteAccess)
-        ))
+        let dismissedMenuText = try visibleText(
+            of: HostMenuBarView(
+                controller: controller,
+                version: "v1.0.0 (1)",
+                settingsRoute: .constant(.remoteAccess)
+            ),
+            expecting: ["Show"]
+        )
         #expect(dismissedMenuText.localizedCaseInsensitiveContains("Show"))
 
         controller.reopenGestureShortcutWarning()
@@ -218,11 +224,14 @@ struct HostGestureShortcutTests {
         } else {
             Issue.record("Expected failed shortcut check on session start")
         }
-        let menuText = try visibleText(of: HostMenuBarView(
-            controller: controller,
-            version: "v1.0.0 (1)",
-            settingsRoute: .constant(.remoteAccess)
-        ))
+        let menuText = try visibleText(
+            of: HostMenuBarView(
+                controller: controller,
+                version: "v1.0.0 (1)",
+                settingsRoute: .constant(.remoteAccess)
+            ),
+            expecting: ["shortcut"]
+        )
         #expect(menuText.localizedCaseInsensitiveContains("shortcut"))
     }
 

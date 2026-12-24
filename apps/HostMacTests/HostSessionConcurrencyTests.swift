@@ -105,17 +105,14 @@ struct HostSessionConcurrencyTests {
             deviceName: "NoCapture iPhone",
             supportsHEVC: true
         )
-        try await waitUntilMain { controller.activeSessionWelcomeSent }
+        #expect(try await receiveControlMessages(1, on: client) == [.inputBlock(.screenRecordingMissing)])
         #expect(welcomeInputEnabled == false)
         #expect(controller.isCaptureActive == false)
         #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
-
         await controller.setViewOnly(true)
         await controller.setViewOnly(false)
         #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
-        _ = try await client.receiveFrame()
-        let secondUpdate = try await client.receiveFrame()
-        #expect(try ControlMessage.decode(secondUpdate.payload) == .setInputEnabled(false))
+        #expect(try await receiveControlMessages(2, on: client) == [.setInputEnabled(false), .setInputEnabled(false)])
 
         await captureSource.setStartFailure(nil)
         let selectPayload = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 1).encode()
@@ -125,7 +122,7 @@ struct HostSessionConcurrencyTests {
             Issue.record("Expected surfaceChanged after selectDisplay recovery")
             return
         }
-        #expect(try await ControlMessage.decode(client.receiveFrame().payload) == .setInputEnabled(true))
+        #expect(try await receiveControlMessages(2, on: client) == [.setInputEnabled(true), .inputBlock(nil)])
         let activeRevision = recoveredOutcome.surfaceRevision
         #expect(activeRevision > 0)
         #expect(controller.isCaptureActive)
@@ -231,8 +228,8 @@ struct HostSessionConcurrencyTests {
         let welcomeInputEnabled = try await helloTask.value
         #expect(welcomeInputEnabled == false)
         #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
+        #expect(try await receiveControlMessages(1, on: client) == [.inputBlock(.viewOnly)])
         #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(80)) == nil)
-
         await client.close()
         await controller.stopHosting()
     }

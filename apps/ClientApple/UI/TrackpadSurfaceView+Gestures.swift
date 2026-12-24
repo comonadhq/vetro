@@ -4,6 +4,7 @@ import UIKit
 extension TrackpadControlUIView {
     func installIndirectPointerGestures() {
         let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleIndirectHover(_:)))
+        hover.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
         addGestureRecognizer(hover)
         let scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleIndirectScroll(_:)))
         scrollPan.allowedScrollTypesMask = .all
@@ -203,8 +204,7 @@ extension TrackpadControlUIView {
             if let existing = touchIdentifiers[key] {
                 identifier = existing
             } else {
-                identifier = nextTouchID
-                nextTouchID += 1
+                identifier = store.makeTouchID()
                 touchIdentifiers[key] = identifier
             }
             return TrackpadTouchSample(id: identifier, location: touch.location(in: self))
@@ -312,8 +312,7 @@ extension TrackpadControlUIView {
         var samples: [TrackpadTouchSample] = []
         for (key, point) in retained where !incomingKeys.contains(key) {
             suppressedFingerTouches.remove(key)
-            let identifier = nextTouchID
-            nextTouchID += 1
+            let identifier = store.makeTouchID()
             touchIdentifiers[key] = identifier
             samples.append(TrackpadTouchSample(id: identifier, location: point))
         }
@@ -325,7 +324,6 @@ extension TrackpadControlUIView {
         let output = store.trackpadEngine.touchesBegan(
             samples,
             at: timestamp,
-            surfaceSize: bounds.size,
             cursor: &store.cursorState
         )
         syncDragPinchPriority()

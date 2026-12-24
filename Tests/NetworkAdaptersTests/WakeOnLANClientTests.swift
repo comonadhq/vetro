@@ -8,25 +8,33 @@ import TransportCore
 
 @Suite("Wake-on-LAN Broadcast and Readiness Client")
 struct WakeOnLANClientTests {
+    private static let sampleTarget = WakeOnLANInterfaceTarget(
+        interfaceIndex: 4,
+        broadcastAddresses: ["192.168.1.255", "255.255.255.255"]
+    )
+
     @Test(
         "WakeOnLANBroadcastTargets selects LAN subnets and excludes virtual adapters [control:wake-on-lan-client]"
     )
     func broadcastTargetComputation() {
-        let targets = WakeOnLANBroadcastTargets.compute(from: [
-            makeInterface("lo0", ip: "127.0.0.1", mask: "255.0.0.0", loopback: true),
-            makeInterface("utun4", ip: "100.88.1.4", mask: "255.192.0.0"),
-            makeInterface("en0", ip: "192.168.1.42", mask: "255.255.255.0"),
-            makeInterface("en5", ip: "10.20.30.40", mask: "255.255.0.0"),
-            makeInterface("en6", ip: "169.254.1.2", mask: "255.255.0.0"),
-            makeInterface("pdp_ip0", ip: "10.99.0.5", mask: "255.255.255.0", broadcast: false, ptp: true),
-            makeInterface("en7", ip: "192.168.50.10", mask: "255.255.255.0", broadcast: false),
-            makeInterface("en8", ip: "192.168.60.10", mask: "255.255.255.0", ptp: true)
+        let targets = WakeOnLANBroadcastTargets.computeBoundTargets(from: [
+            makeInterface("lo0", index: 1, ip: "127.0.0.1", mask: "255.0.0.0", loopback: true),
+            makeInterface("utun4", index: 2, ip: "100.88.1.4", mask: "255.192.0.0"),
+            makeInterface("en0", index: 4, ip: "192.168.1.42", mask: "255.255.255.0"),
+            makeInterface("en5", index: 9, ip: "10.20.30.40", mask: "255.255.0.0"),
+            makeInterface("en6", index: 10, ip: "169.254.1.2", mask: "255.255.0.0"),
+            makeInterface("pdp_ip0", index: 11, ip: "10.99.0.5", mask: "255.255.255.0", broadcast: false, ptp: true),
+            makeInterface("en7", index: 12, ip: "192.168.50.10", mask: "255.255.255.0", broadcast: false),
+            makeInterface("en8", index: 13, ip: "192.168.60.10", mask: "255.255.255.0", ptp: true)
         ])
-        #expect(targets == ["192.168.1.255", "10.20.255.255", "255.255.255.255"])
+        #expect(targets == [
+            WakeOnLANInterfaceTarget(interfaceIndex: 4, broadcastAddresses: ["192.168.1.255", "255.255.255.255"]),
+            WakeOnLANInterfaceTarget(interfaceIndex: 9, broadcastAddresses: ["10.20.255.255", "255.255.255.255"])
+        ])
 
-        let emptyTargets = WakeOnLANBroadcastTargets.compute(from: [
-            makeInterface("utun4", ip: "100.88.1.4", mask: "255.192.0.0"),
-            makeInterface("pdp_ip0", ip: "10.99.0.5", mask: "255.255.255.0")
+        let emptyTargets = WakeOnLANBroadcastTargets.computeBoundTargets(from: [
+            makeInterface("utun4", index: 2, ip: "100.88.1.4", mask: "255.192.0.0"),
+            makeInterface("pdp_ip0", index: 11, ip: "10.99.0.5", mask: "255.255.255.0")
         ])
         #expect(emptyTargets.isEmpty)
     }
@@ -40,7 +48,7 @@ struct WakeOnLANClientTests {
         let probeCalls = LockedBox<Int>(0)
 
         let client = WakeOnLANClient(
-            broadcastTargets: { ["192.168.1.255", "255.255.255.255"] },
+            broadcastTargets: { [Self.sampleTarget] },
             sendBroadcast: { packet, _, _ in
                 sentPackets.withLock { $0.append(packet) }
             },
@@ -55,7 +63,7 @@ struct WakeOnLANClientTests {
             macAddresses: [mac],
             lanRoute: lanRoute,
             hostPublicKey: hostKey,
-            hasLocalNetwork: true,
+            hasLocalNetwork: { true },
             entitlementStatus: .missing
         ))
         #expect(missingEnt == .failure(.missingEntitlement))
@@ -64,7 +72,7 @@ struct WakeOnLANClientTests {
             macAddresses: [],
             lanRoute: lanRoute,
             hostPublicKey: hostKey,
-            hasLocalNetwork: true,
+            hasLocalNetwork: { true },
             entitlementStatus: .granted
         ))
         #expect(missingMAC == .failure(.missingMACAddress))
@@ -73,7 +81,7 @@ struct WakeOnLANClientTests {
             macAddresses: [mac],
             lanRoute: lanRoute,
             hostPublicKey: hostKey,
-            hasLocalNetwork: false,
+            hasLocalNetwork: { false },
             entitlementStatus: .granted
         ))
         #expect(offLAN == .failure(.notOnLocalNetwork))
@@ -82,7 +90,7 @@ struct WakeOnLANClientTests {
             macAddresses: [mac],
             lanRoute: .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             hostPublicKey: hostKey,
-            hasLocalNetwork: true,
+            hasLocalNetwork: { true },
             entitlementStatus: .granted
         ))
         #expect(tailnetOnly == .failure(.notOnLocalNetwork))
@@ -91,7 +99,7 @@ struct WakeOnLANClientTests {
             macAddresses: [mac],
             lanRoute: lanRoute,
             hostPublicKey: hostKey,
-            hasLocalNetwork: true,
+            hasLocalNetwork: { true },
             entitlementStatus: .granted,
             canProceed: { false }
         ))
@@ -110,7 +118,7 @@ struct WakeOnLANClientTests {
         let probeAttempt = LockedBox<Int>(0)
 
         let client = WakeOnLANClient(
-            broadcastTargets: { ["192.168.1.255", "255.255.255.255"] },
+            broadcastTargets: { [Self.sampleTarget] },
             sendBroadcast: { packet, targets, port in
                 sentPackets.withLock {
                     $0.append(RecordedBroadcast(packet: packet, targets: targets, port: port))
@@ -137,7 +145,7 @@ struct WakeOnLANClientTests {
             macAddresses: [mac],
             lanRoute: lanRoute,
             hostPublicKey: hostKey,
-            hasLocalNetwork: true,
+            hasLocalNetwork: { true },
             entitlementStatus: .granted,
             timeoutSeconds: 5.0,
             burstCount: 3,
@@ -149,7 +157,7 @@ struct WakeOnLANClientTests {
         #expect(broadcasts.count == 2)
         for entry in broadcasts {
             #expect(entry.packet == WakeOnLANPacket.buildMagicPacket(for: mac))
-            #expect(entry.targets == ["192.168.1.255", "255.255.255.255"])
+            #expect(entry.targets == [Self.sampleTarget])
             #expect(entry.port == 9)
         }
     }
@@ -161,7 +169,7 @@ struct WakeOnLANClientTests {
         let lanRoute = TransportRoute.localNetwork(host: "192.168.1.20", port: 51234)
         let timeoutBroadcasts = LockedBox<Int>(0)
         let timeoutClient = WakeOnLANClient(
-            broadcastTargets: { ["192.168.1.255"] },
+            broadcastTargets: { [Self.sampleTarget] },
             sendBroadcast: { _, _, _ in
                 timeoutBroadcasts.withLock { $0 += 1 }
             },
@@ -176,7 +184,7 @@ struct WakeOnLANClientTests {
             macAddresses: [mac],
             lanRoute: lanRoute,
             hostPublicKey: hostKey,
-            hasLocalNetwork: true,
+            hasLocalNetwork: { true },
             entitlementStatus: .granted,
             timeoutSeconds: 5.0,
             burstCount: 2,
@@ -193,7 +201,7 @@ struct WakeOnLANClientTests {
         let lanRoute = TransportRoute.localNetwork(host: "192.168.1.20", port: 51234)
 
         let deniedClient = WakeOnLANClient(
-            broadcastTargets: { ["192.168.1.255"] },
+            broadcastTargets: { [Self.sampleTarget] },
             sendBroadcast: { _, _, _ throws(WakeOnLANBroadcastError) in
                 throw .permissionDenied
             },
@@ -205,14 +213,14 @@ struct WakeOnLANClientTests {
             macAddresses: [mac],
             lanRoute: lanRoute,
             hostPublicKey: hostKey,
-            hasLocalNetwork: true,
+            hasLocalNetwork: { true },
             entitlementStatus: .granted
         ))
         #expect(denied == .failure(.localNetworkPermissionDenied))
 
         let allowedFlag = LockedBox<Bool>(true)
         let lockCancelClient = WakeOnLANClient(
-            broadcastTargets: { ["192.168.1.255"] },
+            broadcastTargets: { [Self.sampleTarget] },
             sendBroadcast: { _, _, _ in },
             hostAddressResolver: { _ in ["192.168.1.20"] },
             probeHost: { _, _, _, _ in
@@ -224,7 +232,7 @@ struct WakeOnLANClientTests {
             macAddresses: [mac],
             lanRoute: lanRoute,
             hostPublicKey: hostKey,
-            hasLocalNetwork: true,
+            hasLocalNetwork: { true },
             entitlementStatus: .granted,
             canProceed: { allowedFlag.value }
         ))
@@ -233,6 +241,7 @@ struct WakeOnLANClientTests {
 
     private func makeInterface(
         _ name: String,
+        index: UInt32,
         ip: String,
         mask: String,
         loopback: Bool = false,
@@ -241,6 +250,7 @@ struct WakeOnLANClientTests {
     ) -> LocalIPv4BroadcastInterface {
         LocalIPv4BroadcastInterface(
             interfaceName: name,
+            interfaceIndex: index,
             ipv4Address: ip,
             netmask: mask,
             isLoopback: loopback,
@@ -253,7 +263,7 @@ struct WakeOnLANClientTests {
 
 private struct RecordedBroadcast: Sendable {
     let packet: Data
-    let targets: [String]
+    let targets: [WakeOnLANInterfaceTarget]
     let port: UInt16
 }
 

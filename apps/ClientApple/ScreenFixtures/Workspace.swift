@@ -4,31 +4,35 @@
     import TransportCore
 
     enum WorkspaceFixture: View {
-        case trackpad
-        case keyboard
-        case mediaKeys
+        case split
+        case splitTrackpad
         case functionKeys
-        case fullScreen
-        case fullScreenTrackpad
+        case spaceClick
+        case fullTouch
+        case fullPointer
+        case fullKeyboard
+        case fan
+        case macPanel
         case tabletop
         case surfaceNotice
+        case blocked
 
         var body: some View {
             WorkspaceFixtureScreen(fixture: self)
         }
 
-        fileprivate var inputMode: WorkspaceInputSurfaceMode {
-            switch self {
-            case .trackpad, .surfaceNotice, .fullScreenTrackpad: .trackpad
-            case .keyboard, .mediaKeys, .functionKeys, .fullScreen, .tabletop: .macKeyboard
-            }
+        fileprivate var previewTouch: UnitPoint? {
+            self == .splitTrackpad || self == .spaceClick ? UnitPoint(x: 0.62, y: 0.44) : nil
         }
 
-        fileprivate var functionRow: MacKeyboardView.FunctionRow {
+        fileprivate var setup: ScreenSetup {
             switch self {
-            case .mediaKeys: .mediaControls
-            case .functionKeys: .functionKeys
-            case .trackpad, .keyboard, .fullScreen, .fullScreenTrackpad, .tabletop, .surfaceNotice: .systemActions
+            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel:
+                ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
+            case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
+            case .fullTouch: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
+            case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
+            case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
             }
         }
     }
@@ -83,10 +87,12 @@
                 WorkspaceRootView(
                     store: store,
                     foldObservationOverride: foldObservation(in: proxy.size),
-                    deckVisibilityOverride: (fixture == .fullScreen || fixture == .fullScreenTrackpad) ? .hidden : nil
+                    observesHardwareInput: false,
+                    isToolFanOpen: fixture == .fan,
+                    isMacPanelPresented: fixture == .macPanel
                 )
             }
-            .overlay(alignment: .bottomTrailing) {
+            .overlay(alignment: .topTrailing) {
                 if flags.showsUnlabeledButtonControl {
                     Button(
                         action: {},
@@ -101,8 +107,8 @@
                     .padding(16)
                 }
             }
-            .environment(\.trackpadPreviewTouch, fixture == .trackpad ? UnitPoint(x: 0.62, y: 0.44) : nil)
-            .defaultAppStorage(keyboardDefaults)
+            .environment(\.trackpadPreviewTouch, fixture.previewTouch)
+            .environment(\.keyboardPreviewLayer, fixture == .functionKeys ? .function : nil)
             .task {
                 if flags.isReadOnly {
                     let primaryHost = PairedHostRecord(
@@ -119,13 +125,6 @@
             }
         }
 
-        private var keyboardDefaults: UserDefaults {
-            let defaults = UserDefaults(suiteName: "vetro.gallery.workspace.\(fixture.functionRow.rawValue)") ??
-                .standard
-            defaults.set(fixture.functionRow.rawValue, forKey: MacKeyboardView.functionRowStorageKey)
-            return defaults
-        }
-
         private func foldObservation(in size: CGSize) -> FoldObservation? {
             guard fixture == .tabletop else {
                 return nil
@@ -135,6 +134,21 @@
                 hingePosture: .partiallyOpen,
                 hingeAngleDegrees: 110,
                 divisionRegion: FoldDivisionRegion(frame: crease, isActive: true)
+            )
+        }
+
+        private static func movePointer(in store: WorkspaceStore) {
+            let points = [CGPoint(x: 100, y: 100), CGPoint(x: 160, y: 90)]
+            let samples = points.map { [TrackpadTouchSample(id: 1, location: $0)] }
+            _ = store.trackpadEngine.touchesBegan(samples[0], at: 0, cursor: &store.cursorState)
+            _ = store.trackpadEngine.touchesMoved(
+                samples[1],
+                at: 0.1,
+                surface: PointerSurface(
+                    bounds: CGRect(x: 0, y: 0, width: 402, height: 201),
+                    pictureSize: store.shownPictureSize
+                ),
+                cursor: &store.cursorState
             )
         }
 
@@ -170,10 +184,14 @@
             if flags.showShortcutBar {
                 store.setShortcutBarVisible(true)
             }
-            store.inputMode = fixture.inputMode
-            if fixture == .fullScreenTrackpad {
-                store.setFullScreenTrackpadMode(true)
+            store.applyScreenSetup(fixture.setup)
+            if fixture == .spaceClick {
+                movePointer(in: store)
             }
+            if fixture == .blocked {
+                store.handleIncomingInputBlock(.passwordField)
+            }
+            FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
             if fixture == .surfaceNotice {
                 store.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
             }

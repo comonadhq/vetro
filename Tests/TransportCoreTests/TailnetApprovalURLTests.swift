@@ -24,11 +24,14 @@ struct ApprovalURLRow: Sendable, CustomTestStringConvertible {
 struct TailnetApprovalURLTests {
     @Test("Only https login.tailscale.com /a/<code> passes [control:approval-url-allowlist]", arguments: [
         ApprovalURLRow.passes("approval code", "https://login.tailscale.com/a/1a2b3c4d5e6f"),
+        .passes("code with - and _", "https://login.tailscale.com/a/code_1-A"),
         .passes("2048 bytes", approvalURL(byteCount: ControlMessage.maxSignInURLBytes)),
         .fails("over 2048 bytes", approvalURL(byteCount: ControlMessage.maxSignInURLBytes + 1), .tooLong),
         .fails("http", "http://login.tailscale.com/a/1a2b3c4d5e6f", .notHTTPS),
+        .fails("wrong scheme before host", "file:///a/test", .notHTTPS),
         .fails("longer host", "https://login.tailscale.com.evil.example/a/1a2b3c4d5e6f", .wrongHost),
         .fails("lookalike host", "https://l\u{043E}gin.tailscale.com/a/1a2b3c4d5e6f", .wrongHost),
+        .fails("wrong host before query", "https://example.org/a/test?source=other", .wrongHost),
         .fails("user info", "https://login.tailscale.com@evil.example/a/1a2b3c4d5e6f", .hasUserInfo),
         .fails("port", "https://login.tailscale.com:8443/a/1a2b3c4d5e6f", .hasPort),
         .fails("admin path", "https://login.tailscale.com/admin/settings/keys", .wrongPath),
@@ -47,26 +50,6 @@ struct TailnetApprovalURLTests {
         let expected: Result<String, TailnetApprovalURLRejection> = row.rejection.map { .failure($0) }
             ?? .success(row.text)
         #expect(checkSignInApprovalURL(row.text).map(\.url.absoluteString) == expected)
-    }
-
-    @Test("Repeated sign-in checks preserve the URL or first rejection [control:sign-in-validation-order]", arguments: [
-        ApprovalURLRow.passes("code", "https://login.tailscale.com/a/code_1-A"),
-        .fails("local", "file:///a/test", .notHTTPS),
-        .fails("wrong host before query", "https://example.org/a/test?source=other", .wrongHost)
-    ])
-    func signInValidationOrder(row: ApprovalURLRow) {
-        typealias CheckedPage = Result<TailnetApprovalURL, TailnetApprovalURLRejection>
-        let input = Result<String, TailnetApprovalURLRejection>.success(row.text)
-        let checked = checkSignInApprovalURL(row.text)
-        let recheck: (TailnetApprovalURL) -> CheckedPage = { checkSignInApprovalURL($0.url.absoluteString) }
-        #expect(input.flatMap(checkSignInApprovalURL) == checked)
-        #expect(checked.flatMap(CheckedPage.success) == checked)
-        let driverFirst = input.flatMap(checkSignInApprovalURL).flatMap(recheck)
-        let together = input.flatMap { checkSignInApprovalURL($0).flatMap(recheck) }
-        #expect(driverFirst == together)
-        let expected: Result<String, TailnetApprovalURLRejection> = row.rejection.map { .failure($0) }
-            ?? .success(row.text)
-        #expect(together.map(\.url.absoluteString) == expected)
     }
 
     private static func approvalURL(byteCount: Int) -> String {

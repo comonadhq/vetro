@@ -33,7 +33,6 @@ final class IndirectPointerCaptureUIView: UIView {
     var pinchSuppressedLocations: [ObjectIdentifier: CGPoint] = [:]
     var pendingPinchSwipePromotion = false
     var activePinchSurfaceRevision: UInt64?
-    var nextDirectTouchID = 1
     var activeDirectTouchSurfaceRevision: UInt64?
     var activeDragSurfaceRevision: UInt64?
     var isDragPriorityTouchSequence = false
@@ -68,6 +67,7 @@ final class IndirectPointerCaptureUIView: UIView {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
+        store.showInputBlockNotice()
         let (directTouches, indirectTouches) = partitionTouches(touches)
         if let indirect = indirectTouches.first {
             let (location, size) = mappedPointerCoordinates(for: indirect.location(in: self))
@@ -151,6 +151,7 @@ final class IndirectPointerCaptureUIView: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil {
+            pencilHoverChanged(isNear: false)
             invalidateRelativeHoldTimer()
         }
     }
@@ -165,7 +166,11 @@ final class IndirectPointerCaptureUIView: UIView {
 
     private func installSurfaceGestures() {
         let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleIndirectHover(_:)))
+        hover.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
         addGestureRecognizer(hover)
+        let pencilHover = UIHoverGestureRecognizer(target: self, action: #selector(handlePencilHover(_:)))
+        pencilHover.allowedTouchTypes = [UITouch.TouchType.pencil.rawValue as NSNumber]
+        addGestureRecognizer(pencilHover)
         let scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleIndirectScroll(_:)))
         scrollPan.allowedScrollTypesMask = .all
         scrollPan.allowedTouchTypes = []
@@ -176,16 +181,39 @@ final class IndirectPointerCaptureUIView: UIView {
     }
 
     @objc private func handleIndirectHover(_ recognizer: UIHoverGestureRecognizer) {
-        guard recognizer.state == .began || recognizer.state == .changed, store.isWorkspaceFocused else {
+        hoverChanged(recognizer.state, at: recognizer.location(in: self), isPencil: false)
+    }
+
+    @objc private func handlePencilHover(_ recognizer: UIHoverGestureRecognizer) {
+        hoverChanged(recognizer.state, at: recognizer.location(in: self), isPencil: true)
+    }
+
+    func hoverChanged(_ state: UIGestureRecognizer.State, at point: CGPoint, isPencil: Bool) {
+        let isHovering = state == .began || state == .changed
+        if isPencil {
+            pencilHoverChanged(isNear: isHovering)
+        }
+        guard isHovering, store.isWorkspaceFocused else {
             return
         }
-        let (location, size) = mappedPointerCoordinates(for: recognizer.location(in: self))
+        let (location, size) = mappedPointerCoordinates(for: point)
         let event = PhysicalPointerClassifier.pointerMoveEvent(
             location: location,
             in: size,
-            cursor: &store.cursorState
+            cursor: &store.cursorState,
+            isFromMouse: !isPencil
         )
         store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
+    }
+
+    private func pencilHoverChanged(isNear: Bool) {
+        guard store.screenState.isPencilNear != isNear else {
+            return
+        }
+        store.screenState.isPencilNear = isNear
+        if isNear {
+            store.pausePictureMotion()
+        }
     }
 
     @objc private func handleIndirectScroll(_ recognizer: UIPanGestureRecognizer) {
@@ -219,6 +247,11 @@ private extension IndirectPointerCaptureUIView {
         guard !directTouches.isEmpty else {
             return
         }
+        guard !store.trackpadEngine.isKeyHoldingButton else {
+            suppressDirectTouches(directTouches)
+            return
+        }
+        store.pictureTouched()
         store.cancelScrollMomentum(emitEndedIfDispatched: true)
         if pinchPhase != .idle || pendingPinchSwipePromotion {
             handleDirectTouchesBeganDuringPinch(directTouches, timestamp: timestamp, isRelativeTrackpad: false)
@@ -247,6 +280,7 @@ private extension IndirectPointerCaptureUIView {
         let wasDragging = store.pictureTouchEngine.isDragging
         let dragRevision = activeDragSurfaceRevision
         let samples = makeDirectSamples(from: directTouches)
+        store.pausePictureMotion()
         let output = store.pictureTouchEngine.touchesBegan(
             samples,
             at: timestamp,

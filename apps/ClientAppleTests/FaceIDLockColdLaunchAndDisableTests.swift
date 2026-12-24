@@ -182,7 +182,7 @@ private final class ColdLaunchDisplaySink: VideoSampleDisplaySink {
     var onPresentationEvent: ((DisplayPresentationEvent) -> Void)?
     private(set) var enqueuedCount = 0
 
-    func enqueue(_: CMSampleBuffer) { enqueuedCount += 1 }
+    func enqueue(_: ReadyVideoSample) { enqueuedCount += 1 }
     func flushAndReset() {}
     func flushAndRemoveDisplayedImage() {}
 }
@@ -274,62 +274,28 @@ struct FaceIDLockColdLaunchAndDisableTests {
         try await verifyActiveBeforeDisableResolutionClearsLockAndResumesVideo()
     }
 
-    @Test("App Lock transition steps obey monad identity and associativity laws [control:client-applock-laws]")
-    func appLockStepsObeyIdentityAndAssociativityLaws() async {
-        let unit = AppLockStep { _ in .success(true) }
-        let unlockStep = AppLockStep { controller in
-            await controller.unlockSession() ? .success(true) : .failure(.rejected("unlock"))
-        }
-        let disableStep = AppLockStep { controller in
-            await controller.disableLock() ? .success(true) : .failure(.rejected("disable"))
-        }
-        let reenableStep = AppLockStep { controller in
-            controller.enableLock() ? .success(true) : .failure(.rejected("enable"))
-        }
-        let scenarios: [[BiometricAuthOutcome]] = [
-            [.authenticated, .authenticated],
-            [.authenticated, .cancelled],
-            [.cancelled, .authenticated]
-        ]
-        for outcomes in scenarios {
-            let direct = await runAppLockStep(unlockStep, outcomes: outcomes)
-            #expect(await runAppLockStep(bindAppLockSteps(unit, unlockStep), outcomes: outcomes) == direct)
-            #expect(await runAppLockStep(bindAppLockSteps(unlockStep, unit), outcomes: outcomes) == direct)
-
-            let leftGrouped = bindAppLockSteps(bindAppLockSteps(unlockStep, disableStep), reenableStep)
-            let rightGrouped = bindAppLockSteps(unlockStep, bindAppLockSteps(disableStep, reenableStep))
-            let leftOutcome = await runAppLockStep(leftGrouped, outcomes: outcomes)
-            let rightOutcome = await runAppLockStep(rightGrouped, outcomes: outcomes)
-            #expect(leftOutcome == rightOutcome)
-        }
-        let midFail = await runAppLockStep(
-            bindAppLockSteps(bindAppLockSteps(unlockStep, disableStep), reenableStep),
-            outcomes: [.authenticated, .cancelled]
+    @Test(
+        "A cancelled turn-off keeps App Lock on, prompts in order and writes nothing [control:client-applock-laws]"
+    )
+    func cancelledTurnOffAfterUnlockKeepsAppLockOn() async {
+        let log = OrderedEffectLog()
+        let preferences = RecordingPreferenceBackend(
+            initialFlags: [FaceIDLockController.preferenceKey: true],
+            log: log
         )
-        #expect(midFail.result == .failure(.rejected("disable")))
-        #expect(midFail.enabled && !midFail.locked && midFail.persisted)
-        #expect(midFail.effects == [
+        let port = RecordingBiometricPort(log: log)
+        port.setQueuedOutcomes([.authenticated, .cancelled])
+        let controller = FaceIDLockController(authPort: port, preferences: preferences)
+
+        #expect(await controller.unlockSession() == true)
+        #expect(await controller.disableLock() == false)
+        #expect(controller.isLockEnabled && !controller.isLocked)
+        #expect(preferences.bool(forKey: FaceIDLockController.preferenceKey))
+        #expect(log.effects == [
             .biometricPrompt(String(localized: "Unlock Vetro session")),
             .biometricPrompt(String(localized: "Turn off App Lock"))
         ])
     }
-}
-
-private enum AppLockStepError: Error, Equatable, Sendable {
-    case rejected(String)
-}
-
-private struct AppLockStep: Sendable {
-    let run: @MainActor @Sendable (FaceIDLockController) async -> Result<Bool, AppLockStepError>
-}
-
-private struct AppLockRunOutcome: Equatable, Sendable {
-    let result: Result<Bool, AppLockStepError>
-    let enabled: Bool
-    let locked: Bool
-    let blanked: Bool
-    let persisted: Bool
-    let effects: [AppLockEffect]
 }
 
 @MainActor
@@ -343,32 +309,6 @@ private struct GatedDisableHarness {
 }
 
 private extension FaceIDLockColdLaunchAndDisableTests {
-    func bindAppLockSteps(_ first: AppLockStep, _ second: AppLockStep) -> AppLockStep {
-        AppLockStep { controller in
-            switch await first.run(controller) {
-            case .success: await second.run(controller)
-            case let .failure(error): .failure(error)
-            }
-        }
-    }
-
-    func runAppLockStep(_ step: AppLockStep, outcomes: [BiometricAuthOutcome]) async -> AppLockRunOutcome {
-        let log = OrderedEffectLog()
-        let prefs = RecordingPreferenceBackend(initialFlags: [FaceIDLockController.preferenceKey: true], log: log)
-        let port = RecordingBiometricPort(log: log)
-        port.setQueuedOutcomes(outcomes)
-        let controller = FaceIDLockController(authPort: port, preferences: prefs)
-        let result = await step.run(controller)
-        return AppLockRunOutcome(
-            result: result,
-            enabled: controller.isLockEnabled,
-            locked: controller.isLocked,
-            blanked: controller.isPrivacyBlanked,
-            persisted: prefs.bool(forKey: FaceIDLockController.preferenceKey),
-            effects: log.effects
-        )
-    }
-
     func makeGatedDisableHarness() -> GatedDisableHarness {
         let prefs = RecordingPreferenceBackend()
         let port = GatedDisableBiometricPort()

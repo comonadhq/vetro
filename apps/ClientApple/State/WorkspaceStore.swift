@@ -38,18 +38,6 @@ enum ClientConnectionState: Equatable, Sendable {
     }
 }
 
-enum WorkspaceInputSurfaceMode: String, CaseIterable, Equatable, Sendable {
-    case trackpad = "Trackpad"
-    case macKeyboard = "Keyboard"
-
-    var localizedTitle: LocalizedStringResource {
-        switch self {
-        case .trackpad: "Trackpad"
-        case .macKeyboard: "Keyboard"
-        }
-    }
-}
-
 enum StoreOperationState: Equatable, Sendable {
     case idle
     case pairing
@@ -77,7 +65,7 @@ final class WorkspaceStore {
     var activeDisplayID: UInt32?
     var displayFocusState = ClientDisplayFocusState()
     var touchAndToolbar = ClientTouchAndToolbarState()
-    var inputMode: WorkspaceInputSurfaceMode = .trackpad
+    var screenState = ClientScreenState()
     var isSceneActive = true
     private(set) var isModalPresented = false
     var isResponderFocused = true
@@ -112,10 +100,27 @@ final class WorkspaceStore {
     var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
 
     var cursorState = PredictedCursorState()
-    var trackpadEngine = TrackpadGestureEngine()
+    private(set) var isSpaceTheMouseButton = false
+    var trackpadEngine = TrackpadGestureEngine() {
+        didSet {
+            if isSpaceTheMouseButton != trackpadEngine.isSpaceTheMouseButton {
+                isSpaceTheMouseButton = trackpadEngine.isSpaceTheMouseButton
+            }
+        }
+    }
+
     var pictureTouchEngine = DirectPictureTouchEngine()
+    @ObservationIgnored var lastTouchID = 0
     var physicalPointerTracker = PhysicalPointerButtonTracker()
-    var keyboardForwarder = PhysicalKeyboardForwarder()
+    private(set) var shownKeyModifiers: KeyModifiers = []
+    var keyboardForwarder = PhysicalKeyboardForwarder() {
+        didSet {
+            if shownKeyModifiers != keyboardForwarder.effectiveOnScreenModifiers {
+                shownKeyModifiers = keyboardForwarder.effectiveOnScreenModifiers
+            }
+        }
+    }
+
     let videoRenderer: HardwareVideoRenderer
     let faceIDLockController: FaceIDLockController
     let macUnlockAuthenticator: MacUnlockBiometricAuthenticator
@@ -412,43 +417,13 @@ extension WorkspaceStore {
         settings.deviceName ?? ClientTailnetSettings.deviceModelName()
     }
 
-    func toggleOnScreenModifier(_ modifier: KeyModifiers) {
-        keyboardForwarder.toggleOnScreenModifier(modifier)
-    }
-
-    func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) async {
-        guard connectionState.isConnected,
-              activeTransport != nil,
-              isWorkspaceFocused,
-              isEffectiveInputEnabled,
-              readyInputSurfaceRevision != nil
-        else {
-            return
-        }
-        let events = keyboardForwarder.tapOnScreenKey(scancode: scancode, extraModifiers: extraModifiers)
-        await dispatchInputEvents(events, allowKeyUpCleanup: true)
-    }
-
-    func triggerSystemAction(_ action: SystemAction) async {
-        guard connectionState.isConnected,
-              activeTransport != nil,
-              isWorkspaceFocused,
-              isEffectiveInputEnabled,
-              readyInputSurfaceRevision != nil
-        else {
-            return
-        }
-        let events: [InputEvent] = [.systemAction(action)]
-        keyboardForwarder.recordEmittedEvents(events)
-        await dispatchInputEvents(events)
-    }
-
     func handlePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) async {
         await enqueuePhysicalKeyDown(hidUsageCode: hidUsageCode, modifiers: modifiers)?.value
     }
 
     @discardableResult
     func enqueuePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) -> Task<Void, Never>? {
+        showInputBlockNotice()
         guard isWorkspaceFocused,
               isEffectiveInputEnabled,
               activeTransport == nil || readyInputSurfaceRevision != nil

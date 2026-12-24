@@ -75,6 +75,13 @@ enum ClientHostUpdateCopy {
         }
     }
 
+    static func unavailableMessage(for reason: HostUpdateFailureReason) -> LocalizedStringResource {
+        guard reason == .installFailed else {
+            return failureMessage(for: reason)
+        }
+        return "This Mac cannot run the newest Vetro for Mac. The version on this Mac continues to work."
+    }
+
     static func completionMessage(hostName: String, targetVersion: HostUpdateVersionInfo?) -> LocalizedStringResource {
         if let version = targetVersion?.version {
             "Updated \(hostName) to \(version) and reconnected."

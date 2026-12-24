@@ -151,7 +151,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult:
+             .submitUnlockApproval, .unlockResult, .inputBlock:
             return .acceptControl(message)
         }
     }
@@ -201,7 +201,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
-             .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult:
+             .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
+             .inputBlock:
             false
         }
     }
@@ -213,7 +214,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
-             .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult:
+             .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
+             .inputBlock:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
@@ -239,7 +241,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult:
+             .submitUnlockApproval, .unlockResult, .inputBlock:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -268,6 +270,10 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .hostLockState, .requestUnlockChallenge, .unlockChallenge, .submitUnlockApproval, .unlockResult:
             guard negotiatedFeatures?.contains(.biometricLockScreenUnlock) == true else {
                 throw .invalidState(expected: "biometricLockScreenUnlock", actual: "featureNotNegotiated")
+            }
+        case .inputBlock:
+            guard negotiatedFeatures?.contains(.inputBlockReasons) == true else {
+                throw .invalidState(expected: "inputBlockReasons", actual: "featureNotNegotiated")
             }
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,

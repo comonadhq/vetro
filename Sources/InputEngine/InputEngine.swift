@@ -14,6 +14,8 @@ public actor InputEngine {
     var surfaceRevisionCounter = RevisionCounter()
     var liveWindowChecker: (any LiveWindowGeometryChecking)?
     let enableNativeMagnifyEvents: Bool
+    let clickTiming: ClickTiming
+    var clickCounter = ClickCounter()
 
     public internal(set) var injectedActionCount = 0
     public internal(set) var releaseInvocationCount = 0
@@ -27,7 +29,8 @@ public actor InputEngine {
         sessionSecurityChecker: any InputSessionSecurityChecking = SystemInputSessionSecurityChecker(),
         displayBounds: DisplayBounds = .defaultBounds,
         liveWindowChecker: (any LiveWindowGeometryChecking)? = nil,
-        enableNativeMagnifyEvents: Bool = false
+        enableNativeMagnifyEvents: Bool = false,
+        clickTiming: ClickTiming = .system
     ) {
         self.injector = injector
         self.permissionChecker = permissionChecker
@@ -35,6 +38,7 @@ public actor InputEngine {
         self.displayBounds = displayBounds
         self.liveWindowChecker = liveWindowChecker
         self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
+        self.clickTiming = clickTiming
     }
 
     #if os(macOS)
@@ -51,6 +55,7 @@ public actor InputEngine {
             self.displayBounds = displayBounds
             self.liveWindowChecker = liveWindowChecker
             self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
+            clickTiming = .system
         }
     #endif
 
@@ -130,9 +135,12 @@ public actor InputEngine {
             try injectContentZoom(phase: phase, magnificationDelta: Double(magnificationDelta))
             return
         }
-        let actions = tracker.translate(event, bounds: displayBounds)
+        try inject(tracker.translate(event, bounds: displayBounds))
+    }
+
+    func inject(_ actions: [InjectedHIDAction]) throws(InputEngineError) {
         for action in actions {
-            try injector.inject(action)
+            try injector.inject(clickCounter.counted(action, timing: clickTiming))
             injectedActionCount += 1
         }
     }
@@ -157,11 +165,7 @@ public actor InputEngine {
                 lastMagnifyFallbackReason = String(describing: error)
             }
         }
-        let actions = tracker.translateContentZoomKeySteps(phase: phase, magnificationDelta: magnificationDelta)
-        for action in actions {
-            try injector.inject(action)
-            injectedActionCount += 1
-        }
+        try inject(tracker.translateContentZoomKeySteps(phase: phase, magnificationDelta: magnificationDelta))
     }
 
     public func releaseAllInputs(reason: InputReleaseReason) {

@@ -55,23 +55,16 @@ final class PrivacySnapshotUITests: XCTestCase {
 
         protectedApp.activate()
         let unlockButton = protectedApp.buttons["Unlock with Face ID"]
-        let statusPill = protectedApp.descendants(matching: .any)["workspace.statusPillButton"]
         XCTAssertTrue(unlockButton.waitForExistence(timeout: 10))
         XCTAssertTrue(protectedApp.staticTexts["Vetro Locked"].exists)
         XCTAssertFalse(protectedApp.otherElements["workspace.videoSurface"].exists)
         XCTAssertFalse(protectedApp.otherElements["workspace.trackpadSurface"].exists)
-        XCTAssertFalse(protectedApp.buttons["workspace.disconnectButton"].exists)
-        XCTAssertFalse(statusPill.exists)
-        XCTAssertFalse(protectedApp.buttons["workspace.macMenuButton"].exists)
-        XCTAssertFalse(protectedApp.buttons["workspace.moreButton"].exists)
+        XCTAssertFalse(protectedApp.buttons["workspace.toolButton"].exists)
         unlockButton.tap()
         XCTAssertTrue(sentinel.waitForExistence(timeout: 10))
         XCTAssertTrue(protectedApp.otherElements["workspace.videoSurface"].waitForExistence(timeout: 10))
         XCTAssertTrue(protectedApp.otherElements["workspace.trackpadSurface"].exists)
-        XCTAssertTrue(protectedApp.buttons["workspace.disconnectButton"].exists)
-        XCTAssertTrue(statusPill.exists)
-        XCTAssertTrue(protectedApp.buttons["workspace.macMenuButton"].exists)
-        XCTAssertTrue(protectedApp.buttons["workspace.moreButton"].exists)
+        XCTAssertTrue(protectedApp.buttons["workspace.toolButton"].exists)
     }
 
     // [control:client-applock-cold-launch-voiceover]

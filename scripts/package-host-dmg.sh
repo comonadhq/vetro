@@ -347,11 +347,10 @@ ditto "$STAGED_APP" "$STAGE_DIR/VetroHost.app"
 cp "$STAGED_APP/Contents/Resources/THIRD-PARTY-NOTICES.txt" "$STAGE_DIR/THIRD-PARTY-NOTICES.txt"
 ln -s /Applications "$STAGE_DIR/Applications"
 
-hdiutil create \
-  -volname "Vetro for Mac" \
-  -srcfolder "$STAGE_DIR" \
-  -ov \
-  -format UDZO \
+diskutil image create from \
+  --format UDZO \
+  --volumeName "Vetro for Mac" \
+  "$STAGE_DIR" \
   "$STAGED_DMG"
 
 if [ "$UNSIGNED" -eq 0 ]; then

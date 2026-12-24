@@ -34,7 +34,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 
 ## Client power actions, sleep no-redial, and Mac Resources sheet
 
-- `DeckBarView` shows `Mac Resources` in every connected Session and shows `Lock Mac` and `Sleep Mac` only when `canControlHostPower` is true (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/UI/Deck/DeckBarView.swift`).
+- `MacPanelView` shows `Mac Resources` in every connected Session. It shows `Lock Mac` and `Sleep Mac` only when `canControlHostPower` is true (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/UI/Deck/MacPanelView.swift`).
 - `WorkspaceRootView` shows a confirmation dialog before it sends `sleepMac`, and clears power notices on Dismiss or Session end (`apps/ClientApple/UI/WorkspaceRootView.swift`, `apps/ClientApple/UI/WorkspaceRootView+Workspace.swift`).
 - `WorkspaceStore+Power`, `WorkspaceStore+Failover`, and `WorkspaceStore+Session` stop automatic failover with 0 redials from sleep confirmation until a matching failure or refusal (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/State/WorkspaceStore+Failover.swift`, `apps/ClientApple/State/WorkspaceStore+Session.swift`).
 - `RevokeSessionReason.clientMessage` maps every typed revoke code to Client copy (`apps/ClientApple/State/ClientFailoverTypes.swift`).
@@ -56,10 +56,10 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 | WIRE-POWER-1 | `wire-b14-s1-v9` | `Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift` | "Protocol v9 tags 28-32 round-trip and reject invalid bytes" |
 | WIRE-POWER-1 | `vd-proto-version` | `Tests/CoreProtocolTests/SessionStateMachineTests.swift` | "Unsupported protocol version is rejected on hello and welcome" |
 | REVOKE-CODE-1 | `revoke-reason-codes` | `Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift` | "Typed revokeSession codes round-trip with 0 free text" |
-| REVOKE-CODE-1 | `client-revoke-reason-copy` | `apps/ClientAppleTests/ClientPowerControlTests.swift` | "Every RevokeSessionReason maps to Client copy" |
+| REVOKE-CODE-1 | `client-revoke-reason-copy` | `apps/ClientAppleTests/ClientPowerControlTests.swift` | "Sleep and revoked reasons map to Client copy, and the Session shows it" |
 | POWER-1 | `host-lock-and-sleep` | `apps/HostMacTests/HostPowerControlTests.swift` | "Allowed Session locks Mac and releases display hold only" |
 | POWER-1 | `power-view-only-refused` | `apps/HostMacTests/HostPowerControlTests.swift` | "View-only and forced view-only refuse lock and sleep" |
-| POWER-1 | `client-power-menu-and-sleep-no-redial` | `apps/ClientAppleTests/ClientPowerControlTests.swift` | "Done sleep stops automatic failover with 0 redials" |
+| POWER-1 | `client-power-menu-and-sleep-no-redial` | `apps/ClientAppleTests/ClientPowerControlTests.swift` | "The last sleep result before a drop decides on a redial" |
 | RES-1 | `host-resource-sampler-watch` | `apps/HostMacTests/HostResourceSnapshotTests.swift` | "View-only watch sends desktop snapshots every 2 s" |
 | RES-1 | `client-resource-sheet-watch` | `apps/ClientAppleTests/ClientResourceViewTests.swift` | "Resource sheet toggles watch in view-only and updates" |
 

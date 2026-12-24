@@ -194,14 +194,6 @@ struct ClientBiometricUnlockTests {
         #expect(privacyAuth.callCount() == 0)
     }
 
-    @Test("All UnlockActionStatus cases map to non-empty localized user notices")
-    func allUnlockStatusesHaveLocalizedNotices() {
-        for status in UnlockActionStatus.allCases {
-            let text = String(localized: WorkspaceStore.macUnlockNotice(for: status))
-            #expect(!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
-    }
-
     @Test("Failed unlock notice displays before locked-Mac banner and dismiss restores retry")
     func failedUnlockNoticeTakesPriorityOverLockedBanner() async throws {
         let authenticator = MacUnlockBiometricAuthenticator(

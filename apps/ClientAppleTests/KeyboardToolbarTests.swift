@@ -16,8 +16,8 @@ struct KeyboardToolbarTests {
 
         var config = KeyboardToolbarConfiguration.default
         let movedSystem = config.movingKey(in: .systemActions, from: 0, to: 3)
-        let movedMedia = movedSystem.movingKey(in: .mediaControls, from: 8, to: 1)
-        let movedModifier = movedMedia.movingKey(in: .modifierRow, from: 3, to: 0)
+        let movedMedia = movedSystem.movingKey(in: .mediaControls, from: 7, to: 0)
+        let movedModifier = movedMedia.movingKey(in: .modifierRow, from: 2, to: 0)
         config = movedModifier.settingHoldAction(.systemAction(.spotlight), forKeyID: "esc")
             .settingHoldAction(.shortcut(.copy), forKeyID: "tab")
             .settingHoldAction(.systemAction(.volumeMute), forKeyID: "system-9")
@@ -28,38 +28,12 @@ struct KeyboardToolbarTests {
         let reloaded = KeyboardToolbarPreference.load(from: defaults)
         #expect(reloaded == config)
 
-        let systemRow = try #require(
-            MacKeyboardView.layout(
-                page: .letters,
-                functionRow: .systemActions,
-                width: .compact,
-                toolbar: reloaded
-            ).first
-        )
-        #expect(systemRow.keys.first?.role == .functionRowToggle)
-        #expect(systemRow.keys.dropFirst().map(\.id) == reloaded.systemActionsRow)
-        #expect(systemRow.keys[4].id == "esc")
-
-        let mediaRow = try #require(
-            MacKeyboardView.layout(
-                page: .letters,
-                functionRow: .mediaControls,
-                width: .compact,
-                toolbar: reloaded
-            ).first
-        )
-        #expect(mediaRow.keys.dropFirst().map(\.id) == reloaded.mediaControlsRow)
-        #expect(mediaRow.keys[2].id == "system-16")
-
-        let compactRows = MacKeyboardView.layout(
-            page: .letters,
-            functionRow: .systemActions,
-            width: .compact,
-            toolbar: reloaded
-        )
-        let modifierRow = compactRows[compactRows.count - 2]
-        #expect(modifierRow.keys.map(\.id) == reloaded.modifierRow)
-        #expect(modifierRow.keys.first?.modifierKey?.modifier == .command)
+        let function = MacKeyboardView.layout(.block, layer: .function, toolbar: reloaded)[0].rows
+        #expect(function[2].prefix(5).map(\.id) == reloaded.systemActionsRow)
+        #expect(function[3].dropFirst().first?.id == "system-16")
+        let base = MacKeyboardView.layout(.block, layer: .base, toolbar: reloaded)[0].rows
+        #expect(base[5].dropFirst().prefix(3).map(\.id) == reloaded.modifierRow)
+        #expect(base[5][1].modifier == .command)
 
         let corrupted = KeyboardToolbarConfiguration(
             systemActionsRow: ["system-2", "unknown-key", "system-2"],
@@ -74,57 +48,7 @@ struct KeyboardToolbarTests {
         #expect(corrupted.holdActions["bogus"] == nil)
         #expect(corrupted.holdActions["esc"] == .systemAction(.appExpose))
         #expect(corrupted == corrupted.normalized())
-    }
-
-    @Test("Hold engine emits modifier down/up, runs held action once, and short tap runs tap action")
-    func holdEngineTransitionsCoverModifierActionAndShortTap() {
-        var engine = ToolbarKeyHoldEngine()
-        let base = ContinuousClock.now
-
-        #expect(engine.touchDown(keyID: "modifier-8-left", holdAction: .modifier(.command), at: base) == .none)
-        #expect(engine.evaluateHold(for: "modifier-8-left", at: base.advanced(by: .milliseconds(279))) == .none)
-        #expect(
-            engine.evaluateHold(
-                for: "modifier-8-left",
-                at: base.advanced(by: ToolbarKeyHoldEngine.holdThreshold)
-            ) == .beginHeldModifier(.command)
-        )
-        #expect(engine.evaluateHold(for: "modifier-8-left", at: base.advanced(by: .milliseconds(600))) == .none)
-        #expect(engine.touchUp(keyID: "modifier-8-left", insideBounds: false) == .endHeldModifier(.command))
-
-        let t2 = base.advanced(by: .seconds(2))
-        #expect(engine.touchDown(keyID: "esc", holdAction: .systemAction(.missionControl), at: t2) == .none)
-        #expect(
-            engine.evaluateHold(
-                for: "esc",
-                at: t2.advanced(by: ToolbarKeyHoldEngine.holdThreshold)
-            ) == .triggerSystemAction(.missionControl)
-        )
-        #expect(engine.evaluateHold(for: "esc", at: t2.advanced(by: .milliseconds(900))) == .none)
-        #expect(engine.touchUp(keyID: "esc", insideBounds: true) == .none)
-
-        let t3 = base.advanced(by: .seconds(3))
-        #expect(engine.touchDown(keyID: "esc", holdAction: .systemAction(.missionControl), at: t3) == .none)
-        #expect(engine.touchUp(keyID: "esc", insideBounds: true) == .performTap)
-
-        let t4 = base.advanced(by: .seconds(4))
-        #expect(engine.touchDown(keyID: "tab", holdAction: .shortcut(.copy), at: t4) == .none)
-        #expect(engine.evaluateHold(for: "tab", at: t4.advanced(by: .milliseconds(350))) == .triggerShortcut(.copy))
-        #expect(engine.touchUp(keyID: "tab", insideBounds: true) == .none)
-
-        let t5 = base.advanced(by: .seconds(5))
-        #expect(engine.touchDown(keyID: "modifier-8-left", holdAction: .modifier(.command), at: t5) == .none)
-        #expect(
-            engine.touchDown(keyID: "esc", holdAction: .modifier(.command), at: t5.advanced(by: .milliseconds(50)))
-                == .none
-        )
-        #expect(
-            engine.evaluateHold(for: "modifier-8-left", at: t5.advanced(by: .milliseconds(280)))
-                == .beginHeldModifier(.command)
-        )
-        #expect(engine.evaluateHold(for: "esc", at: t5.advanced(by: .milliseconds(330))) == .none)
-        #expect(engine.touchUp(keyID: "modifier-8-left", insideBounds: true) == .none)
-        #expect(engine.touchUp(keyID: "esc", insideBounds: true) == .endHeldModifier(.command))
+        #expect(!corrupted.functionKeysRow.contains("esc"))
     }
 
     @MainActor
@@ -141,11 +65,11 @@ struct KeyboardToolbarTests {
         let transport = fixture.transport
         let hostStore = fixture.hostStore
 
-        await store.beginHeldOnScreenModifier(.command)
-        await store.tapOnScreenKey(scancode: MacKeycodeMap.keyC)
-        await store.endHeldOnScreenModifier(.command)
-        await store.triggerSystemAction(.appExpose)
-        await store.triggerToolbarShortcut(.paste)
+        await store.beginHeldOnScreenModifier(.command)?.value
+        await store.tapOnScreenKey(scancode: MacKeycodeMap.keyC)?.value
+        await store.endHeldOnScreenModifier(.command)?.value
+        await store.triggerSystemAction(.appExpose)?.value
+        await store.triggerToolbarShortcut(.paste)?.value
 
         let sentInteractive = await transport.sentInputEvents
         #expect(sentInteractive == [
@@ -158,7 +82,7 @@ struct KeyboardToolbarTests {
             .key(scancode: MacKeycodeMap.keyV, isDown: false, modifiers: [])
         ])
 
-        await store.beginHeldOnScreenModifier(.option)
+        await store.beginHeldOnScreenModifier(.option)?.value
         await store.releaseHeldInputsForHostViewOnly()
         let afterRelease = await transport.sentInputEvents
         #expect(afterRelease.suffix(2) == [
@@ -168,13 +92,13 @@ struct KeyboardToolbarTests {
 
         let display = DisplayDescriptor(id: 1, name: "Main", width: 1920, height: 1080, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: false)
-        await store.beginHeldOnScreenModifier(.shift)
-        await store.triggerSystemAction(.missionControl)
-        await store.triggerToolbarShortcut(.copy)
+        await store.beginHeldOnScreenModifier(.shift)?.value
+        await store.triggerSystemAction(.missionControl)?.value
+        await store.triggerToolbarShortcut(.copy)?.value
         #expect(await transport.sentInputEvents == afterRelease)
 
         store.setToolbarHoldAction(.systemAction(.volumeUp), forKeyID: "esc")
-        store.moveToolbarKey(in: .modifierRow, from: 0, to: 3)
+        store.moveToolbarKey(in: .modifierRow, from: 0, to: 2)
 
         let secondStore = WorkspaceStore(
             hostStore: hostStore,
@@ -184,7 +108,7 @@ struct KeyboardToolbarTests {
             productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults)
         )
         #expect(secondStore.toolbarConfiguration.holdAction(forKeyID: "esc") == .systemAction(.volumeUp))
-        #expect(secondStore.toolbarConfiguration.modifierRow.last == "tab")
+        #expect(secondStore.toolbarConfiguration.modifierRow.last == "modifier-2-left")
 
         await store.disconnect(reason: "test complete")
     }
@@ -207,6 +131,7 @@ struct KeyboardToolbarTests {
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            videoRenderer: HardwareVideoRenderer(sink: TrackingDisplaySink()),
             enableBonjour: false,
             transportFactory: { _ in transport },
             productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults)
@@ -224,7 +149,7 @@ struct KeyboardToolbarTests {
 
         let deadline = ContinuousClock.now + .seconds(2)
         while store.readyInputSurfaceRevision == nil, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(1))
         }
         #expect(store.readyInputSurfaceRevision != nil)
         return ConnectedToolbarFixture(store: store, transport: transport, hostStore: hostStore)
@@ -248,58 +173,6 @@ struct KeyboardToolbarTests {
 
         let withoutHold = String(localized: MacKeyboardView.accessibilityLabel(tapName: "Tab", holdAction: .none))
         #expect(withoutHold == "Tab")
-    }
-
-    @Test("Cancelling an active key hold releases held modifier without firing a tap")
-    func cancelKeyReleasesHeldModifierWithoutTap() {
-        var engine = ToolbarKeyHoldEngine()
-        let start = ContinuousClock.now
-
-        #expect(engine.touchDown(keyID: "modifier-8-left", holdAction: .modifier(.command), at: start) == .none)
-        #expect(engine.cancel(keyID: "modifier-8-left") == .none)
-        #expect(engine.activeTouches.isEmpty)
-
-        #expect(engine.touchDown(keyID: "modifier-8-left", holdAction: .modifier(.command), at: start) == .none)
-        #expect(
-            engine.evaluateHold(
-                for: "modifier-8-left",
-                at: start.advanced(by: ToolbarKeyHoldEngine.holdThreshold)
-            ) == .beginHeldModifier(.command)
-        )
-        #expect(engine.cancel(keyID: "modifier-8-left") == .endHeldModifier(.command))
-        #expect(engine.activeHeldModifiers.isEmpty)
-        #expect(engine.cancel(keyID: "modifier-8-left") == .none)
-    }
-
-    @Test("Wide keyboard honors saved Tab order and exposes right Option and Command hold settings")
-    func wideKeyboardHonorsTabOrderAndRightModifierHoldSettings() throws {
-        let reordered = KeyboardToolbarConfiguration.default
-            .movingKey(in: .modifierRow, from: 0, to: 3)
-            .settingHoldAction(.shortcut(.copy), forKeyID: "modifier-4-right")
-            .settingHoldAction(.systemAction(.spotlight), forKeyID: "modifier-8-right")
-
-        let wideRows = MacKeyboardView.layout(
-            page: .letters,
-            functionRow: .systemActions,
-            width: .wide,
-            toolbar: reordered
-        )
-        let topCharRow = wideRows[2]
-        #expect(!topCharRow.keys.contains { $0.id == "tab" })
-
-        let bottomRow = try #require(wideRows.last)
-        let leftClusterIDs = Array(bottomRow.keys.dropFirst().prefix(4).map(\.id))
-        #expect(leftClusterIDs == reordered.modifierRow)
-        #expect(leftClusterIDs.last == "tab")
-
-        #expect(KeyboardToolbarCatalog.extraModifierKeyIDs.contains("modifier-4-right"))
-        #expect(KeyboardToolbarCatalog.extraModifierKeyIDs.contains("modifier-8-right"))
-        let rightOptionTitle = String(localized: KeyboardToolbarCatalog.descriptor(forKeyID: "modifier-4-right").title)
-        let rightCommandTitle = String(localized: KeyboardToolbarCatalog.descriptor(forKeyID: "modifier-8-right").title)
-        #expect(rightOptionTitle == "Right Option")
-        #expect(rightCommandTitle == "Right Command")
-        #expect(reordered.holdAction(forKeyID: "modifier-4-right") == .shortcut(.copy))
-        #expect(reordered.holdAction(forKeyID: "modifier-8-right") == .systemAction(.spotlight))
     }
 
     @Test("Hardware keystrokes preserve held toolbar modifiers and combine with physical modifiers")
@@ -337,9 +210,9 @@ extension KeyboardToolbarTests {
         let transport = fixture.transport
 
         await store.handlePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command])
-        await store.beginHeldOnScreenModifier(.command)
+        await store.beginHeldOnScreenModifier(.command)?.value
         await store.handlePhysicalKeyUp(hidUsageCode: 0xE3, modifiers: [])
-        await store.endHeldOnScreenModifier(.command)
+        await store.endHeldOnScreenModifier(.command)?.value
 
         let firstOrder = await transport.sentInputEvents
         #expect(firstOrder == [
@@ -347,9 +220,9 @@ extension KeyboardToolbarTests {
             .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: [])
         ])
 
-        await store.beginHeldOnScreenModifier(.command)
+        await store.beginHeldOnScreenModifier(.command)?.value
         await store.handlePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command])
-        await store.endHeldOnScreenModifier(.command)
+        await store.endHeldOnScreenModifier(.command)?.value
         await store.handlePhysicalKeyUp(hidUsageCode: 0xE3, modifiers: [])
 
         let secondOrder = await transport.sentInputEvents
@@ -374,7 +247,7 @@ extension KeyboardToolbarTests {
         store.displayFocusState.pendingRequestID = UUID()
         #expect(store.readyInputSurfaceRevision == nil)
 
-        await store.triggerSystemAction(.spotlight)
+        await store.triggerSystemAction(.spotlight)?.value
 
         #expect(store.keyboardForwarder.counters.systemActionsCount == 0)
         #expect(await transport.sentInputEvents.isEmpty)
@@ -402,8 +275,8 @@ extension KeyboardToolbarTests {
         store.displayFocusState.pendingRequestID = nil
         #expect(store.readyInputSurfaceRevision != nil)
 
-        await store.beginHeldOnScreenModifier(.command)
-        await store.endHeldOnScreenModifier(.command)
+        await store.beginHeldOnScreenModifier(.command)?.value
+        await store.endHeldOnScreenModifier(.command)?.value
 
         #expect(await transport.sentInputEvents == [
             .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),
@@ -451,8 +324,8 @@ extension KeyboardToolbarTests {
             while store.readyInputSurfaceRevision != 2, ContinuousClock.now < rev2Deadline {
                 try await Task.sleep(for: .milliseconds(10))
             }
-            await store.beginHeldOnScreenModifier(.command)
-            await store.endHeldOnScreenModifier(.command)
+            await store.beginHeldOnScreenModifier(.command)?.value
+            await store.endHeldOnScreenModifier(.command)?.value
             let rev2Events = await transport.sentSurfaceInputs.filter { $0.surfaceRevision == 2 }.map(\.event)
             #expect(rev2Events == [
                 .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),

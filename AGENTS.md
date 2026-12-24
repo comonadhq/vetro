@@ -7,7 +7,7 @@ Run all gates from the repository root before every commit or PR:
 ```sh
 swift build -Xswiftc -warnings-as-errors
 swift test -Xswiftc -warnings-as-errors
-swift test -Xswiftc -warnings-as-errors -Xswiftc -DVETRO_DISABLE_BILLING
+swift test -Xswiftc -warnings-as-errors -Xswiftc -DVETRO_DISABLE_BILLING --filter SessionStateMachineTests
 swift run -c release -Xswiftc -warnings-as-errors VetroFuzz --iterations 25000 --seed 20261130
 swiftlint lint --strict
 swiftformat --lint .

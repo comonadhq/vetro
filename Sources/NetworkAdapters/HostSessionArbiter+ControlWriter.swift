@@ -9,7 +9,9 @@ extension QuicStreamChannel: HostSessionWireChannel {
     }
 
     func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data {
-        try await readLengthPrefixedCiphertext()
+        try await readLengthPrefixedCiphertext(
+            maxCiphertextBytes: HandshakeConfirmation.maxConfirmationCiphertextBytes
+        )
     }
 
     func sendEncryptedFrame(

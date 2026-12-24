@@ -10,6 +10,12 @@ public enum HandshakeWireMode: UInt8, Equatable, Sendable {
 }
 
 public enum HandshakeClientMessage: Equatable, Sendable {
+    public static let maxPowerActionNoiseMessage1Bytes = 256
+    public static let maxEncodedBytes = 1
+        + PairingTicket.ticketIDByteCount
+        + 2
+        + HandshakeState.maxHandshakeMessageBytes
+
     case pairing(ticketID: Data, noiseMessage1: Data)
     case reconnect(noiseMessage1: Data)
     case probe(noiseMessage1: Data)
@@ -35,7 +41,11 @@ public enum HandshakeClientMessage: Equatable, Sendable {
         case let .probe(message1):
             return try encodeModeWithMessage(.probe, message1: message1)
         case let .powerAction(message1):
-            return try encodeModeWithMessage(.powerAction, message1: message1)
+            return try encodeModeWithMessage(
+                .powerAction,
+                message1: message1,
+                maxBytes: Self.maxPowerActionNoiseMessage1Bytes
+            )
         }
     }
 
@@ -62,23 +72,29 @@ public enum HandshakeClientMessage: Equatable, Sendable {
             let message1 = try decodeTrailingLengthPrefixedMessage(in: data, from: cursor)
             return .probe(noiseMessage1: message1)
         case .powerAction:
-            let message1 = try decodeTrailingLengthPrefixedMessage(in: data, from: cursor)
+            let message1 = try decodeTrailingLengthPrefixedMessage(
+                in: data,
+                from: cursor,
+                maxBytes: Self.maxPowerActionNoiseMessage1Bytes
+            )
             return .powerAction(noiseMessage1: message1)
         }
     }
 
     private static func decodeTrailingLengthPrefixedMessage(
         in data: Data,
-        from start: Data.Index
+        from start: Data.Index,
+        maxBytes: Int = HandshakeState.maxHandshakeMessageBytes
     ) throws(NetworkAdapterError) -> Data {
         guard data.distance(from: start, to: data.endIndex) >= 2 else {
             throw .invalidHandshakeHeader
         }
         let lengthEnd = data.index(start, offsetBy: 2)
         let length = decodeBigEndianUInt16(Data(data[start ..< lengthEnd]))
-        guard length <= HandshakeState.maxHandshakeMessageBytes,
-              data.distance(from: lengthEnd, to: data.endIndex) == length
-        else {
+        guard length <= maxBytes else {
+            throw .messageTooLarge(maxBytes: maxBytes, actual: length)
+        }
+        guard data.distance(from: lengthEnd, to: data.endIndex) == length else {
             throw .invalidHandshakeHeader
         }
         return Data(data[lengthEnd ..< data.endIndex])
@@ -86,10 +102,11 @@ public enum HandshakeClientMessage: Equatable, Sendable {
 
     private func encodeModeWithMessage(
         _ mode: HandshakeWireMode,
-        message1: Data
+        message1: Data,
+        maxBytes: Int = HandshakeState.maxHandshakeMessageBytes
     ) throws(NetworkAdapterError) -> Data {
-        guard message1.count <= HandshakeState.maxHandshakeMessageBytes else {
-            throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: message1.count)
+        guard message1.count <= maxBytes else {
+            throw .messageTooLarge(maxBytes: maxBytes, actual: message1.count)
         }
         var data = Data(capacity: 1 + 2 + message1.count)
         data.append(mode.rawValue)
@@ -167,6 +184,7 @@ public enum HandshakeServerResponse: Equatable, Sendable {
 }
 
 public enum HandshakeConfirmation {
+    public static let maxConfirmationCiphertextBytes = 128
     public static let clientTag = Data("vetro-confirm-v1".utf8)
     public static let serverReadyPrefix = "vetro-ready-v"
     public static let serverReadyTag = Data("\(serverReadyPrefix)\(ControlMessage.currentProtocolVersion)".utf8)
@@ -210,6 +228,9 @@ public enum DualWebSocketMediaBindMode: UInt8, Equatable, Sendable {
 }
 
 public struct DualWebSocketMediaBindMessage: Equatable, Sendable {
+    public static let maxProofBytes = HandshakeConfirmation.maxConfirmationCiphertextBytes
+    public static let maxEncodedBytes = 1 + DualWebSocketSubsession.bindIDByteCount + maxProofBytes
+
     public let mode: DualWebSocketMediaBindMode
     public let bindID: Data
     public let encryptedProof: Data
@@ -223,7 +244,7 @@ public struct DualWebSocketMediaBindMessage: Equatable, Sendable {
     public func encode() throws(NetworkAdapterError) -> Data {
         guard bindID.count == DualWebSocketSubsession.bindIDByteCount,
               !encryptedProof.isEmpty,
-              encryptedProof.count <= HandshakeState.maxHandshakeMessageBytes
+              encryptedProof.count <= Self.maxProofBytes
         else {
             throw .invalidHandshakeHeader
         }
@@ -237,7 +258,7 @@ public struct DualWebSocketMediaBindMessage: Equatable, Sendable {
     public static func decode(_ data: Data) throws(NetworkAdapterError) -> Self {
         let minCount = 1 + DualWebSocketSubsession.bindIDByteCount + CipherState.tagByteCount
         guard data.count >= minCount,
-              data.count <= 1 + DualWebSocketSubsession.bindIDByteCount + HandshakeState.maxHandshakeMessageBytes,
+              data.count <= Self.maxEncodedBytes,
               let modeByte = data.first,
               let mode = DualWebSocketMediaBindMode(rawValue: modeByte)
         else {
@@ -348,22 +369,6 @@ func verifyClientHandshakeConfirmationBytes(
         throw .noise(error)
     }
     guard plaintext == expectedTag else {
-        throw .noise(.authenticationFailed)
-    }
-}
-
-func verifyClientHandshakeConfirmation(
-    on channel: QuicStreamChannel,
-    transport: inout TransportSession
-) async throws(NetworkAdapterError) {
-    let ciphertext = try await channel.readLengthPrefixedCiphertext()
-    let plaintext: Data
-    do {
-        plaintext = try transport.decrypt(ciphertext)
-    } catch {
-        throw .noise(error)
-    }
-    guard plaintext == HandshakeConfirmation.clientTag else {
         throw .noise(.authenticationFailed)
     }
 }

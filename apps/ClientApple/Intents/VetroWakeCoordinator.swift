@@ -134,7 +134,7 @@ struct OSSurfaceWakeCoordinator: Sendable {
             macAddresses: macAddresses,
             lanRoute: lanRoute,
             hostPublicKey: hostPublicKey,
-            hasLocalNetwork: true,
+            hasLocalNetwork: hasLocalNetwork,
             entitlementStatus: entitlement,
             timeoutSeconds: timeoutSeconds,
             canProceed: {

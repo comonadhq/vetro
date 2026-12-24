@@ -1,5 +1,5 @@
 #!/bin/sh
-# [control:host-dmg-packaging] [control:host-appcast-channels] [control:host-appcast-branch-publish] [control:host-homebrew-cask] [control:host-release-workflow] [control:host-packaging-app-names] [control:host-dmg-notices]
+# [control:host-dmg-packaging] [control:host-appcast-channels] [control:host-appcast-branch-publish] [control:host-homebrew-cask] [control:host-release-workflow] [control:host-packaging-app-names] [control:host-dmg-notices] [control:host-release-version-27]
 set -eu
 
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -52,6 +52,8 @@ assert_setting_in "$RELEASE_SETTINGS" "ENABLE_HARDENED_RUNTIME" "YES"
 assert_setting_in "$RELEASE_SETTINGS" "OTHER_CODE_SIGN_FLAGS" "--timestamp"
 assert_setting_in "$RELEASE_SETTINGS" "ASSETCATALOG_COMPILER_APPICON_NAME" "AppIcon"
 assert_setting_in "$RELEASE_SETTINGS" "VETRO_SPARKLE_FEED_URL" "https://vetro.comonad.co.uk/appcast.xml"
+assert_setting_in "$RELEASE_SETTINGS" "MACOSX_DEPLOYMENT_TARGET" "27.0"
+assert_setting_in "$RELEASE_SETTINGS" "ARCHS" "arm64"
 
 assert_setting_in "$SELFHOSTED_SETTINGS" "VETRO_SPARKLE_FEED_URL" ""
 assert_setting_in "$SELFHOSTED_SETTINGS" "VETRO_SPARKLE_PUBLIC_ED_KEY" ""
@@ -168,6 +170,9 @@ DMG_SHORT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$MOU
 DMG_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$MOUNT_POINT/VetroHost.app/Contents/Info.plist")
 test "$DMG_SHORT" = "0.2.0-beta.1"
 test "$DMG_BUILD" = "200201"
+DMG_MINIMUM=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$MOUNT_POINT/VetroHost.app/Contents/Info.plist")
+test "$DMG_MINIMUM" = "27.0"
+test "$(lipo -archs "$MOUNT_POINT/VetroHost.app/Contents/MacOS/VetroHost")" = "arm64"
 
 ditto -x -k "$TMP_OUT/VetroHost-0.2.0-beta.1.zip" "$UNZIP_DIR"
 test -d "$UNZIP_DIR/VetroHost.app/Contents/Frameworks/Sparkle.framework"
@@ -681,12 +686,12 @@ import xml.etree.ElementTree as ET
 NS = {"sparkle": "http://www.andymatuschak.org/xml-namespaces/sparkle"}
 root = ET.parse(sys.argv[1]).getroot()
 assert root.findtext("./channel/title") == "Vetro for Mac Updates", root.findtext("./channel/title")
-assert root.findtext("./channel/description") == "Signed releases for Vetro for Mac on macOS 26."
+assert root.findtext("./channel/description") == "Signed releases for Vetro for Mac on macOS 27."
 items = root.findall("./channel/item")
 assert len(items) == 2, f"Expected 2 unique items, got {len(items)}"
 channels = []
 for item in items:
-    assert item.findtext("sparkle:minimumSystemVersion", namespaces=NS) == "26.0"
+    assert item.findtext("sparkle:minimumSystemVersion", namespaces=NS) == "27.0"
     chan = item.findtext("sparkle:channel", namespaces=NS) or "stable"
     short = item.findtext("sparkle:shortVersionString", namespaces=NS)
     channels.append((chan, short))
@@ -928,7 +933,7 @@ if grep -E '^[[:space:]]*desc ' "$TMP_OUT/vetro-host@beta.rb" | grep -Eqi '\b(ma
 fi
 grep -q 'auto_updates true' "$TMP_OUT/vetro-host@beta.rb"
 grep -q 'conflicts_with cask: "vetro-host"' "$TMP_OUT/vetro-host@beta.rb"
-grep -q 'depends_on macos: ">= :tahoe"' "$TMP_OUT/vetro-host@beta.rb"
+grep -q 'depends_on macos: ">= :golden_gate"' "$TMP_OUT/vetro-host@beta.rb"
 
 "$REPO_ROOT/scripts/generate-homebrew-cask.sh" \
   --version 1.0.0 \

@@ -26,7 +26,7 @@ struct ToolbarEditorSheetView: View {
                 let keyIDs = store.toolbarConfiguration.keyIDs(for: selectedRow)
                 KitSection(
                     header: selectedRow.sectionTitle,
-                    footer: "The workspace deck bar stays fixed. Changes save on this device."
+                    footer: "Changes save on this device."
                 ) {
                     ForEach(Array(keyIDs.enumerated()), id: \.element) { index, keyID in
                         toolbarKeyRow(keyID: keyID, index: index, totalCount: keyIDs.count)
@@ -34,11 +34,8 @@ struct ToolbarEditorSheetView: View {
                 }
 
                 if selectedRow == .modifierRow {
-                    KitSection(
-                        header: "Additional Modifier Hold Actions",
-                        footer: "Right Option and Right Command appear on wide keyboards."
-                    ) {
-                        ForEach(KeyboardToolbarCatalog.extraModifierKeyIDs, id: \.self) { keyID in
+                    KitSection(header: "Other Hold Actions") {
+                        ForEach(KeyboardToolbarCatalog.fixedKeyIDs, id: \.self) { keyID in
                             fixedHoldOnlyKeyRow(keyID: keyID)
                         }
                     }

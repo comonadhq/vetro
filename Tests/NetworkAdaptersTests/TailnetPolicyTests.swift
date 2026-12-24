@@ -93,38 +93,6 @@ struct TailnetPolicyTests {
         await host.tearDown()
     }
 
-    @Test(
-        "A denied dial gets the denial before Noise, and then its relay flow closes [control:relay-denied-flow-closes]",
-        arguments: [nil, onlinePeer("intruder@example.com")]
-    )
-    func deniedDialClosesTheRelayFlowOfItsPeer(whoisAnswer: TailscalePeerIdentity?) async throws {
-        let driver = try FakeTailnetNodeDriver(
-            status: runningStatus(signer: "owner@example.com", hostNode: "HOSTNODE1"),
-            relaySources: everyLoopbackPort(from: clientAddress)
-        )
-        if let whoisAnswer {
-            await driver.scriptWhois(whoisAnswer, for: clientAddress)
-        }
-        let host = try await PolicyHost.serve(driver: driver, pairedKeys: [])
-        let ticket = await host.arbiter.beginPairing(mode: .qrCode)
-        let intruder = ClientQuicTransport()
-
-        await #expect(throws: deniedBeforeNoise) {
-            try await intruder.pair(
-                host: "127.0.0.1",
-                port: host.relayPort,
-                hostPublicKey: host.hostKey.publicKey,
-                preSharedKey: ticket.preSharedKey
-            )
-        }
-        let dialPort = try #require(driver.classifiedPorts.first)
-        #expect(try await waitUntil { await driver.calls.contains { $0.closedFlowPort != nil } })
-        #expect(await Set(driver.calls.compactMap(\.closedFlowPort)) == [dialPort])
-
-        await intruder.close()
-        await host.tearDown()
-    }
-
     @Test("A dial whose whois times out leaves the live Session of its node open")
     func whoisTimeoutLeavesTheLiveSessionOpen() async throws {
         let ownerKey = NoisePrivateKey()
@@ -185,35 +153,6 @@ struct TailnetPolicyTests {
         await bob.close()
         await aliceRedial.close()
         await alice.close()
-        await host.tearDown()
-    }
-
-    @Test("A pairing flow on a relay port with no relay flow fails before whois and Noise")
-    func unknownRelayPortFailsBeforeNoise() async throws {
-        let driver = try FakeTailnetNodeDriver(
-            status: runningStatus(signer: "owner@example.com", hostNode: "HOSTNODE1"),
-            relaySources: [1: TailnetEndpoint(address: clientAddress, port: 41641)]
-        )
-        await driver.scriptWhois(onlinePeer("owner@example.com"), for: clientAddress)
-        let host = try await PolicyHost.serve(driver: driver, pairedKeys: [])
-        let ticket = await host.arbiter.beginPairing(mode: .qrCode)
-        let noise = NoiseObserver()
-        let client = ClientQuicTransport()
-
-        await #expect(throws: deniedBeforeNoise) {
-            try await client.pair(
-                host: "127.0.0.1",
-                port: host.relayPort,
-                hostPublicKey: host.hostKey.publicKey,
-                preSharedKey: ticket.preSharedKey,
-                onProvisionalSAS: { _ in await noise.markReached() }
-            )
-        }
-        #expect(await noise.wasReached == false)
-        #expect(await driver.calls.contains(.whois(remoteAddress: clientAddress)) == false)
-        #expect(await host.arbiter.activeSessionID == nil)
-
-        await client.close()
         await host.tearDown()
     }
 

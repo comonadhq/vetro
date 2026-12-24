@@ -9,39 +9,42 @@
     "docs/reference/b03-s2-cloudflare-contract.md",
     "docs/reference/b04-s1-failover-contract.md",
     "docs/reference/b05-s1-display-focus-contract.md",
-    "docs/reference/b10-s1-tailnet-node-contract.md",
-    "docs/reference/b10-s2-remote-setup-contract.md",
-    "docs/reference/b11-s1-pricing-contract.md",
-    "docs/reference/testflight-xcode-cloud.md",
-    "docs/reference/host-dmg-release.md",
-    "docs/reference/b13-s1-timing-contract.md",
-    "docs/reference/website-mac-build-contract.md",
-    "docs/reference/b12-s1-screens-contract.md",
-    "docs/reference/b15-s1-swipes-contract.md",
-    "docs/reference/b15-s2-gestures-contract.md",
-    "docs/reference/b12-s3-media-keys-contract.md",
-    "docs/reference/b13-s2-edge-cases-contract.md",
-    "docs/reference/b13-s3-storekit-ios27-failover-contract.md",
     "docs/reference/b05-s2-audio-filedrop-lanes-contract.md",
     "docs/reference/b05-s3-dictation-clipboard-shortcuts-contract.md",
-    "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md",
+    "docs/reference/b06-s1-security-audit.md",
+    "docs/reference/b06-s3-host-notices-contract.md",
+    "docs/reference/b06-s3-host-remote-update-contract.md",
+    "docs/reference/b06-s3-legal-links-contract.md",
+    "docs/reference/b06-s4-delta-security-audit.md",
+    "docs/reference/b08-s1-os-surfaces-contract.md",
+    "docs/reference/b10-s1-tailnet-node-contract.md",
+    "docs/reference/b10-s2-remote-setup-contract.md",
+    "docs/reference/b10-s3-cloudflare-signin-contract.md",
+    "docs/reference/b11-s1-pricing-contract.md",
+    "docs/reference/b12-s1-screens-contract.md",
+    "docs/reference/b12-s3-media-keys-contract.md",
+    "docs/reference/b13-s1-timing-contract.md",
+    "docs/reference/b13-s2-edge-cases-contract.md",
+    "docs/reference/b13-s3-storekit-ios27-failover-contract.md",
     "docs/reference/b14-s1-power-resources-contract.md",
     "docs/reference/b14-s2-care-contract.md",
-    "docs/reference/b19-s1-app-rename-contract.md",
-    "docs/reference/b18-s2-lock-screen-probe.md",
-    "docs/reference/b19-s2-client-release-contract.md",
+    "docs/reference/b15-s1-swipes-contract.md",
+    "docs/reference/b15-s2-gestures-contract.md",
+    "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md",
     "docs/reference/b16-s1-energy-method.md",
-    "docs/reference/b10-s3-cloudflare-signin-contract.md",
-    "docs/reference/workspace-ux-menu-trackpad-contract.md",
-    "docs/reference/b06-s1-security-audit.md",
     "docs/reference/b16-s2-voiceover-localization-contract.md",
-    "docs/reference/b06-s3-host-notices-contract.md",
-    "docs/reference/b06-s3-legal-links-contract.md",
-    "docs/reference/b06-s3-host-remote-update-contract.md",
-    "docs/reference/b08-s1-os-surfaces-contract.md",
     "docs/reference/b18-s1-wake-on-lan-contract.md",
+    "docs/reference/b18-s2-lock-screen-probe.md",
     "docs/reference/b18-s4-biometric-unlock-contract.md",
-    "docs/reference/b06-s4-delta-security-audit.md"
+    "docs/reference/b19-s1-app-rename-contract.md",
+    "docs/reference/b19-s2-client-release-contract.md",
+    "docs/reference/b20-s1-screen-models-contract.md",
+    "docs/reference/host-dmg-release.md",
+    "docs/reference/testflight-xcode-cloud.md",
+    "docs/reference/website-mac-build-contract.md",
+    "docs/reference/ci-checks-contract.md",
+    "docs/reference/version-27-contract.md",
+    "docs/reference/still-screen-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -65,6 +68,8 @@
     "Tests/NetworkAdaptersTests/HostTailnetExpiryTests.swift",
     "Tests/CapturePipelineTests/CapturePipelineTests.swift",
     "Tests/CapturePipelineTests/CaptureCongestionFencingTests.swift",
+    "Tests/CapturePipelineTests/CaptureStillScreenTests.swift",
+    "Tests/NetworkAdaptersTests/QuicLastPictureTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceCoordinatorTests.swift",
     "Tests/InputEngineTests/InputEngineTests.swift",
     "Tests/InputEngineTests/InputEngineLockSecurityTests.swift",
@@ -102,7 +107,6 @@
     "Tests/TransportCoreTests/TailnetReachTests.swift",
     "apps/ClientAppleTests/ClientTailscaleTests+FreeTailnet.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+HostAllowance.swift",
-    "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitPrices.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift",
     "scripts/verify-xcode-cloud-setup.sh",
     "scripts/verify-host-dmg-packaging.sh",
@@ -114,7 +118,6 @@
     "apps/website/src/lib/copy-contract.test.tsx",
     "apps/website/src/lib/appcast.test.ts",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
-    "apps/ClientAppleTests/DeckBarTests.swift",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
     "apps/HostMacTests/HostSettingsPaneTests.swift",
     "apps/HostMacTests/PairDeviceQRTests.swift",
@@ -176,8 +179,6 @@
     "Tests/NetworkAdaptersTests/CloudflaredSignInProvisionerTests.swift",
     "apps/HostMacTests/HostCloudflareSignInTests.swift",
     "apps/ClientAppleTests/ClientCloudflareSettingsTests.swift",
-    "apps/ClientAppleTests/WorkspaceMenuStabilityTests.swift",
-    "apps/ClientAppleTests/WorkspaceThreeZoneLayoutTests.swift",
     "apps/ClientAppleTests/FullScreenTrackpadModeTests.swift",
     "apps/ClientAppleTests/FullScreenTrackpadModeTests+Pinch.swift",
     "Tests/NetworkAdaptersTests/DualWebSocketProbeHardeningTests.swift",
@@ -207,18 +208,41 @@
     "apps/ClientAppleTests/VetroAppIntentsTests.swift",
     "Tests/NetworkAdaptersTests/ShortNoisePowerActionTests.swift",
     "Tests/NetworkAdaptersTests/ShortNoisePowerActionHardeningTests.swift",
+    "Tests/NetworkAdaptersTests/ShortNoisePowerActionDoSBoundsTests.swift",
     "apps/HostMacTests/HostShortPowerActionTests.swift",
     "apps/ClientAppleTests/VetroPowerIntentsTests.swift",
     "Tests/CoreProtocolTests/WakeOnLANProtocolTests.swift",
     "Tests/CryptoNoiseTests/PairingPayloadWakeMACTests.swift",
     "apps/HostMacTests/HostWakeOnLANTests.swift",
     "Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift",
+    "Tests/NetworkAdaptersTests/WakeOnLANBoundSocketTests.swift",
     "apps/ClientAppleTests/ClientWakeOnLANTests.swift",
     "Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift",
     "apps/HostMacTests/HostBiometricUnlockTests.swift",
     "apps/HostMacTests/HostBiometricUnlockTests+Security.swift",
     "apps/HostMacTests/HostBiometricUnlockConsoleGuardTests.swift",
-    "apps/ClientAppleTests/ClientBiometricUnlockTests.swift"
+    "apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift",
+    "apps/ClientAppleTests/ClientBiometricUnlockTests.swift",
+    "Tests/NetworkAdaptersTests/PairingTicketInvalidationTests.swift",
+    "Tests/NetworkAdaptersTests/ReconnectReplayDoSTests.swift",
+    "Tests/NetworkAdaptersTests/TailnetIngressScopeTests.swift",
+    "Tests/NetworkAdaptersTests/HostQuicServerDefaultPolicyTests.swift",
+    "apps/HostMacTests/HostPairingTicketInvalidationTests.swift",
+    "apps/HostMacTests/HostTailscalePolicyFailClosedTests.swift",
+    "apps/ClientAppleTests/ScreenModelTests.swift",
+    "Tests/CoreProtocolTests/InputBlockReasonTests.swift",
+    "apps/HostMacTests/HostInputBlockTests.swift",
+    "apps/ClientAppleTests/ClientInputBlockTests.swift",
+    "apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift",
+    "apps/ClientAppleTests/PointerSpeedTests.swift",
+    "apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift",
+    "Tests/InputEngineTests/DoubleClickTests.swift",
+    "apps/ClientAppleTests/KeyTouchEngineTests.swift",
+    "apps/ClientAppleTests/SpaceMouseButtonTests.swift",
+    "apps/ClientAppleTests/PictureLiftTests.swift",
+    "apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift",
+    "apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift",
+    "scripts/build-tailnet-xcframework.test.sh"
   ],
   "links": [
     {
@@ -237,8 +261,14 @@
       "criterion": "B01-AUTH-1",
       "controls": [
         "pairing-ttl-replay",
+        "pairing-supersede-invalidation",
+        "pairing-approval-supersede-fence",
+        "host-pair-sheet-dismiss-invalidates",
+        "host-stop-hosting-invalidates-qr",
         "quic-auth-rejections",
         "quic-contention",
+        "reconnect-replay-no-hostbusy",
+        "handshake-slot-policy-laws",
         "quic-view-only-guard"
       ]
     },
@@ -285,7 +315,6 @@
       "criterion": "HOST-LOCK-INP-1",
       "controls": [
         "input-engine-lock-secure-input",
-        "input-engine-gate-laws",
         "host-lock-input-guard",
         "host-secure-input-guard"
       ]
@@ -299,7 +328,10 @@
     {
       "criterion": "CLI-REC-1",
       "controls": [
-        "client-video-failed-recovery"
+        "client-video-failed-recovery",
+        "client-video-broken-still-frame",
+        "client-video-refused-keyframe",
+        "client-video-return-request"
       ]
     },
     {
@@ -390,7 +422,12 @@
       "criterion": "TS-HOST-1",
       "controls": [
         "ts-whois-policy-gate",
-        "ts-host-discovery"
+        "ts-host-discovery",
+        "aud10-network-rejects-tailscale-ip",
+        "aud10-ingress-classifier-laws",
+        "aud11-quic-default-fail-closed",
+        "aud11-picker-revokes-any-peer",
+        "aud11-policy-editor-laws"
       ]
     },
     {
@@ -427,7 +464,6 @@
       "criterion": "CF-QUICK-1",
       "controls": [
         "cf-quick-tunnel",
-        "cf-quick-monad-laws",
         "host-cf-quick-tunnel"
       ]
     },
@@ -570,7 +606,11 @@
     {
       "criterion": "TN-WHOIS-1",
       "controls": [
-        "ts-whois-policy-gate"
+        "ts-whois-policy-gate",
+        "aud10-network-rejects-tailscale-ip",
+        "aud10-ingress-classifier-laws",
+        "aud11-quic-default-fail-closed",
+        "aud11-picker-revokes-any-peer"
       ]
     },
     {
@@ -583,7 +623,6 @@
       "criterion": "APPROVE-PATH-1",
       "controls": [
         "approval-url-allowlist",
-        "sign-in-validation-order",
         "driver-pinned-sign-in",
         "host-pinned-sign-in",
         "client-pinned-sign-in"
@@ -627,7 +666,7 @@
     {
       "criterion": "PRICE-1",
       "controls": [
-        "storekit-prices"
+        "upgrade-sheet-prices"
       ]
     },
     {
@@ -733,13 +772,6 @@
       ]
     },
     {
-      "criterion": "DECK-1",
-      "controls": [
-        "deck-keeps-core-actions",
-        "deck-shows-each-action-once"
-      ]
-    },
-    {
       "criterion": "KEYS-1",
       "controls": [
         "keyboard-unique-keycodes",
@@ -782,7 +814,7 @@
     {
       "criterion": "WIRE-1",
       "controls": [
-        "wire-system-actions",
+        "wire-media-system-actions-v6",
         "vd-proto-version"
       ]
     },
@@ -854,7 +886,7 @@
     {
       "criterion": "KEYS-MEDIA-1",
       "controls": [
-        "keyboard-media-row-layout"
+        "keyboard-fn-layer"
       ]
     },
     {
@@ -1155,35 +1187,6 @@
       ]
     },
     {
-      "criterion": "WS-MENU-1",
-      "controls": [
-        "workspace-more-menu-stable-on-tailnet-poll",
-        "workspace-more-menu-isolated-from-productivity"
-      ]
-    },
-    {
-      "criterion": "WS-LAYOUT-1",
-      "controls": [
-        "workspace-three-zone-deck-bar",
-        "workspace-top-strip-and-mac-menu",
-        "workspace-compact-more-menu",
-        "deck-keeps-core-actions",
-        "deck-shows-each-action-once"
-      ]
-    },
-    {
-      "criterion": "WS-TRACKPAD-1",
-      "controls": [
-        "fullscreen-trackpad-default-direct",
-        "fullscreen-trackpad-relative-move-click",
-        "fullscreen-trackpad-gestures",
-        "fullscreen-trackpad-mode-switch-cancel",
-        "fullscreen-trackpad-view-only",
-        "fullscreen-trackpad-indirect-and-exit",
-        "fullscreen-pinch-yields-to-swipes"
-      ]
-    },
-    {
       "criterion": "CF-FLAKE-1",
       "controls": [
         "cf-loopback-probe-hardening"
@@ -1228,7 +1231,6 @@
         "client-cf-shared-hostname-preserved",
         "client-cf-multi-route-and-stale-record",
         "client-cf-remove-failure-preserves-auth",
-        "client-cf-cleanup-laws",
         "host-live-tcc-care",
         "host-live-tcc-power",
         "host-live-tcc-surfaces",
@@ -1407,6 +1409,11 @@
       "criterion": "OSSURF-12",
       "controls": [
         "short-noise-power-action",
+        "short-power-confirmation-bounds",
+        "short-power-preauth-frame-bounds",
+        "short-power-message1-bounds",
+        "short-power-execution-cap",
+        "short-power-unauth-connection-cap",
         "client-tailnet-wait-deadline",
         "host-short-noise-power-action",
         "os-surface-power-intents",
@@ -1430,7 +1437,9 @@
         "wake-on-lan-protocol",
         "pairing-wake-mac",
         "host-wake-mac-sharing",
-        "wake-on-lan-client"
+        "wake-on-lan-client",
+        "wake-on-lan-private-targets",
+        "wake-on-lan-bound-socket"
       ]
     },
     {
@@ -1445,6 +1454,7 @@
       "criterion": "WOL-3",
       "controls": [
         "wake-on-lan-client",
+        "wake-on-lan-burst-recheck",
         "wake-on-lan-intents",
         "client-release-archive",
         "client-localization-export"
@@ -1492,7 +1502,10 @@
       "criterion": "UNLOCK-5",
       "controls": [
         "host-biometric-unlock",
-        "host-tests-no-system-keychain"
+        "host-tests-no-system-keychain",
+        "host-unlock-dual-keychain-erase",
+        "host-unlock-pending-erase-retry",
+        "host-unlock-pending-erase-ui"
       ]
     },
     {
@@ -1510,6 +1523,185 @@
         "os-surface-power-intents",
         "wake-on-lan-client",
         "host-biometric-unlock"
+      ]
+    },
+    {
+      "criterion": "SM-MODEL-1",
+      "controls": [
+        "screen-model-gesture-table",
+        "fullscreen-trackpad-default-direct",
+        "fullscreen-trackpad-relative-move-click",
+        "fullscreen-trackpad-gestures",
+        "fullscreen-trackpad-view-only",
+        "fullscreen-trackpad-indirect-and-exit",
+        "fullscreen-pinch-yields-to-swipes"
+      ]
+    },
+    {
+      "criterion": "SM-RELEASE-1",
+      "controls": [
+        "screen-model-release",
+        "fullscreen-trackpad-mode-switch-cancel"
+      ]
+    },
+    {
+      "criterion": "SM-SETUP-1",
+      "controls": [
+        "screen-setup-per-mac",
+        "screen-hardware-input",
+        "screen-hardware-keeps-choice"
+      ]
+    },
+    {
+      "criterion": "SM-LAYOUT-1",
+      "controls": [
+        "split-phone-no-bands",
+        "full-edge-to-edge",
+        "split-ipad-share",
+        "full-keyboard-place",
+        "full-keyboard-fits",
+        "shortcut-bar-place",
+        "split-keeps-trackpad",
+        "split-divider-stays",
+        "full-in-phone-landscape",
+        "split-divider-start",
+        "split-divider-cancel",
+        "split-divider-area",
+        "layout-reduce-motion",
+        "split-divider-limited"
+      ]
+    },
+    {
+      "criterion": "SM-TOOL-1",
+      "controls": [
+        "screen-tool-changes-one-thing",
+        "tool-button-place",
+        "banner-clear-of-controls",
+        "banner-clear-of-crease",
+        "tool-list-fits",
+        "tool-fan-short-window"
+      ]
+    },
+    {
+      "criterion": "SM-POINTER-1",
+      "controls": [
+        "pointer-speed-curve",
+        "pointer-speed-one-path",
+        "pointer-speed-zoom",
+        "pointer-stops-at-edge",
+        "pointer-survives-second-touch",
+        "pointer-one-finger-counter",
+        "pointer-old-finger",
+        "pointer-speed-own-finger"
+      ]
+    },
+    {
+      "criterion": "SM-CLICK-1",
+      "controls": [
+        "tapped-modifier-click",
+        "tapped-modifier-drag",
+        "host-click-count",
+        "modifier-holders",
+        "modifier-quick-click",
+        "picture-double-tap",
+        "keyboard-repeat-own-modifiers",
+        "keyboard-repeat-late-modifier",
+        "modifier-own-button"
+      ]
+    },
+    {
+      "criterion": "SM-KEYS-1",
+      "controls": [
+        "keyboard-letter-order",
+        "keyboard-key-repeat",
+        "keyboard-chord",
+        "keyboard-fn-tap-and-hold",
+        "keyboard-cancel",
+        "keyboard-nearest-key",
+        "keyboard-fn-lifts-first",
+        "keyboard-fn-lock",
+        "keyboard-fast-rolls",
+        "keyboard-repeat-modifier",
+        "keyboard-chord-one-event",
+        "keyboard-modifier-frees",
+        "keyboard-fn-look",
+        "keyboard-fn-hold-action",
+        "keyboard-chord-hold-action",
+        "keyboard-fn-slow-close"
+      ]
+    },
+    {
+      "criterion": "SM-SPACE-1",
+      "controls": [
+        "keyboard-space-button",
+        "space-click-and-drag",
+        "space-types-else",
+        "space-button-release",
+        "space-with-modifier",
+        "space-owns-the-button",
+        "space-assistive",
+        "space-one-finger",
+        "space-blocks-pinch",
+        "space-no-late-click"
+      ]
+    },
+    {
+      "criterion": "SM-LIFT-1",
+      "controls": [
+        "picture-lift-follows-pointer",
+        "picture-lift-tap",
+        "picture-lift-mouse",
+        "picture-lift-typing",
+        "picture-lift-zoom",
+        "picture-lift-pinch-cancel",
+        "picture-lift-resting-finger",
+        "picture-lift-new-display",
+        "picture-lift-rotation",
+        "picture-lift-stops-for-finger",
+        "picture-lift-pencil",
+        "picture-lift-stops-for-pencil",
+        "picture-lift-moving-pointer",
+        "picture-lift-mouse-click"
+      ]
+    },
+    {
+      "criterion": "SM-BLOCK-1",
+      "controls": [
+        "input-block-wire",
+        "host-input-block-reasons",
+        "client-input-block-notice",
+        "client-view-only-modifier"
+      ]
+    },
+    {
+      "criterion": "CI-LIBRARY-1",
+      "controls": [
+        "ci-library-check"
+      ]
+    },
+    {
+      "criterion": "VERSION-27-1",
+      "controls": [
+        "host-release-version-27"
+      ]
+    },
+    {
+      "criterion": "HOST-STILL-1",
+      "controls": [
+        "host-still-screen-request",
+        "host-last-change-arrives",
+        "host-still-screen-recovery",
+        "host-still-screen-no-repeat",
+        "host-encoder-drop",
+        "host-no-old-picture",
+        "host-last-window-size"
+      ]
+    },
+    {
+      "criterion": "HOST-STILL-2",
+      "controls": [
+        "quic-last-picture-waits",
+        "quic-wait-ends-with-session"
       ]
     }
   ],

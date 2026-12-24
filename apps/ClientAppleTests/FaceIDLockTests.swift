@@ -78,7 +78,7 @@ private actor GatedBiometricAuthPort: BiometricAuthPort {
 }
 
 @MainActor
-private final class TrackingDisplaySink: VideoSampleDisplaySink {
+final class TrackingDisplaySink: VideoSampleDisplaySink {
     var layerStatus: DisplayLayerStatus = .rendering
     var isReadyForDisplay = true
     var onStatusDidFail: (() -> Void)?
@@ -87,7 +87,7 @@ private final class TrackingDisplaySink: VideoSampleDisplaySink {
     private(set) var enqueuedCount = 0
     private(set) var flushCount = 0
 
-    func enqueue(_: CMSampleBuffer) {
+    func enqueue(_: ReadyVideoSample) {
         enqueuedCount += 1
         isReadyForDisplay = true
         onReadyForDisplayChanged?(true)
@@ -151,14 +151,6 @@ struct FaceIDLockTests {
         #expect(renderer.renderedFrameCount == 1)
         #expect(sink.enqueuedCount == 1)
         #expect(lockController.blockedFrameCount == 1)
-
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
-            let host = UIHostingController(rootView: WorkspaceRootView(store: store))
-            window.rootViewController = host
-            window.makeKeyAndVisible()
-            window.layoutIfNeeded()
-            #expect(store.faceIDLockController.shouldBlockVideoFrames)
-        }
 
         biometricPort.setNextOutcome(.authenticated)
         #expect(await store.unlockWithFaceID() == true)
@@ -330,6 +322,8 @@ struct FaceIDLockTests {
         store.upgradePromptReason = .manual
 
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            UIView.setAnimationsEnabled(false)
+            defer { UIView.setAnimationsEnabled(true) }
             let host = UIHostingController(rootView: WorkspaceRootView(store: store))
             window.rootViewController = host
             window.makeKeyAndVisible()
@@ -348,8 +342,9 @@ struct FaceIDLockTests {
 
             store.tailnetSignInSheet = .signIn
             store.upgradePromptReason = .cloudflareTunnel
-            let latePresented = await pollUntil(timeout: .milliseconds(300)) {
-                host.presentedViewController != nil
+            let latePresented = await pollUntil(timeout: .milliseconds(50)) {
+                window.layoutIfNeeded()
+                return host.presentedViewController != nil
             }
             #expect(latePresented == false)
         }

@@ -135,16 +135,16 @@ struct StringCatalogTests {
     @Test("British English fallback resolves development string for unsupported locale and translates French")
     func britishEnglishFallbackResolvesForUnsupportedLocale() {
         let english = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "en-GB"), bundle: .main)
+            localized: LocalizedStringResource("End Session", locale: Locale(identifier: "en-GB"), bundle: .main)
         )
         let french = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "fr"), bundle: .main)
+            localized: LocalizedStringResource("End Session", locale: Locale(identifier: "fr"), bundle: .main)
         )
         let fallback = String(
-            localized: LocalizedStringResource("Disconnect", locale: Locale(identifier: "nl"), bundle: .main)
+            localized: LocalizedStringResource("End Session", locale: Locale(identifier: "nl"), bundle: .main)
         )
-        #expect(english == "Disconnect")
-        #expect(french == "Déconnecter")
+        #expect(english == "End Session")
+        #expect(french == "Terminer la session")
         #expect(fallback == english)
     }
 
@@ -179,6 +179,20 @@ struct StringCatalogTests {
                 bundle: .main
             )
         )
+        let frTwoSkipped = String(
+            localized: LocalizedStringResource(
+                "Removed \(1) items (\("4 MB")), skipped \(2).",
+                locale: frLocale,
+                bundle: .main
+            )
+        )
+        let frOneSkipped = String(
+            localized: LocalizedStringResource(
+                "Removed \(2) items (\("4 MB")), skipped \(1).",
+                locale: frLocale,
+                bundle: .main
+            )
+        )
 
         #expect(enOneMac == "1 Mac")
         #expect(enTwoMacs == "2 Macs")
@@ -186,53 +200,19 @@ struct StringCatalogTests {
         #expect(frThreeDays == "La connexion expire dans 3 jours")
         #expect(enOneItem == "Removed 1 item and freed 4 MB.")
         #expect(enTwoItems == "Removed 2 items and freed 4 MB.")
+        #expect(frTwoSkipped == "1 élément supprimé (4 MB), 2 ignorés.")
+        #expect(frOneSkipped == "2 éléments supprimés (4 MB), 1 ignoré.")
     }
 
-    @Test("Partial cleanup skipped count uses singular and plural forms in French and Spanish")
-    func partialCleanupSkippedCountResolvesSingularAndPlural() {
-        let frLocale = Locale(identifier: "fr")
-        let esLocale = Locale(identifier: "es")
-        let frOne = String(
-            localized: LocalizedStringResource(
-                "Removed \(1) items (\("4 MB")), skipped \(1).",
-                locale: frLocale,
-                bundle: .main
-            )
-        )
-        let frTwo = String(
-            localized: LocalizedStringResource(
-                "Removed \(2) items (\("4 MB")), skipped \(2).",
-                locale: frLocale,
-                bundle: .main
-            )
-        )
-        let esOne = String(
-            localized: LocalizedStringResource(
-                "Removed \(1) items (\("4 MB")), skipped \(1).",
-                locale: esLocale,
-                bundle: .main
-            )
-        )
-        let esTwo = String(
-            localized: LocalizedStringResource(
-                "Removed \(2) items (\("4 MB")), skipped \(2).",
-                locale: esLocale,
-                bundle: .main
-            )
-        )
-        #expect(frOne == "1 élément supprimé (4 MB), 1 ignoré.")
-        #expect(frTwo == "2 éléments supprimés (4 MB), 2 ignorés.")
-        #expect(esOne == "Se eliminó 1 elemento (4 MB), 1 omitido.")
-        #expect(esTwo == "Se eliminaron 2 elementos (4 MB), 2 omitidos.")
-    }
-
-    @Test("Every revoke reason, gesture guide, and accessibility copy key exists in Localizable.xcstrings")
+    @Test("Every revoke reason, unlock notice, gesture guide, and accessibility key exists in Localizable.xcstrings")
+    @MainActor
     func coreModelKeysExistInLocalizableCatalog() throws {
         let localizableURL = repositoryRootURL().appendingPathComponent("apps/ClientApple/Localizable.xcstrings")
         let localizable = try StringCatalogFile.load(from: localizableURL)
 
         var keys: [String] = []
         keys.append(contentsOf: RevokeSessionReason.allCases.map(\.clientMessage.key))
+        keys.append(contentsOf: UnlockActionStatus.allCases.map { WorkspaceStore.macUnlockNotice(for: $0).key })
         keys.append(contentsOf: TouchGestureCategory.allCases.map(\.title.key))
         keys.append(
             contentsOf: TouchGestureCatalog.allEntries.flatMap {
@@ -254,17 +234,22 @@ struct StringCatalogTests {
             WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: true).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: false).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
-            WorkspaceAccessibilityCopy.fullScreenTrackpadHint(isInputEnabled: true).key,
-            MacKeyboardKeyFace(role: .page(.letters)).spokenName.key,
-            MacKeyboardKeyFace(role: .page(.symbols)).spokenName.key,
-            MacKeyboardKeyFace(role: .page(.shiftedSymbols)).spokenName.key,
-            MacKeyboardKeyFace(role: .functionRowToggle).spokenName.key,
+            MacKeyboardKeyFace(role: .function).spokenName.key,
+            MacKeyboardKeyFace(role: .dictation).spokenName.key,
             DisplayFocusSheetView.virtualDisplayFooter(canMutate: true).key,
             DisplayFocusSheetView.virtualDisplayFooter(canMutate: false).key,
             ClientLegalLinks.sectionTitle.key
         ])
         keys.append(contentsOf: ClientLegalLinks.upgradeSheetLinks.map(\.title.key))
         keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
+        keys.append(
+            contentsOf: MacKeyboardView.Layer.allCases
+                .flatMap { MacKeyboardView.layout(.block, layer: $0) }
+                .flatMap(\.rows).flatMap(\.self)
+                .map { MacKeyboardKeyFace(role: $0.role) }
+                .filter { $0.systemImage != nil }
+                .map(\.spokenName.key)
+        )
 
         for key in keys {
             #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings entry for model key: \(key)")

@@ -4,9 +4,9 @@ options:
   bundleIdPrefix: uk.co.comonad.vetro
   developmentLanguage: en-GB
   deploymentTarget:
-    macOS: "26.0"
-    iOS: "26.0"
-  xcodeVersion: "26.0"
+    macOS: "27.0"
+    iOS: "27.0"
+  xcodeVersion: "27.0"
   generateEmptyDirectories: false
 
 packages:
@@ -33,6 +33,7 @@ settings:
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     CODE_SIGN_STYLE: Automatic
+    "ARCHS[sdk=macosx*]": arm64
   configs:
     Debug:
       CODE_SIGN_IDENTITY: "-"
@@ -149,7 +150,7 @@ targets:
   CapturePipeline:
     type: framework
     platform: macOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: Sources/CapturePipeline
     settings:
@@ -169,7 +170,7 @@ targets:
   InputEngine:
     type: framework
     platform: macOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: Sources/InputEngine
     settings:
@@ -185,7 +186,7 @@ targets:
   VirtualDisplaySPI:
     type: framework
     platform: macOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: Sources/VirtualDisplaySPI
         excludes:
@@ -207,7 +208,7 @@ targets:
   VirtualDisplayRuntime:
     type: framework
     platform: macOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: Sources/VirtualDisplayRuntime
     settings:
@@ -227,7 +228,7 @@ targets:
   VetroHost:
     type: application
     platform: macOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: apps/HostMac
         excludes:
@@ -302,7 +303,7 @@ targets:
   VetroHostTests:
     type: bundle.unit-test
     platform: macOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: apps/HostMacTests
     settings:
@@ -338,7 +339,7 @@ targets:
   VetroWidgets:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: apps/ClientApple/WidgetShared
       - path: apps/ClientApple/Widgets
@@ -400,7 +401,7 @@ targets:
   VetroClient:
     type: application
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: apps/ClientApple
         excludes:
@@ -509,7 +510,7 @@ targets:
   VetroClientTests:
     type: bundle.unit-test
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: apps/ClientAppleTests
         excludes:
@@ -544,7 +545,7 @@ targets:
   VetroClientUITests:
     type: bundle.ui-testing
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: apps/ClientAppleUITests
     settings:

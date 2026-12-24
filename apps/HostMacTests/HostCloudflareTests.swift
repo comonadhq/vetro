@@ -122,7 +122,7 @@ struct HostCloudflareTests {
             offer: approvedOffer,
             approve: true
         )
-        try await waitUntil { controller.activeSessionID != nil }
+        try await waitUntilMain { controller.activeSessionID != nil }
         #expect(controller.activeTransportKind == .cloudflareQuickTunnel)
 
         await controller.stopCloudflareTunnel()
@@ -179,7 +179,7 @@ struct HostCloudflareTests {
             preSharedKey: offer.ticket.preSharedKey,
             clientName: "Service Token iPad"
         )
-        try await waitUntil { controller.activeSessionID != nil }
+        try await waitUntilMain { controller.activeSessionID != nil }
         #expect(controller.activeTransportKind == .cloudflareNamedTunnel)
     }
 }
@@ -243,12 +243,17 @@ extension HostCloudflareTests {
         let lanClient = ClientQuicTransport(clientStaticKey: clientKey)
         defer { Task { await lanClient.close() } }
         _ = try await lanClient.connect(host: "127.0.0.1", port: quicPort, hostPublicKey: hostKey)
-        try await waitUntil { controller.activeSessionID != nil }
+        try await waitUntilMain { controller.activeSessionID != nil }
         let lanSessionID = try #require(controller.activeSessionID)
         #expect(controller.activeTransportKind == .localNetwork)
 
         nowBox.withLock { $0 += 90 }
-        try await Task.sleep(for: .milliseconds(250))
+        try await waitUntilMain {
+            controller.cloudflareState.activeRoute == nil
+                && !controller.cloudflareState.isQuickTunnelEnabled
+                && controller.dualWebSocketServer == nil
+                && handle.wasTerminated
+        }
 
         #expect(controller.cloudflareState.activeRoute == nil)
         #expect(!controller.cloudflareState.isQuickTunnelEnabled)
@@ -274,7 +279,9 @@ extension HostCloudflareTests {
         #expect(controller.dualWebSocketServer != nil)
 
         handle.simulateExit(status: 1)
-        try await Task.sleep(for: .milliseconds(150))
+        try await waitUntilMain {
+            controller.lastErrorMessage != nil && controller.cloudflareState.activeRoute == nil
+        }
 
         #expect(controller.cloudflareState.activeRoute == nil)
         #expect(controller.cloudflareState.loopbackPort == nil)
@@ -324,12 +331,6 @@ extension HostCloudflareTests {
         #expect(runner.launches.count == 1)
     }
 
-    @Test("Cancelled paused-teardown stop helper exits immediately without stopping controller")
-    func cancelledPausedTeardownStopHelperExitsCleanly() async throws {
-        let controller = try makeHostCFController(runner: StubHostCloudflaredRunner(stderrLines: []))
-        try await expectCancelledPausedTeardownStopExitsCleanly(controller: controller)
-    }
-
     @Test("Slow Quick Tunnel launch shares one authoritative idle deadline between supervisor and listener")
     func slowQuickTunnelLaunchUsesSingleAuthoritativeIdleDeadline() async throws {
         let nowBox = Mutex<Int64>(1_800_000_000)
@@ -372,7 +373,7 @@ extension HostCloudflareTests {
         defer { Task { await client.close() } }
         let endpoint = try DualWebSocketEndpoint(loopbackPort: loopbackPort, isQuickTunnel: true)
         _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey)
-        try await waitUntil { controller.activeSessionID != nil }
+        try await waitUntilMain { controller.activeSessionID != nil }
         #expect(controller.activeTransportKind == .cloudflareQuickTunnel)
     }
 

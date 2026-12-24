@@ -3,6 +3,11 @@ import CryptoNoise
 import Foundation
 import TransportCore
 
+public struct InstalledTailscalePeerPolicy: Equatable, Sendable {
+    let policyGeneration: UInt64
+    let pendingConnectionIDs: [UUID]
+}
+
 public extension HostSessionArbiter {
     /// Replaces the whois source and the Tailscale user who signed the Host node in.
     /// Each tracked tailnet Session ends, so a Session of an earlier signer never outlives a new sign-in.
@@ -26,10 +31,78 @@ public extension HostSessionArbiter {
         }
     }
 
-    func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async {
+    func installTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async -> InstalledTailscalePeerPolicy {
         tailscalePeerPolicy = policy
         tailscalePolicyGeneration &+= 1
-        await revalidateTrackedTailscaleConnections(forPolicyGeneration: tailscalePolicyGeneration)
+        let generation = tailscalePolicyGeneration
+        var pendingConnectionIDs: [UUID] = []
+        var sessionsToClose: [ActiveConnection] = []
+        for connection in trackedTailscaleConnections() {
+            if connection.remoteAddress != nil,
+               isTailscaleConnectionAllowedSynchronously(connection) {
+                pendingConnectionIDs.append(connection.id)
+            } else {
+                sessionsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
+            }
+        }
+        for session in sessionsToClose {
+            await session.mediaSender?.closeMedia()
+            await session.channel.close()
+        }
+        return InstalledTailscalePeerPolicy(
+            policyGeneration: generation,
+            pendingConnectionIDs: pendingConnectionIDs
+        )
+    }
+
+    func revalidateTailscaleConnections(after installed: InstalledTailscalePeerPolicy) async {
+        for sessionID in installed.pendingConnectionIDs {
+            guard let connection = trackedConnection(for: sessionID) else {
+                continue
+            }
+            await revalidateTailscaleConnection(connection, forPolicyGeneration: installed.policyGeneration)
+        }
+    }
+
+    func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async {
+        let installed = await installTailscalePeerPolicy(policy)
+        await revalidateTailscaleConnections(after: installed)
+    }
+}
+
+struct TailnetIngressInput: Equatable, Sendable {
+    let ingress: HostQuicIngressKind
+    let remoteAddress: String?
+}
+
+enum TailnetIngressDecision: Equatable, Sendable {
+    case localNetwork(normalizedRemoteAddress: String?)
+    case verifyEmbeddedTailnetPeer(normalizedIP: String)
+    case rejectTailnetPeer(reason: String)
+}
+
+struct IncomingTailscaleAuthorization: Sendable {
+    let ingress: HostQuicIngressKind
+    let remoteAddress: String?
+    let listenerID: UUID
+    let acceptedEpoch: UInt64
+    let channelID: UUID
+}
+
+func classifyTailnetIngress(_ input: TailnetIngressInput) -> TailnetIngressDecision {
+    let normalized = input.remoteAddress.map { TailscaleAddressClassifier.normalizeIPAddress($0) }
+    let isTailscaleIP = normalized.map { TailscaleAddressClassifier.isTailscaleIPAddress($0) } ?? false
+    switch input.ingress {
+    case .tailnetRelay:
+        guard let normalized, isTailscaleIP else {
+            return .rejectTailnetPeer(reason: "the relay flow has no tailnet peer")
+        }
+        return .verifyEmbeddedTailnetPeer(normalizedIP: normalized)
+    case .network:
+        if isTailscaleIP {
+            return .rejectTailnetPeer(reason: "Tailscale-range peer must connect through the embedded Tailnet relay")
+        }
+        return .localNetwork(normalizedRemoteAddress: normalized)
     }
 }
 
@@ -39,24 +112,28 @@ extension HostSessionArbiter {
     }
 
     func authorizeTailscalePeer(
-        remoteAddress: String?,
-        listenerID: UUID,
-        acceptedEpoch: UInt64,
-        channelID: UUID,
+        _ request: IncomingTailscaleAuthorization,
         on channel: any HostSessionWireChannel
     ) async throws(IncomingRejection) -> PeerRouteContext {
-        guard let remoteAddress, TailscaleAddressClassifier.isTailscaleIPAddress(remoteAddress) else {
+        let normalizedIP: String
+        switch classifyTailnetIngress(
+            TailnetIngressInput(ingress: request.ingress, remoteAddress: request.remoteAddress)
+        ) {
+        case let .localNetwork(normalizedRemoteAddress):
             return PeerRouteContext(
-                listenerID: listenerID,
-                acceptedEpoch: acceptedEpoch,
+                listenerID: request.listenerID,
+                acceptedEpoch: request.acceptedEpoch,
                 transportKind: .localNetwork,
-                remoteAddress: remoteAddress.map { TailscaleAddressClassifier.normalizeIPAddress($0) },
+                remoteAddress: normalizedRemoteAddress,
                 tailscalePeerIdentity: nil,
                 tailscaleLocalAPIGeneration: nil,
                 requiresQuickTunnelApproval: false
             )
+        case let .rejectTailnetPeer(reason):
+            throw .peerRejected(.tailscalePeerDenied(reason))
+        case let .verifyEmbeddedTailnetPeer(ip):
+            normalizedIP = ip
         }
-        let normalizedIP = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
         guard let verifier = tailnetPeerVerifier else {
             throw .handshakeFailed(.tailscaleLocalAPIUnavailable("Tailscale LocalAPI is not configured on Host"))
         }
@@ -64,11 +141,11 @@ extension HostSessionArbiter {
         let identity = try await performWhoisLookup(
             verifier: verifier,
             normalizedIP: normalizedIP,
-            channelID: channelID,
+            channelID: request.channelID,
             on: channel
         )
         do throws(NetworkAdapterError) {
-            try ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+            try ensureListenerEpochValid(listenerID: request.listenerID, epoch: request.acceptedEpoch)
         } catch {
             throw .handshakeFailed(error)
         }
@@ -81,8 +158,8 @@ extension HostSessionArbiter {
             throw .peerRejected(.tailscalePeerDenied("remote Tailscale peer denied by host policy"))
         }
         return PeerRouteContext(
-            listenerID: listenerID,
-            acceptedEpoch: acceptedEpoch,
+            listenerID: request.listenerID,
+            acceptedEpoch: request.acceptedEpoch,
             transportKind: .tailscaleDirect,
             remoteAddress: normalizedIP,
             tailscalePeerIdentity: identity,
@@ -181,26 +258,6 @@ extension HostSessionArbiter {
             throw .handshakeFailed(.tailscaleLocalAPIUnavailable(reason))
         } catch {
             throw .handshakeFailed(.tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer"))
-        }
-    }
-
-    private func revalidateTrackedTailscaleConnections(forPolicyGeneration policyGeneration: UInt64) async {
-        var pendingWhois: [ActiveConnection] = []
-        var sessionsToClose: [ActiveConnection] = []
-        for connection in trackedTailscaleConnections() {
-            if connection.remoteAddress != nil,
-               isTailscaleConnectionAllowedSynchronously(connection) {
-                pendingWhois.append(connection)
-            } else {
-                sessionsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
-            }
-        }
-        for session in sessionsToClose {
-            await session.mediaSender?.closeMedia()
-            await session.channel.close()
-        }
-        for connection in pendingWhois {
-            await revalidateTailscaleConnection(connection, forPolicyGeneration: policyGeneration)
         }
     }
 

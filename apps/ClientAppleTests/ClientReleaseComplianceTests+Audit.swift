@@ -3,28 +3,15 @@ import Testing
 @testable import VetroClient
 
 extension ClientReleaseComplianceTests {
-    @Test("Notice audit fails when go.mod or SwiftPM adds an unnoticed dependency or drifts in version")
-    func noticeAuditRejectsMissingGoAndSwiftDependencies() {
+    @Test("Notice audit fails when SwiftPM adds an unnoticed dependency")
+    func noticeAuditRejectsMissingSwiftDependencies() {
         let baseCatalog = sampleNoticeCatalog()
-        let goModModules = sampleGoModModules()
         #expect(
             ThirdPartyNoticeAudit.audit(
                 catalog: baseCatalog,
-                goModVersion: "1.27.4",
-                goModModules: goModModules,
                 swiftPackageGraph: .empty
             ).isEmpty
         )
-
-        var addedGoMod = goModModules
-        addedGoMod["example.com/new-dep"] = "v1.0.0"
-        let missingGo = ThirdPartyNoticeAudit.audit(
-            catalog: baseCatalog,
-            goModVersion: "1.27.4",
-            goModModules: addedGoMod,
-            swiftPackageGraph: .empty
-        )
-        #expect(missingGo.contains(.missingGoModuleNotice("example.com/new-dep")))
 
         let graph = sampleSwiftPackageGraph()
         #expect(graph.directClientPackages == ["samplekit", "transitivekit", "corepkg"])
@@ -32,8 +19,6 @@ extension ClientReleaseComplianceTests {
         #expect(graph.resolvedPins["transitivepin"] == "deadbeef")
         let missingSwift = ThirdPartyNoticeAudit.audit(
             catalog: baseCatalog,
-            goModVersion: "1.27.4",
-            goModModules: goModModules,
             swiftPackageGraph: graph
         )
         #expect(missingSwift.contains(.missingSwiftPackageNotice("samplekit")))
@@ -45,7 +30,6 @@ extension ClientReleaseComplianceTests {
     @Test("Notice audit passes matching SwiftPM graphs and rejects overlapping unlinked pins")
     func noticeAuditValidatesMatchingSwiftPackageGraphAndOverlap() {
         let baseCatalog = sampleNoticeCatalog()
-        let goModModules = sampleGoModModules()
         let graph = sampleClosedSwiftPackageGraph()
         let matchingEntries = [
             sampleSwiftEntry(id: "samplekit", version: "1.2.3"),
@@ -63,8 +47,6 @@ extension ClientReleaseComplianceTests {
         #expect(
             ThirdPartyNoticeAudit.audit(
                 catalog: matchingCatalog,
-                goModVersion: "1.27.4",
-                goModModules: goModModules,
                 swiftPackageGraph: graph
             ).isEmpty
         )
@@ -78,8 +60,6 @@ extension ClientReleaseComplianceTests {
         )
         let overlapViolations = ThirdPartyNoticeAudit.audit(
             catalog: overlapCatalog,
-            goModVersion: "1.27.4",
-            goModModules: goModModules,
             swiftPackageGraph: graph
         )
         #expect(overlapViolations.contains(.overlappingSwiftPackage("samplekit")))
@@ -88,7 +68,6 @@ extension ClientReleaseComplianceTests {
     @Test("Notice audit rejects unpinned direct Client packages and unverified unlinked transitive pins")
     func noticeAuditRejectsUnpinnedDirectPackagesAndUnverifiedTransitivePins() {
         let baseCatalog = sampleNoticeCatalog()
-        let goModModules = sampleGoModModules()
         let graph = sampleSwiftPackageGraph()
 
         let unpinnedGraph = SwiftPackageGraph(
@@ -105,8 +84,6 @@ extension ClientReleaseComplianceTests {
         )
         let unpinnedViolations = ThirdPartyNoticeAudit.audit(
             catalog: unpinnedCatalog,
-            goModVersion: "1.27.4",
-            goModModules: goModModules,
             swiftPackageGraph: unpinnedGraph
         )
         #expect(unpinnedViolations.contains(.unresolvedSwiftPackage("unpinnedkit")))
@@ -124,8 +101,6 @@ extension ClientReleaseComplianceTests {
         )
         let unverifiedViolations = ThirdPartyNoticeAudit.audit(
             catalog: unverifiedUnlinkedCatalog,
-            goModVersion: "1.27.4",
-            goModModules: goModModules,
             swiftPackageGraph: graph
         )
         #expect(unverifiedViolations.contains(.unverifiedUnlinkedSwiftPackage("transitivepin")))
@@ -134,7 +109,6 @@ extension ClientReleaseComplianceTests {
     @Test("Notice audit rejects Host-declared packages that Client could reach transitively")
     func noticeAuditRejectsHostPackageReachableTransitivelyFromClient() {
         let baseCatalog = sampleNoticeCatalog()
-        let goModModules = sampleGoModModules()
         let sharedDependencyYAML = """
         packages:
         # Shared Host package
@@ -174,8 +148,6 @@ extension ClientReleaseComplianceTests {
         )
         let sharedViolations = ThirdPartyNoticeAudit.audit(
             catalog: sharedCatalog,
-            goModVersion: "1.27.4",
-            goModModules: goModModules,
             swiftPackageGraph: sharedGraph
         )
         #expect(sharedViolations.contains(.unverifiedUnlinkedSwiftPackage("shared")))
@@ -188,8 +160,6 @@ extension ClientReleaseComplianceTests {
         )
         let transitiveOverlap = ThirdPartyNoticeAudit.audit(
             catalog: sharedCatalog,
-            goModVersion: "1.27.4",
-            goModModules: goModModules,
             swiftPackageGraph: transitiveSharedGraph
         )
         #expect(transitiveOverlap.contains(.overlappingSwiftPackage("shared")))
@@ -198,7 +168,6 @@ extension ClientReleaseComplianceTests {
     @Test("Notice audit normalizes mixed-case SwiftPM graph keys without trapping")
     func noticeAuditNormalizesMixedCaseSwiftPackageGraphKeysWithoutTrapping() {
         let baseCatalog = sampleNoticeCatalog()
-        let goModModules = sampleGoModModules()
         let matchingMixedCaseGraph = SwiftPackageGraph(
             directClientPackages: ["ClientKit"],
             hostOnlyDirectPackages: ["Sparkle"],
@@ -215,8 +184,6 @@ extension ClientReleaseComplianceTests {
         #expect(
             ThirdPartyNoticeAudit.audit(
                 catalog: matchingCatalog,
-                goModVersion: "1.27.4",
-                goModModules: goModModules,
                 swiftPackageGraph: matchingMixedCaseGraph
             ).isEmpty
         )
@@ -229,8 +196,6 @@ extension ClientReleaseComplianceTests {
         )
         let conflictViolations = ThirdPartyNoticeAudit.audit(
             catalog: matchingCatalog,
-            goModVersion: "1.27.4",
-            goModModules: goModModules,
             swiftPackageGraph: conflictingMixedCaseGraph
         )
         #expect(
@@ -257,8 +222,6 @@ extension ClientReleaseComplianceTests {
         )
         let versionViolations = ThirdPartyNoticeAudit.audit(
             catalog: versionDriftCatalog,
-            goModVersion: "1.27.4",
-            goModModules: sampleGoModModules(),
             swiftPackageGraph: sampleSwiftPackageGraph()
         )
         #expect(
@@ -272,91 +235,9 @@ extension ClientReleaseComplianceTests {
             )
         )
     }
-
-    @Test("go.mod parser and audit reject conflicting effective replacement versions")
-    func goModParserAndAuditRejectConflictingEffectiveReplacementVersions() {
-        let goMod = """
-        module github.com/comonadhq/vetro/tailnet
-
-        go 1.27.4
-
-        require (
-        \texample.com/a v1.0.0
-        \texample.com/b v1.0.0
-        \texample.com/c v1.0.0
-        \texample.com/direct v1.5.0
-        \texample.com/d v1.0.0
-        \texample.com/e v1.0.0
-        )
-
-        replace (
-        \texample.com/a => "example.com/\\x66ork" v1.1.0
-        \texample.com/b => example.com/fork v1.2.0
-        \texample.com/c => `example.com/direct` v1.4.0
-        \texample.com/d => "example.com/\\u0073\\141\\U0000006de" v1.0.0
-        \texample.com/e => example.com/same v1.0.0
-        )
-        """
-        let parsed = ThirdPartyNoticeAudit.parseGoMod(goMod)
-        #expect(parsed.modules["example.com/same"] == "v1.0.0")
-        #expect(parsed.modules["example.com/fork"] == nil)
-        #expect(parsed.modules["example.com/direct"] == nil)
-        #expect(parsed.versionConflicts["example.com/fork"] == ["v1.1.0", "v1.2.0"])
-        #expect(parsed.versionConflicts["example.com/direct"] == ["v1.4.0", "v1.5.0"])
-
-        let violations = ThirdPartyNoticeAudit.audit(
-            catalog: sampleNoticeCatalog(),
-            goModVersion: "1.27.4",
-            goModModules: parsed.modules,
-            goModVersionConflicts: parsed.versionConflicts,
-            swiftPackageGraph: .empty
-        )
-        #expect(
-            violations.contains(
-                .conflictingGoModuleVersions(module: "example.com/fork", versions: ["v1.1.0", "v1.2.0"])
-            )
-        )
-        #expect(
-            violations.contains(
-                .conflictingGoModuleVersions(module: "example.com/direct", versions: ["v1.4.0", "v1.5.0"])
-            )
-        )
-    }
-
-    @Test("go.mod quoted decoder preserves combining marks after hex escapes and distinct raw bytes")
-    func goModQuotedDecoderHandlesCombiningMarksAndRawBytes() {
-        let combiningAndRawGoMod = """
-        module github.com/comonadhq/vetro/tailnet
-
-        go 1.27.4
-
-        require (
-        \texample.com/accent v1.0.0
-        \texample.com/raw1 v1.0.0
-        \texample.com/raw2 v1.1.0
-        )
-
-        replace (
-        \texample.com/accent => "example.com/\\x65\u{0301}" v1.2.0
-        \texample.com/raw1 => "./\\xff"
-        \texample.com/raw2 => "./\\xfe"
-        )
-        """
-        let decoded = ThirdPartyNoticeAudit.parseGoMod(combiningAndRawGoMod)
-        #expect(decoded.modules["example.com/e\u{0301}"] == "v1.2.0")
-        #expect(decoded.versionConflicts.isEmpty)
-        #expect(decoded.modules.count == 3)
-    }
 }
 
 private extension ClientReleaseComplianceTests {
-    func sampleGoModModules() -> [String: String] {
-        [
-            "tailscale.com": "v1.106.3",
-            "example.com/windows-only": "v0.1.0"
-        ]
-    }
-
     func sampleNoticeCatalog() -> ThirdPartyNoticeCatalog {
         ThirdPartyNoticeCatalog(
             schemaVersion: 1,

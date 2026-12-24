@@ -8,22 +8,16 @@ import UIKit
 
 @Suite("Client Trackpad Gestures, Physical Mouse, and Physical Keyboard")
 struct ClientInputTests {
-    private struct SwipeCase {
-        let dx: CGFloat
-        let dy: CGFloat
-        let expected: SystemAction
-    }
-
     @Test("Trackpad emits tap, right-click, and 2-finger scroll [control:client-trackpad-gestures]")
     func trackpadTapRightClickAndScroll() {
         var engine = TrackpadGestureEngine()
         var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
-        let surface = CGSize(width: 400, height: 200)
+        let surface = PointerSurface(width: 400, height: 200)
         let f1 = TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 100))
         let f1End = TrackpadTouchSample(id: 1, location: CGPoint(x: 102, y: 101))
 
-        #expect(engine.touchesBegan([f1], at: 1.0, surfaceSize: surface, cursor: &cursor).events.isEmpty)
-        let tapUp = engine.touchesEnded([f1End], at: 1.12, surfaceSize: surface, cursor: &cursor)
+        #expect(engine.touchesBegan([f1], at: 1.0, cursor: &cursor).events.isEmpty)
+        let tapUp = engine.touchesEnded([f1End], at: 1.12, cursor: &cursor)
         #expect(
             tapUp.events == [
                 .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
@@ -35,8 +29,8 @@ struct ClientInputTests {
             TrackpadTouchSample(id: 2, location: CGPoint(x: 100, y: 100)),
             TrackpadTouchSample(id: 3, location: CGPoint(x: 150, y: 100))
         ]
-        _ = engine.touchesBegan(pairA, at: 2.0, surfaceSize: surface, cursor: &cursor)
-        let rightClick = engine.touchesEnded(pairA, at: 2.15, surfaceSize: surface, cursor: &cursor)
+        _ = engine.touchesBegan(pairA, at: 2.0, cursor: &cursor)
+        let rightClick = engine.touchesEnded(pairA, at: 2.15, cursor: &cursor)
         #expect(
             rightClick.events == [
                 .pointerButton(button: .right, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
@@ -52,8 +46,8 @@ struct ClientInputTests {
             TrackpadTouchSample(id: 4, location: CGPoint(x: 120, y: 130)),
             TrackpadTouchSample(id: 5, location: CGPoint(x: 170, y: 130))
         ]
-        _ = engine.touchesBegan(scrollStart, at: 3.0, surfaceSize: surface, cursor: &cursor)
-        let scrollOut = engine.touchesMoved(scrollEnd, at: 3.05, surfaceSize: surface, cursor: &cursor)
+        _ = engine.touchesBegan(scrollStart, at: 3.0, cursor: &cursor)
+        let scrollOut = engine.touchesMoved(scrollEnd, at: 3.05, surface: surface, cursor: &cursor)
         #expect(scrollOut.events == [.scroll(deltaX: 20, deltaY: 30, isPrecise: true, phase: .active(.began))])
     }
 
@@ -61,12 +55,11 @@ struct ClientInputTests {
     func holdCueRequiresSecondFingerBeforeStartingDrag() {
         var engine = TrackpadGestureEngine()
         var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
-        let surface = CGSize(width: 400, height: 200)
+        let surface = PointerSurface(width: 400, height: 200)
 
         _ = engine.touchesBegan(
             [TrackpadTouchSample(id: 6, location: CGPoint(x: 100, y: 100))],
             at: 4.0,
-            surfaceSize: surface,
             cursor: &cursor
         )
         let armed = engine.evaluateHoldTimer(at: 4.35, cursor: &cursor)
@@ -76,7 +69,7 @@ struct ClientInputTests {
         let anchorMove = engine.touchesMoved(
             [TrackpadTouchSample(id: 6, location: CGPoint(x: 130, y: 100))],
             at: 4.38,
-            surfaceSize: surface,
+            surface: surface,
             cursor: &cursor
         )
         #expect(cursor.isDragging == false)
@@ -93,12 +86,11 @@ struct ClientInputTests {
     func liftingAnchorFingerClearsArmedHoldCue() {
         var engine = TrackpadGestureEngine()
         var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
-        let surface = CGSize(width: 400, height: 200)
+        let surface = PointerSurface(width: 400, height: 200)
 
         _ = engine.touchesBegan(
             [TrackpadTouchSample(id: 20, location: CGPoint(x: 100, y: 100))],
             at: 5.0,
-            surfaceSize: surface,
             cursor: &cursor
         )
         let armed = engine.evaluateHoldTimer(at: 5.35, cursor: &cursor)
@@ -108,13 +100,11 @@ struct ClientInputTests {
         _ = engine.touchesBegan(
             [TrackpadTouchSample(id: 21, location: CGPoint(x: 180, y: 100))],
             at: 5.40,
-            surfaceSize: surface,
             cursor: &cursor
         )
         _ = engine.touchesEnded(
             [TrackpadTouchSample(id: 20, location: CGPoint(x: 100, y: 100))],
             at: 5.42,
-            surfaceSize: surface,
             cursor: &cursor
         )
         #expect(engine.isHoldCueArmed == false)
@@ -123,7 +113,7 @@ struct ClientInputTests {
         let remainingMove = engine.touchesMoved(
             [TrackpadTouchSample(id: 21, location: CGPoint(x: 240, y: 120))],
             at: 5.45,
-            surfaceSize: surface,
+            surface: surface,
             cursor: &cursor
         )
         #expect(cursor.isDragging == false)
@@ -134,12 +124,11 @@ struct ClientInputTests {
     func trackpadHoldCueAndSecondFingerDrag() {
         var engine = TrackpadGestureEngine()
         var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
-        let surface = CGSize(width: 400, height: 200)
+        let surface = PointerSurface(width: 400, height: 200)
 
         _ = engine.touchesBegan(
             [TrackpadTouchSample(id: 6, location: CGPoint(x: 100, y: 100))],
             at: 4.0,
-            surfaceSize: surface,
             cursor: &cursor
         )
         let armed = engine.evaluateHoldTimer(at: 4.35, cursor: &cursor)
@@ -151,13 +140,12 @@ struct ClientInputTests {
         _ = engine.touchesBegan(
             [TrackpadTouchSample(id: 7, location: CGPoint(x: 180, y: 100))],
             at: 4.40,
-            surfaceSize: surface,
             cursor: &cursor
         )
         let dragMove = engine.touchesMoved(
             [TrackpadTouchSample(id: 7, location: CGPoint(x: 220, y: 120))],
             at: 4.45,
-            surfaceSize: surface,
+            surface: surface,
             cursor: &cursor
         )
         #expect(cursor.isDragging)
@@ -175,7 +163,6 @@ struct ClientInputTests {
                 TrackpadTouchSample(id: 7, location: CGPoint(x: 220, y: 120))
             ],
             at: 4.55,
-            surfaceSize: surface,
             cursor: &cursor
         )
         #expect(cursor.isDragging == false)
@@ -189,76 +176,24 @@ struct ClientInputTests {
         }
     }
 
-    @Test("Three-finger swipes emit Spaces, Mission Control, and App Exposé once per gesture")
-    func threeFingerSwipesEmitSystemActions() {
-        var engine = TrackpadGestureEngine()
-        var cursor = PredictedCursorState()
-        let surface = CGSize(width: 400, height: 200)
-        let cases = [
-            SwipeCase(dx: -64, dy: 0, expected: .spaceRight),
-            SwipeCase(dx: 64, dy: 0, expected: .spaceLeft),
-            SwipeCase(dx: 0, dy: -64, expected: .missionControl),
-            SwipeCase(dx: 0, dy: 64, expected: .appExpose)
-        ]
-
-        var nextID = 10
-        var timestamp = 6.0
-        for swipe in cases {
-            let ids = [nextID, nextID + 1, nextID + 2]
-            nextID += 3
-            _ = engine.touchesBegan(
-                [
-                    TrackpadTouchSample(id: ids[0], location: CGPoint(x: 100, y: 100)),
-                    TrackpadTouchSample(id: ids[1], location: CGPoint(x: 140, y: 100)),
-                    TrackpadTouchSample(id: ids[2], location: CGPoint(x: 180, y: 100))
-                ],
-                at: timestamp,
-                surfaceSize: surface,
-                cursor: &cursor
-            )
-            let moved = engine.touchesMoved(
-                [
-                    TrackpadTouchSample(id: ids[0], location: CGPoint(x: 100 + swipe.dx, y: 100 + swipe.dy)),
-                    TrackpadTouchSample(id: ids[1], location: CGPoint(x: 140 + swipe.dx, y: 100 + swipe.dy)),
-                    TrackpadTouchSample(id: ids[2], location: CGPoint(x: 180 + swipe.dx, y: 100 + swipe.dy))
-                ],
-                at: timestamp + 0.05,
-                surfaceSize: surface,
-                cursor: &cursor
-            )
-            #expect(moved.events == [.systemAction(swipe.expected)])
-            _ = engine.touchesEnded(
-                [
-                    TrackpadTouchSample(id: ids[0], location: CGPoint(x: 100 + swipe.dx, y: 100 + swipe.dy)),
-                    TrackpadTouchSample(id: ids[1], location: CGPoint(x: 140 + swipe.dx, y: 100 + swipe.dy)),
-                    TrackpadTouchSample(id: ids[2], location: CGPoint(x: 180 + swipe.dx, y: 100 + swipe.dy))
-                ],
-                at: timestamp + 0.1,
-                surfaceSize: surface,
-                cursor: &cursor
-            )
-            timestamp += 1.0
-        }
-    }
-
     @Test("Two-finger scroll and three-finger swipe end when a required contact lifts")
     func multiTouchGesturesEndWhenRequiredContactLifts() {
         var engine = TrackpadGestureEngine()
         var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
-        let surface = CGSize(width: 400, height: 200)
+        let surface = PointerSurface(width: 400, height: 200)
 
         let scrollFingers = [
             TrackpadTouchSample(id: 100, location: CGPoint(x: 100, y: 100)),
             TrackpadTouchSample(id: 101, location: CGPoint(x: 150, y: 100))
         ]
-        _ = engine.touchesBegan(scrollFingers, at: 10.0, surfaceSize: surface, cursor: &cursor)
+        _ = engine.touchesBegan(scrollFingers, at: 10.0, cursor: &cursor)
         let scrolling = engine.touchesMoved(
             [
                 TrackpadTouchSample(id: 100, location: CGPoint(x: 100, y: 130)),
                 TrackpadTouchSample(id: 101, location: CGPoint(x: 150, y: 130))
             ],
             at: 10.05,
-            surfaceSize: surface,
+            surface: surface,
             cursor: &cursor
         )
         #expect(scrolling.events == [.scroll(deltaX: 0, deltaY: 30, isPrecise: true, phase: .active(.began))])
@@ -266,20 +201,18 @@ struct ClientInputTests {
         _ = engine.touchesEnded(
             [TrackpadTouchSample(id: 101, location: CGPoint(x: 150, y: 130))],
             at: 10.08,
-            surfaceSize: surface,
             cursor: &cursor
         )
         let afterOneLifts = engine.touchesMoved(
             [TrackpadTouchSample(id: 100, location: CGPoint(x: 100, y: 170))],
             at: 10.12,
-            surfaceSize: surface,
+            surface: surface,
             cursor: &cursor
         )
         #expect(afterOneLifts.events.isEmpty)
         _ = engine.touchesEnded(
             [TrackpadTouchSample(id: 100, location: CGPoint(x: 100, y: 170))],
             at: 10.15,
-            surfaceSize: surface,
             cursor: &cursor
         )
 
@@ -288,11 +221,10 @@ struct ClientInputTests {
             TrackpadTouchSample(id: 111, location: CGPoint(x: 140, y: 100)),
             TrackpadTouchSample(id: 112, location: CGPoint(x: 180, y: 100))
         ]
-        _ = engine.touchesBegan(threeFingers, at: 11.0, surfaceSize: surface, cursor: &cursor)
+        _ = engine.touchesBegan(threeFingers, at: 11.0, cursor: &cursor)
         _ = engine.touchesEnded(
             [TrackpadTouchSample(id: 112, location: CGPoint(x: 180, y: 100))],
             at: 11.02,
-            surfaceSize: surface,
             cursor: &cursor
         )
         let twoRemainingMove = engine.touchesMoved(
@@ -301,7 +233,7 @@ struct ClientInputTests {
                 TrackpadTouchSample(id: 111, location: CGPoint(x: 140, y: 20))
             ],
             at: 11.06,
-            surfaceSize: surface,
+            surface: surface,
             cursor: &cursor
         )
         #expect(twoRemainingMove.events.isEmpty)
@@ -405,8 +337,8 @@ struct ClientPhysicalInputTests {
     }
 
     @MainActor
-    @Test("On-screen Mac keyboard applies sticky modifiers, digits, and symbol keys")
-    func onScreenMacKeyboardAppliesOneShotModifiers() throws {
+    @Test("On-screen Mac keyboard applies a tapped modifier and a shifted mark")
+    func onScreenMacKeyboardAppliesOneShotModifiers() {
         var forwarder = PhysicalKeyboardForwarder()
         forwarder.toggleOnScreenModifier(.command)
         #expect(forwarder.onScreenModifiers == [.command])
@@ -421,71 +353,12 @@ struct ClientPhysicalInputTests {
         #expect(forwarder.onScreenModifiers.isEmpty)
         #expect(forwarder.heldScancodes.isEmpty)
 
-        let symbolLabels = Set(MacKeyboardView.symbolLayerKeys.map(\.label))
-        for required in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "/", ":", "@", "-", "_", "?", "!"] {
-            #expect(symbolLabels.contains(required))
-        }
-        let atKey = try #require(MacKeyboardView.symbolLayerKeys.first { $0.label == "@" })
-        let atEvents = forwarder.tapOnScreenKey(scancode: atKey.scancode, extraModifiers: atKey.extraModifiers)
+        let atEvents = forwarder.tapOnScreenKey(scancode: 0x13, extraModifiers: [.shift])
         #expect(
             atEvents == [
                 .key(scancode: 0x13, isDown: true, modifiers: [.shift]),
                 .key(scancode: 0x13, isDown: false, modifiers: [])
             ]
         )
-    }
-
-    @MainActor
-    @Test("On-screen MacKeyboardView fits within 320 pt and 370 pt widths with usable button frames")
-    func macKeyboardFitsWithinPortraitWidth() async throws {
-        let keychain = InMemoryClientKeychainBackend()
-        let store = WorkspaceStore(
-            hostStore: PairedHostStore(backend: keychain),
-            identityStore: ClientIdentityStore(backend: keychain),
-            enableBonjour: false
-        )
-        let minimumWidths: [String: CGFloat] = [
-            "123": 38, "Space": 56, "⏎": 38, "←": 28, "↓": 28, "↑": 28, "→": 28
-        ]
-        for containerWidth in [CGFloat(320), CGFloat(370)] {
-            try await TestWindowLease.withWindow(
-                frame: CGRect(x: 0, y: 0, width: containerWidth, height: 320)
-            ) { window in
-                var observedFrames: [String: CGRect] = [:]
-                let measured = MacKeyboardView(store: store)
-                    .onPreferenceChange(MacKeyboardKeyFramesKey.self) { frames in
-                        observedFrames = frames
-                    }
-                let host = UIHostingController(rootView: measured)
-                host.safeAreaRegions = []
-                window.rootViewController = host
-                window.makeKeyAndVisible()
-                window.layoutIfNeeded()
-
-                let deadline = ContinuousClock.now + .seconds(2)
-                while !minimumWidths.keys.allSatisfy({ observedFrames[$0] != nil }),
-                      ContinuousClock.now < deadline {
-                    window.layoutIfNeeded()
-                    try await Task.sleep(for: .milliseconds(10))
-                }
-
-                let fitting = host.sizeThatFits(in: CGSize(width: containerWidth, height: 320))
-                #expect(fitting.width <= containerWidth + 1)
-
-                var bottomRowFrames: [CGRect] = []
-                for (label, minWidth) in minimumWidths {
-                    let frame = try #require(observedFrames[label])
-                    #expect(frame.width >= minWidth)
-                    #expect(frame.height >= 34)
-                    #expect(frame.minX >= -1)
-                    #expect(frame.maxX <= containerWidth + 1)
-                    bottomRowFrames.append(frame)
-                }
-                let ordered = bottomRowFrames.sorted { $0.minX < $1.minX }
-                for pair in zip(ordered, ordered.dropFirst()) {
-                    #expect(pair.0.maxX <= pair.1.minX + 0.5)
-                }
-            }
-        }
     }
 }

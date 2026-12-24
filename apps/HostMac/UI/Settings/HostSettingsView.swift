@@ -48,9 +48,11 @@ struct HostSettingsView: View {
                 .navigationTitle(route.pane.title)
         }
         .frame(minWidth: 820, minHeight: 560)
-        .sheet(isPresented: $route.isPairDevicePresented) {
-            PairDeviceSheet(controller: controller)
-        }
+        .sheet(
+            isPresented: $route.isPairDevicePresented,
+            onDismiss: { controller.dismissPairingOffer() },
+            content: { PairDeviceSheet(controller: controller) }
+        )
         .task {
             controller.recheckGestureShortcuts()
         }

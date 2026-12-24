@@ -134,14 +134,16 @@ extension WorkspaceStore {
         } else {
             return nil
         }
-        let entries: [OutboundFrameEntry] = events.compactMap { event in
+        let eventsWithModifiers = keyboardForwarder.applyingTappedModifiers(to: events)
+        let sendsKeyUps = allowKeyUpCleanup || eventsWithModifiers.count > events.count
+        let entries: [OutboundFrameEntry] = eventsWithModifiers.compactMap { event in
             if isCleanupBatch {
                 return .releaseInput(event, surfaceRevision: surfaceRevision)
             }
             if case .pointerButton(_, isDown: false, _, _) = event {
                 return .releaseInput(event, surfaceRevision: surfaceRevision)
             }
-            if allowKeyUpCleanup, case .key(_, isDown: false, _) = event {
+            if sendsKeyUps, case .key(_, isDown: false, _) = event {
                 return .releaseInput(event, surfaceRevision: surfaceRevision)
             }
             guard let payload = try? SurfaceInput(surfaceRevision: surfaceRevision, event: event).encode(),

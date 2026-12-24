@@ -42,23 +42,6 @@ struct ContentZoomPinchTests {
         #expect(abs(endDelta) < 0.001)
     }
 
-    @Test("Picture pinch updates local zoomScale and emits zero contentZoom events")
-    func picturePinchUpdatesLocalZoomAndEmitsZeroContentZoom() async throws {
-        let (store, transport) = try await makeConnectedStore()
-        defer { Task { await store.disconnect(reason: "test complete") } }
-
-        let captureView = IndirectPointerCaptureUIView(store: store)
-        captureView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
-
-        captureView.handlePinch(state: .began, scale: 1.0, location: CGPoint(x: 160, y: 90), touchCount: 2)
-        captureView.handlePinch(state: .changed, scale: 2.0, location: CGPoint(x: 160, y: 90), touchCount: 2)
-        captureView.handlePinch(state: .ended, scale: 2.0, location: CGPoint(x: 160, y: 90), touchCount: 2)
-        await store.sendQueueTail?.value
-
-        #expect(abs(store.cursorState.zoomScale - 2.0) < 0.001)
-        #expect(await transport.sentInputEvents.isEmpty)
-    }
-
     @Test("View-only, blur, and Face ID privacy lock emit zero contentZoom events on trackpad pinch")
     func gatedStatesEmitZeroContentZoomEvents() async throws {
         let lockController = FaceIDLockController(
@@ -326,6 +309,7 @@ private extension ContentZoomPinchTests {
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            videoRenderer: HardwareVideoRenderer(sink: TrackingDisplaySink()),
             faceIDLockController: faceIDLockController,
             enableBonjour: false,
             transportFactory: { _ in transport }
@@ -346,7 +330,7 @@ private extension ContentZoomPinchTests {
             if ContinuousClock.now >= deadline {
                 throw ProtocolError.invalidState(expected: "readyInputSurfaceRevision", actual: "nil")
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(1))
         }
         return (store, transport)
     }

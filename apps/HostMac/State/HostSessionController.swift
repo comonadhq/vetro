@@ -85,9 +85,14 @@ final class HostSessionController {
     @ObservationIgnored var hostingEpoch: UInt64 = 0
     @ObservationIgnored var hostingStopTask: Task<Void, Never>?
     @ObservationIgnored var hostingStopToken: UUID?
+    @ObservationIgnored var teardownStepCap: Duration = .milliseconds(150)
+    @ObservationIgnored var pairingOfferEpoch: UInt64 = 0
+    @ObservationIgnored var pendingPairingInvalidationTask: Task<Void, Never>?
+    @ObservationIgnored var pendingPairingInvalidationToken: UUID?
     @ObservationIgnored var tailnetRelayServer: HostQuicServer?
     @ObservationIgnored var remoteSetupWatch: Task<Void, Never>?
     @ObservationIgnored var signInApprovalExpiry: Task<Void, Never>?
+    @ObservationIgnored var tailscalePolicyInstallTask: Task<InstalledTailscalePeerPolicy?, Never>?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
     var isHosting = false
@@ -99,6 +104,9 @@ final class HostSessionController {
     var remoteSetup = HostRemoteSetupState()
     var signInApproval = HostSignInApproval()
     var tailscalePeerPolicy: TailscalePeerPolicy?
+    var desiredTailscalePeerPolicy: TailscalePeerPolicy?
+    var desiredTailscalePolicyGeneration: UInt64 = 0
+    var confirmedTailscalePolicyGeneration: UInt64 = 0
     var allowsOtherTailnetPeers = false
     var tailscalePolicyMode: TailscalePeerPolicyMode = .allowedLogins
     var tailscalePolicyFilterText = ""
@@ -131,6 +139,7 @@ final class HostSessionController {
     var activeShortAuthenticationString: String?
     var pairedPeers: [PairedPeer] = []
     var activePairingOffer: ActivePairingOffer?
+    var sessionClearedPairingOfferCount: UInt64 = 0
     var lastError: HostErrorNotice?
 
     init(
@@ -200,6 +209,7 @@ final class HostSessionController {
         self.tailnetSettings = tailnetSettings
         self.openURL = openURL
         self.tailscalePeerPolicy = tailscalePeerPolicy
+        desiredTailscalePeerPolicy = tailscalePeerPolicy
         self.remoteAddressExtractor = remoteAddressExtractor
         self.cloudflaredSupervisor = cloudflaredSupervisor
         self.cloudflareConfigStore = cloudflareConfigStore
@@ -324,6 +334,8 @@ extension HostSessionController {
 
     func startHosting(port: UInt16 = 0) async throws {
         lastError = nil
+        unlockCoordinator.refreshConfiguredState()
+        syncBiometricUnlockState()
         hostingEpoch &+= 1
         let startedEpoch = hostingEpoch
         while let pendingStop = hostingStopTask {
@@ -389,54 +401,7 @@ extension HostSessionController {
         mode: PairingChannelMode,
         advertisedHost: String? = nil
     ) async throws -> ActivePairingOffer {
-        guard isHosting, let port = listeningPort, let activeServer = server, let publicKey = hostPublicKey else {
-            throw NetworkAdapterError.connectionClosed
-        }
-        let startEpoch = hostingEpoch
-        if advertisedHost == nil, tailscaleRoute == nil {
-            await refreshTailscaleRoute(expectedEpoch: startEpoch)
-            guard isHosting, hostingEpoch == startEpoch else {
-                throw NetworkAdapterError.connectionClosed
-            }
-        }
-        let routes = try buildPairingRoutes(advertisedHost: advertisedHost, port: port)
-        let advert = tailnetAdvert
-        guard let primaryAddress = manualAddress(from: routes, fallback: advertisedHost) else {
-            throw TransportError.noAvailableRoutes
-        }
-        resolvePendingManualSAS(false)
-        let ticket = await activeServer.beginPairing(mode: mode)
-        await pairingRegistry.purgeExpired(nowUnixSeconds: clock())
-        guard isHosting, hostingEpoch == startEpoch else {
-            throw NetworkAdapterError.connectionClosed
-        }
-        let wakeMACStrings = localProtocolFeatures.contains(.wakeOnLAN)
-            ? resolvedWakeMACAddresses().map(\.canonicalString)
-            : []
-        let payload = try PairingPayload(
-            hostPublicKey: publicKey,
-            preSharedKey: ticket.preSharedKey,
-            expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
-            endpoints: routes.map(\.canonicalString),
-            hostName: hostDisplayName,
-            stableNodeID: advert?.stableNodeID.rawValue,
-            signerLoginName: advert?.signerLoginName,
-            wakeMACAddresses: wakeMACStrings
-        )
-        let offer = ActivePairingOffer(
-            ticket: ticket,
-            mode: mode,
-            qrURI: payload.encodeURI(),
-            advertisedRoutes: routes,
-            tailnetAdvert: advert,
-            manualHostAddress: primaryAddress,
-            manualPort: port,
-            manualPublicKey: publicKey.base64URLString,
-            manualPreSharedKey: ticket.preSharedKey.base64URLString,
-            manualCodeCheck: .notAsked
-        )
-        activePairingOffer = offer
-        return offer
+        try await issueActivePairingOffer(mode: mode, advertisedHost: advertisedHost)
     }
 
     private func installServer(with staticKey: NoisePrivateKey) {
@@ -448,6 +413,7 @@ extension HostSessionController {
             defaultInputEnabled: true,
             enableBonjour: enableBonjour
         )
+        let initialPolicy = desiredTailscalePeerPolicy
         let arbiter = HostSessionArbiter(
             hostStaticKey: staticKey,
             peerStore: peerStore,
@@ -456,11 +422,14 @@ extension HostSessionController {
             defaultInputEnabled: config.defaultInputEnabled,
             clock: clock,
             tailnetPeerVerifier: tailnetPeerVerifier,
-            tailscalePeerPolicy: tailscalePeerPolicy,
+            tailscalePeerPolicy: initialPolicy,
             controlHeartbeatPolicy: controlHeartbeatPolicy,
             localProtocolFeatures: localProtocolFeatures
         )
         sessionArbiter = arbiter
+        tailscalePeerPolicy = initialPolicy
+        confirmedTailscalePolicyGeneration = desiredTailscalePolicyGeneration
+        tailscalePolicyInstallTask = nil
         server = HostQuicServer(arbiter: arbiter, configuration: config, remoteAddressExtractor: extractor)
     }
 

@@ -99,7 +99,7 @@
 
             let pixelBuffer = try makeBlankPixelBuffer()
             await source.emit(pixelBuffer, timestampUs: 1000)
-            try await Task.sleep(for: .milliseconds(30))
+            try await waitUntil { await !emitted.packets.isEmpty }
             let packets = await emitted.packets
             #expect(packets.count == 1)
             #expect(packets.first?.isKeyframe == true)

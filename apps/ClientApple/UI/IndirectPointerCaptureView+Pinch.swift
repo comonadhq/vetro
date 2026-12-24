@@ -31,8 +31,7 @@ extension IndirectPointerCaptureUIView {
             guard canZoom,
                   case var .active(active) = pinchPhase
             else {
-                pinchPhase = .idle
-                clearPinchPromotionState()
+                abandonPinch()
                 return
             }
             let hasMultiTouch = active.hasMultiTouchContacts || touchCount >= 2
@@ -59,16 +58,23 @@ extension IndirectPointerCaptureUIView {
                     location: touchCount >= 2 ? location : active.lastValidLocation,
                     settle: true
                 )
+                store.cursorState.settleZoom()
             }
             pinchPhase = .idle
             clearPinchPromotionState()
         case .cancelled, .failed, .possible:
-            pinchPhase = .idle
-            clearPinchPromotionState()
+            abandonPinch()
         @unknown default:
-            pinchPhase = .idle
-            clearPinchPromotionState()
+            abandonPinch()
         }
+    }
+
+    private func abandonPinch() {
+        if case .active = pinchPhase {
+            store.cursorState.settleZoom()
+        }
+        pinchPhase = .idle
+        clearPinchPromotionState()
     }
 
     func shouldBlockPinch(touchCount: Int) -> Bool {
@@ -223,8 +229,7 @@ extension IndirectPointerCaptureUIView {
         var samples: [TrackpadTouchSample] = []
         for (key, point) in retained where !incomingKeys.contains(key) {
             suppressedDirectTouches.remove(key)
-            let identifier = nextDirectTouchID
-            nextDirectTouchID += 1
+            let identifier = store.makeTouchID()
             directTouchIdentifiers[key] = identifier
             samples.append(TrackpadTouchSample(id: identifier, location: point))
         }
@@ -236,7 +241,6 @@ extension IndirectPointerCaptureUIView {
             let output = store.trackpadEngine.touchesBegan(
                 samples,
                 at: timestamp,
-                surfaceSize: bounds.size,
                 cursor: &store.cursorState
             )
             syncRelativeDragPinchPriority()

@@ -26,6 +26,7 @@ public struct ManualSASRequest: Equatable, Sendable {
 }
 
 public struct QuickTunnelApprovalRequest: Equatable, Sendable {
+    public let ticketID: Data
     public let attemptID: UUID
     public let peerName: String
     public let shortAuthenticationString: String
@@ -230,12 +231,15 @@ public actor HostSessionArbiter {
     var heartbeatTasks: [UUID: Task<Void, Never>] = [:]
     var controlSendQueues: [UUID: [QueuedHostControlSend]] = [:]
     var quicMediaQueues: [UUID: MediaLaneQueues] = [:]
-    var quicBulkSpaceWaiters: [UUID: [CheckedContinuation<Result<Void, NetworkAdapterError>, Never>]] = [:]
+    var quicSpaceWaiters: [QuicLane: [CheckedContinuation<Result<Void, NetworkAdapterError>, Never>]] = [:]
     var controlSendWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     var controlWriterTasks: [UUID: (id: UUID, task: Task<Void, Never>)] = [:]
     static let defaultMaxPendingFrameActions = 256
 
     var maxPendingFrameActions = defaultMaxPendingFrameActions
+    var maxConcurrentPowerActions = defaultMaxConcurrentPowerActions
+    var activePowerActionCount = 0
+    private(set) var noiseHandshakeAttemptCount = 0
     var frameDispatchContinuations: [UUID: AsyncStream<SessionAction>.Continuation] = [:]
     var frameDispatchTasks: [UUID: Task<Void, Never>] = [:]
     var acceptedChannels: [UUID: TrackedAcceptedChannel] = [:]
@@ -243,8 +247,9 @@ public actor HostSessionArbiter {
     var tailnetNodeIDWriteWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
     var activeApprovalTasks: [UUID: Task<Bool, Never>] = [:]
+    let arbiterID = UUID()
     var pairingOfferGeneration: UInt64 = 0
-    var activeManualOfferID: UUID?
+    var activePairingOfferID: UUID?
     var revocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeRevocations: [NoisePublicKey: Int] = [:]
     var activePeerRevokeCalls: [NoisePublicKey: Int] = [:]
@@ -353,8 +358,8 @@ public actor HostSessionArbiter {
         sessionEventHandler = handler
     }
 
-    func setMaxPendingFrameActionsForTesting(_ limit: Int) {
-        maxPendingFrameActions = max(1, limit)
+    func recordNoiseHandshakeAttempt() {
+        noiseHandshakeAttemptCount += 1
     }
 
     func setReadyDeliverySender(
@@ -401,20 +406,7 @@ public actor HostSessionArbiter {
         ttlSeconds: Int64 = PairingTicket.defaultTTLSeconds,
         preSharedKey: NoisePreSharedKey = .generate()
     ) async -> PairingTicket {
-        pairingOfferGeneration &+= 1
-        let offerGeneration = pairingOfferGeneration
-        activeManualOfferID = nil
-        cancelAllApprovalTasks()
-        let ticket = await pairingRegistry.issueTicket(
-            mode: mode,
-            nowUnixSeconds: clock(),
-            ttlSeconds: ttlSeconds,
-            preSharedKey: preSharedKey
-        )
-        if pairingOfferGeneration == offerGeneration, mode.requiresManualSASConfirmation {
-            activeManualOfferID = ticket.offerID
-        }
-        return ticket
+        await issuePairingOffer(mode: mode, ttlSeconds: ttlSeconds, preSharedKey: preSharedKey)
     }
 
     public func setInputEnabled(_ enabled: Bool, forSession sessionID: UUID? = nil) throws(NetworkAdapterError) {
@@ -478,12 +470,11 @@ public actor HostSessionArbiter {
     }
 
     public func stopAll() async {
+        await endPairing()
         for listenerID in Array(listenerEpochs.keys) {
             await invalidateListener(listenerID)
         }
-        pairingOfferGeneration &+= 1
-        activeManualOfferID = nil
-        cancelAllApprovalTasks()
+        await endPairing()
     }
 }
 

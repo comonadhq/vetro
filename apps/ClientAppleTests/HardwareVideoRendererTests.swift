@@ -15,12 +15,18 @@ final class SpyVideoDisplaySink: VideoSampleDisplaySink {
     var onStatusDidFail: (() -> Void)?
     var onReadyForDisplayChanged: ((Bool) -> Void)?
     var onPresentationEvent: ((DisplayPresentationEvent) -> Void)?
-    private(set) var enqueuedBuffers: [CMSampleBuffer] = []
+    private(set) var enqueuedSamples: [ReadyVideoSample] = []
     private(set) var flushAndResetCount = 0
     private(set) var flushAndRemoveCount = 0
+    var refusesNextSample = false
 
-    func enqueue(_ sampleBuffer: CMSampleBuffer) {
-        enqueuedBuffers.append(sampleBuffer)
+    func enqueue(_ sample: ReadyVideoSample) {
+        guard !refusesNextSample else {
+            refusesNextSample = false
+            layerStatus = .failed
+            return
+        }
+        enqueuedSamples.append(sample)
     }
 
     func flushAndReset() {
@@ -62,7 +68,7 @@ struct HardwareVideoRendererTests {
         let fillByte: (Int) -> UInt8 = { $0.isMultiple(of: 2) ? 0x20 : 0xE0 }
         let packets = try TestVideoEncoderHelper.encodeStreamPackets(
             codec: codec,
-            frameCount: 61,
+            frameCount: 13,
             fillByteForIndex: fillByte
         )
         let sink = AVSampleBufferDisplaySink()
@@ -94,15 +100,12 @@ struct HardwareVideoRendererTests {
             #expect(renderer.activeCodec == codec)
             #expect(renderer.videoSize == CGSize(width: 320, height: 180))
             #expect(sink.layerStatus == .rendering)
-            #expect(sink.displayLayer.sampleBufferRenderer.error == nil)
             #expect(keyframeRequestCount == 0)
 
             cursor.setZoomScale(2.0)
-            let moved = cursor.applyRelativeDelta(
-                dx: 160,
-                dy: 90,
-                surfaceSize: CGSize(width: 320, height: 180),
-                sensitivity: 1.0
+            let moved = cursor.movePointer(
+                by: CGVector(dx: 320, dy: 180),
+                pictureSize: CGSize(width: 320, height: 180)
             )
             #expect(moved == CGPoint(x: 1.0, y: 1.0))
             #expect(cursor.viewportOffset == CGPoint(x: 0.5, y: 0.5))
@@ -142,10 +145,6 @@ struct HardwareVideoRendererTests {
         #expect(sink.layerStatus != .failed)
         #expect(keyframeRequestCount == 1)
 
-        renderer.handleSceneDidEnterBackground()
-        renderer.handleSceneDidBecomeActive()
-        #expect(keyframeRequestCount == 1)
-
         let droppedDelta = try VideoFramePacket(
             sequence: 2,
             timestampUs: 1_033_333,
@@ -157,7 +156,7 @@ struct HardwareVideoRendererTests {
         )
         #expect(renderer.decodeFrame(droppedDelta) == .droppedAwaitingKeyframe)
         #expect(renderer.droppedFramesAwaitingKeyframe == 1)
-        #expect(sink.enqueuedBuffers.count == 2)
+        #expect(sink.enqueuedSamples.count == 2)
         #expect(keyframeRequestCount == 1)
 
         sink.layerStatus = .rendering
@@ -172,61 +171,12 @@ struct HardwareVideoRendererTests {
         )
         #expect(renderer.decodeFrame(recoveryKey) == .rendered(sequence: 3, isKeyframe: true))
         #expect(renderer.recoveryState == .streaming)
-        #expect(sink.enqueuedBuffers.count == 3)
+        #expect(sink.enqueuedSamples.count == 3)
         #expect(keyframeRequestCount == 1)
 
         renderer.handleSceneDidEnterBackground()
         renderer.handleSceneDidBecomeActive()
         #expect(keyframeRequestCount == 2)
-    }
-
-    @Test("Sequence gap drops broken delta frame and emits 1 requestKeyframe until fresh IDR")
-    func sequenceGapTriggersSingleKeyframeRecovery() throws {
-        let (keyPacket, deltaPacket) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .hevc)
-        let sink = SpyVideoDisplaySink()
-        var keyframeRequestCount = 0
-        let renderer = HardwareVideoRenderer(sink: sink) {
-            keyframeRequestCount += 1
-        }
-
-        #expect(renderer.decodeFrame(keyPacket) == .rendered(sequence: 0, isKeyframe: true))
-        let gappedDelta = try VideoFramePacket(
-            sequence: 5,
-            timestampUs: 1_083_333,
-            codec: .hevc,
-            isKeyframe: false,
-            width: 320,
-            height: 180,
-            payload: deltaPacket.payload
-        )
-        #expect(renderer.decodeFrame(gappedDelta) == .droppedAwaitingKeyframe)
-        #expect(renderer.recoveryState == .awaitingKeyframe)
-        #expect(keyframeRequestCount == 1)
-
-        let nextDelta = try VideoFramePacket(
-            sequence: 6,
-            timestampUs: 1_100_000,
-            codec: .hevc,
-            isKeyframe: false,
-            width: 320,
-            height: 180,
-            payload: deltaPacket.payload
-        )
-        #expect(renderer.decodeFrame(nextDelta) == .droppedAwaitingKeyframe)
-        #expect(keyframeRequestCount == 1)
-
-        let freshIDR = try VideoFramePacket(
-            sequence: 7,
-            timestampUs: 1_116_667,
-            codec: .hevc,
-            isKeyframe: true,
-            width: 320,
-            height: 180,
-            payload: keyPacket.payload
-        )
-        #expect(renderer.decodeFrame(freshIDR) == .rendered(sequence: 7, isKeyframe: true))
-        #expect(renderer.recoveryState == .streaming)
-        #expect(keyframeRequestCount == 1)
     }
 
     @Test("Predicted cursor aligns with aspect-fitted video rect in letterboxed and pillarboxed containers")

@@ -347,7 +347,7 @@ final class AVAudioEngineOutputSink: AudioOutputSink {
             let activeNode = (playerNode as? AVAudioPlayerNode) ?? AVAudioPlayerNode()
             if engine == nil {
                 activeEngine.attach(activeNode)
-                activeEngine.connect(activeNode, to: activeEngine.mainMixerNode, format: format)
+                try activeEngine.connectNode(activeNode, to: activeEngine.mainMixerNode, format: format)
                 engine = activeEngine
                 playerNode = activeNode
             }

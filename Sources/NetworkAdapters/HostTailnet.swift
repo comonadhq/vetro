@@ -270,9 +270,23 @@ public extension HostQuicServer {
     }
 }
 
+enum HostQuicIngressKind: Equatable, Sendable {
+    case network
+    case tailnetRelay
+}
+
 enum HostQuicIngress: Sendable {
     case network(remoteAddress: @Sendable (NWConnection) -> String?, localHost: NWEndpoint.Host? = nil)
     case tailnetRelay(any TailnetNodeDriver)
+
+    var kind: HostQuicIngressKind {
+        switch self {
+        case .network:
+            .network
+        case .tailnetRelay:
+            .tailnetRelay
+        }
+    }
 
     func makeListener(port: UInt16) throws(NetworkAdapterError) -> NWListener {
         switch self {

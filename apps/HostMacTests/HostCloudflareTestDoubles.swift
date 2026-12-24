@@ -47,20 +47,6 @@ func makeHostCFController(
 }
 
 @MainActor
-func waitUntil(
-    attempts: Int = 100,
-    condition: @MainActor () -> Bool
-) async throws {
-    for _ in 0 ..< attempts {
-        if condition() {
-            return
-        }
-        try await Task.sleep(for: .milliseconds(20))
-    }
-    Issue.record("Timed out waiting for HostSessionController condition")
-}
-
-@MainActor
 func assertWelcomeAndProfile(
     client: ClientDualWebSocketTransport,
     controller: HostSessionController,
@@ -95,7 +81,7 @@ func runQuickTunnelPairAttempt(
             clientName: "Quick Phone"
         )
     }
-    try await waitUntilQuickApprovalVisible(on: controller)
+    try await waitUntilMain { controller.cloudflareState.pendingQuickTunnelApproval != nil }
     let attemptID = try #require(controller.cloudflareState.pendingQuickTunnelApproval?.attemptID)
     if approve {
         controller.approveQuickTunnelPairing(attemptID: attemptID)
@@ -106,17 +92,6 @@ func runQuickTunnelPairAttempt(
             _ = try await task.value
         }
     }
-}
-
-@MainActor
-func waitUntilQuickApprovalVisible(on controller: HostSessionController) async throws {
-    for _ in 0 ..< 100 {
-        if controller.cloudflareState.pendingQuickTunnelApproval != nil {
-            return
-        }
-        try await Task.sleep(for: .milliseconds(20))
-    }
-    Issue.record("Timed out waiting for Quick Tunnel approval prompt")
 }
 
 final class InMemoryHostCFKeychain: KeychainRecordBackend, Sendable {
@@ -425,22 +400,4 @@ func stopCloudflareDuringPausedTeardown(
     await gate.release()
     await stopTask?.value
     try outcome.get()
-}
-
-@MainActor
-func expectCancelledPausedTeardownStopExitsCleanly(controller: HostSessionController) async throws {
-    let gate = HostTestPauseGate()
-    await gate.release()
-    await gate.waitUntilPaused()
-
-    let epochBefore = controller.cloudflareEpoch
-    let cancelledGate = HostTestPauseGate()
-    let task = Task { @MainActor in
-        withUnsafeCurrentTask { $0?.cancel() }
-        try await stopCloudflareDuringPausedTeardown(controller: controller, gate: cancelledGate)
-    }
-    await #expect(throws: CancellationError.self) {
-        try await task.value
-    }
-    #expect(controller.cloudflareEpoch == epochBefore)
 }

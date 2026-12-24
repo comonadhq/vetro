@@ -209,24 +209,22 @@ struct VetroClientApp: App {
                     ClientScreenGallery(screen: galleryLaunch.screen)
                         .preferredColorScheme(galleryLaunch.colorScheme)
                 } else {
-                    WorkspaceRootView(
-                        store: store,
-                        showPrivacySnapshotSentinel: showPrivacySnapshotSentinel
-                    )
-                    .preferredColorScheme(preferredAppearance)
-                    .onOpenURL { url in
-                        Task { await store.handleIncomingSurfaceURL(url) }
-                    }
-                    .onChange(of: scenePhase, initial: !showPrivacySnapshotSentinel) { _, nextPhase in
-                        _ = store.applyScenePhaseChangeSynchronously(nextPhase)
-                    }
-                    .onReceive(
-                        NotificationCenter.default.publisher(
-                            for: UIApplication.protectedDataWillBecomeUnavailableNotification
-                        )
-                    ) { _ in
-                        store.handleProtectedDataWillBecomeUnavailable()
-                    }
+                    WorkspaceRootView(store: store)
+                        .showingPrivacySnapshotSentinel(showPrivacySnapshotSentinel)
+                        .preferredColorScheme(preferredAppearance)
+                        .onOpenURL { url in
+                            Task { await store.handleIncomingSurfaceURL(url) }
+                        }
+                        .onChange(of: scenePhase, initial: !showPrivacySnapshotSentinel) { _, nextPhase in
+                            _ = store.applyScenePhaseChangeSynchronously(nextPhase)
+                        }
+                        .onReceive(
+                            NotificationCenter.default.publisher(
+                                for: UIApplication.protectedDataWillBecomeUnavailableNotification
+                            )
+                        ) { _ in
+                            store.handleProtectedDataWillBecomeUnavailable()
+                        }
                 }
             #else
                 WorkspaceRootView(store: store)

@@ -8,7 +8,8 @@ extension TrackpadGestureEngine {
         let timestamp: TimeInterval
         let previousTouches: [Int: CGPoint]
         let previousCentroid: CGPoint
-        let surfaceSize: CGSize
+        let previousTimes: [Int: TimeInterval]
+        let surface: PointerSurface
     }
 
     mutating func updateModeOnTouchDown(
@@ -123,35 +124,13 @@ extension TrackpadGestureEngine {
     ) -> TrackpadGestureOutput {
         switch mode {
         case let .singleFingerCandidate(touchID, startPoint, _):
-            handleSingleCandidateMove(
-                touchID: touchID,
-                startPoint: startPoint,
-                previousTouches: context.previousTouches,
-                surfaceSize: context.surfaceSize,
-                cursor: &cursor
-            )
+            handleSingleCandidateMove(touchID: touchID, startPoint: startPoint, context, cursor: &cursor)
         case .singleFingerMove:
-            handleRelativeMove(
-                samples: context.samples,
-                previousTouches: context.previousTouches,
-                surfaceSize: context.surfaceSize,
-                cursor: &cursor
-            )
+            context.samples.first.map { movePointer(with: $0.id, context, cursor: &cursor) } ?? .empty
         case let .holdCueArmed(cue):
-            handleHoldCueMove(
-                cue: cue,
-                previousTouches: context.previousTouches,
-                at: context.timestamp,
-                surfaceSize: context.surfaceSize,
-                cursor: &cursor
-            )
+            handleHoldCueMove(cue: cue, context, cursor: &cursor)
         case let .dragging(_, dragTouchID, _):
-            handleDragMove(
-                dragTouchID: dragTouchID,
-                previousTouches: context.previousTouches,
-                surfaceSize: context.surfaceSize,
-                cursor: &cursor
-            )
+            movePointer(with: dragTouchID, context, cursor: &cursor)
         case let .twoFingerCandidate(candidate):
             handleTwoFingerCandidateMove(
                 candidate: candidate,
@@ -175,56 +154,39 @@ extension TrackpadGestureEngine {
     mutating func handleSingleCandidateMove(
         touchID: Int,
         startPoint: CGPoint,
-        previousTouches: [Int: CGPoint],
-        surfaceSize: CGSize,
+        _ context: MoveContext,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         guard let current = activeTouches[touchID],
-              let previous = previousTouches[touchID],
               Self.distance(from: startPoint, to: current) > Self.tapMaxDriftPoints
         else {
             return .empty
         }
         mode = .singleFingerMove
-        return emitPointerDelta(
+        return movePointer(with: touchID, context, cursor: &cursor)
+    }
+
+    func movePointer(
+        with touchID: Int,
+        _ context: MoveContext,
+        cursor: inout PredictedCursorState
+    ) -> TrackpadGestureOutput {
+        guard let current = activeTouches[touchID],
+              let previous = context.previousTouches[touchID],
+              context.surface.bounds.contains(previous),
+              context.surface.bounds.contains(current)
+        else {
+            return .empty
+        }
+        let delta = PointerSurface.pointerDelta(
             dx: current.x - previous.x,
             dy: current.y - previous.y,
-            surfaceSize: surfaceSize,
-            cursor: &cursor
+            seconds: context.timestamp - (context.previousTimes[touchID] ?? context.timestamp)
         )
-    }
-
-    func handleRelativeMove(
-        samples: [TrackpadTouchSample],
-        previousTouches: [Int: CGPoint],
-        surfaceSize: CGSize,
-        cursor: inout PredictedCursorState
-    ) -> TrackpadGestureOutput {
-        guard let sample = samples.first, let prev = previousTouches[sample.id] else {
-            return .empty
-        }
-        return emitPointerDelta(
-            dx: sample.location.x - prev.x,
-            dy: sample.location.y - prev.y,
-            surfaceSize: surfaceSize,
-            cursor: &cursor
-        )
-    }
-
-    func handleDragMove(
-        dragTouchID: Int,
-        previousTouches: [Int: CGPoint],
-        surfaceSize: CGSize,
-        cursor: inout PredictedCursorState
-    ) -> TrackpadGestureOutput {
-        guard let current = activeTouches[dragTouchID], let prev = previousTouches[dragTouchID] else {
-            return .empty
-        }
-        return emitPointerDelta(
-            dx: current.x - prev.x,
-            dy: current.y - prev.y,
-            surfaceSize: surfaceSize,
-            cursor: &cursor
+        let next = cursor.movePointer(by: delta, pictureSize: context.surface.pictureSize)
+        return TrackpadGestureOutput(
+            events: [.pointerMove(normalizedX: Float(next.x), normalizedY: Float(next.y))],
+            haptic: nil
         )
     }
 
@@ -237,7 +199,7 @@ extension TrackpadGestureEngine {
             || exceededTwoFingerDrift(touches: activeTouches, startPoints: candidate.startPoints)
         guard activeTouches.count >= 2 else {
             if drifted {
-                mode = .idle
+                mode = .singleFingerMove
             }
             return .empty
         }
@@ -296,48 +258,31 @@ extension TrackpadGestureEngine {
 
     mutating func handleHoldCueMove(
         cue: HoldCueState,
-        previousTouches: [Int: CGPoint],
-        at timestamp: TimeInterval,
-        surfaceSize: CGSize,
+        _ context: MoveContext,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         guard let moverID = cue.dragTouchID else {
             guard let current = activeTouches[cue.anchorTouchID],
-                  let previous = previousTouches[cue.anchorTouchID],
                   Self.distance(from: cue.anchorStart, to: current) > Self.tapMaxDriftPoints
             else {
                 return .empty
             }
             mode = .singleFingerMove
             cursor.isHoldCueActive = false
-            return emitPointerDelta(
-                dx: current.x - previous.x,
-                dy: current.y - previous.y,
-                surfaceSize: surfaceSize,
-                cursor: &cursor
-            )
+            return movePointer(with: cue.anchorTouchID, context, cursor: &cursor)
         }
-        guard let current = activeTouches[moverID], let previous = previousTouches[moverID] else {
+        guard let current = activeTouches[moverID],
+              let previous = context.previousTouches[moverID],
+              abs(current.x - previous.x) > 0.5 || abs(current.y - previous.y) > 0.5
+        else {
             return .empty
         }
-        let dx = current.x - previous.x
-        let dy = current.y - previous.y
-        guard abs(dx) > 0.5 || abs(dy) > 0.5 else {
-            return .empty
-        }
-        mode = .dragging(anchorTouchID: cue.anchorTouchID, dragTouchID: moverID, startedAt: timestamp)
+        mode = .dragging(anchorTouchID: cue.anchorTouchID, dragTouchID: moverID, startedAt: context.timestamp)
         cursor.isHoldCueActive = false
         cursor.isDragging = true
-        let startPos = cursor.normalizedPosition
-        let downEvent = InputEvent.pointerButton(
-            button: .left,
-            isDown: true,
-            normalizedX: Float(startPos.x),
-            normalizedY: Float(startPos.y)
-        )
-        let movedPos = cursor.applyRelativeDelta(dx: dx, dy: dy, surfaceSize: surfaceSize)
-        let moveEvent = InputEvent.pointerMove(normalizedX: Float(movedPos.x), normalizedY: Float(movedPos.y))
-        return TrackpadGestureOutput(events: [downEvent, moveEvent], haptic: nil)
+        let down = buttonOutput(isDown: true, cursor: cursor)
+        let move = movePointer(with: moverID, context, cursor: &cursor)
+        return TrackpadGestureOutput(events: down.events + move.events, haptic: nil)
     }
 
     mutating func finishTouches(
@@ -361,7 +306,7 @@ extension TrackpadGestureEngine {
             let endedMap = Dictionary(uniqueKeysWithValues: endedSamples.map { ($0.id, $0.location) })
             if candidate.tapDisqualified
                 || exceededTwoFingerDrift(touches: endedMap, startPoints: candidate.startPoints) {
-                mode = .idle
+                mode = activeTouches.count == 1 ? .singleFingerMove : .idle
                 return .empty
             }
             guard activeTouches.isEmpty else {
@@ -450,20 +395,10 @@ extension TrackpadGestureEngine {
         }
     }
 
-    func emitPointerDelta(
-        dx: CGFloat,
-        dy: CGFloat,
-        surfaceSize: CGSize,
-        cursor: inout PredictedCursorState
-    ) -> TrackpadGestureOutput {
-        let next = cursor.applyRelativeDelta(dx: dx, dy: dy, surfaceSize: surfaceSize)
-        return TrackpadGestureOutput(
-            events: [.pointerMove(normalizedX: Float(next.x), normalizedY: Float(next.y))],
-            haptic: nil
-        )
-    }
-
     func emitClick(button: MouseButton, cursor: PredictedCursorState) -> TrackpadGestureOutput {
+        guard !isKeyHoldingButton else {
+            return .empty
+        }
         let x = Float(cursor.normalizedPosition.x)
         let y = Float(cursor.normalizedPosition.y)
         return TrackpadGestureOutput(

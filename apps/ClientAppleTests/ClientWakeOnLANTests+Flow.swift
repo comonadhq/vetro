@@ -29,7 +29,7 @@ extension ClientWakeOnLANTests {
             snapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
         )
         store.wakeOnLANClientOverride = WakeOnLANClient(
-            broadcastTargets: { ["192.168.1.255"] },
+            broadcastTargets: { [WakeOnLANInterfaceTarget(interfaceIndex: 4, broadcastAddresses: ["192.168.1.255"])] },
             sendBroadcast: { _, _, _ in broadcasts.increment() },
             hostAddressResolver: { _ in ["192.168.1.20"] },
             probeHost: { _, _, _, _ in },
@@ -111,8 +111,11 @@ extension ClientWakeOnLANTests {
         store.wakeEntitlementStatusProvider = { .granted }
         store.wakeHasLocalNetworkOverride = { true }
         store.isProtectedDataAvailable = { true }
+        let boundTargets = [
+            WakeOnLANInterfaceTarget(interfaceIndex: 4, broadcastAddresses: ["192.168.1.255", "255.255.255.255"])
+        ]
         store.wakeOnLANClientOverride = WakeOnLANClient(
-            broadcastTargets: { ["192.168.1.255", "255.255.255.255"] },
+            broadcastTargets: { boundTargets },
             sendBroadcast: { packet, _, _ in broadcasts.append(packet) },
             hostAddressResolver: { _ in ["192.168.1.20"] },
             probeHost: { _, _, _, _ in },
@@ -165,8 +168,9 @@ extension ClientWakeOnLANTests {
         store.wakeHasLocalNetworkOverride = { true }
         store.isProtectedDataAvailable = { true }
         store.wakeTimeoutSeconds = 0.2
+        let boundTarget = WakeOnLANInterfaceTarget(interfaceIndex: 4, broadcastAddresses: ["192.168.1.255"])
         store.wakeOnLANClientOverride = WakeOnLANClient(
-            broadcastTargets: { ["192.168.1.255"] },
+            broadcastTargets: { [boundTarget] },
             sendBroadcast: { _, _, _ in },
             hostAddressResolver: { _ in ["192.168.1.20"] },
             probeHost: { _, _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut },
@@ -181,7 +185,7 @@ extension ClientWakeOnLANTests {
 
         let readyBroadcasts = WakeCounterBox()
         store.wakeOnLANClientOverride = WakeOnLANClient(
-            broadcastTargets: { ["192.168.1.255"] },
+            broadcastTargets: { [boundTarget] },
             sendBroadcast: { _, _, _ in readyBroadcasts.increment() },
             hostAddressResolver: { _ in ["192.168.1.20"] },
             probeHost: { _, _, _, _ in },
@@ -267,8 +271,9 @@ extension ClientWakeOnLANTests {
         store.wakeEntitlementStatusProvider = { .granted }
         store.wakeHasLocalNetworkOverride = { true }
         store.isProtectedDataAvailable = { true }
+        let boundTarget = WakeOnLANInterfaceTarget(interfaceIndex: 4, broadcastAddresses: ["192.168.1.255"])
         store.wakeOnLANClientOverride = WakeOnLANClient(
-            broadcastTargets: { ["192.168.1.255"] },
+            broadcastTargets: { [boundTarget] },
             sendBroadcast: { _, _, _ in },
             hostAddressResolver: { _ in ["192.168.1.20"] },
             probeHost: { _, _, _, _ in
@@ -292,6 +297,51 @@ extension ClientWakeOnLANTests {
         #expect(!store.connectionState.isConnected)
         #expect(store.activeTransportRoute == nil)
         #expect(store.pendingWakeAttempt == nil)
+    }
+
+    @Test("WorkspaceStore wake stops before burst 2 when local network drops mid-attempt")
+    func workspaceStoreWakeStopsBeforeBurst2OnLocalNetworkDrop() async throws {
+        let hostKey = NoisePrivateKey().publicKey
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        _ = try ClientIdentityStore(backend: keychain).loadOrCreateStaticKey()
+        let lanRoute = TransportRoute.localNetwork(host: "192.168.1.20", port: 51234)
+        let host = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: [lanRoute.canonicalString],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: 1000,
+            wakeMACAddresses: ["02:11:22:33:44:55"]
+        )
+        _ = try await hostStore.saveHost(host)
+
+        let broadcasts = WakeCounterBox()
+        let store = makeStore(
+            keychain: keychain,
+            snapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
+        )
+        var hasLAN = true
+        store.wakeEntitlementStatusProvider = { .granted }
+        store.wakeHasLocalNetworkOverride = { hasLAN }
+        store.isProtectedDataAvailable = { true }
+        let boundTarget = WakeOnLANInterfaceTarget(interfaceIndex: 4, broadcastAddresses: ["192.168.1.255"])
+        store.wakeOnLANClientOverride = WakeOnLANClient(
+            broadcastTargets: { [boundTarget] },
+            sendBroadcast: { _, _, _ in broadcasts.increment() },
+            hostAddressResolver: { _ in ["192.168.1.20"] },
+            probeHost: { _, _, _, _ throws(NetworkAdapterError) in
+                await MainActor.run { hasLAN = false }
+                throw .requestTimedOut
+            },
+            sleep: { _ in },
+            maxProbeAttempts: 3
+        )
+        await store.loadPairedHosts()
+
+        let result = await store.wakeHost(host, connectWhenReady: false)
+        #expect(result == .failed(.notOnLocalNetwork))
+        #expect(broadcasts.value == 1)
     }
 
     private func makeLawCoordinator(

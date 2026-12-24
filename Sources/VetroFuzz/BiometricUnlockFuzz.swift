@@ -41,7 +41,8 @@ struct BiometricUnlockFuzz {
             ).encode(),
             ControlMessage.unlockResult(
                 UnlockResultPayload(requestID: requestID, status: .unlocked)
-            ).encode()
+            ).encode(),
+            ControlMessage.inputBlock(.passwordField).encode()
         ]
         seeds = encodedSeeds.map(Array.init)
     }

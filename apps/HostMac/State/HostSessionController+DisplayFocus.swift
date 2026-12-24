@@ -29,6 +29,7 @@ struct HostDisplaySurfaceState {
     var inactiveFollowUpLockCycleUsed: UInt64?
     var isCaptureSuppressedByUserStop = false
     var lastAdvertisedInputEnabled: Bool?
+    var lastSentInputBlock: InputBlockReason?
 
     mutating func resetForNewSession() {
         self = HostDisplaySurfaceState(
@@ -91,12 +92,15 @@ extension HostSessionController {
         stopAccessibilityObservation()
         hostingEpoch &+= 1
         inputPolicyEpoch &+= 1
+        pairingOfferEpoch &+= 1
         let retiringSessionID = activeSessionID
         isHosting = false
         listeningPort = nil
         clearTailnetAdvert(summary: "Stopped")
         activePairingOffer = nil
         resolvePendingManualSAS(false)
+        resolvePendingQuickTunnelApproval(false)
+        pairingRegistry.invalidateActiveTicketsImmediately()
         let grant = clearActiveSessionState()
         return StoppedHostingSnapshot(epoch: hostingEpoch, sessionID: retiringSessionID, grant: grant)
     }
@@ -110,9 +114,8 @@ extension HostSessionController {
         }
     }
 
-    func subDeadline(within deadline: ContinuousClock.Instant, cap: Duration = .milliseconds(150)) -> ContinuousClock
-        .Instant {
-        let budget = min(cap, ContinuousClock.now.duration(to: deadline) / 3)
+    func subDeadline(within deadline: ContinuousClock.Instant) -> ContinuousClock.Instant {
+        let budget = min(teardownStepCap, ContinuousClock.now.duration(to: deadline) / 3)
         return ContinuousClock.now + max(.zero, budget)
     }
 
@@ -121,6 +124,7 @@ extension HostSessionController {
         deadline: ContinuousClock.Instant,
         boundFullShutdown: Bool
     ) async {
+        await endPairingOnArbiter()
         stopTunnelCongestionSampler()
         stopDisplayReconfigurationObserver()
         stopAccessibilityObservation()
@@ -480,6 +484,7 @@ extension HostSessionController {
             return
         }
         await publishAdvertisedInputPolicyIfChanged(forSession: sessionID, on: host)
+        await publishInputBlockIfChanged(sessionID: sessionID, on: host)
     }
 
     func sendControl(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {

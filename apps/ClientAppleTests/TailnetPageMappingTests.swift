@@ -46,9 +46,8 @@ struct TailnetPageMappingTests {
     @Test(
         "A reach card that waits 15 s on a progress line names the reason and offers Retry",
         arguments: [
-            (TailnetReach.findingRoute, false, summary("Finding a route", "Finding a route")),
             (
-                .findingRoute,
+                TailnetReach.findingRoute,
                 true,
                 summary(
                     "Finding a route",

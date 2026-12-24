@@ -49,7 +49,7 @@ extension VetroPowerIntentsTests {
         #expect(powerSection.contains(".disabled(value.host == nil)"))
     }
 
-    @Test("Small and medium Home Screen widgets expose authenticated Lock and Sleep buttons")
+    @Test("Small and medium Home Screen widgets expose Lock and Sleep buttons that run without a Session")
     func smallAndMediumWidgetsExposeAuthenticatedPowerButtons() async throws {
         let repoRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -70,7 +70,6 @@ extension VetroPowerIntentsTests {
         #expect(mediumSection.contains("Link(destination: WidgetLaunchRoute.url(for: .host(host.id)))"))
         #expect(widgetSource.contains("RunHostPowerControlIntent(host: entity, action: .lock)"))
         #expect(widgetSource.contains("RunHostPowerControlIntent(host: entity, action: .sleep)"))
-        #expect(RunHostPowerControlIntent.authenticationPolicy == .requiresAuthentication)
 
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()

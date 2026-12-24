@@ -18,7 +18,7 @@ extension FullScreenTrackpadModeTests {
 
         for relativeMode in [false, true] {
             store.setZoomScale(1.0)
-            store.setFullScreenTrackpadMode(relativeMode)
+            store.applyScreenSetup(relativeMode ? .pointerFull : .touchFull)
             let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: relativeMode)
             view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
             #expect(view.editingInteractionConfiguration == .none)
@@ -67,7 +67,7 @@ extension FullScreenTrackpadModeTests {
 
         for relativeMode in [false, true] {
             store.setZoomScale(1.0)
-            store.setFullScreenTrackpadMode(relativeMode)
+            store.applyScreenSetup(relativeMode ? .pointerFull : .touchFull)
             let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: relativeMode)
             view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
 
@@ -152,7 +152,7 @@ extension FullScreenTrackpadModeTests {
         let (store, transport) = try await makeConnectedStore()
         defer { Task { await store.disconnect(reason: "test complete") } }
 
-        store.setFullScreenTrackpadMode(true)
+        store.applyScreenSetup(.pointerFull)
         let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: true)
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
         let f1 = SyntheticDirectTouch(location: CGPoint(x: 80, y: 140))

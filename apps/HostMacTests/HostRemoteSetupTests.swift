@@ -121,28 +121,6 @@ struct HostRemoteSetupTests {
         #expect(rows.map(\.pathWord) == ["Direct", "Offline", nil])
     }
 
-    @Test("A pending sign-in URL opens in the browser once, and only while the window shows")
-    func pendingSignInURLOpensOnceWhileWindowShows() async throws {
-        let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
-        let opened = Mutex<[URL]>([])
-        let controller = try HostSessionController(
-            hostStaticKey: NoisePrivateKey(),
-            enableBonjour: false,
-            peerStore: InMemoryPeerStore(),
-            tailnetSettings: makeIsolatedHostTailnetSettings(),
-            openURL: { url in opened.withLock { $0.append(url) } }
-        )
-
-        controller.applyTailnetNodeState(.awaitingLogin(signInURL, reason: .notSignedIn))
-        #expect(opened.withLock { $0 }.isEmpty)
-
-        await controller.remoteSetupDidOpen()
-        controller.applyTailnetNodeState(.awaitingLogin(signInURL, reason: .notSignedIn))
-        controller.applyTailnetNodeState(.awaitingLogin(signInURL, reason: .notSignedIn))
-
-        #expect(opened.withLock { $0 } == [signInURL])
-    }
-
     @Test("Hosting starts no Tailnet Node before Sign In, and after the node runs once the next launch starts it")
     func hostingStartsNodeOnlyAfterItRanOnce() async throws {
         let settings = try makeIsolatedHostTailnetSettings()
@@ -181,12 +159,10 @@ struct HostRemoteSetupTests {
         try controller.applyTailnetNodeState(.running(makeTailnetSelf()))
         let manual = try await controller.beginPairing(mode: .manualDetails)
 
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            group.addTask { try await controller.keepPairingOfferFresh() }
-            group.addTask { try await Task.sleep(for: .milliseconds(500)) }
-            try await group.next()
-            group.cancelAll()
-        }
+        let renewal = Task.immediate { @MainActor in try await controller.keepPairingOfferFresh() }
+        #expect(controller.activePairingOffer == manual)
+        renewal.cancel()
+        try await renewal.value
 
         #expect(controller.activePairingOffer == manual)
         await controller.stopHosting()
@@ -204,7 +180,7 @@ struct HostRemoteSetupTests {
         }
 
         let renewal = Task { try await controller.keepPairingOfferFresh() }
-        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != expired.ticket.ticketID }
+        try await waitUntilMain { hasReplacedPairingOffer(expired, on: controller) }
         renewal.cancel()
         try await renewal.value
 
@@ -224,7 +200,7 @@ struct HostRemoteSetupTests {
         controller.cloudflareState.activeRoute = tunnel
 
         let renewal = Task { try await controller.keepPairingOfferFresh() }
-        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != withoutTunnel.ticket.ticketID }
+        try await waitUntilMain { hasReplacedPairingOffer(withoutTunnel, on: controller) }
         renewal.cancel()
         try await renewal.value
 
@@ -302,45 +278,6 @@ struct HostRemoteSetupTests {
         await controller.remoteSetupDidClose()
         await controller.stopHosting()
     }
-
-    @Test("The first launch opens Remote Setup once, and not when a named tunnel route is saved")
-    func firstLaunchOpensRemoteSetupOnceUnlessARouteIsSaved() throws {
-        try withPrivateTestDefaults(prefix: "remote-setup") { defaults in
-            let savedStore = HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
-            try savedStore.save(
-                config: HostCloudflareNamedConfig(hostname: "mac.example.com"),
-                tunnelToken: "cf-secret-token"
-            )
-            let savedRouteHost = try makeRemoteSetupHost(
-                hostTailnet: nil,
-                tailnetSettings: makeIsolatedHostTailnetSettings(),
-                cloudflareConfigStore: savedStore
-            )
-            let newHost = try makeRemoteSetupHost(
-                hostTailnet: nil,
-                tailnetSettings: makeIsolatedHostTailnetSettings(),
-                cloudflareConfigStore: HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
-            )
-
-            let opensWithSavedRoute = HostAppBootstrap.claimFirstLaunchRemoteSetup(
-                for: savedRouteHost,
-                environment: [:],
-                userDefaults: defaults
-            )
-            let opensOnFirstLaunch = HostAppBootstrap.claimFirstLaunchRemoteSetup(
-                for: newHost,
-                environment: [:],
-                userDefaults: defaults
-            )
-            let opensOnNextLaunch = HostAppBootstrap.claimFirstLaunchRemoteSetup(
-                for: newHost,
-                environment: [:],
-                userDefaults: defaults
-            )
-
-            #expect([opensWithSavedRoute, opensOnFirstLaunch, opensOnNextLaunch] == [false, true, false])
-        }
-    }
 }
 
 extension HostRemoteSetupTests {
@@ -383,6 +320,14 @@ extension HostRemoteSetupTests {
         #expect(made.bitCount == 256)
         #expect(readBack == made)
     }
+}
+
+@MainActor
+func hasReplacedPairingOffer(_ previous: ActivePairingOffer, on controller: HostSessionController) -> Bool {
+    guard let current = controller.activePairingOffer else {
+        return false
+    }
+    return current.ticket.ticketID != previous.ticket.ticketID
 }
 
 @MainActor

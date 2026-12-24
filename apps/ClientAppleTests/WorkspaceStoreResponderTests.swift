@@ -200,24 +200,22 @@ struct WorkspaceStoreResponderTests {
             try await Task.sleep(for: .milliseconds(10))
         }
 
-        let surface = CGSize(width: 400, height: 200)
+        let surface = PointerSurface(width: 400, height: 200)
         _ = store.trackpadEngine.touchesBegan(
             [TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 100))],
             at: 1.0,
-            surfaceSize: surface,
             cursor: &store.cursorState
         )
         _ = store.trackpadEngine.evaluateHoldTimer(at: 1.35, cursor: &store.cursorState)
         _ = store.trackpadEngine.touchesBegan(
             [TrackpadTouchSample(id: 2, location: CGPoint(x: 160, y: 100))],
             at: 1.40,
-            surfaceSize: surface,
             cursor: &store.cursorState
         )
         let dragOutput = store.trackpadEngine.touchesMoved(
             [TrackpadTouchSample(id: 2, location: CGPoint(x: 200, y: 120))],
             at: 1.45,
-            surfaceSize: surface,
+            surface: surface,
             cursor: &store.cursorState
         )
         #expect(store.trackpadEngine.isDragging)

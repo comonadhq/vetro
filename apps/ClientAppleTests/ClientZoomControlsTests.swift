@@ -9,8 +9,8 @@ import UIKit
 @MainActor
 @Suite("Client Zoom Controls and Screen Pinch", .serialized, .timeLimit(.minutes(1)))
 struct ClientZoomControlsTests {
-    @Test("Zooming in to 2x, 4x, and 8x keeps video clipped and utility strip hittable for zoom out")
-    func zoomingInDoesNotBlockUtilityStripHitTesting() async throws {
+    @Test("Zooming in to 8x keeps the picture clipped and the tool button hittable")
+    func zoomingInDoesNotBlockTheToolButton() async throws {
         let store = makeConnectedStore()
 
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852)) { window in
@@ -28,13 +28,11 @@ struct ClientZoomControlsTests {
 
             try await waitUntilMainActor {
                 window.layoutIfNeeded()
-                return measured.utilityStripFrame.width > 50 && measured.videoFrame.height > 100
+                return measured.toolButtonFrame.width > 40 && measured.videoFrame.height > 100
             }
 
-            let utilityHitPoints = [
-                CGPoint(x: measured.utilityStripFrame.midX, y: measured.utilityStripFrame.midY),
-                CGPoint(x: measured.utilityStripFrame.maxX - 160, y: measured.utilityStripFrame.midY),
-                CGPoint(x: measured.utilityStripFrame.maxX - 24, y: measured.utilityStripFrame.midY)
+            let toolHitPoints = [
+                CGPoint(x: measured.toolButtonFrame.midX, y: measured.toolButtonFrame.midY)
             ]
             let displayLayer = try #require(store.videoRenderer.displayLayer)
             let displayContainer = try #require(findViewHosting(layer: displayLayer, in: window))
@@ -45,7 +43,7 @@ struct ClientZoomControlsTests {
             #expect(captureView.gestureRecognizers?.contains(where: { $0 is UIPinchGestureRecognizer }) == true)
             #expect(captureView.pinchGestureRecognizer.cancelsTouchesInView == false)
 
-            for scale in [CGFloat(2.0), 4.0, 8.0, 1.0] {
+            for scale in [CGFloat(8.0), 1.0] {
                 store.setZoomScale(scale)
                 try await waitUntilMainActor {
                     window.layoutIfNeeded()
@@ -53,10 +51,10 @@ struct ClientZoomControlsTests {
                 }
 
                 let containerFrameInWindow = displayContainer.convert(displayContainer.bounds, to: window)
-                #expect(containerFrameInWindow.intersects(measured.utilityStripFrame) == false)
+                #expect(containerFrameInWindow.intersects(measured.toolButtonFrame) == false)
                 #expect(abs(containerFrameInWindow.width - measured.videoFrame.width) <= 2)
                 #expect(abs(containerFrameInWindow.height - measured.videoFrame.height) <= 2)
-                for hitPoint in utilityHitPoints {
+                for hitPoint in toolHitPoints {
                     #expect(window.hitTest(hitPoint, with: nil) !== displayContainer)
                 }
             }

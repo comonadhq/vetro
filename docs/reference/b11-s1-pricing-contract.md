@@ -98,7 +98,7 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 | FREE-ROUTE-1 | `free-route-access` | `Tests/TransportCoreTests/RouteAccessTests.swift` | "Free passes LAN and included Host tailnet only. Personal and self-built pass all" |
 | FREE-TAILNET-1 | `client-tailscale-tier-gate` | `apps/ClientAppleTests/ClientTailscaleTests+FreeTailnet.swift` | "Free extra-Host tailnet dials and pairing start 0 transports" |
 | FREE-TAILNET-1 | `tn-client-node-gate` | `Tests/NetworkAdaptersTests/ClientTailnetTests.swift` | "Background, switch off or no sign-in opens 0 node sockets" |
-| PRICE-1 | `storekit-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitPrices.swift` | "StoreKit sells Personal at 15.99 a year and 39.99 once with the same 2 product IDs" |
+| PRICE-1 | `upgrade-sheet-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "The sheet rows show $15.99 a year and $39.99 once from the 2 loaded products" |
 | PRICE-2 | `upgrade-sheet-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "The sheet rows show $15.99 a year and $39.99 once from the 2 loaded products" |
 | PRICE-2 | `price-load-failure` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "A failed load shows no buy row or country line, and a partial load only its rows" |
 | STOREFRONT-1 | `storefront-line` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "A storefront code gives its country line, and no known storefront gives none" |

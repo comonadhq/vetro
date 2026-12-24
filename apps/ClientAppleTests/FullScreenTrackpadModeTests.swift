@@ -9,16 +9,16 @@ import UIKit
 @MainActor
 @Suite("Full-Screen Trackpad Mode", .serialized, .timeLimit(.minutes(1)))
 struct FullScreenTrackpadModeTests {
-    @Test("Full-screen defaults to direct touch when Trackpad mode is off [control:fullscreen-trackpad-default-direct]")
+    @Test("The Touch model sends direct touches [control:fullscreen-trackpad-default-direct]")
     func fullScreenDefaultsToDirectTouchWhenOff() async throws {
         let (store, transport) = try await makeConnectedStore()
         defer { Task { await store.disconnect(reason: "test complete") } }
-        #expect(store.isFullScreenTrackpadMode == false)
+        store.applyScreenSetup(.touchFull)
 
         store.cursorState = PredictedCursorState(normalizedPosition: CGPoint(x: 0.1, y: 0.1))
         let view = IndirectPointerCaptureUIView(
             store: store,
-            isRelativeTrackpadModeActive: store.isFullScreenTrackpadMode
+            isRelativeTrackpadModeActive: store.screenSetup.routing(on: .picture) == .movesPointer
         )
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
 
@@ -39,17 +39,16 @@ struct FullScreenTrackpadModeTests {
         let (store, transport) = try await makeConnectedStore()
         defer { Task { await store.disconnect(reason: "test complete") } }
         store.cursorState = PredictedCursorState(normalizedPosition: CGPoint(x: 0.25, y: 0.25))
-        store.setFullScreenTrackpadMode(true)
-        #expect(store.isFullScreenTrackpadMode)
+        store.applyScreenSetup(.pointerFull)
 
         let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: true)
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
 
         let swipe = SyntheticDirectTouch(location: CGPoint(x: 280, y: 140))
-        view.touchesBegan([swipe], with: nil)
+        view.touchesBegan([swipe], with: SyntheticTouchEvent(at: 1.0))
         swipe.location = CGPoint(x: 260, y: 140)
-        view.touchesMoved([swipe], with: nil)
-        view.touchesEnded([swipe], with: nil)
+        view.touchesMoved([swipe], with: SyntheticTouchEvent(at: 1.01))
+        view.touchesEnded([swipe], with: SyntheticTouchEvent(at: 1.02))
 
         let tap = SyntheticDirectTouch(location: CGPoint(x: 300, y: 170))
         view.touchesBegan([tap], with: nil)
@@ -62,8 +61,7 @@ struct FullScreenTrackpadModeTests {
             Issue.record("Expected relative pointerMove, got \(events)")
             return
         }
-        let expectedX = Float(0.25 + (-20.0 * 1.15) / 320.0)
-        #expect(abs(movedX - expectedX) < 0.002)
+        #expect(abs(movedX - 0.1) < 0.002)
         #expect(abs(movedY - 0.25) < 0.002)
         #expect(events[1] == .pointerButton(button: .left, isDown: true, normalizedX: movedX, normalizedY: movedY))
         #expect(events[2] == .pointerButton(button: .left, isDown: false, normalizedX: movedX, normalizedY: movedY))
@@ -74,7 +72,7 @@ struct FullScreenTrackpadModeTests {
         let (store, transport) = try await makeConnectedStore()
         defer { Task { await store.disconnect(reason: "test complete") } }
         store.cursorState = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
-        store.setFullScreenTrackpadMode(true)
+        store.applyScreenSetup(.pointerFull)
 
         let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: true)
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
@@ -143,7 +141,7 @@ struct FullScreenTrackpadModeTests {
         await store.sendQueueTail?.value
         #expect(store.pictureTouchEngine.isDragging)
 
-        store.setFullScreenTrackpadMode(true)
+        store.applyScreenSetup(.pointerFull)
         view.isRelativeTrackpadModeActive = true
         await store.sendQueueTail?.value
         #expect(store.pictureTouchEngine.isDragging == false)
@@ -166,7 +164,7 @@ struct FullScreenTrackpadModeTests {
         await store.sendQueueTail?.value
         #expect(store.trackpadEngine.mode == .twoFingerScroll)
 
-        store.setFullScreenTrackpadMode(false)
+        store.applyScreenSetup(.touchFull)
         view.isRelativeTrackpadModeActive = false
         await store.sendQueueTail?.value
         #expect(store.trackpadEngine.mode == .idle)
@@ -186,7 +184,7 @@ struct FullScreenTrackpadModeTests {
     func turningTrackpadModeOffDuringActiveRelativeDragReleasesLeftButton() async throws {
         let (store, transport) = try await makeConnectedStore()
         defer { Task { await store.disconnect(reason: "test complete") } }
-        store.setFullScreenTrackpadMode(true)
+        store.applyScreenSetup(.pointerFull)
         let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: true)
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
 
@@ -200,7 +198,7 @@ struct FullScreenTrackpadModeTests {
         await store.sendQueueTail?.value
         #expect(store.trackpadEngine.isDragging)
 
-        store.setFullScreenTrackpadMode(false)
+        store.applyScreenSetup(.touchFull)
         view.isRelativeTrackpadModeActive = false
         await store.sendQueueTail?.value
         #expect(store.trackpadEngine.isDragging == false)
@@ -219,7 +217,7 @@ struct FullScreenTrackpadModeTests {
     func viewOnlySessionsEmitZeroEventsInFullScreenTrackpadMode() async throws {
         let (store, transport) = try await makeConnectedStore()
         defer { Task { await store.disconnect(reason: "test complete") } }
-        store.setFullScreenTrackpadMode(true)
+        store.applyScreenSetup(.pointerFull)
 
         let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: true)
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
@@ -262,7 +260,7 @@ struct FullScreenTrackpadModeTests {
     func indirectPointerPinchAndDeckExitStayIntact() async throws {
         let (store, transport) = try await makeConnectedStore()
         defer { Task { await store.disconnect(reason: "test complete") } }
-        store.setFullScreenTrackpadMode(true)
+        store.applyScreenSetup(.pointerFull)
 
         let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: true)
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
@@ -300,7 +298,6 @@ struct FullScreenTrackpadModeTests {
         ))
 
         await store.disconnect(reason: "done")
-        #expect(store.isFullScreenTrackpadMode == false)
     }
 
     private func isLeftButton(_ event: InputEvent, isDown: Bool) -> Bool {
@@ -324,6 +321,7 @@ struct FullScreenTrackpadModeTests {
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            videoRenderer: HardwareVideoRenderer(sink: TrackingDisplaySink()),
             enableBonjour: false,
             transportFactory: { _ in transport }
         )
@@ -343,7 +341,7 @@ struct FullScreenTrackpadModeTests {
             if ContinuousClock.now >= deadline {
                 throw ProtocolError.invalidState(expected: "readyInputSurfaceRevision", actual: "nil")
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(1))
         }
         return (store, transport)
     }
@@ -364,4 +362,9 @@ private final class SyntheticIndirectTouch: UITouch {
     override func location(in _: UIView?) -> CGPoint {
         location
     }
+}
+
+extension ScreenSetup {
+    static let pointerFull = Self(model: .pointer, view: .full, isKeyboardShown: false)
+    static let touchFull = Self(model: .touch, view: .full, isKeyboardShown: false)
 }

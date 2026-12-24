@@ -38,7 +38,7 @@ enum WorkspaceAccessibilityCopy {
         guard hasRenderedFrame else {
             return "Waiting for the Mac screen"
         }
-        return isRelativeTrackpadModeActive ? "Trackpad Mode" : "Direct Touch"
+        return isRelativeTrackpadModeActive ? "Pointer" : "Touch"
     }
 
     static func videoSurfaceHint(
@@ -64,12 +64,6 @@ enum WorkspaceAccessibilityCopy {
             return viewOnlyInputUnavailableHint
         }
         return isActive ? "Stops dictating to your Mac" : "Dictates text directly to your Mac"
-    }
-
-    static func fullScreenTrackpadHint(isInputEnabled: Bool) -> LocalizedStringResource {
-        isInputEnabled
-            ? "Uses relative trackpad gestures across the full screen instead of direct touch"
-            : viewOnlyInputUnavailableHint
     }
 
     static func remoteInputHint(isInputEnabled: Bool) -> LocalizedStringResource? {

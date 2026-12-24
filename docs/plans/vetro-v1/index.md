@@ -8,13 +8,13 @@ delegate: on
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
 execute: none
-reviewed: 2026-12-20
+reviewed: 2026-12-23
 terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cursor, Vetro Display, Focus Window, Device Group, Entitlement Mode, Tailnet Node, Remote Setup]
 ---
 
 # Vetro ships as a secure open-source Mac remote control suite
 
-Vetro spans four milestones across macOS 26, iOS 26, four encrypted transports, OS shortcuts, wake and unlock, and App Store distribution. Pure Swift 6 packages, official Noise vectors, and parser fuzzing back each milestone.
+Vetro spans four milestones across macOS 27, iOS 27, four encrypted transports, OS shortcuts, wake and unlock, and App Store distribution. Pure Swift 6 packages, official Noise vectors, and parser fuzzing back each milestone.
 
 ## Goal
 
@@ -24,14 +24,14 @@ Done when. iPhone and iPad Clients control the macOS Host across LAN, Tailscale,
 
 ## Scope
 
-- In. Native macOS 26 Host (`ScreenCaptureKit`, `VideoToolbox`, `CGEvent`, `Vetro Display`, menu bar HUD) and iOS/iPadOS 26 Client with trackpad, Mac keyboard, and `Predicted Cursor`.
+- In. Native macOS 27 Host (`ScreenCaptureKit`, `VideoToolbox`, `CGEvent`, `Vetro Display`, menu bar HUD) and iOS/iPadOS 27 Client with trackpad, Mac keyboard, and `Predicted Cursor`.
 - In. Drag haptics, physical keyboard and mouse, on-device dictation, iOS 27.1+ foldable poses, Device Groups, and StoreKit 2 plus `VETRO_DISABLE_BILLING`.
 - In. Noise across LAN, Tailscale, and BYO Cloudflare Named or Quick Tunnel (`Dual-WSS` + JWKS) in `v1.0`, with notarized DMG and Homebrew Cask. The open-source Go Comonad E2EE relay (`B07`, `#18`) moves to `M4` after `v1.0` (`D34`).
 - In. Gate health, Mac keep-awake, lock, sleep and care, Mac trackpad gestures, VoiceOver, nine languages, app rename, and 1.0 manifest/notices (B13 to B16, B19, D21, D30).
 - In. iOS Widgets, Control Center, and Siri Shortcuts for Session launch (`#19`) and no-Session Mac power actions (`#169`) in `B08` (D32, `B08 D1`).
-- In. LAN Wake-on-LAN (`#103`) and user-space opt-in biometric Lock Screen unlock (`#63`, with threat-model ADR) in `B18`. Apple virtual HID plus Data Protection Keychain (`#106`) joins when granted (D32, `B18 D9`).
+- In. LAN Wake-on-LAN (`#103`) and user-space opt-in biometric Lock Screen unlock (`#63`, with threat-model ADR) in `B18`. The owner reports the Apple virtual HID grant (`#106`), so `B18/S3` runs now and does not block `v1.0` (D32, `B18 D9`, `B18 D13`).
 - In. Targeted delta security audit (`B06/S4`) of `B08` and `B18`, plus CI flake fixes (`#151`, `#175`, `#181`). Also fix Medium audit tickets (`#130` to `#137`) and update the website (`#196`) before `B06/S3` (`D34`).
-- Out. Go Comonad E2EE relay (`B07`, `#18`), Safari 26 WebCodecs Client (`B17`, `#20`), and Low audit tickets (`#139` to `#147`, `#149`). Also defer `v1.1` features (`#159` to `#168`, `#170` to `#173`, `#199`, `#200`) unless pulled in (`D34`).
+- Out. Go Comonad E2EE relay (`B07`, `#18`), and Safari 26 WebCodecs Client (`B17`, `#20`). Also out are the Apple Watch, own VPN routes, wake from outside, separate iPad windows and large text (`#170` to `#173`, `#256`, `#263`).
 - Out. Gamified achievements in v1.0, third-party analytics or purchase SDKs, Comonad-paid Cloudflare Tunnel hosting, and bypassing FileVault or non-Lock-Screen Secure Input.
 - Out. Client energy measurement and hidden-picture video pause (#62, B16/S1) in v1.0, because a live iPhone Session works cleanly (D30).
 
@@ -69,7 +69,7 @@ Done when. iPhone and iPad Clients control the macOS Host across LAN, Tailscale,
 | D20 | | Graduated to ADR 0011 D2 | | | | |
 | D21 | | Superseded by D32 | | | | |
 | D22 | rule | Keep `home: repo` with no GitHub mirror export, and run an open-issue coverage audit on each resume | Export 45 mirror issues and duplicate M3/M4 milestones to GitHub | two-way | user R3 | plan |
-| D23 | rule | Launch v1.0 with a dated 7-day early-bird Lifetime price (such as $19.99 for launch week before $39.99) that keeps each early unlock (B06/S3) | A static $39.99 from day one | two-way | user R4 | plan |
+| D23 | | Graduated to ADR 0014 D1 | | | | |
 | D24 | | Graduated to ADR 0011 D2 | | | | |
 | D25 | rule | Define #10 and P5 as p95 frame interval of 17.5 ms or less over 5 minutes and p95 input-to-photon latency under 25 ms (B06/S3) | Keep 60 fps with zero drops | two-way | user R4 | plan |
 | D26 | rule | Gate v1.0.0 on an internal audit with a threat model, the Sol loop, and a ticket for each finding, followed by a paid external audit after v1.0 (B06/S1) | Hold v1.0.0 for a paid external audit, or skip the external audit | two-way | user R4 | plan |
@@ -81,6 +81,7 @@ Done when. iPhone and iPad Clients control the macOS Host across LAN, Tailscale,
 | D32 | | Superseded by D34 | | | | |
 | D33 | tech | Keep `ControlMessage.currentProtocolVersion` at 11 and allocate `ProtocolFeatureSet` bits 10 and up and `ControlMessage` tags 45 and up in ADR 0011 amend blocks across `B08`, `B18`, and `B07` | Bump `currentProtocolVersion` for each new block | two-way | user R6 | plan |
 | D34 | goal | Defer `B07` (`#18` Go Comonad E2EE relay and `$9.99` Tunnels tier) from `M3` to `M4`, keep all Comonad relay UI hidden in `v1.0`, and focus `M3` on CI flakes (`#151`, `#175`, `#181`), `B06/S4` (`B08` and `B18` audit), Medium audit fixes (`#130` to `#137`), `#196`, and `v1.0` polish | Block `v1.0` on building and hosting the Comonad relay | two-way | user R10 | plan |
+| D35 | goal | Ship each planned function in `v1.0`, Ask included, with one public launch. `v1.0` holds the five streams of `docs/reference/work-streams.md` (`B20` to `B23`) | A quiet `v1.0` first, with alerts and Ask in later versions | two-way | user R11 | plan |
 
 ## Milestones
 
@@ -97,13 +98,13 @@ Demo. An iPhone switches from Wi-Fi to cellular and reconnects over Tailscale QU
 ### M3 Power Features, OS Surfaces, and v1.0 Public Release
 
 State. now
-Demo. A user launches, wakes, unlocks, locks, sleeps, and controls a headless Mac over LAN, Tailscale, or Cloudflare Tunnel. Entry points include the Client, Widgets, Control Center, and Siri, with signed App Store and DMG builds (D34).
+Demo. A user launches, wakes, unlocks, locks, sleeps, and controls a headless Mac over LAN, Tailscale, or Cloudflare Tunnel. Entry points include the Client, Widgets, Control Center, and Siri, with signed App Store and DMG builds (D34). The Mac calls the phone when it waits, and the user asks for a Mac step in own words (D35).
 Proof. `swift test -Xswiftc -warnings-as-errors && xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -parallel-testing-enabled NO && xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' -parallel-testing-enabled NO`
 Depends on. M2.
 Blocks.
 - B05 Add Vetro Display, monitor switcher, Focus Window, audio, dictation, clipboard, file drop, and app shortcut bar (#14, #15). Lane. b. Brief. B05.md.
 - B10 Sign in to Tailscale on the Host with a Tailnet Node and pair remote Clients from one QR (#24, #27, #31, #39). Lane. b. Brief. B10.md.
-- B11 Give Free one Mac over Tailscale, set the new Personal prices, and keep the future Tunnels tier hidden for v1.0. Lane. c. Depends on. B10. Brief. B11.md.
+- B11 Sell one plan with a 3-day trial and no Free version (#267, ADR 0014). Lane. c. Depends on. B10. Brief. B11.md.
 - B12 Give each Client and Host screen the approved look, deck, Settings, biometry lock labels and media keys. Lane. c. Brief. B12.md.
 - B13 Make each gate pass on a busy Mac, and fix B10 and iOS 27 bugs (#34, #35, #66, #67, #68, #70, #77, #78, #85). Lane. b. Brief. B13.md.
 - B14 Keep a paired Mac awake, lock and sleep it, read its load and free its disk (#45, #46, #47, #48, #49). Lane. b. Depends on. B12. Brief. B14.md.
@@ -112,21 +113,24 @@ Blocks.
 - B19 Rename apps to Vetro and Vetro for Mac, and add Client 1.0 version, privacy manifest and notices (#81, #82). Lane. d. Brief. B19.md.
 - B08 Add Widgets, Control Center controls, and Siri Shortcuts for Session launch and no-Session Mac power actions (#19, #169). Lane. c. Depends on. B14. Brief. B08.md.
 - B18 Wake a Mac on LAN, add opt-in biometric Lock Screen unlock, and adopt virtual HID plus Data Protection Keychain when Apple grants it (#63, #103, #106). Lane. b. Depends on. B08, B14. Brief. B18.md.
-- B06 Audit v1.0, fix security findings, and ship v1.0 (#10, #16, #17, #76, #122, #130 to #137, #196, #204 to #208). Lane. d. Depends on. B05, B08, B10, B11, B12, B13, B14, B15, B16, B18, B19. Brief. B06.md.
+- B20 Give the Client two screen models from edge to edge, input reasons and a clean first run (#159 to #161, #237 to #242, #253, #254, #260, #262, #264, #265). Lane. c. Depends on. B12. Brief. B20.md.
+- B21 Alert the phone when the Mac waits, follow jobs, approve agents and passwords, show health and clean junk (#199, #200, #243 to #246, #257). Lane. b. Depends on. B18, B20. Brief. B21.md.
+- B22 Add gamepad, microphone, closed lid, window moves, own keys, image clipboard and large text (#247 to #250, #252, #255, #256). Lane. b. Depends on. B18, B20. Brief. stub.
+- B23 Search each menu command of the front app, then ask for a Mac step in own words and approve it on the phone (#251, #266). Lane. b. Depends on. B20, B21. Brief. B23.md.
+- B06 Audit v1.0, fix security findings, and ship v1.0 (#10, #16, #17, #76, #122, #130 to #137, #196, #204 to #208). Lane. d. Depends on. B05, B08, B10, B11, B12, B13, B14, B15, B16, B18, B19, B20, B21, B22, B23. Brief. B06.md.
 
 ### M4 Comonad Relay, WebCodecs Browser Client, and Post-v1.0 Features
 
 State. later
-Demo. A user reaches paired Macs through the Go Comonad E2EE relay (`B07`, `#18`) or a Safari 26+ WebCodecs browser Client (`B17`, `#20`). This milestone also adds post-v1.0 workflows (`#159` to `#168`, `#170` to `#173`, `#199`, `#200`).
+Demo. A user reaches paired Macs through the Go Comonad E2EE relay (`B07`, `#18`) or a Safari 26+ WebCodecs browser Client (`B17`, `#20`). This milestone also adds post-v1.0 workflows (`#170` to `#173`, `#256`, `#263`).
 Depends on. M3.
 Blocks.
-- B07 Build the open-source Go Comonad E2EE relay and sell the $9.99 Tunnels plan of ADR 0010 D3 (#18). Lane. e. Depends on. B06, B11, B18. Brief. B07.md.
+- B07 Build the open-source Go Comonad E2EE relay and set its price from measured traffic (ADR 0014 D4, #18). Lane. e. Depends on. B06, B11, B18. Brief. B07.md.
 - B17 Add a Safari 26 WebCodecs browser Client over the own Cloudflare Tunnel of the user (#20). Lane. e. Depends on. B10. Brief. stub.
-Fog. Android Chrome WebCodecs HEVC fallback matrix and multi-region geo-routed relay scaling. Also Low audit follow-ups (`#139` to `#147`, `#149`, `#217` to `#225`) and post-v1.0 issues (`#159` to `#168`, `#170` to `#173`, `#199`, `#200`).
+Fog. Android Chrome WebCodecs HEVC fallback matrix and multi-region geo-routed relay scaling. Also post-v1.0 issues (`#170` to `#173`, `#256`, `#263`).
 
 ## Not yet specified
 
-- Launch-week early-bird Lifetime price window and promo codes.
 - `B17` stub notes. `B17/S1` waits on `B06/S3` and `B10/S3` (question 1). Browser cipher passes Noise vectors.
 
 ## Premises

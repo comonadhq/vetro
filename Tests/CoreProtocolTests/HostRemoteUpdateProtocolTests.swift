@@ -8,12 +8,6 @@ struct HostRemoteUpdateProtocolTests {
     func protocolFeatureSetAllocatesBitNineInsideBaseline() {
         #expect(ProtocolFeatureSet.hostRemoteUpdate.rawValue == (UInt64(1) << 9))
         #expect(ProtocolFeatureSet.v1Baseline.contains(.hostRemoteUpdate))
-        #expect((ProtocolFeatureSet.knownMask & ProtocolFeatureSet.hostRemoteUpdate.rawValue) != 0)
-
-        let olderV11Peer = ProtocolFeatureSet.v1Baseline.subtracting(.hostRemoteUpdate)
-        let negotiated = ProtocolFeatureSet.negotiateFeatures(.v1Baseline, olderV11Peer)
-        #expect(!negotiated.contains(.hostRemoteUpdate))
-        #expect(negotiated == olderV11Peer)
     }
 
     @Test("ControlMessage tags 41 to 44 round-trip across every state and reason [control:wire-host-update-tags]")

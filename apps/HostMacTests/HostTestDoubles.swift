@@ -432,6 +432,14 @@ func waitUntilMain(
     Issue.record("Timed out waiting for HostSessionController state")
 }
 
+func receiveControlMessages(_ count: Int, on client: ClientQuicTransport) async throws -> [ControlMessage] {
+    var messages: [ControlMessage] = []
+    for _ in 0 ..< count {
+        try await messages.append(ControlMessage.decode(client.receiveFrame().payload))
+    }
+    return messages
+}
+
 func receiveFrameWithTimeout(
     on client: ClientQuicTransport,
     timeout: Duration = .milliseconds(500)

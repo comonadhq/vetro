@@ -263,7 +263,7 @@ extension HostSessionController {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult:
+             .submitUnlockApproval, .unlockResult, .inputBlock:
             break
         }
     }
@@ -371,6 +371,7 @@ extension HostSessionController {
         await finalizeHelloAuthorityAndInputPolicy(sessionID: sessionID, welcomeGate: welcomeGate, on: host)
         await sendHostWakeInfoIfNegotiated(sessionID: sessionID, on: host)
         await sendInitialHostLockStateIfNegotiated(sessionID: sessionID, on: host)
+        await publishInputBlockIfChanged(sessionID: sessionID, on: host)
     }
 
     private func activateIncomingSessionState(
@@ -389,7 +390,10 @@ extension HostSessionController {
         surfaceState.resetForNewSession()
         activePeerPublicKey = session.peerPublicKey
         activeShortAuthenticationString = session.shortAuthenticationString
-        activePairingOffer = nil
+        if activePairingOffer != nil {
+            activePairingOffer = nil
+            sessionClearedPairingOfferCount &+= 1
+        }
         return (previousSessionID, previousGrant)
     }
 

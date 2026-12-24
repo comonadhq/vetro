@@ -25,10 +25,19 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
     private var statusResult: Result<TailnetNodeStatus, TailnetDriverError>
     private var statusGate: HostTestPauseGate?
     private var startGate: HostTestPauseGate?
+    private var whoisGate: (address: String, gate: HostBoundedPauseGate)?
     private var logoutFailure: TailnetDriverError?
+    private let relaySources: Mutex<[UInt16: TailnetEndpoint]>
+    private let scriptedWhois: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]
 
-    init(status: Result<TailnetNodeStatus, TailnetDriverError>) {
+    init(
+        status: Result<TailnetNodeStatus, TailnetDriverError>,
+        relaySources: [UInt16: TailnetEndpoint] = [:],
+        whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>] = [:]
+    ) {
         statusResult = status
+        self.relaySources = Mutex(relaySources)
+        scriptedWhois = whoisByAddress
     }
 
     func failLogouts(with error: TailnetDriverError) {
@@ -41,6 +50,10 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
 
     func pauseNextStart(on gate: HostTestPauseGate) {
         startGate = gate
+    }
+
+    func pauseNextWhois(for address: String, on gate: HostBoundedPauseGate) {
+        whoisGate = (TailscaleAddressClassifier.normalizeIPAddress(address), gate)
     }
 
     func setStatus(_ status: Result<TailnetNodeStatus, TailnetDriverError>) {
@@ -74,6 +87,14 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
     }
 
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        let normalized = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
+        if let armed = whoisGate, armed.address == normalized {
+            whoisGate = nil
+            await armed.gate.pauseOnce()
+        }
+        if let result = scriptedWhois[normalized] {
+            return try result.get()
+        }
         throw .tailscalePeerDenied("the fake driver has no peer at \(remoteAddress)")
     }
 
@@ -97,8 +118,8 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
         calls.append(.startRelay(tailnetPort: tailnetPort))
     }
 
-    nonisolated func tailnetSource(ofLoopbackPort _: UInt16) -> TailnetEndpoint? {
-        nil
+    nonisolated func tailnetSource(ofLoopbackPort port: UInt16) -> TailnetEndpoint? {
+        relaySources.withLock { $0[port] }
     }
 
     func closeFlow(loopbackPort _: UInt16, peer _: TailnetEndpoint) async {}
@@ -152,6 +173,11 @@ actor HostLoadGatedPeerStore: PeerStore {
     func containsPeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) -> Bool {
         try await peers.containsPeer(publicKey: publicKey)
     }
+}
+
+func everyHostLoopbackPort(from address: String) -> [UInt16: TailnetEndpoint] {
+    let source = TailnetEndpoint(address: address, port: 41641)
+    return Dictionary(uniqueKeysWithValues: (1 ... UInt16.max).map { ($0, source) })
 }
 
 func makeFakeHostTailnet(

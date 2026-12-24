@@ -152,7 +152,7 @@ struct ManualSASLifecycleTests {
         _ = await server.beginPairing(mode: .qrCode)
 
         let client = ClientQuicTransport()
-        await #expect(throws: NetworkAdapterError.manualVerificationDenied) {
+        await #expect(throws: NetworkAdapterError.pairingTokenExpired) {
             _ = try await client.pair(
                 host: "127.0.0.1",
                 port: port,

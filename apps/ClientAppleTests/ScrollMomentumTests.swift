@@ -13,16 +13,16 @@ struct ScrollMomentumTests {
     func fastFlickEmitsActiveAndMomentumPhases() throws {
         var engine = TrackpadGestureEngine()
         var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
-        let surface = CGSize(width: 400, height: 300)
+        let surface = PointerSurface(width: 400, height: 300)
 
         let down = samplePair(100, 150, y: 100)
         let move1 = samplePair(100, 150, y: 120)
         let move2 = samplePair(100, 150, y: 150)
 
-        _ = engine.touchesBegan(down, at: 1.00, surfaceSize: surface, cursor: &cursor)
-        let began = engine.touchesMoved(move1, at: 1.02, surfaceSize: surface, cursor: &cursor)
-        let changed = engine.touchesMoved(move2, at: 1.04, surfaceSize: surface, cursor: &cursor)
-        let ended = engine.touchesEnded(move2, at: 1.05, surfaceSize: surface, cursor: &cursor)
+        _ = engine.touchesBegan(down, at: 1.00, cursor: &cursor)
+        let began = engine.touchesMoved(move1, at: 1.02, surface: surface, cursor: &cursor)
+        let changed = engine.touchesMoved(move2, at: 1.04, surface: surface, cursor: &cursor)
+        let ended = engine.touchesEnded(move2, at: 1.05, cursor: &cursor)
 
         #expect(began.events == [.scroll(deltaX: 0, deltaY: 20, isPrecise: true, phase: .active(.began))])
         #expect(changed.events == [.scroll(deltaX: 0, deltaY: 30, isPrecise: true, phase: .active(.changed))])
@@ -245,6 +245,7 @@ extension ScrollMomentumTests {
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            videoRenderer: HardwareVideoRenderer(sink: TrackingDisplaySink()),
             faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
             enableBonjour: false,
             transportFactory: { _ in transport }
@@ -265,7 +266,7 @@ extension ScrollMomentumTests {
             if ContinuousClock.now >= deadline {
                 throw ProtocolError.invalidState(expected: "readyInputSurfaceRevision", actual: "nil")
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(1))
         }
         return (store, transport)
     }

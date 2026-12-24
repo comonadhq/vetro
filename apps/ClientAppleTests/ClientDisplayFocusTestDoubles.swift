@@ -138,7 +138,7 @@ final class DisplayFocusTestSink: VideoSampleDisplaySink {
     private(set) var enqueuedCount = 0
     private(set) var flushRemoveCount = 0
 
-    func enqueue(_: CMSampleBuffer) {
+    func enqueue(_: ReadyVideoSample) {
         enqueuedCount += 1
         if autoReadyOnEnqueue {
             isReadyForDisplay = true
@@ -253,6 +253,15 @@ func waitForClientCondition(
         try await Task.sleep(for: .milliseconds(10))
     }
     Issue.record("Timed out waiting for \(label)")
+}
+
+@MainActor
+func waitUntilEarlierFramesHandled(on transport: ScriptedDisplayFocusTransport, pingTimestamp: UInt64) async throws {
+    let ping = ControlMessage.ping(timestampMs: pingTimestamp)
+    try await transport.enqueueInbound(WireFrame(channel: .control, payload: ping.encode()))
+    try await waitForClientCondition {
+        await transport.sentControlMessages.contains(.pong(timestampMs: pingTimestamp))
+    }
 }
 
 func makeRawV1WelcomeFrame() throws -> WireFrame {

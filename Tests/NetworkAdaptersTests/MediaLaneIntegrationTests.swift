@@ -18,7 +18,7 @@ private final class AtomicIntCounter: Sendable {
     }
 }
 
-private actor LaneWritePauseGate {
+actor LaneWritePauseGate {
     private var pauseEveryWrite: Bool
     private var armed = true
     private var paused = false

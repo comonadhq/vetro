@@ -2,14 +2,18 @@
     import SwiftUI
 
     enum ClientScreen: String, CaseIterable, Sendable {
-        case workspaceTrackpad = "workspace-trackpad"
-        case workspaceKeyboard = "workspace-keyboard"
-        case workspaceMediaKeys = "workspace-media-keys"
+        case workspaceSplit = "workspace-split"
+        case workspaceSplitTrackpad = "workspace-split-trackpad"
         case workspaceFunctionKeys = "workspace-function-keys"
-        case workspaceFullScreen = "workspace-fullscreen"
-        case workspaceFullScreenTrackpad = "workspace-fullscreen-trackpad"
+        case workspaceSpaceClick = "workspace-space-click"
+        case workspaceFullTouch = "workspace-full-touch"
+        case workspaceFullPointer = "workspace-full-pointer"
+        case workspaceFullKeyboard = "workspace-full-keyboard"
+        case workspaceFan = "workspace-fan"
+        case workspaceMacPanel = "workspace-mac-panel"
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
+        case workspaceBlocked = "workspace-blocked"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
@@ -47,16 +51,28 @@
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
+    extension ClientScreen {
+        init?(testURL: URL) {
+            guard testURL.scheme == "vetro", testURL.host() == "ui-test-screen" else {
+                return nil
+            }
+            self.init(rawValue: testURL.lastPathComponent)
+        }
+    }
+
     struct ClientGalleryLaunch {
         let screen: ClientScreen
         let colorScheme: ColorScheme
     }
 
     struct ClientScreenGallery: View {
-        let screen: ClientScreen
-
         @Environment(\.colorScheme) private var colorScheme
+        @State private var screen: ClientScreen
         @State private var lastOpenedURL = ""
+
+        init(screen: ClientScreen) {
+            _screen = State(initialValue: screen)
+        }
 
         private var capturesOpenedURLs: Bool {
             ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-capture-urls")
@@ -81,6 +97,11 @@
                             .accessibilityValue(lastOpenedURL)
                     }
                 }
+                .onOpenURL { url in
+                    if let requested = ClientScreen(testURL: url) {
+                        screen = requested
+                    }
+                }
         }
 
         @ViewBuilder private var galleryContent: some View {
@@ -100,14 +121,18 @@
 
         @ViewBuilder private var fixture: some View {
             switch screen {
-            case .workspaceTrackpad: WorkspaceFixture.trackpad
-            case .workspaceKeyboard: WorkspaceFixture.keyboard
-            case .workspaceMediaKeys: WorkspaceFixture.mediaKeys
+            case .workspaceSplit: WorkspaceFixture.split
+            case .workspaceSplitTrackpad: WorkspaceFixture.splitTrackpad
             case .workspaceFunctionKeys: WorkspaceFixture.functionKeys
-            case .workspaceFullScreen: WorkspaceFixture.fullScreen
-            case .workspaceFullScreenTrackpad: WorkspaceFixture.fullScreenTrackpad
+            case .workspaceSpaceClick: WorkspaceFixture.spaceClick
+            case .workspaceFullTouch: WorkspaceFixture.fullTouch
+            case .workspaceFullPointer: WorkspaceFixture.fullPointer
+            case .workspaceFullKeyboard: WorkspaceFixture.fullKeyboard
+            case .workspaceFan: WorkspaceFixture.fan
+            case .workspaceMacPanel: WorkspaceFixture.macPanel
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
+            case .workspaceBlocked: WorkspaceFixture.blocked
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn

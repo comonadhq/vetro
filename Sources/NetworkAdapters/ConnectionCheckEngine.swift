@@ -76,6 +76,7 @@ public struct ConnectionCheckEngine: Sendable {
     private let hostAddressResolver: HostAddressResolver
     private let tailnetDialEndpoint: TailnetDialEndpointResolver
     private let cloudflareAuthProvider: CloudflareAuthProvider
+    var maxStagger: TimeInterval = 0.25
 
     public init(
         clientStaticKey: NoisePrivateKey,
@@ -284,6 +285,7 @@ private extension ConnectionCheckEngine {
                     hostPublicKey: hostPublicKey,
                     hostAllowance: hostAllowance,
                     deadline: deadline,
+                    maxStagger: engine.maxStagger,
                     probeAttempt: { host, port, key, timeout in
                         await engine.runSingleProbeAttempt(
                             prober: prober,

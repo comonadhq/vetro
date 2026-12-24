@@ -419,6 +419,7 @@ private extension ClientFailoverTests {
         monitor.emit(cellular)
         try await waitUntilFailoverCondition { store.lastNetworkPathSnapshot == cellular }
         store.beginAutomaticFailover(for: record, reason: "all unreachable")
+        let failover = try #require(store.failoverTask)
         try await waitUntilFailoverCondition {
             if case .exhausted = store.failoverStatus {
                 return true
@@ -428,7 +429,7 @@ private extension ClientFailoverTests {
         #expect(store.connectionState.isReconnecting == false)
         #expect(probeCalls.withLock { $0 } == 3)
         #expect(sleepDurations.withLock { $0 } == [.milliseconds(1000), .milliseconds(2000)])
-        try await Task.sleep(for: .milliseconds(30))
+        await failover.value
         #expect(probeCalls.withLock { $0 } == 3)
 
         lanReachable.withLock { $0 = true }

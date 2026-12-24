@@ -277,7 +277,7 @@
             streamConfig.width = configuration.width
             streamConfig.height = configuration.height
             streamConfig.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(configuration.targetFPS))
-            streamConfig.queueDepth = 2
+            streamConfig.queueDepth = 6
             streamConfig.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
             streamConfig.showsCursor = true
             return streamConfig

@@ -64,7 +64,7 @@ extension KeyboardToolbarTests {
             await leftCmdTask.value
 
             store.displayFocusState.pendingRequestID = nil
-            await store.tapOnScreenKey(scancode: MacKeycodeMap.keyC)
+            await store.tapOnScreenKey(scancode: MacKeycodeMap.keyC)?.value
 
             let events = await transport.sentInputEvents
             #expect(events == [

@@ -202,7 +202,7 @@ extension HostDualWebSocketServer {
         let message: DualWebSocketMediaBindMessage
         do throws(NetworkAdapterError) {
             let raw = try await runWithTimeout(seconds: handshakeTimeoutSeconds) {
-                try await stream.readBinaryMessage()
+                try await stream.readBinaryMessage(maxBytes: DualWebSocketMediaBindMessage.maxEncodedBytes)
             }
             message = try DualWebSocketMediaBindMessage.decode(raw)
         } catch {

@@ -26,7 +26,7 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 - `IndirectPointerCaptureUIView` exposes one VoiceOver element (`workspace.videoSurface`) that names the Mac and allows direct interaction (`D8`).
 - `VideoDisplaySurfaceView` and `PredictedCursorIndicatorUIView` hide raw display and cursor subviews from VoiceOver.
 - `TrackpadControlUIView` exposes `workspace.trackpadSurface` with label `"Trackpad"`, direct interaction, and a View-Only Mode unavailable hint (`D8`).
-- `MacKeyboardView`, `MacKeyboardKeyFace`, `WorkspaceTopStripView`, `WorkspaceStatusPill`, `DeckBarView`, `DeckMoreMenuButton`, `ShortcutBarView`, and `ResourceSheetView` give every control a VoiceOver label, trait, and View-Only Mode hint when input is unavailable.
+- `MacKeyboardView`, `MacKeyboardKeyFace`, `ToolFanView`, `MacPanelView`, `ShortcutBarView`, and `ResourceSheetView` give every control a VoiceOver label, trait, and View-Only Mode hint when input is unavailable.
 - `apps/ClientAppleUITests/VoiceOverUITests.swift` runs `performAccessibilityAudit` across trackpad, keyboard, full-screen, View-Only Mode, and sheet states with zero issues.
 
 ## Release export audit

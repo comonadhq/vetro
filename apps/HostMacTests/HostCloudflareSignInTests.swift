@@ -113,7 +113,7 @@ struct HostCloudflareSignInTests {
         defer { Task { await prePolicyClient.close() } }
         let unauthEndpoint = try DualWebSocketEndpoint(loopbackPort: loopbackPort, auth: .none)
         _ = try await prePolicyClient.connect(endpoint: unauthEndpoint, hostPublicKey: hostKey)
-        try await waitUntil { controller.activeSessionID != nil }
+        try await waitUntilMain { controller.activeSessionID != nil }
 
         controller.cloudflareState.accessTeamDomain = "comonad.cloudflareaccess.com"
         controller.cloudflareState.accessAudience = ""
@@ -123,7 +123,7 @@ struct HostCloudflareSignInTests {
         controller.cloudflareState.accessAllowedEmails = "owner@comonad.co.uk"
         try await controller.applyCloudflareAccessPolicy()
 
-        try await waitUntil { controller.activeSessionID == nil }
+        try await waitUntilMain { controller.activeSessionID == nil }
         let savedConfig = try #require(try configStore.loadConfig())
         #expect(savedConfig.accessTeamDomain == "comonad.cloudflareaccess.com")
         #expect(savedConfig.accessAudience == "vetro-aud")
@@ -138,7 +138,7 @@ struct HostCloudflareSignInTests {
         let jwt = try jwkFixture.signOwnerJWT(email: "owner@comonad.co.uk")
         let authEndpoint = try DualWebSocketEndpoint(loopbackPort: loopbackPort, auth: .accessJWT(jwt))
         _ = try await postPolicyClient.connect(endpoint: authEndpoint, hostPublicKey: hostKey)
-        try await waitUntil { controller.activeSessionID != nil }
+        try await waitUntilMain { controller.activeSessionID != nil }
     }
 
     @Test("Cloudflare sign-out stops tunnel, clears Keychain secrets, and preserves paired peers")
@@ -237,31 +237,20 @@ struct HostCloudflareSignInTests {
         }
     }
 
-    @Test("Cancelling in-flight Cloudflare sign-in resets state to signedOut and renders expected views")
-    func cancellingSignInResetsStateAndViewsRenderGuidance() async throws {
-        let gate = HostTestPauseGate()
-        let provisioner = BlockingCloudflaredSignInProvisioner(gate: gate)
+    @Test("A signed-out Cloudflare card shows Sign in to Cloudflare")
+    func signedOutCardShowsSignInToCloudflare() throws {
         let controller = try makeSignInController(
             runner: StubHostCloudflaredRunner(stderrLines: []),
             configStore: HostCloudflareConfigStore(backend: RecordingCFKeychainBackend()),
-            provisioner: provisioner
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .failure(.signInCancelled))
         )
 
-        let signedOutText = try visibleText(of: VStack(spacing: 8) {
-            HostCloudflareSectionView(controller: controller)
-        }.frame(width: 640))
+        let signedOutText = try visibleText(
+            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
+            expecting: ["Sign in to Cloudflare"]
+        )
+
         #expect(signedOutText.contains("Sign in to Cloudflare"))
-
-        let task = Task { @MainActor in
-            await controller.signInToCloudflare(loopbackPort: 0)
-        }
-        await gate.waitUntilPaused()
-        controller.cancelCloudflareSignIn()
-        await gate.release()
-        await task.value
-
-        #expect(controller.cloudflareState.signInState == .signedOut)
-        await controller.stopHosting()
     }
 }
 
@@ -442,7 +431,7 @@ extension HostCloudflareSignInTests {
 
         let runningHandle = try await runner.waitForLastHandle()
         runningHandle.simulateExit(status: 1)
-        try await waitUntil { controller.cloudflareState.activeRoute == nil }
+        try await waitUntilMain { controller.cloudflareState.activeRoute == nil }
         #expect(controller.cloudflareState.signInState == .failed(.tunnelStartFailed))
 
         await controller.startSavedCloudflareTunnel(loopbackPort: 0)

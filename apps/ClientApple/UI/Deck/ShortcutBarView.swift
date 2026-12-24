@@ -14,7 +14,6 @@ struct ShortcutBarView: View {
                 ForEach(store.activeShortcutBindings) { binding in
                     shortcutButton(binding)
                 }
-                dictationButton
                 pushClipboardButton
             }
             .padding(.horizontal, 2)
@@ -52,41 +51,12 @@ struct ShortcutBarView: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
-        .disabled(!store.isEffectiveInputEnabled)
         .accessibilityLabel(Text("\(localizedTitle) \(binding.keyLegend)"))
         .accessibilityHint(
             WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
                 .map { Text($0) } ?? Text("")
         )
         .accessibilityIdentifier("workspace.shortcut.\(binding.action.rawValue)")
-    }
-
-    private var dictationButton: some View {
-        let isActive = store.dictationState.isActive
-        return Button {
-            Task { await store.toggleDictation() }
-        } label: {
-            Label(isActive ? "Stop" : "Dictate", systemImage: isActive ? "mic.fill" : "mic")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(isActive ? Color.white : palette.textBarGlyph.color)
-                .padding(.horizontal, 12)
-                .frame(height: height)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(
-            .regular.tint(isActive ? KitTint.blue.color : palette.barButton.color).interactive(),
-            in: .capsule
-        )
-        .disabled(!store.isEffectiveInputEnabled && !isActive)
-        .accessibilityLabel(isActive ? "Stop Dictation" : "Start Dictation")
-        .accessibilityHint(
-            Text(WorkspaceAccessibilityCopy.dictationHint(
-                isInputEnabled: store.isEffectiveInputEnabled,
-                isActive: isActive
-            ))
-        )
-        .accessibilityIdentifier("workspace.dictationButton")
     }
 
     private var pushClipboardButton: some View {

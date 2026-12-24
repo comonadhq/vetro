@@ -35,7 +35,8 @@ struct ClientProductivityConcurrencyTests {
 
         await transport.resumePausedClientActivitySend()
         await lockTask?.value
-        try await Task.sleep(for: .milliseconds(30))
+        try await transport.deliverPing(timestampMs: 901)
+        #expect(await waitUntilCondition { await transport.sentControls.contains(.pong(timestampMs: 901)) })
 
         let sentWhileLocked = await transport.sentControls.filter {
             if case .setClipboardSync(enabled: true, generation: _) = $0 {
