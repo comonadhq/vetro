@@ -127,15 +127,18 @@ struct KitScrollPage<Content: View>: View {
 
 struct KitSection<Content: View>: View {
     private let header: LocalizedStringResource?
+    private let note: LocalizedStringResource?
     private let footer: LocalizedStringResource?
     private let content: Content
 
     init(
         header: LocalizedStringResource? = nil,
+        note: LocalizedStringResource? = nil,
         footer: LocalizedStringResource? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.header = header
+        self.note = note
         self.footer = footer
         self.content = content()
     }
@@ -144,6 +147,9 @@ struct KitSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             if let header {
                 KitSectionHeader(title: header)
+            }
+            if let note {
+                KitFooter(text: note)
             }
             KitCard {
                 content

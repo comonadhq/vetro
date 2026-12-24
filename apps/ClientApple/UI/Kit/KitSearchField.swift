@@ -49,11 +49,20 @@ struct KitSearchField: View {
         .padding(.leading, 14)
         .padding(.trailing, text.isEmpty ? 14 : 0)
         .frame(minHeight: 44)
-        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
+        .glassEffect(.regular.interactive(), in: .capsule)
         .frame(maxWidth: KitMetrics.sheetWidth)
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.top, 8)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
+        .background {
+            LinearGradient(
+                colors: [palette.canvas.color.opacity(0), palette.canvas.color],
+                startPoint: .top,
+                endPoint: UnitPoint(x: 0.5, y: 0.4)
+            )
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
     }
 }

@@ -202,6 +202,15 @@ struct KitChevron: View {
     }
 }
 
+struct KitMenuChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.up.chevron.down")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(palette.textSecondary.color)
+            .accessibilityHidden(true)
+    }
+}
+
 struct KitValueRow: View {
     private let titleText: Text
     private let valueText: Text

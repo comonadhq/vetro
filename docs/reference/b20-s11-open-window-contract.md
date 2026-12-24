@@ -27,8 +27,8 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 - When the Mac shares nothing or has no permission for the screen, the wait ends, and the message of the Mac gives the reason.
 - On a locked Mac, the window opens one time after the unlock.
 - Another request of the person for a display or a window ends the wait. App Lock ends it also, and nothing opens behind the lock page.
-- A function of the Session opens its place after the connection. It starts nothing. With more than one Mac, the first Mac of the order takes it, and the row names this Mac.
-- Search the menus of a Mac opens Commands with the same word.
+- A function of the Session opens its place after the connection. It starts nothing. With more than one Mac, the row asks which Mac.
+- Search the Mac menus opens Commands with the same word. It also asks which Mac.
 
 ## Limits
 

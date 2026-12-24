@@ -36,56 +36,73 @@ struct WorkspaceLobbyView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            headerBar
-            KitScrollPage {
-                if let wakeAttempt = store.pendingWakeAttempt {
-                    wakingCard(attempt: wakeAttempt)
-                }
-                if let attempt = store.pendingConnectAttempt {
-                    connectingCard(attempt: attempt)
-                }
-                if let errorMessage = store.lastErrorMessage {
-                    KitCard {
-                        KitRow(
-                            glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
-                            title: errorMessage
-                        )
-                    }
-                }
-
-                if isSearching {
-                    results
+        NavigationStack {
+            Group {
+                if store.pairedHosts.isEmpty {
+                    page.safeAreaBar(edge: .bottom, spacing: 0) { scanButton }
                 } else {
-                    macs
+                    page.modifier(FirstScreenSearchBar(query: $query))
                 }
             }
-            .safeAreaBar(edge: .bottom, spacing: 0) {
-                if !store.pairedHosts.isEmpty {
-                    KitSearchField(
-                        prompt: "Search Macs and Functions",
-                        identifier: "lobby.searchField",
-                        text: $query
-                    )
-                    .submitLabel(.search)
-                }
-            }
-            if store.pairedHosts.isEmpty {
-                KitPrimaryButton(title: "Scan the Code", systemImage: "qrcode.viewfinder") {
-                    onOpenPairing(nil)
-                }
-                .accessibilityIdentifier("lobby.scanButton")
-                .frame(maxWidth: KitMetrics.sheetWidth)
-                .padding(.horizontal, KitMetrics.rowInset)
-                .padding(.vertical, 12)
-            }
+            .background(palette.canvas.color.ignoresSafeArea())
+            .navigationTitle("Vetro")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { bar }
         }
-        .background(palette.canvas.color.ignoresSafeArea())
         .task(id: store.macCheckReason) {
             await store.followMacs()
         }
+    }
+
+    private var page: some View {
+        KitScrollPage {
+            if let wakeAttempt = store.pendingWakeAttempt {
+                wakingCard(attempt: wakeAttempt)
+            }
+            if let attempt = store.pendingConnectAttempt {
+                connectingCard(attempt: attempt)
+            }
+            if let errorMessage = store.lastErrorMessage {
+                KitCard {
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                        title: errorMessage
+                    )
+                }
+            }
+            if isSearching {
+                results
+            } else {
+                macs
+            }
+        }
         .refreshable {
             await store.checkMacsAgain()
+        }
+    }
+
+    private var scanButton: some View {
+        KitPrimaryButton(title: "Scan the Code", systemImage: "qrcode.viewfinder") {
+            onOpenPairing(nil)
+        }
+        .accessibilityIdentifier("lobby.scanButton")
+        .frame(maxWidth: KitMetrics.sheetWidth)
+        .padding(.horizontal, KitMetrics.rowInset)
+        .padding(.vertical, 12)
+    }
+
+    @ToolbarContentBuilder
+    private var bar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(action: onOpenSettings) { Label("Settings", systemImage: "gearshape") }
+                .accessibilityIdentifier("lobby.settingsButton")
+        }
+        if !store.pairedHosts.isEmpty {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { onOpenPairing(nil) } label: { Label("Add Mac", systemImage: "plus") }
+                    .accessibilityIdentifier("lobby.addMacButton")
+                    .home(.pairing)
+            }
         }
     }
 
@@ -140,42 +157,51 @@ struct WorkspaceLobbyView: View {
                 }
             }
         }
-        if !found.functions.isEmpty {
-            KitSection(header: "Functions") {
-                ForEach(found.functions) { hit in
-                    FunctionHitRow(hit: hit, isOn: false) { onOpenHome(hit) }
+        functionSection("Functions", found.functions.now)
+        functionSection(
+            "During a Session",
+            found.functions.inSession,
+            note: "Vetro opens the Mac first, and then the function."
+        )
+        KitCard { menusRow(macs) }
+        functionSection("Not Available Now", found.functions.blocked)
+    }
+
+    @ViewBuilder
+    private func functionSection(
+        _ header: LocalizedStringResource,
+        _ results: [FunctionResult],
+        note: LocalizedStringResource? = nil
+    ) -> some View {
+        if !results.isEmpty {
+            KitSection(header: header, note: note) {
+                ForEach(results) { result in
+                    FunctionResultRow(result: result, hint: note, open: onOpenHome)
                 }
-            }
-        }
-        if let mac = macs.first {
-            KitCard {
-                KitRow(
-                    glyph: VetroFunction.commands.glyph,
-                    title: "Search the menus of \(mac.hostName)",
-                    action: { open(mac, at: .menus(word: query)) }
-                )
-                .accessibilityIdentifier("lobby.menus")
             }
         }
     }
 
-    private var headerBar: some View {
-        HStack(spacing: 8) {
-            KitBarButton(kind: .settings, action: onOpenSettings)
-                .accessibilityIdentifier("lobby.settingsButton")
-            Text("Vetro").kitBarTitle()
-            KitBarButton(kind: .addMac) { onOpenPairing(nil) }
-                .accessibilityIdentifier("lobby.addMacButton")
-                .home(.pairing)
-                .opacity(store.pairedHosts.isEmpty ? 0 : 1)
-                .accessibilityHidden(store.pairedHosts.isEmpty)
-                .disabled(store.pairedHosts.isEmpty)
+    @ViewBuilder
+    private func menusRow(_ macs: [PairedHostRecord]) -> some View {
+        let title: LocalizedStringResource = "Search the Mac menus for “\(query)”"
+        Group {
+            if macs.count > 1 {
+                Menu {
+                    Section("Which Mac?") {
+                        ForEach(macs) { mac in
+                            Button { open(mac, at: .menus(word: query)) } label: { Text(verbatim: mac.hostName) }
+                        }
+                    }
+                } label: {
+                    KitRow(glyph: VetroFunction.commands.glyph, title: title) { KitMenuChevron() }
+                }
+                .buttonStyle(.plain)
+            } else if let mac = macs.first {
+                KitRow(glyph: VetroFunction.commands.glyph, title: title) { open(mac, at: .menus(word: query)) }
+            }
         }
-        .frame(maxWidth: KitMetrics.sheetWidth)
-        .padding(.horizontal, KitMetrics.rowInset)
-        .padding(.top, KitMetrics.rowInset)
-        .padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier("lobby.menus")
     }
 
     private var deviceGroupFilterRow: some View {
@@ -258,5 +284,22 @@ private extension WorkspaceLobbyView {
                 store.cancelPendingWake()
             }
         }
+    }
+}
+
+private struct FirstScreenSearchBar: ViewModifier {
+    @Binding var query: String
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        content
+            .searchable(text: $query, prompt: "Search Macs and Functions")
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .toolbar {
+                if sizeClass == .compact {
+                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                }
+            }
     }
 }

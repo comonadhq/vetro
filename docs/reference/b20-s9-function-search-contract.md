@@ -21,16 +21,19 @@ Add a function in four steps:
 
 ## Search
 
-- With no Session, the field is on the first screen. In a Session, it is in Commands. Both use `VetroFunction.hits(for:macs:facts:)`. Settings has no field.
+- With no Session, the field is the system search of the first screen. It is at the bottom on an iPhone and at the top on an iPad. In a Session, the field is in Commands. Both use `FunctionResults`. Settings has no field.
 - With no paired Mac, the first screen has no field, because Scan the Code is the one next step.
-- A function whose full name is the text comes first. After it come the functions that work, and then the functions that cannot work.
-- In each part, a name that starts with the text comes first, then a name with all words, then a function whose search words match.
-- A function of one Mac gives one result for each Mac, with the name of the Mac.
+- Each function shows one time. When it belongs to one Mac and more than one Mac is paired, a tap asks which Mac.
+- The results have three parts. The first part holds the functions that work now. The second part, During a Session, holds the functions that open a Mac first. The third part, Not Available Now, holds the functions that cannot work.
+- A function whose full name is the text comes first in the first part, whatever its state is.
+- In each part, a name that starts with the text comes first, then a name with all words, then a function whose search words match. Functions that remove something come last.
+- During a Session has one sentence below its header. VoiceOver says it for each row.
 - A tap opens the place of the function. The page scrolls to the control, marks it for one second and moves VoiceOver to it.
 - The mark shows one time. When the person goes back or opens the page again, it does not return. A mark whose control is not on the screen ends after four seconds.
 - In Commands, a function with an action runs at the tap. Each other function opens its place.
-- Commands shows three functions at most, because the menu commands of the Mac are its first purpose. A function of one Mac keeps one result for each Mac. Commands and Keep as Key are not in its results.
+- Commands shows three functions at most, because the menu commands of the Mac are its first purpose. Commands and Keep as Key are not in its results.
 - Return opens nothing.
+- No text shows below a search field. The field of Commands and of the licenses has the system glass over a fade to the color of the page.
 
 ## Functions that cannot work
 
@@ -50,7 +53,7 @@ Add a function in four steps:
 
 - Given the list, then each function has 1 place, and a second place fails a test [criterion:FIND-1].
 - Given the name of a function, then a search finds it first and opens its place [criterion:FIND-2].
-- Given two Macs, then a function of one Mac has 1 result for each of them [criterion:FIND-3].
+- Given more than one Mac, then each function has 1 result, and a tap asks which Mac [criterion:FIND-3].
 - Given a function that cannot work, then its place gives the exact reason and 1 next step, and a tap sends nothing [criterion:FIND-4].
 
 ## Controls

@@ -276,11 +276,12 @@ struct RecentWindowTests {
         #expect(trip.windows.map(\.window.title) == ["Trip"])
         #expect(FirstScreenSearch(query: " ", macs: macs, windows: hits, facts: FunctionFacts()).isEmpty)
 
-        let lock = VetroFunction.hits(for: "lock mac", macs: macs, facts: FunctionFacts())
-        #expect(lock.map(\.function.id) == ["lockMac", "unlockMac"])
-        #expect(lock.allSatisfy { $0.mac == macs[0] && $0.block == nil })
-        let ended = VetroFunction.hits(for: "lock mac", macs: macs, facts: FunctionFacts(hasPlan: false))
-        #expect(ended.allSatisfy { $0.block == .needsPlan })
+        let lock = FunctionResults(query: "lock mac", macs: macs, facts: FunctionFacts())
+        #expect(lock.now.map(\.id) == ["lockMac"])
+        #expect(lock.inSession.map(\.id) == ["unlockMac"])
+        #expect(lock.all.allSatisfy { $0.hits.map(\.mac) == macs && $0.block == nil })
+        let ended = FunctionResults(query: "lock mac", macs: macs, facts: FunctionFacts(hasPlan: false))
+        #expect(ended.all.allSatisfy { $0.block == .needsPlan })
     }
 
     @Test("App Lock ends the wait for a place [control:open-window-app-lock]")

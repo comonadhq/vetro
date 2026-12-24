@@ -45,7 +45,7 @@ struct VetroFunctionTests {
     func searchFindsEachFunction(facts: FunctionFacts) {
         let macs = [Self.studio, Self.laptop]
         func found(_ query: String) -> [String] {
-            VetroFunction.hits(for: query, macs: macs, facts: facts).map(\.function.id)
+            FunctionResults(query: query, macs: macs, facts: facts).all.map(\.id)
         }
         for function in VetroFunction.all {
             #expect(found(String(localized: function.title)).first == function.id)
@@ -59,13 +59,20 @@ struct VetroFunctionTests {
         #expect(found("   ").isEmpty)
     }
 
-    @Test("The functions that work come before the others, but a full name comes first [control:function-search-order]")
-    func searchPutsWorkingFunctionsFirst() {
-        func found(_ query: String) -> [String] {
-            VetroFunction.hits(for: query, macs: [], facts: FunctionFacts()).map(\.function.id)
+    @Test("The results have three parts, and a full name comes first [control:function-search-order]")
+    func resultsHaveThreeParts() {
+        func parts(_ query: String, macs: [PairedHostRecord] = [Self.laptop]) -> [[String]] {
+            let found = FunctionResults(query: query, macs: macs, facts: FunctionFacts())
+            return [found.now, found.inSession, found.blocked].map { $0.map(\.id) }
         }
-        #expect(found("touch") == ["touch", "appLock"])
-        #expect(found("touc") == ["appLock", "touch"])
+        #expect(parts("touch") == [["touch", "appLock"], [], []])
+        #expect(parts("touc") == [["appLock"], ["touch"], []])
+        #expect(parts("touc", macs: []) == [["appLock"], [], ["touch"]])
+        #expect(parts("wake") == [[], [], ["wakeMac"]])
+
+        let mac = FunctionResults(query: "mac", macs: [Self.laptop], facts: FunctionFacts())
+        #expect(mac.now.last?.function == .removeMac)
+        #expect(Array(mac.inSession.suffix(2).map(\.function)) == [.clearCaches, .removeApp])
     }
 
     @Test("Each language gives each function its own name [control:function-names]")
@@ -81,26 +88,29 @@ struct VetroFunctionTests {
         }
     }
 
-    @Test("A function of one Mac has one result for each Mac [control:function-search-macs]")
-    func functionsOfOneMacNameTheirMac() {
-        let wake = search("wake", facts: FunctionFacts())
-        #expect(wake.functions.map(\.function.id) == ["wakeMac", "wakeMac"])
-        #expect(wake.functions.map(\.mac?.hostName) == ["Studio Mac", "MacBook Pro"])
-        #expect(wake.functions.map(\.block) == [nil, .noWakeAddress])
+    @Test("A function shows one time and asks which Mac [control:function-search-macs]")
+    func functionShowsOneTimeAndAsksWhichMac() throws {
+        let wake = try #require(search("wake", facts: FunctionFacts()).functions.now.first)
+        #expect(wake.hits.map(\.mac?.hostName) == ["Studio Mac", "MacBook Pro"])
+        #expect(wake.hits.map(\.block) == [nil, .noWakeAddress])
+        #expect(wake.block == nil)
+        let lock = try #require(search("lock mac", facts: FunctionFacts()).functions.now.first)
+        #expect(lock.hits.compactMap(\.mac) == [Self.studio, Self.laptop])
 
-        #expect(search("cloudflare", facts: FunctionFacts()).functions.map(\.mac?.hostName) == ["Studio Mac"])
+        let cloudflare = search("cloudflare", facts: FunctionFacts()).functions.all
+        #expect(cloudflare.map { $0.hits.map(\.mac?.hostName) } == [["Studio Mac"]])
         let book = search("macbook", facts: FunctionFacts())
         #expect(book.macs == [Self.laptop])
-        #expect(book.functions.isEmpty)
+        #expect(book.functions.all.isEmpty)
         #expect(search("zzz", facts: FunctionFacts()).isEmpty)
 
         let fourMacs = ["a", "b", "c", "d"].map { Self.mac("Mac \($0)", key: $0, endpoints: []) }
-        func inCommands(_ query: String) -> [FunctionHit] {
-            VetroFunction.hitsInCommands(for: query, macs: fourMacs, facts: FunctionFacts(isConnected: true))
+        func inCommands(_ query: String) -> [FunctionResult] {
+            FunctionResults(query: query, macs: fourMacs, facts: FunctionFacts(isConnected: true)).inCommands
         }
-        #expect(inCommands("connection check").map(\.mac) == fourMacs)
-        #expect(inCommands("connect").prefix(4).map(\.function.id) == Array(repeating: "connect", count: 4))
-        #expect(Set(inCommands("mac").map(\.function.id)).count == 3)
+        #expect(inCommands("connection check").first?.hits.compactMap(\.mac) == fourMacs)
+        #expect(inCommands("connect").first?.function == .connect)
+        #expect(inCommands("mac").count == 3)
         #expect(inCommands("commands").allSatisfy { $0.function != .commands })
     }
 

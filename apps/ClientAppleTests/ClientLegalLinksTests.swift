@@ -77,8 +77,8 @@ struct ClientLegalLinksTests {
         #expect(firstLine(containing: "Privacy Policy", in: planLines) != nil)
 
         for word in ["Privacy Policy", "Legal", "Terms of Use"] {
-            let hits = VetroFunction.hits(for: word, macs: [], facts: FunctionFacts())
-            #expect(hits.map(\.function.place) == [.settings(.plan)])
+            let results = FunctionResults(query: word, macs: [], facts: FunctionFacts()).all
+            #expect(results.map(\.function.place) == [.settings(.plan)])
         }
     }
 

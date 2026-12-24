@@ -37,16 +37,18 @@ final class FunctionHomesUITests: XCTestCase {
         tap("Close", in: app)
 
         search("connection check", in: app)
-        XCTAssertEqual(app.buttons.matching(identifier: "function.hit.connectionCheck").count, 2)
-        app.buttons["function.hit.connectionCheck"].firstMatch.tap()
+        XCTAssertEqual(app.buttons.matching(identifier: "function.hit.connectionCheck").count, 1)
+        app.buttons["function.hit.connectionCheck"].tap()
+        tap("MacBook Pro", in: app)
         XCTAssertTrue(app.staticTexts["Mac Kind"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["MacBook Pro"].exists)
         tap("Close", in: app)
 
         search("lock mac", in: app)
         let lock = app.buttons["function.hit.lockMac"]
         XCTAssertTrue(lock.waitForExistence(timeout: 10))
-        XCTAssertTrue(lock.label.contains("Studio Mac"), lock.label)
-        XCTAssertTrue(app.buttons["Search the menus of Studio Mac"].exists)
+        XCTAssertTrue(app.staticTexts["Vetro opens the Mac first, and then the function."].exists)
+        XCTAssertTrue(app.buttons["lobby.menus"].label.contains("lock mac"))
 
         search("wake", in: app)
         let wake = app.buttons["function.hit.wakeMac"].firstMatch
@@ -147,10 +149,10 @@ final class FunctionHomesUITests: XCTestCase {
     }
 
     private func search(_ word: String, in app: XCUIApplication) {
-        let field = app.textFields["lobby.searchField"]
+        let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        if app.buttons["Clear search"].exists {
-            app.buttons["Clear search"].tap()
+        if app.buttons["Clear text"].exists {
+            app.buttons["Clear text"].tap()
         }
         field.tap()
         field.typeText(word)

@@ -16,12 +16,12 @@ struct CommandsSheetView: View {
         store.menus.word.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var functionHits: [FunctionHit] {
+    private var functionResults: [FunctionResult] {
         guard !word.isEmpty, store.menus.searchID == nil || notice != nil else {
             return []
         }
         let macs = store.pairedHosts.filter(store.hasSession) + store.pairedHosts.filter { !store.hasSession(with: $0) }
-        return VetroFunction.hitsInCommands(for: word, macs: macs, facts: facts)
+        return FunctionResults(query: word, macs: macs, facts: facts).inCommands
     }
 
     var body: some View {
@@ -37,8 +37,8 @@ struct CommandsSheetView: View {
                 } else {
                     matchCards
                 }
-                if !functionHits.isEmpty {
-                    KitCard { ForEach(functionHits) { functionRow($0) } }
+                if !functionResults.isEmpty {
+                    KitCard { ForEach(functionResults) { functionRow($0) } }
                 }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -148,9 +148,9 @@ struct CommandsSheetView: View {
             .joined(separator: ", ")
     }
 
-    private func functionRow(_ hit: FunctionHit) -> some View {
-        let action = actions.first { $0.function == hit.function }
-        return FunctionHitRow(hit: hit, isOn: action?.isOn ?? false, opensPage: action == nil) {
+    private func functionRow(_ result: FunctionResult) -> some View {
+        let action = actions.first { $0.function == result.function }
+        return FunctionResultRow(result: result, isOn: action?.isOn ?? false, opensPage: action == nil) { hit in
             closeThen {
                 if let action {
                     Task { await action.run() }

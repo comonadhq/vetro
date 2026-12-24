@@ -117,30 +117,63 @@ struct FunctionRow: View {
     }
 }
 
-struct FunctionHitRow: View {
-    let hit: FunctionHit
-    let isOn: Bool
+struct FunctionResultRow: View {
+    let result: FunctionResult
+    var isOn = false
     var opensPage = true
-    let open: () -> Void
+    var hint: LocalizedStringResource?
+    let open: (FunctionHit) -> Void
 
     var body: some View {
-        BlockableRow(function: hit.function, line: line, isBlocked: hit.block != nil, action: open) {
-            if isOn {
-                Image(systemName: "checkmark")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(palette.textAction.color)
-                    .accessibilityHidden(true)
-            } else if opensPage, hit.block == nil {
-                KitChevron()
+        Group {
+            if result.hits.count > 1, result.block == nil {
+                Menu {
+                    Section("Which Mac?") {
+                        ForEach(result.hits) { hit in
+                            Button { open(hit) } label: {
+                                Text(verbatim: hit.mac?.hostName ?? "")
+                                if let block = hit.block {
+                                    Text(verbatim: block.text)
+                                }
+                            }
+                            .disabled(hit.block != nil)
+                        }
+                    }
+                } label: {
+                    KitRow(glyph: result.function.glyph, title: result.function.title, verbatimSubtitle: line) {
+                        KitMenuChevron()
+                    }
+                    .multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+            } else {
+                BlockableRow(
+                    function: result.function,
+                    line: line,
+                    isBlocked: result.block != nil,
+                    action: { result.hits.first.map(open) },
+                    trailing: { trailing }
+                )
             }
         }
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
-        .accessibilityIdentifier("function.hit.\(hit.function.id)")
+        .accessibilityHint(hint.map { Text($0) } ?? Text(verbatim: ""))
+        .accessibilityIdentifier("function.hit.\(result.id)")
     }
 
     private var line: String {
-        let line = hit.function.line(blockedBy: hit.block)
-        return hit.mac.map { "\($0.hostName) · \(line)" } ?? line
+        result.function.line(blockedBy: result.block)
+    }
+
+    @ViewBuilder private var trailing: some View {
+        if isOn {
+            Image(systemName: "checkmark")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(palette.textAction.color)
+                .accessibilityHidden(true)
+        } else if opensPage, result.block == nil {
+            KitChevron()
+        }
     }
 }
 

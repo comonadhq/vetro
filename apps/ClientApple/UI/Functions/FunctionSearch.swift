@@ -10,52 +10,85 @@ struct FunctionHit: Equatable, Identifiable, Sendable {
     }
 }
 
+struct FunctionResult: Equatable, Identifiable, Sendable {
+    let function: VetroFunction
+    let hits: [FunctionHit]
+
+    var id: String {
+        function.id
+    }
+
+    var block: FunctionBlock? {
+        hits.contains { $0.block == nil } ? nil : hits.first?.block
+    }
+}
+
+struct FunctionResults: Equatable, Sendable {
+    let now: [FunctionResult]
+    let inSession: [FunctionResult]
+    let blocked: [FunctionResult]
+
+    init(query: String, macs: [PairedHostRecord], facts: FunctionFacts) {
+        let found = VetroFunction.matches(for: query).compactMap { match in
+            FunctionResult(match.function, macs: macs, facts: facts).map { (isNamed: match.rank == .name, result: $0) }
+        }
+        let others = found.filter { !$0.isNamed }.map(\.result)
+        let working = others.filter { $0.block == nil }
+        let ordered = working.filter { !$0.function.removesSomething } + working.filter(\.function.removesSomething)
+        let needsMac = { (result: FunctionResult) in result.function.place.needsSession && !facts.isConnected }
+        now = found.filter(\.isNamed).map(\.result) + ordered.filter { !needsMac($0) }
+        inSession = ordered.filter(needsMac)
+        blocked = others.filter { $0.block != nil }
+    }
+
+    var all: [FunctionResult] {
+        now + inSession + blocked
+    }
+
+    var inCommands: [FunctionResult] {
+        Array(all.filter { ![.commands, .keepAsKey].contains($0.function) }.prefix(3))
+    }
+}
+
+private extension FunctionResult {
+    init?(_ function: VetroFunction, macs: [PairedHostRecord], facts: FunctionFacts) {
+        let hits = function.hits(macs: macs, facts: facts)
+        guard !hits.isEmpty else {
+            return nil
+        }
+        self.init(function: function, hits: hits)
+    }
+}
+
 extension VetroFunction {
-    static func hits(for query: String, macs: [PairedHostRecord], facts: FunctionFacts) -> [FunctionHit] {
-        let hits = matches(for: query).flatMap { match in
-            match.function.hits(macs: macs, facts: facts).map { (isNamed: match.rank == .name, hit: $0) }
-        }
-        let named = hits.filter(\.isNamed).map(\.hit)
-        let others = hits.filter { !$0.isNamed }.map(\.hit)
-        return named + others.filter { $0.block == nil } + others.filter { $0.block != nil }
+    var removesSomething: Bool {
+        [Self.removeMac, .removeApp, .clearCaches].contains(self)
     }
+}
 
-    static func hitsInCommands(for query: String, macs: [PairedHostRecord], facts: FunctionFacts) -> [FunctionHit] {
-        let hits = hits(for: query, macs: macs, facts: facts).filter { ![.commands, .keepAsKey].contains($0.function) }
-        let functions = hits.map(\.function).reduce(into: [VetroFunction]()) { functions, function in
-            if functions.count < functionsInCommands, !functions.contains(function) {
-                functions.append(function)
-            }
-        }
-        return hits.filter { functions.contains($0.function) }
-    }
-
-    private static let functionsInCommands = 3
-
-    private func hits(macs: [PairedHostRecord], facts: FunctionFacts) -> [FunctionHit] {
-        if place.needsSession, !facts.isConnected {
-            return [FunctionHit(function: self, mac: macs.first, block: block(facts, mac: macs.first))]
-        }
-        guard place == .macDetails || self == .connect else {
+private extension VetroFunction {
+    func hits(macs: [PairedHostRecord], facts: FunctionFacts) -> [FunctionHit] {
+        let needsMac = place.needsSession && !facts.isConnected
+        guard place == .macDetails || self == .connect || needsMac, !(needsMac && macs.isEmpty) else {
             return [FunctionHit(function: self, mac: nil, block: block(facts))]
         }
         return macs.filter(exists).map { FunctionHit(function: self, mac: $0, block: block(facts, mac: $0)) }
     }
 
-    private func exists(for mac: PairedHostRecord) -> Bool {
+    func exists(for mac: PairedHostRecord) -> Bool {
         self != .cloudflareSignIn || mac.cloudflareNamedHostname != nil
     }
 }
 
-private extension VetroFunction {
-    enum MatchRank: Int {
+extension VetroFunction {
+    fileprivate enum MatchRank: Int {
         case name
         case startOfName
         case partOfName
         case searchWord
     }
 
-    static func matches(for query: String) -> [(function: Self, rank: MatchRank)] {
+    fileprivate static func matches(for query: String) -> [(function: Self, rank: MatchRank)] {
         let words = query.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else {
             return []
@@ -68,7 +101,7 @@ private extension VetroFunction {
             .map(\.element)
     }
 
-    func rank(phrase: String, words: [Substring]) -> MatchRank? {
+    private func rank(phrase: String, words: [Substring]) -> MatchRank? {
         let titles = Self.names(of: title)
         if titles.contains(where: { $0.compare(phrase, options: Self.loose) == .orderedSame }) {
             return .name
@@ -84,9 +117,9 @@ private extension VetroFunction {
         return isKnown ? .searchWord : nil
     }
 
-    static let loose: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+    private static let loose: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
 
-    static func names(of text: LocalizedStringResource) -> [String] {
+    private static func names(of text: LocalizedStringResource) -> [String] {
         [String(localized: text), text.key]
     }
 }
