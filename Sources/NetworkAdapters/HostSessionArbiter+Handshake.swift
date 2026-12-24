@@ -92,7 +92,7 @@ extension HostSessionArbiter {
                 expectedRevocationGeneration: attemptRevocationGeneration
             )
         } catch {
-            if error == .unauthorizedPeer || error == .hostBusy {
+            if error.isDecisionOfTheHost {
                 await sendAuthenticatedPreConfirmRejection(error.rejectionCode, responder: responderResult, on: channel)
             }
             throw error
@@ -300,7 +300,7 @@ extension HostSessionArbiter {
                 expectedRevocationGeneration: expectedRevocationGeneration
             )
         } catch {
-            if error == .unauthorizedPeer || error == .hostBusy {
+            if error.isDecisionOfTheHost {
                 await sendAuthenticatedPreConfirmRejection(error.rejectionCode, responder: responderResult, on: channel)
             }
             throw error
@@ -404,8 +404,8 @@ extension HostSessionArbiter {
                 throw .unauthorizedPeer
             }
         } catch {
-            if error == .unauthorizedPeer {
-                await sendAuthenticatedPreConfirmRejection(.unauthorizedPeer, responder: responderResult, on: channel)
+            if error.isDecisionOfTheHost {
+                await sendAuthenticatedPreConfirmRejection(error.rejectionCode, responder: responderResult, on: channel)
             }
             throw error
         }
@@ -416,15 +416,13 @@ extension HostSessionArbiter {
         var transport = responderResult.transport
         let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
         try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
-        try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
-        guard !isRejectingNewSessionsForUpdate else {
-            throw .connectionClosed
-        }
-        try ensureTailscalePolicyAllows(routeContext)
-        guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
-            await sendAuthenticatedFinalRejection(.unauthorizedPeer, transport: &transport, on: channel)
-            throw .unauthorizedPeer
-        }
+        try await verifyPeerPostConfirm(
+            transport: &transport,
+            remoteKey: remoteKey,
+            expectedRevocationGeneration: expectedRevocationGeneration,
+            routeContext: routeContext,
+            on: channel
+        )
         if let mediaProbeRegistrar {
             guard let subsession = responderResult.mediaSubsession else {
                 throw .noise(.invalidHandshakeState)

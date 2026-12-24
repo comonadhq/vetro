@@ -54,6 +54,7 @@
     "docs/reference/b20-s7-practice-contract.md",
     "docs/reference/power-request-contract.md",
     "docs/reference/phone-request-contract.md",
+    "docs/reference/first-message-contract.md",
     "docs/reference/b20-s8-function-homes-contract.md",
     "docs/reference/b20-s9-function-search-contract.md",
     "docs/reference/b20-s10-first-screen-macs-contract.md",
@@ -306,6 +307,8 @@
     "apps/ClientAppleTests/QuickSleepReconnectTests.swift",
     "Tests/NetworkAdaptersTests/QuickPowerPermissionTests.swift",
     "apps/ClientAppleTests/ReplacedWakeTests.swift",
+    "Tests/NetworkAdaptersTests/ForgedRejectionTests.swift",
+    "apps/ClientAppleTests/ClientPairingTests+ForgedRejection.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
@@ -2442,6 +2445,20 @@
       "criterion": "PHONE-REQ-6",
       "controls": [
         "launch-needs-unlock"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-1",
+      "controls": [
+        "forged-rejection-is-a-route",
+        "forged-rejection-next",
+        "forged-first-address"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-2",
+      "controls": [
+        "host-decision-is-signed"
       ]
     },
     {

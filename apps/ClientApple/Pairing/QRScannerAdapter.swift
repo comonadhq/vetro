@@ -307,7 +307,15 @@ extension QRScannerAdapter {
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
     ) async -> DialTargetAttemptOutcome {
+        var firstRefusal: NetworkAdapterError?
         var lastError: NetworkAdapterError?
+        let hasShownCode = Mutex(false)
+        let showCode = onProvisionalSAS.map { show -> ClientQuicTransport.ProvisionalSASObserver in
+            { code in
+                hasShownCode.withLock { $0 = true }
+                await show(code)
+            }
+        }
         for dialHost in target.dialHosts {
             if Task.isCancelled {
                 return .definitiveFailure(.connectionClosed)
@@ -323,22 +331,25 @@ extension QRScannerAdapter {
                 parameters: parameters,
                 identityKey: identityKey,
                 transportFactory: context.transportFactory,
-                onProvisionalSAS: onProvisionalSAS
+                onProvisionalSAS: showCode
             )
             switch result {
             case let .success(transport):
                 return .connected(transport, route: target.effectiveRoute)
             case let .failure(error):
-                lastError = error
                 if Task.isCancelled || isDefinitiveHostRejection(error) {
                     return .definitiveFailure(error)
                 }
-                if !error.isAddressReachabilityFailure {
+                if hasShownCode.withLock({ $0 }) {
                     return .retryableFailure(error)
                 }
+                if !error.isAddressReachabilityFailure {
+                    firstRefusal = firstRefusal ?? error
+                }
+                lastError = error
             }
         }
-        return .retryableFailure(lastError)
+        return .retryableFailure(firstRefusal ?? lastError)
     }
 
     func resolveDialTarget(

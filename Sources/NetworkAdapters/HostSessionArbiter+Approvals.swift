@@ -147,7 +147,7 @@ extension HostSessionArbiter {
             try ensurePendingAttemptValid(attemptID)
             return try await body(attemptID, &transport)
         } catch {
-            if error == .unauthorizedPeer || error == .hostBusy {
+            if error.isDecisionOfTheHost {
                 await sendAuthenticatedFinalRejection(error.rejectionCode, transport: &transport, on: context.channel)
             }
             throw error

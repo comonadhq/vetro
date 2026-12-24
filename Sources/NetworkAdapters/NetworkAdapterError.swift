@@ -95,6 +95,43 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
         }
     }
 
+    var isDecisionOfTheHost: Bool {
+        switch self {
+        case .unauthorizedPeer,
+             .hostBusy,
+             .pairingNotActive,
+             .manualVerificationDenied,
+             .quickTunnelApprovalDenied,
+             .peerPersistenceFailed,
+             .tailscalePeerDenied:
+            true
+        case .identityGenerationFailed,
+             .listenerFailed,
+             .connectionFailed,
+             .connectionClosed,
+             .requestTimedOut,
+             .invalidHandshakeHeader,
+             .messageTooLarge,
+             .pairingTokenExpired,
+             .pairingTokenReplayed,
+             .unverifiedHandshakeRejection,
+             .tailscaleLocalAPIUnavailable,
+             .cloudflareAccessUnauthorized,
+             .cloudflareAccessForbidden,
+             .cloudflareJWKSUnavailable,
+             .quickTunnelDisabled,
+             .quickTunnelExpired,
+             .dualWebSocketMediaBindFailed,
+             .cloudflaredUnavailable,
+             .hostDoesNotSupportQuickPower,
+             .powerActionReplyUncertain,
+             .powerActionCancelledByCaller,
+             .noise,
+             .protocolViolation:
+            false
+        }
+    }
+
     public var isAddressReachabilityFailure: Bool {
         switch self {
         case .connectionFailed,
@@ -134,9 +171,12 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
 
     public static func fromUnverifiedRejectionCode(_ rejectionCode: HandshakeRejectionCode) -> Self {
         switch rejectionCode {
-        case .unauthorizedPeer, .hostBusy:
+        case .unauthorizedPeer, .hostBusy, .peerPersistenceFailed, .manualVerificationDenied,
+             .quickTunnelApprovalDenied:
             .unverifiedHandshakeRejection(rejectionCode)
-        default:
+        case .pairingExpired, .pairingReplayed, .authenticationFailed, .tailscalePeerDenied,
+             .tailscaleLocalAPIUnavailable, .cloudflareAccessDenied, .quickTunnelUnavailable,
+             .dualWebSocketMediaBindFailed:
             from(rejectionCode: rejectionCode)
         }
     }

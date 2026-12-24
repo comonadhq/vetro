@@ -139,9 +139,9 @@ extension HostSessionArbiter {
                 responderTransport: responder.transport
             )
         } catch {
-            if error == .unauthorizedPeer {
+            if error.isDecisionOfTheHost {
                 await sendAuthenticatedPreConfirmRejection(
-                    .unauthorizedPeer,
+                    error.rejectionCode,
                     responder: responder,
                     expectedClientTag: HandshakeConfirmation.powerActionClientTag,
                     on: channel
@@ -164,7 +164,7 @@ extension HostSessionArbiter {
             expectedTag: HandshakeConfirmation.powerActionClientTag,
             transport: &transport
         )
-        try await verifyPowerActionPostConfirm(
+        try await verifyPeerPostConfirm(
             transport: &transport,
             remoteKey: remoteKey,
             expectedRevocationGeneration: expectedRevocationGeneration,
@@ -200,26 +200,23 @@ extension HostSessionArbiter {
         await channel.closeWithFinalFrame(replyCiphertext)
     }
 
-    private func verifyPowerActionPostConfirm(
+    func verifyPeerPostConfirm(
         transport: inout TransportSession,
         remoteKey: NoisePublicKey,
         expectedRevocationGeneration: UInt64,
         routeContext: PeerRouteContext,
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) {
-        try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
-        guard !isRejectingNewSessionsForUpdate else {
-            throw .connectionClosed
-        }
-        try ensureTailscalePolicyAllows(routeContext)
         do throws(NetworkAdapterError) {
             try await requireUnmarkedPeer(remoteKey)
-            guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
-                throw .unauthorizedPeer
-            }
+            try ensurePeerStillAllowed(
+                remoteKey,
+                since: expectedRevocationGeneration,
+                routeContext: routeContext
+            )
         } catch {
-            if error == .unauthorizedPeer {
-                await sendAuthenticatedFinalRejection(.unauthorizedPeer, transport: &transport, on: channel)
+            if error.isDecisionOfTheHost {
+                await sendAuthenticatedFinalRejection(error.rejectionCode, transport: &transport, on: channel)
             }
             throw error
         }
@@ -243,7 +240,7 @@ extension HostSessionArbiter {
                 throw .unauthorizedPeer
             }
         }
-        try ensurePowerActionPeerAllowed(
+        try ensurePeerStillAllowed(
             remoteKey,
             since: expectedRevocationGeneration,
             routeContext: routeContext
@@ -263,7 +260,7 @@ extension HostSessionArbiter {
                 routeContext: routeContext,
                 responderTransport: nil
             )
-            try ensurePowerActionPeerAllowed(
+            try ensurePeerStillAllowed(
                 remoteKey,
                 since: expectedRevocationGeneration,
                 routeContext: routeContext
@@ -277,7 +274,7 @@ extension HostSessionArbiter {
         return accepted ? .accepted : .rejected
     }
 
-    private func ensurePowerActionPeerAllowed(
+    private func ensurePeerStillAllowed(
         _ remoteKey: NoisePublicKey,
         since revocationGeneration: UInt64,
         routeContext: PeerRouteContext
