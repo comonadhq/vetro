@@ -76,7 +76,7 @@ _Code_: `WindowIdentity`
 
 **Menu Command**:
 One item in the menus of the front Mac app, named by the app and the full menu path. A person finds and runs it from the Client.
-_Avoid_: Action, menu item in UI text
+_Avoid_: Menu item in UI text
 _Code_: `MenuCommandName`
 
 **Device Group**:
