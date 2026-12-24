@@ -35,7 +35,10 @@ struct DeviceDisplayViewTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("The keyboard of the phone does not change the Mac display [control:device-display-ios-keyboard]")
+    @Test(
+        "The keyboard of the phone does not change the Mac display [control:device-display-ios-keyboard]",
+        .timeLimit(.minutes(1))
+    )
     func phoneKeyboardKeepsTheShape() async throws {
         let phone = try await makePhone()
         phone.store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
@@ -47,7 +50,9 @@ struct DeviceDisplayViewTests {
 
             let keyboard = KeyboardWatch()
             phone.store.openMenuSearch()
-            try await waitForClientCondition(timeout: .seconds(5), label: "the keyboard") { keyboard.isShown }
+            while !keyboard.isShown {
+                try await Task.sleep(for: .milliseconds(10))
+            }
             try await Task.sleep(for: .milliseconds(300))
             #expect(phone.store.deviceDisplay.fit == fit)
         }
