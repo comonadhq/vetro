@@ -1,12 +1,14 @@
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import VirtualDisplayRuntime
 
 struct HostPowerState {
     let services: HostPowerServices
     let sessionHold: HostSessionHold
     let powerControlPort: any HostPowerControlPort
     let resourceSampler: any HostResourceSampling
+    let sleepObserver: any HostSystemSleepObserving
     let callGate = HostPowerCallGate()
     var sleepInFlightSessionID: UUID?
     var isQuickSleepInFlight = false
@@ -33,6 +35,8 @@ struct HostPowerState {
             ?? (enableBonjour ? SystemHostPowerControlPort() : NoOpHostPowerControlPort())
         resourceSampler = services.resourceSampler
             ?? (enableBonjour ? SystemHostResourceSampler() : StaticHostResourceSampler(snapshot: nil))
+        sleepObserver = services.sleepObserver
+            ?? (enableBonjour ? SystemSleepObserver() : InertSystemSleepObserver())
     }
 }
 
@@ -67,6 +71,38 @@ extension HostSessionController {
         stopResourceWatch(for: nil)
         sessionHold.releaseAllSessions()
         power.sleepInFlightSessionID = nil
+    }
+
+    func endSessionBeforeSystemSleep(expectedEpoch: UInt64, deadline: ContinuousClock.Instant) async {
+        guard hostingEpoch == expectedEpoch, ContinuousClock.now < deadline else {
+            return
+        }
+        await endActiveSessionForSleep()
+    }
+
+    func endConnection(
+        ofSession sessionID: UUID?,
+        reason: RevokeSessionReason,
+        until deadline: ContinuousClock.Instant
+    ) async {
+        guard let sessionID, let sessionArbiter else {
+            return
+        }
+        let ending = Task { await sessionArbiter.endActiveSession(sessionID: sessionID, reason: reason) }
+        _ = await TeardownDeadline.wait(for: ending, until: deadline)
+    }
+
+    func endActiveSessionForSleep() async {
+        guard let sessionID = activeSessionID, let arbiter = sessionArbiter else {
+            return
+        }
+        stopResourceWatch(for: sessionID)
+        stopTunnelCongestionSampler()
+        await arbiter.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
+        if activeSessionID == sessionID {
+            let revokedGrant = clearActiveSessionState()
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+        }
     }
 
     func handlePowerAndResourceControlMessage(

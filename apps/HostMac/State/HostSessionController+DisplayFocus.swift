@@ -91,7 +91,7 @@ extension HostSessionController {
     func markHostingStopped() -> StoppedHostingSnapshot {
         power.callGate.disarmAll()
         disarmAndCancelRemoteUpdate()
-        stopAccessibilityObservation()
+        stopHostingObservers()
         hostingEpoch &+= 1
         inputPolicyEpoch &+= 1
         pairingOfferEpoch &+= 1
@@ -128,10 +128,11 @@ extension HostSessionController {
         deadline: ContinuousClock.Instant,
         boundFullShutdown: Bool
     ) async {
+        await endConnection(ofSession: stopped.sessionID, reason: .hostStopped, until: subDeadline(within: deadline))
         await endPairingOnArbiter()
         stopTunnelCongestionSampler()
         stopDisplayReconfigurationObserver()
-        stopAccessibilityObservation()
+        stopHostingObservers()
         let endSessionTask = Task { @MainActor [weak self] in
             await self?.endSessionSerialized(nil, reason: .stopHosting)
         }

@@ -307,6 +307,7 @@
     "apps/HostMacTests/HostPairingApprovalTests.swift",
     "apps/HostMacTests/HostPairDeviceSheetTests.swift",
     "apps/ClientAppleTests/ClientPlanAccessTests.swift",
+    "apps/HostMacTests/HostSessionEndTests.swift",
     "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
     "apps/ClientAppleTests/ClientSessionEndTests.swift",
     "Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift",
@@ -2394,6 +2395,21 @@
       "criterion": "PLAN-8",
       "controls": [
         "client-self-build-access"
+      ]
+    },
+    {
+      "criterion": "END-HOST-1",
+      "controls": [
+        "host-end-reason"
+      ]
+    },
+    {
+      "criterion": "END-HOST-2",
+      "controls": [
+        "host-sleep-order",
+        "host-sleep-limit",
+        "host-sleep-observer-life",
+        "host-sleep-late"
       ]
     },
     {

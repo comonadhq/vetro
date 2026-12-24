@@ -77,6 +77,8 @@ private struct HarnessControllerDeps {
     let clockBox: MutableTestClockBox
     let productivityServices: HostProductivityServices
     let virtualDisplays: StubVirtualDisplayProvider
+    let sleepObserver: any HostSystemSleepObserving
+    let updateDriver: (any HostRemoteUpdateDriving)?
 }
 
 private struct BiometricUnlockHarnessParts {
@@ -139,7 +141,9 @@ final class BiometricUnlockTestHarness {
         ],
         windows: [AdvertisedWindowEntry] = [],
         sendHello: Bool = true,
-        productivityServices: HostProductivityServices = HostProductivityServices()
+        productivityServices: HostProductivityServices = HostProductivityServices(),
+        sleepObserver: any HostSystemSleepObserving = InertSystemSleepObserver(),
+        updateDriver: (any HostRemoteUpdateDriving)? = nil
     ) async throws -> BiometricUnlockTestHarness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
@@ -173,7 +177,9 @@ final class BiometricUnlockTestHarness {
                 passwordStore: passwordStore,
                 clockBox: clockBox,
                 productivityServices: productivityServices,
-                virtualDisplays: virtualDisplays
+                virtualDisplays: virtualDisplays,
+                sleepObserver: sleepObserver,
+                updateDriver: updateDriver
             )
         )
         try await controller.startHosting(port: 0)
@@ -243,7 +249,10 @@ final class BiometricUnlockTestHarness {
             tailnetSettings: makeIsolatedHostTailnetSettings(),
             clock: { clockBox.now() },
             productivityServices: parts.productivityServices,
-            powerServices: HostPowerServices(powerControlPort: parts.powerPort),
+            powerServices: HostPowerServices(
+                powerControlPort: parts.powerPort,
+                sleepObserver: parts.sleepObserver
+            ),
             careServices: HostCareServices(auditLog: parts.auditLog),
             unlockServices: HostUnlockServices(
                 passwordStore: parts.passwordStore,
@@ -255,6 +264,7 @@ final class BiometricUnlockTestHarness {
                 unlockPollAttempts: 3,
                 monotonicNow: { clockBox.monotonicNow() }
             ),
+            remoteUpdateDriver: parts.updateDriver,
             localProtocolFeatures: .v1Baseline
         )
     }

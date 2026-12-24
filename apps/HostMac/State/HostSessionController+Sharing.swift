@@ -1,3 +1,4 @@
+import CoreProtocol
 import Foundation
 import NetworkAdapters
 import TransportCore
@@ -56,6 +57,7 @@ extension HostSessionController {
     func shutdownForTermination() async {
         stopManagingSharing()
         let deadline = ContinuousClock.now + .milliseconds(750)
+        await endConnection(ofSession: activeSessionID, reason: .hostStopped, until: subDeadline(within: deadline))
         let signInTask = cloudflareSignInTask
         let tunnelStopTask = Task { await stopCloudflareTunnel() }
         await stopHosting(teardownDeadline: deadline)

@@ -3,6 +3,15 @@
 This contract gives the facts of issue #238. The Client names the reason when the Mac takes no input, and when a Session ends.
 `docs/reference/b20-s1-screen-models-contract.md` holds the reasons that stop input.
 
+## What the Host sends
+
+- The Host sends `revokeSession` with a reason before each end that it knows. A sleep gives `hostSleeping`, and a stop of the sharing gives `hostStopped`.
+- `SystemSleepObserver` asks macOS for the notice before each sleep, also when a closed lid or the Apple menu starts it (`apps/HostMac/Power/HostSystemSleep.swift`). macOS waits until the Host allows the sleep.
+- The Host allows the sleep after the message is out, and after 2 seconds at the latest (`SystemSleepObserver.messageLimit`). It never refuses a sleep.
+- The limit does not run on the main thread. A notice that the main thread gets after the limit ends no Session, because the Mac is awake again.
+- The Host asks for this notice only while it shares.
+- A crash, a power loss and a lost network send nothing.
+
 ## What the Client says
 
 - `SessionEnd` holds each end that the Mac tells, its sentence, its one next step and its button (`apps/ClientApple/State/SessionEnd.swift`).
@@ -32,6 +41,8 @@ This contract gives the facts of issue #238. The Client names the reason when th
 
 ## Acceptance criteria
 
+- Given a sleep or a stop of the sharing, then the Client gets the reason before the connection closes [criterion:END-HOST-1].
+- Given a sleep, then the Mac waits for the message for 2 seconds at most. An idle question of macOS gets an answer at once [criterion:END-HOST-2].
 - Given an ended Session, then the Client shows one sentence, one next step and no internal error [criterion:END-CLIENT-1].
 - Given a sleeping Mac, then the Client offers Wake only where it can work, and the widget shows the sleep [criterion:END-CLIENT-2].
 - Given a lost connection, then the Client reconnects first. It names the network when the tries fail or when this device has no network [criterion:END-CLIENT-3].
@@ -41,6 +52,8 @@ This contract gives the facts of issue #238. The Client names the reason when th
 
 | Criterion | Control | Test file |
 |---|---|---|
+| END-HOST-1 | `host-end-reason` | `apps/HostMacTests/HostSessionEndTests.swift` |
+| END-HOST-2 | `host-sleep-order`, `host-sleep-limit`, `host-sleep-late`, `host-sleep-observer-life` | `apps/HostMacTests/HostSessionEndTests.swift` |
 | END-CLIENT-1 | `client-end-reasons`, `client-end-unreadable`, `client-end-card` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-1 | `client-end-own-causes`, `client-end-retry`, `client-end-connect-again`, `client-end-app-lock`, `client-end-update`, `client-end-largest-text`, `client-end-card-closes`, `client-end-newer-state` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
 | END-CLIENT-2 | `client-end-widget`, `client-end-own-sleep` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
