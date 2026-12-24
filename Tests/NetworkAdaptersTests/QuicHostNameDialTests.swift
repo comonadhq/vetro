@@ -120,22 +120,36 @@ private func dialAndReleaseLocalPort(
     port: UInt16,
     bindScope: LoopbackAddress?
 ) async throws -> UInt16 {
-    let localPort = try await dialAndCancelQUICLocalPort(toward: host, port: port)
-    try await waitUntilUDPPortReleased(localPort, bindScope: bindScope)
-    return localPort
+    let deadline = ContinuousClock.now + .seconds(5)
+    while true {
+        let former = try await dialAndCancelQUICLocalPort(toward: host, port: port)
+        try await waitUntilUDPPortReleased(former.port, bindScope: former.address, deadline: deadline)
+        if try isUDPPortFree(former.port, bindScope: bindScope) {
+            return former.port
+        }
+        guard ContinuousClock.now < deadline else {
+            throw NetworkAdapterError.listenerFailed("another process has each former Client UDP port")
+        }
+    }
 }
 
-private func dialAndCancelQUICLocalPort(toward host: NWEndpoint.Host, port: UInt16) async throws -> UInt16 {
+private struct FormerLocalPort {
+    let port: UInt16
+    let address: LoopbackAddress
+}
+
+private func dialAndCancelQUICLocalPort(toward host: NWEndpoint.Host, port: UInt16) async throws -> FormerLocalPort {
     let queue = DispatchQueue(label: "test.quic.former-client-port")
     let endpoint = try NWEndpoint.hostPort(host: host, port: #require(NWEndpoint.Port(rawValue: port)))
     let connection = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
-    let localPort: NWEndpoint.Port
+    let former: FormerLocalPort
     do {
         try await waitUntilConnectionReady(connection, queue: queue)
-        guard case let .hostPort(_, boundPort) = try #require(connection.currentPath?.localEndpoint) else {
+        guard case let .hostPort(localHost, boundPort) = try #require(connection.currentPath?.localEndpoint) else {
             throw NetworkAdapterError.connectionFailed("the Client flow has no local port")
         }
-        localPort = boundPort
+        let address = if case .ipv4 = localHost { LoopbackAddress.ipv4 } else { LoopbackAddress.ipv6 }
+        former = FormerLocalPort(port: boundPort.rawValue, address: address)
     } catch {
         connection.forceCancel()
         throw error
@@ -149,7 +163,7 @@ private func dialAndCancelQUICLocalPort(toward host: NWEndpoint.Host, port: UInt
         }
         connection.forceCancel()
     }
-    return localPort.rawValue
+    return former
 }
 
 private enum UDPPortProbeOutcome: Equatable, Sendable {
@@ -160,24 +174,28 @@ private enum UDPPortProbeOutcome: Equatable, Sendable {
 
 private func waitUntilUDPPortReleased(
     _ port: UInt16,
-    bindScope: LoopbackAddress?
+    bindScope: LoopbackAddress,
+    deadline: ContinuousClock.Instant
 ) async throws {
-    let deadline = ContinuousClock.now + .seconds(5)
-    while true {
+    while try !isUDPPortFree(port, bindScope: bindScope) {
         try Task.checkCancellation()
-        switch probeLocalUDPPort(port, bindScope: bindScope) {
-        case .available:
-            return
-        case .inUse:
-            guard ContinuousClock.now < deadline else {
-                throw NetworkAdapterError.listenerFailed("former Client UDP port \(port) stayed bound after cancel")
-            }
-            try await Task.sleep(for: .milliseconds(1))
-        case let .failed(operation, code):
-            throw NetworkAdapterError.listenerFailed(
-                "former Client UDP port \(port) probe \(operation) failed with errno \(code)"
-            )
+        guard ContinuousClock.now < deadline else {
+            throw NetworkAdapterError.listenerFailed("former Client UDP port \(port) stayed bound after cancel")
         }
+        try await Task.sleep(for: .milliseconds(1))
+    }
+}
+
+private func isUDPPortFree(_ port: UInt16, bindScope: LoopbackAddress?) throws -> Bool {
+    switch probeLocalUDPPort(port, bindScope: bindScope) {
+    case .available:
+        true
+    case .inUse:
+        false
+    case let .failed(operation, code):
+        throw NetworkAdapterError.listenerFailed(
+            "former Client UDP port \(port) probe \(operation) failed with errno \(code)"
+        )
     }
 }
 
