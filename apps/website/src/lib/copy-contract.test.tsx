@@ -25,6 +25,7 @@ import { guideIndexSlugs } from "@/lib/guide-topics";
 import { formatUpdated, guidePublished, guideStepsHeading, guideUpdated, guides } from "@/lib/guides";
 import { faqPageJsonLd, homeJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
 import { llmsFullTxt, llmsTxt } from "@/lib/llms";
+import { startsMacDownload } from "@/lib/mac-download";
 import { socialMetadata } from "@/lib/metadata";
 import {
   abilityBlocks,
@@ -505,15 +506,19 @@ test("the privacy page, which the App Store app opens, links no guide, no source
   }
 });
 
-test("the short address downloads Vetro on a Mac and shows itself on each other device [control:site-mac-address]", async () => {
-  assert.deepEqual(await nextConfig.redirects?.(), [
-    {
-      source: "/mac",
-      has: [{ type: "header", key: "user-agent", value: ".*Macintosh.*" }],
-      destination: `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`,
-      permanent: false,
-    },
-  ]);
+test("the short address downloads Vetro on a Mac and shows itself on each other device [control:site-mac-address]", () => {
+  const macintosh = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15";
+  const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1";
+  const devices = [
+    { name: "Mac", userAgent: macintosh, maxTouchPoints: 0, starts: true },
+    { name: "iPad with the desktop user agent", userAgent: macintosh, maxTouchPoints: 5, starts: false },
+    { name: "iPhone", userAgent: iPhone, maxTouchPoints: 5, starts: false },
+  ];
+  for (const { name, userAgent, maxTouchPoints, starts } of devices) {
+    assert.equal(startsMacDownload({ userAgent, maxTouchPoints }), starts, name);
+  }
+  assert.equal(nextConfig.redirects, undefined);
+  assert.match(readFileSync("src/app/mac/page.tsx", "utf8"), /<MacDownloadStart \/>/);
   const page = renderToStaticMarkup(<MacDownloadPage />);
   assert.match(visibleText(page), /Open this address on your Mac.*vetro\.comonad\.co\.uk\/mac/);
   const links = [...page.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? "");
