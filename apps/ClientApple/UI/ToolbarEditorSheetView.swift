@@ -146,23 +146,11 @@ struct ToolbarEditorSheetView: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
-                Text("Hold")
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2.weight(.semibold))
-                    .accessibilityHidden(true)
-            }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(current == .none ? palette.textBadge.color : palette.textAction.color)
-            .fixedSize()
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(
-                current == .none ? palette.badge.color : palette.textAction.color.opacity(0.14),
-                in: .capsule
-            )
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(.rect)
+            Image(systemName: "ellipsis.circle")
+                .font(.body.weight(.medium))
+                .foregroundStyle(current == .none ? palette.textSecondary.color : palette.textAction.color)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
         }
         .accessibilityLabel("Hold action for \(tapTitle)")
         .accessibilityValue(Text(current.displayTitle))
