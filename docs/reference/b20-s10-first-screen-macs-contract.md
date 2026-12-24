@@ -65,7 +65,7 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 | MACS-2 | `mac-check-scope`, `mac-check-pull`, `mac-check-route`, `mac-check-reconnect`, `mac-check-old` | `apps/ClientAppleTests/MacCheckTests.swift` |
 | MACS-3 | `session-end-state`, `session-end-older-mac` | `apps/ClientAppleTests/MacStateTests.swift` |
 | MACS-3 | `mac-state-restart` | `apps/ClientAppleTests/MacCheckTests.swift` |
-| MACS-4 | `app-switcher-cover` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
+| MACS-4 | `app-switcher-cover`, `app-switcher-waiting-mac` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
 | MACS-4 | `app-switcher-no-mac` | `apps/ClientAppleUITests/PrivacySnapshotUITests.swift` |
 | MACS-5 | `session-screen-on`, `session-screen-off` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
 | MACS-6 | `first-screen-voice` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |

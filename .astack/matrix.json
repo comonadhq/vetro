@@ -2499,7 +2499,8 @@
       "criterion": "MACS-4",
       "controls": [
         "app-switcher-cover",
-        "app-switcher-no-mac"
+        "app-switcher-no-mac",
+        "app-switcher-waiting-mac"
       ]
     },
     {

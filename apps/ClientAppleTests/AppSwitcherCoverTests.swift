@@ -3,6 +3,7 @@ import Foundation
 import NetworkAdapters
 import SwiftUI
 import Testing
+import TransportCore
 import UIKit
 @testable import VetroClient
 
@@ -11,7 +12,13 @@ import UIKit
 struct AppSwitcherCoverTests {
     @Test("Each inactive moment covers a paired Mac, also with App Lock off [control:app-switcher-cover]")
     func eachInactiveMomentCoversTheWindow() async throws {
-        let store = try await Self.makeStoreWithOneMac()
+        let store = try await Self.makeStore(macs: [PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: String(repeating: "a", count: 64),
+            endpoints: ["lan://192.168.1.97:47800"],
+            pairedAtUnixSeconds: 1_800_000_000,
+            lastConnectedAtUnixSeconds: nil
+        )])
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
             window.rootViewController = UIViewController()
             window.makeKeyAndVisible()
@@ -32,6 +39,26 @@ struct AppSwitcherCoverTests {
             store.endMacUnlockPrompt(nil, ownerApproved: true)
             #expect(!store.privacyCoverCoordinator.hasInstalledCover)
             store.endMacUnlockPrompt(nil, ownerApproved: false)
+            #expect(store.privacyCoverCoordinator.hasInstalledCover)
+        }
+    }
+
+    @Test("A Mac that waits for Tailscale also gets the cover [control:app-switcher-waiting-mac]")
+    func waitingMacGetsTheCover() async throws {
+        let store = try await Self.makeStore()
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
+            #expect(!store.privacyCoverCoordinator.hasInstalledCover)
+            store.pendingTailnetPairing = try PendingTailnetPairing(
+                uri: "vetro://pair",
+                hostPublicKeyHex: String(repeating: "a", count: 64),
+                hostName: "Studio Mac",
+                route: TailnetRoute.parse(studioTailnetEndpoint),
+                signerLoginName: nil,
+                expiresAtUnixSeconds: 2000,
+                deniedNodeLoginName: nil
+            )
+            _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
             #expect(store.privacyCoverCoordinator.hasInstalledCover)
         }
     }
@@ -75,16 +102,12 @@ struct AppSwitcherCoverTests {
         }
     }
 
-    private static func makeStoreWithOneMac() async throws -> WorkspaceStore {
+    private static func makeStore(macs: [PairedHostRecord] = []) async throws -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
-        try await hostStore.saveHost(PairedHostRecord(
-            hostName: "Studio Mac",
-            publicKeyHex: String(repeating: "a", count: 64),
-            endpoints: ["lan://192.168.1.97:47800"],
-            pairedAtUnixSeconds: 1_800_000_000,
-            lastConnectedAtUnixSeconds: nil
-        ))
+        for mac in macs {
+            try await hostStore.saveHost(mac)
+        }
         let store = try WorkspaceStore(
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
