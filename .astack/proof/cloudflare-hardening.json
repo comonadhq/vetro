@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "cloudflare-hardening",
-  "base": "587ac56fcc64c8dd48bf16c26f3de087fa7dc327",
+  "base": "6917cb72b96d47211f1961ee60a68bb29eb751ce",
   "scope": [
     {
       "path": "Sources/NetworkAdapters/**",
