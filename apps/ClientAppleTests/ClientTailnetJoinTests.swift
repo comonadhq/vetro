@@ -300,7 +300,10 @@ struct ClientTailnetJoinTests {
             identityStore: ClientIdentityStore(backend: keychain),
             groupStore: DeviceGroupStore(backend: keychain),
             entitlementAdapter: entitlement,
-            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            faceIDLockController: FaceIDLockController(
+                authPort: OpenAuthPort(),
+                preferences: InMemoryClientPreferenceBackend()
+            ),
             enableBonjour: false,
             clock: { 1500 },
             transportFactory: transportFactory,
@@ -308,5 +311,15 @@ struct ClientTailnetJoinTests {
             tailnetSettings: tailnetSettings,
             networkPathMonitor: nil
         )
+    }
+}
+
+struct OpenAuthPort: BiometricAuthPort {
+    func canEvaluateBiometrics() -> Bool {
+        true
+    }
+
+    func authenticate(reason _: String) async -> BiometricAuthOutcome {
+        .authenticated
     }
 }

@@ -284,6 +284,7 @@ struct FirstRunPairingTests {
 
 actor CodeWatchingTransport: ClientTransportSession {
     private(set) var gaveCode: [Bool] = []
+    private(set) var connectCount = 0
     private let failure: NetworkAdapterError?
     private var isHeld: Bool
     private var held: CheckedContinuation<Void, Never>?
@@ -322,7 +323,8 @@ actor CodeWatchingTransport: ClientTransportSession {
         port _: UInt16,
         hostPublicKey _: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
-        "482913"
+        connectCount += 1
+        return "482913"
     }
 
     func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {}
