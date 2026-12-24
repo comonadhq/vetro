@@ -155,6 +155,10 @@ extension HostSessionController {
         HostConnectStatus.missingPermission(connectStatusInput(needsLoginItemApproval: false))
     }
 
+    var busyPairingLine: String? {
+        activePeerName.map { "\($0) controls this Mac. End its Session before you pair another device." }
+    }
+
     func connectStatus(needsLoginItemApproval: Bool) -> HostConnectStatus {
         HostConnectStatus(connectStatusInput(needsLoginItemApproval: needsLoginItemApproval))
     }

@@ -44,6 +44,26 @@ struct HostPairDeviceSheetTests {
         #expect(!controller.hasPairedNewDevice)
     }
 
+    @Test("The sheet names the device that controls the Mac before the next scan [control:host-pair-busy-line]")
+    func sheetNamesTheControllingDevice() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        let (sheet, window) = show(controller)
+        defer { window.orderOut(nil) }
+        try await waitUntilMain { controller.activePairingOffer != nil }
+        #expect(controller.busyPairingLine == nil)
+        controller.activePeerName = "Owner iPhone"
+        let line = "Owner iPhone controls this Mac."
+        #expect(try await waitForVisibleText(line, in: sheet).contains(line))
+
+        controller.activePairingOffer = nil
+        controller.hasPairedNewDevice = true
+        let paired = try await waitForVisibleText(line, "Pair Another Device", in: sheet)
+        #expect(paired.contains(line))
+        #expect(paired.contains("Pair Another Device"))
+    }
+
     @Test("A refused pairing gets a new code one time [control:host-pair-refused-code]")
     func refusedPairingGetsANewCode() async throws {
         let controller = makeRemoteSetupHost(hostTailnet: nil)

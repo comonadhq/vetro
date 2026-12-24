@@ -113,8 +113,18 @@ struct PairDeviceSheet: View {
         }
     }
 
+    @ViewBuilder private var busyLine: some View {
+        if let line = controller.busyPairingLine {
+            KitCard {
+                KitRow(glyph: KitRowGlyph(systemImage: "iphone", tint: .orange), title: line)
+            }
+            .accessibilityIdentifier("host.busyPairing")
+        }
+    }
+
     @ViewBuilder private var offerContent: some View {
         if let offer {
+            busyLine
             switch offer.mode {
             case .qrCode:
                 VStack(spacing: 16) {
@@ -128,6 +138,7 @@ struct PairDeviceSheet: View {
             VStack(spacing: 16) {
                 KitGlyphTile(systemImage: "checkmark", tint: .green, size: 56)
                     .accessibilityHidden(true)
+                busyLine
                 Button("Pair Another Device") {
                     requestedMode = .qrCode
                     pairingFailure = nil

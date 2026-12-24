@@ -44,6 +44,7 @@ enum PairDeviceFixture: View {
         host.isHosting = true
         host.remoteSetup.nodeState = .running(node)
         host.hasPairedNewDevice = self == .paired
+        host.activePeerName = self == .paired ? "iPhone 18 Pro" : nil
         host.activePairingOffer = self == .paired
             ? nil
             : try makeOffer(mode: self == .manualDetails ? .manualDetails : .qrCode)
