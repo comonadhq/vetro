@@ -476,7 +476,12 @@ private extension WorkspaceRootView {
         pendingSheet = nil
         switch next {
         case let .connect(host):
-            Task { try? await store.connect(to: host) }
+            Task {
+                guard !store.faceIDLockController.shouldBlockVideoFrames else {
+                    return
+                }
+                try? await store.connect(to: host)
+            }
         case .pairing:
             store.pairingEntry = PairingEntry()
         case .groupManager:
