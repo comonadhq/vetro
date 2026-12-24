@@ -109,7 +109,11 @@ struct WorkspaceLobbyView: View {
 
     @ViewBuilder
     private var results: some View {
-        let found = FirstScreenSearch(query: query, macs: store.pairedHosts, facts: store.functionFacts)
+        let macs = store.orderedMacs(inGroupID: nil)
+        let windows = macs.flatMap { mac in
+            (store.recentWindows(of: mac)?.all ?? []).map { WindowHit(window: $0, mac: mac) }
+        }
+        let found = FirstScreenSearch(query: query, macs: macs, windows: windows, facts: store.functionFacts)
         if found.isEmpty {
             KitNoResults(query: query)
         }
@@ -119,9 +123,20 @@ struct WorkspaceLobbyView: View {
                     LobbyMacRow(
                         host: host,
                         state: store.macState(of: host),
-                        onConnect: { connect(to: host) },
+                        onConnect: { open(host) },
                         onOpenDetails: { onOpenMacDetails(host) }
                     )
+                }
+            }
+        }
+        if !found.windows.isEmpty {
+            KitSection(header: "Windows") {
+                ForEach(found.windows) { hit in
+                    MacWindowRow(
+                        title: hit.window.shownTitle,
+                        detail: "\(hit.mac.hostName) · \(hit.window.appName)"
+                    ) { open(hit.mac, at: .window(hit.window)) }
+                        .accessibilityIdentifier("lobby.window")
                 }
             }
         }
@@ -130,6 +145,16 @@ struct WorkspaceLobbyView: View {
                 ForEach(found.functions) { hit in
                     FunctionHitRow(hit: hit, isOn: false) { onOpenHome(hit) }
                 }
+            }
+        }
+        if let mac = macs.first {
+            KitCard {
+                KitRow(
+                    glyph: VetroFunction.commands.glyph,
+                    title: "Search the menus of \(mac.hostName)",
+                    action: { open(mac, at: .menus(word: query)) }
+                )
+                .accessibilityIdentifier("lobby.menus")
             }
         }
     }
@@ -171,15 +196,13 @@ struct WorkspaceLobbyView: View {
     private func groupChip(label: Text, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             label
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isSelected ? Color.white : palette.textPrimary.color)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(isSelected ? KitTint.blue.color : palette.card.color, in: .capsule)
+                .contentShape(.capsule)
         }
-        .font(.subheadline.weight(.semibold))
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(
-            isSelected ? KitTint.blue.color : palette.card.color,
-            in: .capsule
-        )
-        .foregroundStyle(isSelected ? Color.white : palette.textPrimary.color)
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -200,7 +223,7 @@ struct WorkspaceLobbyView: View {
                     LobbyMacCard(
                         store: store,
                         host: host,
-                        onConnect: { connect(to: host) },
+                        onOpen: { open(host, at: $0) },
                         onOpenDetails: { onOpenMacDetails(host) },
                         onOpenTailnetSignIn: onOpenTailnetSignIn
                     )
@@ -209,8 +232,8 @@ struct WorkspaceLobbyView: View {
         }
     }
 
-    private func connect(to host: PairedHostRecord) {
-        Task { try? await store.connect(to: host) }
+    private func open(_ host: PairedHostRecord, at target: MacTarget = .desktop) {
+        store.openMac(host, at: target)
     }
 
     private func connectingCard(attempt: PendingConnectAttempt) -> some View {

@@ -62,6 +62,7 @@ struct WorkspaceRootView: View {
         ZStack {
             if case let .connected(hostName, _, _) = store.connectionState {
                 connectedWorkspace(hostName: hostName)
+                    .kitAnnouncing(spokenSurfaceNotice)
                     .allowsHitTesting(!isPrivacyLocked)
             } else if !isPrivacyLocked {
                 WorkspaceLobbyView(
@@ -229,6 +230,12 @@ struct WorkspaceRootView: View {
             }
         }
         .showingFunctions(of: store)
+        .onChange(of: store.firstScreen.arrived) { _, function in
+            if let function, !isPrivacyLocked {
+                store.firstScreen.arrived = nil
+                openHome(of: FunctionHit(function: function, mac: nil, block: nil))
+            }
+        }
         .onChange(of: store.isMacPictureShown, initial: true) { _, isShown in
             store.holdScreen(for: .session, isShown)
         }
@@ -391,7 +398,7 @@ private extension WorkspaceRootView {
                 guard !store.faceIDLockController.shouldBlockVideoFrames else {
                     return
                 }
-                try? await store.connect(to: host)
+                store.openMac(host)
             }
         case .planPage:
             store.isPlanPagePresented = true

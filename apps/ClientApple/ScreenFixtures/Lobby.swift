@@ -1,4 +1,5 @@
 #if DEBUG
+    import CoreProtocol
     import CryptoNoise
     import Foundation
     import NetworkAdapters
@@ -110,7 +111,22 @@
                     ),
                     Self.bookKey: MacFact(condition: .asleep, atUnixSeconds: Self.fixtureNow)
                 ]
+                store.firstScreen.windows[Self.studioKey] = Self.recentWindows
             }
+        }
+
+        private static var recentWindows: RecentWindows {
+            let windows = [("Trip Plan", "Notes"), ("Inbox", "Mail"), ("Budget", "Numbers"), ("Photos", "Photos")]
+            let descriptors = windows.enumerated().compactMap { index, item in
+                try? WindowDescriptor(
+                    identity: WindowIdentity(windowID: UInt32(index + 1), ownerPID: 9, catalogRevision: 1),
+                    title: item.0,
+                    applicationName: item.1,
+                    bundleID: nil,
+                    availability: .visible
+                )
+            }
+            return RecentWindows(all: descriptors.map(RecentWindow.init), frontApp: nil, atUnixSeconds: fixtureNow)
         }
 
         private static var foundMac: DiscoveredLocalHost {

@@ -44,7 +44,6 @@ Add a function in four steps:
 
 ## Limits
 
-- A function of the Session cannot open from the first screen yet. Its result says that it works only during a Session. `B20/S11` opens the Session and the function with one tap.
 - The build has no multicast right from Apple yet (`#103`), so Wake Mac is always off and says so.
 
 ## Acceptance criteria

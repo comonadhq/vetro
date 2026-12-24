@@ -94,7 +94,9 @@ extension WorkspaceStore {
         case let .displaysUpdated(displays):
             applyDisplaysUpdated(displays)
         case let .windowList(requestID, catalogRevision, windows):
-            applyWindowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows)
+            if applyWindowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows) {
+                await openWantedWindow()
+            }
         case let .surfaceChanged(outcome):
             applySurfaceChanged(outcome)
         case let .ping(timestampMs):
@@ -122,8 +124,10 @@ extension WorkspaceStore {
         switch message {
         case let .hostLockState(state):
             handleIncomingHostLockState(state, token: token)
+            await askAgainForWantedWindow()
         case let .inputBlock(reason):
             handleIncomingInputBlock(reason)
+            await askAgainForWantedWindow()
         case let .unlockChallenge(challenge):
             await handleIncomingUnlockChallenge(challenge, token: token)
         case let .unlockResult(result):
@@ -209,6 +213,8 @@ extension WorkspaceStore {
         loadDeviceDisplayChoice()
         startPracticeIfNeeded()
         await sendInitialProductivityStateOnWelcome()
+        await openWantedPlace(token: token)
+        askForRecentWindowsSoon()
         await askForOneResourceSample()
     }
 

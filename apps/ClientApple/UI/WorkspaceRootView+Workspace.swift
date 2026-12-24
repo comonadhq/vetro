@@ -15,6 +15,10 @@ extension WorkspaceRootView {
         reduceMotion ? .opacity : .move(edge: .bottom)
     }
 
+    var spokenSurfaceNotice: LocalizedStringResource? {
+        store.faceIDLockController.shouldBlockVideoFrames ? nil : store.displayFocusState.surfaceNoticeBanner
+    }
+
     func connectedWorkspace(hostName: String) -> some View {
         GeometryReader { proxy in
             let snapshot = layoutSnapshot(proxy: proxy)
@@ -287,7 +291,14 @@ struct WorkspaceStatusBannersOverlay: View {
             }
         } else if let notice = store.displayFocusState.surfaceNoticeBanner,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot { surfaceNoticeBanner(notice) }
+            bannerSlot {
+                dismissibleStatusBanner(
+                    notice,
+                    systemImage: "display.trianglebadge.exclamationmark",
+                    symbolColor: KitTint.orange.color,
+                    onDismiss: store.dismissSurfaceNotice
+                )
+            }
         } else if case let .notice(unlockNotice, isFailure) = store.macUnlockBannerPresentation {
             bannerSlot {
                 dismissibleStatusBanner(
@@ -375,30 +386,6 @@ struct WorkspaceStatusBannersOverlay: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(palette.textPrimary.color)
             }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-    }
-
-    private func surfaceNoticeBanner(_ message: LocalizedStringResource) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "display.trianglebadge.exclamationmark")
-                .foregroundStyle(KitTint.orange.color)
-                .accessibilityHidden(true)
-            Text(message)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(palette.textPrimary.color)
-                .lineLimit(2)
-            Spacer(minLength: 4)
-            Button("Dismiss") {
-                store.dismissSurfaceNotice()
-            }
-            .buttonStyle(.plain)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(palette.textPrimary.color)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

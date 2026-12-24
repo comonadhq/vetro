@@ -6,7 +6,7 @@ private let palette = KitPalette.standard
 struct LobbyMacCard: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
-    let onConnect: () -> Void
+    let onOpen: (MacTarget) -> Void
     let onOpenDetails: () -> Void
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
 
@@ -16,9 +16,14 @@ struct LobbyMacCard: View {
                 LobbyMacRow(
                     host: host,
                     state: store.macState(of: host),
-                    onConnect: onConnect,
+                    onConnect: { onOpen(.desktop) },
                     onOpenDetails: onOpenDetails
                 )
+                ForEach(store.recentWindows(of: host)?.shown ?? []) { window in
+                    MacWindowRow(title: window.shownTitle, detail: window.appName) { onOpen(.window(window)) }
+                        .accessibilityHint("Opens this window of \(host.hostName).")
+                        .accessibilityIdentifier("lobby.window")
+                }
             }
             let reach = store.tailnetReach(for: host)
             if reach != .ready, TailnetJoinCard(reach: reach, hostName: host.hostName, isStalled: false) != nil {

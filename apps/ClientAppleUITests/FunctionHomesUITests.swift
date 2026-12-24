@@ -45,7 +45,13 @@ final class FunctionHomesUITests: XCTestCase {
         search("lock mac", in: app)
         let lock = app.buttons["function.hit.lockMac"]
         XCTAssertTrue(lock.waitForExistence(timeout: 10))
-        XCTAssertFalse(lock.isEnabled)
+        XCTAssertTrue(lock.label.contains("Studio Mac"), lock.label)
+        XCTAssertTrue(app.buttons["Search the menus of Studio Mac"].exists)
+
+        search("wake", in: app)
+        let wake = app.buttons["function.hit.wakeMac"].firstMatch
+        XCTAssertTrue(wake.waitForExistence(timeout: 10))
+        XCTAssertFalse(wake.isEnabled)
     }
 
     // [control:first-screen-voice]
@@ -62,6 +68,21 @@ final class FunctionHomesUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), 44)
         }
         XCTAssertGreaterThanOrEqual(rows.firstMatch.frame.height, 44)
+    }
+
+    // [control:first-screen-windows]
+    func testTheCardOfAMacShowsItsWindows() {
+        let app = launch("lobby")
+        let windows = app.buttons.matching(identifier: "lobby.window")
+        XCTAssertTrue(windows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(
+            windows.allElementsBoundByIndex.map(\.label),
+            ["Trip Plan, Notes", "Inbox, Mail", "Budget, Numbers", "Photos, Photos"]
+        )
+        XCTAssertGreaterThanOrEqual(windows.firstMatch.frame.height, 44)
+        search("trip", in: app)
+        XCTAssertTrue(app.buttons["Trip Plan, Studio Mac · Notes"].waitForExistence(timeout: 10))
+        XCTAssertEqual(windows.count, 1)
     }
 
     // [control:view-only-keeps-tools]

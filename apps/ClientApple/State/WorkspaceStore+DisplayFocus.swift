@@ -142,21 +142,24 @@ extension WorkspaceStore {
         )
     }
 
-    func applyWindowList(requestID: UUID, catalogRevision: UInt64, windows: [WindowDescriptor]) {
+    func applyWindowList(requestID: UUID, catalogRevision: UInt64, windows: [WindowDescriptor]) -> Bool {
         if let pending = displayFocusState.pendingWindowListRequestID, pending != requestID {
-            return
+            return false
         }
         if let existingRevision = displayFocusState.windowCatalogRevision, catalogRevision < existingRevision {
-            return
+            return false
         }
         displayFocusState.pendingWindowListRequestID = nil
         displayFocusState.isLoadingWindows = false
         displayFocusState.windowCatalogRevision = catalogRevision
         displayFocusState.availableWindows = windows
+        noteWindows(windows)
+        return true
     }
 
     func applySurfaceChanged(_ outcome: SurfaceOutcome) {
         var answersDisplayRequest = false
+        var refusesWantedWindow = false
         if let requestID = outcome.requestID {
             guard !retiredSurfaceRequestIDs.contains(requestID),
                   displayFocusState.pendingRequestID == requestID
@@ -165,6 +168,10 @@ extension WorkspaceStore {
             }
             if case .configureVirtualDisplay(.some) = displayFocusState.pendingRequestKind {
                 answersDisplayRequest = true
+            }
+            if firstScreen.wanted?.identity != nil {
+                refusesWantedWindow = outcome.rejection != nil
+                firstScreen.wanted = nil
             }
             clearPendingSurfaceRequest()
         }
@@ -191,6 +198,9 @@ extension WorkspaceStore {
         applySurfaceNotice(outcome: outcome, previousSurface: previousSurface)
         if answersDisplayRequest {
             vetroDisplayAnswered(rejection: outcome.rejection)
+        }
+        if refusesWantedWindow {
+            wantedWindowDidNotOpen()
         }
         settleDeviceDisplay()
     }
@@ -219,9 +229,11 @@ extension WorkspaceStore {
         _ message: ControlMessage,
         requestID: UUID,
         kind: PendingSurfaceRequestKind,
-        releaseHeldInputs: Bool = false
+        releaseHeldInputs: Bool = false,
+        keepsNotice: Bool = false
     ) async {
         let token = activeSessionToken
+        surfaceRequestStarts(kind)
         if let previousID = displayFocusState.pendingRequestID {
             retiredSurfaceRequestIDs.insert(previousID)
         }
@@ -231,7 +243,9 @@ extension WorkspaceStore {
         if kind != .surfaceSync {
             deviceDisplay.isFirstRequestDue = false
         }
-        displayFocusState.surfaceNoticeBanner = nil
+        if !keepsNotice {
+            displayFocusState.surfaceNoticeBanner = nil
+        }
         pendingSurfaceWriteCompleted = false
         schedulePendingSurfaceTimeout(requestID: requestID, kind: kind, token: token)
 

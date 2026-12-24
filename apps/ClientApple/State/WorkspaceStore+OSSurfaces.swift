@@ -273,6 +273,7 @@ extension WorkspaceStore {
             return nil
         }
         activeConnectToken = nil
+        dropWantedPlace(of: token)
         if let launch = inFlightSurfaceLaunchToken, launch.token == token {
             surfaceLaunchCoordinator.cancelInFlight(sequence: launch.sequence)
         }

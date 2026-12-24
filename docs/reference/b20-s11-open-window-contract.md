@@ -1,0 +1,61 @@
+# B20/S11 Open Window Contract
+
+This document gives the windows on the first screen (`#240`). It also gives the one tap that opens a window, a function or the menus of a Mac.
+
+## Windows on the first screen
+
+- The card of a Mac shows up to 4 windows of its last Session, each with its title and its app (`RecentWindows.shown`).
+- The app in front comes first, and each app has a row before an app has a second row.
+- The list stays in memory for 5 minutes after the end of the Session, also during a Session with another Mac. It never goes to the widget or to a file. A suspended app deletes an old list when it starts again.
+- The end of a Pairing deletes the list of that Mac.
+- The search of the first screen finds each window of the list, also a window with no row.
+
+## Requests for the list
+
+- The phone asks when This Mac opens (`WorkspaceStore.askForRecentWindows()`). It also asks 1 second after the start of a Session or after a new app comes to the front. The block of the Mac arrives before the first request.
+- It does not ask while the Windows sheet or a display request is open.
+- It does not ask for a locked Mac, for a Mac with stopped sharing or for a Mac with no permission for the screen. On such a Mac, a request can open a macOS prompt again and again. Only the first request for a window that a person taps goes out at once.
+- The rows of the Windows sheet wait for the new list, because the Mac refuses a row of an old list.
+
+## One tap
+
+- Each tap on the first screen ends in `WorkspaceStore.openMac(_:at:)`. `MacTarget` names the desktop, a window, a function or a word for the menus.
+- The target holds the token of its own connection. A cancelled tap has no effect on the next Session.
+- A tap on another Mac replaces the connection that waits.
+- A window opens in the new list of the Mac by its window number and its process number.
+- With no such window, the person sees the desktop with its saved Vetro Display. A message says that the Mac does not show the window now, because it can be closed, minimized or in another Space. VoiceOver speaks the message.
+- When the Mac shares nothing or has no permission for the screen, the wait ends, and the message of the Mac gives the reason.
+- On a locked Mac, the window opens one time after the unlock.
+- Another request of the person for a display or a window ends the wait. App Lock ends it also, and nothing opens behind the lock page.
+- A function of the Session opens its place after the connection. It starts nothing. With more than one Mac, the first Mac of the order takes it, and the row names this Mac.
+- Search the menus of a Mac opens Commands with the same word.
+
+## Limits
+
+- The end of the lock comes with feature bit 13. With an older Mac app, the person opens the window in Windows after the unlock.
+- A wide window has small text on an iPhone. `#250` gives it a readable size.
+- No message carries a picture of a window, so the rows hold text.
+- No person opened a covered, a closed and a locked window on a real Mac yet.
+
+## Acceptance criteria
+
+- Given a Session in the last 5 minutes, then the card shows up to 4 windows, and the search finds each of them [criterion:WINDOW-1].
+- Given a tap on a window, then the Session opens on that window in 1 tap [criterion:WINDOW-2].
+- Given a window that the Mac does not show, then the person sees the desktop and the reason [criterion:WINDOW-3].
+- Given a locked Mac, then the window opens 1 time after the unlock [criterion:WINDOW-4].
+- Given a cancelled tap or a second tap, then only the last request has an effect [criterion:WINDOW-5].
+- Given a removed Pairing or 5 minutes, then the phone holds 0 titles [criterion:WINDOW-6].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| WINDOW-1 | `recent-windows-four`, `recent-windows-requests`, `first-screen-search-windows` | `apps/ClientAppleTests/RecentWindowTests.swift` |
+| WINDOW-1 | `first-screen-windows` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| WINDOW-2 | `open-window-exact`, `open-window-two-lists`, `open-function-after-connect` | `apps/ClientAppleTests/RecentWindowTests.swift` |
+| WINDOW-3 | `open-window-closed`, `open-window-blocked` | `apps/ClientAppleTests/RecentWindowTests.swift` |
+| WINDOW-4 | `open-window-locked` | `apps/ClientAppleTests/RecentWindowTests.swift` |
+| WINDOW-5 | `open-window-token`, `connect-tap-replaces`, `open-window-other-request`, `open-window-app-lock` | `apps/ClientAppleTests/RecentWindowTests.swift` |
+| WINDOW-6 | `recent-windows-expire`, `recent-windows-other-mac`, `recent-windows-forget` | `apps/ClientAppleTests/RecentWindowTests.swift` |
+
+`formal/OpenWindow.tla` holds the tap, the token, the lock and the list.

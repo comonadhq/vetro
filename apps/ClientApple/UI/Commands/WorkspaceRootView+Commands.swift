@@ -2,7 +2,10 @@ import SwiftUI
 
 extension WorkspaceRootView {
     var isCommandsSheetPresented: Binding<Bool> {
-        Binding(get: { store.menus.isSheetPresented }, set: { if !$0 { store.closeMenuSearch() } })
+        Binding(
+            get: { !isPrivacyLocked && store.menus.isSheetPresented },
+            set: { if !$0 { store.closeMenuSearch() } }
+        )
     }
 
     func functionFacts(in snapshot: FoldGeometrySnapshot) -> FunctionFacts {
@@ -35,6 +38,10 @@ extension WorkspaceRootView {
     }
 
     func openHome(of hit: FunctionHit) {
+        if let mac = hit.mac, hit.function.place.needsSession, !store.connectionState.isConnected {
+            store.openMac(mac, at: .function(hit.function))
+            return
+        }
         store.shownFunction = hit.function
         switch hit.function.place {
         case .settings:
@@ -69,6 +76,6 @@ private extension WorkspaceStore {
             pairingEntry = PairingEntry()
             return
         }
-        Task { try? await connect(to: mac) }
+        openMac(mac)
     }
 }

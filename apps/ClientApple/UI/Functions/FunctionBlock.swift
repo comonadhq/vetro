@@ -150,14 +150,13 @@ struct FunctionFacts: Equatable, Sendable {
 
 extension VetroFunction {
     func block(_ facts: FunctionFacts, mac: PairedHostRecord? = nil) -> FunctionBlock? {
-        placeBlock(facts) ?? need.block(facts, mac)
-    }
-
-    private func placeBlock(_ facts: FunctionFacts) -> FunctionBlock? {
-        if facts.isConnected {
-            return place == .firstScreen ? .needsNoSession : nil
+        if facts.isConnected, place == .firstScreen {
+            return .needsNoSession
         }
-        return place.needsSession ? .needsSession : nil
+        if !facts.isConnected, place.needsSession {
+            return mac == nil ? .needsSession : facts.hasPlan ? nil : .needsPlan
+        }
+        return need.block(facts, mac)
     }
 }
 

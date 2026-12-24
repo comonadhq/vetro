@@ -33,6 +33,9 @@ extension VetroFunction {
     private static let functionsInCommands = 3
 
     private func hits(macs: [PairedHostRecord], facts: FunctionFacts) -> [FunctionHit] {
+        if place.needsSession, !facts.isConnected {
+            return [FunctionHit(function: self, mac: macs.first, block: block(facts, mac: macs.first))]
+        }
         guard place == .macDetails || self == .connect else {
             return [FunctionHit(function: self, mac: nil, block: block(facts))]
         }

@@ -97,6 +97,8 @@ extension WorkspaceStore {
     }
 
     private func hideSessionForLock(in targetWindows: [UIWindow]?) {
+        firstScreen.wanted = nil
+        firstScreen.arrived = nil
         clearMenuState()
         cancelActivePowerActionTasks()
         cancelPendingWake()

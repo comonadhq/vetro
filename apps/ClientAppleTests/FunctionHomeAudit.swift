@@ -90,7 +90,7 @@ struct FunctionStart {
 
     static let inEachRow = [
         Self(
-            "Task { try? await store.connect(to: host) }",
+            "store.openMac(host, at: target)",
             in: "WorkspaceLobbyView.swift",
             of: ["connect"]
         ),

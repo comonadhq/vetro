@@ -23,6 +23,12 @@ struct FirstScreenRuntime {
     var missedChecks: [String: MissedMacChecks] = [:]
     var sessionEnds: [String: Int64] = [:]
     var endedSessionToken: UUID?
+    var windows: [String: RecentWindows] = [:]
+    var wanted: WantedPlace?
+    var arrived: VetroFunction?
+    var windowsPause = Duration.seconds(1)
+    var windowsLife = Duration.seconds(RecentWindows.freshSeconds)
+    var windowsTask: Task<Void, Never>?
     var now: Int64 = 0
 }
 
@@ -77,6 +83,7 @@ extension WorkspaceStore {
 
     func checkMacs(each: Bool = false) async {
         firstScreen.now = clock()
+        forgetOldWindows()
         guard operationState == .idle, !connectionState.isConnected else {
             return
         }
@@ -201,6 +208,7 @@ extension WorkspaceStore {
     }
 
     func noteSessionEnd(_ end: MacLastWord) {
+        dropWantedPlace(of: activeSessionToken)
         guard connectionState.isConnected,
               firstScreen.endedSessionToken != activeSessionToken,
               let key = activeConnectedHostPublicKeyHex
@@ -209,6 +217,9 @@ extension WorkspaceStore {
         }
         firstScreen.endedSessionToken = activeSessionToken
         firstScreen.sessionEnds[key] = clock()
+        firstScreen.windows[key]?.atUnixSeconds = clock()
+        firstScreen.windowsTask?.cancel()
+        forgetOldWindowsSoon()
         let isLocked = macUnlockState.hostLockState?.isScreenLocked == true
         let powerState: WidgetHostPowerState = switch end {
         case .closed: isLocked ? .locked : .awake
@@ -237,5 +248,7 @@ extension WorkspaceStore {
         firstScreen.facts[publicKeyHex] = nil
         firstScreen.missedChecks[publicKeyHex] = nil
         firstScreen.sessionEnds[publicKeyHex] = nil
+        firstScreen.windows[publicKeyHex] = nil
+        firstScreen.wanted = nil
     }
 }

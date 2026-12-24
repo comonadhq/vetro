@@ -54,7 +54,8 @@
     "docs/reference/b20-s7-practice-contract.md",
     "docs/reference/b20-s8-function-homes-contract.md",
     "docs/reference/b20-s9-function-search-contract.md",
-    "docs/reference/b20-s10-first-screen-macs-contract.md"
+    "docs/reference/b20-s10-first-screen-macs-contract.md",
+    "docs/reference/b20-s11-open-window-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -303,7 +304,8 @@
     "apps/ClientAppleTests/VetroFunctionTests.swift",
     "apps/ClientAppleTests/FunctionBlockTests.swift",
     "apps/ClientAppleTests/MacStateTests.swift",
-    "apps/ClientAppleTests/AppSwitcherCoverTests.swift"
+    "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
+    "apps/ClientAppleTests/RecentWindowTests.swift"
   ],
   "links": [
     {
@@ -2461,6 +2463,53 @@
       "criterion": "MACS-6",
       "controls": [
         "first-screen-voice"
+      ]
+    },
+    {
+      "criterion": "WINDOW-1",
+      "controls": [
+        "recent-windows-four",
+        "recent-windows-requests",
+        "first-screen-search-windows",
+        "first-screen-windows"
+      ]
+    },
+    {
+      "criterion": "WINDOW-2",
+      "controls": [
+        "open-window-exact",
+        "open-function-after-connect",
+        "open-window-two-lists"
+      ]
+    },
+    {
+      "criterion": "WINDOW-3",
+      "controls": [
+        "open-window-closed",
+        "open-window-blocked"
+      ]
+    },
+    {
+      "criterion": "WINDOW-4",
+      "controls": [
+        "open-window-locked"
+      ]
+    },
+    {
+      "criterion": "WINDOW-5",
+      "controls": [
+        "open-window-token",
+        "connect-tap-replaces",
+        "open-window-other-request",
+        "open-window-app-lock"
+      ]
+    },
+    {
+      "criterion": "WINDOW-6",
+      "controls": [
+        "recent-windows-expire",
+        "recent-windows-forget",
+        "recent-windows-other-mac"
       ]
     }
   ],

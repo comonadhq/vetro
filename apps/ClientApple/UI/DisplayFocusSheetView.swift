@@ -44,6 +44,8 @@ struct DisplayFocusSheetView: View {
         .task {
             if store.displayFocusState.availableWindows.isEmpty {
                 await store.refreshWindowCatalog()
+            } else {
+                await store.askForWindows()
             }
         }
     }
@@ -121,20 +123,15 @@ struct DisplayFocusSheetView: View {
         } else if store.displayFocusState.availableWindows.isEmpty {
             KitRow(title: "No capturable windows listed.")
         } else {
-            ForEach(store.displayFocusState.availableWindows, id: \.identity.windowID) { window in
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "macwindow", tint: .indigo),
-                    verbatimTitle: window.title.isEmpty ? window.applicationName : window.title,
-                    verbatimSubtitle: window.applicationName,
-                    action: { Task { await store.focusWindow(window.identity) } },
-                    trailing: {
-                        if store.focusedWindowInfo?.identity == window.identity {
-                            selectedCheck
-                        }
-                    }
-                )
-                .lineLimit(1)
-                .disabled(isRequestPending)
+            ForEach(store.displayFocusState.availableWindows, id: \.identity.key) { window in
+                MacWindowRow(
+                    title: RecentWindow(window).shownTitle,
+                    detail: window.applicationName,
+                    isSelected: store.focusedWindowInfo?.identity.key == window.identity.key
+                ) {
+                    Task { await store.focusWindow(window.identity) }
+                }
+                .disabled(isRequestPending || store.displayFocusState.pendingWindowListRequestID != nil)
             }
         }
     }

@@ -199,6 +199,7 @@ extension WorkspaceStore {
         }
         activeSessionToken = UUID()
         activeConnectToken = nil
+        dropWantedPlace(of: draft.token)
         clearInFlightSurfaceLaunchToken(ifMatching: draft.token)
         pendingConnectAttempt = nil
         if operationState == .connecting {

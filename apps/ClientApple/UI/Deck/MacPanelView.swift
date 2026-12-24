@@ -63,7 +63,10 @@ struct MacPanelView: View {
         }
         .presentationDetents([.height(contentHeight + endBarHeight), .large])
         .presentationDragIndicator(.visible)
-        .task { await store.askForOneResourceSample() }
+        .task {
+            await store.askForOneResourceSample()
+            await store.askForRecentWindows()
+        }
         .background(palette.canvas.color)
     }
 

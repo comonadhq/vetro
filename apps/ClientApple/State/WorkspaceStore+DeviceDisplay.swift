@@ -126,15 +126,15 @@ extension WorkspaceStore {
     }
 
     private func requestDeviceDisplayIfNeeded() async {
-        guard canRequestDeviceDisplay, displayFocusState.pendingRequestID == nil,
+        guard canRequestDeviceDisplay, displayFocusState.pendingRequestID == nil, firstScreen.wanted == nil,
               let request = deviceDisplay.automaticRequest(isShown: isVirtualDisplayActive)
         else {
             return
         }
-        await requestVetroDisplay(request)
+        await requestVetroDisplay(request, keepsNotice: true)
     }
 
-    private func requestVetroDisplay(_ request: VirtualDisplayRequest?) async {
+    private func requestVetroDisplay(_ request: VirtualDisplayRequest?, keepsNotice: Bool = false) async {
         guard connectionState.isConnected else {
             return
         }
@@ -144,7 +144,8 @@ extension WorkspaceStore {
             .configureVirtualDisplay(requestID: requestID, request: request),
             requestID: requestID,
             kind: .configureVirtualDisplay(request),
-            releaseHeldInputs: true
+            releaseHeldInputs: true,
+            keepsNotice: keepsNotice
         )
     }
 
