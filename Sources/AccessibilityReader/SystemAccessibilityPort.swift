@@ -1,0 +1,91 @@
+import ApplicationServices
+import Foundation
+
+public struct SystemAccessibilityPort: AccessibilityPort {
+    private static let answerTimeoutSeconds: Float = 0.25
+    private static let menuAttributes = [
+        kAXTitleAttribute,
+        kAXChildrenAttribute,
+        kAXEnabledAttribute,
+        kAXIdentifierAttribute,
+        kAXMenuItemCmdCharAttribute,
+        kAXMenuItemCmdGlyphAttribute,
+        kAXMenuItemCmdModifiersAttribute
+    ]
+
+    public init() {
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), Self.answerTimeoutSeconds)
+    }
+
+    public var now: ContinuousClock.Instant {
+        .now
+    }
+
+    public func menuBar(of processID: Int32) throws(AccessibilityFailure) -> AccessibilityElement? {
+        let app = AXUIElementCreateApplication(processID)
+        return try Self.element(attribute(kAXMenuBarAttribute, of: app))
+    }
+
+    public func menuNode(_ element: AccessibilityElement) throws(AccessibilityFailure) -> MenuNode {
+        var copied: CFArray?
+        try Self.check(AXUIElementCopyMultipleAttributeValues(
+            element.reference,
+            Self.menuAttributes as CFArray,
+            AXCopyMultipleAttributeOptions(),
+            &copied
+        ))
+        guard let values = copied as? [AnyObject], values.count == Self.menuAttributes.count else {
+            throw .gone
+        }
+        return MenuNode(
+            element: element,
+            title: values[0] as? String ?? "",
+            isEnabled: values[2] as? Bool ?? true,
+            action: values[3] as? String,
+            shortcut: RawMenuShortcut(
+                character: values[4] as? String,
+                glyph: values[5] as? Int,
+                modifiers: values[6] as? Int ?? 0
+            ),
+            children: (values[1] as? [AnyObject] ?? []).compactMap(Self.element)
+        )
+    }
+
+    public func isFrontmost(_ processID: Int32) throws(AccessibilityFailure) -> Bool {
+        try attribute(kAXFrontmostAttribute, of: AXUIElementCreateApplication(processID)) as? Bool ?? false
+    }
+
+    public func press(_ element: AccessibilityElement) throws(AccessibilityFailure) {
+        try Self.check(AXUIElementPerformAction(element.reference, kAXPressAction as CFString))
+    }
+
+    private func attribute(_ name: String, of element: AXUIElement) throws(AccessibilityFailure) -> AnyObject? {
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(element, name as CFString, &value)
+        guard error != .noValue, error != .attributeUnsupported else {
+            return nil
+        }
+        try Self.check(error)
+        return value
+    }
+
+    private static func check(_ error: AXError) throws(AccessibilityFailure) {
+        switch error {
+        case .success:
+            return
+        case .apiDisabled:
+            throw .notAllowed
+        case .cannotComplete:
+            throw .noAnswer
+        default:
+            throw .gone
+        }
+    }
+
+    private static func element(_ value: AnyObject?) -> AccessibilityElement? {
+        guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else {
+            return nil
+        }
+        return AccessibilityElement(unsafeDowncast(value, to: AXUIElement.self))
+    }
+}
