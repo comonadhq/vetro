@@ -17662,6 +17662,65 @@
         }
       }
     },
+    "Ends the pairing of this Mac and this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beendet die Kopplung dieses Mac mit diesem Gerät."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ends the pairing of this Mac and this device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina el enlace de este Mac con este dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met fin au jumelage de ce Mac avec cet appareil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina l’abbinamento di questo Mac con questo dispositivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacとこのデバイスのペアリングを解除します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac과 이 기기의 페어링을 끝냅니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerra o emparelhamento deste Mac com este dispositivo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解除这台 Mac 与此设备的配对。"
+          }
+        }
+      }
+    },
     "Enter Details" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19078,61 +19137,61 @@
         }
       }
     },
-    "Finds old app files and asks before it removes them." : {
+    "Finds cache and log files and asks before it removes them." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Findet alte App-Dateien und fragt, bevor es sie entfernt."
+            "value" : "Findet Cache- und Protokolldateien und fragt, bevor es sie entfernt."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Finds old app files and asks before it removes them."
+            "value" : "Finds cache and log files and asks before it removes them."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Busca archivos antiguos de apps y pregunta antes de eliminarlos."
+            "value" : "Encuentra archivos de caché y de registro y pregunta antes de eliminarlos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trouve d’anciens fichiers d’apps et demande avant de les supprimer."
+            "value" : "Trouve les fichiers de cache et de journal et demande avant de les supprimer."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trova vecchi file delle app e chiede prima di rimuoverli."
+            "value" : "Trova file di cache e di registro e chiede prima di rimuoverli."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "古いアプリファイルを見つけ、削除する前に確認します。"
+            "value" : "キャッシュファイルとログファイルを見つけ、削除する前に確認します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "오래된 앱 파일을 찾고, 제거하기 전에 물어봅니다."
+            "value" : "캐시 파일과 로그 파일을 찾고 제거하기 전에 확인합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Encontra arquivos antigos de apps e pergunta antes de removê-los."
+            "value" : "Encontra arquivos de cache e de registro e pergunta antes de removê-los."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查找旧的应用文件，并在移除前询问你。"
+            "value" : "查找缓存和日志文件，移除前会先询问。"
           }
         }
       }
@@ -54050,65 +54109,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此命令目前不在菜单中。"
-          }
-        }
-      }
-    },
-    "This device and this Mac cannot connect until you pair them again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses Gerät und dieser Mac können sich erst wieder verbinden, wenn du sie erneut koppelst."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This device and this Mac cannot connect until you pair them again."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este dispositivo y este Mac no podrán conectarse hasta que los enlaces de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cet appareil et ce Mac ne peuvent plus se connecter avant un nouveau jumelage."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo dispositivo e questo Mac non possono collegarsi finché non li abbini di nuovo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "もう一度ペアリングするまで、このデバイスとこのMacは接続できません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다시 페어링할 때까지 이 기기와 이 Mac은 연결할 수 없습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este dispositivo e este Mac não podem se conectar até você emparelhá-los de novo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重新配对之前，此设备与这台 Mac 无法连接。"
           }
         }
       }

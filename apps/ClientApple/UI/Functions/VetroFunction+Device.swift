@@ -68,7 +68,7 @@ extension VetroFunction {
         id: "removeMac",
         place: .macDetails,
         title: "Remove Mac",
-        sentence: "This device and this Mac cannot connect until you pair them again.",
+        sentence: "Ends the pairing of this Mac and this device.",
         glyph: KitRowGlyph(systemImage: "minus.circle.fill", tint: .red),
         words: ["Pair"]
     )

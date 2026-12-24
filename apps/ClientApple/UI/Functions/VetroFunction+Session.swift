@@ -164,7 +164,7 @@ extension VetroFunction {
         id: "clearCaches",
         place: .thisMac,
         title: "Clear Caches",
-        sentence: "Finds old app files and asks before it removes them.",
+        sentence: "Finds cache and log files and asks before it removes them.",
         glyph: KitRowGlyph(systemImage: "trash", tint: .blue),
         words: ["Storage"],
         need: .control
