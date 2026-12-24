@@ -170,11 +170,13 @@ function protocolVersion(swiftSource: string): number {
   return Number(match[1]);
 }
 
-test("the Mac download uses the same protocol as the current Client [control:site-offer-protocol]", () => {
+test("the Mac download uses the protocol of the current Client and the live update feed [control:site-offer-protocol]", () => {
   const protocolSource = "Sources/CoreProtocol/ControlMessage.swift";
   const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
   const current = readFileSync(join("..", "..", protocolSource), "utf8");
   assert.equal(protocolVersion(released), protocolVersion(current));
+  const releasedConfig = execFileSync("git", ["show", `v${site.version}:Config/Base.xcconfig`], { encoding: "utf8" });
+  assert.match(releasedConfig, /^VETRO_SPARKLE_FEED_URL = https:\/\$\(\)\/vetro\.comonad\.co\.uk\/appcast\.xml$/m);
   const releaseLinks = (markup: string) =>
     [...markup.matchAll(/href="([^"]*\/releases\/[^"]*)"/g)].map((match) => match[1]);
   const dmg = `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`;
@@ -187,7 +189,7 @@ test("the Mac download uses the same protocol as the current Client [control:sit
   assert.match(footerMarkup, /href="https:\/\/vetro\.comonad\.co\.uk\/appcast\.xml"/);
   const filesWithReleaseLiterals = walk("src")
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
-    .filter((file) => /github\.com\/comonadhq\/vetro\/releases|\d+\.\d+\.\d+-beta/.test(readFileSync(file, "utf8")));
+    .filter((file) => /github\.com\/comonadhq\/vetro\/releases|\d+\.\d+\.\d+-(beta|rc)/.test(readFileSync(file, "utf8")));
   assert.deepEqual(filesWithReleaseLiterals, [join("src", "lib", "site.ts")]);
   assert.equal(site.brewCommand, "brew install --cask comonadhq/tap/vetro-host@beta");
   assert.doesNotMatch(heroFinePrint, /VetroHost/);

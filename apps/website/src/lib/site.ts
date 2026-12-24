@@ -1,4 +1,4 @@
-const macBuildVersion = "1.0.0-beta.5";
+const macBuildVersion = "1.0.0-rc.5";
 const releasesUrl = "https://github.com/comonadhq/vetro/releases";
 const siteUrl = "https://vetro.comonad.co.uk";
 
