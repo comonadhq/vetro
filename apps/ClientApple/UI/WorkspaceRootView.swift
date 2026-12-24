@@ -92,6 +92,7 @@ struct WorkspaceRootView: View {
             }
         }
         .coordinateSpace(name: Self.workspaceCoordinateSpace)
+        .modifier(GuideCardObserverModifier(store: store))
         .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
             onMeasuredFramesChange?(frames)
         }

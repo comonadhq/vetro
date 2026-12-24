@@ -288,7 +288,7 @@ struct FirstPracticeTests {
         await store.disconnect(reason: "done")
     }
 
-    private static func connect(
+    static func connect(
         _ defaults: UserDefaults,
         transport: GatedOrderTransport = GatedOrderTransport(pauseFirstInput: false)
     ) async throws -> WorkspaceStore {
@@ -463,7 +463,7 @@ private final class Flag: Sendable {
     }
 }
 
-private final class Defaults {
+final class Defaults {
     let values: UserDefaults
     private let name = "vetro.test.practice.\(UUID().uuidString)"
 

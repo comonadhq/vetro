@@ -292,6 +292,7 @@
     "apps/HostMacTests/HostVetroDisplayTests.swift",
     "apps/ClientAppleTests/DeviceDisplayViewTests.swift",
     "apps/ClientAppleTests/FirstPracticeTests.swift",
+    "apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift",
     "apps/ClientAppleTests/PairingSheetTests.swift",
     "apps/ClientAppleTests/FirstRunPairingTests.swift",
     "apps/ClientAppleTests/ClientTailnetJoinTests.swift",
@@ -2282,7 +2283,8 @@
         "tool-hint-once",
         "tool-hint-waits",
         "tool-hint-sheet",
-        "practice-card-time"
+        "practice-card-time",
+        "tool-hint-reconnect"
       ]
     },
     {

@@ -77,7 +77,6 @@ extension WorkspaceRootView {
         .onChange(of: store.inputBlockReason, initial: true) {
             store.showInputBlockNotice()
         }
-        .modifier(GuideCardObserverModifier(store: store))
         .defersSystemGestures(on: .all)
     }
 
