@@ -106,7 +106,7 @@ struct QRScannerAdapter: Sendable {
             plan: plan,
             identity: identity,
             context: context,
-            onProvisionalSAS: request.asksForCode ? onProvisionalSAS : nil
+            onProvisionalSAS: onProvisionalSAS
         )
         if case let .needsPersonal(denial) = await context.access(connection.route, toHost: plan.hostPublicKey) {
             await connection.transport.close()
@@ -153,6 +153,14 @@ extension QRScannerAdapter {
         let stableNodeID: String?
         let signerLoginName: String?
         let wakeMACAddresses: [String]
+        let isTyped: Bool
+
+        func asksForCode(over route: TransportRoute) -> Bool {
+            guard case .cloudflareQuickTunnel = route else {
+                return isTyped
+            }
+            return true
+        }
     }
 
     enum PairingDialResolution {
@@ -254,7 +262,8 @@ extension QRScannerAdapter {
                 hostName: payload.hostName,
                 stableNodeID: payload.stableNodeID,
                 signerLoginName: payload.signerLoginName,
-                wakeMACAddresses: payload.wakeMACAddresses
+                wakeMACAddresses: payload.wakeMACAddresses,
+                isTyped: request.isTyped
             )
         case let .manual(parsed):
             if case let .needsPersonal(denial) = routeAccess(parsed.route, for: allowance) {
@@ -269,7 +278,8 @@ extension QRScannerAdapter {
                 hostName: parsed.hostName,
                 stableNodeID: nil,
                 signerLoginName: nil,
-                wakeMACAddresses: []
+                wakeMACAddresses: [],
+                isTyped: request.isTyped
             )
         }
     }
@@ -303,7 +313,7 @@ extension QRScannerAdapter {
                 plan: plan,
                 identityKey: identity.key,
                 context: context,
-                onProvisionalSAS: onProvisionalSAS
+                onProvisionalSAS: plan.asksForCode(over: route) ? onProvisionalSAS : nil
             )
             switch outcome {
             case let .connected(transport, route):

@@ -81,15 +81,20 @@ struct FirstRunPairingTests {
         }
     }
 
-    @Test("The phone shows a code only when the Mac asks for it [control:client-code-only-when-asked]", arguments: [
-        (["lan://127.0.0.1:50000"], false),
-        (["lan://127.0.0.1:50000", "cfq://one-two.trycloudflare.com"], true)
+    @Test("The phone shows a code only on a route that asks [control:client-code-only-when-asked]", arguments: [
+        (["lan://127.0.0.1:50000"], nil, [false]),
+        (["lan://127.0.0.1:50000", "cfq://one-two.trycloudflare.com"], nil, [false]),
+        (
+            ["lan://127.0.0.1:50000", "cfq://one-two.trycloudflare.com"],
+            NetworkAdapterError.connectionFailed("NWError 61"),
+            [false, true]
+        )
     ])
-    func codeShowsOnlyWhenTheMacAsks(endpoints: [String], showsCode: Bool) async throws {
-        let transport = CodeWatchingTransport()
+    func codeShowsOnlyWhenTheMacAsks(endpoints: [String], lan: NetworkAdapterError?, showsCode: [Bool]) async throws {
+        let transport = CodeWatchingTransport(failure: lan)
         let store = Self.makeStore(transport: transport)
         _ = try await store.pairWithQRURI(Self.code(endpoints: endpoints).encodeURI())
-        #expect(await transport.gaveCode == [showsCode])
+        #expect(await transport.gaveCode == showsCode)
     }
 
     @Test("Manual details always show the code")
@@ -311,6 +316,17 @@ actor CodeWatchingTransport: ClientTransportSession {
         if let failure {
             throw failure
         }
+        return "482913"
+    }
+
+    func pair(
+        dualWSSEndpoint _: DualWebSocketEndpoint,
+        hostPublicKey _: NoisePublicKey,
+        preSharedKey _: NoisePreSharedKey,
+        clientName _: String,
+        onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        gaveCode.append(onProvisionalSAS != nil)
         return "482913"
     }
 

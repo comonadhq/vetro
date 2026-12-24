@@ -458,16 +458,4 @@ enum PairingRequest: Equatable, Sendable {
         }
         return true
     }
-
-    var asksForCode: Bool {
-        guard case let .qr(payload) = self else {
-            return true
-        }
-        return payload.endpoints.contains { endpoint in
-            guard case .cloudflareQuickTunnel? = try? QRScannerAdapter.parseTransportRoute(endpoint) else {
-                return false
-            }
-            return true
-        }
-    }
 }
