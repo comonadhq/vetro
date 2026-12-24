@@ -4,25 +4,29 @@ import Testing
 
 @Suite("CaptureSurface, RetinaDisplayMode, RevisionCounter, and WindowInputGeometry")
 struct CaptureSurfaceTests {
-    @Test("RetinaDisplayMode resolves viewport aspect and 16:10 override within 5120x3200 backing")
-    func retinaDisplayModeResolution() throws {
+    @Test(
+        "The Mac display keeps the shape of the request within the limits [control:device-display-shape]",
+        arguments: [
+            ShapeCase(viewport: (1920, 1028), points: (960, 514)),
+            ShapeCase(viewport: (1028, 1920), points: (514, 960)),
+            ShapeCase(viewport: (1280, 960), points: (640, 480)),
+            ShapeCase(viewport: (2752, 2064), points: (1376, 1032)),
+            ShapeCase(viewport: (2580, 3440), points: (1200, 1600)),
+            ShapeCase(viewport: (400, 300), points: (640, 480)),
+            ShapeCase(viewport: (6000, 1000), points: (2560, 426))
+        ]
+    )
+    func displayKeepsTheShape(shape: ShapeCase) throws {
+        let viewport = try ViewportPixels(width: shape.viewport.0, height: shape.viewport.1)
+        let mode = RetinaDisplayMode.resolve(VirtualDisplayRequest(viewport: viewport, aspect: .viewport))
+        #expect(mode == RetinaDisplayMode(pointWidth: shape.points.0, pointHeight: shape.points.1))
+    }
+
+    @Test("The 16:10 value of an earlier phone still gives 1920 x 1200")
+    func earlierAspectStays() throws {
         let phone = try ViewportPixels(width: 1179, height: 2556)
-        let portrait = RetinaDisplayMode.resolve(VirtualDisplayRequest(viewport: phone, aspect: .viewport))
-        #expect(portrait.pointWidth % 2 == 0)
-        #expect(portrait.pointHeight % 2 == 0)
-        #expect(portrait.pixelWidth <= RetinaDisplayMode.maxPixelWidth)
-        #expect(portrait.pixelHeight <= RetinaDisplayMode.maxPixelHeight)
-
-        let retina16by10 = RetinaDisplayMode.resolve(VirtualDisplayRequest(viewport: phone, aspect: .retina16by10))
-        #expect(retina16by10.pointWidth == 1920)
-        #expect(retina16by10.pointHeight == 1200)
-        #expect(retina16by10.pixelWidth == 3840)
-        #expect(retina16by10.pixelHeight == 2400)
-
-        let ultrawide = try ViewportPixels(width: 6000, height: 1000)
-        let clamped = RetinaDisplayMode.resolve(VirtualDisplayRequest(viewport: ultrawide, aspect: .viewport))
-        #expect(clamped.pixelWidth <= RetinaDisplayMode.maxPixelWidth)
-        #expect(clamped.pixelHeight <= RetinaDisplayMode.maxPixelHeight)
+        let mode = RetinaDisplayMode.resolve(VirtualDisplayRequest(viewport: phone, aspect: .retina16by10))
+        #expect(mode == RetinaDisplayMode(pointWidth: 1920, pointHeight: 1200))
     }
 
     @Test("WindowInputGeometry maps content pixels and rejects padding [control:vd-window-mapping]")
@@ -105,4 +109,9 @@ struct CaptureSurfaceTests {
             _ = try ControlMessage.decode(truncatedV1Welcome.data)
         }
     }
+}
+
+struct ShapeCase: Sendable {
+    let viewport: (UInt32, UInt32)
+    let points: (UInt32, UInt32)
 }
