@@ -7,7 +7,7 @@ import Testing
 struct HostKeeperTests {
     @Test("A fault opens the Mac app at once, then after longer waits, with no last try [control:host-keeper-delays]")
     func faultsOpenTheAppWithLongerWaits() {
-        var policy = HostKeeperPolicy()
+        var policy = HostKeeperPolicy(isHostRunning: false)
         let start = ContinuousClock.now
         let firstStart = policy.action(after: .fault, now: start)
 
@@ -21,14 +21,17 @@ struct HostKeeperTests {
 
     @Test("A quit stays closed, and a sign-in opens the Mac app after a quit [control:host-keeper-quit]")
     func quitStaysClosed() {
-        var policy = HostKeeperPolicy()
         let now = ContinuousClock.now
+        var atSignIn = HostKeeperPolicy(isHostRunning: false)
+        var duringTheSetup = HostKeeperPolicy(isHostRunning: true)
 
-        let afterSignIn = policy.action(after: .quit, now: now)
-        let afterLaterQuit = policy.action(after: .quit, now: now)
+        let afterSignIn = atSignIn.action(after: .quit, now: now)
+        let afterLaterQuit = atSignIn.action(after: .quit, now: now)
+        let afterQuitOfTheRunningApp = duringTheSetup.action(after: .quit, now: now)
 
         #expect(afterSignIn == .open(after: .zero))
         #expect(afterLaterQuit == .lookAgain(after: .seconds(10)))
+        #expect(afterQuitOfTheRunningApp == .lookAgain(after: .seconds(10)))
     }
 
     @Test("The lock tells a quit from a fault, and only one holder has it [control:host-run-lock]")
@@ -46,12 +49,15 @@ struct HostKeeperTests {
         holder?.markQuit()
         holder = nil
         let afterQuit = HostRunLock.waitForEnd(at: url)
+        HostRunLock.clearQuitMark(at: url)
+        let afterAStartThatFailed = HostRunLock.waitForEnd(at: url)
 
         #expect(firstHolds)
         #expect(second == nil)
         #expect(heldWhileRunning)
         #expect(afterFault == .fault)
         #expect(afterQuit == .quit)
+        #expect(afterAStartThatFailed == .fault)
         #expect(!HostRunLock.isHeld(at: url))
         try FileManager.default.removeItem(at: folder)
     }
@@ -87,15 +93,20 @@ struct HostKeeperTests {
         #expect(throws: LaunchAtStartupError.self) { try failing.setEnabled(true) }
 
         let waiting = StubLoginItem(status: .notRegistered, statusAfterRegister: .requiresApproval, fails: true)
-        let approval = try SystemLaunchAtStartupManager(
-            keeper: waiting,
-            earlierItem: StubLoginItem(status: .notRegistered)
-        ).setEnabled(true)
+        let stillNeeded = StubLoginItem(status: .enabled)
+        let waitingManager = SystemLaunchAtStartupManager(keeper: waiting, earlierItem: stillNeeded)
+        let approval = try waitingManager.setEnabled(true)
+        let earlierDuringApproval = stillNeeded.status
+        waiting.allow()
+        let allowed = waitingManager.refreshStatus()
 
         #expect(replaced == .enabled)
         #expect(earlier.status == .notRegistered)
         #expect(kept.status == .enabled)
         #expect(approval == .requiresApproval)
+        #expect(earlierDuringApproval == .enabled)
+        #expect(allowed == .enabled)
+        #expect(stillNeeded.status == .notRegistered)
     }
 }
 
@@ -126,5 +137,9 @@ private final class StubLoginItem: LoginItemService {
 
     func unregister() throws {
         status = .notRegistered
+    }
+
+    func allow() {
+        status = .enabled
     }
 }

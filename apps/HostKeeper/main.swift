@@ -27,7 +27,7 @@ guard let hostIdentifier = Bundle(url: hostURL)?.bundleIdentifier else {
 }
 
 private let lockURL = HostRunLock.defaultURL(bundleIdentifier: hostIdentifier)
-private var policy = HostKeeperPolicy()
+private var policy = HostKeeperPolicy(isHostRunning: HostRunLock.isHeld(at: lockURL))
 
 while let end = HostRunLock.waitForEnd(at: lockURL) {
     guard FileManager.default.fileExists(atPath: hostURL.path(percentEncoded: false)) else {
@@ -37,7 +37,13 @@ while let end = HostRunLock.waitForEnd(at: lockURL) {
     case let .lookAgain(delay):
         try? await Task.sleep(for: delay)
     case let .open(delay):
-        try? await Task.sleep(for: delay)
+        if delay > .zero {
+            try? await Task.sleep(for: delay)
+            guard !HostRunLock.isHeld(at: lockURL), HostRunLock.waitForEnd(at: lockURL) == .fault else {
+                continue
+            }
+        }
+        HostRunLock.clearQuitMark(at: lockURL)
         openHost()
         await waitUntilHeld(lockURL)
     }

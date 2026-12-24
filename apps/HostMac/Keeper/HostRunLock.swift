@@ -50,6 +50,10 @@ final class HostRunLock {
         return try? Data(contentsOf: url) == quitMark ? .quit : .fault
     }
 
+    static func clearQuitMark(at url: URL) {
+        _ = hold(at: url, tries: 1)
+    }
+
     static func isHeld(at url: URL) -> Bool {
         guard let lock = openFile(at: url) else {
             return false

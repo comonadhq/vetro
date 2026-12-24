@@ -146,6 +146,16 @@ enum HostAppBootstrap {
         )
     }
 
+    static func holdRunLock(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        bundleIdentifier: String? = Bundle.main.bundleIdentifier
+    ) -> HostRunLock? {
+        guard !isRunningUnderTests(environment: environment), let bundleIdentifier else {
+            return nil
+        }
+        return HostRunLock.hold(at: HostRunLock.defaultURL(bundleIdentifier: bundleIdentifier))
+    }
+
     static func isOnWritableVolume(bundleURL: URL = Bundle.main.bundleURL) -> Bool {
         (try? bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly) == false
     }
@@ -206,6 +216,7 @@ struct VetroHostApp: App {
     private let opensSetupAtLaunch: Bool
 
     init() {
+        let runLock = HostAppBootstrap.holdRunLock()
         let initialUpdater = HostAppBootstrap.makeInitialUpdateController()
         let initialController = HostAppBootstrap.makeInitialController(
             liveDefaults: .standard,
@@ -222,11 +233,9 @@ struct VetroHostApp: App {
             badge.update(visible: visible, isViewOnly: isViewOnly)
         }
         signInApprovalPanel.follow(initialController)
+        appDelegate.runLock = runLock
         appDelegate.controller = initialController
         if !HostAppBootstrap.isRunningUnderTests(environment: ProcessInfo.processInfo.environment) {
-            appDelegate.runLock = Bundle.main.bundleIdentifier.flatMap { identifier in
-                HostRunLock.hold(at: HostRunLock.defaultURL(bundleIdentifier: identifier))
-            }
             Task.detached(priority: .utility) { CloudflaredSignInProvisioner.removeStaleStagingDirectories() }
         }
     }

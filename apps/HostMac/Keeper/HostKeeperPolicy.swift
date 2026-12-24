@@ -10,13 +10,17 @@ struct HostKeeperPolicy {
     static let quietTime: Duration = .seconds(600)
     static let quitPollInterval: Duration = .seconds(10)
 
-    private var isFirstLook = true
+    private var opensAfterSignIn: Bool
     private var faultsInARow = 0
     private var lastFault: ContinuousClock.Instant?
 
+    init(isHostRunning: Bool) {
+        opensAfterSignIn = !isHostRunning
+    }
+
     mutating func action(after end: HostRunEnd, now: ContinuousClock.Instant) -> HostKeeperAction {
-        guard !isFirstLook else {
-            isFirstLook = false
+        guard !opensAfterSignIn else {
+            opensAfterSignIn = false
             return .open(after: .zero)
         }
         switch end {

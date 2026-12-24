@@ -70,9 +70,11 @@ final class HostAppLifecycleStore {
     }
 
     func refreshLaunchAtStartupStatus() {
-        launchAtStartupStatus = launchAtStartupManager.refreshStatus()
-        if launchAtStartupStatus != .requiresApproval {
-            lastLifecycleError = nil
+        let nextStatus = launchAtStartupManager.refreshStatus()
+        guard nextStatus != launchAtStartupStatus else {
+            return
         }
+        launchAtStartupStatus = nextStatus
+        lastLifecycleError = nil
     }
 }

@@ -45,7 +45,9 @@ protocol HostLaunchAtStartupManaging: AnyObject {
 
 @MainActor
 final class SystemLaunchAtStartupManager: HostLaunchAtStartupManaging {
-    static let keeperIdentifier = "uk.co.comonad.vetro.host.keeper"
+    static let keeperIdentifier = Bundle(url: Bundle.main.bundleURL.appending(
+        path: "Contents/Library/LoginItems/VetroKeeper.app"
+    ))?.bundleIdentifier ?? "uk.co.comonad.vetro.host.keeper"
 
     private let keeper: any LoginItemService
     private let earlierItem: any LoginItemService
@@ -60,7 +62,8 @@ final class SystemLaunchAtStartupManager: HostLaunchAtStartupManaging {
     }
 
     var status: HostLaunchAtStartupStatus {
-        Self.mapStatus(earlierItem.status == .enabled ? .enabled : keeper.status)
+        let isEarlierItemInUse = earlierItem.status == .enabled && keeper.status != .requiresApproval
+        return Self.mapStatus(isEarlierItemInUse ? .enabled : keeper.status)
     }
 
     func setEnabled(_ enabled: Bool) throws(LaunchAtStartupError) -> HostLaunchAtStartupStatus {
@@ -83,7 +86,13 @@ final class SystemLaunchAtStartupManager: HostLaunchAtStartupManaging {
                 throw .registrationFailed(error.localizedDescription)
             }
         }
-        try unregister(earlierItem)
+        try retireEarlierItem()
+    }
+
+    private func retireEarlierItem() throws(LaunchAtStartupError) {
+        if keeper.status == .enabled {
+            try unregister(earlierItem)
+        }
     }
 
     private func unregister(_ item: any LoginItemService) throws(LaunchAtStartupError) {
@@ -98,7 +107,8 @@ final class SystemLaunchAtStartupManager: HostLaunchAtStartupManaging {
     }
 
     func refreshStatus() -> HostLaunchAtStartupStatus {
-        status
+        try? retireEarlierItem()
+        return status
     }
 
     private static func mapStatus(_ serviceStatus: SMAppService.Status) -> HostLaunchAtStartupStatus {
