@@ -156,6 +156,15 @@ enum HostAppBootstrap {
         return HostRunLock.hold(at: HostRunLock.defaultURL(bundleIdentifier: bundleIdentifier))
     }
 
+    static func takeRouteAtLaunch(from settings: HostSharingSettings) -> HostSettingsRoute? {
+        let returnsToPairDevice = settings.returnsToPairDevice
+        settings.setReturnsToPairDevice(false)
+        guard settings.wish != .notSet else {
+            return .remoteAccess
+        }
+        return returnsToPairDevice ? .pairDevice : nil
+    }
+
     static func isOnWritableVolume(bundleURL: URL = Bundle.main.bundleURL) -> Bool {
         (try? bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly) == false
     }
@@ -213,7 +222,7 @@ struct VetroHostApp: App {
     @State private var settingsRoute: HostSettingsRoute
     private let badgeWindowController = SharingBadgeWindowController()
     private let signInApprovalPanel = SignInApprovalPanelController()
-    private let opensSetupAtLaunch: Bool
+    private let opensSettingsAtLaunch: Bool
 
     init() {
         let runLock = HostAppBootstrap.holdRunLock()
@@ -225,9 +234,11 @@ struct VetroHostApp: App {
         let initialLifecycle = HostAppBootstrap.makeInitialLifecycleStore(updateController: initialUpdater)
         _controller = State(initialValue: initialController)
         _lifecycleStore = State(initialValue: initialLifecycle)
-        _settingsRoute = State(initialValue: .remoteAccess)
-        opensSetupAtLaunch = initialController.sharing.wish == .notSet
-            && !HostAppBootstrap.isRunningUnderTests(environment: ProcessInfo.processInfo.environment)
+        let routeAtLaunch = HostAppBootstrap.isRunningUnderTests(environment: ProcessInfo.processInfo.environment)
+            ? nil
+            : HostAppBootstrap.takeRouteAtLaunch(from: initialController.sharing.settings)
+        _settingsRoute = State(initialValue: routeAtLaunch ?? .remoteAccess)
+        opensSettingsAtLaunch = routeAtLaunch != nil
         let badge = badgeWindowController
         initialController.setSharingBadgeObserver { visible, isViewOnly in
             badge.update(visible: visible, isViewOnly: isViewOnly)
@@ -258,7 +269,7 @@ struct VetroHostApp: App {
         }
         .defaultSize(width: 880, height: 680)
         .windowResizability(.contentMinSize)
-        .defaultLaunchBehavior(opensSetupAtLaunch ? .presented : .suppressed)
+        .defaultLaunchBehavior(opensSettingsAtLaunch ? .presented : .suppressed)
         .restorationBehavior(.disabled)
     }
 }

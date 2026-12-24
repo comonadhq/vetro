@@ -335,6 +335,7 @@ func hasReplacedPairingOffer(_ previous: ActivePairingOffer, on controller: Host
 func makeRemoteSetupHost(
     hostTailnet: HostTailnet?,
     tailnetSettings: HostTailnetSettings = makePrivateHostTailnetSettings(),
+    sharingSettings: HostSharingSettings = .inMemory(),
     peerStore: any PeerStore = InMemoryPeerStore(),
     clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
     remoteSetupClock: any Clock<Duration> = ContinuousClock(),
@@ -353,6 +354,7 @@ func makeRemoteSetupHost(
         lanAddressResolver: { "192.168.1.42" },
         hostTailnet: hostTailnet,
         tailnetSettings: tailnetSettings,
+        sharingSettings: sharingSettings,
         cloudflareConfigStore: cloudflareConfigStore,
         clock: clock,
         remoteSetupClock: remoteSetupClock,

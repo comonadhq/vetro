@@ -165,7 +165,9 @@ extension HostSessionController {
 
     func requestPermission(for step: HostConnectStep) {
         switch step {
-        case .openScreenRecording: screenRecordingChecker.requestScreenRecording()
+        case .openScreenRecording:
+            noteScreenRecordingRequest()
+            screenRecordingChecker.requestScreenRecording()
         case .openAccessibility: accessibilityChecker.requestAccessibility()
         case .openSetup, .startSharing, .tryAgain, .pairDevice, .openNetworkSettings, .openLoginItems: break
         }

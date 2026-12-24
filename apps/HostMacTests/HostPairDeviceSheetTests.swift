@@ -123,6 +123,45 @@ struct HostPairDeviceSheetTests {
         #expect(asked.steps == [.asked(missing.permission), .opened(missing.list)])
     }
 
+    @Test("Pair Device comes back after the restart for Screen Recording [control:host-pair-return]")
+    func pairDeviceComesBackAfterTheRestart() async throws {
+        let settings = HostSharingSettings.inMemory(wish: .on)
+        let controller = makeRemoteSetupHost(
+            hostTailnet: nil,
+            sharingSettings: settings,
+            screenRecordingChecker: StubScreenRecordingChecker(granted: false)
+        )
+        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
+        controller.openSystemSettings(for: .openScreenRecording)
+        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
+
+        await controller.beginSharingSetupWork(.pairing)
+        controller.openSystemSettings(for: .openAccessibility)
+        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
+        controller.openSystemSettings(for: .openScreenRecording)
+        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == .pairDevice)
+        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
+
+        controller.openSystemSettings(for: .openScreenRecording)
+        await controller.pairDeviceDidClose()
+        #expect(HostAppBootstrap.takeRouteAtLaunch(from: settings) == nil)
+        #expect(HostAppBootstrap.takeRouteAtLaunch(from: .inMemory(wish: .notSet)) == .remoteAccess)
+
+        await controller.recheckPermissions()
+        let restart = "quit Vetro and open it again"
+        let card = MissingPermissionCard(controller: controller)
+        let text = try visibleText(of: card, size: CGSize(width: 420, height: 120), expecting: [restart])
+        #expect(text.contains(restart))
+    }
+
+    @Test("The wish to come back is in the saved settings")
+    func wishToComeBackIsSaved() throws {
+        try withPrivateTestDefaults(prefix: "pair-device") { defaults in
+            HostSharingSettings(defaults: defaults).setReturnsToPairDevice(true)
+            #expect(HostSharingSettings(defaults: defaults).returnsToPairDevice)
+        }
+    }
+
     @Test("A Mac with both permissions shows no line [control:host-pair-permission]")
     func completeMacShowsNoLine() async {
         let controller = makeRemoteSetupHost(hostTailnet: nil)

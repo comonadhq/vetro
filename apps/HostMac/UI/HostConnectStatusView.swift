@@ -81,6 +81,11 @@ struct MissingPermissionCard: View {
                             Text(status.line)
                                 .foregroundStyle(palette.textPrimary.color)
                                 .fixedSize(horizontal: false, vertical: true)
+                            if step == .openScreenRecording, controller.sharing.hasAskedForScreenRecording {
+                                Text("If you allowed it, quit Vetro and open it again.")
+                                    .foregroundStyle(palette.textSecondary.color)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                             Button(step.title) { controller.openSystemSettings(for: step) }
                                 .buttonStyle(.kit(.prominent))
                         }

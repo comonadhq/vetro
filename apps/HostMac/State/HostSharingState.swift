@@ -59,6 +59,7 @@ struct HostSharingState {
     var devices = PairedDeviceList.unread
     var isStarting = false
     var hasNetwork = true
+    var hasAskedForScreenRecording = false
 
     init(settings: HostSharingSettings) {
         self.settings = settings
@@ -70,11 +71,13 @@ struct HostSharingSettings: Sendable {
     static let wishKey = "uk.co.comonad.vetro.host.sharing.wish"
     static let isViewOnlyKey = "uk.co.comonad.vetro.host.viewOnly.isWanted"
     static let isTunnelOffKey = "uk.co.comonad.vetro.host.cloudflare.isTunnelOff"
+    static let returnsToPairDeviceKey = "uk.co.comonad.vetro.host.pairDevice.returnsAtLaunch"
 
     private struct Values {
         var wish = SharingWish.notSet
         var isViewOnly = false
         var isTunnelOff = false
+        var returnsToPairDevice = false
     }
 
     private final class Memory: Sendable {
@@ -135,6 +138,24 @@ struct HostSharingSettings: Sendable {
             defaults.set(isTunnelOff, forKey: Self.isTunnelOffKey)
         case let .inMemory(memory):
             memory.values.withLock { $0.isTunnelOff = isTunnelOff }
+        }
+    }
+
+    var returnsToPairDevice: Bool {
+        switch storage {
+        case let .userDefaults(defaults):
+            defaults.bool(forKey: Self.returnsToPairDeviceKey)
+        case let .inMemory(memory):
+            memory.values.withLock { $0.returnsToPairDevice }
+        }
+    }
+
+    func setReturnsToPairDevice(_ returnsToPairDevice: Bool) {
+        switch storage {
+        case let .userDefaults(defaults):
+            defaults.set(returnsToPairDevice, forKey: Self.returnsToPairDeviceKey)
+        case let .inMemory(memory):
+            memory.values.withLock { $0.returnsToPairDevice = returnsToPairDevice }
         }
     }
 

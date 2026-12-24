@@ -73,8 +73,7 @@ struct HostSettingsView: View {
         .sheet(
             isPresented: $route.isPairDevicePresented,
             onDismiss: {
-                controller.dismissPairingOffer()
-                Task { await controller.endSharingSetupWork(.pairing) }
+                Task { await controller.pairDeviceDidClose() }
             },
             content: { PairDeviceSheet(controller: controller) }
         )
