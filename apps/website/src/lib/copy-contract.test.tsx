@@ -500,7 +500,7 @@ test("the price stands before the download button [control:site-price-first]", (
   }
 });
 
-test("the privacy page, which the App Store app opens, links no guide, no source and no self-build [control:site-privacy-frame]", () => {
+test("the privacy page, which the App Store app opens, links no home page, no guide, no source and no self-build [control:site-privacy-frame]", () => {
   const page = renderToStaticMarkup(
     <PrivacyLayout>
       <PrivacyPolicyPage />
@@ -508,7 +508,7 @@ test("the privacy page, which the App Store app opens, links no guide, no source
   );
   const links = [...page.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? "");
   assert.ok(links.includes(`mailto:${site.securityEmail}`));
-  assert.deepEqual(links.filter((href) => /guides|github|build|#code/.test(href)), []);
+  assert.deepEqual(links.filter((href) => href.startsWith("/") || /guides|github|build|#code/.test(href)), []);
   assert.doesNotMatch(visibleText(page), /build from source|source on github|build vetro yourself/i);
   const otherPages = [<HomePage key="home" />, <NotFound key="missing" />, <GuidesLayout key="guides">{null}</GuidesLayout>];
   for (const other of otherPages) {
@@ -532,7 +532,7 @@ test("the short address downloads Vetro on a Mac and shows itself on each other 
   const page = renderToStaticMarkup(<MacDownloadPage />);
   assert.match(visibleText(page), /Open this address on your Mac.*vetro\.comonad\.co\.uk\/mac/);
   const links = [...page.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? "");
-  assert.deepEqual(links, ["/", site.dmgUrl, `mailto:${site.securityEmail}`]);
+  assert.deepEqual(links, [site.dmgUrl, `mailto:${site.securityEmail}`]);
 });
 
 test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark that the site names [control:site-trademark-credit]", () => {

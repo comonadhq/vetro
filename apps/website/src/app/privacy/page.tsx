@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { RichText } from "@/components/rich-text";
 import { formatUpdated } from "@/lib/guides";
 import { socialMetadata } from "@/lib/metadata";
@@ -14,12 +12,7 @@ export const metadata = socialMetadata({
 export default function PrivacyPolicyPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-16 md:px-6 md:py-20" id="content">
-      <p className="font-mono text-xs text-muted-foreground">
-        <Link className="underline underline-offset-4" href="/">
-          Vetro
-        </Link>
-      </p>
-      <h1 className="mt-3 text-4xl tracking-tight text-balance">{privacyPolicy.title}</h1>
+      <h1 className="text-4xl tracking-tight text-balance">{privacyPolicy.title}</h1>
       <p className="mt-3 text-sm text-muted-foreground">Updated {formatUpdated(privacyPolicy.updated)}</p>
       <p className="mt-6 text-base leading-7">{privacyPolicy.lead}</p>
       <div className="mt-10 space-y-10">

@@ -35,11 +35,11 @@ It maps the criteria of that change to automated controls.
 
 ## Pages that the App Store app opens
 
-- The iPhone app opens `/privacy`, and `/mac` is the address that it names. Both use `PlainFrame` (`apps/website/src/components/site-frame.tsx`), which has no guide list and no source link.
+- The iPhone app opens `/privacy`, and `/mac` is the address that it names. Both use `PlainFrame` (`apps/website/src/components/site-frame.tsx`), which has no home link, no guide list and no source link.
 - On a Mac, `/mac` starts the download of `site.dmgUrl` (`apps/website/src/components/mac-download-start.tsx`). On each other device, it only shows its page.
 - The browser decides, because an iPad can send the user agent of a Mac. A Mac reports 0 touch points, and an iPad reports more (`apps/website/src/lib/mac-download.ts`).
 - The page keeps a download link for a browser that starts nothing.
-- The copy test renders both pages and reads each address on them. None leads to a guide, to the source or to a self-build [criterion:SITE-APP-PAGES-1].
+- The copy test renders both pages and reads each address on them. None leads to the home page, to a guide, to the source or to a self-build [criterion:SITE-APP-PAGES-1].
 
 ## Model
 
