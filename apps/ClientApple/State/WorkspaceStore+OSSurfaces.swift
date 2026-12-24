@@ -138,6 +138,16 @@ extension WorkspaceStore {
         return decision
     }
 
+    func handleOpenedURL(_ url: URL) async {
+        guard WidgetLaunchRoute.isPairingAddress(url) else {
+            await handleIncomingSurfaceURL(url)
+            return
+        }
+        if !connectionState.isConnected, pairingEntry == nil {
+            pairingEntry = PairingEntry()
+        }
+    }
+
     @discardableResult
     func handleIncomingSurfaceURL(_ url: URL) async -> OSSurfaceLaunchOutcome {
         do {

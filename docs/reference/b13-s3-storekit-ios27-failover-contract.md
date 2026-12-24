@@ -22,7 +22,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - `HardwareVideoRenderer` tracks `displayLayerRevision` through `@Observable` so SwiftUI rebinds the replacement layer (`apps/ClientApple/Video/HardwareVideoRenderer.swift`).
 - `SampleBufferLayerRepresentable` resolves `renderer.displayLayer` on demand, and `DisplayLayerContainerView` holds `attachedLayer` weakly so SwiftUI does not retain the replaced layer (`apps/ClientApple/UI/VideoDisplaySurfaceView.swift`).
 - `privacyFlushReplacesAndReleasesDisplayLayerThenResumesOnUnlock` verifies layer replacement, deallocation, nil `displayedPixelBuffer()`, and post-unlock keyframe rendering (`apps/ClientAppleTests/FaceIDLockTests+PrivacyFlush.swift`).
-- `.github/workflows/ci.yml` runs `VetroClient` tests in `ios-client-latest` on `xcode-27`, on the newest iOS simulator with `SKTestSession` priming. `ios-client-release` builds `VetroClientSelfHosted` and runs the 2 suites that depend on the self-build mode.
+- `.github/workflows/ci.yml` runs `VetroClient` tests in the job `mac` on `xcode-27`, on the newest iOS simulator with `SKTestSession` priming. It also builds `VetroClientSelfHosted` and runs the 2 suites that depend on the self-build mode.
 
 ## Failover per-Host routeAccess formal model
 

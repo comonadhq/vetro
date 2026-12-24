@@ -102,6 +102,13 @@ extension HostSessionController {
         switch event {
         case let .connected(session):
             await handleConnectedSession(session)
+            if session.wasNewlyPaired {
+                Task { await reconcileSharing() }
+            }
+        case let .pairingStarted(offerID):
+            markPairingOfferUsed(offerID)
+        case let .pairingFailed(offerID):
+            replaceUsedPairingOffer(offerID)
         case let .disconnected(sessionID, _, _):
             disarmSessionSubsystems(forSession: sessionID)
             let wasActive = activeSessionID == sessionID
@@ -327,9 +334,14 @@ extension HostSessionController {
         surfaceState.resetForNewSession()
         activePeerPublicKey = session.peerPublicKey
         activeShortAuthenticationString = session.shortAuthenticationString
-        if activePairingOffer != nil {
+        if session.wasNewlyPaired {
+            sharing.settings.setReturnsToPairDevice(false)
+        }
+        if activePairingOffer != nil || (session.wasNewlyPaired && sharing.setupWork.contains(.pairing)) {
+            pairingOfferEpoch &+= 1
             activePairingOffer = nil
-            sessionClearedPairingOfferCount &+= 1
+            hasPairedNewDevice = session.wasNewlyPaired
+            pairingOfferRenewalCount &+= 1
         }
         return (previousSessionID, previousGrant)
     }

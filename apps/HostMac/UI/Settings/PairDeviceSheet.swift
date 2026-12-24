@@ -63,7 +63,7 @@ struct PairDeviceSheet: View {
                 .frame(width: 52)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Pair Device")
+                Text(controller.hasPairedNewDevice ? "Your Device Is Paired" : "Pair Device")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(palette.textPrimary.color)
                 Text(instruction)
@@ -77,7 +77,15 @@ struct PairDeviceSheet: View {
     }
 
     private var instruction: String {
-        switch offer?.mode {
+        guard !controller.hasPairedNewDevice else {
+            return "It can connect to this Mac from now on."
+        }
+        guard offer?.isUsed != true else {
+            return controller.pendingPairingApprovals.isEmpty
+                ? "A device is pairing with this Mac."
+                : "A device waits for your answer."
+        }
+        return switch offer?.mode {
         case .manualDetails:
             "Enter these details in Vetro on your iPhone or iPad."
         case .qrCode, nil:
@@ -103,14 +111,29 @@ struct PairDeviceSheet: View {
                 if let pairingFailure {
                     KitErrorText(text: pairingFailure)
                 }
+                MissingPermissionCard(controller: controller)
                 PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
                 offerContent
             }
         }
     }
 
+    @ViewBuilder private var busyLine: some View {
+        if let line = controller.busyPairingLine {
+            KitCard {
+                KitRow(glyph: KitRowGlyph(systemImage: "iphone", tint: .orange), title: line)
+            }
+            .accessibilityIdentifier("host.busyPairing")
+        }
+    }
+
     @ViewBuilder private var offerContent: some View {
-        if let offer {
+        if let offer, offer.isUsed {
+            if controller.pendingPairingApprovals.isEmpty {
+                ProgressView()
+            }
+        } else if let offer {
+            busyLine
             switch offer.mode {
             case .qrCode:
                 VStack(spacing: 16) {
@@ -119,6 +142,18 @@ struct PairDeviceSheet: View {
                 }
             case .manualDetails:
                 manualDetails(offer)
+            }
+        } else if controller.hasPairedNewDevice {
+            VStack(spacing: 16) {
+                KitGlyphTile(systemImage: "checkmark", tint: .green, size: 56)
+                    .accessibilityHidden(true)
+                busyLine
+                Button("Pair Another Device") {
+                    requestedMode = .qrCode
+                    pairingFailure = nil
+                    controller.pairAnotherDevice()
+                }
+                .buttonStyle(.kit())
             }
         } else if isRenewingOffer {
             ProgressView()
@@ -190,7 +225,7 @@ struct PairDeviceSheet: View {
 
     private var footer: some View {
         HStack {
-            switch offer?.mode {
+            switch offer?.isUsed == true ? nil : offer?.mode {
             case .qrCode:
                 Button("Show Manual Details") {
                     showOffer(.manualDetails)
@@ -219,7 +254,7 @@ struct PairDeviceSheet: View {
     private var offerRenewalKey: String {
         [
             "\(controller.isHosting)",
-            "\(controller.sessionClearedPairingOfferCount)",
+            "\(controller.pairingOfferRenewalCount)",
             requestedMode.map(String.init(describing:)) ?? "initial",
             "\(renewalRequestNonce)",
             controller.activePairingOffer?.manualCodeCheck == .denied ? "denied" : "open",
@@ -235,8 +270,8 @@ struct PairDeviceSheet: View {
 
     private static func failureLine(for error: any Error) -> String {
         if case TransportError.noAvailableRoutes = error {
-            return "No reachable LAN or Tailscale address is available for pairing."
+            return "This Mac has no network that a phone can reach. Connect it to Wi-Fi."
         }
-        return "Vetro could not make a pairing code: \(error)"
+        return "Vetro could not make a code. Close this window, then open Pair Device again."
     }
 }

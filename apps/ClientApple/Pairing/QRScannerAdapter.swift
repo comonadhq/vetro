@@ -153,6 +153,14 @@ extension QRScannerAdapter {
         let stableNodeID: String?
         let signerLoginName: String?
         let wakeMACAddresses: [String]
+        let isTyped: Bool
+
+        func asksForCode(over route: TransportRoute) -> Bool {
+            guard case .cloudflareQuickTunnel = route else {
+                return isTyped
+            }
+            return true
+        }
     }
 
     enum PairingDialResolution {
@@ -254,7 +262,8 @@ extension QRScannerAdapter {
                 hostName: payload.hostName,
                 stableNodeID: payload.stableNodeID,
                 signerLoginName: payload.signerLoginName,
-                wakeMACAddresses: payload.wakeMACAddresses
+                wakeMACAddresses: payload.wakeMACAddresses,
+                isTyped: request.isTyped
             )
         case let .manual(parsed):
             if case let .needsPersonal(denial) = routeAccess(parsed.route, for: allowance) {
@@ -269,7 +278,8 @@ extension QRScannerAdapter {
                 hostName: parsed.hostName,
                 stableNodeID: nil,
                 signerLoginName: nil,
-                wakeMACAddresses: []
+                wakeMACAddresses: [],
+                isTyped: request.isTyped
             )
         }
     }
@@ -288,11 +298,7 @@ extension QRScannerAdapter {
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
     ) async throws(ClientPairingError) -> (transport: any ClientTransportSession, route: TransportRoute) {
-        var lastError: NetworkAdapterError?
-        var routeDenial = plan.routeDenial
-        var hasUnresolvedTailnetRoute = false
-        var isDeniedByTailnetHost = false
-        var cloudflareAuthFailure: (hostname: String, reason: CloudflareAccessFailureReason)?
+        var results = PairingRouteResults(routeDenial: plan.routeDenial)
         for route in plan.dialRoutes {
             if Task.isCancelled {
                 rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
@@ -300,47 +306,29 @@ extension QRScannerAdapter {
             }
             let resolution = await resolveDialTarget(route, hostKey: plan.hostPublicKey, context: context)
             if case .unresolvable(.tailnet) = resolution {
-                hasUnresolvedTailnetRoute = true
+                results.hasUnresolvedTailnetRoute = true
             }
             let outcome = await dispatchPairingResolution(
                 resolution,
                 plan: plan,
                 identityKey: identity.key,
                 context: context,
-                onProvisionalSAS: onProvisionalSAS
+                onProvisionalSAS: plan.asksForCode(over: route) ? onProvisionalSAS : nil
             )
             switch outcome {
             case let .connected(transport, route):
                 return (transport, route)
             case let .blockedByTier(denial):
-                routeDenial = routeDenial ?? denial
+                results.routeDenial = results.routeDenial ?? denial
             case let .definitiveFailure(error):
                 rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
-                throw .transportFailed("Transport error: \(String(describing: error))")
+                throw .failure(for: error)
             case let .retryableFailure(error):
-                lastError = error ?? lastError
-                if case .tailscalePeerDenied? = error {
-                    isDeniedByTailnetHost = true
-                }
-                if let failure = extractCloudflareAccessFailure(from: error, route: route) {
-                    cloudflareAuthFailure = failure
-                }
+                results.note(error, cloudflare: extractCloudflareAccessFailure(from: error, route: route))
             }
         }
         rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
-        if let cloudflareAuthFailure {
-            throw .cloudflareAccessRequired(
-                hostname: cloudflareAuthFailure.hostname,
-                reason: cloudflareAuthFailure.reason
-            )
-        }
-        if isDeniedByTailnetHost {
-            throw .tailnetPeerDenied
-        }
-        if let routeDenial, !hasUnresolvedTailnetRoute {
-            throw .routeNeedsPersonal(routeDenial)
-        }
-        throw .transportFailed("Transport error: \(String(describing: lastError ?? .connectionClosed))")
+        throw results.failure
     }
 
     func attemptDialTarget(

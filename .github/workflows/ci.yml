@@ -1,9 +1,10 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -36,15 +37,14 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-          BEFORE_SHA: ${{ github.event_name == 'push' && github.event.before || '' }}
         run: .github/workflows/app-path-filter.sh from-event
 
-  package:
-    name: Package, Go Relay, and Lint (Xcode 27.2)
+  mac:
+    name: Mac checks (Xcode 27.2)
     needs: changes
     if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 150
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
@@ -65,7 +65,7 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
           MISSING=()
-          for tool in swiftformat swiftlint; do
+          for tool in swiftformat swiftlint xcodegen; do
             if ! command -v "$tool" >/dev/null 2>&1; then MISSING+=("$tool"); fi
           done
           if [ "${#MISSING[@]}" -gt 0 ]; then
@@ -73,30 +73,22 @@ jobs:
           fi
 
       - name: Check SwiftFormat
+        if: ${{ !cancelled() }}
         run: swiftformat --lint .
 
       - name: Check SwiftLint
+        if: ${{ !cancelled() }}
         run: swiftlint lint --strict
 
-      - name: Build strict (debug)
-        run: swift build -Xswiftc -warnings-as-errors
-
-      - name: Run all package tests
-        run: swift test --no-parallel -Xswiftc -warnings-as-errors
-
-      - name: Build the self-build mode and run its tests
-        run: swift test --no-parallel -Xswiftc -warnings-as-errors -Xswiftc -DVETRO_DISABLE_BILLING --filter SessionStateMachineTests
-
-      - name: Run deterministic fuzz smoke (25k iterations)
-        run: swift run -c release VetroFuzz --iterations 25000 --seed 20261130
-
       - name: Install Go
+        if: ${{ !cancelled() }}
         uses: actions/setup-go@v7
         with:
           go-version-file: Packages/VetroTailnet/go/go.mod
           cache: false
 
       - name: Check gofmt, go vet, and go test
+        if: ${{ !cancelled() }}
         working-directory: Packages/VetroTailnet/go
         run: |
           UNFORMATTED=$(gofmt -l .)
@@ -109,12 +101,14 @@ jobs:
           go test -tags "$GO_TAGS" -v ./...
 
       - name: Get and prove VetroTailnetGo.xcframework
+        id: library
+        if: ${{ !cancelled() }}
         uses: ./.github/actions/tailnet-xcframework
         with:
           verify: "true"
 
       - name: Upload the xcframework when its checksum differs
-        if: failure()
+        if: ${{ !cancelled() && steps.library.outcome == 'failure' }}
         uses: actions/upload-artifact@v7
         with:
           name: VetroTailnetGo-xcframework
@@ -122,94 +116,53 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
+      - name: Build strict (debug)
+        if: ${{ !cancelled() }}
+        run: swift build -Xswiftc -warnings-as-errors
+
+      - name: Run all package tests
+        if: ${{ !cancelled() }}
+        run: swift test --no-parallel -Xswiftc -warnings-as-errors
+
+      - name: Build the self-build mode and run its tests
+        if: ${{ !cancelled() }}
+        run: swift test --no-parallel -Xswiftc -warnings-as-errors -Xswiftc -DVETRO_DISABLE_BILLING --filter SessionStateMachineTests
+
+      - name: Run deterministic fuzz smoke (25k iterations)
+        if: ${{ !cancelled() }}
+        run: swift run -c release VetroFuzz --iterations 25000 --seed 20261130
+
       - name: Run VetroTailnet package tests with the Go test control
+        if: ${{ !cancelled() }}
         run: swift test --no-parallel --package-path Packages/VetroTailnet -Xswiftc -warnings-as-errors
 
-  host:
-    name: VetroHost and DMG (Xcode 27.2)
-    needs: changes
-    if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
-    runs-on: xcode-27
-    timeout-minutes: 30
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    steps:
-      - name: Fail if change detection failed
-        if: needs.changes.result != 'success'
-        run: |
-          echo "change detection result is ${{ needs.changes.result }}" >&2
-          exit 1
-
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Get VetroTailnetGo.xcframework
-        uses: ./.github/actions/tailnet-xcframework
-
-      - name: Install CLI tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-        run: |
-          MISSING=()
-          for tool in xcodegen; do
-            if ! command -v "$tool" >/dev/null 2>&1; then MISSING+=("$tool"); fi
-          done
-          if [ "${#MISSING[@]}" -gt 0 ]; then
-            brew install "${MISSING[@]}"
-          fi
+      - name: Free the space of the package build
+        if: ${{ !cancelled() }}
+        run: rm -rf .build Packages/VetroTailnet/.build
 
       - name: Verify Xcode Cloud setup
+        if: ${{ !cancelled() }}
         run: ./scripts/verify-xcode-cloud-setup.sh
 
       - name: Run VetroHost tests
+        if: ${{ !cancelled() }}
         run: xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -parallel-testing-enabled NO
 
       - name: Build the self-build VetroHost and run its tests
+        if: ${{ !cancelled() }}
         run: xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHostSelfHosted -destination 'platform=macOS' -parallel-testing-enabled NO -only-testing:VetroHostTests/VetroHostSmokeTests
 
-      - name: Install Go for the notice check
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: Packages/VetroTailnet/go/go.mod
-          cache: false
-
       - name: Verify VetroHost Release settings and unsigned DMG packaging
+        if: ${{ !cancelled() }}
         run: ./scripts/verify-host-dmg-packaging.sh
 
-  ios-client-latest:
-    name: VetroClient iOS Tests (Xcode 27.2)
-    needs: changes
-    if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
-    runs-on: xcode-27
-    timeout-minutes: 40
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    steps:
-      - name: Fail if change detection failed
-        if: needs.changes.result != 'success'
-        run: |
-          echo "change detection result is ${{ needs.changes.result }}" >&2
-          exit 1
-
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Get VetroTailnetGo.xcframework
-        uses: ./.github/actions/tailnet-xcframework
-
-      - name: Install CLI tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-        run: |
-          MISSING=()
-          for tool in xcodegen; do
-            if ! command -v "$tool" >/dev/null 2>&1; then MISSING+=("$tool"); fi
-          done
-          if [ "${#MISSING[@]}" -gt 0 ]; then
-            brew install "${MISSING[@]}"
-          fi
+      - name: Free the space of the VetroHost build
+        if: ${{ !cancelled() }}
+        run: rm -rf ~/Library/Developer/Xcode/DerivedData/Vetro-*
 
       - name: Build VetroClient and start the newest iPhone simulator
+        id: client-build
+        if: ${{ !cancelled() }}
         run: |
           SIM_INFO=$(xcrun simctl list devices available -j | python3 -c "import json,re,sys; d=json.load(sys.stdin)['devices']; m=lambda k: re.fullmatch(r'com\.apple\.CoreSimulator\.SimRuntime\.iOS-(\d+)-(\d+)(?:-(\d+))?', k); ver=lambda k: tuple(int(g) for g in m(k).groups() if g is not None); ips=[(x['udid'], k, x['name']) for k,v in sorted(((k,v) for k,v in d.items() if m(k) and ver(k) >= (27, 2)), key=lambda kv: ver(kv[0]), reverse=True) for x in v if 'iPhone' in x['name'] and x.get('isAvailable')]; print('\t'.join(ips[0]) if ips else '')")
           IFS=$'\t' read -r SIM_UDID SIM_RUNTIME SIM_NAME <<<"$SIM_INFO"
@@ -226,61 +179,24 @@ jobs:
           wait "$BOOT_PID" || true
 
       - name: Run VetroClient tests
+        if: ${{ !cancelled() && steps.client-build.outcome == 'success' }}
         run: |
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -only-testing:'VetroClientTests/ClientTierAndGroupsTests/upgradeSheetRowsShowEachLoadedProductPrice()'
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
 
-  ios-client-release:
-    name: VetroClient Archive and Self-Build (Xcode 27.2)
-    needs: changes
-    if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
-    runs-on: xcode-27
-    timeout-minutes: 40
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    steps:
-      - name: Fail if change detection failed
-        if: needs.changes.result != 'success'
-        run: |
-          echo "change detection result is ${{ needs.changes.result }}" >&2
-          exit 1
-
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Get VetroTailnetGo.xcframework
-        uses: ./.github/actions/tailnet-xcframework
-
-      - name: Install CLI tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-        run: |
-          MISSING=()
-          for tool in xcodegen; do
-            if ! command -v "$tool" >/dev/null 2>&1; then MISSING+=("$tool"); fi
-          done
-          if [ "${#MISSING[@]}" -gt 0 ]; then
-            brew install "${MISSING[@]}"
-          fi
-
-      - name: Build VetroClientSelfHosted and start the newest iPhone simulator
-        run: |
-          SIM_INFO=$(xcrun simctl list devices available -j | python3 -c "import json,re,sys; d=json.load(sys.stdin)['devices']; m=lambda k: re.fullmatch(r'com\.apple\.CoreSimulator\.SimRuntime\.iOS-(\d+)-(\d+)(?:-(\d+))?', k); ver=lambda k: tuple(int(g) for g in m(k).groups() if g is not None); ips=[(x['udid'], k, x['name']) for k,v in sorted(((k,v) for k,v in d.items() if m(k) and ver(k) >= (27, 2)), key=lambda kv: ver(kv[0]), reverse=True) for x in v if 'iPhone' in x['name'] and x.get('isAvailable')]; print('\t'.join(ips[0]) if ips else '')")
-          IFS=$'\t' read -r SIM_UDID SIM_RUNTIME SIM_NAME <<<"$SIM_INFO"
-          if [ -z "$SIM_UDID" ]; then
-            echo "No available iOS 27.2+ Simulator found for VetroClient tests" >&2
-            exit 1
-          fi
-          echo "Selected simulator: $SIM_NAME ($SIM_RUNTIME, $SIM_UDID)"
-          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
-          xcodegen generate --project apps
-          (xcrun simctl boot "$SIM_UDID" || true) &
-          BOOT_PID=$!
-          xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/ios-dd"
-          wait "$BOOT_PID" || true
+      - name: Build VetroClientSelfHosted
+        id: client-self-build
+        if: ${{ !cancelled() }}
+        run: xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/ios-dd"
 
       - name: Run the tests that depend on the self-build mode
+        if: ${{ !cancelled() && steps.client-self-build.outcome == 'success' }}
         run: xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -only-testing:VetroClientTests/VetroClientSmokeTests -only-testing:'VetroClientTests/ClientTierAndGroupsTests/selfBuiltModeUnlocksWithoutStoreKitCallsAndOmitsLinksInAppStoreUI()'
 
+      - name: Free the space of the VetroClient build
+        if: ${{ !cancelled() }}
+        run: rm -rf "$RUNNER_TEMP/ios-dd"
+
       - name: Verify VetroClient Release archive compliance
+        if: ${{ !cancelled() }}
         run: ./scripts/verify-client-release-archive.sh

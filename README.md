@@ -118,7 +118,7 @@ Billing-disabled builds stay in [docs/self-building.md](./docs/self-building.md)
 
 ### Verification
 
-These commands are the package gates in [AGENTS.md](./AGENTS.md) and in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (`CI`, job `mac-host-core`, `runs-on: xcode-27`):
+These commands are the package gates in [AGENTS.md](./AGENTS.md) and in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (`CI`, job `mac`, `runs-on: xcode-27`):
 
 ```sh
 swift build -Xswiftc -warnings-as-errors

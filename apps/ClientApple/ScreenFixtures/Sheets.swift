@@ -43,9 +43,9 @@
         var body: some View {
             switch fixture {
             case .pairMac:
-                PairingSheetView(store: store)
+                PairingSheetView(store: store) { _ in }
             case .pairMacManual:
-                PairingSheetView(store: store, startPage: .manual)
+                PairingSheetView(store: store, startPage: .manual) { _ in }
             case .tailnetSignIn:
                 TailnetSignInSheetView(store: store, hasStarted: true)
             case .displayFocus:

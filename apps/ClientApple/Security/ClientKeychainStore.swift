@@ -451,4 +451,11 @@ struct ParsedManualPairing: Equatable, Sendable {
 enum PairingRequest: Equatable, Sendable {
     case qr(PairingPayload)
     case manual(ParsedManualPairing)
+
+    var isTyped: Bool {
+        guard case .manual = self else {
+            return false
+        }
+        return true
+    }
 }

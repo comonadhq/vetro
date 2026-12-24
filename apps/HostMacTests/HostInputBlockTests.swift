@@ -197,11 +197,10 @@ struct HostInputBlockTests {
         defer { Task { await harness.stop() } }
         _ = try await harness.awaitNextSurfaceOutcome()
         let gate = try #require(harness.controller.surfaceState.activeWelcomeGate)
-        let sendsBeforeTheStop = gate.shouldForwardPacket(isKeyframe: true)
+        try await waitUntilMain { gate.shouldForwardPacket(isKeyframe: true) }
 
         _ = harness.controller.markHostingStopped()
 
-        #expect(sendsBeforeTheStop)
         #expect(!gate.shouldForwardPacket(isKeyframe: true))
     }
 

@@ -80,7 +80,7 @@ final class PrivacySnapshotUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Secret Studio Mac"].exists)
         XCTAssertFalse(app.staticTexts["Secret banner error"].exists)
         XCTAssertFalse(app.buttons["lobby.settingsButton"].exists)
-        XCTAssertFalse(app.buttons["lobby.pairButton"].exists)
+        XCTAssertFalse(app.buttons["lobby.addMacButton"].exists)
 
         var auditIssues: [String] = []
         let auditTypes: XCUIAccessibilityAuditType = [
@@ -102,7 +102,7 @@ final class PrivacySnapshotUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Secret Studio Mac"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Secret banner error"].exists)
         XCTAssertTrue(app.buttons["lobby.settingsButton"].exists)
-        XCTAssertTrue(app.buttons["lobby.pairButton"].exists)
+        XCTAssertTrue(app.buttons["lobby.addMacButton"].exists)
         XCTAssertFalse(lockedTitle.exists)
     }
 

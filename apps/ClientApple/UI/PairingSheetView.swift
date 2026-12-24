@@ -1,85 +1,5 @@
 import SwiftUI
 
-enum PairingAuthRetrySource: Equatable, Sendable {
-    case qrURI(String)
-    case manual(ManualPairingInput)
-}
-
-struct PairingCloudflareAuthPrompt: Identifiable, Equatable, Sendable {
-    let id: UUID
-    let hostname: String
-    let retrySource: PairingAuthRetrySource?
-
-    init(id: UUID = UUID(), hostname: String, retrySource: PairingAuthRetrySource?) {
-        self.id = id
-        self.hostname = hostname
-        self.retrySource = retrySource
-    }
-}
-
-struct PairingCloudflareAuthState: Equatable, Sendable {
-    var presentedPrompt: PairingCloudflareAuthPrompt?
-    var pendingRetryPrompt: PairingCloudflareAuthPrompt?
-
-    mutating func clearAll() {
-        presentedPrompt = nil
-        pendingRetryPrompt = nil
-    }
-
-    mutating func recordAuthRequired(hostname: String, retrySource: PairingAuthRetrySource) {
-        let prompt = PairingCloudflareAuthPrompt(hostname: hostname, retrySource: retrySource)
-        pendingRetryPrompt = prompt
-        presentedPrompt = prompt
-    }
-
-    mutating func openPendingRetryPrompt() {
-        guard let pending = pendingRetryPrompt else {
-            return
-        }
-        let freshPresentation = PairingCloudflareAuthPrompt(
-            hostname: pending.hostname,
-            retrySource: pending.retrySource
-        )
-        pendingRetryPrompt = freshPresentation
-        presentedPrompt = freshPresentation
-    }
-
-    mutating func openManualConfiguration(forHostname hostname: String, currentManualInput: ManualPairingInput) {
-        let retrySource: PairingAuthRetrySource? = if let pending = pendingRetryPrompt,
-                                                      pending.hostname.lowercased() == hostname.lowercased(),
-                                                      case let .manual(savedInput) = pending.retrySource,
-                                                      savedInput == currentManualInput {
-            .manual(savedInput)
-        } else {
-            nil
-        }
-        presentedPrompt = PairingCloudflareAuthPrompt(hostname: hostname, retrySource: retrySource)
-    }
-
-    mutating func dismissPresented() {
-        presentedPrompt = nil
-    }
-
-    mutating func consumeRetryOnSave(for prompt: PairingCloudflareAuthPrompt) -> PairingAuthRetrySource? {
-        guard presentedPrompt?.id == prompt.id else {
-            return nil
-        }
-        presentedPrompt = nil
-        guard let retrySource = prompt.retrySource else {
-            if pendingRetryPrompt?.hostname.lowercased() == prompt.hostname.lowercased() {
-                pendingRetryPrompt = nil
-            }
-            return nil
-        }
-        if pendingRetryPrompt?.id == prompt.id
-            || (pendingRetryPrompt?.hostname.lowercased() == prompt.hostname.lowercased()
-                && pendingRetryPrompt?.retrySource == retrySource) {
-            pendingRetryPrompt = nil
-        }
-        return retrySource
-    }
-}
-
 enum PairingSheetPage: Sendable {
     case scanner
     case manual
@@ -87,58 +7,59 @@ enum PairingSheetPage: Sendable {
 
 struct PairingSheetView: View {
     let store: WorkspaceStore
+    let macName: String?
+    let onPaired: (PairedHostRecord) -> Void
     @Environment(\.dismiss) private var dismiss
 
     @State private var page: PairingSheetPage
     @State private var qrURIText = ""
     @State private var manualInput = ManualPairingInput()
-    @State private var errorMessage: LocalizedStringResource?
-    @State private var isPairing = false
-    @State private var scanResetToken = 0
-    @State private var pairingTask: Task<Void, Never>?
-    @State private var authState = PairingCloudflareAuthState()
-    @State private var joinedHost: PairedHostRecord?
-    @State private var updateNotice: LocalizedStringResource?
+    @State private var attempt: PairingAttempt
 
-    init(store: WorkspaceStore, startPage: PairingSheetPage = .scanner) {
+    init(
+        store: WorkspaceStore,
+        macName: String? = nil,
+        startPage: PairingSheetPage = .scanner,
+        attempt: PairingAttempt = PairingAttempt(),
+        onPaired: @escaping (PairedHostRecord) -> Void
+    ) {
         self.store = store
+        self.macName = macName
+        self.onPaired = onPaired
         _page = State(initialValue: startPage)
+        _attempt = State(initialValue: attempt)
     }
 
     var body: some View {
         KitSheet(
             title: sheetTitle,
             subtitle: sheetSubtitle,
-            onBack: joinedHost == nil && page == .manual ? { page = .scanner } : nil,
+            onBack: page == .manual ? { show(.scanner) } : nil,
             onClose: {
-                cancelPairing()
+                attempt.cancel()
                 dismiss()
             },
             content: {
-                if let joinedHost {
-                    joinedHostPage(joinedHost)
-                } else {
-                    switch page {
-                    case .scanner: scannerPage
-                    case .manual: manualPage
-                    }
+                switch page {
+                case .scanner: scannerPage
+                case .manual: manualPage
                 }
             }
         )
         .onDisappear {
-            cancelPairing()
+            attempt.cancel()
         }
         .onChange(of: store.pendingTailnetPairingStep()) { _, step in
             resumePendingTailnetPairing(step)
         }
         .sheet(
             item: Binding(
-                get: { authState.presentedPrompt },
+                get: { attempt.auth.presentedPrompt },
                 set: { newValue in
                     if newValue == nil {
-                        authState.dismissPresented()
+                        attempt.auth.dismissPresented()
                     } else {
-                        authState.presentedPrompt = newValue
+                        attempt.auth.presentedPrompt = newValue
                     }
                 }
             )
@@ -150,21 +71,17 @@ struct PairingSheetView: View {
     }
 
     private var sheetTitle: LocalizedStringResource {
-        guard joinedHost == nil else {
-            return "Paired"
-        }
-        return switch page {
+        switch page {
         case .scanner: "Pair Mac"
         case .manual: "Enter Details"
         }
     }
 
-    private var sheetSubtitle: LocalizedStringResource? {
-        guard joinedHost == nil else {
-            return nil
-        }
-        return switch page {
-        case .scanner: "Open Pair Device in Vetro for Mac on your Mac, then scan its code."
+    private var sheetSubtitle: LocalizedStringResource {
+        switch page {
+        case .scanner:
+            macName.map { "Open Pair Device in Vetro for Mac on \($0), then scan its code." }
+                ?? "Open Pair Device in Vetro for Mac on your Mac, then scan its code."
         case .manual: "Copy each value from the manual details in Vetro for Mac."
         }
     }
@@ -179,92 +96,24 @@ struct PairingSheetView: View {
     }
 
     private func handleCloudflareAuthSaved(for prompt: PairingCloudflareAuthPrompt) {
-        let retry = authState.consumeRetryOnSave(for: prompt)
-        if retry != nil {
-            errorMessage = nil
-        }
-        switch retry {
-        case let .qrURI(uri):
-            submitQRURI(uri)
-        case let .manual(savedInput):
-            submitManualPairing(savedInput)
-        case nil:
-            break
+        if let retry = attempt.auth.consumeRetryOnSave(for: prompt) {
+            pair(retry)
         }
     }
 
-    private func cancelPairing() {
-        pairingTask?.cancel()
-        pairingTask = nil
+    private func show(_ next: PairingSheetPage) {
+        attempt.changePage()
+        page = next
     }
 
-    private func handlePairingError(
-        _ error: ClientPairingError,
-        retrySource: PairingAuthRetrySource
-    ) {
-        if Task.isCancelled {
-            return
-        }
-        switch error {
-        case .tierLimitReached, .routeNeedsPersonal:
-            dismiss()
-            return
-        case .cameraPermissionDenied, .invalidQRCode, .invalidManualInput, .expiredPayload, .persistenceFailed,
-             .transportFailed, .tailnetPeerDenied, .cloudflareAccessRequired, .hostAppOutdated, .clientAppOutdated:
-            break
-        }
-        if error == .hostAppOutdated || error == .clientAppOutdated {
-            updateNotice = error.userMessage
-            scanResetToken &+= 1
-            return
-        }
-        if case let .cloudflareAccessRequired(hostname, _) = error {
-            authState.recordAuthRequired(hostname: hostname, retrySource: retrySource)
-        }
-        errorMessage = error.userMessage
-        scanResetToken &+= 1
+    private func pair(_ source: PairingAuthRetrySource) {
+        attempt.start(source, in: store, onEnd: finish)
     }
 
-    private func submitQRURI(_ rawURI: String) {
-        guard !isPairing else {
-            return
-        }
-        errorMessage = nil
-        updateNotice = nil
-        authState.clearAll()
-        isPairing = true
-        pairingTask = Task {
-            defer {
-                isPairing = false
-                pairingTask = nil
-            }
-            do throws(ClientPairingError) {
-                let record = try await store.pairWithQRURI(rawURI)
-                finishPairing(record)
-            } catch {
-                handlePairingError(error, retrySource: .qrURI(rawURI))
-            }
-        }
-    }
-
-    private func submitManualPairing(_ input: ManualPairingInput) {
-        guard !isPairing else {
-            return
-        }
-        errorMessage = nil
-        authState.clearAll()
-        isPairing = true
-        pairingTask = Task {
-            defer {
-                isPairing = false
-                pairingTask = nil
-            }
-            do throws(ClientPairingError) {
-                _ = try await store.pairWithManualInput(input)
-                dismiss()
-            } catch {
-                handlePairingError(error, retrySource: .manual(input))
-            }
+    private func finish(_ end: PairingEnd) {
+        switch end {
+        case let .paired(record): onPaired(record)
+        case .needsPersonal: dismiss()
         }
     }
 }
@@ -278,15 +127,18 @@ private extension PairingSheetView {
             palette.card.color
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
-                    QRCameraScannerView(
-                        resetToken: scanResetToken,
-                        onScannedCode: { code in
-                            submitQRURI(code)
-                        },
-                        onCameraError: { error in
-                            errorMessage = error.userMessage
-                        }
-                    )
+                    if attempt.needsTap(in: store) {
+                        StoppedScannerView { attempt.lookAgain(in: store) }
+                    } else {
+                        QRCameraScannerView(
+                            onScannedCode: { code in
+                                attempt.scanned(code, in: store, onEnd: finish)
+                            },
+                            onCameraError: { error in
+                                attempt.showCameraError(error.userMessage)
+                            }
+                        )
+                    }
                 }
                 .overlay {
                     ViewfinderCorners()
@@ -298,7 +150,7 @@ private extension PairingSheetView {
                 .frame(maxWidth: 440)
                 .frame(maxWidth: .infinity)
             Button {
-                page = .manual
+                show(.manual)
             } label: {
                 Text(QRCameraScannerView.manualEntryButtonTitle)
                     .font(.body.weight(.semibold))
@@ -329,9 +181,9 @@ private extension PairingSheetView {
                         .autocorrectionDisabled()
                 }
                 KitActionRow(title: "Pair from Link") {
-                    submitQRURI(qrURIText)
+                    pair(.qrURI(qrURIText))
                 }
-                .disabled(isPairing || qrURIText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(attempt.isRunning || qrURIText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             KitSection(header: "Mac", footer: "An IP address needs a port. A cf:// or cfq:// address needs no port.") {
                 KitFieldRow(title: "Address") {
@@ -348,7 +200,7 @@ private extension PairingSheetView {
                 }
                 if let cfHostname = parsedManualCloudflareHostname {
                     KitActionRow(title: "Configure Cloudflare Access") {
-                        authState.openManualConfiguration(
+                        attempt.auth.openManualConfiguration(
                             forHostname: cfHostname,
                             currentManualInput: manualInput
                         )
@@ -370,10 +222,10 @@ private extension PairingSheetView {
                         .autocorrectionDisabled()
                 }
             }
-            KitPrimaryButton(title: isPairing ? "Waiting for Mac Approval..." : "Pair Manually") {
-                submitManualPairing(manualInput)
+            KitPrimaryButton(title: attempt.isRunning ? "Waiting for Mac Approval..." : "Pair Manually") {
+                pair(.manual(manualInput))
             }
-            .disabled(isPairing)
+            .disabled(attempt.isRunning)
         }
     }
 
@@ -382,7 +234,7 @@ private extension PairingSheetView {
             KitCard {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .blue),
-                    title: provisionalSAS == nil ? "Completing Noise pairing..." : "Confirm Code on Mac"
+                    title: provisionalSAS == nil ? "Pairing..." : "Confirm Code on Mac"
                 ) {
                     if let provisionalSAS {
                         Text(verbatim: provisionalSAS)
@@ -392,8 +244,21 @@ private extension PairingSheetView {
                 }
             }
         }
-        if let updateNotice {
+        if let updateNotice = attempt.updateNotice {
             PairingUpdateNoticeView(message: updateNotice)
+        }
+        if let notice = attempt.notice(on: page, waiting: store.pendingTailnetPairing) {
+            KitCard {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .red),
+                    title: notice
+                )
+                if notice == attempt.errorMessage, let pendingPrompt = attempt.auth.pendingRetryPrompt {
+                    KitActionRow(title: "Configure Cloudflare Access (\(pendingPrompt.hostname))") {
+                        attempt.auth.openPendingRetryPrompt()
+                    }
+                }
+            }
         }
         if let pending = store.pendingTailnetPairing,
            case let .waitForReach(reach)? = store.pendingTailnetPairingStep() {
@@ -404,61 +269,12 @@ private extension PairingSheetView {
                 retryHost: nil,
                 onUpgrade: openUpgrade
             )
-        } else if let errorMessage {
-            KitCard {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .red),
-                    title: errorMessage
-                )
-                if let pendingPrompt = authState.pendingRetryPrompt {
-                    KitActionRow(title: "Configure Cloudflare Access (\(pendingPrompt.hostname))") {
-                        authState.openPendingRetryPrompt()
-                    }
-                }
-            }
-        }
-    }
-
-    func joinedHostPage(_ host: PairedHostRecord) -> some View {
-        KitScrollPage {
-            VStack(spacing: 6) {
-                KitGlyphTile(systemImage: "laptopcomputer", tint: .green, size: 64)
-                    .padding(.bottom, 6)
-                Text(verbatim: host.hostName)
-                    .font(.title2.bold())
-                    .foregroundStyle(palette.textPrimary.color)
-                if let address = host.endpoints.first {
-                    Text(verbatim: address)
-                        .font(.subheadline.monospaced())
-                        .foregroundStyle(palette.textSecondary.color)
-                        .textSelection(.enabled)
-                }
-            }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            TailnetJoinCardView(
-                store: store,
-                reach: store.tailnetReach(for: host),
-                hostName: host.hostName,
-                retryHost: host,
-                onUpgrade: openUpgrade
-            )
         }
     }
 
     func openUpgrade(_ reason: UpgradePromptReason) {
         store.upgradePromptReason = reason
         dismiss()
-    }
-
-    func finishPairing(_ record: PairedHostRecord) {
-        let reach = store.tailnetReach(for: record)
-        guard TailnetJoinCard(reach: reach, hostName: record.hostName, isStalled: false) != nil else {
-            dismiss()
-            return
-        }
-        joinedHost = record
     }
 
     func resumePendingTailnetPairing(_ step: PendingTailnetPairingStep?) {
@@ -468,14 +284,40 @@ private extension PairingSheetView {
         switch step {
         case .pair:
             store.pendingTailnetPairing = nil
-            submitQRURI(pending.uri)
+            pair(.qrURI(pending.uri))
         case .rescan:
             store.pendingTailnetPairing = nil
-            errorMessage = "Sign-in took longer than the pairing code lasts. Scan the new code on your Mac."
-            scanResetToken &+= 1
+            attempt.askForNewCode(
+                after: pending.uri,
+                because: "Sign-in took longer than the pairing code lasts. Scan the new code on your Mac."
+            )
         case .waitForReach, nil:
             break
         }
+    }
+}
+
+private struct StoppedScannerView: View {
+    let onScan: () -> Void
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "qrcode.viewfinder")
+                .font(.system(size: 64, weight: .light))
+                .foregroundStyle(palette.textSecondary.color)
+                .accessibilityHidden(true)
+            Button(action: onScan) {
+                Text("Scan the Code")
+                    .font(.body.weight(.semibold))
+                    .padding(.horizontal, 12)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(KitTint.blue.color)
+            .controlSize(.large)
+            .accessibilityIdentifier("pairing.scanButton")
+        }
+        .padding(KitMetrics.rowInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

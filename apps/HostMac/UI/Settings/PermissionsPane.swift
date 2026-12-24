@@ -32,12 +32,10 @@ enum HostPermission: CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var settingsURL: URL? {
+    var connectStep: HostConnectStep {
         switch self {
-        case .screenRecording:
-            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
-        case .accessibility:
-            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        case .screenRecording: .openScreenRecording
+        case .accessibility: .openAccessibility
         }
     }
 }
@@ -212,9 +210,9 @@ struct PermissionsPane: View {
         return HStack(spacing: 10) {
             Text(controller.permissionStateWord(permission))
                 .foregroundStyle(isNotAllowed ? palette.textDestructive.color : palette.textSecondary.color)
-            if isNotAllowed, let url = permission.settingsURL {
+            if isNotAllowed {
                 Button("Open System Settings") {
-                    NSWorkspace.shared.open(url)
+                    controller.openSystemSettings(for: permission.connectStep)
                 }
                 .buttonStyle(.kit())
             }

@@ -2,8 +2,10 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import SwiftUI
 import Testing
 import TransportCore
+import UIKit
 @testable import VetroClient
 
 @MainActor
@@ -237,7 +239,7 @@ struct ClientTailnetJoinTests {
         #expect(try await store.hostStore.loadHosts().isEmpty)
     }
 
-    private static func pairingURI(version: Int) throws -> String {
+    static func pairingURI(version: Int) throws -> String {
         let payload = try PairingPayload(
             hostPublicKey: NoisePrivateKey().publicKey,
             preSharedKey: NoisePreSharedKey.generate(),
@@ -269,7 +271,7 @@ struct ClientTailnetJoinTests {
         }
     }
 
-    private func makeJoinStore(
+    func makeJoinStore(
         driver: RecordingTailnetNodeDriver,
         billing: CountingStoreKitClient?,
         tailnetSettings: ClientTailnetSettings,
@@ -283,7 +285,7 @@ struct ClientTailnetJoinTests {
         )
     }
 
-    private func makeJoinStore(
+    func makeJoinStore(
         driver: RecordingTailnetNodeDriver,
         billing: CountingStoreKitClient?,
         tailnetSettings: ClientTailnetSettings,
@@ -298,7 +300,10 @@ struct ClientTailnetJoinTests {
             identityStore: ClientIdentityStore(backend: keychain),
             groupStore: DeviceGroupStore(backend: keychain),
             entitlementAdapter: entitlement,
-            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            faceIDLockController: FaceIDLockController(
+                authPort: OpenAuthPort(),
+                preferences: InMemoryClientPreferenceBackend()
+            ),
             enableBonjour: false,
             clock: { 1500 },
             transportFactory: transportFactory,
@@ -306,5 +311,15 @@ struct ClientTailnetJoinTests {
             tailnetSettings: tailnetSettings,
             networkPathMonitor: nil
         )
+    }
+}
+
+struct OpenAuthPort: BiometricAuthPort {
+    func canEvaluateBiometrics() -> Bool {
+        true
+    }
+
+    func authenticate(reason _: String) async -> BiometricAuthOutcome {
+        .authenticated
     }
 }

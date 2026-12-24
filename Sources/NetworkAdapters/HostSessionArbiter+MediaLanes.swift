@@ -2,6 +2,13 @@ import CoreProtocol
 import Foundation
 import TransportCore
 
+struct MediaRegistrationHooks: Sendable {
+    let sessionRegistrar: HostSessionArbiter.MediaSubsessionRegistrar?
+    let probeRegistrar: HostSessionArbiter.MediaProbeRegistrar?
+
+    static let none = Self(sessionRegistrar: nil, probeRegistrar: nil)
+}
+
 struct QuicLane: Hashable {
     let sessionID: UUID
     let channel: ChannelKind

@@ -47,7 +47,8 @@
     "docs/reference/still-screen-contract.md",
     "docs/reference/mac-self-start-contract.md",
     "docs/reference/b23-s1-menu-search-contract.md",
-    "docs/reference/b20-s2-device-display-contract.md"
+    "docs/reference/b20-s2-device-display-contract.md",
+    "docs/reference/b20-s3-first-run-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -252,6 +253,7 @@
     "apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift",
     "apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift",
     "scripts/build-tailnet-xcframework.test.sh",
+    ".github/workflows/app-path-filter.test.sh",
     "Tests/NetworkAdaptersTests/TailnetPeerRecheckTests.swift",
     "Tests/NetworkAdaptersTests/TailnetStateKeyRenewalTests.swift",
     "Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetWhoisFailureMappingTests.swift",
@@ -276,7 +278,12 @@
     "apps/ClientAppleTests/DisplayFitTests.swift",
     "apps/ClientAppleTests/ClientDeviceDisplayTests.swift",
     "apps/HostMacTests/HostVetroDisplayTests.swift",
-    "apps/ClientAppleTests/DeviceDisplayViewTests.swift"
+    "apps/ClientAppleTests/DeviceDisplayViewTests.swift",
+    "apps/ClientAppleTests/PairingSheetTests.swift",
+    "apps/ClientAppleTests/FirstRunPairingTests.swift",
+    "apps/ClientAppleTests/ClientTailnetJoinTests.swift",
+    "apps/HostMacTests/HostPairingApprovalTests.swift",
+    "apps/HostMacTests/HostPairDeviceSheetTests.swift"
   ],
   "links": [
     {
@@ -1739,6 +1746,12 @@
       ]
     },
     {
+      "criterion": "CI-MAC-1",
+      "controls": [
+        "ci-one-mac-at-a-time"
+      ]
+    },
+    {
       "criterion": "CI-LIBRARY-1",
       "controls": [
         "ci-library-check"
@@ -2014,6 +2027,81 @@
         "host-vetro-stop",
         "host-vetro-stop-window",
         "host-vetro-stop-look"
+      ]
+    },
+    {
+      "criterion": "FIRST-OPEN-1",
+      "controls": [
+        "client-pair-opens-session",
+        "client-pair-root"
+      ]
+    },
+    {
+      "criterion": "FIRST-STOP-1",
+      "controls": [
+        "client-pair-close-no-session",
+        "client-pair-close-forgets",
+        "client-pair-lock"
+      ]
+    },
+    {
+      "criterion": "FIRST-WORDS-1",
+      "controls": [
+        "client-setup-plain-words",
+        "client-setup-plain-texts",
+        "client-typed-words",
+        "client-mac-button-name",
+        "client-pair-answer",
+        "client-pair-reason-shows"
+      ]
+    },
+    {
+      "criterion": "FIRST-DIGITS-1",
+      "controls": [
+        "client-code-only-when-asked"
+      ]
+    },
+    {
+      "criterion": "FIRST-TRUST-1",
+      "controls": [
+        "client-nearby-macs",
+        "client-pair-address",
+        "client-pair-address-sheet"
+      ]
+    },
+    {
+      "criterion": "FIRST-PERMIT-1",
+      "controls": [
+        "host-pair-permission",
+        "host-pair-permission-ask",
+        "host-pair-return",
+        "host-pair-quit"
+      ]
+    },
+    {
+      "criterion": "FIRST-CODE-1",
+      "controls": [
+        "host-pair-no-new-code",
+        "host-pair-status",
+        "host-pair-late-success"
+      ]
+    },
+    {
+      "criterion": "FIRST-RETRY-1",
+      "controls": [
+        "client-pair-scan-again",
+        "client-pair-dead-code",
+        "client-pair-waiting-camera",
+        "host-pair-refused-code",
+        "host-pair-hides-used",
+        "host-pair-used-code",
+        "pairing-events"
+      ]
+    },
+    {
+      "criterion": "FIRST-BUSY-1",
+      "controls": [
+        "host-pair-busy-line"
       ]
     }
   ],

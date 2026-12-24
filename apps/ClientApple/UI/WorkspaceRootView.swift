@@ -27,7 +27,6 @@ struct WorkspaceRootView: View {
     @State var showingSettingsSheet = false
     @State var detailsHost: PairedHostRecord?
     @State var pendingSheet: PendingRootSheet?
-    @State var showingPairingSheet = false
     @State var showingInputCheck = false
     @State var showingGroupManager = false
     @State var showingFileImporter = false
@@ -78,7 +77,7 @@ struct WorkspaceRootView: View {
                 WorkspaceLobbyView(
                     store: store,
                     onOpenSettings: { showingSettingsSheet = true },
-                    onOpenPairing: { showingPairingSheet = true },
+                    onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
                     onOpenMacDetails: { detailsHost = $0 },
                     onOpenConnectionCheck: { connectionCheckHost = $0 },
                     onOpenCloudflareAuth: { cloudflareAuthHostname = $0 },
@@ -130,8 +129,11 @@ struct WorkspaceRootView: View {
                 onOpenTailnetSignIn: { queueAfterDetails(.tailnetSignIn($0)) }
             )
         }
-        .sheet(isPresented: unlockedSheetBinding($showingPairingSheet)) {
-            PairingSheetView(store: store)
+        .sheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: pairingSheetDidClose) { entry in
+            PairingSheetView(store: store, macName: entry.macName) { record in
+                pendingSheet = .connect(record)
+                store.pairingEntry = nil
+            }
         }
         .sheet(isPresented: unlockedSheetBinding($showingInputCheck)) {
             InputCheckSheetView(store: store)
@@ -288,6 +290,11 @@ struct WorkspaceRootView: View {
                 dismissAllSheetsForLock()
             }
         }
+        .onChange(of: store.pairingEntry) { previous, entry in
+            if previous == nil, entry != nil {
+                dismissSheetsExceptPairing(clearUpgradePrompt: true)
+            }
+        }
         .onChange(of: store.surfaceLaunchSheetDismissal) { _, dismissal in
             dismissSheets(clearUpgradePrompt: !dismissal.preserveUpgradePrompt)
         }
@@ -320,7 +327,7 @@ extension WorkspaceRootView {
                 || isMacPanelPresented
                 || store.menus.isSheetPresented
                 || detailsHost != nil
-                || showingPairingSheet
+                || store.pairingEntry != nil
                 || showingInputCheck
                 || showingGroupManager
                 || showingFileImporter
@@ -408,6 +415,10 @@ private extension WorkspaceRootView {
         )
     }
 
+    var pairingEntryBinding: Binding<PairingEntry?> {
+        Binding(get: { store.pairingEntry }, set: { store.pairingEntry = $0 })
+    }
+
     func queueAfterSettings(_ next: PendingRootSheet) {
         pendingSheet = next
         showingSettingsSheet = false
@@ -423,13 +434,17 @@ private extension WorkspaceRootView {
     }
 
     func dismissSheets(clearUpgradePrompt: Bool) {
+        store.pairingEntry = nil
+        dismissSheetsExceptPairing(clearUpgradePrompt: clearUpgradePrompt)
+    }
+
+    func dismissSheetsExceptPairing(clearUpgradePrompt: Bool) {
         showingSettingsSheet = false
         isToolFanOpen = false
         isMacPanelPresented = false
         store.closeMenuSearch()
         detailsHost = nil
         pendingSheet = nil
-        showingPairingSheet = false
         showingInputCheck = false
         showingGroupManager = false
         showingFileImporter = false
@@ -448,6 +463,11 @@ private extension WorkspaceRootView {
         }
     }
 
+    func pairingSheetDidClose() {
+        store.pendingTailnetPairing = nil
+        presentPendingSheet()
+    }
+
     func presentPendingSheet() {
         guard !store.faceIDLockController.shouldBlockVideoFrames, let next = pendingSheet else {
             pendingSheet = nil
@@ -456,9 +476,14 @@ private extension WorkspaceRootView {
         pendingSheet = nil
         switch next {
         case let .connect(host):
-            Task { try? await store.connect(to: host) }
+            Task {
+                guard !store.faceIDLockController.shouldBlockVideoFrames else {
+                    return
+                }
+                try? await store.connect(to: host)
+            }
         case .pairing:
-            showingPairingSheet = true
+            store.pairingEntry = PairingEntry()
         case .groupManager:
             showingGroupManager = true
         case let .connectionCheck(host):

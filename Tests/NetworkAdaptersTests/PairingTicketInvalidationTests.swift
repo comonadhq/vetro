@@ -170,6 +170,52 @@ struct PairingTicketInvalidationTests {
         )
     }
 
+    @Test("The Host reports the use of a code and a failure, and a replay reports nothing [control:pairing-events]")
+    func hostReportsTheUseOfACode() async throws {
+        let hostKey = NoisePrivateKey()
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: InMemoryPeerStore())
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+        let events = Mutex<[String]>([])
+        await server.setSessionEventHandler { event in
+            switch event {
+            case .connected: events.withLock { $0.append("connected") }
+            case let .pairingStarted(offerID): events.withLock { $0.append("started \(offerID)") }
+            case let .pairingFailed(offerID): events.withLock { $0.append("failed \(offerID)") }
+            case .disconnected: break
+            }
+        }
+        let (owner, guest, late) = (ClientQuicTransport(), ClientQuicTransport(), ClientQuicTransport())
+        defer { Task { for client in [owner, guest, late] { await client.close() } } }
+        let first = await server.beginPairing(mode: .qrCode)
+        _ = try await owner.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: first.preSharedKey,
+            clientName: "Owner"
+        )
+        let deadline = deadlineFromNow(seconds: 2)
+        while !events.withLock({ $0.contains("connected") }), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let second = await server.beginPairing(mode: .qrCode)
+        for (client, refusal) in [(guest, NetworkAdapterError.hostBusy), (late, .pairingTokenReplayed)] {
+            await #expect(throws: refusal) {
+                _ = try await client.pair(
+                    host: "127.0.0.1",
+                    port: port,
+                    hostPublicKey: hostKey.publicKey,
+                    preSharedKey: second.preSharedKey,
+                    clientName: "Guest"
+                )
+            }
+        }
+        #expect(events.withLock { $0 } == [
+            "started \(first.offerID)", "connected", "started \(second.offerID)", "failed \(second.offerID)"
+        ])
+    }
+
     @Test("Ending pairing during an in-flight manual SAS prompt rejects the pairing")
     func endPairingRejectsInFlightManualSAS() async throws {
         let hostKey = NoisePrivateKey()

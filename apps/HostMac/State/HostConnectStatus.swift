@@ -117,12 +117,19 @@ extension HostConnectStatus {
         return nil
     }
 
-    private static func listeningStatus(_ input: HostConnectStatusInput) -> Self {
+    static func missingPermission(_ input: HostConnectStatusInput) -> Self? {
         if input.needsScreenRecording {
             return limited("A phone can connect, but it gets no picture. Allow Screen Recording.", .openScreenRecording)
         }
         if input.needsAccessibility {
             return limited("A phone can connect, but it can only watch. Allow Accessibility.", .openAccessibility)
+        }
+        return nil
+    }
+
+    private static func listeningStatus(_ input: HostConnectStatusInput) -> Self {
+        if let missing = missingPermission(input) {
+            return missing
         }
         if let phone = input.connectedPhone {
             return ready("\(phone) is connected.")
@@ -144,8 +151,30 @@ extension HostConnectStatus {
 }
 
 extension HostSessionController {
+    var missingPermission: HostConnectStatus? {
+        HostConnectStatus.missingPermission(connectStatusInput(needsLoginItemApproval: false))
+    }
+
+    var busyPairingLine: String? {
+        activePeerName.map { "\($0) controls this Mac. End its Session before you pair another device." }
+    }
+
     func connectStatus(needsLoginItemApproval: Bool) -> HostConnectStatus {
-        HostConnectStatus(HostConnectStatusInput(
+        HostConnectStatus(connectStatusInput(needsLoginItemApproval: needsLoginItemApproval))
+    }
+
+    func requestPermission(for step: HostConnectStep) {
+        switch step {
+        case .openScreenRecording:
+            noteScreenRecordingRequest()
+            screenRecordingChecker.requestScreenRecording()
+        case .openAccessibility: accessibilityChecker.requestAccessibility()
+        case .openSetup, .startSharing, .tryAgain, .pairDevice, .openNetworkSettings, .openLoginItems: break
+        }
+    }
+
+    private func connectStatusInput(needsLoginItemApproval: Bool) -> HostConnectStatusInput {
+        HostConnectStatusInput(
             wish: sharing.wish,
             devices: sharing.devices,
             isPairing: sharing.setupWork.contains(.pairing),
@@ -159,6 +188,6 @@ extension HostSessionController {
             isViewOnly: isViewOnly,
             hasRemoteRoute: tailscaleRoute != nil || cloudflareState.activeRoute != nil,
             connectedPhone: activePeerName
-        ))
+        )
     }
 }

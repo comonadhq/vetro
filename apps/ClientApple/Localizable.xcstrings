@@ -715,7 +715,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ hat keine Tailnet-Route. Öffne zum Hinzufügen in den Einstellungen von Vetro für Mac auf dem Mac „Gerät koppeln“ und scanne den Code."
+            "value" : "%@ hat keine Tailnet-Route. Öffne zum Hinzufügen in den Einstellungen von Vetro für Mac auf dem Mac „Pair Device“ und scanne den Code."
           }
         },
         "en-GB" : {
@@ -727,43 +727,43 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ no tiene ruta de tailnet. Para añadir una, abre Vincular dispositivo en los ajustes de Vetro para Mac en el Mac y escanea su código."
+            "value" : "%@ no tiene ruta de tailnet. Para añadir una, abre “Pair Device” en los ajustes de Vetro para Mac en el Mac y escanea su código."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ n’a pas d’itinéraire tailnet. Pour en ajouter un, ouvrez Jumeler un appareil dans les réglages de Vetro pour Mac sur le Mac et scannez son code."
+            "value" : "%@ n’a pas d’itinéraire tailnet. Pour en ajouter un, ouvrez « Pair Device » dans les réglages de Vetro pour Mac sur le Mac et scannez son code."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non ha un percorso tailnet. Per aggiungerne uno, apri Abbina dispositivo nelle impostazioni di Vetro per Mac sul Mac e scansiona il codice."
+            "value" : "%@ non ha un percorso tailnet. Per aggiungerne uno, apri “Pair Device” nelle impostazioni di Vetro per Mac sul Mac e scansiona il codice."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ には tailnet ルートがありません。追加するには、Mac の Mac用Vetro の設定で「デバイスをペアリング」を開き、コードをスキャンしてください。"
+            "value" : "%@ には tailnet ルートがありません。追加するには、Mac の Mac用Vetro の設定で「Pair Device」を開き、コードをスキャンしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@에 tailnet 경로가 없습니다. 추가하려면 Mac의 Mac용 Vetro 설정에서 기기 페어링을 열고 코드를 스캔하세요."
+            "value" : "%@에 tailnet 경로가 없습니다. 추가하려면 Mac의 Mac용 Vetro 설정에서 ‘Pair Device’를 열고 코드를 스캔하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ não tem rota de tailnet. Para adicionar uma, abra Emparelhar Dispositivo nos ajustes do Vetro para Mac no Mac e escaneie o código."
+            "value" : "%@ não tem rota de tailnet. Para adicionar uma, abra “Pair Device” nos ajustes do Vetro para Mac no Mac e escaneie o código."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 没有 tailnet 路由。若要添加，请在 Mac 上打开 Mac 版 Vetro 设置中的“配对设备”并扫描其配对码。"
+            "value" : "%@ 没有 tailnet 路由。若要添加，请在 Mac 上打开 Mac 版 Vetro 设置中的“Pair Device”并扫描其配对码。"
           }
         }
       }
@@ -3725,6 +3725,65 @@
         }
       }
     },
+    "Another device controls this Mac. End that Session, then pair again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein anderes Gerät steuert diesen Mac. Beende diese Sitzung und kopple erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another device controls this Mac. End that Session, then pair again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro dispositivo controla este Mac. Finaliza esa sesión y vuelve a enlazar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre appareil contrôle ce Mac. Terminez cette session, puis recommencez le jumelage."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un altro dispositivo controlla questo Mac. Termina quella sessione, quindi ripeti l’abbinamento."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のデバイスがこのMacを操作しています。そのセッションを終了してから、もう一度ペアリングしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 기기가 이 Mac을 제어하고 있습니다. 해당 세션을 종료한 다음 다시 페어링하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro dispositivo controla este Mac. Encerre essa sessão e emparelhe novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一台设备正在控制此 Mac。请结束该会话，然后重新配对。"
+          }
+        }
+      }
+    },
     "Another Session replaced this connection." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3780,65 +3839,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "另一个会话已替换此连接。"
-          }
-        }
-      }
-    },
-    "Another pairing or connection attempt is already in progress." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein anderer Kopplungs- oder Verbindungsversuch läuft bereits."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Another pairing or connection attempt is already in progress."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya hay otro intento de enlace o conexión en curso."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une autre tentative de jumelage ou de connexion est déjà en cours."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un altro tentativo di abbinamento o connessione è già in corso."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "別のペアリングまたは接続処理がすでに進行中です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 페어링 또는 연결 시도가 이미 진행 중입니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Outra tentativa de emparelhamento ou conexão já está em andamento."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另一项配对或连接尝试正在进行中。"
           }
         }
       }
@@ -6789,65 +6789,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "相机不可用"
-          }
-        }
-      }
-    },
-    "Camera access is required to scan a Mac pairing QR code." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für das Scannen eines Mac-Kopplungs-QR-Codes ist Kamerazugriff erforderlich."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Camera access is required to scan a Mac pairing QR code."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se requiere acceso a la cámara para escanear un código QR de enlace del Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’accès à l’appareil photo est requis pour scanner le code QR de jumelage du Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "È necessario l’accesso alla fotocamera per scansionare il codice QR di abbinamento del Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacのペアリングQRコードをスキャンするにはカメラへのアクセスが必要です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac 페어링 QR 코드를 스캔하려면 카메라 접근 권한이 필요합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "É necessário acesso à câmera para escanear o código QR de emparelhamento do Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要相机权限以扫描 Mac 配对 QR 码。"
           }
         }
       }
@@ -10687,65 +10628,6 @@
         }
       }
     },
-    "Completing Noise pairing..." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noise-Kopplung wird abgeschlossen…"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completing Noise pairing..."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completando enlace Noise…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Finalisation du jumelage Noise…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completamento abbinamento Noise…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noiseペアリングを完了しています…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noise 페어링 완료 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Concluindo emparelhamento Noise…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在完成 Noise 配对…"
-          }
-        }
-      }
-    },
     "Computers" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13283,65 +13165,6 @@
         }
       }
     },
-    "Could not complete pairing handshake: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kopplungs-Handshake fehlgeschlagen: %@"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Could not complete pairing handshake: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo completar el enlace: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de finaliser le jumelage : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile completare l’handshake di abbinamento: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ペアリングのハンドシェイクを完了できませんでした：%@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "페어링 핸드셰이크를 완료할 수 없음: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível concluir o emparelhamento: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法完成配对握手：%@"
-          }
-        }
-      }
-    },
     "Could not connect to %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14459,65 +14282,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法存储到 Mac"
-          }
-        }
-      }
-    },
-    "Could not save pairing credentials in Keychain: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kopplungsdaten konnten nicht im Schlüsselbund gesichert werden: %@"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Could not save pairing credentials in Keychain: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudieron guardar las credenciales de vinculación en el Llavero: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d’enregistrer les identifiants de jumelage dans le Trousseau : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile salvare le credenziali di abbinamento nel Portachiavi: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ペアリング認証情報をキーチェーンに保存できませんでした：%@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "페어링 자격 증명을 키체인에 저장할 수 없습니다: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível salvar as credenciais de emparelhamento nas Chaves: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未能将配对凭据保存到钥匙串：%@"
           }
         }
       }
@@ -16288,65 +16052,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已断开"
-          }
-        }
-      }
-    },
-    "Discovered on LAN" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Im LAN gefunden"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Discovered on LAN"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detectado en LAN"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trouvé sur le LAN"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trovato su LAN"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LANで検出"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LAN에서 발견됨"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Encontrado na LAN"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 LAN 中发现"
           }
         }
       }
@@ -20009,6 +19714,65 @@
         }
       }
     },
+    "Found on This Network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Netzwerk gefunden"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found on This Network"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detectados en esta red"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouvés sur ce réseau"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trovati su questa rete"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このネットワークで見つかったMac"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 네트워크에서 발견됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrados nesta rede"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在此网络中发现"
+          }
+        }
+      }
+    },
     "Four-finger swipe down" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21008,6 +20772,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示简介"
+          }
+        }
+      }
+    },
+    "Get Vetro for Mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro für Mac laden"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get Vetro for Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtén Vetro para Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtenez Vetro pour Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scarica Vetro per Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac用Vetroを入手"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac용 Vetro 받기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtenha o Vetro para Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "获取 Mac 版 Vetro"
           }
         }
       }
@@ -23267,6 +23090,65 @@
         }
       }
     },
+    "Install it on your Mac from the Vetro website. It needs macOS 27." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installiere es auf deinem Mac von der Vetro-Website. Es benötigt macOS 27."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install it on your Mac from the Vetro website. It needs macOS 27."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instálalo en tu Mac desde el sitio web de Vetro. Necesita macOS 27."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installez-le sur votre Mac depuis le site web de Vetro. macOS 27 est requis."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installalo sul tuo Mac dal sito web di Vetro. Richiede macOS 27."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VetroのWebサイトからMacにインストールしてください。macOS 27が必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro 웹사이트에서 Mac에 설치하세요. macOS 27이 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instale no seu Mac pelo site do Vetro. Requer o macOS 27."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 Vetro 网站将其安装到你的 Mac。需要 macOS 27。"
+          }
+        }
+      }
+    },
     "Installed Apps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23617,65 +23499,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无效的 Cloudflare Tunnel 主机名。"
-          }
-        }
-      }
-    },
-    "Invalid pairing QR code: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ungültiger Kopplungs-QR-Code: %@"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invalid pairing QR code: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Código QR de enlace no válido: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code QR de jumelage invalide : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codice QR di abbinamento non valido: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無効なペアリングQRコードです：%@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "잘못된 페어링 QR 코드: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Código QR de emparelhamento inválido: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配对 QR 码无效：%@"
           }
         }
       }
@@ -32353,65 +32176,6 @@
         }
       }
     },
-    "Open Pair Device in Vetro for Mac on your Mac, then scan its code." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffne „Gerät koppeln“ in Vetro für Mac auf deinem Mac und scanne den Code."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Pair Device in Vetro for Mac on your Mac, then scan its code."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre “Enlazar dispositivo” en Vetro para Mac en tu Mac y escanea el código."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez « Jumeler un appareil » dans Vetro pour Mac sur votre Mac, puis scannez le code."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri “Abbina dispositivo” in Vetro per Mac sul tuo Mac, quindi scansiona il codice."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacのMac用Vetroで「デバイスをペアリング」を開き、コードをスキャンしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac의 Mac용 Vetro에서 ‘기기 페어링’을 열고 코드를 스캔하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra “Emparelhar dispositivo” no Vetro para Mac no seu Mac e escaneie o código."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Mac 上打开 Mac 版 Vetro 中的“配对设备”，然后扫描其二维码。"
-          }
-        }
-      }
-    },
     "Open Quickly" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34359,65 +34123,6 @@
         }
       }
     },
-    "Paired" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gekoppelt"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paired"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vinculado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jumelé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abbinato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ペアリング済み"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "페어링됨"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emparelhado"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已配对"
-          }
-        }
-      }
-    },
     "Paired Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -36243,65 +35948,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "端口"
-          }
-        }
-      }
-    },
-    "Port %u" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Port %u"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Port %u"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puerto %u"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Port %u"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Porta %u"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ポート %u"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "포트 %u"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Porta %u"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "端口 %u"
           }
         }
       }
@@ -43502,6 +43148,65 @@
         }
       }
     },
+    "Scan the Code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code scannen"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the Code"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanear el código"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanner le code"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scansiona il codice"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードをスキャン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드 스캔"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanear o código"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扫描二维码"
+          }
+        }
+      }
+    },
     "Scan time limit reached" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -45738,6 +45443,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Mac 版 Vetro 中设置 Cloudflare Tunnel，然后用此设备扫描其配对码。"
+          }
+        }
+      }
+    },
+    "Set Up Your Mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac einrichten"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Up Your Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura tu Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurez votre Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura il tuo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macを設定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 설정"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure seu Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置你的 Mac"
           }
         }
       }
@@ -50547,6 +50311,65 @@
         }
       }
     },
+    "Tap, then scan the code on this Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe und scanne dann den Code auf diesem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap, then scan the code on this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca y escanea el código de este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez, puis scannez le code sur ce Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocca, quindi scansiona il codice su questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タップして、このMacのコードをスキャンします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "탭한 다음 이 Mac의 코드를 스캔하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque e escaneie o código neste Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点按，然后扫描此 Mac 上的二维码。"
+          }
+        }
+      }
+    },
     "Terminal" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -51904,6 +51727,183 @@
         }
       }
     },
+    "The Mac could not save the pairing. Open Vetro for Mac, then pair again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac konnte die Kopplung nicht sichern. Öffne Vetro für Mac und kopple erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac could not save the pairing. Open Vetro for Mac, then pair again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac no ha podido guardar el enlace. Abre Vetro para Mac y vuelve a enlazar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac n’a pas pu enregistrer le jumelage. Ouvrez Vetro pour Mac, puis recommencez le jumelage."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac non ha potuto salvare l’abbinamento. Apri Vetro per Mac, quindi ripeti l’abbinamento."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macがペアリングを保存できませんでした。Mac用Vetroを開いてから、もう一度ペアリングしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 페어링을 저장하지 못했습니다. Mac용 Vetro를 연 다음 다시 페어링하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac não conseguiu salvar o emparelhamento. Abra o Vetro para Mac e emparelhe novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 无法保存配对。请打开 Mac 版 Vetro，然后重新配对。"
+          }
+        }
+      }
+    },
+    "The Mac did not accept the pairing. Scan the new code on your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac hat die Kopplung nicht angenommen. Scanne den neuen Code auf deinem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac did not accept the pairing. Scan the new code on your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac no ha aceptado el enlace. Escanea el código nuevo en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac n’a pas accepté le jumelage. Scannez le nouveau code sur votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac non ha accettato l’abbinamento. Scansiona il nuovo codice sul tuo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macがペアリングを承認しませんでした。Macの新しいコードをスキャンしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 페어링을 수락하지 않았습니다. Mac의 새 코드를 스캔하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac não aceitou o emparelhamento. Escaneie o novo código no seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 未接受配对。请扫描 Mac 上的新二维码。"
+          }
+        }
+      }
+    },
+    "The Mac did not accept these details. Copy the new details from your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac hat diese Angaben nicht angenommen. Kopiere die neuen Angaben von deinem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac did not accept these details. Copy the new details from your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac no ha aceptado estos datos. Copia los datos nuevos de tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac n’a pas accepté ces informations. Copiez les nouvelles informations depuis votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac non ha accettato questi dati. Copia i nuovi dati dal tuo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macがこの情報を承認しませんでした。Macの新しい情報をコピーしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 이 정보를 수락하지 않았습니다. Mac의 새 정보를 복사하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac não aceitou estes dados. Copie os novos dados do seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 未接受这些信息。请从 Mac 拷贝新的信息。"
+          }
+        }
+      }
+    },
     "The saved pairing of %@ does not open." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52789,65 +52789,6 @@
         }
       }
     },
-    "This Mac does not allow this device on its tailnet." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Mac erlaubt dieses Gerät nicht in seinem Tailnet."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Mac does not allow this device on its tailnet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Mac no permite este dispositivo en su tailnet."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce Mac n’autorise pas cet appareil sur son tailnet."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo Mac non consente l’accesso a questo dispositivo sulla propria tailnet."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このMacは、このデバイスのTailnet接続を許可していません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Mac은 해당 Tailnet에서 이 기기를 허용하지 않습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Mac não permite este dispositivo em sua tailnet."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Mac 不允许此设备接入其 Tailnet。"
-          }
-        }
-      }
-    },
     "This Mac is already running the latest signed release." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53438,6 +53379,65 @@
         }
       }
     },
+    "This code is too old. Scan the new code on your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Code ist zu alt. Scanne den neuen Code auf deinem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This code is too old. Scan the new code on your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este código es demasiado antiguo. Escanea el código nuevo en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce code est trop ancien. Scannez le nouveau code sur votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo codice è troppo vecchio. Scansiona il nuovo codice sul tuo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコードは古くなっています。Macの新しいコードをスキャンしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 코드는 너무 오래되었습니다. Mac의 새 코드를 스캔하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este código é antigo demais. Escaneie o novo código no seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此二维码已过期。请扫描 Mac 上的新二维码。"
+          }
+        }
+      }
+    },
     "This command is not available now." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53552,6 +53552,124 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此命令目前不在菜单中。"
+          }
+        }
+      }
+    },
+    "This device could not save the pairing. Unlock it, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät konnte die Kopplung nicht sichern. Entsperre es und versuche es erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device could not save the pairing. Unlock it, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo no ha podido guardar el enlace. Desbloquéalo y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil n’a pas pu enregistrer le jumelage. Déverrouillez-le, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo dispositivo non ha potuto salvare l’abbinamento. Sbloccalo, quindi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスがペアリングを保存できませんでした。ロックを解除してから、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기가 페어링을 저장하지 못했습니다. 잠금을 해제한 다음 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo não conseguiu salvar o emparelhamento. Desbloqueie-o e tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备无法保存配对。请解锁设备，然后重试。"
+          }
+        }
+      }
+    },
+    "This device did not reach the Mac. Use the same Wi-Fi network, and allow Local Network for Vetro in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät hat den Mac nicht erreicht. Verwende dasselbe WLAN und erlaube Vetro in den Einstellungen „Lokales Netzwerk“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device did not reach the Mac. Use the same Wi-Fi network, and allow Local Network for Vetro in Settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo no ha encontrado el Mac. Usa la misma red Wi-Fi y permite Red local para Vetro en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil n’a pas atteint le Mac. Utilisez le même réseau Wi-Fi et autorisez Réseau local pour Vetro dans Réglages."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo dispositivo non ha raggiunto il Mac. Usa la stessa rete Wi-Fi e consenti Rete locale per Vetro in Impostazioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスはMacに接続できませんでした。同じWi-Fiネットワークを使い、「設定」でVetroの「ローカルネットワーク」を許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기가 Mac에 연결하지 못했습니다. 같은 Wi-Fi 네트워크를 사용하고 설정에서 Vetro의 로컬 네트워크를 허용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo não encontrou o Mac. Use a mesma rede Wi-Fi e permita Rede Local para o Vetro nos Ajustes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备未能连接到 Mac。请使用同一 Wi-Fi 网络，并在“设置”中允许 Vetro 访问本地网络。"
           }
         }
       }
@@ -53910,61 +54028,179 @@
         }
       }
     },
-    "This pairing code has expired. Generate a fresh offer on your Mac." : {
+    "This is not a Vetro pairing code. Open Pair Device in Vetro for Mac, then scan its code." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Kopplungscode ist abgelaufen. Erstelle ein neues Kopplungsangebot auf deinem Mac."
+            "value" : "Das ist kein Kopplungscode von Vetro. Öffne „Pair Device“ in Vetro für Mac und scanne den Code."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This pairing code has expired. Generate a fresh offer on your Mac."
+            "value" : "This is not a Vetro pairing code. Open Pair Device in Vetro for Mac, then scan its code."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este código de enlace ha caducado. Genera una nueva oferta en tu Mac."
+            "value" : "Este no es un código de enlace de Vetro. Abre “Pair Device” en Vetro para Mac y escanea el código."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce code de jumelage a expiré. Générez une nouvelle offre sur votre Mac."
+            "value" : "Ce n’est pas un code de jumelage Vetro. Ouvrez « Pair Device » dans Vetro pour Mac, puis scannez le code."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo codice di abbinamento è scaduto. Genera una nuova offerta sul tuo Mac."
+            "value" : "Questo non è un codice di abbinamento di Vetro. Apri “Pair Device” in Vetro per Mac, quindi scansiona il codice."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このペアリングコードは期限切れです。Macで新しいペアリング情報を生成してください。"
+            "value" : "これはVetroのペアリングコードではありません。Mac用Vetroで「Pair Device」を開き、コードをスキャンしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 페어링 코드가 만료되었습니다. Mac에서 새 페어링 정보를 생성하세요."
+            "value" : "Vetro 페어링 코드가 아닙니다. Mac용 Vetro에서 ‘Pair Device’를 열고 코드를 스캔하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este código de emparelhamento expirou. Gere uma nova oferta no seu Mac."
+            "value" : "Este não é um código de emparelhamento do Vetro. Abra “Pair Device” no Vetro para Mac e escaneie o código."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此配对码已过期。请在你的 Mac 上生成新的配对邀请。"
+            "value" : "这不是 Vetro 配对码。请打开 Mac 版 Vetro 中的“Pair Device”，然后扫描其二维码。"
+          }
+        }
+      }
+    },
+    "This key is too old. Copy the new Pre-Shared Key from your Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Schlüssel ist zu alt. Kopiere den neuen „Pre-Shared Key“ von deinem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This key is too old. Copy the new Pre-Shared Key from your Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta clave es demasiado antigua. Copia la nueva “Pre-Shared Key” de tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette clé est trop ancienne. Copiez la nouvelle « Pre-Shared Key » depuis votre Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa chiave è troppo vecchia. Copia la nuova “Pre-Shared Key” dal tuo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このキーは古くなっています。Macの新しい「Pre-Shared Key」をコピーしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 키는 너무 오래되었습니다. Mac의 새 ‘Pre-Shared Key’를 복사하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta chave é antiga demais. Copie a nova “Pre-Shared Key” do seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此密钥已过期。请从 Mac 拷贝新的“Pre-Shared Key”。"
+          }
+        }
+      }
+    },
+    "This Mac allows only its own Tailscale account. Sign in to Tailscale with the account of the Mac, then pair again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac erlaubt nur sein eigenes Tailscale-Konto. Melde dich mit dem Konto des Mac bei Tailscale an und kopple erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac allows only its own Tailscale account. Sign in to Tailscale with the account of the Mac, then pair again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac solo permite su propia cuenta de Tailscale. Inicia sesión en Tailscale con la cuenta del Mac y vuelve a enlazar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac n’autorise que son propre compte Tailscale. Connectez-vous à Tailscale avec le compte du Mac, puis recommencez le jumelage."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Mac consente solo il proprio account Tailscale. Accedi a Tailscale con l’account del Mac, quindi ripeti l’abbinamento."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacは自身のTailscaleアカウントのみを許可しています。MacのアカウントでTailscaleにサインインしてから、もう一度ペアリングしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac은 자체 Tailscale 계정만 허용합니다. Mac의 계정으로 Tailscale에 로그인한 다음 다시 페어링하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac permite apenas a própria conta do Tailscale. Inicie sessão no Tailscale com a conta do Mac e emparelhe novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Mac 仅允许其自己的 Tailscale 账户。请使用 Mac 的账户登录 Tailscale，然后重新配对。"
           }
         }
       }
@@ -60046,6 +60282,124 @@
         }
       }
     },
+    "Vetro for Mac then shows a code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro für Mac zeigt dann einen Code."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro for Mac then shows a code."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro para Mac muestra entonces un código."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro pour Mac affiche alors un code."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro per Mac mostra quindi un codice."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac用Vetroにコードが表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그러면 Mac용 Vetro에 코드가 표시됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro para Mac mostra então um código."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 版 Vetro 随后会显示二维码。"
+          }
+        }
+      }
+    },
+    "Vetro is busy with another connection. Wait until it ends, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro ist mit einer anderen Verbindung beschäftigt. Warte, bis sie endet, und versuche es erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro is busy with another connection. Wait until it ends, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro está ocupado con otra conexión. Espera a que termine e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro est occupé par une autre connexion. Attendez qu’elle se termine, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro è occupato con un’altra connessione. Attendi che finisca, quindi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetroは別の接続を処理中です。終了してから、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro가 다른 연결을 처리하고 있습니다. 끝날 때까지 기다린 다음 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro está ocupado com outra conexão. Aguarde até que ela termine e tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro 正忙于另一个连接。请等待其结束，然后重试。"
+          }
+        }
+      }
+    },
     "Vetro is not made by Cloudflare." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -60160,6 +60514,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vetro 并非由 Tailscale 制作。"
+          }
+        }
+      }
+    },
+    "Vetro needs the camera to scan the code. Allow Camera for Vetro in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro benötigt die Kamera, um den Code zu scannen. Erlaube Vetro in den Einstellungen „Kamera“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro needs the camera to scan the code. Allow Camera for Vetro in Settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro necesita la cámara para escanear el código. Permite Cámara para Vetro en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro a besoin de l’appareil photo pour scanner le code. Autorisez Appareil photo pour Vetro dans Réglages."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro ha bisogno della fotocamera per scansionare il codice. Consenti Fotocamera per Vetro in Impostazioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードをスキャンするにはカメラが必要です。「設定」でVetroの「カメラ」を許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드를 스캔하려면 카메라가 필요합니다. 설정에서 Vetro의 카메라를 허용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro precisa da câmera para escanear o código. Permita Câmera para o Vetro nos Ajustes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro 需要使用相机扫描二维码。请在“设置”中允许 Vetro 使用相机。"
           }
         }
       }
@@ -62058,7 +62471,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du kannst diesen Mac jederzeit über „Gerät koppeln“ auf dem Mac erneut koppeln."
+            "value" : "Du kannst diesen Mac jederzeit über „Pair Device“ auf dem Mac erneut koppeln."
           }
         },
         "en-GB" : {
@@ -62070,43 +62483,43 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puedes volver a enlazar este Mac en cualquier momento desde «Enlazar dispositivo» en el Mac."
+            "value" : "Puedes volver a enlazar este Mac en cualquier momento desde “Pair Device” en el Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous pouvez jumeler à nouveau ce Mac à tout moment depuis « Jumeler un appareil » sur le Mac."
+            "value" : "Vous pouvez jumeler à nouveau ce Mac à tout moment depuis « Pair Device » sur le Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puoi abbinare di nuovo questo Mac in qualsiasi momento da “Abbina dispositivo” sul Mac."
+            "value" : "Puoi abbinare di nuovo questo Mac in qualsiasi momento da “Pair Device” sul Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Macの「デバイスをペアリング」からいつでもこのMacを再ペアリングできます。"
+            "value" : "Macの「Pair Device」からいつでもこのMacを再ペアリングできます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac의 '기기 페어링'에서 언제든지 이 Mac을 다시 페어링할 수 있습니다."
+            "value" : "Mac의 ‘Pair Device’에서 언제든지 이 Mac을 다시 페어링할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Você pode emparelhar este Mac novamente a qualquer momento em “Emparelhar Dispositivo” no Mac."
+            "value" : "Você pode emparelhar este Mac novamente a qualquer momento em “Pair Device” no Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你可以随时在 Mac 上的“配对设备”中重新配对此 Mac。"
+            "value" : "你可以随时在 Mac 上的“Pair Device”中重新配对此 Mac。"
           }
         }
       }
@@ -63114,6 +63527,65 @@
         }
       }
     },
+    "Control Your Mac from Here" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steuere deinen Mac von hier"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control Your Mac from Here"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controla tu Mac desde aquí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contrôlez votre Mac d’ici"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla il tuo Mac da qui"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここからMacを操作"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기에서 Mac 제어"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controle seu Mac daqui"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从这里控制你的 Mac"
+          }
+        }
+      }
+    },
     "documents" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63468,6 +63940,183 @@
         }
       }
     },
+    "Open Pair Device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Pair Device“ öffnen"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Pair Device"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre “Pair Device”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez « Pair Device »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri “Pair Device”"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Pair Device」を開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘Pair Device’ 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra “Pair Device”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“Pair Device”"
+          }
+        }
+      }
+    },
+    "Open Pair Device in Vetro for Mac on %@, then scan its code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne „Pair Device“ in Vetro für Mac auf %@ und scanne den Code."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Pair Device in Vetro for Mac on %@, then scan its code."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre “Pair Device” en Vetro para Mac en %@ y escanea el código."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez « Pair Device » dans Vetro pour Mac sur %@, puis scannez le code."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri “Pair Device” in Vetro per Mac su %@, quindi scansiona il codice."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のMac用Vetroで「Pair Device」を開き、コードをスキャンしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 Mac용 Vetro에서 ‘Pair Device’를 열고 코드를 스캔하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra “Pair Device” no Vetro para Mac em %@ e escaneie o código."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 上打开 Mac 版 Vetro 中的“Pair Device”，然后扫描其二维码。"
+          }
+        }
+      }
+    },
+    "Open Pair Device in Vetro for Mac on your Mac, then scan its code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne „Pair Device“ in Vetro für Mac auf deinem Mac und scanne den Code."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Pair Device in Vetro for Mac on your Mac, then scan its code."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre “Pair Device” en Vetro para Mac en tu Mac y escanea el código."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez « Pair Device » dans Vetro pour Mac sur votre Mac, puis scannez le code."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri “Pair Device” in Vetro per Mac sul tuo Mac, quindi scansiona il codice."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MacのMac用Vetroで「Pair Device」を開き、コードをスキャンしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac의 Mac용 Vetro에서 ‘Pair Device’를 열고 코드를 스캔하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra “Pair Device” no Vetro para Mac no seu Mac e escaneie o código."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Mac 上打开 Mac 版 Vetro 中的“Pair Device”，然后扫描其二维码。"
+          }
+        }
+      }
+    },
     "p95 Frame Interval" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63582,6 +64231,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "p95 输入到下一帧"
+          }
+        }
+      }
+    },
+    "Pairing..." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gekoppelt…"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing..."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlazando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jumelage…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbinamento…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリング中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페어링 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emparelhando…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在配对…"
           }
         }
       }

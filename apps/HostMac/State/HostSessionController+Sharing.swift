@@ -82,6 +82,21 @@ extension HostSessionController {
         await reconcileSharing()
     }
 
+    func noteScreenRecordingRequest() {
+        sharing.hasAskedForScreenRecording = true
+        if sharing.setupWork.contains(.pairing), !hasPairedNewDevice {
+            sharing.settings.setReturnsToPairDevice(true)
+        }
+    }
+
+    func pairDeviceDidClose() async {
+        dismissPairingOffer()
+        if !pairedPeers.isEmpty {
+            sharing.settings.setReturnsToPairDevice(false)
+        }
+        await endSharingSetupWork(.pairing)
+    }
+
     func startHostingForRemoteSignIn() async throws {
         guard sharing.isManaged else {
             try await startHosting()

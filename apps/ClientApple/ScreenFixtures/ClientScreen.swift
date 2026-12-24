@@ -50,6 +50,7 @@
         case connectionCheck = "connection-check"
         case lobby
         case lobbyEmpty = "lobby-empty"
+        case lobbyFound = "lobby-found"
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
@@ -171,6 +172,7 @@
             case .connectionCheck: TailnetFixture.connectionCheck
             case .lobby: LobbyFixture.populated
             case .lobbyEmpty: LobbyFixture.empty
+            case .lobbyFound: LobbyFixture.found
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
             }
         }

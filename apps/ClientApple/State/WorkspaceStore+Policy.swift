@@ -181,7 +181,7 @@ extension WorkspaceStore {
 
     func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {
         guard operationState == .idle else {
-            throw .transportFailed("Another pairing or connection attempt is already in progress.")
+            throw .busyWithAnotherConnection
         }
         cancelFailover()
         operationState = .pairing
@@ -236,10 +236,14 @@ extension WorkspaceStore {
             if case let .routeNeedsPersonal(denial) = error {
                 upgradePromptReason = upgradeReason(for: denial)
             }
-            connectionState = .failed(error.userMessage)
-            lastErrorMessage = error.userMessage
+            showPairingFailure(error.sentence(forTypedDetails: request.isTyped))
             throw error
         }
+    }
+
+    private func showPairingFailure(_ sentence: LocalizedStringResource) {
+        connectionState = .failed(sentence)
+        lastErrorMessage = sentence
     }
 
     func reconcileActiveHostAccessPolicy() async {

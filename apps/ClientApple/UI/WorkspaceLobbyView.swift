@@ -37,7 +37,7 @@ struct LobbyMacChunk: Equatable, Identifiable, Sendable {
 struct WorkspaceLobbyView: View {
     let store: WorkspaceStore
     let onOpenSettings: () -> Void
-    let onOpenPairing: () -> Void
+    let onOpenPairing: (String?) -> Void
     let onOpenMacDetails: (PairedHostRecord) -> Void
     let onOpenConnectionCheck: (PairedHostRecord) -> Void
     let onOpenCloudflareAuth: (String) -> Void
@@ -66,18 +66,30 @@ struct WorkspaceLobbyView: View {
                 }
 
                 if store.pairedHosts.isEmpty {
-                    emptyStateView
+                    FirstMacView()
                 } else {
                     if !store.deviceGroups.isEmpty {
                         deviceGroupFilterRow
                     }
                     pairedMacsCard
-                    addMacCard
                 }
 
-                if !store.discoveredHosts.isEmpty {
-                    discoveredHostsSection
+                if !store.newNearbyMacs.isEmpty {
+                    NearbyMacsSection(macs: store.newNearbyMacs, onPair: onOpenPairing)
                 }
+
+                if store.pairedHosts.isEmpty {
+                    MacSetupCard()
+                }
+            }
+            if store.pairedHosts.isEmpty {
+                KitPrimaryButton(title: "Scan the Code", systemImage: "qrcode.viewfinder") {
+                    onOpenPairing(nil)
+                }
+                .accessibilityIdentifier("lobby.scanButton")
+                .frame(maxWidth: KitMetrics.sheetWidth)
+                .padding(.horizontal, KitMetrics.rowInset)
+                .padding(.vertical, 12)
             }
         }
         .background(palette.canvas.color.ignoresSafeArea())
@@ -94,9 +106,12 @@ struct WorkspaceLobbyView: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
-            lobbyBarButton(systemImage: "qrcode.viewfinder", label: "Pair Mac", identifier: "lobby.pairButton") {
-                onOpenPairing()
+            lobbyBarButton(systemImage: "plus", label: "Add Mac", identifier: "lobby.addMacButton") {
+                onOpenPairing(nil)
             }
+            .opacity(store.pairedHosts.isEmpty ? 0 : 1)
+            .accessibilityHidden(store.pairedHosts.isEmpty)
+            .disabled(store.pairedHosts.isEmpty)
         }
         .frame(maxWidth: KitMetrics.sheetWidth)
         .padding(.horizontal, KitMetrics.rowInset)
@@ -122,33 +137,6 @@ struct WorkspaceLobbyView: View {
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
-    }
-
-    private var emptyStateView: some View {
-        VStack(spacing: 14) {
-            Image("VetroMarkLight")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 84, height: 84)
-                .foregroundStyle(palette.textPrimary.color)
-                .accessibilityHidden(true)
-
-            Text("No Paired Macs")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(palette.textPrimary.color)
-
-            Text("Pair a Mac on your local network using a QR code or manual details.")
-                .font(.subheadline)
-                .foregroundStyle(palette.textSecondary.color)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 20)
-
-            KitPrimaryButton(title: "Pair a Mac", systemImage: "qrcode.viewfinder", action: onOpenPairing)
-                .padding(.top, 10)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 72)
     }
 
     private var deviceGroupFilterRow: some View {
@@ -257,24 +245,6 @@ struct WorkspaceLobbyView: View {
         )
         .contextMenu {
             hostContextMenu(for: host)
-        }
-    }
-
-    private var addMacCard: some View {
-        KitCard {
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "plus", tint: .blue),
-                title: "Add Mac",
-                action: onOpenPairing
-            )
-        }
-    }
-
-    private var discoveredHostsSection: some View {
-        KitSection(header: "Discovered on LAN") {
-            ForEach(store.discoveredHosts, id: \.self) { host in
-                KitValueRow(verbatimTitle: host.serviceName, value: "Port \(host.port)")
-            }
         }
     }
 

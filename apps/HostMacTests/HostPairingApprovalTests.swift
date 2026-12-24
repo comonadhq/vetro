@@ -31,7 +31,7 @@ struct HostPairingApprovalTests {
     }
 
     @Test(
-        "Each pairing surface shows a pending Quick Tunnel approval and a pending manual code with Deny",
+        "Each surface shows each pending approval, and the sheet hides the used code [control:host-pair-hides-used]",
         arguments: Surface.allCases
     )
     func surfaceShowsPendingApprovals(surface: Surface) throws {
@@ -43,7 +43,7 @@ struct HostPairingApprovalTests {
             clientName: "Field Tablet",
             shortAuthenticationString: "731905"
         )
-        host.activePairingOffer = try PairDeviceFixture.manualDetails.makeOffer(mode: .manualDetails)
+        host.activePairingOffer = try PairDeviceFixture.approval.makeOffer(mode: .manualDetails)
         let approvals = ["Approve Quick Tunnel pairing for Field Tablet?", "Match code 482913?", "Deny"]
 
         let text = try surface.text(of: host, expecting: surface == .menuBar ? approvals : [])
@@ -54,8 +54,9 @@ struct HostPairingApprovalTests {
         if surface == .pairDeviceSheet {
             #expect(text.contains("Session Code: 731905"))
             #expect(!text.contains(/\bSAS\b/))
-            #expect(text.localizedCaseInsensitiveContains("Host Key"))
-            #expect(text.localizedCaseInsensitiveContains("Pre-Shared Key"))
+            #expect(text.contains("A device waits for your answer."))
+            #expect(!text.localizedCaseInsensitiveContains("Host Key"))
+            #expect(!text.localizedCaseInsensitiveContains("Pre-Shared Key"))
         }
     }
 

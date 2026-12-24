@@ -60,14 +60,18 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
 | Client | `upgrade` | P1 | The Vetro Personal sheet with StoreKit plan prices, country line and Restore Purchases. |
 | Client | `connection-check` | P5 | The Connection Check sheet with the Tailnet reach card, grouped route diagnostics and Run Again. |
-| Client | `lobby` | P2 | The lobby with Settings and Pair buttons, one card of Macs and an Add Mac card. |
-| Client | `lobby-empty` | P2 | The empty lobby with the Vetro mark and one Pair a Mac button. |
+| Client | `lobby` | P2 | The lobby with Settings and Add Mac buttons and one card of Macs. |
+| Client | `lobby-found` | `#241` | The first screen with a Mac that the Client finds on the network. |
+| Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
 | Host | `remote-access` | M2 | The Remote Access pane with the hosting card, the Remote Address row and the 6 groups. |
 | Host | `remote-access-signed-out` | M2 | The same pane before sign-in. |
 | Host | `remote-access-expiring` | M2 | The same pane with a key that expires soon. |
 | Host | `pair-device` | M1 | The Pair Device sheet with the QR on a white tile with the Vetro mark. |
-| Host | `pair-device-manual` | M1 | The same sheet with the manual details and the code prompt. |
+| Host | `pair-device-manual` | M1 | The same sheet with the manual details. |
+| Host | `pair-device-approval` | `#241` | The same sheet with the question of an approval and no code. |
+| Host | `pair-device-permission` | `#241` | The same sheet with the line for a missing permission. |
+| Host | `pair-device-done` | `#241` | The same sheet after a pairing, with the device that controls the Mac. |
 | Host | `sign-in-approval` | M1 | The sign-in approval panel with a header glyph, a title, one line and 2 buttons. |
 | Host | `general` | M3 | The General pane with the update card, the channel picker and Start With the Mac. |
 | Host | `devices` | P2, M2 | The Devices pane with each paired Client and Revoke. |
@@ -115,7 +119,7 @@ The references are input only. This document uses a neutral key for each referen
 - `AboutSettingsContent` holds the version, build mode and open-source licenses, with 0 web addresses (`apps/ClientApple/UI/Settings/AboutSettingsView.swift`).
 - `MacsPageView`, `MacDetailsSheetView` and `MacDetailsModel` show each saved route, Mac Kind, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
 - `TailnetPageView`, `TailnetJoinCardView`, `PersonalUpgradeSheetView` and `ConnectionCheckSheetView` use the grouped kit cards and system glyphs (`apps/ClientApple/UI/`).
-- `WorkspaceLobbyView` shows Settings and Pair buttons, one card of Macs, an Add Mac card and an empty state with the Vetro mark (`apps/ClientApple/UI/WorkspaceLobbyView.swift`).
+- `WorkspaceLobbyView` shows Settings and Add Mac buttons, one card of Macs and the found Macs. With no paired Mac, it shows two steps and Scan the Code (`apps/ClientApple/UI/WorkspaceLobbyView.swift`).
 - `RemoteAccessSection.swift` is deleted, and `WorkspaceRootView` presents Settings and Mac Details sheets cleanly (`apps/ClientApple/UI/WorkspaceRootView.swift`).
 - `FoldGeometryAdapter` resolves `.fullScreen` on an iPad with a hardware keyboard or pointer, so the video fills the safe area (`apps/ClientApple/Layout/FoldGeometryAdapter.swift`).
 - `HardwareInputObserverModifier` tracks connected keyboards and pointers, and `WorkspaceRootView` keeps `More` on screen in a dark overlay bar (`apps/ClientApple/Layout/WorkspaceLayoutObservers.swift`).
@@ -136,6 +140,7 @@ The references are input only. This document uses a neutral key for each referen
 - `PairingCodeTile` asks `QRCodeRenderer` for correction level H and draws the Vetro mark on a white tile (`apps/HostMac/UI/RemoteSetupComponents.swift`, `apps/HostMac/Pairing/QRCodeRenderer.swift`).
 - `keepPairingOfferFresh` renews an expired QR code while the Host hosts, on the local network path and on the tailnet path. It renews a Manual Details key when the key expires, or when the Host denies its code or its Quick Tunnel pairing (`apps/HostMac/State/HostSessionController+RemoteSetup.swift`).
 - The sheet shows the manual details and the code prompt in place of the QR code.
+- `docs/reference/b20-s3-first-run-contract.md` holds the permission line and the page after a pairing.
 
 ## Menu bar panel
 

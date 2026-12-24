@@ -180,6 +180,7 @@ final class WorkspaceStore {
     var isRemoteAccessOn: Bool
     private(set) var clientDeviceName: String
     var pendingTailnetPairing: PendingTailnetPairing?
+    var pairingEntry: PairingEntry?
     var tailnetSignInPhase: TailnetSignInPhase = .idle
     var tailnetSignInSheet: TailnetSignInSheet?
     var tailnetSignOutFailure: TailnetSignOutError?
@@ -398,7 +399,9 @@ extension WorkspaceStore {
         do {
             return try await performPairing(request: .qr(payload))
         } catch {
-            pendingTailnetPairing = pendingTailnetPairing(after: error, uri: uri, payload: payload)
+            if !Task.isCancelled {
+                pendingTailnetPairing = pendingTailnetPairing(after: error, uri: uri, payload: payload)
+            }
             throw error
         }
     }

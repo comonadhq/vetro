@@ -5,7 +5,6 @@ import UIKit
 struct QRCameraScannerView: View {
     static let manualEntryButtonTitle: LocalizedStringResource = "Enter Details Instead"
 
-    let resetToken: Int
     let onScannedCode: (String) -> Void
     let onCameraError: (ClientPairingError) -> Void
 
@@ -22,7 +21,6 @@ struct QRCameraScannerView: View {
             switch authorizationStatus {
             case .authorized:
                 CameraPreviewRepresentable(
-                    resetToken: resetToken,
                     onScannedCode: onScannedCode,
                     onCameraError: onCameraError
                 )
@@ -53,7 +51,6 @@ struct QRCameraScannerView: View {
 }
 
 private struct CameraPreviewRepresentable: UIViewControllerRepresentable {
-    let resetToken: Int
     let onScannedCode: (String) -> Void
     let onCameraError: (ClientPairingError) -> Void
 
@@ -61,9 +58,7 @@ private struct CameraPreviewRepresentable: UIViewControllerRepresentable {
         QRCameraCaptureViewController(onScannedCode: onScannedCode, onCameraError: onCameraError)
     }
 
-    func updateUIViewController(_ controller: QRCameraCaptureViewController, context _: Context) {
-        controller.applyResetToken(resetToken)
-    }
+    func updateUIViewController(_: QRCameraCaptureViewController, context _: Context) {}
 }
 
 private final class CameraSessionRunner: @unchecked Sendable {
@@ -93,15 +88,6 @@ private final class QRCameraCaptureViewController: UIViewController {
     private let runner = CameraSessionRunner()
     private let metadataDelegate: MetadataRelay
     private var previewLayer: AVCaptureVideoPreviewLayer?
-    private var appliedResetToken = 0
-
-    func applyResetToken(_ token: Int) {
-        guard token != appliedResetToken else {
-            return
-        }
-        appliedResetToken = token
-        metadataDelegate.reset()
-    }
 
     init(
         onScannedCode: @escaping (String) -> Void,
@@ -166,14 +152,9 @@ private final class QRCameraCaptureViewController: UIViewController {
 
 private final class MetadataRelay: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unchecked Sendable {
     private let onQRCode: (String) -> Void
-    private var didEmit = false
 
     init(onQRCode: @escaping (String) -> Void) {
         self.onQRCode = onQRCode
-    }
-
-    func reset() {
-        didEmit = false
     }
 
     func metadataOutput(
@@ -181,15 +162,13 @@ private final class MetadataRelay: NSObject, AVCaptureMetadataOutputObjectsDeleg
         didOutput metadataObjects: [AVMetadataObject],
         from _: AVCaptureConnection
     ) {
-        guard !didEmit,
-              let readable = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+        guard let readable = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
               readable.type == .qr,
               let value = readable.stringValue,
               !value.isEmpty
         else {
             return
         }
-        didEmit = true
         onQRCode(value)
     }
 }
