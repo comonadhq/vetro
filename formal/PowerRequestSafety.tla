@@ -12,6 +12,7 @@ VARIABLES
     step,
     action,
     isPaired,
+    isRemoved,
     isControlOn,
     isArmed,
     locker,
@@ -21,13 +22,14 @@ VARIABLES
     calledAfterRevoke,
     calledWhileOff
 
-vars == <<step, action, isPaired, isControlOn, isArmed, locker, hasHolds, slept,
+vars == <<step, action, isPaired, isRemoved, isControlOn, isArmed, locker, hasHolds, slept,
           writeAge, calledAfterRevoke, calledWhileOff>>
 
 TypeOK ==
     /\ step \in [Phones -> Steps]
     /\ action \in [Phones -> Actions]
     /\ isPaired \in [Phones -> BOOLEAN]
+    /\ isRemoved \in [Phones -> BOOLEAN]
     /\ isControlOn \in BOOLEAN
     /\ isArmed \in [Phones -> BOOLEAN]
     /\ locker \in Phones \cup {Nobody}
@@ -41,6 +43,7 @@ Init ==
     /\ step = [p \in Phones |-> "writing"]
     /\ action \in [Phones -> Actions]
     /\ isPaired = [p \in Phones |-> TRUE]
+    /\ isRemoved = [p \in Phones |-> FALSE]
     /\ isControlOn = TRUE
     /\ isArmed = [p \in Phones |-> FALSE]
     /\ locker = Nobody
@@ -54,14 +57,14 @@ StallWrite(p) ==
     /\ step[p] = "writing"
     /\ writeAge[p] < WriteLimit
     /\ writeAge' = [writeAge EXCEPT ![p] = @ + 1]
-    /\ UNCHANGED <<step, action, isPaired, isControlOn, isArmed, locker, hasHolds, slept,
+    /\ UNCHANGED <<step, action, isPaired, isRemoved, isControlOn, isArmed, locker, hasHolds, slept,
                    calledAfterRevoke, calledWhileOff>>
 
 EndStalledWrite(p) ==
     /\ step[p] = "writing"
     /\ writeAge[p] = WriteLimit
     /\ step' = [step EXCEPT ![p] = "refused"]
-    /\ UNCHANGED <<action, isPaired, isControlOn, isArmed, locker, hasHolds, slept,
+    /\ UNCHANGED <<action, isPaired, isRemoved, isControlOn, isArmed, locker, hasHolds, slept,
                    writeAge, calledAfterRevoke, calledWhileOff>>
 
 ReceiveRequest(p) ==
@@ -69,7 +72,7 @@ ReceiveRequest(p) ==
     /\ writeAge[p] < WriteLimit
     /\ step' = [step EXCEPT ![p] = IF isControlOn THEN "waiting" ELSE "refused"]
     /\ isArmed' = [isArmed EXCEPT ![p] = isControlOn]
-    /\ UNCHANGED <<action, isPaired, isControlOn, locker, hasHolds, slept,
+    /\ UNCHANGED <<action, isPaired, isRemoved, isControlOn, locker, hasHolds, slept,
                    writeAge, calledAfterRevoke, calledWhileOff>>
 
 StartLock(p) ==
@@ -78,7 +81,7 @@ StartLock(p) ==
     /\ locker = Nobody
     /\ locker' = p
     /\ step' = [step EXCEPT ![p] = "checking"]
-    /\ UNCHANGED <<action, isPaired, isControlOn, isArmed, hasHolds, slept,
+    /\ UNCHANGED <<action, isPaired, isRemoved, isControlOn, isArmed, hasHolds, slept,
                    writeAge, calledAfterRevoke, calledWhileOff>>
 
 StartSleep(p) ==
@@ -86,14 +89,14 @@ StartSleep(p) ==
     /\ action[p] = "sleep"
     /\ \A q \in Phones \ {p} : ~(action[q] = "sleep" /\ step[q] = "checking")
     /\ step' = [step EXCEPT ![p] = "checking"]
-    /\ UNCHANGED <<action, isPaired, isControlOn, isArmed, locker, hasHolds, slept,
+    /\ UNCHANGED <<action, isPaired, isRemoved, isControlOn, isArmed, locker, hasHolds, slept,
                    writeAge, calledAfterRevoke, calledWhileOff>>
 
 RunCall(p) ==
     /\ step[p] = "checking"
     /\ isPaired[p]
     /\ isArmed[p]
-    /\ calledAfterRevoke' = (calledAfterRevoke \/ ~isPaired[p])
+    /\ calledAfterRevoke' = (calledAfterRevoke \/ isRemoved[p])
     /\ calledWhileOff' = (calledWhileOff \/ ~isControlOn)
     /\ IF action[p] = "sleep"
        THEN /\ slept' = TRUE
@@ -101,14 +104,14 @@ RunCall(p) ==
             /\ step' = [step EXCEPT ![p] = "done"]
        ELSE /\ step' = [step EXCEPT ![p] = "locking"]
             /\ UNCHANGED <<slept, hasHolds>>
-    /\ UNCHANGED <<action, isPaired, isControlOn, isArmed, locker, writeAge>>
+    /\ UNCHANGED <<action, isPaired, isRemoved, isControlOn, isArmed, locker, writeAge>>
 
 RefuseCall(p) ==
     /\ step[p] = "checking"
     /\ ~isPaired[p] \/ ~isArmed[p]
     /\ step' = [step EXCEPT ![p] = "refused"]
     /\ locker' = IF locker = p THEN Nobody ELSE locker
-    /\ UNCHANGED <<action, isPaired, isControlOn, isArmed, hasHolds, slept,
+    /\ UNCHANGED <<action, isPaired, isRemoved, isControlOn, isArmed, hasHolds, slept,
                    writeAge, calledAfterRevoke, calledWhileOff>>
 
 FinishLock(p) ==
@@ -116,11 +119,12 @@ FinishLock(p) ==
     /\ step' = [q \in Phones |->
         IF q = p \/ (step[q] = "waiting" /\ action[q] = "lock") THEN "done" ELSE step[q]]
     /\ locker' = Nobody
-    /\ UNCHANGED <<action, isPaired, isControlOn, isArmed, hasHolds, slept,
+    /\ UNCHANGED <<action, isPaired, isRemoved, isControlOn, isArmed, hasHolds, slept,
                    writeAge, calledAfterRevoke, calledWhileOff>>
 
 RevokePhone(p) ==
     /\ isPaired[p]
+    /\ isRemoved' = [isRemoved EXCEPT ![p] = TRUE]
     /\ isPaired' = [isPaired EXCEPT ![p] = FALSE]
     /\ UNCHANGED <<step, action, isControlOn, isArmed, locker, hasHolds, slept,
                    writeAge, calledAfterRevoke, calledWhileOff>>
@@ -129,7 +133,7 @@ TurnControlOff ==
     /\ isControlOn
     /\ isControlOn' = FALSE
     /\ isArmed' = [p \in Phones |-> FALSE]
-    /\ UNCHANGED <<step, action, isPaired, locker, hasHolds, slept,
+    /\ UNCHANGED <<step, action, isPaired, isRemoved, locker, hasHolds, slept,
                    writeAge, calledAfterRevoke, calledWhileOff>>
 
 Rest ==
