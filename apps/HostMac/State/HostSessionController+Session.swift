@@ -426,14 +426,30 @@ extension HostSessionController {
         } catch {
             throw NetworkAdapterError.noise(error)
         }
+        let endedSession = activePeerPublicKey == publicKey ? endSessionOfRemovedPeer() : nil
+        let removal = Task.immediate { @MainActor in try await removeAccess(of: publicKey) }
         await eraseRemoteUnlockOnPeerRevocation(revokedPeerName: peer.name, revokedPeerPublicKey: publicKey)
-        if activePeerPublicKey == publicKey {
-            disarmSessionSubsystems()
-            let revokedSessionID = activeSessionID
-            stopTunnelCongestionSampler()
-            let revokedGrant = clearActiveSessionState()
-            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation, revokedGrant: revokedGrant)
+        if let endedSession {
+            await retireSessionSurface(
+                endedSession.sessionID,
+                releaseInputReason: .revocation,
+                revokedGrant: endedSession.grant
+            )
         }
+        let result = await removal.result
+        pairedPeers = await (try? peerStore.loadPeers()) ?? []
+        Task { await broadcastCurrentHostLockState() }
+        try result.get()
+        await reconcileSharing()
+    }
+
+    private func endSessionOfRemovedPeer() -> (sessionID: UUID?, grant: DetachedFileWriteGrant?) {
+        let sessionID = activeSessionID
+        stopTunnelCongestionSampler()
+        return (sessionID, clearActiveSessionState())
+    }
+
+    private func removeAccess(of publicKey: NoisePublicKey) async throws {
         if let activeServer = server {
             try await activeServer.revokePeer(publicKey: publicKey)
         } else {
@@ -441,7 +457,5 @@ extension HostSessionController {
             try await peerStore.revokePeer(publicKey: publicKey)
             try await revokeMarkStore.clearMark(for: publicKey)
         }
-        pairedPeers = await (try? peerStore.loadPeers()) ?? []
-        await reconcileSharing()
     }
 }

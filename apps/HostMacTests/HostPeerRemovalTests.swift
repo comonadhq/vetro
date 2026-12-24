@@ -1,0 +1,56 @@
+import CryptoNoise
+import Foundation
+import Testing
+@testable import NetworkAdapters
+@testable import VetroHost
+
+@Suite("The Mac removes a phone while a phone in a Session stops to read")
+@MainActor
+struct HostPeerRemovalTests {
+    @Test("A removed phone cannot lock the Mac while the phone of the Session stalls [control:removed-phone-no-lock]")
+    func removedPhoneDoesNotLock() async throws {
+        let harness = try HostPowerAuthorityHarness()
+        let controller = harness.controller
+        try await controller.startHosting(port: 0)
+        let listeningPort = controller.listeningPort
+        let client = try await harness.openSession()
+        let stalledWrite = try await harness.stallControlWrites()
+        defer { stalledWrite.release() }
+        let removed = try #require(await harness.peers.loadPeers().first { $0.id == "phone-1" })
+
+        let removal = Task { try await controller.revokePeer(removed) }
+        #expect(await stalledWrite.waitUntilEntered())
+        await #expect(throws: NetworkAdapterError.unauthorizedPeer) {
+            _ = try await harness.sendQuick(.lock, from: harness.quickPhoneKey, to: listeningPort)
+        }
+
+        #expect(harness.port.lockCalls == 0)
+        stalledWrite.release()
+        try await removal.value
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("A phone that stops to read cannot delay its own removal [control:stalled-phone-removed]")
+    func stalledPhoneIsRemoved() async throws {
+        let harness = try HostPowerAuthorityHarness()
+        let controller = harness.controller
+        try await controller.startHosting(port: 0)
+        let client = try await harness.openSession()
+        let stalledWrite = try await harness.stallControlWrites()
+        defer { stalledWrite.release() }
+        let removed = try #require(await harness.peers.loadPeers().first { $0.id == "phone-0" })
+
+        let removal = Task { try await controller.revokePeer(removed) }
+        try await waitUntilMain { controller.activeSessionID == nil }
+        try await waitUntilMain {
+            let peers = await (try? harness.peers.loadPeers()) ?? []
+            return !peers.contains { $0.id == "phone-0" }
+        }
+
+        stalledWrite.release()
+        try await removal.value
+        await client.close()
+        await controller.stopHosting()
+    }
+}

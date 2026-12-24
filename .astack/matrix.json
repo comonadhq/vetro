@@ -310,6 +310,7 @@
     "apps/ClientAppleTests/MacStateTests.swift",
     "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
     "apps/ClientAppleTests/RecentWindowTests.swift",
+    "apps/HostMacTests/HostPeerRemovalTests.swift",
     "apps/ClientAppleTests/OpenWindowTests.swift",
     "apps/ClientAppleTests/MacCheckTests.swift"
   ],
@@ -2561,6 +2562,13 @@
         "recent-windows-forget",
         "recent-windows-other-mac",
         "recent-windows-other-wait"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-5",
+      "controls": [
+        "removed-phone-no-lock",
+        "stalled-phone-removed"
       ]
     }
   ],

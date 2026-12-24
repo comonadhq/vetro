@@ -102,7 +102,6 @@ extension HostSessionController {
             )
         }
         syncBiometricUnlockState()
-        await broadcastCurrentHostLockState()
     }
 
     func disarmSessionSubsystems(

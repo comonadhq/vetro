@@ -3,9 +3,9 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import InputEngine
-import NetworkAdapters
 import Synchronization
 import TransportCore
+@testable import NetworkAdapters
 @testable import VetroHost
 
 final class MainThreadTrapChecker: AccessibilityPermissionChecking {
@@ -210,6 +210,18 @@ struct HostPowerAuthorityHarness {
         _ = try await sendHelloAndAwaitWelcome(on: client, deviceName: "iPad", supportsHEVC: true)
         try await waitUntilMain { controller.activeSessionWelcomeSent }
         return client
+    }
+
+    func stallControlWrites() async throws -> HostBoundedPauseGate {
+        guard let arbiter = controller.sessionArbiter else {
+            throw NetworkAdapterError.connectionClosed
+        }
+        let stalledWrite = HostBoundedPauseGate()
+        await arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+            await stalledWrite.pauseOnce()
+            try await proceed()
+        }
+        return stalledWrite
     }
 
     nonisolated func sendQuick(

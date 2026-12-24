@@ -12,6 +12,7 @@ ADR 0012 defines the short connection that a quick action uses.
 - `HostPowerCallGate` holds each caller that can still act (`apps/HostMac/Power/HostPowerControl.swift`). View-only and Stop Sharing clear it.
 - The end of a Session clears only the callers of a Session, so a quick action from another Client still works.
 - The Host reads the Accessibility permission in the same step.
+- When the owner removes a Client, the arbiter gets the removal first (`HostSessionController.revokePeer`). Each message to an open Session follows. So a Client that stops to read cannot delay a removal, also not its own.
 
 ## Holds of an open Session
 
@@ -41,6 +42,7 @@ ADR 0012 defines the short connection that a quick action uses.
 - Given a Client that loses its Pairing during a quick action, then the Host does not call macOS. The holds of the open Session stay [criterion:POWER-REQ-2].
 - Given two quick Locks at the same time, then the Host locks the Mac one time and answers both [criterion:POWER-REQ-3].
 - Given a Client that stops to read, then each handshake answer ends at the limit [criterion:POWER-REQ-4].
+- Given a Client in a Session that stops to read, then a Client that the owner removes makes no call to macOS [criterion:POWER-REQ-5].
 
 ## Tests
 
@@ -50,3 +52,4 @@ ADR 0012 defines the short connection that a quick action uses.
 | POWER-REQ-2 | `quick-lock-authority`, `power-call-one-step`, `quick-sleep-holds`, `quick-sleep-late-session`, `quick-sleep-view-only` | `apps/HostMacTests/HostPowerAuthorityTests.swift` |
 | POWER-REQ-3 | `quick-lock-once`, `quick-lock-after-refusal`, `quick-lock-fresh` | `apps/HostMacTests/HostPowerAuthorityTests.swift` |
 | POWER-REQ-4 | `handshake-write-limit` | `Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift` |
+| POWER-REQ-5 | `removed-phone-no-lock`, `stalled-phone-removed` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
