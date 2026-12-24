@@ -67,8 +67,8 @@ export const guideScreens = {
   ),
   display: screen(
     "client-display-focus", 750, 1631,
-    "Windows sheet with the Vetro Display switch, three text sizes, the displays and a list of windows",
-    "Switch displays, turn on Vetro Display and pick a text size, or pick an app under Focus Window.",
+    "Windows sheet with pictures of One and Two, the list of all windows and the displays",
+    "Fill the screen with one window, show two together, or switch displays.",
   ),
   trackpad: screen(
     "client-workspace-trackpad", 750, 1631,

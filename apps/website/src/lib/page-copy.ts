@@ -154,7 +154,7 @@ export const abilityBlocks: readonly CopyBlock[] = [
     title: "See the right screen.",
     body: [
       text(
-        "Switch between monitors, follow one window with Focus Window, or turn on view-only to watch without sending input. If the Mac has no monitor, Vetro Display gives it a Retina virtual screen sized to your phone.",
+        "Switch between monitors, fill the screen with one window or show two together, or turn on view-only to watch without sending input. If the Mac has no monitor, Vetro Display gives it a Retina virtual screen sized to your phone.",
       ),
     ],
   },
@@ -234,12 +234,12 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     id: "display-focus",
     eyebrow: "Screens",
     title: "See the right screen.",
-    body: "Switch monitors, follow one window with Focus Window, or watch in view-only. Vetro Display gives a monitor-free Mac a Retina virtual screen.",
+    body: "Switch monitors, fill the screen with one window or show two together, or watch in view-only. Vetro Display gives a monitor-free Mac a Retina virtual screen.",
     lightSrc: "/screens/client-display-focus-light.webp",
     darkSrc: "/screens/client-display-focus-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Windows sheet with the Vetro Display switch, three text sizes, the displays and a Focus Window list",
+    alt: "Windows sheet with pictures of One and Two, the list of all windows and the displays",
   },
   {
     id: "files",
