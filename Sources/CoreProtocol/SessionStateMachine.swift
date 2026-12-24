@@ -151,7 +151,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult, .inputBlock:
+             .submitUnlockApproval, .unlockResult, .inputBlock,
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             return .acceptControl(message)
         }
     }
@@ -195,14 +196,14 @@ public struct SessionStateMachine: Equatable, Sendable {
              .lockMac, .sleepMac, .setResourceWatch,
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
-             .requestUnlockChallenge, .submitUnlockApproval:
+             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand:
             true
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
-             .inputBlock:
+             .inputBlock, .menuSearchAnswer, .menuRunResult:
             false
         }
     }
@@ -215,7 +216,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
-             .inputBlock:
+             .inputBlock, .menuSearchAnswer, .menuRunResult:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
@@ -223,7 +224,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .lockMac, .sleepMac, .setResourceWatch,
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
-             .requestUnlockChallenge, .submitUnlockApproval:
+             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand:
             false
         }
     }
@@ -241,7 +242,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult, .inputBlock:
+             .submitUnlockApproval, .unlockResult, .inputBlock,
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -254,27 +256,27 @@ public struct SessionStateMachine: Equatable, Sendable {
     }
 
     private func validateFeatureNegotiation(_ message: ControlMessage) throws(ProtocolError) {
+        guard let required = requiredFeature(for: message) else {
+            return
+        }
+        guard negotiatedFeatures?.contains(required.feature) == true else {
+            throw .invalidState(expected: required.name, actual: "featureNotNegotiated")
+        }
+    }
+
+    private func requiredFeature(for message: ControlMessage) -> (feature: ProtocolFeatureSet, name: String)? {
         switch message {
-        case .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate:
-            guard negotiatedFeatures?.contains(.hostRemoteUpdate) == true else {
-                throw .invalidState(expected: "hostRemoteUpdate", actual: "featureNotNegotiated")
-            }
-        case .revokeSession(reason: .hostUpdating):
-            guard negotiatedFeatures?.contains(.hostRemoteUpdate) == true else {
-                throw .invalidState(expected: "hostRemoteUpdate", actual: "featureNotNegotiated")
-            }
+        case .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
+             .revokeSession(reason: .hostUpdating):
+            (.hostRemoteUpdate, "hostRemoteUpdate")
         case .hostWakeInfo:
-            guard negotiatedFeatures?.contains(.wakeOnLAN) == true else {
-                throw .invalidState(expected: "wakeOnLAN", actual: "featureNotNegotiated")
-            }
+            (.wakeOnLAN, "wakeOnLAN")
         case .hostLockState, .requestUnlockChallenge, .unlockChallenge, .submitUnlockApproval, .unlockResult:
-            guard negotiatedFeatures?.contains(.biometricLockScreenUnlock) == true else {
-                throw .invalidState(expected: "biometricLockScreenUnlock", actual: "featureNotNegotiated")
-            }
+            (.biometricLockScreenUnlock, "biometricLockScreenUnlock")
         case .inputBlock:
-            guard negotiatedFeatures?.contains(.inputBlockReasons) == true else {
-                throw .invalidState(expected: "inputBlockReasons", actual: "featureNotNegotiated")
-            }
+            (.inputBlockReasons, "inputBlockReasons")
+        case .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+            (.menuCommands, "menuCommands")
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
@@ -283,7 +285,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult:
-            break
+            nil
         }
     }
 }
