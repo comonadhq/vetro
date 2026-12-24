@@ -12,6 +12,7 @@ import VirtualDisplayRuntime
 @MainActor
 final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
     var environment: [String: String] = ProcessInfo.processInfo.environment
+    var runLock: HostRunLock?
     weak var controller: HostSessionController? {
         didSet {
             startSharingIfReady()
@@ -39,6 +40,10 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             await activeController.startManagingSharing()
         }
+    }
+
+    func applicationWillTerminate(_: Notification) {
+        runLock?.markQuit()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -219,6 +224,9 @@ struct VetroHostApp: App {
         signInApprovalPanel.follow(initialController)
         appDelegate.controller = initialController
         if !HostAppBootstrap.isRunningUnderTests(environment: ProcessInfo.processInfo.environment) {
+            appDelegate.runLock = Bundle.main.bundleIdentifier.flatMap { identifier in
+                HostRunLock.hold(at: HostRunLock.defaultURL(bundleIdentifier: identifier))
+            }
             Task.detached(priority: .utility) { CloudflaredSignInProvisioner.removeStaleStagingDirectories() }
         }
     }
