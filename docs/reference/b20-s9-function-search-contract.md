@@ -44,7 +44,7 @@ Add a function in four steps:
 - The reasons of a blocked Mac are the texts of `InputBlockReason`. For a locked Mac that this iPhone can unlock, the next step is Unlock on the Mac picture.
 - In Controls, Split View stays and is dim when the screen is too low. VoiceOver reads the reason there, and Commands shows it, because the fan has no room for a sentence.
 - While a file is on its way, This Mac shows Cancel Transfer in the place of Send File.
-- Unlock Mac is off on an iPad, also with no Session. On an iPhone, a message says when the Mac is not locked.
+- Unlock Mac is off on an iPad, also with no Session. On an iPhone, a message says when the Mac is not locked, and it ends when the Mac locks. With an older Mac app, the message says only that the app is too old.
 - A locked Mac reports only the lock. When its input is also off, the phone cannot see if View-Only or a missing permission stops it. The reason is then View-Only.
 
 ## Limits

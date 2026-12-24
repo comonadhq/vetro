@@ -15,8 +15,11 @@ extension WorkspaceRootView {
         reduceMotion ? .opacity : .move(edge: .bottom)
     }
 
-    var spokenSurfaceNotice: LocalizedStringResource? {
-        store.faceIDLockController.shouldBlockVideoFrames ? nil : store.displayFocusState.surfaceNoticeBanner
+    var spokenNotice: LocalizedStringResource? {
+        guard !store.faceIDLockController.shouldBlockVideoFrames else {
+            return nil
+        }
+        return store.displayFocusState.surfaceNoticeBanner ?? store.macUnlockState.noticeMessage
     }
 
     func connectedWorkspace(hostName: String) -> some View {

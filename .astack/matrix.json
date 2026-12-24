@@ -2464,7 +2464,8 @@
         "wake-blocks",
         "function-stays",
         "view-only-keeps-tools",
-        "unlock-open-mac"
+        "unlock-open-mac",
+        "unlock-older-mac"
       ]
     },
     {

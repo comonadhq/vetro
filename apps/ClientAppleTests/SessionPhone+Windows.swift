@@ -15,6 +15,15 @@ extension SessionPhone {
         return phone
     }
 
+    func nextMacHasAnOlderApp() throws {
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
+        try shelf.answerNext(with: TestVideoEncoderHelper.makeWelcomeAndInitialSurfaceFrames(
+            hostName: "Mac",
+            display: display,
+            features: .v1Baseline.subtracting([.biometricLockScreenUnlock, .inputBlockReasons])
+        ))
+    }
+
     func openSessionWithWindows() async throws {
         store.openMac(studio)
         try await waitForList()

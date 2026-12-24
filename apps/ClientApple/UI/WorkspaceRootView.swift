@@ -62,7 +62,7 @@ struct WorkspaceRootView: View {
         ZStack {
             if case let .connected(hostName, _, _) = store.connectionState {
                 connectedWorkspace(hostName: hostName)
-                    .kitAnnouncing(spokenSurfaceNotice)
+                    .kitAnnouncing(spokenNotice)
                     .allowsHitTesting(!isPrivacyLocked)
             } else if !isPrivacyLocked {
                 WorkspaceLobbyView(

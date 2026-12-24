@@ -239,18 +239,32 @@ struct OpenWindowTests {
         await phone.stop()
     }
 
-    @Test("Unlock Mac says when the Mac is not locked [control:unlock-open-mac]", arguments: [false, true])
-    func unlockSaysThatTheMacIsNotLocked(isLocked: Bool) async throws {
+    @Test("Unlock Mac says that the Mac is not locked, until it locks [control:unlock-open-mac]")
+    func unlockSaysThatTheMacIsNotLocked() async throws {
         let phone = try await SessionPhone.start()
         try await phone.store.connect(to: phone.studio)
         try await phone.waitForList()
-        if isLocked {
-            try await phone.receive(.inputBlock(.screenLocked))
-            try await phone.wait("the lock") { phone.store.inputBlockReason == .screenLocked }
-        }
         await phone.store.showMacLock()
         let notice: LocalizedStringResource = "The Mac is not locked. You can use it now."
-        #expect(phone.store.displayFocusState.surfaceNoticeBanner == (isLocked ? nil : notice))
+        #expect(phone.store.macUnlockBannerPresentation == .notice(message: notice, isFailure: false))
+        #expect(WorkspaceRootView(store: phone.store).spokenNotice == notice)
+
+        try await phone.receive(phone.lockState(isLocked: true))
+        try await phone.wait("the lock") { phone.store.inputBlockReason == .screenLocked }
+        #expect(phone.store.macUnlockState.noticeMessage == nil)
+        await phone.store.showMacLock()
+        #expect(phone.store.macUnlockState.noticeMessage == nil)
+        await phone.stop()
+    }
+
+    @Test("With an older Mac app, Unlock Mac says nothing about the lock [control:unlock-older-mac]")
+    func unlockOfAnOlderMacSaysNothingAboutTheLock() async throws {
+        let phone = try await SessionPhone.start()
+        try phone.nextMacHasAnOlderApp()
+        try await phone.store.connect(to: phone.studio)
+        try await phone.wait("the Session") { phone.store.connectionState.isConnected }
+        await phone.store.showMacLock()
+        #expect(phone.store.macUnlockState.noticeMessage?.key == FunctionBlock.olderMacApp.text)
         await phone.stop()
     }
 
