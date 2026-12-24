@@ -220,7 +220,7 @@ extension WorkspaceStore {
         firstScreen.windows[key]?.atUnixSeconds = clock()
         firstScreen.windowsTask?.cancel()
         forgetOldWindowsSoon()
-        let isLocked = macUnlockState.hostLockState?.isScreenLocked == true
+        let isLocked = macUnlockState.hostLockState?.isScreenLocked ?? (firstScreen.facts[key]?.condition == .locked)
         let powerState: WidgetHostPowerState = switch end {
         case .closed: isLocked ? .locked : .awake
         case .macSleeps: .asleep

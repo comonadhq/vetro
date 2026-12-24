@@ -122,6 +122,16 @@ struct MacStateTests {
         }
     }
 
+    @Test("Lock Mac on an older Mac app stays Locked after the Session [control:session-end-older-mac]")
+    func lockOfAnOlderMacStays() async throws {
+        let phone = try await makeDisplayFocusClientFixture()
+        let host = try #require(phone.store.pairedHosts.first)
+        #expect(phone.store.macUnlockState.hostLockState == nil)
+        phone.store.recordWidgetHostPowerState(forHostPublicKeyHex: host.publicKeyHex, powerState: .locked)
+        await phone.store.disconnect(reason: "user disconnected")
+        #expect(phone.store.firstScreen.facts[host.publicKeyHex]?.condition == .locked)
+    }
+
     @Test("One battery sample ends the watch, and an open sheet keeps it [control:battery-one-sample]")
     func oneBatterySampleEndsTheWatch() async throws {
         let phone = try await makeDisplayFocusClientFixture()

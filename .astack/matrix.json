@@ -2483,7 +2483,8 @@
       "criterion": "MACS-3",
       "controls": [
         "session-end-state",
-        "mac-state-restart"
+        "mac-state-restart",
+        "session-end-older-mac"
       ]
     },
     {
