@@ -23,23 +23,25 @@ public enum NoiseRole: Equatable, Sendable {
 public struct HandshakeState: Sendable {
     public static let maxHandshakeMessageBytes = 65535
 
-    private enum Step: Equatable, Sendable {
-        case awaitingMessage1
-        case awaitingMessage2
-        case complete
+    private struct Secrets: Sendable {
+        var symmetricState: SymmetricState
+        let localStatic: NoisePrivateKey
+        var localEphemeral: NoisePrivateKey?
+        let preSharedKey: NoisePreSharedKey?
+    }
+
+    private enum Step: Sendable {
+        case awaitingMessage1(Secrets)
+        case awaitingMessage2(Secrets)
+        case complete(Secrets)
         case finalized
     }
 
     public let pattern: NoisePattern
     public let role: NoiseRole
 
-    private var symmetricState: SymmetricState
-    private let localStatic: NoisePrivateKey
-    private var localEphemeral: NoisePrivateKey?
-    private let preselectedEphemeral: NoisePrivateKey?
     private var remoteStatic: NoisePublicKey?
     private var remoteEphemeral: NoisePublicKey?
-    private let preSharedKey: NoisePreSharedKey?
     private var step: Step
 
     public init(
@@ -75,16 +77,20 @@ public struct HandshakeState: Sendable {
 
         self.pattern = pattern
         self.role = role
-        symmetricState = state
-        self.localStatic = localStatic
-        preselectedEphemeral = ephemeralKey
         self.remoteStatic = remoteStatic
-        self.preSharedKey = preSharedKey
-        step = .awaitingMessage1
+        step = .awaitingMessage1(Secrets(
+            symmetricState: state,
+            localStatic: localStatic,
+            localEphemeral: ephemeralKey,
+            preSharedKey: preSharedKey
+        ))
     }
 
     public var isComplete: Bool {
-        step == .complete
+        guard case .complete = step else {
+            return false
+        }
+        return true
     }
 
     public var remoteStaticPublicKey: NoisePublicKey? {
@@ -93,13 +99,13 @@ public struct HandshakeState: Sendable {
 
     public mutating func writeMessage(payload: Data = Data()) throws(NoiseError) -> Data {
         switch (role, step) {
-        case (.initiator, .awaitingMessage1):
-            try writeMessage1(payload: payload)
-        case (.responder, .awaitingMessage2):
-            try writeMessage2(payload: payload)
+        case let (.initiator, .awaitingMessage1(secrets)):
+            try writeMessage1(payload: payload, secrets: secrets)
+        case let (.responder, .awaitingMessage2(secrets)):
+            try writeMessage2(payload: payload, secrets: secrets)
         case (_, .complete), (_, .finalized):
             throw .handshakeAlreadyComplete
-        default:
+        case (.initiator, .awaitingMessage2), (.responder, .awaitingMessage1):
             throw .invalidHandshakeState
         }
     }
@@ -109,13 +115,13 @@ public struct HandshakeState: Sendable {
             throw .messageTooLarge(maxBytes: Self.maxHandshakeMessageBytes, actual: message.count)
         }
         switch (role, step) {
-        case (.responder, .awaitingMessage1):
-            return try readMessage1(message)
-        case (.initiator, .awaitingMessage2):
-            return try readMessage2(message)
+        case let (.responder, .awaitingMessage1(secrets)):
+            return try readMessage1(message, secrets: secrets)
+        case let (.initiator, .awaitingMessage2(secrets)):
+            return try readMessage2(message, secrets: secrets)
         case (_, .complete), (_, .finalized):
             throw .handshakeAlreadyComplete
-        default:
+        case (.initiator, .awaitingMessage1), (.responder, .awaitingMessage2):
             throw .invalidHandshakeState
         }
     }
@@ -123,37 +129,37 @@ public struct HandshakeState: Sendable {
     public mutating func finalize(
         maxPayloadBytes: Int = TransportSession.defaultMaxPayloadBytes
     ) throws(NoiseError) -> TransportSession {
-        try consumeCompletedControlSession(maxPayloadBytes: maxPayloadBytes)
+        let completed = try takeCompletedState()
+        let (initiatorCipher, responderCipher) = try completed.symmetricState.split()
+        return makeSession(
+            initiatorCipher: initiatorCipher,
+            responderCipher: responderCipher,
+            completed: completed,
+            maxPayloadBytes: maxPayloadBytes
+        )
     }
 
     public mutating func finalizeDualWebSocket(
         maxPayloadBytes: Int = TransportSession.defaultMaxPayloadBytes
     ) throws(NoiseError) -> FinalizedDualWebSocketSession {
-        let controlSession = try consumeCompletedControlSession(maxPayloadBytes: maxPayloadBytes)
-        let subkeys = symmetricState.deriveDualWebSocketSubkeys()
-        let initiatorCipher = try CipherState(keyBytes: subkeys.initiatorKey)
-        let responderCipher = try CipherState(keyBytes: subkeys.responderKey)
-        let send: CipherState
-        let receive: CipherState
-        switch role {
-        case .initiator:
-            send = initiatorCipher
-            receive = responderCipher
-        case .responder:
-            send = responderCipher
-            receive = initiatorCipher
-        }
+        let completed = try takeCompletedState()
+        let (initiatorCipher, responderCipher) = try completed.symmetricState.split()
+        let controlSession = makeSession(
+            initiatorCipher: initiatorCipher,
+            responderCipher: responderCipher,
+            completed: completed,
+            maxPayloadBytes: maxPayloadBytes
+        )
+        let subkeys = completed.symmetricState.deriveDualWebSocketSubkeys()
+        let mediaSession = try makeSession(
+            initiatorCipher: CipherState(key: subkeys.initiatorKey),
+            responderCipher: CipherState(key: subkeys.responderKey),
+            completed: completed,
+            maxPayloadBytes: maxPayloadBytes
+        )
         var bindIDInput = Data("vetro-dual-wss-bind-id-v1".utf8)
         bindIDInput.append(subkeys.bindingToken)
         let bindID = Data(SHA256.hash(data: bindIDInput).prefix(DualWebSocketSubsession.bindIDByteCount))
-        let mediaSession = TransportSession(
-            role: role,
-            sendCipher: send,
-            receiveCipher: receive,
-            handshakeHash: controlSession.handshakeHash,
-            remoteStaticPublicKey: controlSession.remoteStaticPublicKey,
-            maxPayloadBytes: maxPayloadBytes
-        )
         let subsession = DualWebSocketSubsession(
             mediaSession: mediaSession,
             bindingToken: subkeys.bindingToken,
@@ -162,146 +168,129 @@ public struct HandshakeState: Sendable {
         return FinalizedDualWebSocketSession(controlSession: controlSession, mediaSubsession: subsession)
     }
 
-    private mutating func consumeCompletedControlSession(
-        maxPayloadBytes: Int
-    ) throws(NoiseError) -> TransportSession {
-        if step == .finalized {
-            throw .handshakeAlreadyComplete
-        }
-        guard step == .complete else {
+    private struct CompletedState {
+        let symmetricState: SymmetricState
+        let remoteStatic: NoisePublicKey
+    }
+
+    private mutating func takeCompletedState() throws(NoiseError) -> CompletedState {
+        switch step {
+        case .awaitingMessage1, .awaitingMessage2:
             throw .handshakeIncomplete
+        case .finalized:
+            throw .handshakeAlreadyComplete
+        case let .complete(secrets):
+            guard let remoteStatic else {
+                throw .missingRemoteStaticKey
+            }
+            step = .finalized
+            return CompletedState(symmetricState: secrets.symmetricState, remoteStatic: remoteStatic)
         }
-        guard let remoteStatic else {
-            throw .missingRemoteStaticKey
-        }
-        let (c1, c2) = try symmetricState.split()
-        let sendCipher: CipherState
-        let receiveCipher: CipherState
-        switch role {
-        case .initiator:
-            sendCipher = c1
-            receiveCipher = c2
-        case .responder:
-            sendCipher = c2
-            receiveCipher = c1
-        }
-        step = .finalized
-        return TransportSession(
+    }
+
+    private func makeSession(
+        initiatorCipher: CipherState,
+        responderCipher: CipherState,
+        completed: CompletedState,
+        maxPayloadBytes: Int
+    ) -> TransportSession {
+        TransportSession(
             role: role,
-            sendCipher: sendCipher,
-            receiveCipher: receiveCipher,
-            handshakeHash: symmetricState.handshakeHash,
-            remoteStaticPublicKey: remoteStatic,
+            sendCipher: role == .initiator ? initiatorCipher : responderCipher,
+            receiveCipher: role == .initiator ? responderCipher : initiatorCipher,
+            handshakeHash: completed.symmetricState.handshakeHash,
+            remoteStaticPublicKey: completed.remoteStatic,
             maxPayloadBytes: maxPayloadBytes
         )
     }
 
-    private mutating func writeMessage1(payload: Data) throws(NoiseError) -> Data {
+    private mutating func writeMessage1(payload: Data, secrets: Secrets) throws(NoiseError) -> Data {
         guard let rs = remoteStatic else {
             throw .missingRemoteStaticKey
         }
-        let e = preselectedEphemeral ?? NoisePrivateKey()
-        localEphemeral = e
+        var next = secrets
+        let e = secrets.localEphemeral ?? NoisePrivateKey()
+        next.localEphemeral = e
         let ePublic = e.publicKey.rawBytes
 
         var buffer = Data()
         buffer.append(ePublic)
-        symmetricState.mixHash(ePublic)
+        next.symmetricState.mixHash(ePublic)
         if pattern.requiresPreSharedKey {
-            try symmetricState.mixKey(ePublic)
+            try next.symmetricState.mixKey(ePublic)
         }
-
-        let es = try e.sharedSecret(with: rs)
-        try symmetricState.mixKey(es)
-
-        let encryptedStatic = try symmetricState.encryptAndHash(localStatic.publicKey.rawBytes)
-        buffer.append(encryptedStatic)
-
-        let ss = try localStatic.sharedSecret(with: rs)
-        try symmetricState.mixKey(ss)
-
-        let encryptedPayload = try symmetricState.encryptAndHash(payload)
-        buffer.append(encryptedPayload)
+        try next.symmetricState.mixKey(e.sharedSecret(with: rs))
+        try buffer.append(next.symmetricState.encryptAndHash(secrets.localStatic.publicKey.rawBytes))
+        try next.symmetricState.mixKey(secrets.localStatic.sharedSecret(with: rs))
+        try buffer.append(next.symmetricState.encryptAndHash(payload))
 
         guard buffer.count <= Self.maxHandshakeMessageBytes else {
             throw .messageTooLarge(maxBytes: Self.maxHandshakeMessageBytes, actual: buffer.count)
         }
-        step = .awaitingMessage2
+        step = .awaitingMessage2(next)
         return buffer
     }
 
-    private mutating func readMessage1(_ message: Data) throws(NoiseError) -> Data {
+    private mutating func readMessage1(_ message: Data, secrets: Secrets) throws(NoiseError) -> Data {
         let encryptedStaticLength = NoisePublicKey.byteCount + CipherState.tagByteCount
         let minimumBytes = NoisePublicKey.byteCount + encryptedStaticLength + CipherState.tagByteCount
         guard message.count >= minimumBytes else {
             throw .messageTooShort(expectedAtLeast: minimumBytes, actual: message.count)
         }
 
-        var workingState = symmetricState
+        var next = secrets
         let reBytes = Data(message.prefix(NoisePublicKey.byteCount))
         let re = try NoisePublicKey(rawBytes: reBytes)
-        workingState.mixHash(reBytes)
+        next.symmetricState.mixHash(reBytes)
         if pattern.requiresPreSharedKey {
-            try workingState.mixKey(reBytes)
+            try next.symmetricState.mixKey(reBytes)
         }
-
-        let es = try localStatic.sharedSecret(with: re)
-        try workingState.mixKey(es)
+        try next.symmetricState.mixKey(secrets.localStatic.sharedSecret(with: re))
 
         let staticStart = NoisePublicKey.byteCount
         let staticEnd = staticStart + encryptedStaticLength
-        let decryptedStaticBytes = try workingState.decryptAndHash(Data(message[staticStart ..< staticEnd]))
-        let rs = try NoisePublicKey(rawBytes: decryptedStaticBytes)
+        let rs = try NoisePublicKey(
+            rawBytes: next.symmetricState.decryptAndHash(Data(message[staticStart ..< staticEnd]))
+        )
+        try next.symmetricState.mixKey(secrets.localStatic.sharedSecret(with: rs))
+        let payload = try next.symmetricState.decryptAndHash(Data(message[staticEnd...]))
 
-        let ss = try localStatic.sharedSecret(with: rs)
-        try workingState.mixKey(ss)
-
-        let payload = try workingState.decryptAndHash(Data(message[staticEnd...]))
-
-        symmetricState = workingState
         remoteEphemeral = re
         remoteStatic = rs
-        step = .awaitingMessage2
+        step = .awaitingMessage2(next)
         return payload
     }
 
-    private mutating func writeMessage2(payload: Data) throws(NoiseError) -> Data {
+    private mutating func writeMessage2(payload: Data, secrets: Secrets) throws(NoiseError) -> Data {
         guard let re = remoteEphemeral, let rs = remoteStatic else {
             throw .invalidHandshakeState
         }
-        let e = preselectedEphemeral ?? NoisePrivateKey()
-        localEphemeral = e
+        var next = secrets
+        let e = secrets.localEphemeral ?? NoisePrivateKey()
         let ePublic = e.publicKey.rawBytes
 
         var buffer = Data()
         buffer.append(ePublic)
-        symmetricState.mixHash(ePublic)
+        next.symmetricState.mixHash(ePublic)
         if pattern.requiresPreSharedKey {
-            try symmetricState.mixKey(ePublic)
+            try next.symmetricState.mixKey(ePublic)
         }
-
-        let ee = try e.sharedSecret(with: re)
-        try symmetricState.mixKey(ee)
-
-        let se = try e.sharedSecret(with: rs)
-        try symmetricState.mixKey(se)
-
-        if let preSharedKey {
-            try symmetricState.mixKeyAndHash(preSharedKey.rawBytes)
+        try next.symmetricState.mixKey(e.sharedSecret(with: re))
+        try next.symmetricState.mixKey(e.sharedSecret(with: rs))
+        if let preSharedKey = secrets.preSharedKey {
+            try next.symmetricState.mixKeyAndHash(preSharedKey.rawBytes)
         }
-
-        let encryptedPayload = try symmetricState.encryptAndHash(payload)
-        buffer.append(encryptedPayload)
+        try buffer.append(next.symmetricState.encryptAndHash(payload))
 
         guard buffer.count <= Self.maxHandshakeMessageBytes else {
             throw .messageTooLarge(maxBytes: Self.maxHandshakeMessageBytes, actual: buffer.count)
         }
-        step = .complete
+        step = .complete(next)
         return buffer
     }
 
-    private mutating func readMessage2(_ message: Data) throws(NoiseError) -> Data {
-        guard let e = localEphemeral else {
+    private mutating func readMessage2(_ message: Data, secrets: Secrets) throws(NoiseError) -> Data {
+        guard let e = secrets.localEphemeral else {
             throw .invalidHandshakeState
         }
         let minimumBytes = NoisePublicKey.byteCount + CipherState.tagByteCount
@@ -309,29 +298,22 @@ public struct HandshakeState: Sendable {
             throw .messageTooShort(expectedAtLeast: minimumBytes, actual: message.count)
         }
 
-        var workingState = symmetricState
+        var next = secrets
         let reBytes = Data(message.prefix(NoisePublicKey.byteCount))
         let re = try NoisePublicKey(rawBytes: reBytes)
-        workingState.mixHash(reBytes)
+        next.symmetricState.mixHash(reBytes)
         if pattern.requiresPreSharedKey {
-            try workingState.mixKey(reBytes)
+            try next.symmetricState.mixKey(reBytes)
         }
-
-        let ee = try e.sharedSecret(with: re)
-        try workingState.mixKey(ee)
-
-        let se = try localStatic.sharedSecret(with: re)
-        try workingState.mixKey(se)
-
-        if let preSharedKey {
-            try workingState.mixKeyAndHash(preSharedKey.rawBytes)
+        try next.symmetricState.mixKey(e.sharedSecret(with: re))
+        try next.symmetricState.mixKey(secrets.localStatic.sharedSecret(with: re))
+        if let preSharedKey = secrets.preSharedKey {
+            try next.symmetricState.mixKeyAndHash(preSharedKey.rawBytes)
         }
+        let payload = try next.symmetricState.decryptAndHash(Data(message[NoisePublicKey.byteCount...]))
 
-        let payload = try workingState.decryptAndHash(Data(message[NoisePublicKey.byteCount...]))
-
-        symmetricState = workingState
         remoteEphemeral = re
-        step = .complete
+        step = .complete(next)
         return payload
     }
 }

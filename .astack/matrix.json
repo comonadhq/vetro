@@ -315,6 +315,7 @@
     "apps/HostMacTests/HostPairingCodeClockTests.swift",
     "apps/ClientAppleTests/CloudflareSignInParserTests.swift",
     "Tests/NetworkAdaptersTests/TransportSeparationTests.swift",
+    "Tests/CryptoNoiseTests/KeyDerivationTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
@@ -2505,6 +2506,24 @@
       "criterion": "CRYPTO-CORE-1",
       "controls": [
         "transport-separation"
+      ]
+    },
+    {
+      "criterion": "CRYPTO-CORE-2",
+      "controls": [
+        "finished-handshake-forgets"
+      ]
+    },
+    {
+      "criterion": "CRYPTO-CORE-3",
+      "controls": [
+        "cipher-needs-key"
+      ]
+    },
+    {
+      "criterion": "CRYPTO-CORE-4",
+      "controls": [
+        "key-derivation-known"
       ]
     },
     {

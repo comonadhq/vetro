@@ -3,84 +3,49 @@ import Foundation
 
 public struct CipherState: Sendable {
     public static let tagByteCount = 16
-    public static let keyByteCount = 32
+    static let keyByteCount = 32
 
-    private var keyBytes: Data?
-    private var nonceCounter: UInt64
+    private var key: SymmetricKey
+    private(set) var currentNonce: UInt64 = 0
 
-    public init(keyBytes: Data? = nil) throws(NoiseError) {
-        if let keyBytes {
-            guard keyBytes.count == Self.keyByteCount else {
-                throw .invalidKeyLength(expected: Self.keyByteCount, actual: keyBytes.count)
-            }
+    init(key: SymmetricKey) throws(NoiseError) {
+        let byteCount = key.bitCount / 8
+        guard byteCount == Self.keyByteCount else {
+            throw .invalidKeyLength(expected: Self.keyByteCount, actual: byteCount)
         }
-        self.keyBytes = keyBytes
-        nonceCounter = 0
+        self.key = key
     }
 
-    public var hasKey: Bool {
-        keyBytes != nil
-    }
-
-    public var currentNonce: UInt64 {
-        nonceCounter
-    }
-
-    public mutating func initializeKey(_ rawKey: Data?) throws(NoiseError) {
-        if let rawKey {
-            guard rawKey.count == Self.keyByteCount else {
-                throw .invalidKeyLength(expected: Self.keyByteCount, actual: rawKey.count)
-            }
-        }
-        keyBytes = rawKey
-        nonceCounter = 0
-    }
-
-    public mutating func encryptWithAd(_ associatedData: Data, plaintext: Data) throws(NoiseError) -> Data {
-        guard let keyBytes else {
-            return plaintext
-        }
-        guard nonceCounter < UInt64.max else {
+    mutating func encryptWithAd(_ associatedData: Data, plaintext: Data) throws(NoiseError) -> Data {
+        guard currentNonce < UInt64.max else {
             throw .nonceExhausted
         }
-        let sealed = try seal(keyBytes: keyBytes, nonceValue: nonceCounter, ad: associatedData, plaintext: plaintext)
-        nonceCounter += 1
+        let sealed = try seal(nonceValue: currentNonce, ad: associatedData, plaintext: plaintext)
+        currentNonce += 1
         return sealed
     }
 
-    public mutating func decryptWithAd(_ associatedData: Data, ciphertext: Data) throws(NoiseError) -> Data {
-        guard let keyBytes else {
-            return ciphertext
-        }
-        guard nonceCounter < UInt64.max else {
+    mutating func decryptWithAd(_ associatedData: Data, ciphertext: Data) throws(NoiseError) -> Data {
+        guard currentNonce < UInt64.max else {
             throw .nonceExhausted
         }
         guard ciphertext.count >= Self.tagByteCount else {
             throw .authenticationFailed
         }
-        let plaintext = try open(
-            keyBytes: keyBytes,
-            nonceValue: nonceCounter,
-            ad: associatedData,
-            ciphertextAndTag: ciphertext
-        )
-        nonceCounter += 1
+        let plaintext = try open(nonceValue: currentNonce, ad: associatedData, ciphertextAndTag: ciphertext)
+        currentNonce += 1
         return plaintext
     }
 
-    public mutating func rekey() throws(NoiseError) {
-        guard let keyBytes else {
-            throw .invalidHandshakeState
-        }
+    mutating func rekey() throws(NoiseError) {
         // Noise spec section 4.2: REKEY(k) = ENCRYPT(k, 2^64-1, "", zeros_32)[0..<32].
         let zeros = Data(repeating: 0, count: Self.keyByteCount)
-        let sealed = try seal(keyBytes: keyBytes, nonceValue: UInt64.max, ad: Data(), plaintext: zeros)
-        self.keyBytes = Data(sealed.prefix(Self.keyByteCount))
+        let sealed = try seal(nonceValue: UInt64.max, ad: Data(), plaintext: zeros)
+        key = SymmetricKey(data: sealed.prefix(Self.keyByteCount))
     }
 
-    private func seal(keyBytes: Data, nonceValue: UInt64, ad: Data, plaintext: Data) throws(NoiseError) -> Data {
+    private func seal(nonceValue: UInt64, ad: Data, plaintext: Data) throws(NoiseError) -> Data {
         do {
-            let key = SymmetricKey(data: keyBytes)
             let nonce = try makeNonce(nonceValue)
             let box = try ChaChaPoly.seal(plaintext, using: key, nonce: nonce, authenticating: ad)
             var output = Data()
@@ -95,14 +60,8 @@ public struct CipherState: Sendable {
         }
     }
 
-    private func open(
-        keyBytes: Data,
-        nonceValue: UInt64,
-        ad: Data,
-        ciphertextAndTag: Data
-    ) throws(NoiseError) -> Data {
+    private func open(nonceValue: UInt64, ad: Data, ciphertextAndTag: Data) throws(NoiseError) -> Data {
         do {
-            let key = SymmetricKey(data: keyBytes)
             let nonce = try makeNonce(nonceValue)
             let bodyEnd = ciphertextAndTag.count - Self.tagByteCount
             let body = ciphertextAndTag.prefix(bodyEnd)

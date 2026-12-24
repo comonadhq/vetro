@@ -17,6 +17,8 @@ Vetro runs over Local Network, Tailscale, and Cloudflare Tunnel. Standard Cloudf
 
 > Amended 2026-12-24: `#140` gives each transport its own prologue. QUIC keeps `vetro-quic-v1`, and Dual-WSS uses `vetro-dual-wss-v1`. So a device between the two sides cannot move a first message from a tunnel to the local network, where the Host asks no question. An earlier build still works on the local network and over Tailscale. Over a tunnel it gets the answer for a wrong key, and the person updates both apps. The Host does not accept the earlier text on a tunnel, because no public release has it. The contract is `docs/reference/encryption-core-contract.md`.
 
+> Amended 2026-12-24: `#141` keeps the secrets of a handshake inside its steps, and a finished handshake holds none. A cipher always has a full key, so no code path returns a message without encryption.
+
 ## Domain and effects
 
 Terms. Pairing, Session, Transport Route
