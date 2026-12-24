@@ -247,7 +247,13 @@
     "apps/ClientAppleTests/PictureLiftTests.swift",
     "apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift",
     "apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift",
-    "scripts/build-tailnet-xcframework.test.sh"
+    "scripts/build-tailnet-xcframework.test.sh",
+    "Tests/NetworkAdaptersTests/TailnetPeerRecheckTests.swift",
+    "Tests/NetworkAdaptersTests/TailnetStateKeyRenewalTests.swift",
+    "Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetWhoisFailureMappingTests.swift",
+    "Packages/VetroTailnet/Tests/VetroTailnetTests/LiveTailnetSignOutTests.swift",
+    "apps/HostMacTests/HostTailnetStateTests.swift",
+    "apps/ClientAppleTests/ClientTailnetStateKeyTests.swift"
   ],
   "links": [
     {
@@ -1742,6 +1748,28 @@
         "cf-team-domain",
         "cf-duplicate-headers",
         "cf-rsa-length"
+      ]
+    },
+    {
+      "criterion": "NODELOSS-2",
+      "controls": [
+        "nodeloss-host-session-ends",
+        "nodeloss-client-failover",
+        "recheck-denied-peer-ends",
+        "recheck-unproven-peer-ends",
+        "recheck-never-blocks-sign-out",
+        "whois-expired-key-denied"
+      ]
+    },
+    {
+      "criterion": "STATE-KEY-1",
+      "controls": [
+        "state-key-renewed",
+        "state-key-stays",
+        "state-backup-stays-closed",
+        "host-state-folder-private",
+        "host-state-key-replaced",
+        "client-state-key-replaced"
       ]
     }
   ],
