@@ -2575,7 +2575,8 @@
       "criterion": "POWER-REQ-5",
       "controls": [
         "removed-phone-no-lock",
-        "stalled-phone-removed"
+        "stalled-phone-removed",
+        "failed-removal-listed"
       ]
     },
     {

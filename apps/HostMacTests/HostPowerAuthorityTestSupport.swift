@@ -57,6 +57,7 @@ actor ObservedPeerStore: PeerStore {
     private let backing: InMemoryPeerStore
     private var readCount = 0
     private var onRead: (@Sendable (Int) async -> Void)?
+    private var isReadable = true
 
     init(_ peers: [PairedPeer]) {
         backing = InMemoryPeerStore(initialPeers: peers)
@@ -67,7 +68,14 @@ actor ObservedPeerStore: PeerStore {
         self.onRead = onRead
     }
 
+    func failFromNowOn() {
+        isReadable = false
+    }
+
     func loadPeers() async throws(NetworkAdapterError) -> [PairedPeer] {
+        guard isReadable else {
+            throw .peerPersistenceFailed("read peers")
+        }
         let peers = try await backing.loadPeers()
         readCount += 1
         await onRead?(readCount)
@@ -90,6 +98,9 @@ actor ObservedPeerStore: PeerStore {
     }
 
     func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
+        guard isReadable else {
+            throw .peerPersistenceFailed("remove a peer")
+        }
         try await backing.revokePeer(publicKey: publicKey)
     }
 

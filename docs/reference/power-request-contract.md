@@ -12,6 +12,7 @@ ADR 0012 defines the short connection that a quick action uses.
 - `HostPowerCallGate` holds each caller that can still act (`apps/HostMac/Power/HostPowerControl.swift`). View-only and Stop Sharing clear it.
 - The end of a Session clears only the callers of a Session, so a quick action from another Client still works.
 - The Host reads the Accessibility permission in the same step.
+- When a removal fails, the Host keeps the Client in its list of devices, because the Client stays paired.
 - When the owner removes a Client, the arbiter gets the removal first (`HostSessionController.revokePeer`). Each message to an open Session follows. So a Client that stops to read cannot delay a removal, also not its own.
 
 ## Holds of an open Session
@@ -60,5 +61,5 @@ ADR 0012 defines the short connection that a quick action uses.
 | POWER-REQ-2 | `hold-one-step` | `apps/HostMacTests/HostSessionHoldTests.swift` |
 | POWER-REQ-3 | `quick-lock-once`, `quick-lock-after-refusal`, `quick-lock-fresh` | `apps/HostMacTests/HostPowerAuthorityTests.swift` |
 | POWER-REQ-4 | `handshake-write-limit` | `Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift` |
-| POWER-REQ-5 | `removed-phone-no-lock`, `stalled-phone-removed` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
+| POWER-REQ-5 | `removed-phone-no-lock`, `stalled-phone-removed`, `failed-removal-listed` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
 | POWER-REQ-6 | `quick-sleep-fresh`, `session-sleep-answer` | `apps/HostMacTests/HostPowerAnswerTests.swift` |

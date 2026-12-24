@@ -437,7 +437,9 @@ extension HostSessionController {
             )
         }
         let result = await removal.result
-        pairedPeers = await (try? peerStore.loadPeers()) ?? []
+        if let peers = try? await peerStore.loadPeers() {
+            pairedPeers = peers
+        }
         Task { await broadcastCurrentHostLockState() }
         try result.get()
         await reconcileSharing()

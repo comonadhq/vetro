@@ -4,7 +4,7 @@ import Testing
 @testable import NetworkAdapters
 @testable import VetroHost
 
-@Suite("The Mac removes a phone while a phone in a Session stops to read")
+@Suite("The Mac removes a phone")
 @MainActor
 struct HostPeerRemovalTests {
     @Test("A removed phone cannot lock the Mac while the phone of the Session stalls [control:removed-phone-no-lock]")
@@ -51,6 +51,24 @@ struct HostPeerRemovalTests {
         stalledWrite.release()
         try await removal.value
         await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("A phone whose removal fails stays in the list of devices [control:failed-removal-listed]")
+    func failedRemovalKeepsTheList() async throws {
+        let harness = try HostPowerAuthorityHarness()
+        let controller = harness.controller
+        try await controller.startHosting(port: 0)
+        let listed = controller.pairedPeers.map(\.id)
+        let removed = try #require(controller.pairedPeers.first)
+        await harness.peers.failFromNowOn()
+
+        await #expect(throws: NetworkAdapterError.peerPersistenceFailed("remove a peer")) {
+            try await controller.revokePeer(removed)
+        }
+
+        #expect(listed.count == 3)
+        #expect(controller.pairedPeers.map(\.id) == listed)
         await controller.stopHosting()
     }
 }
