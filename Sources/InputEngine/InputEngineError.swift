@@ -27,4 +27,5 @@ public enum InputReleaseReason: Equatable, Sendable {
     case biometricUnlock
     case screenLocked
     case secureEventInputActive
+    case gatedAction
 }
