@@ -72,7 +72,7 @@ struct VetroFunctionTests {
 
         let mac = FunctionResults(query: "mac", macs: [Self.laptop], facts: FunctionFacts())
         #expect(mac.now.last?.function == .removeMac)
-        #expect(Array(mac.inSession.suffix(2).map(\.function)) == [.clearCaches, .removeApp])
+        #expect(parts("app")[1] == ["macUpdate", "removeApp"])
     }
 
     @Test("Each language gives each function its own name [control:function-names]")
