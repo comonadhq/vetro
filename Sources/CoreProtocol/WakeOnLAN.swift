@@ -89,6 +89,14 @@ public struct HostWakeInfo: Equatable, Hashable, Sendable {
 
     public let macAddresses: [MACAddress]
 
+    public static func firstUniqueAddresses(in candidates: some Sequence<MACAddress>) -> [MACAddress] {
+        var unique: [MACAddress] = []
+        for address in candidates where unique.count < maxMACAddresses && !unique.contains(address) {
+            unique.append(address)
+        }
+        return unique
+    }
+
     public init(macAddresses: [MACAddress]) throws(ProtocolError) {
         guard !macAddresses.isEmpty else {
             throw .valueOutOfRange("hostWakeInfo requires at least 1 MAC address")

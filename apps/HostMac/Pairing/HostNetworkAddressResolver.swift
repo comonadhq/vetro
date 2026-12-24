@@ -56,6 +56,7 @@ enum HostNetworkAddressResolver {
         var bestIPv4RankByInterface: [String: Int] = [:]
         for candidate in ipv4Candidates {
             guard !candidate.isLoopback,
+                  !isLinkLocalAddress(candidate.ipv4Address),
                   !candidate.ipv4Address.hasPrefix("127."),
                   !TailscaleAddressClassifier.isTailscaleIPv4Address(candidate.ipv4Address)
             else {
@@ -87,24 +88,17 @@ enum HostNetworkAddressResolver {
             return lhs.interfaceName < rhs.interfaceName
         }
 
-        var unique: [MACAddress] = []
-        var seen: Set<MACAddress> = []
-        for link in rankedLinks {
-            guard seen.insert(link.macAddress).inserted else {
-                continue
-            }
-            unique.append(link.macAddress)
-            if unique.count == HostWakeInfo.maxMACAddresses {
-                break
-            }
-        }
-        return unique
+        return HostWakeInfo.firstUniqueAddresses(in: rankedLinks.map(\.macAddress))
+    }
+
+    private static func isLinkLocalAddress(_ address: String) -> Bool {
+        address.hasPrefix("169.254.")
     }
 
     private static func priorityRank(for candidate: InterfaceAddress) -> Int {
         let isEthernetOrWiFi = WakeOnLANBroadcastTargets.isPhysicalLANInterfaceName(candidate.interfaceName)
         let isPrivate = isPrivateLANAddress(candidate.ipv4Address)
-        let isLinkLocal = candidate.ipv4Address.hasPrefix("169.254.")
+        let isLinkLocal = isLinkLocalAddress(candidate.ipv4Address)
         if isEthernetOrWiFi, isPrivate {
             return 0
         }

@@ -55,18 +55,7 @@ extension PairedHostRecord: Codable {
     }
 
     var parsedWakeMACAddresses: [MACAddress] {
-        var unique: [MACAddress] = []
-        var seen: Set<MACAddress> = []
-        for raw in wakeMACAddresses {
-            guard let parsed = try? MACAddress(parsing: raw), seen.insert(parsed).inserted else {
-                continue
-            }
-            unique.append(parsed)
-            if unique.count == HostWakeInfo.maxMACAddresses {
-                break
-            }
-        }
-        return unique
+        HostWakeInfo.firstUniqueAddresses(in: wakeMACAddresses.compactMap { try? MACAddress(parsing: $0) })
     }
 
     func updatingWakeMACAddresses(_ next: [String]) -> Self {
@@ -76,22 +65,8 @@ extension PairedHostRecord: Codable {
     }
 
     static func normalizeWakeMACStrings(_ rawValues: [String]) -> [String] {
-        var unique: [String] = []
-        var seen: Set<String> = []
-        for raw in rawValues {
-            guard let parsed = try? MACAddress(parsing: raw) else {
-                continue
-            }
-            let canonical = parsed.canonicalString
-            guard seen.insert(canonical).inserted else {
-                continue
-            }
-            unique.append(canonical)
-            if unique.count == HostWakeInfo.maxMACAddresses {
-                break
-            }
-        }
-        return unique
+        HostWakeInfo.firstUniqueAddresses(in: rawValues.compactMap { try? MACAddress(parsing: $0) })
+            .map(\.canonicalString)
     }
 }
 

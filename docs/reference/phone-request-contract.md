@@ -1,6 +1,6 @@
 # Power and wake requests of the phone
 
-This contract gives the facts of issues #211, #219, #220 and #221.
+This contract gives the facts of issues #211, #219, #220, #221 and #225.
 A quick action is a Lock or a Sleep with no Session. A wake sends the start signal to a Mac on the local network.
 Both come from Siri, Shortcuts, Control Center or a widget.
 
@@ -24,12 +24,19 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - All else changes the reconnect as it does with no quick Sleep: a lock, the background, a removed Mac, a new network and the person.
 - A quick Lock and a request for another Mac do not touch the reconnect.
 
+## One wake for each Mac
+
+- A second wake request for the same Mac stops the first one. Both people read the answer of the second one.
+- A wake sends to at most 4 different network addresses, in their order (`HostWakeInfo.firstUniqueAddresses`).
+- The Host gives no address of a network port that has only a 169.254 address, because the phone never sends there.
+
 ## Acceptance criteria
 
 - Given a phone that locks during a quick action or a wake, then the phone sends nothing more [criterion:PHONE-REQ-1].
 - Given a phone that locks after a failed handshake, then it opens no second connection [criterion:PHONE-REQ-2].
 - Given a Mac that a person removes, then its requests end and requests for other Macs stay [criterion:PHONE-REQ-3].
 - Given a quick Sleep during a reconnect to that Mac, then the reconnect stops. A refused Sleep starts it again [criterion:PHONE-REQ-4].
+- Given two wake requests for one Mac, then only the second one sends. A wake sends to at most 4 addresses, and none is of a port with only a 169.254 address [criterion:PHONE-REQ-5].
 
 ## Tests
 
@@ -39,3 +46,6 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 | PHONE-REQ-2 | `locked-phone-no-probe` | `Tests/NetworkAdaptersTests/QuickPowerPermissionTests.swift` |
 | PHONE-REQ-3 | `removed-mac-no-action`, `removed-mac-no-request` | `apps/ClientAppleTests/PhonePowerRequestTests.swift` |
 | PHONE-REQ-4 | `quick-sleep-ends-reconnect`, `quick-sleep-closes-dial`, `refused-sleep-reconnects`, `other-action-keeps-reconnect`, `two-quick-sleeps`, `drop-during-quick-sleep`, `ended-reconnect-stays-ended` | `apps/ClientAppleTests/QuickSleepReconnectTests.swift` |
+| PHONE-REQ-5 | `wake-replaced`, `wake-other-mac` | `apps/ClientAppleTests/ReplacedWakeTests.swift` |
+| PHONE-REQ-5 | `wake-address-limit` | `Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift` |
+| PHONE-REQ-5 | `wake-no-link-local` | `apps/HostMacTests/HostWakeOnLANTests.swift` |

@@ -39,6 +39,31 @@ struct WakeOnLANClientTests {
         #expect(emptyTargets.isEmpty)
     }
 
+    @Test("A wake sends to the first 4 different addresses in their order [control:wake-address-limit]")
+    func wakeSendsToFourAddresses() async throws {
+        let addresses = try (1 ... 5).map { try MACAddress(parsing: "02:11:22:33:44:0\($0)") }
+        let sentTo = LockedBox<[MACAddress?]>([])
+        let client = WakeOnLANClient(
+            broadcastTargets: { [Self.sampleTarget] },
+            sendBroadcast: { packet, _, _ in
+                sentTo.withLock { $0.append(WakeOnLANPacket.parseMagicPacket(packet)) }
+            },
+            hostAddressResolver: { [$0] },
+            probeHost: { _, _, _, _ in },
+            sleep: { _ in }
+        )
+
+        _ = try await client.wakeHost(WakeOnLANRequest(
+            macAddresses: [addresses[0]] + addresses,
+            lanRoute: .localNetwork(host: "192.168.1.20", port: 51234),
+            hostPublicKey: NoisePrivateKey().publicKey,
+            hasLocalNetwork: { true },
+            entitlementStatus: .granted
+        )).get()
+
+        #expect(sentTo.withLock { $0 } == Array(addresses.prefix(4)))
+    }
+
     @Test("Missing entitlement, missing MAC, off-LAN path, or blocked guard sends 0 broadcasts")
     func preflightRefusalsSendZeroBroadcasts() async throws {
         let mac = try MACAddress(parsing: "02:11:22:33:44:55")

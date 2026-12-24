@@ -30,7 +30,7 @@ public struct WakeOnLANRequest: Sendable {
         probeIntervalSeconds: TimeInterval = 0.75,
         canProceed: @escaping @Sendable () async -> Bool = { true }
     ) {
-        self.macAddresses = macAddresses
+        self.macAddresses = HostWakeInfo.firstUniqueAddresses(in: macAddresses)
         self.lanRoute = lanRoute
         self.hostPublicKey = hostPublicKey
         self.hasLocalNetwork = hasLocalNetwork

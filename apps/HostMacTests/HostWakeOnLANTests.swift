@@ -44,7 +44,23 @@ struct HostWakeOnLANTests {
             ipv4Candidates: ipv4Candidates,
             linkCandidates: linkCandidates
         )
-        #expect(selected == [wifiMAC, ethMAC, linkLocalMAC])
+        #expect(selected == [wifiMAC, ethMAC])
+    }
+
+    @Test("A network port with only a 169.254 address gives no wake address [control:wake-no-link-local]")
+    func linkLocalPortGivesNoWakeAddress() throws {
+        let mac = try MACAddress(parsing: "02:aa:bb:cc:dd:03")
+        let selfAssigned = InterfaceAddress(interfaceName: "en6", ipv4Address: "169.254.1.2", isLoopback: false)
+        let fromTheRouter = InterfaceAddress(interfaceName: "en6", ipv4Address: "192.168.1.7", isLoopback: false)
+
+        #expect(HostNetworkAddressResolver.selectWakeMACAddresses(
+            ipv4Candidates: [selfAssigned],
+            linkCandidates: [makeLink("en6", mac: mac)]
+        ).isEmpty)
+        #expect(HostNetworkAddressResolver.selectWakeMACAddresses(
+            ipv4Candidates: [selfAssigned, fromTheRouter],
+            linkCandidates: [makeLink("en6", mac: mac)]
+        ) == [mac])
     }
 
     @Test("Host pairing offer embeds deduplicated unicast wake MACs only when wakeOnLAN feature is enabled")
