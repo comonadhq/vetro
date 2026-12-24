@@ -15,6 +15,8 @@ enum HostScreen: String, CaseIterable, Sendable {
     case signInApproval = "sign-in-approval"
     case general
     case devices
+    case approvals
+    case approvalsWaiting = "approvals-waiting"
     case permissions
     case permissionsSomeApps = "permissions-some-apps"
     case permissionsShortcutWarning = "permissions-shortcut-warning"
@@ -40,6 +42,8 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .signInApproval: PairDeviceFixture.signInApproval
         case .general: PaneFixture.general
         case .devices: PaneFixture.devices
+        case .approvals: PaneFixture.approvals
+        case .approvalsWaiting: PaneFixture.approvalsWaiting
         case .permissions: PaneFixture.permissions
         case .permissionsSomeApps: PaneFixture.permissionsSomeApps
         case .permissionsShortcutWarning: PaneFixture.permissionsShortcutWarning

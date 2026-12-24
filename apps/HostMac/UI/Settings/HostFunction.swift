@@ -15,12 +15,13 @@ extension HostFunction: Equatable {
 }
 
 extension HostFunction {
-    static let all = remoteAccess + devices + general + permissions
+    static let all = remoteAccess + devices + approvals + general + permissions
 
     private static let remoteAccess = [
         sharing, viewOnly, copyAddress, tailscaleAccount, macName, allowOthers, cloudflareTunnel, quickTunnel
     ]
     private static let devices = [pairDevice, revokeDevice]
+    private static let approvals = [phoneApproval]
     private static let general = [macAppUpdate, updateChannel, startWithMac, licenses]
     private static let permissions = [
         screenRecording, accessibility, appManagement, unlockWithIPhone, gestureShortcuts
@@ -95,6 +96,13 @@ extension HostFunction {
         title: "Paired Devices",
         sentence: "Lists each paired device. A revoked device cannot connect until it pairs again.",
         words: ["Revoke", "Remove", "iPhone", "iPad"]
+    )
+    static let phoneApproval = HostFunction(
+        id: "phoneApproval",
+        pane: .approvals,
+        title: "Ask on Your Phone",
+        sentence: "This Mac asks for one exact thing, and only your answer on the phone lets it happen.",
+        words: ["Approve", "Face ID", "Touch ID", "Test Request"]
     )
     static let macAppUpdate = HostFunction(
         id: "macAppUpdate",

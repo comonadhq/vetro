@@ -112,6 +112,7 @@ extension HostSessionController {
         disarmAndClearCareState(forSession: sessionID, reason: careReason)
         disarmAndCancelRemoteUpdate(forSession: sessionID, notifyReason: remoteUpdateReason)
         unlockCoordinator.clearChallenge(forSession: sessionID)
+        approvalDesk.withdraw(forSession: sessionID)
         cancelMenuSearch()
     }
 

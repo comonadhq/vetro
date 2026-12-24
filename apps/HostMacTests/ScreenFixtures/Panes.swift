@@ -8,6 +8,8 @@ import Testing
 enum PaneFixture: View {
     case general
     case devices
+    case approvals
+    case approvalsWaiting
     case permissions
     case permissionsSomeApps
     case permissionsShortcutWarning
@@ -20,6 +22,7 @@ enum PaneFixture: View {
         switch self {
         case .general: .general
         case .devices: .devices
+        case .approvals, .approvalsWaiting: .approvals
         case .permissions, .permissionsSomeApps, .permissionsShortcutWarning: .permissions
         }
     }
@@ -32,6 +35,12 @@ enum PaneFixture: View {
         case .devices:
             let host = try RemoteAccessFixture.signedIn.makeHost()
             host.pairedPeers.append(makePairedPeer(name: "iPhone 15", tailnetNodeID: nil))
+            return host
+        case .approvals:
+            return makeRemoteSetupHost(hostTailnet: nil)
+        case .approvalsWaiting:
+            let host = makeRemoteSetupHost(hostTailnet: nil)
+            host.approvalTest = .waiting(deviceName: "iPhone 18 Pro")
             return host
         case .permissions:
             let host = makeRemoteSetupHost(hostTailnet: nil)

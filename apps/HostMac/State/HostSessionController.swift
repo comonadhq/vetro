@@ -20,6 +20,7 @@ final class HostSessionController {
     let inputEngine: InputEngine
     let unlockPasswordInjector: any HIDEventInjector
     let unlockCoordinator: HostBiometricUnlockCoordinator
+    let approvalDesk: HostApprovalDesk
 
     private(set) var sessionArbiter: HostSessionArbiter?
     private(set) var server: HostQuicServer?
@@ -72,6 +73,7 @@ final class HostSessionController {
     var care: HostCareState
     var remoteUpdate: HostRemoteUpdateState
     var biometricUnlock: HostBiometricUnlockState
+    var approvalTest = HostApprovalTest.notSent
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -249,7 +251,7 @@ final class HostSessionController {
         power = resolvedPower
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
         unlockPasswordInjector = inputInjector
-        unlockCoordinator = Self.makeUnlockCoordinator(unlockServices, enableBonjour, clock)
+        (unlockCoordinator, approvalDesk) = Self.makeUnlockParts(unlockServices, enableBonjour, clock)
         biometricUnlock = Self.makeUnlockState(unlockCoordinator, resolvedPower)
         remoteUpdate = Self.makeRemoteUpdateState(remoteUpdateDriver, remoteUpdateRelaunchDefaults)
         self.identityStore = identityStore
@@ -283,12 +285,13 @@ extension HostSessionController {
         HostBiometricUnlockState(coordinator: coordinator, isScreenLocked: power.isLocked)
     }
 
-    private static func makeUnlockCoordinator(
+    private static func makeUnlockParts(
         _ services: HostUnlockServices,
         _ enableBonjour: Bool,
         _ clock: @escaping HostQuicServer.Clock
-    ) -> HostBiometricUnlockCoordinator {
-        HostBiometricUnlockCoordinator(services: services, enableBonjour: enableBonjour, clock: clock)
+    ) -> (HostBiometricUnlockCoordinator, HostApprovalDesk) {
+        let coordinator = HostBiometricUnlockCoordinator(services: services, enableBonjour: enableBonjour, clock: clock)
+        return (coordinator, HostApprovalDesk(services: services))
     }
 
     private static func makeRemoteUpdateState(

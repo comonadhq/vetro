@@ -377,6 +377,8 @@
     "Tests/CoreProtocolTests/ApprovalProtocolTests.swift",
     "Tests/CoreProtocolTests/ApprovalLedgerTests.swift",
     "Tests/CoreProtocolTests/SingleUseChallengeTests.swift",
+    "apps/HostMacTests/HostApprovalDeskTests.swift",
+    "apps/HostMacTests/HostApprovalTests.swift",
     "Tests/CoreProtocolTests/ApprovalInboxTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
@@ -3712,7 +3714,9 @@
         "approval-one-answer",
         "approval-late-answer",
         "approval-one-open",
-        "challenge-match"
+        "challenge-match",
+        "host-approval-once",
+        "host-approval-late"
       ]
     },
     {
@@ -3720,7 +3724,26 @@
       "controls": [
         "approval-wrong-answer",
         "approval-expired",
-        "challenge-lifetime"
+        "challenge-lifetime",
+        "host-approval-refusals"
+      ]
+    },
+    {
+      "criterion": "APPROVE-4",
+      "controls": [
+        "host-approval-last-look",
+        "host-approval-withdrawn-late",
+        "host-approval-view-only",
+        "host-approval-removed",
+        "host-approval-stopped",
+        "host-approval-disconnect"
+      ]
+    },
+    {
+      "criterion": "APPROVE-5",
+      "controls": [
+        "host-approval-log-first",
+        "host-approval-log"
       ]
     },
     {
@@ -3743,7 +3766,11 @@
       "criterion": "APPROVE-8",
       "controls": [
         "approval-rate",
-        "sliding-window"
+        "sliding-window",
+        "host-approval-test",
+        "host-approval-locked",
+        "host-approval-not-asked",
+        "host-approval-sentences"
       ]
     },
     {

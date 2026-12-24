@@ -455,6 +455,9 @@ extension HostSessionController {
         clearError(in: .devices)
         let endedSession = activePeerPublicKey == publicKey ? endSessionOfRemovedPeer() : nil
         let removal = Task.immediate { @MainActor in try await removeAccess(of: publicKey) }
+        if activePeerPublicKey == publicKey {
+            approvalDesk.withdraw()
+        }
         await eraseRemoteUnlockOnPeerRevocation(revokedPeerName: peer.name, revokedPeerPublicKey: publicKey)
         if let endedSession {
             await retireSessionSurface(

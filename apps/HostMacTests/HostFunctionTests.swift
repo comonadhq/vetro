@@ -39,10 +39,11 @@ struct HostFunctionTests {
         #expect(HostFunction.matching("unlock").map(\.id) == ["unlockWithIPhone"])
         for (word, id) in [
             ("Gestures", "gestureShortcuts"), ("Cloudflare Access", "cloudflareTunnel"),
-            ("Face ID", "unlockWithIPhone"), ("Tailnet", "tailscaleAccount")
+            ("Tailnet", "tailscaleAccount")
         ] {
             #expect(HostFunction.matching(word).map(\.id) == [id])
         }
+        #expect(HostFunction.matching("Face ID").map(\.id) == ["phoneApproval", "unlockWithIPhone"])
         #expect(HostFunction.matching("watch").isEmpty)
         #expect(HostFunction.matching("  ").isEmpty)
     }
@@ -115,6 +116,7 @@ struct HostSources {
         "setQuickTunnelEnabled(": ["HostCloudflareSectionView.swift"],
         "signInToCloudflare(": ["HostCloudflareSectionView.swift"],
         "revokePeer(": ["DevicesPane.swift"],
+        "sendTestApproval(": ["ApprovalsPane.swift"],
         "checkForUpdates(": ["GeneralPane.swift"],
         "setIncludesBetaUpdates(": ["GeneralPane.swift"],
         "disableRemoteUnlock(": ["RemoteUnlockSection.swift"],
@@ -187,6 +189,7 @@ private extension HostSettingsPane {
         switch self {
         case .remoteAccess: ["RemoteAccessPane.swift", "TailnetGroup.swift", "HostCloudflareSectionView.swift"]
         case .devices: ["DevicesPane.swift"]
+        case .approvals: ["ApprovalsPane.swift"]
         case .general: ["GeneralPane.swift"]
         case .permissions: ["PermissionsPane.swift", "RemoteUnlockSection.swift"]
         }

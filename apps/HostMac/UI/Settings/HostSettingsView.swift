@@ -112,6 +112,8 @@ struct HostSettingsView: View {
             RemoteAccessPane(controller: controller)
         case .devices:
             DevicesPane(controller: controller) { route.isPairDevicePresented = true }
+        case .approvals:
+            ApprovalsPane(controller: controller)
         case .general:
             GeneralPane(lifecycleStore: lifecycleStore)
         case .permissions:

@@ -1,0 +1,275 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Synchronization
+import Testing
+@testable import VetroHost
+
+@Suite("The Mac acts on an approval one time or not at all")
+@MainActor
+struct HostApprovalDeskTests {
+    @Test("Two approvals of one request act one time [control:host-approval-once]")
+    func twoApprovalsActOnce() async throws {
+        let mac = ApprovalMac()
+        let request = try await mac.startAsking()
+
+        #expect(try mac.answer(request, .approved) == nil)
+        #expect(try mac.answer(request, .approved) == nil)
+
+        #expect(await mac.outcome() == .ended(.done))
+        #expect(mac.acts == 1)
+        #expect(mac.sent == [.approvalRequest(request), .approvalEnded(id: request.id, .done)])
+        #expect(mac.lines == ["started", "done"])
+    }
+
+    @Test(
+        "A refusal, a wrong answer and no answer act 0 times [control:host-approval-refusals]",
+        arguments: ApprovalRefusalCase.allCases
+    )
+    func refusalsActZeroTimes(refusal: ApprovalRefusalCase) async throws {
+        let mac = ApprovalMac()
+        let request = try await mac.startAsking()
+
+        switch refusal {
+        case .denied: _ = try mac.answer(request, .denied)
+        case .wrongAnswer: _ = try mac.answer(request, .approved, nonce: Data(count: 32))
+        case .noAnswer:
+            await mac.clock.waitForSleeps(1)
+            #expect(mac.clock.pendingDeadlines == [.seconds(120)])
+            mac.clock.advance(by: .seconds(120))
+        case .withdrawn: mac.desk.withdraw()
+        case .removedPhone:
+            mac.isPaired = false
+            _ = try mac.answer(request, .approved)
+        }
+
+        #expect(await mac.outcome() == .ended(refusal.end))
+        #expect(mac.acts == 0)
+        #expect(mac.sent.last == .approvalEnded(id: request.id, refusal.end))
+        #expect(mac.lines == [refusal.line])
+    }
+
+    @Test("A right that ends while the Mac writes its log stops the act [control:host-approval-last-look]")
+    func rightThatEndsDuringTheLogStopsTheAct() async throws {
+        let mac = ApprovalMac()
+        let permission = mac.permission
+        mac.log.onReserve = { permission.end() }
+        let request = try await mac.startAsking()
+
+        _ = try mac.answer(request, .approved)
+
+        #expect(await mac.outcome() == .ended(.withdrawn))
+        #expect(mac.acts == 0)
+        #expect(mac.lines == ["started", "withdrawn"])
+    }
+
+    @Test("A request that ends after its approval stays ended [control:host-approval-withdrawn-late]")
+    func requestThatEndsAfterItsApprovalStaysEnded() async throws {
+        let mac = ApprovalMac()
+        mac.onPairingCheck = { mac.desk.withdraw() }
+        let request = try await mac.startAsking()
+
+        _ = try mac.answer(request, .approved)
+
+        #expect(await mac.outcome() == .ended(.withdrawn))
+        #expect(mac.acts == 0)
+
+        mac.onPairingCheck = {}
+        _ = try await mac.answer(mac.startAsking(), .approved)
+        #expect(await mac.outcome() == .ended(.done))
+        #expect(mac.acts == 1)
+    }
+
+    @Test("A Mac that cannot write its log does nothing [control:host-approval-log-first]")
+    func macThatCannotWriteItsLogDoesNothing() async throws {
+        let mac = ApprovalMac()
+        mac.log.isFull = true
+        let request = try await mac.startAsking()
+
+        _ = try mac.answer(request, .approved)
+
+        #expect(await mac.outcome() == .ended(.failed))
+        #expect(mac.acts == 0)
+    }
+
+    @Test("A late answer gets the end of its own request and leaves the open one [control:host-approval-late]")
+    func lateAnswerGetsItsEnd() async throws {
+        let mac = ApprovalMac()
+        let first = try await mac.startAsking()
+        _ = try mac.answer(first, .denied)
+        #expect(await mac.outcome() == .ended(.denied))
+        let second = try await mac.startAsking()
+
+        #expect(try mac.answer(first, .approved) == .expired)
+        _ = try mac.answer(second, .approved)
+
+        #expect(await mac.outcome() == .ended(.done))
+        #expect(mac.acts == 1)
+    }
+
+    @Test("Each log line has the kind, the result and the phone, and no other text [control:host-approval-log]")
+    func logLineHasTheKindTheResultAndThePhone() async throws {
+        let mac = ApprovalMac()
+        let request = try await mac.startAsking()
+        _ = try mac.answer(request, .approved)
+        _ = await mac.outcome()
+
+        #expect(mac.lines == ["started", "done"])
+        for entry in mac.log.entries {
+            #expect(entry.action == "approval_test")
+            #expect(entry.deviceName == "Owner iPhone")
+            #expect(entry.peerKeyFingerprint == mac.peer.peerKeyFingerprint)
+            #expect(entry.sessionID == mac.peer.sessionID.uuidString)
+            #expect(entry.requestID == request.id.uuidString)
+            #expect(entry.paths.isEmpty && entry.denials.isEmpty)
+        }
+    }
+}
+
+enum ApprovalRefusalCase: CaseIterable {
+    case denied
+    case wrongAnswer
+    case noAnswer
+    case withdrawn
+    case removedPhone
+
+    var end: ApprovalEnd {
+        switch self {
+        case .denied: .denied
+        case .wrongAnswer: .failed
+        case .noAnswer: .expired
+        case .withdrawn, .removedPhone: .withdrawn
+        }
+    }
+
+    var line: String {
+        switch self {
+        case .denied: "denied"
+        case .wrongAnswer: "wrong_answer"
+        case .noAnswer: "expired"
+        case .withdrawn, .removedPhone: "withdrawn"
+        }
+    }
+}
+
+@MainActor
+private final class ApprovalMac {
+    let clock = HostManualClock()
+    let log = ApprovalLogDouble()
+    let desk: HostApprovalDesk
+    let peer = SessionPeer(
+        sessionID: UUID(),
+        peerPublicKey: NoisePrivateKey().publicKey,
+        deviceName: "Owner iPhone"
+    )
+    let permission = ApprovalPermission()
+    var onPairingCheck: @MainActor () -> Void = {}
+    var isPaired = true
+    private(set) var acts = 0
+    private(set) var sent: [ControlMessage] = []
+    private var asking: Task<ApprovalOutcome, Never>?
+
+    init() {
+        desk = HostApprovalDesk(services: HostUnlockServices(unlockClock: clock))
+    }
+
+    var lines: [String] {
+        log.entries.map(\.result)
+    }
+
+    func startAsking() async throws -> ApprovalRequest {
+        let earlier = sent.count
+        let phone = ApprovingPhone(
+            peer: peer,
+            auditWriter: CareAuditWriter(auditLog: log),
+            isAllowed: { [permission] in permission.isAllowed },
+            isPaired: { [weak self] in
+                self?.onPairingCheck()
+                return self?.isPaired == true
+            },
+            send: { [weak self] message in self?.sent.append(message) }
+        )
+        asking = Task {
+            await desk.ask(.test, on: phone) {
+                self.acts += 1
+                return .done
+            }
+        }
+        try await waitUntilMain { sent.count > earlier }
+        guard case let .approvalRequest(request) = sent.last else {
+            throw ProtocolError.truncatedFrame
+        }
+        return request
+    }
+
+    func answer(
+        _ request: ApprovalRequest,
+        _ decision: ApprovalDecision,
+        nonce: Data? = nil
+    ) throws -> ApprovalEnd? {
+        try desk.receive(
+            ApprovalAnswer(id: request.id, nonce: nonce ?? request.nonce, decision: decision),
+            from: peer
+        )
+    }
+
+    func outcome() async -> ApprovalOutcome? {
+        await asking?.value
+    }
+}
+
+private final class ApprovalPermission: Sendable {
+    private let state = Mutex(true)
+
+    var isAllowed: Bool {
+        state.withLock { $0 }
+    }
+
+    func end() {
+        state.withLock { $0 = false }
+    }
+}
+
+private final class ApprovalLogDouble: CareAuditLogging {
+    private struct State {
+        var entries: [CareAuditEntry] = []
+        var onReserve: @Sendable () -> Void = {}
+        var isFull = false
+    }
+
+    let protectedDirectoryPath = "/var/empty/vetro-approvals"
+    private let state = Mutex(State())
+
+    var entries: [CareAuditEntry] {
+        state.withLock { $0.entries }
+    }
+
+    var onReserve: @Sendable () -> Void {
+        get { state.withLock { $0.onReserve } }
+        set { state.withLock { $0.onReserve = newValue } }
+    }
+
+    var isFull: Bool {
+        get { state.withLock { $0.isFull } }
+        set { state.withLock { $0.isFull = newValue } }
+    }
+
+    func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
+        onReserve()
+        return record(attempt) ? CareAuditReservationToken() : nil
+    }
+
+    func completeConfirm(_ attempt: CareAuditAttempt, reservation _: CareAuditReservationToken) -> Bool {
+        record(attempt)
+    }
+
+    func record(_ attempt: CareAuditAttempt) -> Bool {
+        state.withLock { state in
+            guard !state.isFull else {
+                return false
+            }
+            state.entries.append(makeCareAuditEntry(from: attempt, timestamp: Date()))
+            return true
+        }
+    }
+}

@@ -1,0 +1,85 @@
+import CoreProtocol
+import Foundation
+import NetworkAdapters
+
+enum HostApprovalTest: Equatable, Sendable {
+    case notSent
+    case waiting(deviceName: String)
+    case finished(ApprovalOutcome)
+
+    var isWaiting: Bool {
+        if case .waiting = self { true } else { false }
+    }
+}
+
+extension HostSessionController {
+    var isApprovalAllowed: Bool {
+        !isViewOnly && !isForcedViewOnly && !surfaceState.isCaptureSuppressedByUserStop
+    }
+
+    func sendTestApproval() async {
+        guard !approvalTest.isWaiting else {
+            return
+        }
+        if let sessionID = activeSessionID, let peer = approvingPeer(sessionID: sessionID) {
+            approvalTest = .waiting(deviceName: peer.deviceName)
+        }
+        approvalTest = await .finished(askPhone(.test) { .done })
+    }
+
+    func askPhone(_ subject: ApprovalSubject, act: HostApprovalDesk.Act) async -> ApprovalOutcome {
+        guard let host = sessionArbiter,
+              let sessionID = activeSessionID,
+              let negotiated = await host.negotiatedFeatures(for: sessionID),
+              let peer = approvingPeer(sessionID: sessionID)
+        else {
+            return .notAsked(.noDevice)
+        }
+        guard negotiated.contains(.approvals) else {
+            return .notAsked(.olderDevice)
+        }
+        guard isApprovalAllowed else {
+            return .notAsked(.viewOnly)
+        }
+        let phone = ApprovingPhone(
+            peer: peer,
+            auditWriter: care.approvalAuditWriter,
+            isAllowed: { [weak self] in
+                self?.activeSessionID == sessionID && self?.isApprovalAllowed == true
+            },
+            isPaired: { [weak self] in
+                await (try? self?.peerStore.containsPeer(publicKey: peer.peerPublicKey)) ?? false
+            },
+            send: { [weak self] message in
+                await self?.sendControl(message, sessionID: sessionID, on: host)
+            }
+        )
+        return await approvalDesk.ask(subject, on: phone, act: act)
+    }
+
+    func handleApprovalControlMessage(
+        _ message: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        guard case let .approvalAnswer(answer) = message else {
+            return false
+        }
+        if let peer = approvingPeer(sessionID: sessionID), let end = approvalDesk.receive(answer, from: peer) {
+            await sendControl(.approvalEnded(id: answer.id, end), sessionID: sessionID, on: host)
+        }
+        return true
+    }
+
+    private func approvingPeer(sessionID: UUID) -> SessionPeer? {
+        guard isHosting,
+              activeSessionID == sessionID,
+              activeSessionWelcomeSent,
+              let publicKey = activePeerPublicKey,
+              let pairing = pairedPeers.first(where: { $0.publicKeyHex == publicKey.hexString })
+        else {
+            return nil
+        }
+        return SessionPeer(sessionID: sessionID, peerPublicKey: publicKey, deviceName: pairing.name)
+    }
+}

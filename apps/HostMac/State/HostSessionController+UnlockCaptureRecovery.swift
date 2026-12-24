@@ -202,6 +202,7 @@ extension HostSessionController {
     func suppressCaptureAfterUserStop(sessionID: UUID, on host: HostSessionArbiter?) async {
         isCaptureActive = false
         surfaceState.isCaptureSuppressedByUserStop = true
+        approvalDesk.withdraw(forSession: sessionID)
         await inputEngine.invalidateSurface(sessionID: sessionID, reason: .captureFailed)
         await onlyThisDisplay?.turnOff()
         if let host {
