@@ -1,0 +1,161 @@
+import CoreProtocol
+import Foundation
+import NetworkAdapters
+import Synchronization
+import Testing
+@testable import AccessibilityReader
+@testable import VetroHost
+
+@Suite("Host Menu Commands")
+@MainActor
+struct HostMenuCommandTests {
+    @Test("The phone finds a command of the front app and runs it one time [control:host-menu-run]")
+    func phoneFindsAndRunsACommand() async throws {
+        let mac = try await MenuMac.start()
+        defer { Task { await mac.harness.stop() } }
+
+        let answer = try await mac.search("save")
+        let row = try MenuCommandMatch(command: mac.command("Save"), isAvailable: true, shortcut: nil)
+        #expect(try answer == .found(MenuMatches(app: MenuMac.app(), rows: [row], hasMore: false)))
+
+        #expect(try await mac.run("Save") == .pressed)
+        #expect(mac.menus.pressed == ["Save"])
+    }
+
+    @Test("Each blocked state names its reason, sends no names and runs nothing [control:host-menu-blocked]")
+    func blockedMacNamesItsReason() async throws {
+        let mac = try await MenuMac.start()
+        defer { Task { await mac.harness.stop() } }
+
+        mac.harness.powerPort.setScreenLocked(true)
+        #expect(try await mac.search("save") == .inputBlocked(.screenLocked))
+        #expect(try await mac.run("Save") == .inputBlocked(.screenLocked))
+        mac.harness.powerPort.setScreenLocked(false)
+
+        mac.harness.powerPort.setSecureEventInputEnabled(true)
+        #expect(try await mac.search("save") == .inputBlocked(.passwordField))
+        #expect(try await mac.run("Save") == .inputBlocked(.passwordField))
+        mac.harness.powerPort.setSecureEventInputEnabled(false)
+
+        await mac.harness.controller.setViewOnly(true)
+        #expect(try await mac.search("save") == .inputBlocked(.viewOnly))
+        #expect(try await mac.run("Save") == .inputBlocked(.viewOnly))
+        #expect(mac.menus.pressed.isEmpty)
+    }
+
+    @Test("A Mac that locks during a search sends the reason and no names [control:host-menu-blocked]")
+    func lockDuringASearch() async throws {
+        let mac = try await MenuMac.start()
+        defer { Task { await mac.harness.stop() } }
+        let power = mac.harness.powerPort
+        mac.menus.state.withLock { $0.onRead = { power.setScreenLocked(true) } }
+
+        #expect(try await mac.search("save") == .inputBlocked(.screenLocked))
+    }
+
+    @Test("A run for an earlier picture or another app does nothing [control:host-menu-stale]")
+    func staleRunDoesNothing() async throws {
+        let mac = try await MenuMac.start()
+        defer { Task { await mac.harness.stop() } }
+
+        #expect(try await mac.run("Save", revision: mac.revision + 1) == .notReady)
+        mac.observer.front = nil
+        #expect(try await mac.run("Save") == .appNotInFront)
+        #expect(try await mac.search("save") == .noMenus)
+        #expect(mac.menus.pressed.isEmpty)
+    }
+
+    @Test("During a slow search, input continues, and only the newest search gets an answer [control:host-menu-newest]")
+    func slowSearchBlocksNothing() async throws {
+        let mac = try await MenuMac.start()
+        defer { Task { await mac.harness.stop() } }
+        let slowApp = DispatchSemaphore(value: 0)
+        let isReading = Mutex(false)
+        mac.menus.state.withLock {
+            $0.onRead = {
+                if isReading.withLock({ let isFirst = !$0
+                    $0 = true
+                    return isFirst }) {
+                    slowApp.wait()
+                }
+            }
+        }
+        let first = UUID()
+        let second = UUID()
+
+        try await mac.send(.searchMenuCommands(requestID: first, text: MenuSearchText("sa")))
+        while !isReading.withLock({ $0 }) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try await mac.send(.searchMenuCommands(requestID: second, text: MenuSearchText("save")))
+        try await mac.send(.ping(timestampMs: 9))
+        try await mac.harness.awaitPong(timestampMs: 9)
+        slowApp.signal()
+        _ = try await mac.answer(to: second)
+
+        #expect(mac.answeredSearches() == [second])
+    }
+}
+
+@MainActor
+private struct MenuMac {
+    let harness: BiometricUnlockTestHarness
+    let menus: FakeMenus
+    let observer: FakeFrontmostAppObserver
+    let revision: UInt64
+
+    static func start() async throws -> Self {
+        let menus = FakeMenus([FakeItem("File", items: [FakeItem("Save"), FakeItem("Close")])])
+        let observer = FakeFrontmostAppObserver()
+        observer.front = try FrontApp(processID: FakeMenus.processID, app: app(), opensWebPages: false)
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            productivityServices: HostProductivityServices(frontmostAppObserver: observer, accessibilityPort: menus)
+        )
+        let revision = try await harness.awaitNextSurfaceOutcome().surfaceRevision
+        return Self(harness: harness, menus: menus, observer: observer, revision: revision)
+    }
+
+    static func app() throws -> MenuApp {
+        try MenuApp(bundleID: FrontmostAppBundleID("com.example.editor"), name: "Editor")
+    }
+
+    func command(_ title: String) throws -> MenuCommandName {
+        try MenuCommandName(app: Self.app().bundleID, path: ["File", title])
+    }
+
+    func search(_ word: String) async throws -> MenuSearchOutcome {
+        let id = UUID()
+        try await send(.searchMenuCommands(requestID: id, text: MenuSearchText(word)))
+        return try await answer(to: id)
+    }
+
+    func run(_ title: String, revision: UInt64? = nil) async throws -> MenuRunOutcome {
+        let id = UUID()
+        try await send(.runMenuCommand(
+            requestID: id,
+            surfaceRevision: revision ?? self.revision,
+            command(title)
+        ))
+        return try await harness.awaitMessage { message in
+            if case .menuRunResult(id, let outcome) = message { outcome } else { nil }
+        }
+    }
+
+    func answer(to id: UUID) async throws -> MenuSearchOutcome {
+        try await harness.awaitMessage { message in
+            if case .menuSearchAnswer(id, let outcome) = message { outcome } else { nil }
+        }
+    }
+
+    func answeredSearches() -> [UUID] {
+        harness.capturedWirePayloads().compactMap {
+            if case let .menuSearchAnswer(id, _) = try? ControlMessage.decode($0) { id } else { nil }
+        }
+    }
+
+    func send(_ message: ControlMessage) async throws {
+        try await harness.client.sendFrame(WireFrame(channel: .control, payload: message.encode()))
+    }
+}

@@ -211,22 +211,8 @@ extension HostSessionController {
     ) async {
         do {
             try await inputEngine.handleSurfaceInput(surfaceInput, sessionID: sessionID, sessionPhase: phase)
-        } catch InputEngineError.accessibilityPermissionMissing {
-            await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: true)
-        } catch InputEngineError.surfaceGeometryChanged {
-            await handleFocusedWindowGeometryInvalidated(sessionID: sessionID, on: host)
-        } catch InputEngineError.protocolViolation(.inputDisabledByHost),
-            InputEngineError.sessionInactive,
-            InputEngineError.surfaceUnavailable,
-            InputEngineError.staleSurfaceToken,
-            InputEngineError.pointerOutsideSurface,
-            InputEngineError.surfaceOccluded,
-            InputEngineError.focusedApplicationNotFrontmost,
-            InputEngineError.screenLocked,
-            InputEngineError.secureEventInputActive {
-            return
         } catch {
-            lastError = HostErrorNotice(area: .session, message: "\(error)")
+            await recover(from: error, sessionID: sessionID, on: host)
         }
     }
 
@@ -266,57 +252,6 @@ extension HostSessionController {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             break
-        }
-    }
-
-    private func handleDelegatedControlMessage(
-        _ message: ControlMessage,
-        sessionID: UUID,
-        on host: HostSessionArbiter
-    ) async -> Bool {
-        if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
-            return true
-        }
-        if await handlePowerAndResourceControlMessage(message, sessionID: sessionID, on: host) {
-            return true
-        }
-        if await handleCareControlMessage(message, sessionID: sessionID, on: host) {
-            return true
-        }
-        if await handleBiometricUnlockControlMessage(message, sessionID: sessionID, on: host) {
-            return true
-        }
-        return await handleHostUpdateControlMessage(message, sessionID: sessionID, on: host)
-    }
-
-    private func handleSurfaceControlMessage(
-        _ message: ControlMessage,
-        sessionID: UUID,
-        on host: HostSessionArbiter
-    ) async -> Bool {
-        switch message {
-        case let .selectDisplay(requestID, displayID):
-            await handleSelectDisplay(requestID: requestID, displayID: displayID, sessionID: sessionID, on: host)
-            return true
-        case let .configureVirtualDisplay(requestID, request):
-            await handleConfigureVirtualDisplay(
-                requestID: requestID,
-                request: request,
-                sessionID: sessionID,
-                on: host
-            )
-            return true
-        case let .listWindows(requestID):
-            await handleListWindows(requestID: requestID, sessionID: sessionID, on: host)
-            return true
-        case let .focusWindow(requestID, identity):
-            await handleFocusWindow(requestID: requestID, identity: identity, sessionID: sessionID, on: host)
-            return true
-        case let .requestSurfaceSync(requestID):
-            await handleRequestSurfaceSync(requestID: requestID, sessionID: sessionID, on: host)
-            return true
-        default:
-            return false
         }
     }
 

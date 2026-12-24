@@ -1,3 +1,4 @@
+import AccessibilityReader
 import CapturePipeline
 import CoreProtocol
 import Foundation
@@ -9,19 +10,22 @@ struct HostProductivityServices {
     let clipboardClock: any Clock<Duration>
     let frontmostAppObserver: (any FrontmostApplicationObserving)?
     let gestureShortcutReader: (any SymbolicHotKeyReading)?
+    let accessibilityPort: (any AccessibilityPort)?
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
         clipboardPollInterval: Duration = .milliseconds(350),
         clipboardClock: any Clock<Duration> = ContinuousClock(),
         frontmostAppObserver: (any FrontmostApplicationObserving)? = nil,
-        gestureShortcutReader: (any SymbolicHotKeyReading)? = nil
+        gestureShortcutReader: (any SymbolicHotKeyReading)? = nil,
+        accessibilityPort: (any AccessibilityPort)? = nil
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
         self.clipboardClock = clipboardClock
         self.frontmostAppObserver = frontmostAppObserver
         self.gestureShortcutReader = gestureShortcutReader
+        self.accessibilityPort = accessibilityPort
     }
 }
 
@@ -57,6 +61,7 @@ struct HostProductivityState {
     var frontmostAppSessionID: UUID?
     var lastSentFrontmostBundleID: FrontmostAppBundleID?
     var hasSentFrontmostApp = false
+    var menuSearchTask: Task<Void, Never>?
 }
 
 private func sleepAudioLease<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {

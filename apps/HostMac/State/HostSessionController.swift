@@ -1,3 +1,4 @@
+import AccessibilityReader
 import CapturePipeline
 import CoreGraphics
 import CoreProtocol
@@ -59,6 +60,7 @@ final class HostSessionController {
     let clipboardPollInterval: Duration
     let clipboardClock: any Clock<Duration>
     let frontmostAppObserver: any FrontmostApplicationObserving
+    let accessibilityReader: AccessibilityReader
     let gestureShortcutReader: any SymbolicHotKeyReading
     let identityStore: HostIdentityStore?
     let localProtocolFeatures: ProtocolFeatureSet
@@ -239,6 +241,9 @@ final class HostSessionController {
         clipboardPollInterval = productivityServices.clipboardPollInterval
         clipboardClock = productivityServices.clipboardClock
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
+        accessibilityReader = AccessibilityReader(
+            port: productivityServices.accessibilityPort ?? SystemAccessibilityPort()
+        )
         gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
         let resolvedPower = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
         power = resolvedPower

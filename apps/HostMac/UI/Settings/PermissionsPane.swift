@@ -21,7 +21,7 @@ enum HostPermission: CaseIterable, Identifiable, Sendable {
     var purpose: String {
         switch self {
         case .screenRecording: "Shows this Mac on your iPhone or iPad."
-        case .accessibility: "Sends your taps and keys to this Mac."
+        case .accessibility: "Sends your taps and keys to this Mac, and finds the menu commands that you search."
         }
     }
 

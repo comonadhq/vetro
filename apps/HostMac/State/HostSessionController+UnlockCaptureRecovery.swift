@@ -205,23 +205,27 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
-        guard hasReadySurface, !isViewOnly, !isForcedViewOnly, !surfaceState.isCaptureSuppressedByUserStop else {
+        guard let phase = await acceptedInputPhase(sessionID: sessionID, on: host) else {
             return
         }
+        await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
+    }
+
+    func acceptedInputPhase(sessionID: UUID, on host: HostSessionArbiter) async -> SessionPhase? {
+        guard hasReadySurface, !isViewOnly, !isForcedViewOnly, !surfaceState.isCaptureSuppressedByUserStop else {
+            return nil
+        }
         if await refusesRegularInput(sessionID: sessionID, on: host) {
-            return
+            return nil
         }
         if surfaceState.lastSentInputBlock != nil {
             await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         }
         guard let phase = await host.sessionPhase(for: sessionID),
               isHosting, activeSessionID == sessionID, hasReadySurface, !isViewOnly, !isForcedViewOnly else {
-            return
+            return nil
         }
-        if await refusesRegularInput(sessionID: sessionID, on: host) {
-            return
-        }
-        await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
+        return await refusesRegularInput(sessionID: sessionID, on: host) ? nil : phase
     }
 
     private func refusesRegularInput(sessionID: UUID, on host: HostSessionArbiter) async -> Bool {

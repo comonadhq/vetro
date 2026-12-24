@@ -37,6 +37,7 @@ final class FakeMenus: AccessibilityPort {
         var readDuration = Duration.zero
         var nextID: Int32 = 100_000
         var queues: Set<String> = []
+        var onRead: (@Sendable () -> Void)?
     }
 
     static let processID: Int32 = 42
@@ -66,11 +67,12 @@ final class FakeMenus: AccessibilityPort {
 
     func menuNode(_ element: AccessibilityElement) throws(AccessibilityFailure) -> MenuNode {
         let queue = String(cString: __dispatch_queue_get_label(nil))
-        let node = state.withLock {
+        let (node, onRead) = state.withLock {
             $0.queues.insert(queue)
             $0.now += $0.readDuration
-            return $0.nodes[element]
+            return ($0.nodes[element], $0.onRead)
         }
+        onRead?()
         guard let node else {
             throw .gone
         }
