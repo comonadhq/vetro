@@ -125,6 +125,41 @@ extension ClientBiometricUnlockTests {
         #expect(second == [Data("one more face".utf8)])
     }
 
+    @Test("A plan that ends stops an approval that waits behind another message [control:unlock-plan-ends-queue]")
+    func planThatEndsStopsAWaitingApproval() async throws {
+        let billing = CountingStoreKitClient()
+        billing.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        let (store, transport) = try await makeConnectedStore(
+            authenticator: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                evaluateBiometrics: { _ in .authenticated },
+                readBiometricState: { pairedBiometrics }
+            ),
+            billingClient: billing
+        )
+        try await transport.enqueueControl(.hostLockState(Self.lockedHostState))
+        try await waitForCondition { store.canOfferBiometricMacUnlock }
+        let requestID = try #require(await store.requestBiometricMacUnlock())
+        await transport.holdNextSend()
+        let earlier = Task { await store.sendControlMessage(.ping(timestampMs: 11)) }
+        try await waitForCondition { await transport.isHoldingSend }
+        try await transport.enqueueControl(.unlockChallenge(makeChallenge(requestID: requestID, nonceByte: 0x31)))
+        try await waitForCondition { store.macUnlockState.isAwaitingHostResult }
+
+        billing.setVerifiedProductIDs([])
+        let end = Task { await store.refreshEntitlement() }
+        try await waitForCondition { store.activeHostAccessLevel == .readOnlyDueToTierLimit }
+        await transport.releaseHeldSend()
+        await earlier.value
+        await end.value
+        await store.awaitPendingMacUnlockTaskForTesting()
+        await store.sendControlMessage(.ping(timestampMs: 12))
+
+        #expect(await transport.sentControlMessages.contains(.ping(timestampMs: 12)))
+        #expect(await sentOutcomes(on: transport).isEmpty)
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("A plan that ends stops an open unlock prompt [control:unlock-plan-ends]")
     func planThatEndsStopsTheUnlock() async throws {
         let billing = CountingStoreKitClient()
