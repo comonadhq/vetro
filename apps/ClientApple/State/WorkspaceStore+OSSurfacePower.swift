@@ -242,10 +242,9 @@ extension WorkspaceStore {
         clientKey: NoisePrivateKey,
         canSendPowerFrame: @escaping @Sendable () async -> Bool
     ) async -> ShortPowerActionOutcome {
-        let suppressedToken = prepareSleepFailoverSuppressionIfNeeded(
-            action: action,
-            hostPublicKeyHex: record.publicKeyHex
-        )
+        if action == .sleep {
+            holdReconnect(to: record)
+        }
         let dials = makeTailnetDials()
         let leaseAcquired = PowerLeaseFlag()
 
@@ -267,36 +266,10 @@ extension WorkspaceStore {
                 await self?.endBackgroundTailnetPowerLease()
             }
         }.value
-        if suppressedToken != nil {
-            switch outcome {
-            case let .completed(result, _) where result.status == .done:
-                return outcome
-            case .replyUncertain:
-                return outcome
-            default:
-                break
-            }
-        }
-        if let suppressedToken, productivity.suppressAutoFailoverForSleepToken == suppressedToken {
-            productivity.suppressAutoFailoverForSleepToken = nil
+        if action == .sleep {
+            releaseReconnect(to: record, mayHaveSlept: outcome.mayHaveSlept)
         }
         return outcome
-    }
-
-    private func prepareSleepFailoverSuppressionIfNeeded(
-        action: PowerActionKind,
-        hostPublicKeyHex: String
-    ) -> UUID? {
-        guard action == .sleep,
-              connectionState.isConnected,
-              activeConnectedHostPublicKeyHex == hostPublicKeyHex
-        else {
-            return nil
-        }
-        let token = activeSessionToken
-        productivity.suppressAutoFailoverForSleepToken = token
-        cancelFailover()
-        return token
     }
 
     private func makeShortPowerActionClient(

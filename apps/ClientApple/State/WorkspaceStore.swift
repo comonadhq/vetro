@@ -200,6 +200,8 @@ final class WorkspaceStore {
     @ObservationIgnored var pendingControlCenterPowerRequest: PendingControlCenterPowerRequest?
     @ObservationIgnored var controlCenterPowerTask: Task<Void, Never>?
     @ObservationIgnored var activePowerActionTasks: [UUID: Task<OSSurfacePowerExecutionResult, Never>] = [:]
+    @ObservationIgnored var quickSleepHolds: [String: QuickSleepHold] = [:]
+    @ObservationIgnored var closingDroppedSession: ClosingDroppedSession?
     @ObservationIgnored var isProtectedDataAvailable: (@MainActor @Sendable () -> Bool)?
     @ObservationIgnored var shortPowerQUICSenderOverride: ShortPowerActionClient.QUICPowerActionSender?
     @ObservationIgnored var shortPowerDualWSSSenderOverride: ShortPowerActionClient.DualWSSPowerActionSender?

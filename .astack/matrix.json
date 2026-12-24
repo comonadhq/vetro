@@ -303,6 +303,7 @@
     "Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift",
     "apps/HostMacTests/HostPowerAuthorityTests.swift",
     "apps/ClientAppleTests/PhonePowerRequestTests.swift",
+    "apps/ClientAppleTests/QuickSleepReconnectTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
@@ -2395,6 +2396,18 @@
       "criterion": "PHONE-REQ-1",
       "controls": [
         "fallback-ends-at-lock"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-4",
+      "controls": [
+        "quick-sleep-ends-reconnect",
+        "quick-sleep-closes-dial",
+        "refused-sleep-reconnects",
+        "other-action-keeps-reconnect",
+        "two-quick-sleeps",
+        "drop-during-quick-sleep",
+        "ended-reconnect-stays-ended"
       ]
     },
     {

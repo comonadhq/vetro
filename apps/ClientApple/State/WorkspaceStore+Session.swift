@@ -11,6 +11,11 @@ struct PendingConnectAttempt: Equatable, Sendable {
     var hasPlan = false
 }
 
+struct ClosingDroppedSession {
+    let token: UUID
+    let hostPublicKeyHex: String?
+}
+
 struct PendingTransportTeardown {
     let generation: UInt64
     let task: Task<Void, Never>
@@ -391,7 +396,14 @@ extension WorkspaceStore {
             hostPublicKeyHex: droppedHostKey,
             expectedSessionToken: postDropContext.postTearDownToken
         )
+        closingDroppedSession = ClosingDroppedSession(
+            token: postDropContext.postTearDownToken,
+            hostPublicKeyHex: droppedHostKey
+        )
         await teardownTask.value
+        if closingDroppedSession?.token == postDropContext.postTearDownToken {
+            closingDroppedSession = nil
+        }
         schedulePostDropReconnectIfNeeded(postDropContext)
     }
 

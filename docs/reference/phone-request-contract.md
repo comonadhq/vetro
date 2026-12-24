@@ -1,6 +1,6 @@
 # Power and wake requests of the phone
 
-This contract gives the facts of issue #211.
+This contract gives the facts of issues #211 and #219.
 A quick action is a Lock or a Sleep with no Session. A wake sends the start signal to a Mac on the local network.
 Both come from Siri, Shortcuts, Control Center or a widget.
 
@@ -10,12 +10,22 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - The watch is a part of each request. So it also works with no app window and with no app process before the request.
 - After the lock, the person reads "Unlock this device to access paired Hosts.".
 
+## A quick Sleep and the reconnect
+
+- While a quick Sleep runs, no reconnect dials that Mac (`QuickSleepHold` in `apps/ClientApple/State/WorkspaceStore+Power.swift`). A dial that runs stops first. A Session that drops in this time also waits.
+- When the Mac may sleep, the reconnect ends. When the Mac refuses the Sleep, or the phone does not reach the Mac, the reconnect starts again.
+- Two quick Sleeps for one Mac share this rule. The reconnect starts again only after the last one, and only when none of them may have reached the Mac.
+- All else changes the reconnect as it does with no quick Sleep: a lock, the background, a removed Mac, a new network and the person.
+- A quick Lock and a request for another Mac do not touch the reconnect.
+
 ## Acceptance criteria
 
 - Given a phone that locks during a quick action or a wake, then the phone sends nothing more [criterion:PHONE-REQ-1].
+- Given a quick Sleep during a reconnect to that Mac, then the reconnect stops. A refused Sleep starts it again [criterion:PHONE-REQ-4].
 
 ## Tests
 
 | Criterion | Control | Test file |
 |---|---|---|
 | PHONE-REQ-1 | `fallback-ends-at-lock` | `apps/ClientAppleTests/PhonePowerRequestTests.swift` |
+| PHONE-REQ-4 | `quick-sleep-ends-reconnect`, `quick-sleep-closes-dial`, `refused-sleep-reconnects`, `other-action-keeps-reconnect`, `two-quick-sleeps`, `drop-during-quick-sleep`, `ended-reconnect-stays-ended` | `apps/ClientAppleTests/QuickSleepReconnectTests.swift` |

@@ -169,6 +169,10 @@ extension WorkspaceStore {
         )
         connectionState = .reconnecting(hostName: record.hostName)
         lastErrorMessage = reason
+        guard quickSleepHolds[record.publicKeyHex] == nil else {
+            failoverTask = nil
+            return
+        }
 
         failoverTask = Task { @MainActor [weak self] in
             await self?.runFailoverLoop(for: record, generation: generation)

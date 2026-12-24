@@ -1,7 +1,65 @@
 import CoreProtocol
 import Foundation
+import NetworkAdapters
+
+struct QuickSleepHold {
+    var runningCount = 0
+    var mayHaveSlept = false
+}
+
+extension ShortPowerActionOutcome {
+    var mayHaveSlept: Bool {
+        switch self {
+        case let .completed(result, _):
+            result.status == .done
+        case .replyUncertain:
+            true
+        case .cancelled, .authFailed, .hostUnsupported, .protocolVersionMismatch, .peerDeniedByHost, .unreachable:
+            false
+        }
+    }
+}
 
 extension WorkspaceStore {
+    func holdReconnect(to host: PairedHostRecord) {
+        quickSleepHolds[host.publicKeyHex, default: QuickSleepHold()].runningCount += 1
+        guard failoverTargetHost?.publicKeyHex == host.publicKeyHex, failoverTask != nil else {
+            return
+        }
+        failoverGeneration &+= 1
+        failoverTask?.cancel()
+        failoverTask = nil
+    }
+
+    func releaseReconnect(to host: PairedHostRecord, mayHaveSlept: Bool) {
+        guard var hold = quickSleepHolds.removeValue(forKey: host.publicKeyHex) else {
+            return
+        }
+        hold.runningCount -= 1
+        hold.mayHaveSlept = hold.mayHaveSlept || mayHaveSlept
+        guard hold.runningCount == 0 else {
+            quickSleepHolds[host.publicKeyHex] = hold
+            return
+        }
+        if hold.mayHaveSlept {
+            endReconnect(toSleepingHost: host.publicKeyHex)
+        } else if let target = failoverTargetHost, target.publicKeyHex == host.publicKeyHex,
+                  failoverTask == nil, failoverStatus.isReconnecting {
+            beginAutomaticFailover(for: target, reason: lastErrorMessage)
+        }
+    }
+
+    private func endReconnect(toSleepingHost publicKeyHex: String) {
+        if activeConnectedHostPublicKeyHex == publicKeyHex {
+            productivity.suppressAutoFailoverForSleepToken = activeSessionToken
+        }
+        let isClosingItsSession = failoverTargetHost == nil
+            && closingDroppedSession?.hostPublicKeyHex == publicKeyHex
+        if failoverTargetHost?.publicKeyHex == publicKeyHex || isClosingItsSession {
+            cancelFailover()
+        }
+    }
+
     var canControlHostPower: Bool {
         connectionState.isConnected && isEffectiveInputEnabled
     }
