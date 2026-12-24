@@ -53,20 +53,31 @@ struct HostMenuCommandTests {
         #expect(try await mac.search("save") == .inputBlocked(.screenLocked))
     }
 
-    @Test(
-        "An answer that waits stays on a Mac that locks or opens a password field [control:host-menu-send]"
-    )
-    func waitingAnswerStaysOnABlockedMac() async throws {
+    @Test("An answer that waits loses its names when the Mac is blocked [control:host-menu-send]")
+    func waitingAnswerLosesItsNames() async throws {
         let mac = try await MenuMac.start()
         defer { Task { await mac.harness.stop() } }
-        let permit = mac.harness.controller.makeLiveInputSendAuthorization()
-        #expect(permit.isAuthorized())
+        let permit = mac.harness.controller.makeLiveMenuSendAuthorization()
+        #expect(sendsNames(permit))
 
         mac.harness.powerPort.setSecureEventInputEnabled(true)
-        #expect(!permit.isAuthorized())
+        #expect(!sendsNames(permit))
         mac.harness.powerPort.setSecureEventInputEnabled(false)
+        mac.harness.controller.surfaceState.isCaptureSuppressedByUserStop = true
+        #expect(!sendsNames(permit))
+        mac.harness.controller.surfaceState.isCaptureSuppressedByUserStop = false
+        await mac.harness.controller.setViewOnly(true)
+        #expect(!sendsNames(permit))
+        await mac.harness.controller.setViewOnly(false)
+        #expect(sendsNames(permit))
         mac.harness.powerPort.setScreenLocked(true)
-        #expect(!permit.performAuthorizedSubmit { Issue.record("The names left a locked Mac") })
+        #expect(!sendsNames(permit))
+    }
+
+    private func sendsNames(_ permit: ControlSendAuthorization) -> Bool {
+        let choice = Mutex(false)
+        permit.performSelectedSubmit { isPrimary in choice.withLock { $0 = isPrimary } }
+        return choice.withLock { $0 } && permit.isAuthorized()
     }
 
     @Test("A Mac where a person stopped sharing sends no names")

@@ -227,7 +227,7 @@ struct CommandsNotice {
         case .found:
             return nil
         case let .inputBlocked(reason):
-            self.init(title: reason.title, nextStep: reason.nextStep)
+            self.init(title: reason.title, nextStep: reason.nextStep, canTryAgain: true)
         case .noMenus:
             self.init(title: "The app in front has no menus.")
         case let .accessNeeded(app):

@@ -18,8 +18,8 @@ The plan in `docs/plans/vetro-v1/B23.md` holds the decisions. `docs/adr/0011-pro
 - Recent documents, recent folders, windows, tabs, profiles, history and bookmarks stay on the Mac. The reader knows them by the action name of the menu item, which does not change with the language.
 - In a browser, a command in the first level needs a letter shortcut or an action that no other item of the menu has. A command in a submenu needs a letter shortcut.
 - One action is an exception: `commandDispatch:`. The open-source base of several browsers gives it to its fixed commands. Its tabs, profiles, history and bookmarks have other actions.
-- An answer that waits for the network goes out only while the Mac is not blocked. Else the phone gets the reason and no names.
-- When one item of a menu gives no answer, the reader drops the menu.
+- The writer selects the answer at the moment of the send. When a lock, a password field, View-Only or a stop of the sharing began in that time, it sends a refusal with no names.
+- When one item of a menu gives no answer, the reader drops that menu and goes on with the next one.
 - Limit: some apps use one action name for each item. A recent file of such an app can be in an answer when it matches the word. The paired phone sees and controls the same screen, so this gives it no new right.
 
 ## Press

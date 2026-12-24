@@ -27,7 +27,11 @@ struct HostDisplaySurfaceState {
     var observedLockCycle: UInt64 = 0
     var recoveredLockCycle: UInt64?
     var inactiveFollowUpLockCycleUsed: UInt64?
-    var isCaptureSuppressedByUserStop = false
+    let sharingMirror = InteractivePolicyMirror()
+    var isCaptureSuppressedByUserStop = false {
+        didSet { sharingMirror.setAllowed(!isCaptureSuppressedByUserStop) }
+    }
+
     var lastAdvertisedInputEnabled: Bool?
     var lastSentInputBlock: InputBlockReason?
 

@@ -43,13 +43,19 @@ extension HostSessionController {
         }
     }
 
-    func makeLiveInputSendAuthorization() -> ControlSendAuthorization {
+    func makeLiveMenuSendAuthorization() -> ControlSendAuthorization {
         let permitted = makeLiveAccessibilitySendAuthorization()
         let mac = power.powerControlPort
-        let isOpen: @Sendable () -> Bool = { !mac.isScreenLockedForInput() && !mac.isSecureEventInputEnabled() }
+        let sharing = surfaceState.sharingMirror
+        let isOpen: @Sendable () -> Bool = {
+            sharing.isAllowed() && !mac.isScreenLockedForInput() && !mac.isSecureEventInputEnabled()
+        }
         return ControlSendAuthorization(
             isAuthorized: { isOpen() && permitted.isAuthorized() },
-            performAuthorizedSubmit: { submit in isOpen() && permitted.performAuthorizedSubmit(submit) }
+            performAuthorizedSubmit: { submit in isOpen() && permitted.performAuthorizedSubmit(submit) },
+            performSelectedSubmit: { body in
+                permitted.performSelectedSubmit { isPermitted in body(isPermitted && isOpen()) }
+            }
         )
     }
 
@@ -60,24 +66,25 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         guard case .found = outcome,
-              let payload = try? ControlMessage.menuSearchAnswer(requestID: requestID, outcome).encode(),
-              let frame = try? WireFrame(channel: .control, payload: payload)
+              let names = menuAnswerFrame(outcome, to: requestID),
+              let refusal = menuAnswerFrame(.inputBlocked(.passwordField), to: requestID)
         else {
             await sendControl(.menuSearchAnswer(requestID: requestID, outcome), sessionID: sessionID, on: host)
             return
         }
-        let isSent = try? await host.sendFrameIfAuthorized(
-            frame,
+        _ = try? await host.sendSelectedFrame(
+            primary: names,
+            fallback: refusal,
             forSession: sessionID,
-            authorization: makeLiveInputSendAuthorization()
+            authorization: makeLiveMenuSendAuthorization()
         )
-        if isSent == false, let block = currentInputBlock {
-            await sendControl(
-                .menuSearchAnswer(requestID: requestID, .inputBlocked(block)),
-                sessionID: sessionID,
-                on: host
-            )
+    }
+
+    private func menuAnswerFrame(_ outcome: MenuSearchOutcome, to requestID: UUID) -> WireFrame? {
+        guard let payload = try? ControlMessage.menuSearchAnswer(requestID: requestID, outcome).encode() else {
+            return nil
         }
+        return try? WireFrame(channel: .control, payload: payload)
     }
 
     private func menuSearchOutcome(for text: MenuSearchText) async -> MenuSearchOutcome? {
