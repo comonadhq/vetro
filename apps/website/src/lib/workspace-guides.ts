@@ -52,7 +52,7 @@ export const workspaceGuides: readonly Guide[] = [
     documentTitle: "Mac resources, lock and sleep | Vetro",
     description: "See live CPU, memory and disk use from your iPhone or iPad.",
     published: "2026-12-09",
-    updated: "2026-12-09",
+    updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
@@ -64,6 +64,7 @@ export const workspaceGuides: readonly Guide[] = [
           show(screens.resources, "Open More → Mac Resources. Check CPU load, memory, free disk space and uptime. A Mac with a battery also shows its charge. Vetro updates the readings every two seconds while the panel is open."),
           [text("Choose More → Lock Mac to lock the Mac's screen. The display can then go to sleep. Unlock the Mac normally before resuming control.")],
           show(screens.sleep, "Choose More → Sleep Mac, then confirm. The Mac sleeps and the session ends. Reconnect after the Mac wakes."),
+          [text("On your Mac, open Vetro → Settings → General and find When a Session Ends. Choose Lock the Mac or Sleep the Mac. Vetro waits 60 seconds after the session, so a short network loss does not lock you out. It does nothing while a person uses the Mac.")],
         ],
       },
       {
