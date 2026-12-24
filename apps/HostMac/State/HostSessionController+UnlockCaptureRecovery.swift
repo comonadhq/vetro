@@ -186,10 +186,7 @@ extension HostSessionController {
     func suppressCaptureAfterUserStop(sessionID: UUID, on host: HostSessionArbiter?) async {
         isCaptureActive = false
         surfaceState.isCaptureSuppressedByUserStop = true
-        let stoppedToken = surfaceState.activeOutcome.flatMap { outcome in
-            try? SurfaceToken(sessionID: sessionID, revision: outcome.surfaceRevision)
-        }
-        await inputEngine.invalidateSurface(sessionID: sessionID, token: stoppedToken, reason: .captureFailed)
+        await inputEngine.invalidateSurface(sessionID: sessionID, reason: .captureFailed)
         if let host {
             await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         }
@@ -208,7 +205,7 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
-        guard hasReadySurface, !isViewOnly, !isForcedViewOnly else {
+        guard hasReadySurface, !isViewOnly, !isForcedViewOnly, !surfaceState.isCaptureSuppressedByUserStop else {
             return
         }
         if await refusesRegularInput(sessionID: sessionID, on: host) {

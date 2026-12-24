@@ -5,6 +5,7 @@
     import InputEngine
     import RateControl
     import ScreenCaptureKit
+    import Synchronization
     import Testing
     @testable import CapturePipeline
 
@@ -108,6 +109,54 @@
         }
     }
 
+    private actor SlowStopCaptureSource: DisplayCaptureSource {
+        private let displays: [DisplayDescriptor]
+        private var onInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
+        private var pendingStop: CheckedContinuation<Void, Never>?
+        private var isStopFree = false
+        private(set) var hasEndedAStop = false
+
+        init(displays: [DisplayDescriptor]) {
+            self.displays = displays
+        }
+
+        func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] { displays }
+
+        func startCapture(
+            streamID _: UUID,
+            displayID _: UInt32,
+            configuration _: VideoEncoderConfiguration,
+            onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
+        ) async throws(CaptureError) {}
+
+        func startCapture(
+            streamID _: UUID,
+            displayID _: UInt32,
+            configuration _: VideoEncoderConfiguration,
+            onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
+            onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
+        ) async throws(CaptureError) {
+            self.onInactive = onInactive
+        }
+
+        func stopCapture(streamID _: UUID?) async {
+            if !isStopFree {
+                await withCheckedContinuation { pendingStop = $0 }
+            }
+            hasEndedAStop = true
+        }
+
+        func stopByTheUser() {
+            onInactive?(.userStopped)
+        }
+
+        func letStopEnd() {
+            isStopFree = true
+            pendingStop?.resume()
+            pendingStop = nil
+        }
+    }
+
     @Suite("CapturePipeline User-Stop Startup Error Propagation (S10)")
     struct CaptureUserStopPropagationTests {
         @Test("ScreenCaptureKitSource.mapError maps SCStreamError.userStopped to .userStopped")
@@ -191,6 +240,31 @@
                 #expect(error == .userStopped)
             }
             #expect(await coordinator.requestKeyframe(ownerID: ownerID) == .inactiveUserStopped)
+        }
+
+        @Test("A stop reaches the Host before the slow end of the capture [control:capture-user-stop-first]")
+        func stopReachesTheHostFirst() async throws {
+            let display = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+            let source = SlowStopCaptureSource(displays: [display])
+            let coordinator = CaptureSessionCoordinator(captureSource: source) { _ in NoOpUserStopEncoder() }
+            let ownerID = UUID()
+            let reported = Mutex<DisplayStreamInactiveReason?>(nil)
+            _ = try await coordinator.start(
+                ownerID: ownerID,
+                displayID: 1,
+                onInactive: { _, _, reason in reported.withLock { $0 = reason } },
+                onEncodedPacket: { _ in }
+            )
+
+            await source.stopByTheUser()
+            let deadline = ContinuousClock.now + .seconds(2)
+            while reported.withLock({ $0 }) == nil, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+
+            #expect(reported.withLock { $0 } == .userStopped)
+            #expect(await source.hasEndedAStop == false)
+            await source.letStopEnd()
         }
 
         @Test("Display start records .inactiveUserStopped on direct .userStopped throw without callback")

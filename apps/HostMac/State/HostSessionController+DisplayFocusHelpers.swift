@@ -233,7 +233,9 @@ extension HostSessionController {
             let aspect = virtualID != nil
                 ? await virtualDisplayManager.activeVirtualDisplayAspect(for: request.sessionID)
                 : nil
-            guard isSurfaceOperationCurrent(request.opEpoch, sessionID: request.sessionID) else { return }
+            guard isSurfaceOperationCurrent(request.opEpoch, sessionID: request.sessionID),
+                  request.requestID != nil || !surfaceState.isCaptureSuppressedByUserStop
+            else { return }
             let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
             let options = DisplayActivationOptions(
                 displayID: preferredID,

@@ -36,7 +36,8 @@ struct HostDisplaySurfaceState {
             activeCodec: activeCodec,
             lastReleaseReceipt: lastReleaseReceipt,
             displayObserver: displayObserver,
-            surfaceOperationEpoch: surfaceOperationEpoch &+ 1
+            surfaceOperationEpoch: surfaceOperationEpoch &+ 1,
+            isCaptureSuppressedByUserStop: isCaptureSuppressedByUserStop
         )
     }
 }
@@ -91,6 +92,7 @@ extension HostSessionController {
         let retiringSessionID = activeSessionID
         isHosting = false
         listeningPort = nil
+        surfaceState.isCaptureSuppressedByUserStop = false
         clearTailnetAdvert(summary: "Stopped")
         activePairingOffer = nil
         resolvePendingManualSAS(false)
@@ -192,6 +194,11 @@ extension HostSessionController {
         let opEpoch = beginSurfaceOperation()
         surfaceState.activeCodec = codec
         surfaceState.activeWelcomeGate = welcomeGate
+        guard !surfaceState.isCaptureSuppressedByUserStop else {
+            let stopped = SurfaceOutcome.unavailable(.captureFailed)
+            applyLocalSurfaceOutcome(stopped)
+            return stopped
+        }
         let initialDisplayID = await listAdvertisedDisplays(for: sessionID)?.first?.id
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
             return SurfaceOutcome.unavailable(.captureFailed)
