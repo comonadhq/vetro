@@ -94,13 +94,13 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | DISP-TEXT-1 | `device-display-text`, `device-display-narrow` | `apps/ClientAppleTests/DisplayFitTests.swift` |
 | DISP-TEXT-1 | `host-vetro-scale` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-TEXT-1 | `device-display-pixels` | `Tests/CapturePipelineTests/VetroDisplayPixelTests.swift` |
-| DISP-ONE-1 | `device-display-one`, `device-display-refused`, `device-display-text-back`, `device-display-keys` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
+| DISP-ONE-1 | `device-display-one`, `device-display-refused`, `device-display-text-back`, `device-display-text-turn`, `device-display-keys` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
 | DISP-ONE-1 | `host-vetro-second-start` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-AWAY-1 | `device-display-away`, `device-display-blocked`, `device-display-first` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
 | DISP-AWAY-1 | `host-vetro-off-unseen` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-KEEP-1 | `device-display-kept`, `device-display-switch`, `device-display-gone` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
 | DISP-MAC-1 | `host-display-set-waits`, `host-display-set-late`, `host-display-set-area`, `host-display-set-welcome`, `host-display-set-list` | `apps/HostMacTests/HostDisplaySetTests.swift` |
-| DISP-MAC-1 | `host-vetro-window-closes`, `host-vetro-window-start` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
+| DISP-MAC-1 | `host-vetro-window-closes`, `host-vetro-window-start`, `host-vetro-window-gone` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-STOP-1 | `host-display-set-stop` | `apps/HostMacTests/HostDisplaySetTests.swift` |
 | DISP-STOP-1 | `host-vetro-stop`, `host-vetro-stop-window`, `host-vetro-stop-look` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 
