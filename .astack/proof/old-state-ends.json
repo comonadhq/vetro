@@ -1,0 +1,290 @@
+{
+  "version": 1,
+  "change": "old-state-ends",
+  "base": "f1d5b31593d96578d76563833200b38150e06a78",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "HINT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "HINT-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "UNLOCK-11"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "UNLOCK-11"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "HINT-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "HINT-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "HINT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/FirstPractice.swift",
+      "symbol": "FirstPractice"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "An ended practice does not start again.",
+        "modelRef": "AnEndedPracticeStaysEnded"
+      },
+      {
+        "name": "The last action ends the practice for later Sessions.",
+        "modelRef": "AllStepsEndThePractice"
+      },
+      {
+        "name": "A hint waits for the end of the practice.",
+        "modelRef": "AHintWaitsForThePractice"
+      },
+      {
+        "name": "A hint shows one time.",
+        "modelRef": "AHintShowsOneTime"
+      },
+      {
+        "name": "A hint lives only in its Session.",
+        "modelRef": "AHintLivesInItsSession"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "HINT-1",
+        "PAGE-5",
+        "FIRST-STOP-1",
+        "UNLOCK-11"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The actions that a person did, and the card that shows next."
+    },
+    "objects": [
+      {
+        "name": "Practice",
+        "link": {
+          "path": "apps/ClientApple/State/FirstPractice.swift",
+          "symbol": "FirstPractice"
+        }
+      },
+      {
+        "name": "Step",
+        "link": {
+          "path": "apps/ClientApple/State/FirstPractice.swift",
+          "symbol": "PracticeStep"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "finishing",
+        "from": "Step",
+        "to": "Practice",
+        "link": {
+          "path": "apps/ClientApple/State/FirstPractice.swift",
+          "symbol": "finishing"
+        },
+        "effects": []
+      },
+      {
+        "name": "closeGuideCard",
+        "from": "Practice",
+        "to": "Practice",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Guide.swift",
+          "symbol": "closeGuideCard"
+        },
+        "effects": [
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two practices are equal when the done actions are equal.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/FirstPracticeTests.swift"
+  },
+  "abstraction": {
+    "hides": "The reader hides the distances and the points that end each action.",
+    "callersKnow": [
+      "The card is a function of the done actions and the model.",
+      "The store shows one card or none."
+    ],
+    "deletionTest": "Without the reader, each touch, key and mouse path repeats the rule for a click and a drag.",
+    "alternatives": [
+      {
+        "name": "A sheet with all gestures",
+        "rejectedBecause": "It stops the input and covers the picture."
+      },
+      {
+        "name": "An answer from the Mac for each action",
+        "rejectedBecause": "It needs a change of the protocol and says nothing more."
+      },
+      {
+        "name": "A drawn practice desktop",
+        "rejectedBecause": "It hides the Mac that the person wants to see."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Guide.swift",
+          "symbol": "startPracticeIfNeeded"
+        },
+        "modelAction": "StartSession"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Guide.swift",
+          "symbol": "notePractice"
+        },
+        "modelAction": "SendInput"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Guide.swift",
+          "symbol": "closeGuideCard"
+        },
+        "modelAction": "CloseCard"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Guide.swift",
+          "symbol": "noteToolUse"
+        },
+        "modelAction": "UseTool"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Guide.swift",
+          "symbol": "hintDidShow"
+        },
+        "modelAction": "ShowHint"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/GuideCardView.swift",
+          "symbol": "GuideCardObserverModifier"
+        },
+        "modelAction": "EndSession"
+      }
+    ],
+    "omitted": [
+      "The distances that end an action have no steps in time. Tests hold them.",
+      "The model has one tool. Each tool has its own saved mark."
+    ]
+  },
+  "model": {
+    "module": "formal/FirstPractice.tla",
+    "config": "formal/FirstPractice.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One phone, one tool, two actions and 6 events: a Session, a new start, a lock or a tool."
+    ],
+    "fairness": [
+      "WF_vars(ShowHint)",
+      "WF_vars(LastCardCloses)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "AnEndedPracticeStaysEnded",
+      "AllStepsEndThePractice",
+      "AHintWaitsForThePractice",
+      "AHintShowsOneTime",
+      "AHintLivesInItsSession"
+    ],
+    "properties": [
+      "AUsedToolGetsItsHint"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/FirstPractice.tla",
+      "action": "StartSession",
+      "original": "    /\\ practice' = ~saved\n",
+      "replacement": "    /\\ practice' = TRUE\n",
+      "defect": "Each Session starts the practice again.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnEndedPracticeStaysEnded"
+      }
+    },
+    {
+      "file": "formal/FirstPractice.tla",
+      "action": "SendInput",
+      "original": "    /\\ saved' = (saved \\/ stepsLeft' = 0)\n",
+      "replacement": "    /\\ saved' = saved\n",
+      "defect": "The last action does not save the end.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AllStepsEndThePractice"
+      }
+    },
+    {
+      "file": "formal/FirstPractice.tla",
+      "action": "ShowHint",
+      "original": "    /\\ ~practice\n",
+      "replacement": "",
+      "defect": "A hint shows during the practice.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AHintWaitsForThePractice"
+      }
+    },
+    {
+      "file": "formal/FirstPractice.tla",
+      "action": "UseTool",
+      "original": "    /\\ hintShows = 0\n",
+      "replacement": "",
+      "defect": "A tool shows its hint at each use.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AHintShowsOneTime"
+      }
+    },
+    {
+      "file": "formal/FirstPractice.tla",
+      "action": "EndSession",
+      "original": "    /\\ onScreen' = FALSE\n",
+      "replacement": "    /\\ onScreen' = onScreen\n",
+      "defect": "A hint stays when the connection ends.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AHintLivesInItsSession"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody walked the practice with a new person yet.",
+    "No test sends real fingers to a real Mac. The walk in the contract does this."
+  ]
+}
