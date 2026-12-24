@@ -66,6 +66,7 @@
     "docs/reference/b20-s10-first-screen-macs-contract.md",
     "docs/reference/b20-s11-open-window-contract.md",
     "docs/reference/b22-s1-photos-and-images-contract.md",
+    "docs/reference/b22-s2-session-end-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
@@ -402,6 +403,7 @@
     "apps/ClientAppleTests/ClientClipboardImageTests.swift",
     "apps/ClientAppleTests/ClientPhotoTests.swift",
     "apps/HostMacTests/HostClipboardImageTests.swift",
+    "apps/HostMacTests/HostAfterSessionTests.swift",
     "Tests/CoreProtocolTests/LargeFileProtocolTests.swift",
     "apps/ClientAppleTests/ClientLargeFileTests.swift",
     "apps/ClientAppleTests/ClientPhotoRetryTests.swift",
@@ -4134,6 +4136,66 @@
         "client-image-refused",
         "client-image-late",
         "client-image-alone"
+      ]
+    },
+    {
+      "criterion": "END-1",
+      "controls": [
+        "session-end-lock"
+      ]
+    },
+    {
+      "criterion": "END-2",
+      "controls": [
+        "session-end-sleep"
+      ]
+    },
+    {
+      "criterion": "END-3",
+      "controls": [
+        "session-end-return",
+        "session-end-half-open",
+        "session-end-replaced",
+        "session-end-lock-stopped"
+      ]
+    },
+    {
+      "criterion": "END-4",
+      "controls": [
+        "session-end-in-use"
+      ]
+    },
+    {
+      "criterion": "END-5",
+      "controls": [
+        "session-end-nothing",
+        "session-end-last-device"
+      ]
+    },
+    {
+      "criterion": "END-8",
+      "controls": [
+        "session-end-phone-sleep",
+        "session-end-woken",
+        "session-end-awake"
+      ]
+    },
+    {
+      "criterion": "END-9",
+      "controls": [
+        "session-end-hold"
+      ]
+    },
+    {
+      "criterion": "END-6",
+      "controls": [
+        "session-end-lock"
+      ]
+    },
+    {
+      "criterion": "END-7",
+      "controls": [
+        "session-end-setting"
       ]
     },
     {

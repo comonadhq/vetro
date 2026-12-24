@@ -21,7 +21,7 @@ extension HostFunction {
         sharing, viewOnly, copyAddress, tailscaleAccount, macName, allowOthers, cloudflareTunnel, quickTunnel
     ]
     private static let devices = [pairDevice, revokeDevice]
-    private static let general = [macAppUpdate, updateChannel, startWithMac, licenses]
+    private static let general = [macAppUpdate, updateChannel, startWithMac, sessionEnd, licenses]
     private static let permissions = [
         screenRecording, accessibility, appManagement, fullDiskAccess, unlockWithIPhone, gestureShortcuts
     ]
@@ -116,6 +116,13 @@ extension HostFunction {
         title: "Start With the Mac",
         sentence: "Opens Vetro after you sign in.",
         words: ["Login Items", "Launch"]
+    )
+    static let sessionEnd = HostFunction(
+        id: "sessionEnd",
+        pane: .general,
+        title: "When a Session Ends",
+        sentence: "Locks the Mac, or locks it and puts it to sleep, after the last phone leaves.",
+        words: ["Lock the Mac", "Sleep the Mac"]
     )
     static let licenses = HostFunction(
         id: "licenses",

@@ -117,6 +117,7 @@ struct HostSources {
         "revokePeer(": ["DevicesPane.swift"],
         "checkForUpdates(": ["GeneralPane.swift"],
         "setIncludesBetaUpdates(": ["GeneralPane.swift"],
+        "setSessionEndAction(": ["SessionEndSection.swift"],
         "disableRemoteUnlock(": ["RemoteUnlockSection.swift"],
         "enableRemoteUnlock(": ["RemoteUnlockSection.swift"]
     ]
@@ -187,7 +188,7 @@ private extension HostSettingsPane {
         switch self {
         case .remoteAccess: ["RemoteAccessPane.swift", "TailnetGroup.swift", "HostCloudflareSectionView.swift"]
         case .devices: ["DevicesPane.swift"]
-        case .general: ["GeneralPane.swift"]
+        case .general: ["GeneralPane.swift", "SessionEndSection.swift"]
         case .permissions: ["PermissionsPane.swift", "RemoteUnlockSection.swift"]
         }
     }

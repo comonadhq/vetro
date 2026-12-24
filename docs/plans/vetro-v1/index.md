@@ -115,7 +115,7 @@ Blocks.
 - B18 Wake a Mac on LAN, add opt-in biometric Lock Screen unlock, and adopt virtual HID plus Data Protection Keychain when Apple grants it (#63, #103, #106). Lane. b. Depends on. B08, B14. Brief. B18.md.
 - B20 Give the Client two screen models from edge to edge, input reasons and a clean first run (#159 to #161, #237 to #242, #250, #252 to #254, #260, #262, #264, #265). Lane. c. Depends on. B12. Brief. B20.md.
 - B21 Alert the phone when the Mac waits, follow jobs, approve agents and passwords, show health and clean junk (#199, #200, #243 to #246, #257). Lane. b. Depends on. B18, B20. Brief. B21.md.
-- B22 Add gamepad, microphone, closed lid, photos, image clipboard and large text (#162, #247 to #249, #255, #256). Lane. b. Depends on. B18, B20. Brief. stub.
+- B22 Add gamepad, microphone, photos, images, large text, a closed lid, a dark screen and an action after a Session (#162, #167, #168, #247 to #249, #255, #256). Lane. b. Depends on. B18, B20. Brief. stub.
 - B23 Search each menu command of the front app, then ask for a Mac step in own words and approve it on the phone (#251, #266). Lane. b. Depends on. B20, B21. Brief. B23.md.
 - B06 Audit v1.0, fix security findings, and ship v1.0 (#10, #16, #17, #76, #122, #130 to #137, #196, #204 to #208). Lane. d. Depends on. B05, B08, B10, B11, B12, B13, B14, B15, B16, B18, B19, B20, B21, B22, B23. Brief. B06.md.
 

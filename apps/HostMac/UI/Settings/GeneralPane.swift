@@ -3,6 +3,7 @@ import SwiftUI
 
 struct GeneralPane: View {
     let lifecycleStore: HostAppLifecycleStore
+    let controller: HostSessionController
     var noticesCatalog: HostThirdPartyNoticeCatalog = (try? HostThirdPartyNoticeCatalog.load()) ?? .empty
     @State private var selectedNoticeID: String?
     @State private var showingNoticesSheet = false
@@ -69,6 +70,7 @@ struct GeneralPane: View {
                     )
                 }
             }
+            SessionEndSection(controller: controller)
             KitSectionHeader(title: HostFunction.licenses.title)
             KitCard {
                 ForEach(noticesCatalog.primaryEntries) { entry in

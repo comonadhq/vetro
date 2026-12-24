@@ -85,9 +85,14 @@ protocol HostPowerControlPort: Sendable {
     func wakeDisplayForUnlock() -> Bool
     func canSleepSystem() -> Bool
     func sleepSystem() -> Bool
+    func timeSinceLocalInput() -> Duration
 }
 
 extension HostPowerControlPort {
+    func timeSinceLocalInput() -> Duration {
+        .zero
+    }
+
     func isScreenLockedForInput() -> Bool {
         isScreenLocked()
     }
@@ -234,6 +239,16 @@ struct SystemHostPowerControlPort: HostPowerControlPort {
         }
         defer { IOServiceClose(port) }
         return IOPMSleepSystem(port) == kIOReturnSuccess
+    }
+
+    func timeSinceLocalInput() -> Duration {
+        guard let anyInput = CGEventType(rawValue: UInt32.max) else {
+            return .zero
+        }
+        return .seconds(min(
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput),
+            CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: anyInput)
+        ))
     }
 
     private func invokeRuntimeLockScreenShim() -> Bool {

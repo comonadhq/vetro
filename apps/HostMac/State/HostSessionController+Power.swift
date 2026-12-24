@@ -23,6 +23,7 @@ struct SleepNotice: Equatable {
 struct HostPowerState {
     let services: HostPowerServices
     let sessionHold: HostSessionHold
+    let sessionEndHold: HostSessionHold
     let powerControlPort: any HostPowerControlPort
     let resourceSampler: any HostResourceSampling
     let sleepObserver: any HostSystemSleepObserving
@@ -33,6 +34,8 @@ struct HostPowerState {
     var sleepNotice: SleepNotice?
     var quickLock: Task<PowerActionStatus?, Never>?
     var resourceWatchSessionID: UUID?
+    var sessionEndTask: Task<Void, Never>?
+    var unfinishedEnd: EndedSession?
 
     var isAnySleepInFlight: Bool {
         sleepInFlightSessionID != nil || isQuickSleepInFlight
@@ -50,6 +53,7 @@ struct HostPowerState {
         let assertionPort: any PowerAssertionPort = services.assertionPort
             ?? (enableBonjour ? IOKitPowerAssertionPort() : NoOpPowerAssertionPort())
         sessionHold = HostSessionHold(port: assertionPort)
+        sessionEndHold = HostSessionHold(port: assertionPort, assertionName: "Vetro waits to lock this Mac")
         powerControlPort = services.powerControlPort
             ?? (enableBonjour ? SystemHostPowerControlPort() : NoOpHostPowerControlPort())
         resourceSampler = services.resourceSampler

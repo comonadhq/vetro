@@ -99,6 +99,7 @@ extension HostSessionController {
         pairingOfferEpoch &+= 1
         let retiringSessionID = activeSessionID
         isHosting = false
+        cancelSessionEndTimer()
         listeningPort = nil
         surfaceState.activeWelcomeGate?.close()
         surfaceState.isCaptureSuppressedByUserStop = false

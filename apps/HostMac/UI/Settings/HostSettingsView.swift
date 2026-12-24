@@ -113,7 +113,7 @@ struct HostSettingsView: View {
         case .devices:
             DevicesPane(controller: controller) { route.isPairDevicePresented = true }
         case .general:
-            GeneralPane(lifecycleStore: lifecycleStore)
+            GeneralPane(lifecycleStore: lifecycleStore, controller: controller)
         case .permissions:
             PermissionsPane(controller: controller)
         }

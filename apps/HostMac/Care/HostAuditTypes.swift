@@ -68,6 +68,8 @@ enum HostAuditAction: Equatable, Sendable {
     case biometricUnlockAttempt
     case biometricUnlockOptIn
     case biometricUnlockErase
+    case sessionEndLock
+    case sessionEndSleep
 
     var label: String {
         switch self {
@@ -80,6 +82,8 @@ enum HostAuditAction: Equatable, Sendable {
         case .biometricUnlockAttempt: "biometric_unlock_attempt"
         case .biometricUnlockOptIn: "biometric_unlock_opt_in"
         case .biometricUnlockErase: "biometric_unlock_erase"
+        case .sessionEndLock: "session_end_lock"
+        case .sessionEndSleep: "session_end_sleep"
         }
     }
 }
@@ -129,6 +133,7 @@ enum CareAuditOutcome: Equatable, Sendable {
     case status(CareActionStatus)
     case hostUpdate(HostUpdateAuditResult)
     case biometricUnlock(BiometricUnlockAuditResult)
+    case sessionEnd(SessionEndResult)
 
     var label: String {
         switch self {
@@ -136,6 +141,7 @@ enum CareAuditOutcome: Equatable, Sendable {
         case let .status(status): CareAuditFormatter.statusLabel(status)
         case let .hostUpdate(result): result.label
         case let .biometricUnlock(result): result.label
+        case let .sessionEnd(result): result.label
         }
     }
 }

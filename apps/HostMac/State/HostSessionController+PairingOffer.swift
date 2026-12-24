@@ -14,6 +14,20 @@ private struct PairingOfferBuildContext {
 }
 
 extension HostSessionController {
+    func approveManualSAS(attemptID: UUID) {
+        guard let waiter = manualSASWaiter, waiter.attemptID == attemptID else {
+            return
+        }
+        resolvePendingManualSAS(waiter.ticketID == activePairingOffer?.ticket.ticketID)
+    }
+
+    func denyManualSAS(attemptID: UUID) {
+        guard manualSASWaiter?.attemptID == attemptID else {
+            return
+        }
+        resolvePendingManualSAS(false)
+    }
+
     func dismissPairingOffer() {
         pairingOfferEpoch &+= 1
         activePairingOffer = nil

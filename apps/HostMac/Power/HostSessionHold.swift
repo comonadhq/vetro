@@ -63,6 +63,8 @@ struct HostPowerServices {
     let powerControlPort: (any HostPowerControlPort)?
     let lockPollInterval: Duration
     let lockPollAttempts: Int
+    let sessionEndDelay: Duration
+    let timeAsleep: @Sendable () -> Duration
     let powerClock: any Clock<Duration>
     let resourceSampler: (any HostResourceSampling)?
     let resourceWatchInterval: Duration
@@ -76,7 +78,9 @@ struct HostPowerServices {
         powerControlPort: (any HostPowerControlPort)? = nil,
         lockPollInterval: Duration = .milliseconds(50),
         lockPollAttempts: Int = 20,
-        powerClock: any Clock<Duration> = ContinuousClock(),
+        sessionEndDelay: Duration = .seconds(60),
+        timeAsleep: @escaping @Sendable () -> Duration = { SystemSleep.total },
+        powerClock: any Clock<Duration> = SuspendingClock(),
         resourceSampler: (any HostResourceSampling)? = nil,
         resourceWatchInterval: Duration = .seconds(2),
         resourceClock: any Clock<Duration> = ContinuousClock(),
@@ -88,6 +92,8 @@ struct HostPowerServices {
         self.powerControlPort = powerControlPort
         self.lockPollInterval = lockPollInterval
         self.lockPollAttempts = lockPollAttempts
+        self.sessionEndDelay = sessionEndDelay
+        self.timeAsleep = timeAsleep
         self.powerClock = powerClock
         self.resourceSampler = resourceSampler
         self.resourceWatchInterval = resourceWatchInterval
