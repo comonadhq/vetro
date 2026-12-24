@@ -1,5 +1,6 @@
 import Foundation
 import NetworkAdapters
+import Synchronization
 import Testing
 import TransportCore
 @testable import VetroHost
@@ -29,5 +30,60 @@ struct HostCloudflareTeardownTests {
         await gate.release()
         await stop.value
         await controller.stopHosting()
+    }
+
+    @Test("A quit waits for the cleanup of a sign-in, but not forever [control:host-cf-quit-cleanup]", arguments: [
+        (cleanup: Duration.milliseconds(100), isClean: true),
+        (cleanup: Duration.seconds(30), isClean: false)
+    ])
+    func quitWaitsForTheCleanupOfASignIn(cleanup: Duration, isClean: Bool) async throws {
+        let provisioner = SlowCleanupProvisioner(cleanup: cleanup)
+        let controller = try makeSignInController(
+            runner: StubHostCloudflaredRunner(stderrLines: []),
+            configStore: HostCloudflareConfigStore(backend: InMemoryHostCFKeychain()),
+            provisioner: provisioner
+        )
+        try await controller.startHosting(port: 0)
+        let signIn = Task { await controller.signInToCloudflare(loopbackPort: 0) }
+        for await _ in provisioner.started {
+            break
+        }
+
+        let startedAt = ContinuousClock.now
+        await controller.shutdownForTermination()
+        #expect(provisioner.isClean == isClean)
+        #expect(ContinuousClock.now - startedAt < .seconds(2))
+        signIn.cancel()
+    }
+}
+
+private final class SlowCleanupProvisioner: CloudflaredSignInProvisioning {
+    let started: AsyncStream<Void>
+    private let startedContinuation: AsyncStream<Void>.Continuation
+    private let cleanup: Duration
+    private let cleanState = Mutex(false)
+
+    init(cleanup: Duration) {
+        self.cleanup = cleanup
+        (started, startedContinuation) = AsyncStream.makeStream()
+    }
+
+    var isClean: Bool {
+        cleanState.withLock { $0 }
+    }
+
+    func signInAndProvision(
+        preferredSubdomain _: CloudflareTunnelName,
+        onSignInURL _: @escaping @Sendable (URL) async -> Void,
+        onPhaseChange _: @escaping @Sendable (CloudflareSignInState) async -> Void
+    ) async throws(CloudflareSignInFailure) -> CloudflareProvisionedTunnel {
+        startedContinuation.yield()
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        let slowEnd = Task { [cleanup] in try? await Task.sleep(for: cleanup) }
+        await slowEnd.value
+        cleanState.withLock { $0 = true }
+        throw .signInCancelled
     }
 }

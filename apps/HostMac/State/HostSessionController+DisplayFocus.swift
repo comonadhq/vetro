@@ -83,7 +83,9 @@ extension HostSessionController {
 
     func shutdownForTermination() async {
         let deadline = ContinuousClock.now + .milliseconds(750)
+        let signInTask = cloudflareSignInTask
         await stopHosting(teardownDeadline: deadline)
+        await awaitPriorHostingStop(signInTask, deadline: deadline)
     }
 
     func markHostingStopped() -> StoppedHostingSnapshot {
