@@ -38,7 +38,7 @@ FirstReport(next) ==
     /\ Count
     /\ reported' = TRUE
     /\ field' = next
-    /\ closedField' = IF byItself THEN NoField ELSE next
+    /\ closedField' = IF back THEN NoField ELSE next
     /\ Settle(TRUE)
     /\ UNCHANGED <<shown, byItself, picture, dictation, fresh, back, movedInDictation, openedAtStart>>
 
@@ -127,7 +127,7 @@ Reconnect ==
     /\ byItself' = byItself
     /\ closedField' = NoField
     /\ fresh' = FALSE
-    /\ back' = byItself
+    /\ back' = (byItself \/ (field # NoField /\ closedField = NoField) \/ (back /\ ~reported))
 
 PersonConnects ==
     /\ Count

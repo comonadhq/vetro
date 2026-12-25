@@ -277,7 +277,7 @@
     {
       "file": "formal/KeyboardWaits.tla",
       "action": "FirstReport",
-      "original": "    /\\ closedField' = IF byItself THEN NoField ELSE next\n    /\\ Settle(TRUE)",
+      "original": "    /\\ closedField' = IF back THEN NoField ELSE next\n    /\\ Settle(TRUE)",
       "replacement": "    /\\ closedField' = NoField\n    /\\ Settle(TRUE)",
       "defect": "The keyboard opens at the start of each connection of the person.",
       "expect": {
@@ -309,10 +309,10 @@
     },
     {
       "file": "formal/KeyboardWaits.tla",
-      "action": "Reconnect",
-      "original": "    /\\ byItself' = byItself\n    /\\ closedField' = NoField\n    /\\ fresh' = FALSE\n",
-      "replacement": "    /\\ byItself' = FALSE\n    /\\ closedField' = NoField\n    /\\ fresh' = FALSE\n",
-      "defect": "A lost connection forgets that the keyboard opened by itself.",
+      "action": "FirstReport",
+      "original": "    /\\ closedField' = IF back THEN NoField ELSE next\n",
+      "replacement": "    /\\ closedField' = IF byItself THEN NoField ELSE next\n",
+      "defect": "A lost connection forgets a field that still waits for its keyboard.",
       "expect": {
         "kind": "temporal",
         "name": "TheKeyboardComes"
