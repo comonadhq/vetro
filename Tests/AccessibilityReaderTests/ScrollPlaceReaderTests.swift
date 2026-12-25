@@ -50,6 +50,8 @@ struct ScrollPlaceReaderTests {
         ] {
             #expect(PointOwner.owner(at: point, in: windows, ownPID: 1) == owner)
         }
+        #expect(PointOwner.ofWindow(ownerPID: 1, ownPID: 1) == .ownApp)
+        #expect(PointOwner.ofWindow(ownerPID: 2, ownPID: 1) == .app(2))
     }
 }
 
