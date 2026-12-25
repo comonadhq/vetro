@@ -51,6 +51,18 @@ struct PhonePowerRequestTests {
         #expect(harness.effects.entries == ["lock"])
     }
 
+    @Test("A quick Sleep with no app process forgets the Mac that was left open [control:fallback-sleep-forgets]")
+    func fallbackSleepForgetsTheMac() async throws {
+        let harness = try await PlanHarness.make(mode: .selfBuilt)
+        let gate = LifecycleGate()
+        await gate.release()
+        let power = makeFallbackPower(harness, center: NotificationCenter(), gate: gate)
+
+        _ = await power.runPowerIntent(hostID: harness.bookID, action: .sleep)
+
+        #expect(harness.effects.entries == ["sleep", "forget"])
+    }
+
     @Test("Removing a Mac ends its quick action, and the other Mac keeps its own [control:removed-mac-no-action]")
     func removedMacGetsNoAction() async throws {
         let harness = try await PlanHarness.make(mode: .selfBuilt)
@@ -136,7 +148,8 @@ struct PhonePowerRequestTests {
                     canSendPowerFrame: canSendPowerFrame
                 )
             },
-            deviceLock: DeviceLockWatch(center: center)
+            deviceLock: DeviceLockWatch(center: center),
+            forgetLeftOpenMac: { effects.append($0 == harness.book.publicKeyHex ? "forget" : $0) }
         ))
     }
 

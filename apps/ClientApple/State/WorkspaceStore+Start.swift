@@ -37,10 +37,22 @@ extension WorkspaceStore {
     }
 
     func rememberOpenMac() {
-        if isSceneActive {
-            start.openMac = connectionState.isConnected
-                ? activeConnectedHostPublicKeyHex : failoverTargetHost?.publicKeyHex
+        guard isSceneActive else {
+            return
         }
+        guard connectionState.isConnected else {
+            start.openMac = failoverTargetHost?.publicKeyHex
+            return
+        }
+        let isGoingToSleep = productivity.suppressAutoFailoverForSleepToken.map { $0 == activeSessionToken } ?? false
+        start.openMac = isGoingToSleep ? nil : activeConnectedHostPublicKeyHex
+    }
+
+    func forgetLeftOpenMac(_ publicKeyHex: String) {
+        if start.openMac == publicKeyHex {
+            start.openMac = nil
+        }
+        StartPreference.forgetLeftOpenMac(publicKeyHex, in: productivityConfig.toolbarDefaults)
     }
 
     func saveLeftOpenMac() {

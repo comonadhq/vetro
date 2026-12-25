@@ -16,6 +16,9 @@ struct FallbackPowerDependencies {
     let reloadTimelines: @Sendable () -> Void
     let shortPowerSender: OSSurfacePowerCoordinator.ShortPowerActionSender?
     var deviceLock = DeviceLockWatch()
+    var forgetLeftOpenMac: @Sendable (String) -> Void = {
+        StartPreference.forgetLeftOpenMac($0, in: .standard)
+    }
 
     @MainActor
     static func live() -> Self {
@@ -50,16 +53,24 @@ extension OSSurfacePowerCoordinator {
         let entitlementAdapter = dependencies.entitlementAdapter
         let snapshotStore = dependencies.snapshotStore
         let reloadTimelines = dependencies.reloadTimelines
+        let forgetLeftOpenMac = dependencies.forgetLeftOpenMac
+        let send = dependencies.shortPowerSender ?? makeLiveFallbackSender(
+            hostStore: hostStore,
+            authStore: authStore
+        )
         return Self(
             authorizationState: dependencies.authorizationState,
             isPairing: { false },
             loadHosts: { try await hostStore.loadHosts() },
             loadIdentityKey: { try identityStore.loadExistingStaticKey() },
             hasPlan: { await entitlementAdapter.hasPlan() },
-            sendPowerAction: dependencies.shortPowerSender ?? makeLiveFallbackSender(
-                hostStore: hostStore,
-                authStore: authStore
-            ),
+            sendPowerAction: { action, record, hostPublicKey, clientKey, canSendPowerFrame in
+                let outcome = await send(action, record, hostPublicKey, clientKey, canSendPowerFrame)
+                if action == .sleep, outcome.mayHaveSlept {
+                    forgetLeftOpenMac(record.publicKeyHex)
+                }
+                return outcome
+            },
             updatePowerStateSnapshot: { hostID, powerState, nowUnixSeconds in
                 await WidgetSnapshotWriteCoordinator.shared.updatePowerState(
                     PowerSnapshotWriteRequest(

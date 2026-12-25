@@ -2769,6 +2769,8 @@
         "start-waits-for-route",
         "start-reconnect-counts",
         "start-never-opened",
+        "start-after-sleep",
+        "fallback-sleep-forgets",
         "start-launch-waits"
       ]
     },

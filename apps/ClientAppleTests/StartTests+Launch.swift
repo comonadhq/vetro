@@ -52,6 +52,27 @@ extension StartTests {
         await phone.store.handleScenePhaseChange(.background)
         #expect(StartPreference.leftOpenMac(in: phone.defaults) == nil)
     }
+
+    @Test("A Mac that the person put to sleep is not a Mac that they left open [control:start-after-sleep]")
+    func sleepingMacLeavesNoMark() async throws {
+        let phone = try await SessionPhone.start()
+        let store = phone.store
+        try await store.connect(to: phone.studio)
+        try await phone.wait("the Session") { store.connectionState.isConnected && store.canControlHostPower }
+        await store.handleScenePhaseChange(.background)
+        for (mac, mark) in [(phone.laptop, phone.studio.publicKeyHex), (phone.studio, nil)] {
+            store.holdReconnect(to: mac)
+            store.releaseReconnect(to: mac, after: .replyUncertain)
+            #expect(StartPreference.leftOpenMac(in: phone.defaults) == mark)
+        }
+
+        store.productivity.suppressAutoFailoverForSleepToken = nil
+        await store.handleScenePhaseChange(.active)
+        await store.requestSleepMac()
+        await store.handleScenePhaseChange(.background)
+        #expect(StartPreference.leftOpenMac(in: phone.defaults) == nil)
+        await phone.stop()
+    }
 }
 
 enum LateQuickAction: CaseIterable {

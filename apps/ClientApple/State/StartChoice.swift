@@ -132,4 +132,10 @@ enum StartPreference {
     static func setLeftOpenMac(_ publicKeyHex: String?, in defaults: UserDefaults?) {
         defaults?.set(publicKeyHex, forKey: leftOpenKey)
     }
+
+    static func forgetLeftOpenMac(_ publicKeyHex: String, in defaults: UserDefaults?) {
+        if leftOpenMac(in: defaults) == publicKeyHex {
+            setLeftOpenMac(nil, in: defaults)
+        }
+    }
 }

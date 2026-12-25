@@ -91,6 +91,7 @@ extension WorkspaceStore {
     }
 
     private func endReconnect(toSleepingHost publicKeyHex: String) {
+        forgetLeftOpenMac(publicKeyHex)
         if activeConnectedHostPublicKeyHex == publicKeyHex {
             productivity.suppressAutoFailoverForSleepToken = activeSessionToken
         }
