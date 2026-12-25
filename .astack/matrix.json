@@ -2862,6 +2862,13 @@
       ]
     },
     {
+      "criterion": "MACHOME-6",
+      "controls": [
+        "host-remote-next-step",
+        "host-signed-in-rows"
+      ]
+    },
+    {
       "criterion": "POWER-REQ-5",
       "controls": [
         "removed-phone-no-lock",

@@ -47,7 +47,7 @@ Add a function in three steps:
 ## Limits
 
 - Vetro for Mac is in English only.
-- A function that cannot work now keeps its row, and the row gives the next step. The Mac has no list of reasons, because it has no Session of its own.
+- A function that cannot work now keeps its row, and the row gives the next step. `remoteSetupNextStep` gives the step for the rows that need Tailscale. It agrees with the row of the Tailscale Account. The Mac has no list of reasons, because it has no Session of its own.
 - The sign-in button keeps the text "Sign in to your tailnet", because the owner chose it until Tailscale answers on brand text (`B10` D19).
 - No person who does not know Vetro used the new places yet.
 
@@ -58,6 +58,7 @@ Add a function in three steps:
 - Given the menu bar panel, then it starts sharing and changes 0 other settings, and the approval of a new device works there [criterion:MACHOME-3].
 - Given each Pair Device link, then the sheet opens over Devices [criterion:MACHOME-4].
 - Given each error, then it has 2 sentences and 0 raw values, and the window has 0 internal words [criterion:MACHOME-5].
+- Given a row that cannot work now, then its 1 step helps in this state [criterion:MACHOME-6].
 
 ## Controls
 
@@ -69,6 +70,7 @@ Add a function in three steps:
 | MACHOME-4 | `host-pair-route` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-problem-text`, `host-internal-names` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-tunnel-causes`, `host-tunnel-address` | `apps/HostMacTests/HostErrorPlacementTests.swift` |
+| MACHOME-6 | `host-remote-next-step`, `host-signed-in-rows` | `apps/HostMacTests/HostRemoteSetupTests.swift` |
 | MACHOME-5 | `host-removal-error` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
 
 `formal/MacAppPlaces.tla` holds the pane, the mark, the rows and the sheet.

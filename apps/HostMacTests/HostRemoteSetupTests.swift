@@ -62,6 +62,53 @@ struct HostRemoteSetupTests {
         }
     }
 
+    @Test("A row that cannot work names the step that helps now [control:host-remote-next-step]")
+    func rowNamesTheStepThatHelps() throws {
+        let signIn = "Sign in to your Tailscale account first."
+        let steps: [(TailnetNodeState, String?)] = try [
+            (.running(makeTailnetSelf()), nil),
+            (.stopped, signIn),
+            (.starting, "Vetro contacts Tailscale. Wait a moment."),
+            (.awaitingApproval, "Approve this Mac in the admin console first."),
+            (.failed(.controlUnreachable), "Tailscale does not work now. Click Retry first."),
+            (.failed(.library(code: 7)), "Tailscale does not work now. Click Retry first."),
+            (.signedOut(.keyExpired), "Renew the Tailscale sign-in first."),
+            (.failed(.stateUnreadable), signIn),
+            (.signedOut(.notSignedIn), signIn)
+        ]
+        for (state, expected) in steps {
+            #expect(remoteSetupNextStep(for: state, hasStoredSignIn: true, isHosting: true) == expected, "\(state)")
+        }
+        #expect(remoteSetupNextStep(for: .stopped, hasStoredSignIn: false, isHosting: false) == signIn)
+        #expect(remoteSetupNextStep(for: .stopped, hasStoredSignIn: true, isHosting: false)
+            == "Wait until a phone can connect.")
+
+        let withoutTailscale = makeRemoteSetupHost(hostTailnet: nil)
+        withoutTailscale.sharing.isManaged = true
+        #expect(withoutTailscale.remoteSetupNextStep == "Start sharing first.")
+        withoutTailscale.sharing.wish = .on
+        #expect(withoutTailscale.remoteSetupNextStep == "Quit Vetro, then open it again.")
+    }
+
+    @Test("After Stop Sharing, no row asks a signed-in person to sign in [control:host-signed-in-rows]")
+    func signedInPersonIsNotAskedToSignIn() throws {
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: nil,
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
+        )
+        controller.sharing.isManaged = true
+        controller.applyTailnetNodeState(.stopped)
+
+        let text = try visibleText(
+            of: RemoteAccessPane(controller: controller),
+            size: CGSize(width: 700, height: 1100),
+            expecting: ["Start sharing first."]
+        )
+
+        #expect(text.contains("Start sharing first."))
+        #expect(!text.localizedCaseInsensitiveContains("Sign in to"), "\(text)")
+    }
+
     @Test(
         "Connection rows come from the node status and show Never when sign-in never expires",
         arguments: [

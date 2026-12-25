@@ -45,7 +45,7 @@ struct RemoteAccessPane: View {
         KitCard {
             KitRow(
                 title: HostFunction.copyAddress.title,
-                subtitle: address ?? HostFunction.signInFirst,
+                subtitle: address ?? controller.remoteSetupNextStep,
                 isSubtitleMonospaced: address != nil
             ) {
                 if let address {
@@ -157,7 +157,7 @@ struct AccessGroup: View {
             }
             KitRow(
                 title: HostFunction.allowOthers.title,
-                subtitle: loginName == nil ? HostFunction.signInFirst : HostFunction.allowOthers.sentence
+                subtitle: controller.remoteSetupNextStep ?? HostFunction.allowOthers.sentence
             ) {
                 Toggle(
                     HostFunction.allowOthers.title,

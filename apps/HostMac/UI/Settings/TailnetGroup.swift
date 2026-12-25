@@ -63,12 +63,12 @@ struct TailnetGroup: View {
                         rename: { name in await controller.renameTailnetNode(to: name) }
                     )
                 } else {
-                    KitRow(title: HostFunction.macName.title, subtitle: HostFunction.signInFirst)
+                    KitRow(title: HostFunction.macName.title, subtitle: controller.remoteSetupNextStep)
                 }
             }
             .home(.macName)
         }
-        if !controller.canSetUpRemoteAccess {
+        if !controller.canSetUpRemoteAccess, !controller.tailnetSettings.hasStoredSignIn {
             KitFooter(text: "Start sharing first, then sign in to Tailscale.")
         }
         if let failure = controller.remoteSetup.signOutFailure {

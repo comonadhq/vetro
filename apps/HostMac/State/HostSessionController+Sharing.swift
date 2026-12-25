@@ -39,6 +39,20 @@ extension HostSessionController {
         !sharing.isManaged || sharing.wish == .on
     }
 
+    var remoteSetupNextStep: String? {
+        guard canSetUpRemoteAccess else {
+            return "Start sharing first."
+        }
+        guard isTailnetAvailable else {
+            return "Quit Vetro, then open it again."
+        }
+        return VetroHost.remoteSetupNextStep(
+            for: remoteSetup.nodeState,
+            hasStoredSignIn: tailnetSettings.hasStoredSignIn,
+            isHosting: isHosting
+        )
+    }
+
     func shutdownForTermination() async {
         stopManagingSharing()
         let deadline = ContinuousClock.now + .milliseconds(750)

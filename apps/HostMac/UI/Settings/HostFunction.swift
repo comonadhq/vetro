@@ -15,7 +15,6 @@ extension HostFunction: Equatable {
 }
 
 extension HostFunction {
-    static let signInFirst = "Sign in to your Tailscale account first."
     static let all = remoteAccess + devices + general + permissions
 
     private static let remoteAccess = [

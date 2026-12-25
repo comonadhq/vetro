@@ -78,6 +78,29 @@ func remoteSetupStep(
     }
 }
 
+func remoteSetupNextStep(
+    for state: TailnetNodeState,
+    hasStoredSignIn: Bool,
+    isHosting: Bool
+) -> String? {
+    switch state {
+    case .running:
+        nil
+    case .starting:
+        "Vetro contacts Tailscale. Wait a moment."
+    case .stopped where hasStoredSignIn && !isHosting:
+        "Wait until a phone can connect."
+    case .awaitingApproval:
+        "Approve this Mac in the admin console first."
+    case .failed(.controlUnreachable), .failed(.library):
+        "Tailscale does not work now. Click Retry first."
+    case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired):
+        "Renew the Tailscale sign-in first."
+    case .stopped, .signedOut(.notSignedIn), .awaitingLogin(_, reason: .notSignedIn), .failed(.stateUnreadable):
+        "Sign in to your Tailscale account first."
+    }
+}
+
 func tailnetNodeNameLine(savedName: TailnetNodeName?, returnedName: TailnetNodeName) -> String? {
     guard let savedName, savedName != returnedName else {
         return nil
