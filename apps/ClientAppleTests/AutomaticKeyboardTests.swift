@@ -151,6 +151,8 @@ struct AutomaticKeyboardTests {
         case toolFan
         case keyboardPull
         case dragLock
+        case pencil
+        case simulatorFinger
     }
 
     @Test(
@@ -193,6 +195,16 @@ struct AutomaticKeyboardTests {
             store.keyboardPulled(isDown: isDown)
         case .dragLock:
             #expect(isDown ? store.lockDrag() : store.dropLockedItem())
+        case .pencil:
+            let tip = PencilSample(point: TouchPoint(x: 0.5, y: 0.5), pressure: 0.5, altitudeAngle: 1, azimuthAngle: 0)
+            store.usePencil { isDown ? $0.began([tip]) : $0.ended([tip]) }
+        case .simulatorFinger:
+            let finger = SimulatorFingerEngine.Finger(id: 1, place: .zero, point: TouchPoint(x: 0.5, y: 0.5))
+            if isDown {
+                store.simulatorFingersBegan([finger])
+            } else {
+                store.simulatorFingersEnded([finger])
+            }
         case .macKey:
             let placement = KeyboardPlacement(
                 arrangement: .row,

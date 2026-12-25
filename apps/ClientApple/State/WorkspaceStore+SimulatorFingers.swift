@@ -136,6 +136,7 @@ extension WorkspaceStore {
             || productivity.deviceTouches.pencil.engine.mode == .down
         if screenState.hasDeviceTouch != hasTouch {
             screenState.hasDeviceTouch = hasTouch
+            handChanged()
         }
     }
 

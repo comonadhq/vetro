@@ -92,6 +92,7 @@ extension WorkspaceStore {
         !trackpadEngine.activeTouches.isEmpty
             || !pictureTouchEngine.activeTouches.isEmpty
             || trackpadEngine.buttonHold != .none
+            || screenState.hasDeviceTouch
             || !physicalPointerTracker.heldButtons.isEmpty
             || keyboardFollow.isMacKeyDown
             || keyboardFollow.isToolFanOpen

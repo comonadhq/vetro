@@ -61,7 +61,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 ## Automatic keyboard
 
 - A new field opens the last used keyboard. When no field has the focus for 0.3 seconds, the form from before returns.
-- It waits until no finger, no mouse button, no Click key and no Mac key is down. A drag keeps its item. It waits for the open tools too.
+- It waits until no finger, no Pencil, no mouse button, no Click key and no Mac key is down. A drag keeps its item. It waits for the open tools too.
 - It waits until 0.25 seconds passed after the last touch, and 0.5 seconds after its start. The second tap of a double tap then does not hit a key.
 - A new field can come before the picture of its display or window. The keyboard then opens with the picture.
 - A keyboard that the person opened stays. A keyboard that the person closed stays closed until the next field.
