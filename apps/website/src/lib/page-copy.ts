@@ -245,7 +245,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     id: "files",
     eyebrow: "Files",
     title: "Sound, text and files.",
-    body: "Dictation stays on the phone. Mac audio plays while Vetro is in the foreground. Files of up to 100 MB land in Downloads.",
+    body: "Vetro dictation stays on the phone. Mac audio plays while Vetro is in the foreground. Files of up to 100 MB land in Downloads.",
     lightSrc: "/screens/client-workspace-file-drop-light.webp",
     darkSrc: "/screens/client-workspace-file-drop-dark.webp",
     width: 750,

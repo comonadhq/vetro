@@ -765,7 +765,9 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
       "when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with its 3 free days, and each one-time purchase through the App Store.",
     ),
   );
-  assert.match(thirdParty, /speech model/);
+  assert.match(thirdParty, /with the microphone key of Vetro, dictation transcription stays on your iPhone or iPad/);
+  assert.match(thirdParty, /iOS downloads it from Apple after you agree/);
+  assert.match(thirdParty, /microphone on the iPhone or iPad keyboard is Apple dictation/);
   assert.match(thirdParty, /automatically checks the HTTPS update feed/);
   assert.match(thirdParty, /signed update archives/);
 

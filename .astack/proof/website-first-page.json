@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "website-first-page",
-  "base": "2b82e3372176fcf4b37fbc3981af82a34274de35",
+  "base": "c225d12c066610e8e50aca792583c520692670ba",
   "scope": [
     {
       "path": "apps/website/**",
