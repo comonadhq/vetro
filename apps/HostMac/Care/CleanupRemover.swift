@@ -54,6 +54,7 @@ struct CleanupRemover: Sendable {
             return .interrupted()
         }
         let refusal = size.flatMap { scanner.contentRefusal(kind: target.kind, attributes: attributes, size: $0) }
+            ?? cloudRefusal(of: target)
             ?? scanner.activity().refusal(for: attributes.resolvedPath, kind: target.kind)
         if let refusal {
             return .kept(refusal)
@@ -121,6 +122,18 @@ struct CleanupRemover: Sendable {
         case .notAllowed: .interrupted()
         case .failed: .kept(.removalFailed)
         }
+    }
+
+    private func cloudRefusal(of target: CleanupTarget) -> CareDenialReason? {
+        var folders = CleanupSyncedFolders()
+        let deadline = scanner.now() + scanner.limits.eachGroup
+        return scanner.cloudRefusal(
+            for: target.path,
+            kind: target.kind,
+            folders: &folders,
+            deadline: deadline,
+            now: scanner.now
+        )
     }
 
     private func measure(_ target: CleanupTarget) -> CareDirectorySizeResult {

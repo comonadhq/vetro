@@ -77,6 +77,21 @@ struct CleanupScanner: Sendable {
         return size.didHitTimeLimit ? .walkTimedOut : nil
     }
 
+    func cloudRefusal(
+        for path: String,
+        kind: CleanupGroupKind,
+        folders: inout CleanupSyncedFolders,
+        deadline: ContinuousClock.Instant,
+        now: @Sendable () -> ContinuousClock.Instant
+    ) -> CareDenialReason? {
+        guard kind.ending == .movedToTrash else {
+            return nil
+        }
+        return system.isInCloud(path)
+            ? .inCloud
+            : folders.refusal(for: path, scanner: self, deadline: deadline, now: now)
+    }
+
     func relativeParts(of path: String) -> [String] {
         let home = CarePathNormalizer.components(of: homeDirectoryPath) ?? []
         return Array((CarePathNormalizer.components(of: path) ?? []).dropFirst(home.count))
@@ -121,6 +136,7 @@ private struct CleanupGroupSearch {
     var skipped: [CareSkippedEntry] = []
     var foundBytes: UInt64 = 0
     var didStopEarly = false
+    var syncedFolders = CleanupSyncedFolders()
 
     mutating func run(progress: (UInt64) -> Void) -> Findings {
         let context = CleanupGroupContext(kind: kind, activity: scanner.activity(), system: scanner.system)
@@ -170,6 +186,7 @@ private struct CleanupGroupSearch {
             within: CareWalkLimit(deadline: deadline, now: clock),
             enter: { [scanner] relativeParts in
                 CleanupPolicy.isOrdinaryFolderPath(relativeParts[...])
+                    && !CleanupSyncedFolders.isClientFolder(relativeParts[...])
                     && (relativeParts.count > 2 || !system.isInCloud(scanner.absolutePath(relativeParts)))
             },
             visit: { paths.append($0) }
@@ -214,7 +231,7 @@ private struct CleanupGroupSearch {
         if case let .deny(reason) = scanner.verdict(kind: kind, attributes: attributes) {
             return reason == .outsideAllowlist ? () : skip(path, reason)
         }
-        guard !attributes.isOnlyInCloud, !(kind.ending == .movedToTrash && scanner.system.isInCloud(path)) else {
+        guard !attributes.isOnlyInCloud else {
             return skip(path, .inCloud)
         }
         let parts = scanner.relativeParts(of: path)
@@ -222,7 +239,14 @@ private struct CleanupGroupSearch {
         case .doesNotBelong: return
         case let .skipped(reason): return skip(path, reason)
         case let .belongs(identity):
-            if let refusal = context.activity.refusal(for: attributes.resolvedPath, kind: kind) {
+            let refusal = scanner.cloudRefusal(
+                for: path,
+                kind: kind,
+                folders: &syncedFolders,
+                deadline: deadline,
+                now: clock
+            ) ?? context.activity.refusal(for: attributes.resolvedPath, kind: kind)
+            if let refusal {
                 return skip(path, refusal)
             }
             measure(attributes, as: identity)
