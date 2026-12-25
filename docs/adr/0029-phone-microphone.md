@@ -1,6 +1,6 @@
 # 0029. The Mac apps get the phone microphone only through an optional audio plug-in
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-25
 Ticket: #248
 Supersedes: none
@@ -25,11 +25,13 @@ The shared device is the only way with no installed part that looks possible. On
 
 ## Decisions
 
-### D1. The Host offers an optional audio plug-in
+### D1. The Host offers an optional audio plug-in, in the first update after version 1.0
 
 `Vetro Microphone` is a small plug-in with our own code. The person installs it from Vetro for Mac with one administrator approval. It is off after the installation of the Host, and each other function works without it.
 
-This decision needs the owner, because it installs a part that runs outside the Host.
+The owner selected this way on 25 December 2026, because the plug-in is a part that runs outside the Host.
+
+Version 1.0 has no plug-in and no certificate for it. Its Host does not offer the feature bit. No page, function, search result or store text of version 1.0 offers the phone microphone.
 
 ### D2. The voice goes only after a tap on the phone
 
@@ -62,9 +64,10 @@ law  L2 MIC2 a stop on either side closes the device one time   check: prop mic-
 
 - With D1, all call apps work with no change in them. The device stays in the list after the Host stops, and it then gives silence.
 - A Mac that a company manages, or a person with no administrator password, cannot install the plug-in.
-- Without D1, the product ships no phone microphone, and D2 to D4 have no use. Dictation on the phone already types with the voice.
+- Version 1.0 ships no phone microphone, and D2 to D4 wait for the plug-in. Dictation on the phone already types with the voice.
+- The first update needs a `Developer ID Installer` certificate, a second signed package and a remove button.
 
-## Options for the owner
+## Options that the owner compared
 
 | | A. Optional plug-in | B. Shared device | C. No phone microphone |
 |---|---|---|---|
@@ -78,13 +81,11 @@ law  L2 MIC2 a stop on either side closes the device one time   check: prop mic-
 | Work that stays | A new component in C, a version check, tests with each macOS version | A test on macOS 27, then a device in the Host | None |
 | Largest risk | A damaged installation can stop the sound of the Mac until a restart | A person sees the device in the menu, and the other side hears nothing | A call from the phone needs a phone call |
 
-The recommendation is A, as an install button that is off by default. Only A works for each call app, and the plug-in changes only rarely after its first release. B fails without a message for most apps, and this is worse than no microphone. Select C when a second installer is not acceptable.
-
-The owner can run the prepared test of B first. It needs approximately 10 minutes, installs nothing and can only change the choice between B and C.
+The owner selected A, as an install button that is off by default. Only A works for each call app, and the plug-in changes only rarely after its first release. B fails without a message for most apps, and this is worse than no microphone. C keeps the voice of the phone out of each call.
 
 ## Parts that hold with each way
 
-These parts do not depend on the way of the voice into the Mac apps. They are in the code, but nothing starts them before a real device exists.
+These parts do not depend on the way of the voice into the Mac apps. They are in the code of version 1.0, but nothing starts them before a real device exists.
 
 - The question on the phone for each app that listens.
 - The voice in the encrypted Session, with its feature bit.

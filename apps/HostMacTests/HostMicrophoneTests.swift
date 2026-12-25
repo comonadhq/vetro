@@ -69,13 +69,22 @@ struct HostMicrophoneTests {
         #expect(mac.device.isObserved == (end != .session))
     }
 
-    @Test("Without a device, the Mac offers no feature to the phone [control:host-mic-offer]")
+    @Test("Without a device, the real start of the Mac app offers no feature to the phone [control:host-mic-offer]")
     func macOffersNothingWithoutADevice() async throws {
-        let plain = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false,
-            expectedPasswordToUnlock: nil
-        )
-        #expect(!plain.controller.localProtocolFeatures.contains(.microphone))
+        let backend = StubIdentityKeychainBackend()
+        let product = try withPrivateTestDefaults(prefix: "uk.co.comonad.vetro.host.microphone") { defaults in
+            HostAppBootstrap.makeInitialController(
+                environment: [:],
+                liveDefaults: defaults,
+                identityStore: HostIdentityStore(backend: backend),
+                tailnetStateKeyStore: HostTailnetStateKeyStore(backend: backend),
+                peerStore: KeychainPeerStore(backend: backend),
+                revokeMarkStore: HostRevokeMarks(backend: backend),
+                cloudflareConfigStore: HostCloudflareConfigStore(backend: backend)
+            )
+        }
+        #expect(product.microphoneDevice == nil)
+        #expect(!product.localProtocolFeatures.contains(.microphone))
         let ready = try await MicrophoneMac.start()
         #expect(ready.controller.localProtocolFeatures.contains(.microphone))
     }

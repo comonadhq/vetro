@@ -6,7 +6,8 @@ This document gives the rules for the voice from the phone to the Mac apps (`#24
 
 - The question, the voice in the Session, the indicators and the ends are in the code and in the tests.
 - No product code has a real device on the Mac or a real capture on the phone. So neither side offers the feature, and no person sees a part of it.
-- After the decision, the Mac gets its device behind `VirtualMicrophoneFeeding` and `MicrophoneDemandObserving`. The phone gets its capture behind `VoiceCapturing`.
+- Version 1.0 ships in this state. No function and no search result offers the phone microphone, as ADR 0029 D1 decides.
+- In the first update after version 1.0, the Mac gets its device behind `VirtualMicrophoneFeeding` and `MicrophoneDemandObserving`. The phone gets its capture behind `VoiceCapturing`.
 
 ## Question
 
@@ -55,7 +56,7 @@ After the background, a lock or a phone call, the phone asks again. Control Cent
 - Given an app that listens, then the voice starts only after a tap, and a new app asks again [criterion:MIC-ASK-1].
 - Given the microphone, then each packet of the phone reaches the device in the Session [criterion:MIC-VOICE-1].
 - Given each end, then the device closes one time and gets no more voice [criterion:MIC-END-1].
-- Given a side with no real device or capture, then it does not offer the feature [criterion:MIC-OFFER-1].
+- Given a side with no real device or capture, then it offers neither the feature nor a function [criterion:MIC-OFFER-1].
 - Given the messages, then each one keeps its bytes and its limits [criterion:MIC-WIRE-1].
 
 ## Controls
@@ -72,7 +73,7 @@ After the background, a lock or a phone call, the phone asks again. Control Cent
 | MIC-END-1 | `mic-phone-end`, `mic-mac-end`, `mic-forget`, `mic-stop-all` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
 | MIC-END-1 | `client-mic-end`, `client-mic-hidden`, `client-mic-late`, `client-mic-first` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-END-1 | `host-mic-end`, `host-mic-view-only` | `apps/HostMacTests/HostMicrophoneTests.swift` |
-| MIC-OFFER-1 | `client-mic-offer` | `apps/ClientAppleTests/MicrophoneTests.swift` |
+| MIC-OFFER-1 | `client-mic-offer`, `client-mic-no-function` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-OFFER-1 | `host-mic-offer` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | MIC-WIRE-1 | `mic-wire`, `mic-list`, `mic-negotiated` | `Tests/CoreProtocolTests/MicrophoneProtocolTests.swift` |
 

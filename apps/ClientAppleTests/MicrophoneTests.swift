@@ -279,19 +279,17 @@ struct MicrophoneTests {
         #expect(plain.store.negotiatedProtocolFeatures?.contains(.microphone) == false)
         let ready = try await phone(with: FakeVoice())
         #expect(ready.store.negotiatedProtocolFeatures?.contains(.microphone) == true)
-        await plain.store.disconnect(reason: "test complete")
-        await ready.store.disconnect(reason: "test complete")
+        let withoutDevice = try await phone(with: FakeVoice(), hostFeatures: .v1Baseline)
+        #expect(withoutDevice.store.negotiatedProtocolFeatures?.contains(.microphone) == false)
+        for phone in [plain, ready, withoutDevice] {
+            await phone.store.disconnect(reason: "test complete")
+        }
     }
 
-    private func phone(with voice: FakeVoice) async throws -> DisplayFocusClientFixture {
-        try await makeDisplayFocusClientFixture(
-            features: .v1Baseline.union(.microphone),
-            productivityConfig: ClientProductivityConfiguration(
-                dictationBackend: FakeDictationBackend(),
-                voiceCapture: voice,
-                microphoneBadge: voice
-            )
-        )
+    @Test("Each function with the word microphone is a part of dictation [control:client-mic-no-function]")
+    func noFunctionOffersTheMicrophone() {
+        let results = FunctionResults(query: "microphone", macs: [], facts: FunctionFacts(isConnected: true))
+        #expect(Set(results.all.map(\.id)) == ["dictation", "dictationLanguages"])
     }
 
     private func allow(on store: WorkspaceStore) {
@@ -324,6 +322,21 @@ struct MicrophoneTests {
             if case let .device(answer) = message { answer } else { nil }
         }
     }
+}
+
+@MainActor
+private func phone(
+    with voice: FakeVoice,
+    hostFeatures: ProtocolFeatureSet = .v1Baseline.union(.microphone)
+) async throws -> DisplayFocusClientFixture {
+    try await makeDisplayFocusClientFixture(
+        features: hostFeatures,
+        productivityConfig: ClientProductivityConfiguration(
+            dictationBackend: FakeDictationBackend(),
+            voiceCapture: voice,
+            microphoneBadge: voice
+        )
+    )
 }
 
 private enum End: CaseIterable {

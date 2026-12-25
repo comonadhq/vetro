@@ -4302,6 +4302,7 @@
       "criterion": "MIC-OFFER-1",
       "controls": [
         "client-mic-offer",
+        "client-mic-no-function",
         "host-mic-offer"
       ]
     },

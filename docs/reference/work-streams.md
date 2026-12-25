@@ -18,10 +18,10 @@ Each row is one pull request. Work goes from the top row to the bottom row in a 
 | `interface` | 1. `#237` `#238` `#239` `#264` `#267`. 2. `#242` `#260`. 3. `#240` `#241` `#262` `#265`. 4. `#159` `#160` `#161` `#166` `#253` `#254`. 5. `#252` | `apps/ClientApple/UI`, `Layout`, `State` |
 | `security` | 1. `#135` `#136` `#137`. 2. `#134` `#144`. 3. `#214` `#215` `#224`. 4. `#212` `#213` `#222` `#223`. 5. `#211` `#217` `#219` `#220` `#221` `#225`. 6. `#146` `#210` `#218`. 7. `#139` `#143` `#209`. 8. `#140` `#141` `#149` | `Sources/NetworkAdapters`, `Sources/CryptoNoise`, `Security` and `Intents` folders |
 | `mac tools` | 1. `#216` `#261`. 2. `#251`. 3. `#145` `#147` `#244`. 4. `#243`. 5. `#250`. 6. `#162` `#255`. 7. `#167` `#168` `#249` | `apps/HostMac/Care`, `Power`, `Productivity` |
-| `devices` | 1. `#106`. 2. `#247`. 3. `#142`. 4. `#163` `#164` `#165`. 5. `#248` | `scripts`, `Sources/InputEngine`, release workflow |
+| `devices` | 1. `#106`. 2. `#247`. 3. `#142`. 4. `#163` `#164` `#165` | `scripts`, `Sources/InputEngine`, release workflow |
 | `alerts` | 1. `#199`. 2. `#257`. 3. `#245`. 4. `#246`. 5. `#266`. 6. `#200` | New alert code in the Host and the Client |
 
-The five streams hold 71 tickets in 31 pull requests. `v1.0` ships when all five are complete (`index D35`).
+The five streams hold 70 tickets in 30 pull requests. `v1.0` ships when all five are complete (`index D35`).
 
 ## Work for the owner
 
@@ -29,7 +29,7 @@ The five streams hold 71 tickets in 31 pull requests. `v1.0` ships when all five
 - `owner walk` after `#237`. `#19`, `#53`, `#54`, `#56`, `#61` and `#169`, because the new interface changes these screens.
 - `#103` waits for an Apple grant.
 - `release`. `#16`, `#17`, `#196`, `#197`, `#198`, `#258` and `#259`.
-- `later`. `#18`, `#20`, `#62`, `#170`, `#171`, `#172`, `#173`, `#256` and `#263`. These come after `v1.0`.
+- `later`. `#18`, `#20`, `#62`, `#170`, `#171`, `#172`, `#173`, `#248`, `#256` and `#263`. These come after `v1.0`.
 
 ## Rules between streams
 
