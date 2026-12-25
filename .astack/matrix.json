@@ -4236,6 +4236,7 @@
       "criterion": "END-11",
       "controls": [
         "session-end-sleep-notice",
+        "session-end-notice-stalled",
         "session-end-notice-no-lock"
       ]
     },

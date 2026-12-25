@@ -107,8 +107,9 @@ extension HostSessionController {
             return
         }
         refuseNewSessions()
-        await endActiveSessionForSleep()
+        let message = await endActiveSessionForSleep(until: subDeadline(within: deadline))
         await lockBeforeSystemSleep()
+        await message?.value
     }
 
     var refusesNewSessions: Bool {
@@ -143,22 +144,30 @@ extension HostSessionController {
         _ = await TeardownDeadline.wait(for: ending, until: deadline)
     }
 
-    func endActiveSessionForSleep() async {
+    @discardableResult
+    func endActiveSessionForSleep(until messageLimit: ContinuousClock.Instant) async -> Task<Void, Never>? {
         guard let arbiter = sessionArbiter else {
-            return
+            return nil
         }
-        if let sessionID = activeSessionID {
+        let sessionID = activeSessionID
+        if let sessionID {
             stopResourceWatch(for: sessionID)
             stopTunnelCongestionSampler()
-            await arbiter.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
-            if activeSessionID == sessionID {
-                let revokedGrant = clearActiveSessionState()
-                await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+        }
+        let message = Task {
+            if let sessionID {
+                await arbiter.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
+            }
+            if let heldID = await arbiter.activeSessionID {
+                await arbiter.endActiveSession(sessionID: heldID, reason: .hostSleeping)
             }
         }
-        if let heldID = await arbiter.activeSessionID {
-            await arbiter.endActiveSession(sessionID: heldID, reason: .hostSleeping)
+        _ = await TeardownDeadline.wait(for: message, until: messageLimit)
+        if let sessionID, activeSessionID == sessionID {
+            let revokedGrant = clearActiveSessionState()
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
+        return message
     }
 
     func handlePowerAndResourceControlMessage(

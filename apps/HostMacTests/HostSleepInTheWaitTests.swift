@@ -1,5 +1,7 @@
 import Foundation
+import Synchronization
 import Testing
+@testable import NetworkAdapters
 @testable import VetroHost
 
 @Suite("A sleep in the wait after a Session", .serialized, .timeLimit(.minutes(1)))
@@ -29,6 +31,32 @@ struct HostSleepInTheWaitTests {
         #expect((mac.controller.power.unfinishedEnd != nil) == (choice == .sleep))
         let timers = [Self.endOfTheSleepNotice] + (choice == .sleep ? [.seconds(60)] : [])
         try await waitForMac { mac.clock.pendingDeadlines.sorted() == timers }
+        await phone.close()
+        await mac.stop()
+    }
+
+    @Test("A phone that stops to read does not delay the lock before the sleep [control:session-end-notice-stalled]")
+    func stalledPhoneDoesNotDelayTheLock() async throws {
+        let mac = try await EndingMac.start(.lock)
+        let phone = try await mac.connect()
+        let arbiter = try #require(mac.controller.sessionArbiter)
+        let stalledWrite = HostBoundedPauseGate()
+        let callsBeforeTheMessage = Mutex<[EndPowerPort.Call]?>(nil)
+        let port = mac.port
+        await arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+            await stalledWrite.pauseOnce()
+            callsBeforeTheMessage.withLock { $0 = $0 ?? port.calls }
+            try await proceed()
+        }
+
+        let notice = Task { await mac.sleep.macWillSleep() }
+        try await waitUntilMain(timeout: .seconds(10)) { mac.port.calls == [.lock] }
+        stalledWrite.release()
+        await notice.value
+
+        #expect(callsBeforeTheMessage.withLock(\.self) == [.lock])
+        #expect(mac.controller.activeSessionID == nil)
+        #expect(mac.entries.map(\.result) == ["done"])
         await phone.close()
         await mac.stop()
     }

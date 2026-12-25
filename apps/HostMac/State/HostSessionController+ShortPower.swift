@@ -125,7 +125,9 @@ extension HostSessionController {
             restoreHolds(releasedHolds.withLock { $0 })
             return .failed
         case .accepted:
-            Task.immediate { @MainActor in await endActiveSessionForSleep() }
+            Task.immediate { @MainActor in
+                await endActiveSessionForSleep(until: .now + SystemSleepObserver.messageLimit)
+            }
             return .done
         }
     }

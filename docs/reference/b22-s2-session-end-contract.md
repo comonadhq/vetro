@@ -23,7 +23,7 @@ This document gives the rules for the choice When a Session Ends in Vetro for Ma
 - A revoke of the last device stops the sharing, so no wait starts then.
 - It also starts when the phone puts the Mac to sleep. The wait counts only the time when the Mac is awake.
 - When the Mac slept in the wait, Sleep the Mac first only locks. The sleep follows after 60 more seconds with no sleep in them. So a phone has time to connect after a wake.
-- When a person or macOS puts the Mac to sleep in the wait, the Mac locks at once (`lockBeforeSystemSleep`). This is also true for a sleep that ends an open Session. macOS gives Vetro 2 seconds before the sleep.
+- When a person or macOS puts the Mac to sleep in the wait, the Mac locks at once (`lockBeforeSystemSleep`). This is also true for a sleep that ends an open Session, and a phone that stopped to read does not delay the lock. macOS gives Vetro 2 seconds before the sleep.
 - With Sleep the Mac, the wait goes on after this wake. It also goes on when the Mac did not lock before the sleep.
 - The Mac does not go to sleep by itself in the wait, because Vetro holds it awake until the action (`HostSessionHold`).
 - It does not start when the owner stops the sharing at the Mac.
@@ -91,7 +91,7 @@ At the end of the wait, the Mac looks at these points in this order:
 | END-8 | `session-end-phone-sleep`, `session-end-woken`, `session-end-awake` | `apps/HostMacTests/HostAfterSessionTests.swift` |
 | END-9 | `session-end-hold` | `apps/HostMacTests/HostAfterSessionTests.swift` |
 | END-10 | `phone-sleep-locks-first`, `phone-sleep-no-lock`, `phone-sleep-locked-mac`, `phone-sleep-unlocked-again` | `apps/HostMacTests/HostSleepLockTests.swift` |
-| END-11 | `session-end-sleep-notice`, `session-end-notice-no-lock` | `apps/HostMacTests/HostSleepInTheWaitTests.swift` |
+| END-11 | `session-end-sleep-notice`, `session-end-notice-stalled`, `session-end-notice-no-lock` | `apps/HostMacTests/HostSleepInTheWaitTests.swift` |
 | END-12 | `session-end-unlock`, `session-end-phone-unlock` | `apps/HostMacTests/HostUnlockInTheWaitTests.swift` |
 
 ## Walk on a real Mac
