@@ -54,6 +54,26 @@ struct FirstAnswerConnectionTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
+    @Test("A refusal with no proof does not hide the true reason [control:first-answer-forged]")
+    func forgedRefusalHidesNothing() async {
+        let needsSignIn = NetworkAdapterError.cloudflareAccessUnauthorized("no sign-in")
+        let transport = ScriptedFailoverTransport(behaviorByTarget: [
+            "bonjour": .fail(.tailscalePeerDenied("forged")),
+            Self.lan: .fail(.requestTimedOut),
+            "cf-named": .fail(needsSignIn)
+        ])
+        let mac = Self.mac(hasTunnel: true)
+        let dialer = dialer(transport: transport, local: .answers, tailscale: { nil }, discovered: .answers)
+        let nearby = Self.record(named: "Studio Mac", of: mac)
+
+        await #expect(throws: needsSignIn) {
+            _ = try await dialer.dialInitialConnection(
+                context: Self.connection(to: mac, over: transport, discovered: [nearby])
+            )
+        }
+        #expect(await transport.dialedTargets == ["bonjour", Self.lan, "cf-named"])
+    }
+
     @Test("A refusal of the real Mac ends the search and shows its reason [control:first-answer-refused]", arguments: [
         NetworkAdapterError.unauthorizedPeer, .peerPersistenceFailed("devices")
     ])
@@ -95,13 +115,7 @@ struct FirstAnswerConnectionTests {
     func strangerHidesNoSavedAddress() async throws {
         let transport = ScriptedFailoverTransport(behaviorByTarget: [Self.lan: .succeed(welcomeHost: "Studio Mac")])
         let mac = Self.mac(hasTunnel: false)
-        let stranger = DiscoveredLocalHost(
-            serviceName: "192.168.1.42",
-            domain: "local.",
-            hostPublicKeyFingerprint: String(mac.publicKeyHex.prefix(16)),
-            port: 47800,
-            endpoint: .hostPort(host: "192.168.1.66", port: 47800)
-        )
+        let stranger = Self.record(named: "192.168.1.42", of: mac)
         let dialer = dialer(transport: transport, local: .answers, tailscale: { nil })
 
         _ = try await dialer.dialInitialConnection(
@@ -187,6 +201,16 @@ struct FirstAnswerConnectionTests {
         )
     }
 
+    private static func record(named name: String, of mac: PairedHostRecord) -> DiscoveredLocalHost {
+        DiscoveredLocalHost(
+            serviceName: name,
+            domain: "local.",
+            hostPublicKeyFingerprint: String(mac.publicKeyHex.prefix(16)),
+            port: 47800,
+            endpoint: .hostPort(host: "192.168.1.66", port: 47800)
+        )
+    }
+
     private static func connection(
         to mac: PairedHostRecord,
         over transport: ScriptedFailoverTransport,
@@ -223,6 +247,7 @@ struct FirstAnswerConnectionTests {
         transport: ScriptedFailoverTransport,
         local: Address,
         tailscale: @escaping @Sendable () -> QuicDialEndpoint?,
+        discovered: Address = .silent,
         waitForTailscale: @escaping @Sendable () async -> Void = {}
     ) -> ClientRouteDialer {
         ClientRouteDialer(
@@ -231,8 +256,8 @@ struct FirstAnswerConnectionTests {
             connectionCheckProber: { host, _, _, _ throws(NetworkAdapterError) in
                 try await Self.answer(of: host == "192.168.1.42" ? local : .answers)
             },
-            dualWSSCheckProber: nil,
-            bonjourCheckProber: { _, _, _ throws(NetworkAdapterError) in throw .connectionFailed("closed") },
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in try await Self.answer(of: .answers) },
+            bonjourCheckProber: { _, _, _ throws(NetworkAdapterError) in try await Self.answer(of: discovered) },
             dualWSSEndpointResolver: { route, auth throws(NetworkAdapterError) in
                 try DualWebSocketEndpoint(route: route, auth: auth)
             },

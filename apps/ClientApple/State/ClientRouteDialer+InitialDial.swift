@@ -78,7 +78,8 @@ extension ClientRouteDialer {
             do throws(NetworkAdapterError) {
                 let sas = try await context.transport.connect(endpoint: host.endpoint, hostPublicKey: context.hostKey)
                 return .connected(sas, address.route)
-            } catch {
+            } catch let answer {
+                let error = answer.heard(over: address.route)
                 if isInitialDialFatal(error) {
                     throw error
                 }

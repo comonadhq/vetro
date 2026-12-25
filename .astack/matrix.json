@@ -4167,6 +4167,12 @@
       "controls": [
         "first-answer-stranger"
       ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-7",
+      "controls": [
+        "first-answer-forged"
+      ]
     }
   ],
   "exemptions": []

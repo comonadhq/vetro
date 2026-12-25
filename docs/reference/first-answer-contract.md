@@ -21,7 +21,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - The phone opens one connection at a time, at the address that won. So the Mac gets one Session, and the owner sees one question at most.
 - When this connection fails, the phone tries the addresses with no answer yet, one after the other. It skips each address that failed the question.
 - A refusal of the real Mac inside the encrypted channel ends the search. The phone shows the reason and tries no other address. Such a refusal says that the Mac does not know the phone, serves another device, cannot read its devices or has another version. A quick Lock or Sleep then sends its request there and shows the exact reason.
-- An answer outside the encrypted channel proves nothing. It ends only the question at this address.
+- An answer outside the encrypted channel proves nothing. It ends only the question or the connection at this address. A refusal about Tailscale from the local network is such an answer.
 - When each address fails, an answer of the Mac counts most, then a reason such as a missing sign-in, then silence (`ConnectionProblem.best`).
 
 ## Who uses the rule
@@ -49,6 +49,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - Given a quick Lock or Sleep with a silent local address, then the request goes one time to the address that answers [criterion:FIRST-ANSWER-4].
 - Given a pairing code or a one-time key, then no question carries it, and it goes to one address at a time [criterion:FIRST-ANSWER-5].
 - Given another device that uses a saved address as its name, then the phone still connects at the saved address [criterion:FIRST-ANSWER-6].
+- Given that no address connects, then the phone shows the reason that counts most. An answer with no proof is not a decision of the Mac [criterion:FIRST-ANSWER-7].
 
 ## Tests
 
@@ -64,3 +65,4 @@ It finds the best address that answers now, and an old address costs almost no t
 | FIRST-ANSWER-5 | `first-answer-few`, `first-answer-code` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
 | FIRST-ANSWER-5 | `first-answer-pairing` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
 | FIRST-ANSWER-6 | `first-answer-stranger` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
+| FIRST-ANSWER-7 | `first-answer-forged` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
