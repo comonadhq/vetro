@@ -6,7 +6,7 @@ This document gives the rules of the `Gamepad` form (`#247`). Sticks and buttons
 ## Place
 
 - The switch is in This Mac, and the panel closes when it changes. The fan of tools has no Gamepad, because most people never play.
-- When a controller connects during a Session, one message asks `Use this controller for the Mac?`. It has one button, goes away after 12 seconds and shows one time in each Session.
+- When a controller connects during a Session, one message asks `Use this controller for the Mac?`. It has one button, goes away after 12 seconds and shows one time in each Session. During a lock or View-Only, the message waits until the Mac takes inputs again.
 - In the form, the V button is in the middle of the bottom edge. Each tool of the fan ends the form and lifts everything.
 
 ## Three layouts
@@ -90,6 +90,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 | PAD-FORM-1 | `client-gamepad-app`, `client-gamepad-tap` | `apps/ClientAppleTests/GamepadTests.swift` |
 | PAD-KEYS-1 | `client-gamepad-upright` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | PAD-FORM-1 | `client-gamepad-other-app`, `client-gamepad-again` | `apps/ClientAppleTests/GamepadTests+States.swift` |
+| PAD-CONTROLLER-1 | `client-gamepad-late-offer` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | PAD-KEYS-1 | `gamepad-left-stick`, `gamepad-right-stick`, `gamepad-aim`, `gamepad-many`, `gamepad-keys`, `gamepad-turn`, `gamepad-tilt`, `gamepad-feel`, `gamepad-key-file` | `apps/ClientAppleTests/GamepadEngineTests.swift` |
 | PAD-KEYS-1 | `client-gamepad-keys`, `client-gamepad-turn` | `apps/ClientAppleTests/GamepadTests.swift` |
 | PAD-CONTROLLER-1 | `client-gamepad-controller`, `client-gamepad-form`, `client-gamepad-offer` | `apps/ClientAppleTests/GamepadTests.swift` |

@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 @testable import VetroClient
@@ -87,5 +88,40 @@ extension GamepadTests {
             .key(scancode: MacKeycodeMap.space, isDown: false, modifiers: [])
         ])
         #expect(store.gamepad.settings.moves.isEmpty)
+    }
+
+    @Test("A controller that connects during View-Only gets its offer after it [control:client-gamepad-late-offer]")
+    func lateControllerGetsItsOffer() async throws {
+        let (phone, _) = try await openPad()
+        let store = phone.store
+        store.setGamepad(isOn: false)
+        try await setInput(false, on: phone)
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            window.rootViewController = UIHostingController(
+                rootView: Color.clear.modifier(ControllerObserverModifier(store: store, isObserving: false))
+            )
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            store.controllerConnected(true)
+            #expect(!store.gamepad.offersController)
+            try await setInput(true, on: phone)
+            try await waitForClientCondition(label: "the offer") { store.gamepad.offersController }
+        }
+
+        let older = try #require(store.productivity.deviceTouches.controllerOffer)
+        store.endGamepadForSessionEnd()
+        #expect(older.isCancelled)
+        store.controllerConnected(true)
+        #expect(store.gamepad.offersController)
+        #expect(store.productivity.deviceTouches.controllerOffer != nil)
+        store.controllerConnected(false)
+        #expect(!store.gamepad.offersController)
+        #expect(store.productivity.deviceTouches.controllerOffer == nil)
+        await store.disconnect(reason: "test complete")
+    }
+
+    private func setInput(_ isEnabled: Bool, on phone: DisplayFocusClientFixture) async throws {
+        try await phone.transport.enqueueInbound(.control(.setInputEnabled(isEnabled)))
+        try await waitForClientCondition(label: "the input") { phone.store.isEffectiveInputEnabled == isEnabled }
     }
 }

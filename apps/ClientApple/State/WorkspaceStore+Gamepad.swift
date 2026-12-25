@@ -73,6 +73,7 @@ extension WorkspaceStore {
     func endGamepadForSessionEnd() {
         screenState.setup.hasGamepad = false
         screenState.setupBeforeHardwareInput?.hasGamepad = false
+        endControllerOffer()
         productivity.devices.gamepad = ClientGamepad()
         productivity.deviceTouches.hasOfferedController = false
     }
@@ -99,7 +100,7 @@ extension WorkspaceStore {
 
     func startGamepad() {
         choosePictureTool(nil)
-        productivity.devices.gamepad.offersController = false
+        endControllerOffer()
         productivity.devices.gamepad.touchesPicture = gamepad.hasController
         loadGamepadSettings()
     }
@@ -140,24 +141,34 @@ extension WorkspaceStore {
             return
         }
         productivity.devices.gamepad.hasController = isConnected
+        endControllerOffer()
         if screenSetup.hasGamepad {
             setGamepadTouchesPicture(isConnected)
         } else {
-            offerController(isConnected: isConnected)
+            offerController()
         }
     }
 
-    private func offerController(isConnected: Bool) {
-        productivity.devices.gamepad.offersController = isConnected && isGamepadKnown && isEffectiveInputEnabled
-            && !productivity.deviceTouches.hasOfferedController
-        guard gamepad.offersController else {
+    func offerController() {
+        guard gamepad.hasController, !screenSetup.hasGamepad, isGamepadKnown, isEffectiveInputEnabled,
+              !productivity.deviceTouches.hasOfferedController
+        else {
             return
         }
         productivity.deviceTouches.hasOfferedController = true
-        Task {
+        productivity.devices.gamepad.offersController = true
+        productivity.deviceTouches.controllerOffer = Task { [weak self] in
             try? await Task.sleep(for: GamepadTouches.offerTime)
-            productivity.devices.gamepad.offersController = false
+            if !Task.isCancelled {
+                self?.endControllerOffer()
+            }
         }
+    }
+
+    private func endControllerOffer() {
+        productivity.deviceTouches.controllerOffer?.cancel()
+        productivity.deviceTouches.controllerOffer = nil
+        productivity.devices.gamepad.offersController = false
     }
 
     @discardableResult

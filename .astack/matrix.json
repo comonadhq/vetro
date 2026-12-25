@@ -4205,6 +4205,7 @@
     {
       "criterion": "PAD-CONTROLLER-1",
       "controls": [
+        "client-gamepad-late-offer",
         "client-gamepad-controller",
         "client-gamepad-form",
         "client-gamepad-offer"

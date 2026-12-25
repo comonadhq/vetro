@@ -16,6 +16,7 @@ struct DeviceTouches {
     var pencil = PencilTouches()
     var gamepad = GamepadTouches()
     var hasOfferedController = false
+    var controllerOffer: Task<Void, Never>?
     var holdSign = HoldSign()
 }
 
