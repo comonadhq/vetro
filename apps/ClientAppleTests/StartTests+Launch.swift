@@ -1,0 +1,51 @@
+import Foundation
+import Testing
+@testable import VetroClient
+
+extension StartTests {
+    @Test(
+        "A quick action from Control Center also ends a start that already waits [control:start-late-quick-action]",
+        arguments: LateQuickAction.allCases
+    )
+    func lateQuickActionEndsTheStart(moment: LateQuickAction) async throws {
+        let phone = try await SessionPhone.start(isLocked: moment == .behindTheLock)
+        let store = phone.store
+        let far = SessionPhone.mac("Far Mac", key: "c", endpoint: "ts://far-vetro.tail1a2b3.ts.net")
+        try await phone.save(far)
+        let mac = moment == .duringTheWait ? far : phone.studio
+        store.tailnetSettings.setRemoteAccessOn(true)
+        store.tailnetSettings.setHasStoredSignIn(true)
+        store.changeStart { $0.open = .mac(publicKeyHex: mac.publicKeyHex) }
+        store.start.routeWait = .seconds(30)
+        await store.startDiscoveryAndLoad()
+        store.tailnetNodeState = .starting
+        switch moment {
+        case .behindTheLock: #expect(store.surfaceLaunchCoordinator.pendingRequest?.source == .start)
+        case .duringTheWait: try await phone.wait("the wait") { store.inFlightSurfaceLaunchToken != nil }
+        case .duringTheDial: try await phone.wait("the dial") { store.pendingConnectAttempt != nil }
+        }
+
+        let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: mac.publicKeyHex)
+        async let action = store.handleOSSurfacePowerRequest(
+            OSSurfacePowerRequest(hostID: hostID, action: .sleep, source: .controlCenter)
+        )
+        try await phone.wait("the end of the start") { store.start.isSkipped && store.pendingConnectAttempt == nil }
+        store.tailnetNodeState = .signedOut(.notSignedIn)
+        if moment == .behindTheLock {
+            #expect(await store.unlockWithFaceID())
+        }
+        _ = await action
+        try await phone.wait("no launch") { store.inFlightSurfaceLaunchToken == nil }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!store.connectionState.isConnected)
+        #expect(store.pendingConnectAttempt == nil)
+        #expect(phone.shelf.count == (moment == .duringTheDial ? 1 : 0))
+        await phone.stop()
+    }
+}
+
+enum LateQuickAction: CaseIterable {
+    case behindTheLock
+    case duringTheWait
+    case duringTheDial
+}

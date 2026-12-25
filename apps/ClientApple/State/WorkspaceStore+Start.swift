@@ -4,6 +4,7 @@ import UIKit
 struct StartRuntime {
     var choices = StartChoices()
     var hasOpened = false
+    var isSkipped = false
     var openMac: String?
     var routeWait = Duration.seconds(3)
 }
@@ -55,7 +56,13 @@ extension WorkspaceStore {
 
     func skipStart() {
         start.hasOpened = true
+        start.isSkipped = true
         clearLeftOpenMac()
+        let launch = surfaceLaunchCoordinator.inFlightRequest ?? surfaceLaunchCoordinator.awaitingWelcomeRequest
+        if let launch, launch.source == .start, let dial = inFlightSurfaceLaunchToken,
+           dial.sequence == launch.sequence {
+            _ = cancelPendingConnectSynchronously(token: dial.token, reason: "A quick action ended the start.")
+        }
     }
 
     func openAtStart() {
@@ -81,7 +88,8 @@ extension WorkspaceStore {
     }
 
     var canStartOpen: Bool {
-        operationState == .idle && !connectionState.isConnected && pairingEntry == nil && openPage == nil
+        !start.isSkipped && operationState == .idle && !connectionState.isConnected
+            && pairingEntry == nil && openPage == nil
             && !isModalPresented && pendingWakeAttempt == nil
     }
 

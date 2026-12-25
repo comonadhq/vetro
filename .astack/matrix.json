@@ -330,6 +330,7 @@
     "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
     "apps/ClientAppleTests/RecentWindowTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
+    "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/ProblemTextTests.swift",
     "apps/HostMacTests/HostFunctionTests.swift",
     "apps/HostMacTests/HostPeerRemovalTests.swift",
@@ -2773,7 +2774,8 @@
     {
       "criterion": "START-5",
       "controls": [
-        "start-widget-wins"
+        "start-widget-wins",
+        "start-late-quick-action"
       ]
     },
     {

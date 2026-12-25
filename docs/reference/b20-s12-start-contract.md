@@ -22,7 +22,7 @@ This document gives what Vetro opens first and how a Mac opens (`#265`).
 - When the app goes to the background, the phone keeps the Mac of the open Session. A Session that reconnects counts as open, also with App Lock on. End Session keeps no Mac.
 - The return to the app removes this mark, and the next launch reads it one time. A crash thus never repeats a connection. Before the launch reads the mark, a short visit to another app does not remove it.
 - A launch opens at most one Mac by itself (`WorkspaceStore.openAtStart()`). It uses the launch slot of the widgets, and only when the slot is empty.
-- A widget, Siri, a tap, a wake or an open page wins over the start. This holds also while the start waits for its route. A Lock or Sleep control in Control Center uses up the start of this launch.
+- A widget, Siri, a tap, a wake or an open page wins over the start. This holds also while the start waits for its route. A Lock or Sleep control in Control Center uses up the start of this launch, also when the start already waits or connects.
 - With App Lock on, the start waits for the unlock. A cancelled Face ID ends it.
 - With no plan, the start opens no Mac and no payment page.
 - Before a launch dials over Tailscale, it waits at most 3 seconds for the node or for the Mac on the network. Widgets use the same wait. A phone with no Tailscale sign-in does not wait.
@@ -54,6 +54,7 @@ The phone deletes the screen, the own start and the Mac Icon of this Mac. When t
 | START-3 | `start-sentence-table` | `apps/ClientAppleTests/StartTests.swift` |
 | START-3 | `start-page-says` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | START-4 | `start-open-left-mac`, `start-reconnect-counts`, `start-waits-for-route`, `start-launch-waits` | `apps/ClientAppleTests/StartTests.swift` |
+| START-5 | `start-late-quick-action` | `apps/ClientAppleTests/StartTests+Launch.swift` |
 | START-5 | `start-widget-wins` | `apps/ClientAppleTests/StartTests.swift` |
 | START-6 | `start-forget-mac` | `apps/ClientAppleTests/StartTests.swift` |
 
