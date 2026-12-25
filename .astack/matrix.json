@@ -3770,8 +3770,10 @@
       "criterion": "APPROVE-4",
       "controls": [
         "host-approval-last-look",
+        "host-approval-last-time",
         "host-approval-withdrawn-late",
         "host-approval-late-act",
+        "host-approval-cancelled",
         "host-approval-view-only",
         "host-approval-removed",
         "host-approval-stopped",

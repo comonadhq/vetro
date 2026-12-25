@@ -163,7 +163,7 @@ final class HostApprovalDesk {
         act: Act
     ) async -> ApprovalEnd {
         guard let isPaired = await limit.value(until: endsAt, of: phone.isPaired) else {
-            return await record(.ended(.expired), of: request, phone: phone)
+            return await record(.ended(endWithNoValue), of: request, phone: phone)
         }
         guard isPaired, isStillAllowed(on: phone) else {
             return await record(.ended(.withdrawn), of: request, phone: phone)
@@ -172,13 +172,14 @@ final class HostApprovalDesk {
         let started = line(.started, request, phone)
         let reserving = Task { await writer.reserveForConfirm(started) }
         guard let answer = await limit.value(until: endsAt, of: { await reserving.value }) else {
-            let expired = line(.approval(.ended(.expired)), request, phone)
+            let end = endWithNoValue
+            let unused = line(.approval(.ended(end)), request, phone)
             Task {
                 if let late = await reserving.value {
-                    _ = await writer.completeConfirm(expired, reservation: late)
+                    _ = await writer.completeConfirm(unused, reservation: late)
                 }
             }
-            return .expired
+            return end
         }
         guard let reservation = answer else {
             return .failed
@@ -195,10 +196,14 @@ final class HostApprovalDesk {
         act: Act
     ) async -> ApprovalEnd {
         let now = monotonicNow
-        guard isStillAllowed(on: phone) else {
+        guard isStillAllowed(on: phone), !Task.isCancelled else {
             return .withdrawn
         }
         return now() <= endsAt ? await act { now() <= endsAt } : .expired
+    }
+
+    private var endWithNoValue: ApprovalEnd {
+        Task.isCancelled ? .withdrawn : .expired
     }
 
     func waitForLog(_ write: @escaping @MainActor () async -> Bool) async {

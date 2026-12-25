@@ -114,6 +114,49 @@ struct HostApprovalDeskTests {
         #expect(mac.acts == 1)
     }
 
+    @Test(
+        "A task that stops after the approval ends as withdrawn, not as late [control:host-approval-cancelled]",
+        arguments: [SlowStep.pairing, .log]
+    )
+    func stoppedTaskIsNotLate(step: SlowStep) async throws {
+        let mac = ApprovalMac()
+        let hold = DispatchSemaphore(value: 0)
+        if step == .pairing {
+            mac.pairingDelay = .seconds(300)
+        } else {
+            mac.log.onReserve = { hold.wait() }
+        }
+        let request = try await mac.startAsking()
+        _ = try mac.answer(request, .approved)
+        await mac.clock.waitForSleeps(step == .pairing ? 3 : 2)
+
+        mac.stopAsking()
+
+        #expect(await mac.outcome() == .ended(.withdrawn))
+        #expect(mac.sent.last == .approvalEnded(id: request.id, .withdrawn))
+        hold.signal()
+        try await waitUntilMain { mac.lines.last == "withdrawn" }
+        #expect(mac.acts == 0)
+    }
+
+    @Test("The Mac also looks at the time after the log line [control:host-approval-last-time]")
+    func lastLookAtTheTimeComesAfterTheLog() async throws {
+        let mac = ApprovalMac()
+        let clock = mac.clock
+        let request = try await mac.startAsking()
+        mac.permission.onLook { look in
+            if look == 2 {
+                clock.advance(by: .seconds(121))
+            }
+        }
+
+        _ = try mac.answer(request, .approved)
+
+        #expect(await mac.outcome() == .ended(.expired))
+        #expect(mac.acts == 0)
+        #expect(mac.lines == ["started", "expired"])
+    }
+
     @Test("A Mac that cannot write its log does nothing [control:host-approval-log-first]")
     func macThatCannotWriteItsLogDoesNothing() async throws {
         let mac = ApprovalMac()
@@ -260,20 +303,39 @@ private final class ApprovalMac {
         )
     }
 
+    func stopAsking() {
+        asking?.cancel()
+    }
+
     func outcome() async -> ApprovalOutcome? {
         await asking?.value
     }
 }
 
 private final class ApprovalPermission: Sendable {
-    private let state = Mutex(true)
+    private struct State {
+        var isOpen = true
+        var looks = 0
+        var onLook: @Sendable (Int) -> Void = { _ in }
+    }
+
+    private let state = Mutex(State())
 
     var isAllowed: Bool {
-        state.withLock { $0 }
+        let (looks, onLook) = state.withLock { state in
+            state.looks += 1
+            return (state.looks, state.onLook)
+        }
+        onLook(looks)
+        return state.withLock { $0.isOpen }
+    }
+
+    func onLook(_ action: @escaping @Sendable (Int) -> Void) {
+        state.withLock { $0.onLook = action }
     }
 
     func end() {
-        state.withLock { $0 = false }
+        state.withLock { $0.isOpen = false }
     }
 }
 
@@ -282,6 +344,7 @@ final class ApprovalLogDouble: CareAuditLogging {
         var entries: [CareAuditEntry] = []
         var onReserve: @Sendable () -> Void = {}
         var onComplete: @Sendable () -> Void = {}
+        var onRecord: @Sendable () -> Void = {}
         var isFull = false
     }
 
@@ -302,6 +365,11 @@ final class ApprovalLogDouble: CareAuditLogging {
         set { state.withLock { $0.onComplete = newValue } }
     }
 
+    var onRecord: @Sendable () -> Void {
+        get { state.withLock { $0.onRecord } }
+        set { state.withLock { $0.onRecord = newValue } }
+    }
+
     var isFull: Bool {
         get { state.withLock { $0.isFull } }
         set { state.withLock { $0.isFull = newValue } }
@@ -318,7 +386,8 @@ final class ApprovalLogDouble: CareAuditLogging {
     }
 
     func record(_ attempt: CareAuditAttempt) -> Bool {
-        state.withLock { state in
+        onRecord()
+        return state.withLock { state in
             guard !state.isFull else {
                 return false
             }
