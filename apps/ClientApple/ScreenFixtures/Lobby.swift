@@ -29,6 +29,13 @@
             self != .empty && self != .found
         }
 
+        fileprivate var canWake: Bool {
+            switch self {
+            case .asleep, .noNetwork, .waiting, .reconnecting: true
+            case .populated, .empty, .found, .search, .searchEmpty: false
+            }
+        }
+
         var body: some View {
             LobbyFixtureScreen(fixture: self)
         }
@@ -59,7 +66,7 @@
                 pairedAtUnixSeconds: Self.fixtureNow - 86400,
                 lastConnectedAtUnixSeconds: Self.fixtureNow - 1200,
                 stableNodeID: "nStudio1CNTRL",
-                wakeMACAddresses: ["02:11:22:33:44:55"]
+                wakeMACAddresses: fixture.canWake ? ["02:11:22:33:44:55"] : []
             )
             laptopHost = PairedHostRecord(
                 hostName: "MacBook Pro",
@@ -74,12 +81,14 @@
             switch fixture {
             case .populated, .search, .searchEmpty, .asleep, .noNetwork, .waiting, .reconnecting:
                 Self.seedRunningTailnet(in: store)
-                store.wakeEntitlementStatusProvider = { .granted }
-                store.wakeHasLocalNetworkOverride = { true }
             case .found:
                 store.setDiscoveredHostsForTesting([Self.foundMac])
             case .empty:
                 break
+            }
+            if fixture.canWake {
+                store.wakeEntitlementStatusProvider = { .granted }
+                store.wakeHasLocalNetworkOverride = { true }
             }
             _store = State(initialValue: store)
         }
