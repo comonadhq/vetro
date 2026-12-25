@@ -70,6 +70,7 @@
     "docs/reference/host-profile-contract.md",
     "docs/reference/b18-s3-virtual-hid-probe.md",
     "docs/reference/accessibility-permission-contract.md",
+    "docs/reference/touch-content-contract.md",
     "docs/reference/new-address-contract.md",
     "docs/reference/first-answer-contract.md",
     "docs/reference/b20-s4-typing-contract.md",
@@ -401,6 +402,15 @@
     "scripts/verify-virtual-hid-probe.sh",
     "Tests/InputEngineTests/AccessibilityPerAppTests.swift",
     "apps/HostMacTests/HostSomeAppsTests.swift",
+    "apps/ClientAppleTests/ContentTouchEngineTests.swift",
+    "apps/ClientAppleTests/ContentTouchFingerTests.swift",
+    "Tests/AccessibilityReaderTests/PointKindRulesTests.swift",
+    "Tests/CoreProtocolTests/TouchMessageTests.swift",
+    "Tests/InputEngineTests/PointKindInputTests.swift",
+    "apps/ClientAppleTests/ContentTouchWireTests.swift",
+    "apps/HostMacTests/HostPointKindTests.swift",
+    "Tests/AccessibilityReaderTests/PointKindReaderTests.swift",
+    "Tests/CapturePipelineTests/WindowPictureSizeTests.swift",
     "Tests/CoreProtocolTests/HostAddressProtocolTests.swift",
     "Tests/TransportCoreTests/SavedHostAddressesTests.swift",
     "apps/HostMacTests/HostNewAddressTests.swift",
@@ -455,7 +465,9 @@
     "apps/ClientAppleTests/KeyboardHandleTests.swift",
     "Tests/InputEngineTests/ExactScrollTests.swift",
     "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
-    "apps/HostMacTests/HostScrollTests.swift"
+    "apps/HostMacTests/HostScrollTests.swift",
+    "apps/ClientAppleTests/ContentTouchOutsideTests.swift",
+    "apps/ClientAppleTests/ThumbRestSessionTests+Hold.swift"
   ],
   "links": [
     {
@@ -4204,6 +4216,153 @@
       "criterion": "CI-NETWORK-1",
       "controls": [
         "loopback-tcp-former-port"
+      ]
+    },
+    {
+      "criterion": "CONTENT-1",
+      "controls": [
+        "content-scroll-table",
+        "content-scroll-scale",
+        "content-scroll-start",
+        "content-coast-scale",
+        "content-window-size",
+        "content-window-grows"
+      ]
+    },
+    {
+      "criterion": "CONTENT-2",
+      "controls": [
+        "content-move-table",
+        "content-late-handle"
+      ]
+    },
+    {
+      "criterion": "CONTENT-3",
+      "controls": [
+        "content-hold-menu",
+        "content-hold-late-timer"
+      ]
+    },
+    {
+      "criterion": "CONTENT-4",
+      "controls": [
+        "content-word",
+        "content-menu-question",
+        "content-menu-forgotten",
+        "content-word-count"
+      ]
+    },
+    {
+      "criterion": "CONTENT-5",
+      "controls": [
+        "content-no-answer",
+        "content-wait-clock",
+        "content-voiceover"
+      ]
+    },
+    {
+      "criterion": "CONTENT-6",
+      "controls": [
+        "content-coast-stop",
+        "content-bar-guard",
+        "content-fingers",
+        "content-second-finger",
+        "content-third-finger",
+        "content-second-tap",
+        "content-two-thumbs",
+        "content-thumb-on-text",
+        "thumb-rest-late",
+        "thumb-rest-new-place",
+        "thumb-rest-third-finger",
+        "content-touch-memory",
+        "content-coast-wire"
+      ]
+    },
+    {
+      "criterion": "CONTENT-7",
+      "controls": [
+        "content-one-hold",
+        "content-locked-item",
+        "content-one-button",
+        "content-lift-once",
+        "content-one-left-owner",
+        "content-scroll-end",
+        "content-size-change",
+        "content-closed-gate",
+        "content-mouse-holds"
+      ]
+    },
+    {
+      "criterion": "CONTENT-8",
+      "controls": [
+        "content-old-answer",
+        "content-wire-order",
+        "content-touch-number"
+      ]
+    },
+    {
+      "criterion": "CONTENT-9",
+      "controls": [
+        "host-kind-answer",
+        "host-kind-blocked",
+        "host-kind-surface",
+        "content-after-block",
+        "content-block-ring",
+        "point-kind-owner"
+      ]
+    },
+    {
+      "criterion": "CONTENT-10",
+      "controls": [
+        "host-kind-slow",
+        "point-kind-slow",
+        "point-kind-cancel"
+      ]
+    },
+    {
+      "criterion": "CONTENT-11",
+      "controls": [
+        "point-kind-table",
+        "point-kind-title",
+        "point-kind-limits",
+        "point-kind-numbers",
+        "point-kind-walk"
+      ]
+    },
+    {
+      "criterion": "CONTENT-12",
+      "controls": [
+        "content-older-mac",
+        "content-practice-text"
+      ]
+    },
+    {
+      "criterion": "CONTENT-13",
+      "controls": [
+        "touch-wire",
+        "touch-question-range",
+        "touch-direction"
+      ]
+    },
+    {
+      "criterion": "CONTENT-14",
+      "controls": [
+        "host-kind-ready",
+        "point-kind-ready"
+      ]
+    },
+    {
+      "criterion": "CONTENT-15",
+      "controls": [
+        "host-scroll-closed",
+        "host-scroll-map-closed"
+      ]
+    },
+    {
+      "criterion": "CONTENT-16",
+      "controls": [
+        "content-outside",
+        "content-outside-tap"
       ]
     }
   ],
