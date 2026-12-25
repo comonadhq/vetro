@@ -28,7 +28,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 - The right stick turns the camera with the thumb. Past its ring, it goes on turning.
 - A drag that starts on a button on the right also turns the camera. So one thumb aims and fires.
 - A trigger has a hard break when it presses and a soft reset when it lifts. A button has a click. The steps of a walk are silent.
-- Each button shows the key that it presses. The sheet has the keys of the sticks and the direction pad.
+- Each button has a dark plate, so a person can read it on a white Mac window. It shows the key that it presses, and this name grows with the text size up to 1.4 times. The sheet has the keys of the sticks and the direction pad.
 
 ## Places
 

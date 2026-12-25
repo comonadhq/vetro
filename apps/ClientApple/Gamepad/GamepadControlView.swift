@@ -10,6 +10,8 @@ struct GamepadControlView: View {
 
     private static let step: CGFloat = 16
 
+    @ScaledMetric(relativeTo: .caption2) private var textScale: CGFloat = 1
+
     private var look: GamepadLook {
         store.productivity.gamepadLook
     }
@@ -19,7 +21,7 @@ struct GamepadControlView: View {
             .frame(width: size.width, height: size.height)
             .overlay {
                 if isMoving {
-                    RoundedRectangle(cornerRadius: min(size.width, size.height) / 2, style: .continuous)
+                    GamepadPlate.shape(isRound: control.isRound)
                         .strokeBorder(.white, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
                 }
             }
@@ -42,10 +44,10 @@ struct GamepadControlView: View {
         case .b: button("B")
         case .x: button("X")
         case .y: button("Y")
-        case .leftShoulder: button("L", isRound: false)
-        case .rightShoulder: button("R", isRound: false)
-        case .leftTrigger: button("LT", isRound: false)
-        case .rightTrigger: button("RT", isRound: false)
+        case .leftShoulder: button("L")
+        case .rightShoulder: button("R")
+        case .leftTrigger: button("LT")
+        case .rightTrigger: button("RT")
         case .options: symbol("square.on.square")
         case .menu: symbol("line.3.horizontal")
         }
@@ -103,22 +105,23 @@ struct GamepadControlView: View {
         Button { store.tapGamepad(state) } label: { Text(part.title) }
     }
 
-    private func button(_ letter: String, isRound: Bool = true) -> some View {
+    private func button(_ letter: String) -> some View {
         VStack(spacing: 0) {
             Text(verbatim: letter)
-                .font(.system(size: isRound ? 22 : 17, weight: .bold, design: .rounded))
+                .font(.system(size: control.isRound ? 22 : 17, weight: .bold, design: .rounded))
             keyName(size: 10)
         }
         .foregroundStyle(isPressed ? .black : .white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .modifier(GamepadPlate(isPressed: isPressed, isRound: isRound))
+        .modifier(GamepadPlate(isPressed: isPressed, isRound: control.isRound))
     }
 
     private func symbol(_ name: String) -> some View {
         VStack(spacing: 1) {
             Image(systemName: name)
                 .font(.system(size: 14, weight: .bold))
-            keyName(size: 9)
+                .frame(height: 16)
+            keyName(size: 9, margin: 5)
         }
         .foregroundStyle(isPressed ? .black : .white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -126,15 +129,20 @@ struct GamepadControlView: View {
     }
 
     @ViewBuilder
-    private func keyName(size: CGFloat) -> some View {
+    private func keyName(size: CGFloat, margin: CGFloat = 6) -> some View {
         if let key {
             Text(verbatim: key)
-                .font(.system(size: size, weight: .semibold))
+                .font(.system(size: size * min(max(1, textScale), 1.4), weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .opacity(0.85)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, margin)
         }
+    }
+}
+
+private extension GamepadControl {
+    var isRound: Bool {
+        ![.leftShoulder, .rightShoulder, .leftTrigger, .rightTrigger].contains(self)
     }
 }
 
@@ -142,13 +150,16 @@ struct GamepadPlate: ViewModifier {
     let isPressed: Bool
     let isRound: Bool
 
-    private var shape: RoundedRectangle {
+    static let disc = Color.black.opacity(0.4)
+
+    static func shape(isRound: Bool) -> RoundedRectangle {
         RoundedRectangle(cornerRadius: isRound ? 100 : 16, style: .continuous)
     }
 
     func body(content: Content) -> some View {
+        let shape = Self.shape(isRound: isRound)
         content
-            .background(isPressed ? .white.opacity(0.92) : .black.opacity(0.38), in: shape)
+            .background(isPressed ? .white.opacity(0.92) : .black.opacity(0.5), in: shape)
             .overlay { shape.strokeBorder(.white.opacity(0.65), lineWidth: 1.5) }
             .scaleEffect(isPressed ? 0.94 : 1)
     }
@@ -161,7 +172,7 @@ struct GamepadStickFace: View {
 
     var body: some View {
         Circle()
-            .fill(.black.opacity(0.3))
+            .fill(GamepadPlate.disc)
             .strokeBorder(.white.opacity(isPushed ? 1 : 0.6), lineWidth: isPushed ? 3 : 1.5)
             .overlay {
                 Circle()
@@ -199,7 +210,7 @@ private struct GamepadDirectionsFace: View {
             let side = proxy.size.width / 3
             ZStack {
                 Circle()
-                    .fill(.black.opacity(0.3))
+                    .fill(GamepadPlate.disc)
                     .strokeBorder(.white.opacity(0.6), lineWidth: 1.5)
                 ForEach(Self.arms) { arm in
                     let isPressed = pressed.contains(arm.id)

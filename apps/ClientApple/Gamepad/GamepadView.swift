@@ -94,7 +94,11 @@ struct GamepadOffer: View {
         } message: {
             Text(Self.question)
         } actions: {
-            KitBannerButton(title: "Use Controller", action: store.useController)
+            KitBannerButton(
+                title: "Use Controller",
+                tint: KitPalette.standard.textAction.color,
+                action: store.useController
+            )
         }
     }
 }
@@ -108,7 +112,7 @@ private struct GamepadBar: View {
                 word("Original Places") {
                     store.changeGamepadSettings { $0.moves = [:] }
                 }
-                word("Done") { store.setGamepadMoving(false) }
+                word("Done", isMain: true) { store.setGamepadMoving(false) }
             } else {
                 let touchesPicture = store.gamepad.touchesPicture
                 symbol(
@@ -134,11 +138,15 @@ private struct GamepadBar: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .background(.black.opacity(0.38), in: .circle)
+        .modifier(GamepadPlate(isPressed: false, isRound: true))
         .accessibilityLabel(Text(label))
     }
 
-    private func word(_ title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
+    private func word(
+        _ title: LocalizedStringResource,
+        isMain: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
@@ -146,11 +154,14 @@ private struct GamepadBar: View {
                 .minimumScaleFactor(0.5)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 12)
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .background(KitTint.blue.color, in: .capsule)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .background(isMain ? KitTint.blue.color : .black.opacity(0.5), in: .capsule)
+        .overlay { Capsule().strokeBorder(.white.opacity(isMain ? 0 : 0.65), lineWidth: 1.5) }
     }
 }
 

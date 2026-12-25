@@ -11,7 +11,7 @@ extension VetroFunction {
         zoom, trackingSpeed, macResources, clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
     ]
 
-    static let notedInThisMac = thisMac.filter { ![.pencil, .simulatorFingers].contains($0) }
+    static let notedInThisMac = thisMac.filter { ![.pencil, .simulatorFingers, .gamepad].contains($0) }
 
     static let pointer = VetroFunction(
         id: "pointer",
