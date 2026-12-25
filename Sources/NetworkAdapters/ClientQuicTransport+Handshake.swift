@@ -147,7 +147,7 @@ extension ClientQuicTransport {
     ) throws(NetworkAdapterError) {
         switch finalResponse {
         case let .rejected(code):
-            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
+            throw NetworkAdapterError.fromUnverifiedQuicRejectionCode(code)
         case let .authenticatedRejection(encryptedCode):
             let code = try decodeServerAuthenticatedRejection(encryptedCode, transport: &session)
             throw NetworkAdapterError.from(rejectionCode: code)
@@ -194,7 +194,7 @@ extension ClientQuicTransport {
         let session: TransportSession
         switch response {
         case let .rejected(code):
-            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
+            throw NetworkAdapterError.fromUnverifiedQuicRejectionCode(code)
         case let .accepted(message2):
             session = try finishInitiatorHandshake(&initiator, message2: message2)
         }

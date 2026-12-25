@@ -43,6 +43,29 @@ struct ForgedRejectionTests {
         }
     }
 
+    @Test("An answer about a tunnel counts only through the tunnel [control:tunnel-answer-outside]")
+    func tunnelAnswerCountsOnlyThroughTheTunnel() async throws {
+        let quic = try await startSpoofedPlaintextQuicRejector(code: .quickTunnelUnavailable)
+        defer { quic.cancel() }
+        let webSocket = try await startSpoofedPlaintextWSSRejector(code: .quickTunnelUnavailable)
+        defer { webSocket.cancel() }
+        let hostPublicKey = NoisePrivateKey().publicKey
+
+        await #expect(throws: NetworkAdapterError.unverifiedHandshakeRejection(.quickTunnelUnavailable)) {
+            _ = try await ClientQuicTransport().connect(
+                host: "127.0.0.1",
+                port: quic.port,
+                hostPublicKey: hostPublicKey
+            )
+        }
+        await #expect(throws: NetworkAdapterError.quickTunnelExpired) {
+            _ = try await ClientDualWebSocketTransport(clientStaticKey: NoisePrivateKey()).probe(
+                endpoint: DualWebSocketEndpoint(loopbackPort: webSocket.port),
+                hostPublicKey: hostPublicKey
+            )
+        }
+    }
+
     @Test("A Mac that cannot read its saved devices says so inside the encryption [control:host-decision-is-signed]")
     func failedReadOfThePeersIsSigned() async throws {
         let hostKey = NoisePrivateKey()

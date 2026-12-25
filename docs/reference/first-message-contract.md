@@ -66,7 +66,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 
 | Criterion | Control | Test file |
 |---|---|---|
-| FIRST-MSG-1 | `forged-rejection-is-a-route` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |
+| FIRST-MSG-1 | `forged-rejection-is-a-route`, `tunnel-answer-outside` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |
 | FIRST-MSG-1 | `forged-rejection-next`, `forged-first-address` | `apps/ClientAppleTests/ClientPairingTests+ForgedRejection.swift` |
 | FIRST-MSG-1 | `pairing-code-needs-proof` | `Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift` |
 | FIRST-MSG-2 | `host-decision-is-signed` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |

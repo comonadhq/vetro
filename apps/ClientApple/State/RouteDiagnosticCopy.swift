@@ -36,7 +36,10 @@ extension RouteAuthFailureReason {
         case .hostRejectedClientKey:
             "The Mac does not know this device. Pair it again."
         case .hostIdentityMismatch:
-            "Another Mac answers at this address, or Vetro on the Mac is new. If this is your Mac, pair it again."
+            """
+            Another Mac answers at this address, or Vetro on the Mac is new. Open Devices in Vetro on the Mac and \
+            look for this device.
+            """
         case .cloudflareAccessSignInRequired:
             "Cloudflare needs a sign-in. Open Cloudflare Sign-In in Mac Details."
         case .cloudflareAccessDenied:

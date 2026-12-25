@@ -4800,61 +4800,61 @@
         }
       }
     },
-    "Another Mac answers at this address, or Vetro on the Mac is new. If this is your Mac, pair it again." : {
+    "Another Mac answers at this address, or Vetro on the Mac is new. Open Devices in Vetro on the Mac and look for this device." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An dieser Adresse antwortet ein anderer Mac, oder Vetro ist auf dem Mac neu. Wenn das dein Mac ist, kopple ihn erneut."
+            "value" : "An dieser Adresse antwortet ein anderer Mac, oder Vetro ist auf dem Mac neu. Öffne „Devices“ in Vetro am Mac und suche dieses Gerät."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another Mac answers at this address, or Vetro on the Mac is new. If this is your Mac, pair it again."
+            "value" : "Another Mac answers at this address, or Vetro on the Mac is new. Open Devices in Vetro on the Mac and look for this device."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En esta dirección responde otro Mac, o Vetro es nuevo en el Mac. Si es tu Mac, enlázalo de nuevo."
+            "value" : "En esta dirección responde otro Mac, o Vetro es nuevo en el Mac. Abre Devices en Vetro en el Mac y busca este dispositivo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un autre Mac répond à cette adresse, ou Vetro est nouveau sur le Mac. Si c’est votre Mac, jumelez-le à nouveau."
+            "value" : "Un autre Mac répond à cette adresse, ou Vetro est nouveau sur le Mac. Ouvrez Devices dans Vetro sur le Mac et cherchez cet appareil."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A questo indirizzo risponde un altro Mac, oppure Vetro è nuovo sul Mac. Se è il tuo Mac, abbinalo di nuovo."
+            "value" : "A questo indirizzo risponde un altro Mac, oppure Vetro è nuovo sul Mac. Apri Devices in Vetro sul Mac e cerca questo dispositivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このアドレスでは別のMacが応答しているか、MacのVetroが新しく設定されています。自分のMacの場合は、もう一度ペアリングしてください。"
+            "value" : "このアドレスでは別のMacが応答しているか、MacのVetroが新しく設定されています。MacのVetroで「Devices」を開き、このデバイスを探してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 주소에서 다른 Mac이 응답하거나 Mac의 Vetro가 새로 설정되었습니다. 사용자의 Mac이라면 다시 페어링하세요."
+            "value" : "이 주소에서 다른 Mac이 응답하거나 Mac의 Vetro가 새로 설정되었습니다. Mac의 Vetro에서 ‘Devices’를 열고 이 기기를 찾아보세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro Mac responde neste endereço, ou o Vetro é novo no Mac. Se for seu Mac, emparelhe-o de novo."
+            "value" : "Outro Mac responde neste endereço, ou o Vetro é novo no Mac. Abra Devices no Vetro no Mac e procure este dispositivo."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此地址上响应的是另一台 Mac，或者 Mac 上的 Vetro 是新安装的。如果这是你的 Mac，请重新配对。"
+            "value" : "此地址上响应的是另一台 Mac，或者 Mac 上的 Vetro 是新安装的。请在 Mac 上的 Vetro 中打开“Devices”，查找这台设备。"
           }
         }
       }

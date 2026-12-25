@@ -181,6 +181,12 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
         }
     }
 
+    static func fromUnverifiedQuicRejectionCode(_ rejectionCode: HandshakeRejectionCode) -> Self {
+        fromTunnelRejectionCode(rejectionCode) == nil
+            ? fromUnverifiedRejectionCode(rejectionCode)
+            : .unverifiedHandshakeRejection(rejectionCode)
+    }
+
     public static func from(rejectionCode: HandshakeRejectionCode) -> Self {
         if let tunnelError = fromTunnelRejectionCode(rejectionCode) {
             return tunnelError

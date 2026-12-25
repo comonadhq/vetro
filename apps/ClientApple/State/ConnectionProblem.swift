@@ -15,8 +15,6 @@ enum ConnectionProblem {
     static func text(of error: any Error) -> LocalizedStringResource {
         switch error {
         case let error as ClientPairingError: error.userMessage
-        case let NetworkAdapterError
-            .unverifiedHandshakeRejection(code): text(of: NetworkAdapterError.from(rejectionCode: code))
         case let error as NetworkAdapterError: ConnectionCheckEngine.status(of: error).localizedDetail ?? network
         default: network
         }

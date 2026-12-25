@@ -12,6 +12,8 @@ This document gives the rules for each error text on the phone (`#262`).
 - A setting or a key of Vetro for Mac keeps its English name in each language, because the Mac app is in English.
 - A refusal by the Mac names View-Only and Accessibility, because the Mac gives one answer for both (`ControlRefusal`).
 - A failed connection gives the text of its cause, the same as Connection Check (`ConnectionProblem`). A route that the phone could not try hides no answer of an earlier route. A reconnection gives the text of its last cause.
+- An answer outside the encrypted channel can come from any device on the network. So its text never asks for a new pairing. For an answer that only another key explains, the text sends the person to Devices on the Mac.
+- A Quick Tunnel tells the phone that it ended before the encrypted channel starts. The phone trusts this only through the tunnel, because the certificate of Cloudflare protects that connection. The same answer on another route counts as a failed connection.
 - A file that never left the phone names its own cause (`UnsentFileReason`). A quick action names what Cloudflare or Tailscale refused. A quick action that stops because the person leaves says so, and it names App Lock only when App Lock is on.
 - The names and descriptions of the Siri, widget and Control Center actions say computer. App Store Connect refuses Mac, iPhone and other Apple names there (`ITMS-90626`).
 

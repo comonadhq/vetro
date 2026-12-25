@@ -163,7 +163,7 @@ extension ClientQuicTransport {
         var session: TransportSession
         switch response {
         case let .rejected(code):
-            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
+            throw NetworkAdapterError.fromUnverifiedQuicRejectionCode(code)
         case let .accepted(message2):
             session = try finishInitiatorHandshake(&initiator, message2: message2)
         }

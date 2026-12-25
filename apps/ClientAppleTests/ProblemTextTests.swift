@@ -54,7 +54,11 @@ struct ProblemTextTests {
     @Test("A connection that fails names the answer of the Mac [control:problem-connection]", arguments: [
         (NetworkAdapterError.hostBusy, "Another device controls this Mac. Try again when it is free."),
         (.unauthorizedPeer, "The Mac does not know this device. Pair it again."),
-        (.unverifiedHandshakeRejection(.hostBusy), "Another device controls this Mac. Try again when it is free."),
+        (
+            .unverifiedHandshakeRejection(.unauthorizedPeer),
+            "The connection failed. Check the network, then try again."
+        ),
+        (.unverifiedHandshakeRejection(.hostBusy), "The connection failed. Check the network, then try again."),
         (
             .protocolViolation(.unsupportedProtocolVersion(1)),
             "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
