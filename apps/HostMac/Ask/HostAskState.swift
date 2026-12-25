@@ -1,6 +1,5 @@
 import AccessibilityReader
 import AskEngine
-import AskModelApple
 import CoreProtocol
 import Foundation
 import Synchronization
@@ -41,7 +40,7 @@ struct HostAskServices {
     let model: (any AskModel)?
 
     static func live(defaults: UserDefaults) -> Self {
-        Self(settings: HostAskSettings(defaults: defaults), model: BuiltInAskModel())
+        Self(settings: HostAskSettings(defaults: defaults), model: nil)
     }
 
     static func inMemory() -> Self {

@@ -6,7 +6,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 ## Parts
 
 - `Sources/AskEngine` is pure. It holds the words, the finder, the rules for the finger and the state of a task.
-- `Sources/AskModelApple` is the port to the built-in Apple model. No other file imports `FoundationModels`.
+- `Sources/AskModelApple` is the port to the built-in Apple model. Only the test of the model uses it. The Mac app has no model, and `HostAskServices.live` says so.
 - `AccessibilityReader+Screen.swift` reads the controls of the front window, and it prepares one press or one text.
 - `HostSessionController+Ask.swift` runs a task. `AskSection.swift` turns Ask on and off.
 - `WorkspaceStore+Ask.swift` holds the state on the phone.
@@ -19,7 +19,8 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - The reader asks for a text only in an open question, and only for its labels. It asks a switch for its state.
 - A control has a name from its title, its description or its placeholder. A control with no name, a control that is off and a password field are not in the list.
 - An open question hides the controls behind it. Its title and its text go to the rules for the finger, and never to the phone. The front window itself can be the question.
-- `AskFinder` looks for an exact name first, and the longest name wins. A name on a web page never wins against a control of the app. It then asks the model three times: with the list, from its end and from its middle. Different answers go to the person.
+- `AskFinder` looks for an exact name first, and the longest name wins. A name on a web page never wins against a control of the app. With no exact name, the phone says that it found nothing.
+- With a model, `AskFinder` asks it three times: with the list, from its end and from its middle. Different answers go to the person.
 - A clear word for "on" or "off" decides the position of a switch. A request with both words, with none or with a click changes the switch. A step on a switch says if it turns it on or off. A switch that has the wanted position gives no step.
 - The controls of the app come before the controls of a web page in the list for the model.
 - The Mac offers a control only when its full frame is in the picture and no other window covers its center.
@@ -46,7 +47,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - When a step needs text, the phone asks for it. The button to go on is beside the text. A low panel covers the picture, so that the keyboard does not cover the text. The step shows all of the text, and Do It works after its last line was on the screen.
 - A step for the finger shows the frame and a strip, and the picture takes touches. The strip is short, stays away from the frame and says if the person clicks or taps. It covers no key and no tool button. It goes away after the click.
 - A step for the finger waits for the end of an open request. The news of a followed window waits for the end of that step. Each other end of Ask shows below them.
-- The phone says that an AI found the step, and that it can be wrong.
+- With a model on the Mac, the phone says that an AI found the step, and that it can be wrong.
 
 ## Test of the model
 
@@ -58,13 +59,16 @@ VETRO_LIVE_ASK=1 swift test --filter AskModelReport
 
 It uses made-up screens and requests in `Tests/AskEngineTests/Resources`. It reads no open app.
 
-The rule for the answers comes from the first set of 200 requests, on 25 December 2026. The plan permits 4 wrong steps there.
+The first set of 200 requests selected the rule, and the second set of 100 judged it. Nobody changed the rule after the second set. The plan permits 2 wrong steps for 100 requests.
 
-| Rule | Right | Wrong | Asked the person |
-|---|---|---|---|
-| One answer | 167 | 25 | 8 |
-| Two answers agree | 152 | 5 | 43 |
-| Three answers agree (in use) | 148 | 3 | 49 |
+| Set | Rule | Right | Wrong | Asked the person |
+|---|---|---|---|---|
+| First | One answer | 167 | 25 | 8 |
+| First | Two answers agree | 152 | 5 | 43 |
+| First | Three answers agree | 148 | 3 | 49 |
+| Second | Three answers agree | 55 | 6 | 39 |
+
+The rule failed with the second set. So this version has no model (`B23` D14). A later version needs a new set of unseen requests.
 
 ## Limits
 
@@ -106,7 +110,7 @@ The rule for the answers comes from the first set of 200 requests, on 25 Decembe
 | ASK-5 | `ask-strip-clear` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | ASK-4 | `ask-text-place` | `apps/ClientAppleTests/ApprovalPlacementTests.swift` |
 | ASK-6 | `ask-exact-name`, `ask-longest-name`, `ask-two-targets`, `ask-three-answers`, `ask-model-input`, `ask-model-state`, `ask-refusal` | `Tests/AskEngineTests/AskFinderTests.swift` |
-| ASK-6 | `host-ask-choose`, `host-ask-model`, `host-ask-busy` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-6 | `host-ask-choose`, `host-ask-model`, `host-ask-no-model`, `host-ask-busy` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-6 | `client-ask-choose`, `ask-panel-choices`, `ask-panel-request` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-7 | `ask-stop-word` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-7 | `host-ask-ends`, `host-ask-late-stop`, `host-ask-press-result` | `apps/HostMacTests/HostAskTests.swift` |

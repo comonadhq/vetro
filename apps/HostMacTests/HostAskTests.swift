@@ -169,6 +169,14 @@ struct HostAskTests {
         #expect(mac.windows.pressed.isEmpty)
     }
 
+    @Test("This version gives Ask no model, so only an exact name finds a step [control:host-ask-no-model]")
+    func liveAskHasNoModel() throws {
+        let name = "vetro-ask-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(HostAskServices.live(defaults: defaults).model == nil)
+    }
+
     @Test("A press that is not ready in the time of the request does not come later [control:host-ask-late-press]")
     func latePressDoesNotCome() async throws {
         let mac = try await AskMac.start()

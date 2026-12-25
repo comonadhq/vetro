@@ -59,7 +59,9 @@ struct CommandsSheetView: View {
     }
 
     private var askCard: some View {
-        KitSection(footer: "An AI on the Mac finds the step. You approve it before anything happens.") {
+        KitSection(
+            footer: "Write the name of a button, a tab or a switch in the picture. You approve the step first."
+        ) {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
                 title: "Find This on the Screen",

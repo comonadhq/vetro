@@ -36,7 +36,7 @@ The model answers two times, with the list in a different order. When the answer
 
 A request with a refusal in its first words, such as "do not press", finds nothing.
 
-> Amended 2026-12-25: for `#266`, three answers must agree. The third one gets the list from its middle. In the test with 200 own requests, two answers gave 5 wrong steps and three answers gave 3. The limit of the plan is 4.
+> Amended 2026-12-25: for `#266`, three answers must agree. The third one gets the list from its middle. In the test with 200 own requests, two answers gave 5 wrong steps and three answers gave 3. With 100 unseen requests, three answers gave 6, and the plan permits 2. So this version gives Ask no model, and only an exact name finds a step.
 
 ### D4. Some steps stay with the finger of the person
 

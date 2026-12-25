@@ -218,22 +218,6 @@ targets:
       - target: CoreProtocol_macOS
         embed: false
 
-  AskModelApple:
-    type: framework
-    platform: macOS
-    deploymentTarget: "27.0"
-    sources:
-      - path: Sources/AskModelApple
-    settings:
-      base:
-        PRODUCT_MODULE_NAME: AskModelApple
-        MACH_O_TYPE: staticlib
-        GENERATE_INFOPLIST_FILE: YES
-        DEFINES_MODULE: YES
-    dependencies:
-      - target: AskEngine
-        embed: false
-
   AgentHook:
     type: framework
     platform: macOS
@@ -438,8 +422,6 @@ targets:
       - target: AccessibilityReader
         embed: false
       - target: AskEngine
-        embed: false
-      - target: AskModelApple
         embed: false
       - target: AgentHook
         embed: false

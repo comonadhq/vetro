@@ -6157,65 +6157,6 @@
         }
       }
     },
-    "An AI on the Mac finds the step. You approve it before anything happens." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eine KI auf dem Mac findet den Schritt. Du genehmigst ihn, bevor etwas passiert."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "An AI on the Mac finds the step. You approve it before anything happens."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una IA en el Mac encuentra el paso. Lo apruebas antes de que ocurra nada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une IA sur le Mac trouve l’étape. Vous l’approuvez avant que quoi que ce soit se passe."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un’IA sul Mac trova il passaggio. Lo approvi prima che succeda qualcosa."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacのAIが操作を見つけます。何かが起こる前にあなたが承認します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac의 AI가 단계를 찾습니다. 실행되기 전에 사용자가 승인합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uma IA no Mac encontra o passo. Você aprova antes que algo aconteça."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac 上的 AI 会找到这一步。在执行之前需由你批准。"
-          }
-        }
-      }
-    },
     "An alert shows no Mac name and no request. You answer in Vetro." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -74617,6 +74558,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "进行中"
+          }
+        }
+      }
+    },
+    "Write the name of a button, a tab or a switch in the picture. You approve the step first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreib den Namen einer Taste, eines Tabs oder eines Schalters im Bild. Du genehmigst den Schritt zuerst."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the name of a button, a tab or a switch in the picture. You approve the step first."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el nombre de un botón, una pestaña o un interruptor de la imagen. Primero apruebas el paso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrivez le nom d’un bouton, d’un onglet ou d’un interrupteur de l’image. Vous approuvez d’abord l’étape."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrivi il nome di un pulsante, di un pannello o di un interruttore nell’immagine. Prima approvi il passo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面にあるボタン、タブ、スイッチの名前を書いてください。操作の前にあなたが承認します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면에 있는 버튼, 탭 또는 스위치의 이름을 쓰세요. 먼저 단계를 승인합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escreva o nome de um botão, de uma aba ou de um interruptor na imagem. Primeiro você aprova o passo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写下画面中按钮、标签页或开关的名称。你会先批准这个步骤。"
           }
         }
       }

@@ -1,32 +1,13 @@
-import AskEngine
 import SwiftUI
 
 private let palette = KitPalette.standard
-
-extension AskModelState {
-    var line: String {
-        switch self {
-        case .ready:
-            "Free sentences work. The AI of Apple runs on this Mac."
-        case .notOnThisMac:
-            "Exact names work. The AI of Apple does not run on this Mac, so free sentences do not work."
-        case .turnedOff:
-            "Exact names work. For free sentences, turn on Apple Intelligence in System Settings."
-        case .notReady, .otherLanguage:
-            "Exact names work. The AI of Apple is not ready yet, so free sentences do not work now."
-        }
-    }
-}
 
 struct AskSection: View {
     let controller: HostSessionController
     @State private var isAsking = false
 
     private var line: String {
-        guard controller.ask.isOn else {
-            return "Off. This Mac reads no screen for Ask."
-        }
-        return controller.ask.services.model?.state.line ?? AskModelState.notOnThisMac.line
+        controller.ask.isOn ? "On. Ask finds a control by its name." : "Off. This Mac reads no screen for Ask."
     }
 
     var body: some View {
@@ -48,8 +29,8 @@ struct AskSection: View {
         }
         .home(.screenSteps)
         KitFooter(
-            text: "You write on your phone what you want. This Mac finds one step, and an AI can find the wrong one. "
-                + "Nothing happens before you approve the step on your phone."
+            text: "You write the name of a button, a tab or a switch on your phone. This Mac finds it in the front "
+                + "window. Nothing happens before you approve the step on your phone."
         )
         .sheet(isPresented: $isAsking) {
             AskConsentSheet(controller: controller)
@@ -69,7 +50,10 @@ struct AskConsentSheet: View {
                 + "fields in the front window. It also reads the text of an open question."
         ),
         ("eye.slash", "It reads no document, no text in a field and no password field."),
-        ("desktopcomputer", "The names stay on this Mac. The AI of Apple looks at them here, with no internet."),
+        (
+            "desktopcomputer",
+            "The names stay on this Mac. It compares them with your words here, with no AI and no internet."
+        ),
         ("iphone", "Your phone gets only the app and the controls that it must show you."),
         (
             "hand.raised",
@@ -78,8 +62,7 @@ struct AskConsentSheet: View {
         ),
         (
             "exclamationmark.triangle",
-            "The AI can be wrong, and the name of a button can hide what it does. Look at each step before you "
-                + "approve it."
+            "The name of a button can hide what it does. Look at each step before you approve it."
         )
     ]
 

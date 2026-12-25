@@ -115,8 +115,8 @@ extension HostFunction {
         id: "screenSteps",
         pane: .approvals,
         title: "Find a Step on the Screen",
-        sentence: "You write on your phone what you want, and this Mac finds one step for it.",
-        words: ["Ask", "AI", "Apple Intelligence", "Assistant"]
+        sentence: "You write the name of a button, a tab or a switch on your phone, and this Mac finds it.",
+        words: ["Ask", "Button", "Assistant"]
     )
     static let agentCommands = HostFunction(
         id: "agentCommands",
