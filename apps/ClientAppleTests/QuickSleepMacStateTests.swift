@@ -91,6 +91,27 @@ struct QuickSleepMacStateTests {
         try await waitUntilFailoverCondition { harness.savedStateOfBook == .awake }
     }
 
+    @Test("A Lock that fails late keeps a newer Asleep [control:late-refusal-keeps-newer-asleep]")
+    func lateRefusalKeepsANewerAsleep() async throws {
+        let harness = try await PlanHarness.make(mode: .selfBuilt)
+        let store = harness.store
+        let publicKeyHex = harness.book.publicKeyHex
+        let lockGate = LifecycleGate()
+        store.shortPowerQUICSenderOverride = { request, _, _ in
+            await lockGate.enterAndWait()
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .failed)
+        }
+        store.noteMac(publicKeyHex, is: .asleep, at: 1400)
+        let locking = Task { await harness.lock(harness.bookID) }
+        await lockGate.waitUntilEntered()
+        store.noteMac(publicKeyHex, is: .asleep, at: 1450)
+
+        await lockGate.release()
+
+        #expect(await locking.value == .failed(.hostFailed))
+        #expect(store.firstScreen.facts[publicKeyHex]?.condition == .asleep)
+    }
+
     @Test("A Lock that fails after a later Sleep leaves the Mac Asleep [control:late-refusal-keeps-asleep]")
     func lateRefusalKeepsALaterSleep() async throws {
         let harness = try await PlanHarness.make(mode: .selfBuilt)
