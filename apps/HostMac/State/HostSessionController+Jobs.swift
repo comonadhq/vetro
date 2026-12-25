@@ -173,7 +173,7 @@ extension HostSessionController {
         guard let job = productivity.job, job.tracker.id == answer.jobID, job.tracker.asks(answer.dialogID) else {
             return .dialogChanged
         }
-        guard job.answering == nil, let endsAt = job.signs.end(of: answer.sign) else {
+        guard job.answering == nil, let endsAt = job.signs.end(of: answer.sign, at: approvalDesk.monotonicNow()) else {
             return .notReady
         }
         let stop = StopMark()

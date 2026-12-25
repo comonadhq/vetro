@@ -13,7 +13,7 @@ public struct JobSigns: Sendable {
         return last
     }
 
-    public func end(of number: UInt64) -> ContinuousClock.Instant? {
-        times[number].map { $0 + Self.longestAge }
+    public func end(of number: UInt64, at now: ContinuousClock.Instant) -> ContinuousClock.Instant? {
+        times[number].map { $0 + Self.longestAge }.flatMap { now <= $0 ? $0 : nil }
     }
 }

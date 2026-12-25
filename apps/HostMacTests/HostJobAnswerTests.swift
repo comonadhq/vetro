@@ -23,7 +23,7 @@ struct HostJobAnswerTests {
         #expect(mac.harness.auditLog.readEntries().isEmpty)
 
         let young = try await mac.nextSign(for: dialog.id, after: old)
-        mac.harness.clockBox.advance(by: 4)
+        mac.harness.clockBox.advance(by: 1)
         #expect(try await mac.answer(.press(button: 0), to: dialog.id, sign: young) == .done)
         #expect(mac.windows.pressed == ["Replace"])
     }

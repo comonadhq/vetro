@@ -93,12 +93,14 @@ struct JobBoardTests {
         let second = signs.next(at: start + .seconds(3))
 
         #expect(first != second)
-        #expect(signs.end(of: first) == start + .seconds(4))
-        #expect(signs.end(of: second) == start + .seconds(7))
-        #expect(signs.end(of: second + 1) == nil)
+        for (number, time, end) in [
+            (first, 4, ContinuousClock.Instant?.some(start + .seconds(4))), (first, 5, nil),
+            (second, 5, start + .seconds(7)), (second, 8, nil), (second + 1, 3, nil)
+        ] {
+            #expect(signs.end(of: number, at: start + .seconds(time)) == end)
+        }
         _ = signs.next(at: start + .seconds(5))
-        #expect(signs.end(of: first) == nil)
-        #expect(signs.end(of: second) == start + .seconds(7))
+        #expect(signs.end(of: second, at: start + .seconds(5)) == start + .seconds(7))
     }
 
     @Test("A pressed question goes away until the Mac sends it again [control:job-pressed-question]")
