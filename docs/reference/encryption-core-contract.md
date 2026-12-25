@@ -7,7 +7,7 @@ This contract gives the facts of issues #140 and #141. ADR 0001 records the deci
 - The prologue is a fixed text that both sides mix into the handshake. A different prologue makes the handshake fail.
 - QUIC uses `vetro-quic-v1`. It serves the local network and Tailscale.
 - Dual-WSS uses `vetro-dual-wss-v1`. It serves both kinds of Cloudflare Tunnel.
-- The Host takes the prologue from the listener that got the message (`PeerTransportKind.noisePrologue`). So a message from a tunnel cannot open a handshake on the local network, where the Host asks no question.
+- The Host takes the prologue from the listener that got the message (`PeerTransportKind.noisePrologue`). So a tunnel message of an app with both prologues cannot open a handshake on the local network. The Host asks no question there for a QR code.
 - This covers pairing, reconnect, the connection check and the quick action.
 
 ## A Client or a Host with an earlier build
@@ -17,6 +17,7 @@ This contract gives the facts of issues #140 and #141. ADR 0001 records the deci
 - Over a tunnel, an earlier build on one side gets the answer for a wrong key. The tunnel works again only after the person updates both apps. A new pairing does not help. Until then, the local network and Tailscale work.
 - A Mac that stays on macOS 26 keeps 1.0.0-rc.5 (`docs/adr/0015-require-version-27.md`). With a new phone app, it has only the local network and Tailscale.
 - Over a tunnel, the phone cannot see if the Mac has another key or an earlier build. So the connection check first asks for the update of both apps, and then for a new pairing. On the other routes, it says that another Mac answers (`RouteDiagnosticResult.localizedDetail`).
+- An earlier phone app uses the prologue of QUIC on a tunnel too. A device between the two sides can still move its first message to the local network, until the person updates the phone app.
 
 ## Keys in memory
 
@@ -37,7 +38,7 @@ This contract gives the facts of issues #140 and #141. ADR 0001 records the deci
 
 ## Acceptance criteria
 
-- Given a first message of one transport, then a listener of the other transport refuses it. The phone then gives the right advice for its route [criterion:CRYPTO-CORE-1].
+- Given a first message of an app with both prologues, then a listener of the other transport refuses it. The phone then gives the right advice for its route [criterion:CRYPTO-CORE-1].
 - Given a finished handshake, then it holds no secret [criterion:CRYPTO-CORE-2].
 - Given a key that is missing or not 32 bytes long, then no cipher exists [criterion:CRYPTO-CORE-3].
 - Given the same handshake as before, then each derived key has the same value [criterion:CRYPTO-CORE-4].
