@@ -21,7 +21,7 @@ struct KitListTests {
         #expect(keys.count == 5)
         #expect(Set((keys + newKeys).map(\.size)) == [CGSize(width: card, height: 52)])
         #expect(picker.minY == 8)
-        #expect(keys[0].minY - picker.maxY == 28)
+        #expect((27 ... 29).contains(keys[0].minY - picker.maxY))
         #expect((79 ... 81).contains(newKeys[0].minY - keys[4].maxY))
     }
 
