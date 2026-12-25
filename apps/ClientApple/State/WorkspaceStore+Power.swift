@@ -19,11 +19,14 @@ extension ShortPowerActionOutcome {
         }
     }
 
-    var isRefusalOfTheMac: Bool {
-        if case let .completed(result, _) = self {
-            result.status != .done
-        } else {
-            false
+    var isRefusalOfAnAwakeMac: Bool {
+        guard case let .completed(result, _) = self else {
+            return false
+        }
+        return switch result.status {
+        case .done: false
+        case .refusedNotReady: result.action == .lock
+        case .refusedViewOnly, .failed: true
         }
     }
 }
@@ -39,12 +42,19 @@ extension WorkspaceStore {
         failoverTask = nil
     }
 
-    func releaseReconnect(to host: PairedHostRecord, after outcome: ShortPowerActionOutcome) {
+    func releaseReconnect(
+        to host: PairedHostRecord,
+        after outcome: ShortPowerActionOutcome,
+        factBefore: MacFact?
+    ) {
         guard var hold = quickSleepHolds.removeValue(forKey: host.publicKeyHex) else {
             return
         }
         hold.runningCount -= 1
         hold.mayHaveSlept = hold.mayHaveSlept || outcome.mayHaveSlept
+        if outcome.isRefusalOfAnAwakeMac, !hold.mayHaveSlept {
+            noteRefusal(ofHost: host.publicKeyHex, factBefore: factBefore)
+        }
         guard hold.runningCount == 0 else {
             quickSleepHolds[host.publicKeyHex] = hold
             return
@@ -53,13 +63,23 @@ extension WorkspaceStore {
             endReconnect(toSleepingHost: host.publicKeyHex)
             return
         }
-        if outcome.isRefusalOfTheMac {
+        if outcome.isRefusalOfAnAwakeMac {
             forgetSleep(ofHost: host.publicKeyHex)
         }
         if let target = failoverTargetHost, target.publicKeyHex == host.publicKeyHex,
            failoverTask == nil, failoverStatus.isReconnecting {
             beginAutomaticFailover(for: target, reason: lastErrorMessage)
         }
+    }
+
+    func noteRefusal(ofHost publicKeyHex: String, factBefore: MacFact?) {
+        guard quickSleepHolds[publicKeyHex]?.mayHaveSlept != true,
+              factBefore?.condition == .asleep,
+              firstScreen.facts[publicKeyHex] == factBefore
+        else {
+            return
+        }
+        recordWidgetHostPowerState(forHostPublicKeyHex: publicKeyHex, powerState: .awake)
     }
 
     private func forgetSleep(ofHost publicKeyHex: String) {

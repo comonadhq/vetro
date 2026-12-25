@@ -244,6 +244,7 @@ extension WorkspaceStore {
         }
         let hosts = try result.get()
         pairedHosts = hosts
+        restoreMacFacts()
         return hosts
     }
 
@@ -254,6 +255,7 @@ extension WorkspaceStore {
         clientKey: NoisePrivateKey,
         canSendPowerFrame: @escaping @Sendable () async -> Bool
     ) async -> ShortPowerActionOutcome {
+        let factBefore = firstScreen.facts[record.publicKeyHex]
         if action == .sleep {
             holdReconnect(to: record)
         }
@@ -279,7 +281,9 @@ extension WorkspaceStore {
             }
         }.value
         if action == .sleep {
-            releaseReconnect(to: record, after: outcome)
+            releaseReconnect(to: record, after: outcome, factBefore: factBefore)
+        } else if outcome.isRefusalOfAnAwakeMac {
+            noteRefusal(ofHost: record.publicKeyHex, factBefore: factBefore)
         }
         return outcome
     }

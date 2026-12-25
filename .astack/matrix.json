@@ -2433,7 +2433,10 @@
         "drop-during-quick-sleep",
         "ended-reconnect-stays-ended",
         "uncertain-sleep-state",
-        "refusal-proves-awake"
+        "refusal-proves-awake",
+        "refusal-ends-asleep",
+        "refusal-ends-saved-asleep",
+        "late-refusal-keeps-asleep"
       ]
     },
     {
