@@ -373,7 +373,7 @@ private extension WorkspaceRootView {
 
     func dismissAllSheetsForLock() {
         store.pairingEntry = nil
-        dismissSheetsExceptPairing(keepsPlanPage: false, keepsPhotos: true)
+        dismissSheetsExceptPairing(keepsPlanPage: false, keepsCleanup: true, keepsPhotos: true)
     }
 
     func dismissSheets(keepsPlanPage: Bool, keepsCleanup: Bool = false) {

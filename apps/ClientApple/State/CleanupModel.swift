@@ -4,6 +4,7 @@ import Foundation
 enum CleanupProblem: Equatable, Sendable {
     case notSent
     case noAnswer
+    case locked
     case refused(CareActionStatus)
 }
 

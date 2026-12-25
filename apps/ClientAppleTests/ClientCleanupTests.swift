@@ -1,7 +1,9 @@
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import SwiftUI
 import Testing
+import UIKit
 @testable import VetroClient
 
 @Suite("Client Cleanup")
@@ -59,21 +61,11 @@ struct ClientCleanupTests {
         await phone.end()
     }
 
-    @Test("A Delete during a scan goes on after the sheet closes or the phone locks", arguments: [true, false])
-    func confirmedDeleteGoesOn(isLock: Bool) async throws {
+    @Test("A Delete during a scan goes on after the sheet closes")
+    func confirmedDeleteGoesOn() async throws {
         let phone = try await CleanupPhone.connect()
-        await phone.store.openFreeUpSpace()
-        let scanID = try #require(phone.store.cleanup.scanID)
-        for kind in [CleanupGroupKind.cachesAndLogs, .buildData, .packageCaches] {
-            try await phone.receive(.scanEvent(requestID: scanID, .group(CleanupSamples.group(kind))))
-        }
-        try await phone.wait { $0.hasUsualGroups }
-        try await phone.store.cleanUp(#require(phone.store.cleanup.model.selection))
-        if isLock {
-            phone.store.hideCleanupForLock()
-        } else {
-            await phone.store.closeFreeUpSpace()
-        }
+        let scanID = try await phone.deleteDuringAScan()
+        await phone.store.closeFreeUpSpace()
         #expect(phone.store.activeCareSheet == nil)
         #expect(await phone.sent.last == .stop(requestID: scanID))
         _ = try await phone.finishScan(scanID)
@@ -198,6 +190,75 @@ struct ClientCleanupTests {
     }
 }
 
+@Suite("Client Cleanup and App Lock", .timeLimit(.minutes(1)))
+@MainActor
+struct ClientCleanupLockTests {
+    @Test("App Lock drops a Delete that waits for the scan and says so after it [control:client-clean-lock-early]")
+    func lockBeforeTheCleanStarts() async throws {
+        let phone = try await CleanupPhone.connect(lock: Self.lock())
+        let store = phone.store
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            window.rootViewController = UIHostingController(
+                rootView: WorkspaceRootView(store: store, observesHardwareInput: false)
+            )
+            window.makeKeyAndVisible()
+            let scanID = try await phone.deleteDuringAScan()
+            store.isPlanPagePresented = true
+            await store.handleScenePhaseChange(.inactive)
+            await store.handleScenePhaseChange(.background)
+            #expect(store.faceIDLockController.isLocked)
+            try await waitForClientCondition(timeout: .seconds(10), label: "the page of the lock") {
+                !store.isPlanPagePresented
+            }
+            _ = try await phone.finishScan(scanID)
+            try await ClientCareTestSupport.waitUntilEarlierFramesHandled(on: phone.transport, pingTimestamp: 91)
+            #expect(await phone.sent.last == .stop(requestID: scanID))
+
+            await store.handleScenePhaseChange(.active)
+            #expect(await store.unlockWithFaceID())
+            #expect(store.activeCareSheet == .freeUpSpace)
+            #expect(String(localized: CleanupSpeech.caption(for: store.cleanup.model))
+                == "Vetro was locked before the cleaning started, so nothing was deleted. Scan again.")
+        }
+        await store.scanForCleanup()
+        #expect(store.cleanup.model.phase == .scanning)
+        await phone.end()
+    }
+
+    @Test("A Delete that waits behind another message does not go to the Mac after App Lock starts")
+    func lockBeforeTheMessageLeaves() async throws {
+        let phone = try await CleanupPhone.connect(lock: Self.lock())
+        let store = phone.store
+        await store.openFreeUpSpace()
+        _ = try await phone.answerScan(#require(store.cleanup.scanID))
+        let selection = try #require(store.cleanup.model.selection)
+        await phone.transport.holdNextSend()
+        let first = Task { await store.sendControlMessage(.ping(timestampMs: 92)) }
+        try await waitForClientCondition(timeout: .seconds(10), label: "the held message") {
+            await phone.transport.isHoldingSend
+        }
+        let clean = Task { await store.cleanUp(selection) }
+        try await phone.wait { $0.isCleaning }
+        let lock = store.applyScenePhaseChangeSynchronously(.inactive)
+        await phone.transport.releaseHeldSend()
+        await first.value
+        await clean.value
+        await lock?.value
+        #expect(await !phone.sent.contains { if case .clean = $0 { true } else { false } })
+        #expect(store.cleanup.model.phase == .failed(.locked))
+        await phone.end()
+    }
+
+    private static func lock() -> FaceIDLockController {
+        let lock = FaceIDLockController(
+            authPort: AvailableBiometricAuthPort(),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        #expect(lock.enableLock())
+        return lock
+    }
+}
+
 @MainActor
 struct CleanupPhone {
     let store: WorkspaceStore
@@ -206,14 +267,16 @@ struct CleanupPhone {
     static func connect(
         answerLimit: Duration = .seconds(30),
         lifetime: Duration = .seconds(600),
-        features: ProtocolFeatureSet = .v1Baseline
+        features: ProtocolFeatureSet = .v1Baseline,
+        lock: FaceIDLockController? = nil
     ) async throws -> Self {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore(
             productivityConfig: ClientProductivityConfiguration(
                 cleanupAnswerLimit: answerLimit,
                 cleanupLifetime: lifetime
             ),
-            features: features
+            features: features,
+            lock: lock
         )
         return Self(store: store, transport: transport)
     }
@@ -239,6 +302,18 @@ struct CleanupPhone {
             try await wait { $0.previewID == previewID }
         }
         return previewID
+    }
+
+    func deleteDuringAScan() async throws -> UUID {
+        await store.openFreeUpSpace()
+        let scanID = try #require(store.cleanup.scanID)
+        for kind in [CleanupGroupKind.cachesAndLogs, .buildData, .packageCaches] {
+            try await receive(.scanEvent(requestID: scanID, .group(CleanupSamples.group(kind))))
+        }
+        try await wait { $0.hasUsualGroups }
+        try await store.cleanUp(#require(store.cleanup.model.selection))
+        #expect(await sent.last == .stop(requestID: scanID))
+        return scanID
     }
 
     func finishScan(_ scanID: UUID) async throws -> UUID {

@@ -9,6 +9,7 @@ struct ClientCleanupState {
     var scanID: UUID?
     var confirmed: CleanupSelection?
     var isStopping = false
+    var isCleanSent = false
 }
 
 extension WorkspaceStore {
@@ -70,6 +71,7 @@ extension WorkspaceStore {
             productivity.cleanup.requestID = id
             productivity.cleanup.confirmed = nil
             productivity.cleanup.isStopping = false
+            productivity.cleanup.isCleanSent = false
             productivity.cleanup.model.startCleaning()
             await sendCleanup(.clean(requestID: id, previewID: previewID, selection), for: id)
         case .idle, .tooOld, .cleaning, .finished, .failed:
@@ -134,12 +136,18 @@ extension WorkspaceStore {
     }
 
     func hideCleanupForLock() {
-        productivity.cleanup.isSheetOpen = false
-        productivity.cleanup.openGroup = nil
         switch cleanup.model.phase {
-        case .cleaning, .finished: break
-        case .scanning where cleanup.confirmed != nil: break
-        case .idle, .scanning, .ready, .tooOld, .failed: forgetCleanup()
+        case .scanning where cleanup.confirmed != nil, .cleaning where !cleanup.isCleanSent:
+            forgetCleanup()
+            productivity.cleanup.isSheetOpen = true
+            productivity.cleanup.model.fail(.locked)
+        case .failed(.locked):
+            break
+        case .cleaning, .finished:
+            productivity.cleanup.isSheetOpen = false
+            productivity.cleanup.openGroup = nil
+        case .idle, .scanning, .ready, .tooOld, .failed:
+            forgetCleanup()
         }
         productivity.photos.comeBackAfterCleaning()
     }
@@ -214,13 +222,23 @@ extension WorkspaceStore {
         watchCleanup(id, for: productivityConfig.cleanupAnswerLimit) { $0.model.fail(.noAnswer) }
         let didSend = await sendControlMessage(
             .cleanup(message),
-            while: { [weak self] in self?.cleanup.requestID == id && self?.canControlHostCare == true }
+            while: { [weak self] in self?.letsGo(of: message, for: id) == true }
         )
         if !didSend, cleanup.requestID == id {
             productivity.cleanupWatch?.cancel()
             productivity.cleanup.requestID = nil
             productivity.cleanup.model.fail(.notSent)
         }
+    }
+
+    private func letsGo(of message: CleanupMessage, for id: UUID) -> Bool {
+        guard cleanup.requestID == id, canControlHostCare else {
+            return false
+        }
+        if case .clean = message {
+            productivity.cleanup.isCleanSent = true
+        }
+        return true
     }
 
     private func watchCleanup(

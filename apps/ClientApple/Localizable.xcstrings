@@ -66966,6 +66966,65 @@
         }
       }
     },
+    "Vetro was locked before the cleaning started, so nothing was deleted. Scan again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro wurde vor Beginn der Bereinigung gesperrt, deshalb wurde nichts gelöscht. Scanne erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro was locked before the cleaning started, so nothing was deleted. Scan again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro se bloqueó antes de que empezara la limpieza, así que no se eliminó nada. Analiza de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro a été verrouillé avant le début du nettoyage, donc rien n’a été supprimé. Relancez l’analyse."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro è stato bloccato prima dell’inizio della pulizia, quindi non è stato eliminato nulla. Scansiona di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリーンアップの開始前にVetroがロックされたため、何も削除されていません。もう一度スキャンしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정리가 시작되기 전에 Vetro가 잠겨 아무것도 삭제되지 않았습니다. 다시 스캔하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro foi bloqueado antes de a limpeza começar, por isso nada foi apagado. Verifique novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理开始前 Vetro 已锁定，因此没有删除任何内容。请重新扫描。"
+          }
+        }
+      }
+    },
     "Vetro tries again when the network changes." : {
       "extractionState" : "manual",
       "localizations" : {

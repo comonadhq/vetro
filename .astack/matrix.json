@@ -3071,6 +3071,12 @@
       ]
     },
     {
+      "criterion": "CLEAN-PHONE-2",
+      "controls": [
+        "client-clean-lock-early"
+      ]
+    },
+    {
       "criterion": "OPEN-APPS-1",
       "controls": [
         "open-apps-memory",

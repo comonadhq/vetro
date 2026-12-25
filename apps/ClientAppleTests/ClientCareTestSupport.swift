@@ -22,7 +22,8 @@ enum ClientCareTestSupport {
     static func makeConnectedCareStore(
         productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration(),
         macUnlockAuthenticator: MacUnlockBiometricAuthenticator = MacUnlockBiometricAuthenticator(),
-        features: ProtocolFeatureSet = .v1Baseline
+        features: ProtocolFeatureSet = .v1Baseline,
+        lock: FaceIDLockController? = nil
     ) async throws -> (WorkspaceStore, RecordingCareControlTransport) {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
@@ -31,6 +32,7 @@ enum ClientCareTestSupport {
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: lock,
             macUnlockAuthenticator: macUnlockAuthenticator,
             enableBonjour: false,
             transportFactory: { _ in transport },

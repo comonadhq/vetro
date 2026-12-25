@@ -110,8 +110,10 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Large Files shows no circle until the person selects a file. A tap on that circle only clears the choice, so one tap cannot select all personal files.
 - In Caches and Logs, Build Data and Package Caches, a new scan keeps the choice for each path. It does so also after a clean and after the sheet closed. This is safe, because apps make this content again and it holds no work of a person.
 - In each other group, a choice belongs to one exact item. The Mac sends a fingerprint of the size, the change date and the file number (`apps/HostMac/Care/CleanupFingerprint.swift`). So a new item with an old path is off until the person taps it.
-- Close drops a scan, keeps a list for 10 minutes and lets a clean go on. App Lock forgets a list and keeps a running clean. View-Only and the end of the Session forget everything.
-- A Delete during a scan counts as a running clean. The next open shows the result of a clean that ended behind a closed sheet.
+- Close drops a scan, keeps a list for 10 minutes and lets a clean go on. View-Only and the end of the Session forget everything.
+- After Close, a Delete during a scan goes on. The next open shows the result of a clean that ended behind a closed sheet.
+- App Lock forgets a list. A clean goes on only when its message already went to the Mac.
+- App Lock drops each other Delete, and the phone sends nothing. After the unlock, the page says that nothing went and asks for a new scan.
 - After 70 seconds with no message, the phone says that the Mac gave no answer.
 - A Mac with an older Vetro gets no message. The phone says so and opens the update page.
 
@@ -150,6 +152,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given a simulator, then only a closed one goes, through the signed program of Apple [criterion:CLEAN-SIM-1].
 - Given a scan or a clean, then the log has the device, the paths, the result and no file content [criterion:CLEAN-LOG-1].
 - Given the phone, then its choice, its texts and its rules for Close, App Lock and time are as above [criterion:CLEAN-PHONE-1].
+- Given App Lock before the clean message went, then nothing goes, and the page says so after the unlock [criterion:CLEAN-PHONE-2].
 - Given the open apps, then the list has their memory, and Quit asks exactly one app [criterion:OPEN-APPS-1].
 - Given no list of the open apps, then Mac Resources says why and names the next step [criterion:OPEN-APPS-2].
 - Given the messages, then each one keeps its bytes, its limits, its direction and bit 16 [criterion:CLEAN-WIRE-1].
@@ -186,6 +189,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-result`, `client-clean-sizes`, `client-clean-tool-names`, `client-clean-present-group` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-PHONE-1 | `client-clean-flow`, `client-clean-early`, `client-clean-close`, `client-clean-lock`, `client-clean-time`, `client-clean-older-mac` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | CLEAN-PHONE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
+| CLEAN-PHONE-2 | `client-clean-lock-early` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | OPEN-APPS-1 | `open-apps-memory`, `open-apps-quit`, `open-apps-listed`, `open-apps-view-only` | `apps/HostMacTests/HostOpenAppsTests.swift` |
 | OPEN-APPS-1 | `client-open-apps-rows`, `client-open-apps-quit` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |
 | OPEN-APPS-2 | `client-open-apps-reason`, `client-open-apps-refused` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |
