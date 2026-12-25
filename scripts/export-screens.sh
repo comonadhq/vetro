@@ -37,7 +37,7 @@ registry_names() {
 }
 
 lists_name() {
-  printf '%s\n' "$1" | grep -qxF -- "$2"
+  grep -qxF -- "$2" <<<"$1"
 }
 
 joined() {
