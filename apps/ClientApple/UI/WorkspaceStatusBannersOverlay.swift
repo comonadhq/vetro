@@ -57,6 +57,10 @@ struct WorkspaceStatusBannersOverlay: View {
                     store.dismissHostUpdateCompletionNotice()
                 }
             }
+        } else if store.gamepad.offersController, !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot { GamepadOffer(store: store) }
+        } else if store.screenSetup.hasGamepad {
+            EmptyView()
         } else if store.drawsWithPencil, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {
                 ModeBadge(function: .pencil, stopLabel: "Stop Drawing With Pencil", onStop: store.endPencil)

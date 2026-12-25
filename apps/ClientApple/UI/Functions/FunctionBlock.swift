@@ -137,6 +137,10 @@ struct FunctionNeed: Sendable {
         facts.isPencilKnown ? facts.controlBlock : .olderMacApp
     }
 
+    static let gamepad = Self { facts, _ in
+        facts.isGamepadKnown ? facts.controlBlock : .olderMacApp
+    }
+
     static let simulator = Self { facts, _ in
         switch facts.simulator {
         case nil: .olderMacApp
@@ -195,6 +199,7 @@ struct FunctionFacts: Equatable, Sendable {
     var hasFullPlan = false
     var simulator: SimulatorState? = .ready
     var isPencilKnown = true
+    var isGamepadKnown = true
     var connectedMacKey: String?
     var silentMacs: Set<String> = []
 }
@@ -294,6 +299,7 @@ extension WorkspaceStore {
             hasFullPlan: !entitlementSnapshot.mode.requiresSubscriptionCheck || entitlementSnapshot.plan == .once,
             simulator: simulatorState,
             isPencilKnown: isPencilKnown,
+            isGamepadKnown: isGamepadKnown,
             connectedMacKey: activeConnectedHostPublicKeyHex,
             silentMacs: Set(macChoices.filter { !$0.canSwitch && !$0.isPresent }.map(\.id))
         )

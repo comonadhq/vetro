@@ -88,6 +88,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `#165` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 35 (`pencil`) inside `v1Baseline`. `InputEvent` adds tag 22 with a phase byte, a count byte and 14 bytes for each sample. A sample has 2 `Float` values in `0...1`, then the pressure, the altitude and the azimuth as `UInt16`. Phases 1 to 6 are `hover`, `down`, `move`, `up`, `cancel` and `leave`. A hover has 1 sample, `cancel` and `leave` have 0, and the others have 1 to 32. Any other count or phase fails with `valueOutOfRange`.
 
+> Amended 2026-12-25: `#247` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 36 (`gamepad`) inside `v1Baseline`. `InputEvent` adds tag 23 for the mouse of a game. Its kind byte is 1 for a turn with 2 `Int16` deltas, or 2 for a mouse button with a button byte and a `Bool`. Tag 24 has the full state of a gamepad in 12 bytes. First come 4 `Int16` axes in `-32767...32767`, and up is positive. Then come 2 trigger bytes and a `UInt16` with 14 button bits. Any other kind, button or value fails with `valueOutOfRange`. No Client sends tag 24 yet, because it waits for the probe of `#106`.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

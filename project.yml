@@ -538,6 +538,9 @@ targets:
         NSFaceIDUsageDescription: "Vetro uses Face ID to lock remote Mac sessions and hide desktop previews when backgrounded."
         NSBonjourServices:
           - _vetro._udp
+        GCSupportsControllerUserInteraction: true
+        GCSupportedGameControllers:
+          - ProfileName: ExtendedGamepad
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "$(VETRO_CLIENT_BUNDLE_IDENTIFIER)"

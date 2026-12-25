@@ -250,10 +250,14 @@ extension WorkspaceStore {
         if closesKeyboard {
             setMouseButtonFromKey(isDown: false)
         }
-        guard previous.model != next.model || previous.view != next.view else {
+        guard previous.model != next.model || previous.view != next.view || previous.hasGamepad != next.hasGamepad
+        else {
             return
         }
         releaseHeldTouches()
+        if next.hasGamepad, !previous.hasGamepad {
+            startGamepad()
+        }
         guard previous.model != next.model else {
             return
         }

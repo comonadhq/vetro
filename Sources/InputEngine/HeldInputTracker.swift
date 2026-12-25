@@ -15,6 +15,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     public internal(set) var lastPointerY: Double = 0
     var fingerGesture = FingerGesture.none
     var heldPen = HeldPen.away
+    var gamepad = GamepadState.neutral
     private var pendingContentZoomDelta: Double = 0
     private var scroll = OpenScroll()
     private var scrollSum = ScrollSum()
@@ -27,7 +28,7 @@ public struct HeldInputTracker: Equatable, Sendable {
 
     public var hasHeldInputs: Bool {
         !heldKeys.isEmpty || !heldMouseButtons.isEmpty || !activeModifiers.isEmpty || scroll.isOpen
-            || fingerGesture != .none || heldPen != .away
+            || fingerGesture != .none || heldPen != .away || gamepad != .neutral
     }
 
     public mutating func translate(_ event: InputEvent, bounds: DisplayBounds) -> [InjectedHIDAction] {
@@ -67,7 +68,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         }
     }
 
-    private var isPointerTaken: Bool {
+    var isPointerTaken: Bool {
         if case .mirrored = fingerGesture { true } else { heldPen.isDown }
     }
 
@@ -83,7 +84,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         return [.mouseMove(x: x, y: y, modifiers: activeModifiers)]
     }
 
-    private mutating func translatePointerButton(
+    mutating func translatePointerButton(
         button: MouseButton,
         isDown: Bool,
         x: Double,
@@ -205,7 +206,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     }
 
     public mutating func releaseAllActions() -> [InjectedHIDAction] {
-        var actions = releasePen() + liftMouseButtons()
+        var actions = releasePen() + releaseGamepad() + liftMouseButtons()
         for scancode in heldKeys.sorted() {
             actions.append(.key(scancode: scancode, isDown: false, modifiers: []))
         }
@@ -233,7 +234,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         DictationChunker.stripLineBreaks(text)
     }
 
-    private var primaryHeldMouseButton: MouseButton? {
+    var primaryHeldMouseButton: MouseButton? {
         MouseButton.allCases.first(where: heldMouseButtons.contains)
     }
 }

@@ -270,6 +270,7 @@ extension WorkspaceRootView {
                 || isMacPanelPresented
                 || store.menus.isSheetPresented
                 || store.productivity.shortcutEditor != nil
+                || store.gamepad.isSheetPresented
                 || store.pairingEntry != nil
                 || showingFileImporter
                 || store.tailnetSignInSheet != nil

@@ -34,6 +34,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
     private(set) var physicalModifiers: KeyModifiers = []
     private(set) var onScreenModifiers: KeyModifiers = []
     private(set) var heldOnScreenModifiers: [UInt16: KeyModifiers] = [:]
+    var gameKeys: Set<UInt16> = []
     private var modifierHolders: [ToolbarModifierKey: Set<ModifierHolder>] = [:]
     private var tapModifiers: [UInt16: KeyModifiers] = [:]
     private var modifiersAtPress: [UInt16: KeyModifiers] = [:]
@@ -55,7 +56,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
     }
 
     var heldScancodes: Set<UInt16> {
-        physicalHeldScancodes.union(heldOnScreenModifiers.keys)
+        physicalHeldScancodes.union(heldOnScreenModifiers.keys).union(gameKeys)
     }
 
     var activeHeldOnScreenModifiers: KeyModifiers {
@@ -63,7 +64,9 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
     }
 
     var activeModifiers: KeyModifiers {
-        physicalModifiers.union(activeHeldOnScreenModifiers)
+        gameKeys.compactMap(Self.modifierBit).reduce(physicalModifiers.union(activeHeldOnScreenModifiers)) {
+            $0.union($1)
+        }
     }
 
     var effectiveOnScreenModifiers: KeyModifiers {
@@ -78,7 +81,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
             return []
         }
         let alreadyHeldPhysically = physicalHeldScancodes.contains(scancode)
-        let alreadyHeldOnScreen = heldOnScreenModifiers[scancode] != nil
+        let alreadyHeldOnScreen = heldOnScreenModifiers[scancode] != nil || gameKeys.contains(scancode)
         let token: UInt64
         if alreadyHeldPhysically, let existingToken = physicalKeyDownTokens[scancode] {
             token = existingToken
@@ -111,7 +114,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         physicalKeyDownTokens.removeValue(forKey: scancode)
         let wasHeld = physicalHeldScancodes.remove(scancode) != nil
         physicalModifiers = modifiers
-        guard wasHeld, heldOnScreenModifiers[scancode] == nil else {
+        guard wasHeld, heldOnScreenModifiers[scancode] == nil, !gameKeys.contains(scancode) else {
             return []
         }
         let combined = activeModifiers
@@ -140,6 +143,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         physicalModifiers = []
         onScreenModifiers = []
         heldOnScreenModifiers.removeAll()
+        gameKeys.removeAll()
         modifierHolders.removeAll()
         if !releasedEvents.isEmpty {
             counters.syntheticReleasesCount += releasedEvents.count
@@ -167,7 +171,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         }
     }
 
-    private static func modifierBit(for scancode: UInt16) -> KeyModifiers? {
+    static func modifierBit(for scancode: UInt16) -> KeyModifiers? {
         switch scancode {
         case MacKeycodeMap.shift, 0x3C: .shift
         case MacKeycodeMap.control, 0x3E: .control
@@ -207,6 +211,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
             return []
         }
         let alreadyHeldPhysically = physicalHeldScancodes.contains(modifier.scancode)
+            || gameKeys.contains(modifier.scancode)
         heldOnScreenModifiers[modifier.scancode] = modifier.keyModifier
         guard !alreadyHeldPhysically else {
             return []
@@ -223,7 +228,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         modifierHolders[modifier]?.remove(holder)
         guard modifierHolders[modifier]?.isEmpty != false,
               heldOnScreenModifiers.removeValue(forKey: modifier.scancode) != nil,
-              !physicalHeldScancodes.contains(modifier.scancode) else {
+              !physicalHeldScancodes.contains(modifier.scancode), !gameKeys.contains(modifier.scancode) else {
             return []
         }
         counters.keysReleasedCount += 1

@@ -93,6 +93,7 @@ final class ClientProductivityState {
     var isShortcutBarVisible = false
     var devices = ClientDevices()
     @ObservationIgnored var deviceTouches = DeviceTouches()
+    @ObservationIgnored let gamepadLook = GamepadLook()
     var menus = ClientMenuState()
     var shortcutKeys = ShortcutBarKeys()
     @ObservationIgnored var shortcutKeysHost: String?
@@ -328,6 +329,7 @@ extension WorkspaceStore {
         productivity.frontmostAppBundleID = nil
         productivity.hasFrontmostAppReport = false
         productivity.devices.simulator = .notInFront
+        endGamepadForSessionEnd()
         productivity.activeShortcutPreset = .universal
         productivity.isSleepConfirmationPresented = false
         productivity.pendingPowerActionRequestID = nil

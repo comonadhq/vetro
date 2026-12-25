@@ -99,12 +99,8 @@ public extension InputEngine {
     ) throws(InputEngineError) {
         try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
         let geometry = try readySurface(revision: input.surfaceRevision, sessionID: sessionID)
-        if case let .device(.simulatorFingers(fingers)) = input.event {
-            try injectSimulatorFingers(fingers, geometry: geometry)
-            return
-        }
-        if case let .device(.pencil(pencil)) = input.event {
-            try injectPencil(pencil, geometry: geometry)
+        if case let .device(device) = input.event {
+            try injectDevice(device, geometry: geometry)
             return
         }
         if case let .contentZoom(phase, magnificationDelta) = input.event {
@@ -115,6 +111,22 @@ public extension InputEngine {
             return
         }
         try inject(translateForSurface(input.event, geometry: geometry))
+    }
+
+    private func injectDevice(
+        _ input: DeviceInput,
+        geometry: InputSurfaceGeometry
+    ) throws(InputEngineError) {
+        switch input {
+        case let .simulatorFingers(fingers):
+            try injectSimulatorFingers(fingers, geometry: geometry)
+        case let .pencil(pencil):
+            try injectPencil(pencil, geometry: geometry)
+        case let .gameMouse(mouse):
+            try injectGameMouse(mouse, geometry: geometry)
+        case let .gamepad(state):
+            try injectGamepad(state, geometry: geometry)
+        }
     }
 
     func readySurface(revision: UInt64, sessionID: UUID) throws(InputEngineError) -> InputSurfaceGeometry {

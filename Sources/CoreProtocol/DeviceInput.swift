@@ -23,16 +23,21 @@ public struct SimulatorFingers: Equatable, Sendable {
 public enum DeviceInput: Equatable, Sendable {
     case simulatorFingers(SimulatorFingers?)
     case pencil(PencilInput)
+    case gameMouse(GameMouse)
+    case gamepad(GamepadState)
 
     enum Tag: UInt8 {
         case simulatorFingers = 21
         case pencil = 22
+        case gameMouse = 23
+        case gamepad = 24
     }
 
     var feature: ProtocolFeatureSet {
         switch self {
         case .simulatorFingers: .simulatorFingers
         case .pencil: .pencil
+        case .gameMouse, .gamepad: .gamepad
         }
     }
 
@@ -47,6 +52,12 @@ public enum DeviceInput: Equatable, Sendable {
         case let .pencil(input):
             writer.writeUInt8(Tag.pencil.rawValue)
             try input.encode(into: &writer)
+        case let .gameMouse(mouse):
+            writer.writeUInt8(Tag.gameMouse.rawValue)
+            mouse.encode(into: &writer)
+        case let .gamepad(state):
+            writer.writeUInt8(Tag.gamepad.rawValue)
+            try state.encode(into: &writer)
         }
     }
 
@@ -60,6 +71,10 @@ public enum DeviceInput: Equatable, Sendable {
             return try .simulatorFingers(SimulatorFingers(first: first, second: reader.readTouchPoint()))
         case .pencil:
             return try .pencil(PencilInput.decode(&reader))
+        case .gameMouse:
+            return try .gameMouse(GameMouse.decode(&reader))
+        case .gamepad:
+            return try .gamepad(GamepadState.decode(&reader))
         }
     }
 }

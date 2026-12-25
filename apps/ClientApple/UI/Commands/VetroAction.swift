@@ -3,15 +3,22 @@ import SwiftUI
 struct VetroAction: Identifiable {
     let function: VetroFunction
     var isOn = false
+    var closesPanel = false
     let run: @MainActor () async -> Void
 
     var id: String {
         function.id
     }
 
-    init(_ function: VetroFunction, isOn: Bool = false, run: @escaping @MainActor () async -> Void) {
+    init(
+        _ function: VetroFunction,
+        isOn: Bool = false,
+        closesPanel: Bool = false,
+        run: @escaping @MainActor () async -> Void
+    ) {
         self.function = function
         self.isOn = isOn
+        self.closesPanel = closesPanel
         self.run = run
     }
 }
@@ -23,7 +30,10 @@ extension WorkspaceStore {
             VetroAction(.clipboardSync, isOn: isClipboardSyncEnabled) {
                 await self.setClipboardSyncEnabled(!self.isClipboardSyncEnabled)
             },
-            VetroAction(.shortcutBar, isOn: isShortcutBarVisible) { self.toggleShortcutBar() }
+            VetroAction(.shortcutBar, isOn: isShortcutBarVisible) { self.toggleShortcutBar() },
+            VetroAction(.gamepad, isOn: screenSetup.hasGamepad, closesPanel: true) {
+                self.setGamepad(isOn: !self.screenSetup.hasGamepad)
+            }
         ] + (macUnlockAuthenticator.isSupportedDevice ? [] : [pencilSwitch])
             + (showsSimulatorSwitch ? [simulatorSwitch] : [])
     }

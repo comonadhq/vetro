@@ -1,0 +1,43 @@
+import CoreGraphics
+
+extension FoldGeometrySnapshot {
+    func playing(hasGamepad: Bool) -> Self {
+        guard hasGamepad else {
+            return self
+        }
+        let hasLowerHalf = observation.divisionRegion?.orientation == .horizontal
+        var next = self
+        next.hasGamepad = true
+        next.isKeyboardShown = false
+        next.showsShortcutBar = false
+        next.view = containerSize.height > containerSize.width || hasLowerHalf ? .split : .full
+        return next
+    }
+}
+
+extension FoldGeometryAdapter {
+    static func gamepadArea(of layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGRect {
+        let margin = GamepadLayout.sideMargin
+        let safeArea = snapshot.safeArea
+        let board = layout.trackpadFrame ?? CGRect(
+            x: 0,
+            y: safeArea.top,
+            width: snapshot.containerSize.width,
+            height: snapshot.containerSize.height - safeArea.top
+        )
+        let left = max(board.minX, safeArea.leading, margin)
+        let right = min(board.maxX, snapshot.containerSize.width - max(safeArea.trailing, margin))
+        let bottom = min(board.maxY, snapshot.containerSize.height - safeArea.bottom)
+        return CGRect(x: left, y: board.minY, width: right - left, height: bottom - board.minY)
+    }
+
+    static func toolButtonFrame(for layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGRect {
+        let center = toolButtonCenter(for: layout, snapshot: snapshot)
+        return CGRect(
+            x: center.x - toolButtonSize / 2,
+            y: center.y - toolButtonSize / 2,
+            width: toolButtonSize,
+            height: toolButtonSize
+        )
+    }
+}

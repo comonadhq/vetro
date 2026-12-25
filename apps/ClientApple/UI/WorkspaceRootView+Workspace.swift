@@ -20,6 +20,7 @@ extension WorkspaceRootView {
             return nil
         }
         return store.displayFocusState.surfaceNoticeBanner ?? store.macUnlockState.noticeMessage
+            ?? (store.gamepad.offersController ? GamepadOffer.question : nil)
     }
 
     func connectedWorkspace(hostName: String) -> some View {
@@ -56,14 +57,7 @@ extension WorkspaceRootView {
                 observedHingeAngleDegrees = angle
             }
         )
-        .modifier(
-            HardwareInputObserverModifier { isConnected, hasKeyboard in
-                guard observesHardwareInput else {
-                    return
-                }
-                store.hardwareChanged(hasInput: isConnected, hasKeyboard: hasKeyboard, isPad: isPadIdiom)
-            }
-        )
+        .modifier(HardwareObserverModifier(store: store, isObserving: observesHardwareInput, isPad: isPadIdiom))
         .onChange(of: isToolFanOpen, initial: true) { _, isOpen in
             store.toolFanChanged(isOpen: isOpen)
         }
@@ -126,7 +120,7 @@ extension WorkspaceRootView {
             showsShortcutBar: store.isShortcutBarVisible,
             phoneKeyboardHeight: store.shownKeyboard == .phone ? phoneKeyboardHeight(on: screen) : nil,
             isLeftHanded: store.isLeftHanded
-        )
+        ).playing(hasGamepad: store.screenSetup.hasGamepad)
     }
 
     func workspaceRegions(places: SessionPlaces, hostName: String) -> some View {
@@ -145,7 +139,25 @@ extension WorkspaceRootView {
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
                 .placed(.picture, in: places)
                 if !isPrivacyLocked {
-                    controls(places: places)
+                    if places.snapshot.hasGamepad {
+                        GamepadView(
+                            store: store,
+                            layout: GamepadLayout(
+                                area: FoldGeometryAdapter.gamepadArea(of: layout, snapshot: places.snapshot),
+                                reserved: [places.frame(of: .toolButton)].compactMap(\.self),
+                                moves: store.gamepad.settings.moves
+                            ),
+                            board: layout.trackpadFrame,
+                            readsTilt: observesHardwareInput
+                        )
+                        .frame(
+                            width: places.snapshot.containerSize.width,
+                            height: places.snapshot.containerSize.height
+                        )
+                        .transition(.opacity)
+                    } else {
+                        controls(places: places)
+                    }
                     if layout.dividerFrame != nil {
                         SplitDividerView(
                             share: $pictureShare,
@@ -289,10 +301,13 @@ extension WorkspaceRootView {
         store.finishPhoneText()
         switch tool {
         case .mac:
+            store.endGamepad()
             isMacPanelPresented = true
         case .windows:
+            store.endGamepad()
             store.displayFocusState.isDisplayFocusSheetPresented = true
         case .commands:
+            store.endGamepad()
             store.openMenuSearch()
         case .pointer, .touch, .split, .keyboard:
             withAnimation(Self.layoutAnimation(reduceMotion: reduceMotion)) {

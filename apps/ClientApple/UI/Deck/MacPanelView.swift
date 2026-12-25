@@ -85,9 +85,17 @@ struct MacPanelView: View {
                 FunctionSwitch(
                     item.function,
                     block: item.function.block(facts),
-                    isOn: Binding(get: { item.isOn }, set: { _ in Task { await item.run() } })
+                    isOn: Binding(get: { item.isOn }, set: { _ in change(item) })
                 )
             }
+        }
+    }
+
+    private func change(_ item: VetroAction) {
+        if item.closesPanel {
+            closeThen { Task { await item.run() } }
+        } else {
+            Task { await item.run() }
         }
     }
 

@@ -120,11 +120,12 @@ struct FunctionStart {
         Self(
             "store.macSwitches",
             in: "MacPanelView.swift",
-            of: ["macSound", "clipboardSync", "shortcutBar", "pencil", "simulatorFingers"]
+            of: ["macSound", "clipboardSync", "shortcutBar", "gamepad", "pencil", "simulatorFingers"]
         ),
         Self("setAudioEnabled(", in: "VetroAction.swift", of: ["macSound"]),
         Self("setClipboardSyncEnabled(", in: "VetroAction.swift", of: ["clipboardSync"]),
         Self("toggleShortcutBar(", in: "VetroAction.swift", of: ["shortcutBar"]),
+        Self("setGamepad(", in: "VetroAction.swift", of: ["gamepad"]),
         Self("setPencil(", in: "VetroAction.swift", of: ["pencil"]),
         Self("setSimulatorFingers(", in: "VetroAction.swift", of: ["simulatorFingers"]),
         Self("store.sendClipboardAction", in: "MacPanelView.swift", of: ["sendClipboard"]),

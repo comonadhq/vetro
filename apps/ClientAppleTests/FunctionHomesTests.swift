@@ -81,7 +81,7 @@ struct FunctionHomesTests {
     func eachSwitchChangesItsOwnState() async throws {
         let phone = try await makeDisplayFocusClientFixture()
         let store = phone.store
-        #expect(store.macSwitches.map(\.function) == [.macSound, .clipboardSync, .shortcutBar])
+        #expect(store.macSwitches.map(\.function) == [.macSound, .clipboardSync, .shortcutBar, .gamepad])
         for index in store.macSwitches.indices {
             let before = store.macSwitches.map(\.isOn)
             await store.macSwitches[index].run()

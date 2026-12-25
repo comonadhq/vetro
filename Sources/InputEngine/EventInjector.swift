@@ -60,6 +60,7 @@ public enum InjectedHIDAction: Equatable, Sendable {
     case systemDefinedKey(keyType: Int32, isDown: Bool)
     case magnify(phase: ContentZoomPhase, magnificationDelta: Double)
     case pen(PenAction, modifiers: KeyModifiers)
+    case game(GameAction)
 
     public static func mouseButton(
         button: MouseButton,
@@ -93,7 +94,11 @@ public protocol HIDEventInjector: Sendable {
     public struct CGEventInjector: HIDEventInjector {
         private static let appsApplicationURL = URL(fileURLWithPath: "/System/Applications/Apps.app")
 
-        public init() {}
+        let gamepad: (any VirtualGamepadPort)?
+
+        public init(gamepad: (any VirtualGamepadPort)? = nil) {
+            self.gamepad = gamepad
+        }
 
         public func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
             switch action {
@@ -148,6 +153,8 @@ public protocol HIDEventInjector: Sendable {
                 )
             case let .pen(action, modifiers):
                 try postPen(action, modifiers: modifiers)
+            case let .game(action):
+                try postGame(action)
             }
         }
 
@@ -267,21 +274,6 @@ public protocol HIDEventInjector: Sendable {
                 phase: scroll.phase
             ) else {
                 throw .eventCreationFailed("failed to construct scroll CGEvent")
-            }
-            event.post(tap: .cghidEventTap)
-        }
-
-        private func postMagnifyEvent(
-            source: CGEventSource,
-            phase: ContentZoomPhase,
-            magnificationDelta: Double
-        ) throws(InputEngineError) {
-            guard let event = MagnifyEventSPI.makeMagnifyEvent(
-                source: source,
-                phase: phase,
-                magnificationDelta: magnificationDelta
-            ) else {
-                throw .eventCreationFailed("magnify SPI unavailable")
             }
             event.post(tap: .cghidEventTap)
         }

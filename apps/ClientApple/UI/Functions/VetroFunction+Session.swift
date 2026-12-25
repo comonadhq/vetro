@@ -7,8 +7,8 @@ extension VetroFunction {
     ]
     static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
     static let thisMac = [
-        switchMac, macSound, clipboardSync, shortcutBar, pencil, simulatorFingers, sendClipboard, sendFile, zoom,
-        trackingSpeed, macResources, clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
+        switchMac, macSound, clipboardSync, shortcutBar, gamepad, pencil, simulatorFingers, sendClipboard, sendFile,
+        zoom, trackingSpeed, macResources, clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
     ]
 
     static let notedInThisMac = thisMac.filter { ![.pencil, .simulatorFingers].contains($0) }
@@ -163,6 +163,15 @@ extension VetroFunction {
         title: "Shortcut Bar",
         sentence: "Shows keys for the Mac app in front.",
         glyph: KitRowGlyph(systemImage: "command", tint: .blue)
+    )
+    static let gamepad = VetroFunction(
+        id: "gamepad",
+        place: .thisMac,
+        title: "Gamepad",
+        sentence: "Sticks and buttons play a Mac game. A paired controller works too.",
+        glyph: KitRowGlyph(systemImage: "gamecontroller.fill", tint: .green),
+        words: ["Game", "Controller", "Joystick"],
+        need: .gamepad
     )
     static let pencil = VetroFunction(
         id: "pencil",

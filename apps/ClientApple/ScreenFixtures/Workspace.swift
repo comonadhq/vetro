@@ -32,6 +32,9 @@
         case phoneKeyboardFull
         case simulator
         case pencil
+        case gamepad
+        case gamepadPlaces
+        case gamepadSettings
         case macPanelSimulator
 
         var body: some View {
@@ -50,6 +53,8 @@
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
+            case .gamepad, .gamepadPlaces, .gamepadSettings:
+                ScreenSetup(model: .touch, view: .full, isKeyboardShown: false, hasGamepad: true)
             case .fullTouch, .practiceTouch, .hold, .holdCorner, .hint, .simulator, .pencil:
                 ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
@@ -196,14 +201,20 @@
         }
 
         private static func showDevices(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
-            guard [.simulator, .macPanelSimulator, .pencil].contains(fixture) else {
+            guard [.simulator, .macPanelSimulator, .pencil, .gamepad, .gamepadPlaces, .gamepadSettings]
+                .contains(fixture)
+            else {
                 return
             }
             store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             store.productivity.devices = ClientDevices(
                 simulator: fixture == .simulator ? .ready : .needsNewerXcode,
                 wantsSimulatorFingers: fixture == .simulator,
-                wantsPencil: fixture == .pencil
+                wantsPencil: fixture == .pencil,
+                gamepad: ClientGamepad(
+                    isMoving: fixture == .gamepadPlaces,
+                    isSheetPresented: fixture == .gamepadSettings
+                )
             )
         }
 

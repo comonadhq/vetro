@@ -5,6 +5,7 @@ struct ClientDevices {
     var simulator = SimulatorState.notInFront
     var wantsSimulatorFingers = false
     var wantsPencil = false
+    var gamepad = ClientGamepad()
 }
 
 struct DeviceTouches {
@@ -12,6 +13,8 @@ struct DeviceTouches {
     var landing: Task<Void, Never>?
     var hasFingersOnTheMac = false
     var pencil = PencilTouches()
+    var gamepad = GamepadTouches()
+    var hasOfferedController = false
 }
 
 enum SimulatorFingersPreference {
@@ -30,7 +33,8 @@ extension InputEvent {
     var isRelease: Bool {
         switch self {
         case .pointerButton(_, isDown: false, _, _), .device(.simulatorFingers(nil)),
-             .device(.pencil(.up)), .device(.pencil(.cancel)), .device(.pencil(.leave)): true
+             .device(.pencil(.up)), .device(.pencil(.cancel)), .device(.pencil(.leave)),
+             .device(.gameMouse(.button(_, isDown: false))): true
         default: false
         }
     }
@@ -115,7 +119,7 @@ extension WorkspaceStore {
 
     func cancelDeviceTouches() -> [InputEvent] {
         defer { noteDeviceTouch() }
-        return cancelSimulatorFingers() + cancelPencil()
+        return cancelSimulatorFingers() + cancelPencil() + cancelGamepad()
     }
 
     private func cancelSimulatorFingers() -> [InputEvent] {
@@ -138,6 +142,10 @@ extension WorkspaceStore {
             productivity.deviceTouches.hasFingersOnTheMac = fingers != nil
         case let .pencil(input):
             recordDispatchedPencil(input)
+        case let .gameMouse(mouse):
+            recordDispatchedGameMouse(mouse)
+        case .gamepad:
+            break
         }
     }
 
@@ -148,6 +156,10 @@ extension WorkspaceStore {
             return productivity.deviceTouches.hasFingersOnTheMac
         case let .pencil(pencil):
             return shouldForwardPencilRelease(pencil)
+        case let .gameMouse(mouse):
+            return shouldForwardGameMouseRelease(mouse)
+        case .gamepad:
+            return true
         }
     }
 

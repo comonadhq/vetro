@@ -30,6 +30,7 @@ extension WorkspaceStore {
             productivity.hasFrontmostAppReport = true
             nameAppOfOpenEditor(bundleID)
         }
+        loadGamepadSettings()
         askForRecentWindowsSoon()
         if menus.isSheetPresented {
             productivity.menus.outcome = nil

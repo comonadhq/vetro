@@ -68,6 +68,7 @@
     "docs/reference/mouse-buttons-contract.md",
     "docs/reference/simulator-fingers-contract.md",
     "docs/reference/pencil-contract.md",
+    "docs/reference/gamepad-contract.md",
     "docs/reference/b20-s15-ipad-first-screen-contract.md",
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
@@ -353,6 +354,13 @@
     "apps/ClientAppleTests/PencilTests.swift",
     "Tests/CoreProtocolTests/PencilProtocolTests.swift",
     "apps/ClientAppleTests/PencilTests+Hand.swift",
+    "apps/ClientAppleTests/GamepadLayoutTests.swift",
+    "apps/ClientAppleTests/GamepadPlaceTests.swift",
+    "apps/ClientAppleTests/GamepadTests.swift",
+    "apps/ClientAppleTests/GamepadEngineTests.swift",
+    "Tests/InputEngineTests/GameMouseTests.swift",
+    "Tests/InputEngineTests/GamepadReportTests.swift",
+    "Tests/CoreProtocolTests/GamepadProtocolTests.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
@@ -4146,6 +4154,71 @@
         "pencil-wire-limit",
         "pencil-negotiated",
         "pencil-sample-range"
+      ]
+    },
+    {
+      "criterion": "PAD-FORM-1",
+      "controls": [
+        "gamepad-layout",
+        "gamepad-reach",
+        "gamepad-move",
+        "gamepad-hit",
+        "gamepad-screens",
+        "client-gamepad-app",
+        "client-gamepad-tap"
+      ]
+    },
+    {
+      "criterion": "PAD-KEYS-1",
+      "controls": [
+        "gamepad-left-stick",
+        "gamepad-right-stick",
+        "gamepad-aim",
+        "gamepad-many",
+        "gamepad-keys",
+        "gamepad-turn",
+        "gamepad-tilt",
+        "gamepad-feel",
+        "gamepad-key-file",
+        "client-gamepad-keys",
+        "client-gamepad-turn"
+      ]
+    },
+    {
+      "criterion": "PAD-CONTROLLER-1",
+      "controls": [
+        "client-gamepad-controller",
+        "client-gamepad-form",
+        "client-gamepad-offer"
+      ]
+    },
+    {
+      "criterion": "PAD-MAC-1",
+      "controls": [
+        "game-turn",
+        "game-turn-event",
+        "game-place",
+        "game-gate",
+        "gamepad-report"
+      ]
+    },
+    {
+      "criterion": "PAD-END-1",
+      "controls": [
+        "game-lift",
+        "gamepad-port",
+        "client-gamepad-release",
+        "client-gamepad-fault",
+        "client-gamepad-shared-key"
+      ]
+    },
+    {
+      "criterion": "PAD-WIRE-1",
+      "controls": [
+        "gamepad-wire",
+        "gamepad-wire-limit",
+        "gamepad-stick",
+        "gamepad-negotiated"
       ]
     },
     {
