@@ -7,12 +7,11 @@ extension VetroFunction {
     ]
     static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
     static let thisMac = [
-        switchMac, macSound, clipboardSync, shortcutBar, simulatorFingers, sendClipboard, sendFile, zoom, trackingSpeed,
-        macResources,
-        clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
+        switchMac, macSound, clipboardSync, shortcutBar, pencil, simulatorFingers, sendClipboard, sendFile, zoom,
+        trackingSpeed, macResources, clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
     ]
 
-    static let notedInThisMac = thisMac.filter { $0 != .simulatorFingers }
+    static let notedInThisMac = thisMac.filter { ![.pencil, .simulatorFingers].contains($0) }
 
     static let pointer = VetroFunction(
         id: "pointer",
@@ -164,6 +163,15 @@ extension VetroFunction {
         title: "Shortcut Bar",
         sentence: "Shows keys for the Mac app in front.",
         glyph: KitRowGlyph(systemImage: "command", tint: .blue)
+    )
+    static let pencil = VetroFunction(
+        id: "pencil",
+        place: .thisMac,
+        title: "Draw With Pencil",
+        sentence: "The Pencil draws with pressure and tilt. Fingers do nothing on the picture and the trackpad.",
+        glyph: KitRowGlyph(systemImage: "applepencil.tip", tint: .orange),
+        words: ["Apple Pencil", "Sign"],
+        need: .pencil
     )
     static let simulatorFingers = VetroFunction(
         id: "simulatorFingers",

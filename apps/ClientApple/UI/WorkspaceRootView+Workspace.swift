@@ -185,7 +185,8 @@ extension WorkspaceRootView {
             TrackpadSurfaceView(
                 store: store,
                 isInputEnabled: store.isEffectiveInputEnabled,
-                isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames
+                isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames,
+                mode: store.pictureMode
             )
             .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
             .placed(.trackpad, in: places)

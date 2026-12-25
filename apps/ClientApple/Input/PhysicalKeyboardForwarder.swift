@@ -26,6 +26,7 @@ enum OutboundPhysicalKeyDown: Equatable, Sendable {
 enum ModifierHolder: Hashable, Sendable {
     case finger
     case pointer(MouseButton)
+    case pencil
 }
 
 struct PhysicalKeyboardForwarder: Equatable, Sendable {
@@ -230,18 +231,30 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         return [.key(scancode: modifier.scancode, isDown: false, modifiers: activeModifiers)]
     }
 
+    private mutating func holdTappedModifiers(by holder: ModifierHolder) -> [InputEvent] {
+        pointerButtonDownCount += 1
+        let tapped = ToolbarModifierKey.allCases.filter { onScreenModifiers.contains($0.keyModifier) }
+        return tapped.flatMap { beginHeldOnScreenModifier($0, by: holder) }
+    }
+
+    private mutating func releaseTappedModifiers(of holder: ModifierHolder) -> [InputEvent] {
+        ToolbarModifierKey.allCases
+            .filter { modifierHolders[$0]?.contains(holder) == true }
+            .flatMap { endHeldOnScreenModifier($0, by: holder) }
+    }
+
     mutating func applyingTappedModifiers(to events: [InputEvent]) -> [InputEvent] {
         var result: [InputEvent] = []
         for event in events {
             switch event {
             case let .pointerButton(button, isDown: true, _, _):
-                pointerButtonDownCount += 1
-                let tapped = ToolbarModifierKey.allCases.filter { onScreenModifiers.contains($0.keyModifier) }
-                result += tapped.flatMap { beginHeldOnScreenModifier($0, by: .pointer(button)) } + [event]
+                result += holdTappedModifiers(by: .pointer(button)) + [event]
             case let .pointerButton(button, isDown: false, _, _):
-                let held = ToolbarModifierKey.allCases
-                    .filter { modifierHolders[$0]?.contains(.pointer(button)) == true }
-                result += [event] + held.flatMap { endHeldOnScreenModifier($0, by: .pointer(button)) }
+                result += [event] + releaseTappedModifiers(of: .pointer(button))
+            case .device(.pencil(.down)):
+                result += holdTappedModifiers(by: .pencil) + [event]
+            case .device(.pencil(.up)), .device(.pencil(.cancel)):
+                result += [event] + releaseTappedModifiers(of: .pencil)
             case .pointerMove, .scroll, .key, .dictatedText, .typedText, .systemAction, .contentZoom, .device:
                 result.append(event)
             }

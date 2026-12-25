@@ -31,6 +31,7 @@
         case workspacePhoneKeyboard = "workspace-phone-keyboard"
         case workspacePhoneKeyboardFull = "workspace-phone-keyboard-full"
         case workspaceSimulator = "workspace-simulator"
+        case workspacePencil = "workspace-pencil"
         case workspaceMacPanelSimulator = "workspace-mac-panel-simulator"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
@@ -179,6 +180,7 @@
             case .workspacePhoneKeyboard: WorkspaceFixture.phoneKeyboard
             case .workspacePhoneKeyboardFull: WorkspaceFixture.phoneKeyboardFull
             case .workspaceSimulator: WorkspaceFixture.simulator
+            case .workspacePencil: WorkspaceFixture.pencil
             case .workspaceMacPanelSimulator: WorkspaceFixture.macPanelSimulator
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual

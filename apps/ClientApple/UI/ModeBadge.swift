@@ -1,6 +1,8 @@
 import SwiftUI
 
-struct SimulatorFingersBadge: View {
+struct ModeBadge: View {
+    let function: VetroFunction
+    let stopLabel: LocalizedStringResource
     let onStop: () -> Void
 
     @State private var isOpen = true
@@ -9,9 +11,9 @@ struct SimulatorFingersBadge: View {
     var body: some View {
         Button(action: isOpen ? onStop : open) {
             HStack(spacing: 8) {
-                Image(systemName: VetroFunction.simulatorFingers.glyph.systemImage)
+                Image(systemName: function.glyph.systemImage)
                 if isOpen {
-                    Text(VetroFunction.simulatorFingers.title)
+                    Text(function.title)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     Image(systemName: "xmark")
@@ -31,8 +33,8 @@ struct SimulatorFingersBadge: View {
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityRepresentation {
-            Button("Stop Simulator Fingers", action: onStop)
-                .accessibilityIdentifier("workspace.simulatorFingers")
+            Button(action: onStop) { Text(stopLabel) }
+                .accessibilityIdentifier("workspace.mode.\(function.id)")
         }
         .task(id: isOpen) {
             guard isOpen, await (try? Task.sleep(for: .seconds(4))) != nil else {

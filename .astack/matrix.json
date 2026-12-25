@@ -67,6 +67,7 @@
     "docs/reference/b20-s14-mac-homes-contract.md",
     "docs/reference/mouse-buttons-contract.md",
     "docs/reference/simulator-fingers-contract.md",
+    "docs/reference/pencil-contract.md",
     "docs/reference/b20-s15-ipad-first-screen-contract.md",
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
@@ -347,6 +348,11 @@
     "apps/HostMacTests/HostSimulatorFingersTests.swift",
     "Tests/CoreProtocolTests/SimulatorFingersProtocolTests.swift",
     "apps/ClientAppleTests/FunctionSwitchTests.swift",
+    "Tests/InputEngineTests/PencilStrokeTests.swift",
+    "apps/ClientAppleTests/PencilStrokeEngineTests.swift",
+    "apps/ClientAppleTests/PencilTests.swift",
+    "Tests/CoreProtocolTests/PencilProtocolTests.swift",
+    "apps/ClientAppleTests/PencilTests+Hand.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
@@ -4088,6 +4094,58 @@
         "sim-state-wire",
         "sim-fingers-negotiated",
         "client-sim-older"
+      ]
+    },
+    {
+      "criterion": "PEN-STROKE-1",
+      "controls": [
+        "pencil-stroke-order",
+        "pencil-event",
+        "pencil-tilt",
+        "pencil-clicks",
+        "pencil-window",
+        "pencil-alone",
+        "pencil-engine-stroke",
+        "pencil-engine-long",
+        "client-pencil-stroke",
+        "client-pencil-hover",
+        "client-pencil-beside",
+        "client-pencil-other-message",
+        "client-pencil-typing"
+      ]
+    },
+    {
+      "criterion": "PEN-PALM-1",
+      "controls": [
+        "client-pencil-palm",
+        "client-pencil-other-hand",
+        "client-pencil-old-finger",
+        "client-pencil-zoom"
+      ]
+    },
+    {
+      "criterion": "PEN-MODE-1",
+      "controls": [
+        "client-pencil-off",
+        "client-pencil-tap"
+      ]
+    },
+    {
+      "criterion": "PEN-END-1",
+      "controls": [
+        "pencil-gate",
+        "pencil-laws",
+        "pencil-engine-cancel",
+        "client-pencil-release"
+      ]
+    },
+    {
+      "criterion": "PEN-WIRE-1",
+      "controls": [
+        "pencil-wire",
+        "pencil-wire-limit",
+        "pencil-negotiated",
+        "pencil-sample-range"
       ]
     },
     {

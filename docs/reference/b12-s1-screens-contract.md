@@ -39,6 +39,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `surface-notice` | W1 | The surface notice as rounded glass with a glyph, as many lines as the text needs and one action. |
 | Client | `workspace-blocked` | W1 | The banner names an open password field and the next step, and the button has an orange mark. |
 | Client | `workspace-simulator` | `#163` | The badge of Simulator Fingers over the Mac picture. |
+| Client | `workspace-pencil` | `#165` | The badge of Draw With Pencil over the Mac picture. |
 | Client | `workspace-mac-panel-simulator` | `#163` | This Mac with the dim switch and the reason for an older Xcode. |
 | Client | `workspace-locked` | `#238` | The banner names a locked Mac and the setting Unlock With iPhone. |
 | Client | `pair-mac` | P5, M1 | The scanner fills the sheet, with a rounded viewfinder and "Enter Details Instead". |

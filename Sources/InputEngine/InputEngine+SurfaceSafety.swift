@@ -103,6 +103,10 @@ public extension InputEngine {
             try injectSimulatorFingers(fingers, geometry: geometry)
             return
         }
+        if case let .device(.pencil(pencil)) = input.event {
+            try injectPencil(pencil, geometry: geometry)
+            return
+        }
         if case let .contentZoom(phase, magnificationDelta) = input.event {
             if case let .window(windowGeometry) = geometry, let checker = liveWindowChecker {
                 try validateLiveWindow(checker.validateWindow(windowGeometry, target: .frontmostApplication))

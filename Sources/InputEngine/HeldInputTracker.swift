@@ -14,6 +14,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     public internal(set) var lastPointerX: Double = 0
     public internal(set) var lastPointerY: Double = 0
     var fingerGesture = FingerGesture.none
+    var heldPen = HeldPen.away
     private var pendingContentZoomDelta: Double = 0
     private var scroll = OpenScroll()
     private var scrollSum = ScrollSum()
@@ -26,7 +27,7 @@ public struct HeldInputTracker: Equatable, Sendable {
 
     public var hasHeldInputs: Bool {
         !heldKeys.isEmpty || !heldMouseButtons.isEmpty || !activeModifiers.isEmpty || scroll.isOpen
-            || fingerGesture != .none
+            || fingerGesture != .none || heldPen != .away
     }
 
     public mutating func translate(_ event: InputEvent, bounds: DisplayBounds) -> [InjectedHIDAction] {
@@ -66,12 +67,12 @@ public struct HeldInputTracker: Equatable, Sendable {
         }
     }
 
-    private var isMirroring: Bool {
-        if case .mirrored = fingerGesture { true } else { false }
+    private var isPointerTaken: Bool {
+        if case .mirrored = fingerGesture { true } else { heldPen.isDown }
     }
 
     private mutating func translatePointerMove(x: Double, y: Double) -> [InjectedHIDAction] {
-        guard !isMirroring else {
+        guard !isPointerTaken else {
             return []
         }
         lastPointerX = x
@@ -88,7 +89,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         x: Double,
         y: Double
     ) -> [InjectedHIDAction] {
-        guard !isMirroring else {
+        guard !isPointerTaken else {
             return []
         }
         lastPointerX = x
@@ -204,10 +205,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     }
 
     public mutating func releaseAllActions() -> [InjectedHIDAction] {
-        var actions: [InjectedHIDAction] = []
-        for button in heldMouseButtons.sorted(by: { $0.rawValue < $1.rawValue }) {
-            actions.append(.mouseButton(button: button, isDown: false, x: lastPointerX, y: lastPointerY))
-        }
+        var actions = releasePen() + liftMouseButtons()
         for scancode in heldKeys.sorted() {
             actions.append(.key(scancode: scancode, isDown: false, modifiers: []))
         }
@@ -217,12 +215,18 @@ public struct HeldInputTracker: Equatable, Sendable {
         if let end = scroll.close() {
             actions.append(.scroll(ScrollInjection(deltaX: 0, deltaY: 0, isPrecise: true, phase: end)))
         }
-        heldMouseButtons.removeAll()
         heldKeys.removeAll()
         activeModifiers = []
         fingerGesture = .none
         pendingContentZoomDelta = 0
         return actions
+    }
+
+    mutating func liftMouseButtons() -> [InjectedHIDAction] {
+        defer { heldMouseButtons.removeAll() }
+        return heldMouseButtons.sorted { $0.rawValue < $1.rawValue }.map { button in
+            .mouseButton(button: button, isDown: false, x: lastPointerX, y: lastPointerY)
+        }
     }
 
     public static func stripLineBreaks(_ text: String) -> String {

@@ -32,7 +32,7 @@ final class KeyboardTouchController {
 
     func began(id: Int, at point: CGPoint, on placement: KeyboardPlacement, at time: TimeInterval) -> CGRect? {
         apply(engine.typeWaitingKeys())
-        guard let placed = plan(for: placement).key(at: point) else {
+        guard !store.isPencilInUse, let placed = plan(for: placement).key(at: point) else {
             return nil
         }
         began(id: id, key: placed.key, canBeMouseButton: true, at: time)

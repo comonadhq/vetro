@@ -57,8 +57,18 @@ struct WorkspaceStatusBannersOverlay: View {
                     store.dismissHostUpdateCompletionNotice()
                 }
             }
+        } else if store.drawsWithPencil, !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot {
+                ModeBadge(function: .pencil, stopLabel: "Stop Drawing With Pencil", onStop: store.endPencil)
+            }
         } else if store.usesSimulatorFingers, !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot { SimulatorFingersBadge(onStop: store.endSimulatorFingers) }
+            bannerSlot {
+                ModeBadge(
+                    function: .simulatorFingers,
+                    stopLabel: "Stop Simulator Fingers",
+                    onStop: store.endSimulatorFingers
+                )
+            }
         } else if showsGuide, let card = store.visibleGuideCard {
             WorkspaceGuideCard(store: store, card: card)
                 .background(measureBannerFrame)

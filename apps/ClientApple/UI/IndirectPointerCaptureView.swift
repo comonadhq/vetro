@@ -46,6 +46,7 @@ final class IndirectPointerCaptureUIView: UIView {
     var activeDragSurfaceRevision: UInt64?
     var isDragPriorityTouchSequence = false
     var mode: VetroFunction?
+    var isPencilTouching = false
     private var touchedSize = CGSize.zero
     private var touchedOrigin = CGPoint.zero
     var relativeHoldTimer: Timer?
@@ -113,7 +114,9 @@ final class IndirectPointerCaptureUIView: UIView {
             )
             store.enqueueIndirectPointerBegan(location: location, in: size, buttons: buttons, on: .picture)
         }
-        guard !takesSimulatorFingers(directTouches, phase: .began) else {
+        guard !takesPencil(directTouches, event: event, phase: .began),
+              !takesSimulatorFingers(directTouches, phase: .began)
+        else {
             return
         }
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
@@ -140,7 +143,9 @@ final class IndirectPointerCaptureUIView: UIView {
                 on: .picture
             )
         }
-        guard !takesSimulatorFingers(directTouches, phase: .moved) else {
+        guard !takesPencil(directTouches, event: event, phase: .moved),
+              !takesSimulatorFingers(directTouches, phase: .moved)
+        else {
             return
         }
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
@@ -175,7 +180,9 @@ final class IndirectPointerCaptureUIView: UIView {
                 on: .picture
             )
         }
-        guard !takesSimulatorFingers(directTouches, phase: .ended) else {
+        guard !takesPencil(directTouches, event: event, phase: .ended),
+              !takesSimulatorFingers(directTouches, phase: .ended)
+        else {
             return
         }
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
@@ -192,7 +199,9 @@ final class IndirectPointerCaptureUIView: UIView {
         if !indirectTouches.isEmpty {
             store.enqueueCancelIndirectPointerButtons()
         }
-        guard !takesSimulatorFingers(directTouches, phase: .cancelled) else {
+        guard !takesPencil(directTouches, event: event, phase: .cancelled),
+              !takesSimulatorFingers(directTouches, phase: .cancelled)
+        else {
             return
         }
         if isRelativeTrackpadModeActive {
@@ -230,6 +239,7 @@ final class IndirectPointerCaptureUIView: UIView {
         pencilHover.allowedTouchTypes = [UITouch.TouchType.pencil.rawValue as NSNumber]
         addGestureRecognizer(pencilHover)
         addInteraction(pointerInteraction)
+        addInteraction(UIPencilInteraction(delegate: self))
         let scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleIndirectScroll(_:)))
         scrollPan.allowedScrollTypesMask = .all
         scrollPan.allowedTouchTypes = []
@@ -245,7 +255,12 @@ final class IndirectPointerCaptureUIView: UIView {
     }
 
     @objc private func handlePencilHover(_ recognizer: UIHoverGestureRecognizer) {
-        hoverChanged(recognizer.state, at: recognizer.location(in: self), isPencil: true)
+        pencilHovers(
+            recognizer.state,
+            at: recognizer.location(in: self),
+            altitude: recognizer.altitudeAngle,
+            azimuth: recognizer.azimuthAngle(in: self)
+        )
     }
 
     func hoverChanged(_ state: UIGestureRecognizer.State, at point: CGPoint, isPencil: Bool) {
@@ -267,7 +282,7 @@ final class IndirectPointerCaptureUIView: UIView {
         store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
     }
 
-    private func pencilHoverChanged(isNear: Bool) {
+    func pencilHoverChanged(isNear: Bool) {
         guard store.screenState.isPencilNear != isNear else {
             return
         }

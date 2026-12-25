@@ -11,15 +11,20 @@ extension IndirectPointerCaptureUIView {
         )
     }
 
+    private var canZoomPicture: Bool {
+        store.isSceneActive
+            && !store.isModalPresented
+            && !store.faceIDLockController.shouldBlockVideoFrames
+            && !store.isPencilInUse
+    }
+
     func handlePinch(
         state: UIGestureRecognizer.State,
         scale: CGFloat,
         location: CGPoint,
         touchCount: Int
     ) {
-        let canZoom = store.isSceneActive
-            && !store.isModalPresented
-            && !store.faceIDLockController.shouldBlockVideoFrames
+        let canZoom = canZoomPicture
         switch state {
         case .began:
             beginPinch(at: location, touchCount: touchCount, canZoom: canZoom)
@@ -88,6 +93,9 @@ extension IndirectPointerCaptureUIView {
     }
 
     func shouldBlockPinch(touchCount: Int) -> Bool {
+        if store.drawsWithPencil {
+            return store.isPencilInUse
+        }
         if touchCount > 2 || directTouchIdentifiers.count >= 3 || (touchCount > 0 && store.usesSimulatorFingers) {
             return true
         }

@@ -25,6 +25,7 @@ enum FunctionBlock: Equatable, Sendable {
     case macDoesNotAnswer
     case simulatorNotInFront
     case needsNewerXcode
+    case onlyOnIPad
 
     var reason: LocalizedStringResource {
         switch self {
@@ -51,6 +52,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .macDoesNotAnswer: "This Mac does not answer now."
         case .simulatorNotInFront: "The iPhone Simulator is not in front on the Mac."
         case .needsNewerXcode: "This version of Xcode does not take two fingers."
+        case .onlyOnIPad: "This works only on iPad."
         }
     }
 
@@ -79,6 +81,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .macDoesNotAnswer: "Open This Mac to see the reason."
         case .simulatorNotInFront: "Open it on the Mac first."
         case .needsNewerXcode: "Update Xcode on the Mac to 27.3 or later."
+        case .onlyOnIPad: "Use an iPad with Apple Pencil."
         }
     }
 }
@@ -130,6 +133,10 @@ struct FunctionNeed: Sendable {
     static let unlockedMac = Self { facts, _ in facts.pictureBlock(for: [.screenLocked]) ?? facts.controlBlock }
     static let lockedMac = Self { facts, _ in facts.unlockBlock }
     static let macUpdate = Self { facts, _ in facts.isMacUpdateKnown ? facts.controlBlock : .olderMacApp }
+    static let pencil = Self { facts, _ in
+        facts.isPencilKnown ? facts.controlBlock : .olderMacApp
+    }
+
     static let simulator = Self { facts, _ in
         switch facts.simulator {
         case nil: .olderMacApp
@@ -187,6 +194,7 @@ struct FunctionFacts: Equatable, Sendable {
     var isSendingFile = false
     var hasFullPlan = false
     var simulator: SimulatorState? = .ready
+    var isPencilKnown = true
     var connectedMacKey: String?
     var silentMacs: Set<String> = []
 }
@@ -195,6 +203,9 @@ extension VetroFunction {
     func block(_ facts: FunctionFacts, mac: PairedHostRecord? = nil) -> FunctionBlock? {
         if self == .unlockMac, !facts.isIPhone {
             return .onlyOnIPhone
+        }
+        if self == .pencil, facts.isIPhone {
+            return .onlyOnIPad
         }
         if facts.isConnected, place == .firstScreen {
             return .needsNoSession
@@ -282,6 +293,7 @@ extension WorkspaceStore {
             isSendingFile: fileTransferMenuMode != .send,
             hasFullPlan: !entitlementSnapshot.mode.requiresSubscriptionCheck || entitlementSnapshot.plan == .once,
             simulator: simulatorState,
+            isPencilKnown: isPencilKnown,
             connectedMacKey: activeConnectedHostPublicKeyHex,
             silentMacs: Set(macChoices.filter { !$0.canSwitch && !$0.isPresent }.map(\.id))
         )

@@ -259,7 +259,8 @@ extension TrackpadControlUIView {
     }
 
     func shouldBlockPinch(touchCount: Int) -> Bool {
-        hasDragPinchPriority
+        (touchCount > 0 && store.drawsWithPencil)
+            || hasDragPinchPriority
             || touchCount > 2
             || touchIdentifiers.count >= 3
             || store.trackpadEngine.blocksPinch

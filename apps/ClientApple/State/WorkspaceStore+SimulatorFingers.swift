@@ -4,12 +4,14 @@ import Foundation
 struct ClientDevices {
     var simulator = SimulatorState.notInFront
     var wantsSimulatorFingers = false
+    var wantsPencil = false
 }
 
 struct DeviceTouches {
     var simulatorFingers = SimulatorFingerEngine()
     var landing: Task<Void, Never>?
     var hasFingersOnTheMac = false
+    var pencil = PencilTouches()
 }
 
 enum SimulatorFingersPreference {
@@ -27,7 +29,8 @@ enum SimulatorFingersPreference {
 extension InputEvent {
     var isRelease: Bool {
         switch self {
-        case .pointerButton(_, isDown: false, _, _), .device(.simulatorFingers(nil)): true
+        case .pointerButton(_, isDown: false, _, _), .device(.simulatorFingers(nil)),
+             .device(.pencil(.up)), .device(.pencil(.cancel)), .device(.pencil(.leave)): true
         default: false
         }
     }
@@ -49,11 +52,11 @@ extension WorkspaceStore {
 
     var usesSimulatorFingers: Bool {
         wantsSimulatorFingers && simulatorState == .ready
-            && connectionState.isConnected && isEffectiveInputEnabled
+            && connectionState.isConnected && isEffectiveInputEnabled && !drawsWithPencil
     }
 
     var pictureMode: VetroFunction? {
-        usesSimulatorFingers ? .simulatorFingers : nil
+        drawsWithPencil ? .pencil : usesSimulatorFingers ? .simulatorFingers : nil
     }
 
     var hasOtherPictureTouch: Bool {
@@ -63,7 +66,8 @@ extension WorkspaceStore {
     func applyDeviceMessage(_ message: DeviceMessage) {
         switch message {
         case let .simulatorState(state):
-            liftDeviceTouches()
+            let lift = cancelSimulatorFingers()
+            enqueueInputEvents(lift, allowWhileViewOnly: true, allowWhileUnfocused: true)
             productivity.devices.simulator = state
         }
     }
@@ -110,13 +114,19 @@ extension WorkspaceStore {
     }
 
     func cancelDeviceTouches() -> [InputEvent] {
+        defer { noteDeviceTouch() }
+        return cancelSimulatorFingers() + cancelPencil()
+    }
+
+    private func cancelSimulatorFingers() -> [InputEvent] {
         productivity.deviceTouches.landing?.cancel()
         defer { noteDeviceTouch() }
         return productivity.deviceTouches.simulatorFingers.cancel()
     }
 
-    private func noteDeviceTouch() {
+    func noteDeviceTouch() {
         let hasTouch = productivity.deviceTouches.simulatorFingers.mode != .idle
+            || productivity.deviceTouches.pencil.engine.mode == .down
         if screenState.hasDeviceTouch != hasTouch {
             screenState.hasDeviceTouch = hasTouch
         }
@@ -126,13 +136,18 @@ extension WorkspaceStore {
         switch input {
         case let .simulatorFingers(fingers):
             productivity.deviceTouches.hasFingersOnTheMac = fingers != nil
+        case let .pencil(input):
+            recordDispatchedPencil(input)
         }
     }
 
     func shouldForwardRelease(_ input: DeviceInput) -> Bool {
-        defer { recordDispatchedInput(input) }
-        return switch input {
-        case .simulatorFingers: productivity.deviceTouches.hasFingersOnTheMac
+        switch input {
+        case .simulatorFingers:
+            defer { recordDispatchedInput(input) }
+            return productivity.deviceTouches.hasFingersOnTheMac
+        case let .pencil(pencil):
+            return shouldForwardPencilRelease(pencil)
         }
     }
 

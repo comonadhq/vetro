@@ -31,6 +31,7 @@
         case phoneKeyboard
         case phoneKeyboardFull
         case simulator
+        case pencil
         case macPanelSimulator
 
         var body: some View {
@@ -49,7 +50,7 @@
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
-            case .fullTouch, .practiceTouch, .hold, .holdCorner, .hint, .simulator:
+            case .fullTouch, .practiceTouch, .hold, .holdCorner, .hint, .simulator, .pencil:
                 ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
             case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
@@ -109,7 +110,7 @@
                 host: studioHost,
                 flags: flags
             )
-            Self.showSimulator(for: fixture, in: initialStore)
+            Self.showDevices(for: fixture, in: initialStore)
             _store = State(initialValue: initialStore)
         }
 
@@ -194,14 +195,15 @@
             )
         }
 
-        private static func showSimulator(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
-            guard fixture == .simulator || fixture == .macPanelSimulator else {
+        private static func showDevices(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
+            guard [.simulator, .macPanelSimulator, .pencil].contains(fixture) else {
                 return
             }
             store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             store.productivity.devices = ClientDevices(
                 simulator: fixture == .simulator ? .ready : .needsNewerXcode,
-                wantsSimulatorFingers: fixture == .simulator
+                wantsSimulatorFingers: fixture == .simulator,
+                wantsPencil: fixture == .pencil
             )
         }
 

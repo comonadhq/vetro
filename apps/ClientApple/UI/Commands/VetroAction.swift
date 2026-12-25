@@ -24,7 +24,12 @@ extension WorkspaceStore {
                 await self.setClipboardSyncEnabled(!self.isClipboardSyncEnabled)
             },
             VetroAction(.shortcutBar, isOn: isShortcutBarVisible) { self.toggleShortcutBar() }
-        ] + (showsSimulatorSwitch ? [simulatorSwitch] : [])
+        ] + (macUnlockAuthenticator.isSupportedDevice ? [] : [pencilSwitch])
+            + (showsSimulatorSwitch ? [simulatorSwitch] : [])
+    }
+
+    private var pencilSwitch: VetroAction {
+        VetroAction(.pencil, isOn: wantsPencil) { self.setPencil(isOn: !self.wantsPencil) }
     }
 
     private var simulatorSwitch: VetroAction {

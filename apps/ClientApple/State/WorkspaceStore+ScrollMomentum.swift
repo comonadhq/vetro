@@ -129,6 +129,7 @@ extension WorkspaceStore {
         dispatchedHeldScancodes.removeAll()
         dispatchedHeldButtons.removeAll()
         productivity.deviceTouches.hasFingersOnTheMac = false
+        productivity.deviceTouches.pencil.onTheMac = .away
         lastDispatchedPointerPosition = nil
     }
 

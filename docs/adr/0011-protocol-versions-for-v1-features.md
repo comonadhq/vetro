@@ -86,6 +86,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `#163` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 34 (`simulatorFingers`) inside `v1Baseline`. `InputEvent` adds tag 21 with one Bool and, when it is true, 4 `Float` values in `0...1` for two fingers. `ControlMessage` adds tag 140 with 1 byte for the state of the Simulator. Byte 0 is `notInFront`, 1 is `ready`, 2 is `needsNewerXcode`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` checks the direction, the negotiation and bit 34. Tags 21 to 27 of `InputEvent` are in `DeviceInput`, and tags 140 to 159 of `ControlMessage` are in `DeviceMessage`, behind one case each.
 
+> Amended 2026-12-25: `#165` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 35 (`pencil`) inside `v1Baseline`. `InputEvent` adds tag 22 with a phase byte, a count byte and 14 bytes for each sample. A sample has 2 `Float` values in `0...1`, then the pressure, the altitude and the azimuth as `UInt16`. Phases 1 to 6 are `hover`, `down`, `move`, `up`, `cancel` and `leave`. A hover has 1 sample, `cancel` and `leave` have 0, and the others have 1 to 32. Any other count or phase fails with `valueOutOfRange`.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

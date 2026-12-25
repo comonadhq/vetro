@@ -188,7 +188,7 @@ extension TrackpadControlUIView {
     func partitionTouches(_ touches: Set<UITouch>) -> (finger: [UITouch], indirect: [UITouch]) {
         var finger: [UITouch] = []
         var indirect: [UITouch] = []
-        for touch in touches {
+        for touch in touches where !isIgnoredPalm(touch) {
             let kind: PointerTouchKind = switch touch.type {
             case .indirectPointer:
                 .indirectPointer
@@ -216,6 +216,12 @@ extension TrackpadControlUIView {
             x: sample.location.x + landingOrigin.x - origin.x,
             y: sample.location.y + landingOrigin.y - origin.y
         )
+    }
+
+    private func isIgnoredPalm(_ touch: UITouch) -> Bool {
+        let key = ObjectIdentifier(touch)
+        return touch.type == .direct && store.drawsWithPencil && touchIdentifiers[key] == nil
+            && !suppressedFingerTouches.contains(key)
     }
 
     func makeSamples(from touches: [UITouch]) -> [TrackpadTouchSample] {

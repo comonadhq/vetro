@@ -76,7 +76,7 @@ extension InputEngine {
     }
 }
 
-private extension InputSurfaceGeometry {
+extension InputSurfaceGeometry {
     func point(of finger: TouchPoint) -> GlobalPointerPoint? {
         switch self {
         case let .display(_, _, bounds):

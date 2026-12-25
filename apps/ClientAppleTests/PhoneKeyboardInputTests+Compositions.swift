@@ -17,12 +17,14 @@ extension PhoneKeyboardInputTests {
         }
     }
 
-    @Test("A click with Command keeps Command after an open composition [control:phone-keyboard-old-text-click]")
-    func commandClickAfterAComposition() async throws {
+    @Test(
+        "A click with Command keeps Command after an open composition [control:phone-keyboard-old-text-click]",
+        arguments: PhoneKeyboardInputTests.presses
+    )
+    func commandClickAfterAComposition(click: InputEvent) async throws {
         try await withPhone { phone in
             phone.input.compose("ni")
             phone.store.toggleOnScreenModifier(.command)
-            let click = InputEvent.pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5)
             phone.store.enqueueInputEvents([click])
             #expect(await phone.events().prefix(3) == [
                 .typedText("ni"),

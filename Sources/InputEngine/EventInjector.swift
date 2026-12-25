@@ -59,6 +59,7 @@ public enum InjectedHIDAction: Equatable, Sendable {
     case openAppsView
     case systemDefinedKey(keyType: Int32, isDown: Bool)
     case magnify(phase: ContentZoomPhase, magnificationDelta: Double)
+    case pen(PenAction, modifiers: KeyModifiers)
 
     public static func mouseButton(
         button: MouseButton,
@@ -145,10 +146,12 @@ public protocol HIDEventInjector: Sendable {
                     phase: phase,
                     magnificationDelta: magnificationDelta
                 )
+            case let .pen(action, modifiers):
+                try postPen(action, modifiers: modifiers)
             }
         }
 
-        private func requireEventSource() throws(InputEngineError) -> CGEventSource {
+        func requireEventSource() throws(InputEngineError) -> CGEventSource {
             guard let source = CGEventSource(stateID: .hidSystemState) else {
                 throw .eventCreationFailed("CGEventSource unavailable")
             }

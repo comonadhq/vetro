@@ -22,14 +22,17 @@ public struct SimulatorFingers: Equatable, Sendable {
 
 public enum DeviceInput: Equatable, Sendable {
     case simulatorFingers(SimulatorFingers?)
+    case pencil(PencilInput)
 
     enum Tag: UInt8 {
         case simulatorFingers = 21
+        case pencil = 22
     }
 
     var feature: ProtocolFeatureSet {
         switch self {
         case .simulatorFingers: .simulatorFingers
+        case .pencil: .pencil
         }
     }
 
@@ -41,6 +44,9 @@ public enum DeviceInput: Equatable, Sendable {
             for point in fingers.map({ [$0.first, $0.second] }) ?? [] {
                 try writer.writeTouchPoint(point)
             }
+        case let .pencil(input):
+            writer.writeUInt8(Tag.pencil.rawValue)
+            try input.encode(into: &writer)
         }
     }
 
@@ -52,11 +58,13 @@ public enum DeviceInput: Equatable, Sendable {
             }
             let first = try reader.readTouchPoint()
             return try .simulatorFingers(SimulatorFingers(first: first, second: reader.readTouchPoint()))
+        case .pencil:
+            return try .pencil(PencilInput.decode(&reader))
         }
     }
 }
 
-private extension BinaryWriter {
+extension BinaryWriter {
     mutating func writeTouchPoint(_ point: TouchPoint) throws(ProtocolError) {
         try InputEvent.validateNormalized(point.x, label: "x")
         try InputEvent.validateNormalized(point.y, label: "y")
@@ -65,7 +73,7 @@ private extension BinaryWriter {
     }
 }
 
-private extension BinaryReader {
+extension BinaryReader {
     mutating func readTouchPoint() throws(ProtocolError) -> TouchPoint {
         let point = try TouchPoint(x: readFloat(), y: readFloat())
         try InputEvent.validateNormalized(point.x, label: "x")

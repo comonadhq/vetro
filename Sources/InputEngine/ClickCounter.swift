@@ -44,6 +44,13 @@ struct ClickCounter {
     }
 
     mutating func counted(_ action: InjectedHIDAction, timing: ClickTiming) -> InjectedHIDAction {
+        if case let .pen(.down(point, _), modifiers) = action {
+            let click = MouseButtonInjection(button: .left, isDown: true, x: point.x, y: point.y)
+            return .pen(.down(point, clickCount: registerPress(click, timing: timing)), modifiers: modifiers)
+        }
+        if case let .pen(.up(point, _), modifiers) = action {
+            return .pen(.up(point, clickCount: releaseCount(for: .left)), modifiers: modifiers)
+        }
         guard case let .mouseButton(click) = action else {
             return action
         }
