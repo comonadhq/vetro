@@ -179,7 +179,6 @@ struct HostUnlockChallengeTests {
         for secret in ["Short-Pass!", Self.secret] {
             let copy = KeychainCopy(secret)
             let backend = SystemKeychainRecordBackend(
-                useDataProtectionKeychain: true,
                 environment: [:],
                 processEnvironment: [:],
                 operations: copy.operations

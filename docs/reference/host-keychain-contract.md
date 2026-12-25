@@ -1,0 +1,46 @@
+# The Host records in the Keychain
+
+This contract gives the facts of issue #106 for the Keychain. ADR 0013 records the decision.
+
+## Two Keychains
+
+- macOS has the login Keychain, which is a file, and the Data Protection Keychain. Only an app with an entitlement and a profile can save in the second one.
+- A query that names no Keychain searches both in an app with the entitlement. It searches only the login Keychain in an app with no entitlement.
+- The Host saves 8 records: its key, the paired devices, the revoke marks, the Tailscale key, 3 records of Cloudflare and the unlock password.
+
+## The rule
+
+- Each query names its Keychain (`apps/HostMac/Security/SystemKeychainRecordBackend.swift`). No entitlement changes the place of a record.
+- The Host reads and writes the login Keychain only. So a release with the entitlement keeps each Pairing.
+- When the login Keychain has no record, the Host looks into the other Keychain. A record there gives an error and no new key. When macOS cannot tell, the Host also gives an error.
+- Only an app with the entitlement sees a record in the other Keychain. So a version that moves a record leaves a marker in the login Keychain.
+- A delete tries both Keychains and reports each failure.
+- A write first looks for the marker below, and it never replaces the marker.
+
+## The marker of a moved record
+
+- A version that moves a record replaces the old copy with one byte, `0xFF` (`SystemKeychainRecordBackend.movedRecordMarker`). It never only deletes the old copy.
+- This release reads the marker as "a newer version moved the record". It makes no new key and shows no empty list of devices.
+- An earlier release does not know the marker, but it refuses this byte as each kind of record. So it also makes no new key.
+- An erase of a moved record fails when the Host cannot delete the moved copy. This is the case in an app with no entitlement. The marker stays, and the page says that the password is still in the Keychain.
+- When the Host cannot read the old record, it does not know if this is the marker. An erase then also fails and deletes nothing in the login Keychain.
+- No version moves a record yet. The marker must be in this release, because nobody can add it to this release later.
+
+## Limits
+
+- A newer version can stop after the copy and before the marker. A release with no entitlement does not see this copy, so its erase leaves the copy and reports nothing. The newer version must then finish the move or delete the copy.
+- After a reset of the login Keychain, a Host with no entitlement cannot know that a newer version moved the records. It then makes a new key.
+- Nobody ran a Host with the entitlement and a profile yet. The tests use a simulated Keychain with the answers that macOS 27.3 gave to a small program with no entitlement.
+- The move of the records to the Data Protection Keychain is issue #142.
+
+## Acceptance criteria
+
+- Given different data in both Keychains, when the Host reads its 8 records, then it gets the data of the login Keychain. Each query names its Keychain. A record that is only in the other Keychain, or that a newer version moved, gives an error and no new key [criterion:HID-KEYCHAIN-1].
+- Given an erase, then the Host tries both Keychains. It reports each failed delete, and each copy of a finished move that it cannot delete [criterion:HID-KEYCHAIN-2].
+
+## Tests
+
+| Criterion | Control | Test file |
+|---|---|---|
+| HID-KEYCHAIN-1 | `host-keychain-entitlement-independent`, `host-keychain-other-only`, `host-keychain-no-second-key`, `host-keychain-first-start`, `host-keychain-moved-marker`, `host-keychain-marker-unreadable` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
+| HID-KEYCHAIN-2 | `host-unlock-dual-keychain-erase`, `host-erase-keeps-marker` | `apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift` |

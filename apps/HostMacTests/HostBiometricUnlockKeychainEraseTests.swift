@@ -11,69 +11,56 @@ import Testing
 @MainActor
 struct HostBiometricUnlockKeychainEraseTests {
     @Test(
-        "Data Protection delete also deletes legacy Keychain item [control:host-unlock-dual-keychain-erase]"
+        "An erase tries both Keychains and reports each failed delete [control:host-unlock-dual-keychain-erase]"
     )
-    func dataProtectionDeleteAlsoDeletesLegacyKeychainItem() throws {
+    func eraseTriesBothKeychains() throws {
         let keychain = SimulatedDualKeychain()
-        let legacyBackend = SystemKeychainRecordBackend(
-            useDataProtectionKeychain: false,
-            environment: [:],
-            processEnvironment: [:],
-            operations: keychain.operations
+        let store = HostUnlockPasswordStore(backend: keychain.makeBackend())
+        let failure = HostUnlockPasswordStoreError.keychainUnavailable(
+            "Could not erase unlock secret from the Mac Keychain"
         )
-        let dataProtectionBackend = SystemKeychainRecordBackend(
-            useDataProtectionKeychain: true,
-            environment: [:],
-            processEnvironment: [:],
-            operations: keychain.operations
-        )
-        let legacyStore = HostUnlockPasswordStore(backend: legacyBackend)
-        let dataProtectionStore = HostUnlockPasswordStore(backend: dataProtectionBackend)
-
-        try legacyStore.savePassword("Legacy-Upgrade-Secret!")
-        #expect(try legacyStore.loadPassword() == "Legacy-Upgrade-Secret!")
-        #expect(try dataProtectionStore.loadPassword() == nil)
-
-        try dataProtectionStore.erasePassword()
-        #expect(try legacyStore.loadPassword() == nil)
-        #expect(try dataProtectionStore.loadPassword() == nil)
-        #expect(keychain.recordedDeletedPartitions() == [true, false])
-
-        try legacyStore.savePassword("Legacy-Both-Secret!")
-        try dataProtectionStore.savePassword("DP-Both-Secret!")
-        try dataProtectionStore.erasePassword()
-        #expect(try legacyStore.loadPassword() == nil)
-        #expect(try dataProtectionStore.loadPassword() == nil)
-
-        try legacyStore.savePassword("Legacy-Error-Secret!")
-        keychain.setDeleteStatus(errSecInteractionNotAllowed, useDataProtection: false)
-        #expect(throws: HostUnlockPasswordStoreError.keychainUnavailable(
-            "Could not erase unlock secret from the Mac Keychain"
-        )) {
-            try dataProtectionStore.erasePassword()
+        func saveInBoth() {
+            for partition in SimulatedDualKeychain.Partition.allCases {
+                keychain.put(Data("Secret!".utf8), for: .unlockPassword, in: partition)
+            }
         }
-        keychain.setDeleteStatus(nil, useDataProtection: false)
 
-        try legacyStore.savePassword("Legacy-With-DP-Error!")
-        try dataProtectionStore.savePassword("DP-Error-Secret!")
-        keychain.setDeleteStatus(errSecInteractionNotAllowed, useDataProtection: true)
-        #expect(throws: HostUnlockPasswordStoreError.keychainUnavailable(
-            "Could not erase unlock secret from the Mac Keychain"
-        )) {
-            try dataProtectionStore.erasePassword()
-        }
-        #expect(try legacyStore.loadPassword() == nil)
-        #expect(try dataProtectionStore.loadPassword() == "DP-Error-Secret!")
+        saveInBoth()
+        try store.erasePassword()
+        #expect(keychain.partitions(holding: .unlockPassword).isEmpty)
 
-        keychain.setDeleteStatus(errSecMissingEntitlement, useDataProtection: true)
-        try legacyStore.savePassword("Legacy-Entitlement-Error!")
-        #expect(throws: HostUnlockPasswordStoreError.keychainUnavailable(
-            "Could not erase unlock secret from the Mac Keychain"
-        )) {
-            try dataProtectionStore.erasePassword()
+        saveInBoth()
+        keychain.setDeleteStatus(errSecInteractionNotAllowed, in: .login)
+        #expect(throws: failure) { try store.erasePassword() }
+        #expect(keychain.partitions(holding: .unlockPassword) == [.login])
+
+        saveInBoth()
+        keychain.setDeleteStatus(nil, in: .login)
+        keychain.setDeleteStatus(errSecInteractionNotAllowed, in: .dataProtection)
+        #expect(throws: failure) { try store.erasePassword() }
+        #expect(keychain.partitions(holding: .unlockPassword) == [.dataProtection])
+    }
+
+    @Test(
+        "An erase that fails keeps the marker of the moved copy [control:host-erase-keeps-marker]",
+        arguments: [true, false]
+    )
+    func failedEraseKeepsTheMarker(hasEntitlement: Bool) {
+        let keychain = SimulatedDualKeychain(hasEntitlement: hasEntitlement)
+        let store = HostUnlockPasswordStore(backend: keychain.makeBackend())
+        let marker = SystemKeychainRecordBackend.movedRecordMarker
+        keychain.put(marker, for: .unlockPassword, in: .login)
+        keychain.put(Data("Secret!".utf8), for: .unlockPassword, in: .dataProtection)
+        if hasEntitlement {
+            keychain.setDeleteStatus(errSecInteractionNotAllowed, in: .dataProtection)
+        } else {
+            keychain.setLookupStatus(errSecAuthFailed, in: .login)
         }
-        #expect(try legacyStore.loadPassword() == nil)
-        #expect(try dataProtectionStore.loadPassword() == "DP-Error-Secret!")
+
+        #expect(throws: HostUnlockPasswordStoreError.self) { try store.erasePassword() }
+
+        #expect(keychain.data(for: .unlockPassword, in: .login) == marker)
+        #expect(keychain.partitions(holding: .unlockPassword) == [.login, .dataProtection])
     }
 
     @Test(
@@ -271,106 +258,5 @@ struct HostBiometricUnlockKeychainEraseTests {
                 unlockPollAttempts: 1
             )
         )
-    }
-}
-
-private final class SimulatedDualKeychain: Sendable {
-    private struct BucketKey: Hashable {
-        let useDataProtection: Bool
-        let service: String
-        let account: String
-    }
-
-    private struct State {
-        var items: [BucketKey: Data] = [:]
-        var deleteStatusByPartition: [Bool: OSStatus] = [:]
-        var deletedPartitions: [Bool] = []
-    }
-
-    private let state = Mutex(State())
-
-    func setDeleteStatus(_ status: OSStatus?, useDataProtection: Bool) {
-        state.withLock { $0.deleteStatusByPartition[useDataProtection] = status }
-    }
-
-    func recordedDeletedPartitions() -> [Bool] {
-        state.withLock(\.deletedPartitions)
-    }
-
-    var operations: SecurityKeychainOperations {
-        SecurityKeychainOperations(
-            copyMatching: { query, result in
-                guard let key = Self.bucketKey(from: query) else {
-                    return errSecParam
-                }
-                let dict = query as NSDictionary
-                let returnData = (dict[kSecReturnData as String] as? Bool) == true
-                return self.state.withLock { current in
-                    guard let data = current.items[key] else {
-                        return SecurityKeychainOperations.statusItemNotFound
-                    }
-                    if returnData {
-                        result?.pointee = NSMutableData(data: data)
-                    }
-                    return SecurityKeychainOperations.statusSuccess
-                }
-            },
-            update: { query, attributes in
-                guard let key = Self.bucketKey(from: query),
-                      let dict = attributes as? [String: Any],
-                      let data = dict[kSecValueData as String] as? Data
-                else {
-                    return errSecParam
-                }
-                return self.state.withLock { current in
-                    guard current.items[key] != nil else {
-                        return SecurityKeychainOperations.statusItemNotFound
-                    }
-                    current.items[key] = data
-                    return SecurityKeychainOperations.statusSuccess
-                }
-            },
-            add: { attributes, _ in
-                guard let key = Self.bucketKey(from: attributes),
-                      let dict = attributes as? [String: Any],
-                      let data = dict[kSecValueData as String] as? Data
-                else {
-                    return errSecParam
-                }
-                return self.state.withLock { current in
-                    if current.items[key] != nil {
-                        return errSecDuplicateItem
-                    }
-                    current.items[key] = data
-                    return SecurityKeychainOperations.statusSuccess
-                }
-            },
-            delete: { query in
-                guard let key = Self.bucketKey(from: query) else {
-                    return errSecParam
-                }
-                return self.state.withLock { current in
-                    current.deletedPartitions.append(key.useDataProtection)
-                    if let injected = current.deleteStatusByPartition[key.useDataProtection] {
-                        return injected
-                    }
-                    guard current.items.removeValue(forKey: key) != nil else {
-                        return SecurityKeychainOperations.statusItemNotFound
-                    }
-                    return SecurityKeychainOperations.statusSuccess
-                }
-            }
-        )
-    }
-
-    private static func bucketKey(from query: CFDictionary) -> BucketKey? {
-        guard let dict = query as? [String: Any],
-              let service = dict[kSecAttrService as String] as? String,
-              let account = dict[kSecAttrAccount as String] as? String
-        else {
-            return nil
-        }
-        let useDP = (dict[kSecUseDataProtectionKeychain as String] as? Bool) == true
-        return BucketKey(useDataProtection: useDP, service: service, account: account)
     }
 }

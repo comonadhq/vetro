@@ -64,7 +64,8 @@
     "docs/reference/b20-s11-open-window-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
-    "docs/reference/b20-s14-mac-homes-contract.md"
+    "docs/reference/b20-s14-mac-homes-contract.md",
+    "docs/reference/host-keychain-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -366,7 +367,8 @@
     "apps/ClientAppleTests/LockDuringConnectionTests.swift",
     "apps/HostMacTests/HostErrorPlacementTests.swift",
     "apps/HostMacTests/HostTemporaryTunnelTests.swift",
-    "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift"
+    "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift",
+    "apps/HostMacTests/HostKeychainPartitionTests.swift"
   ],
   "links": [
     {
@@ -3113,6 +3115,24 @@
         "locked-phone-closes",
         "unread-session-back",
         "heartbeat-comes-back"
+      ]
+    },
+    {
+      "criterion": "HID-KEYCHAIN-1",
+      "controls": [
+        "host-keychain-entitlement-independent",
+        "host-keychain-other-only",
+        "host-keychain-no-second-key",
+        "host-keychain-first-start",
+        "host-keychain-moved-marker",
+        "host-keychain-marker-unreadable"
+      ]
+    },
+    {
+      "criterion": "HID-KEYCHAIN-2",
+      "controls": [
+        "host-unlock-dual-keychain-erase",
+        "host-erase-keeps-marker"
       ]
     }
   ],

@@ -43,6 +43,8 @@ The Client never receives, stores, transmits, or displays password bytes.
 Unprofiled `VetroHost` builds store the secret in `login.keychain-db` and return `failedKeychainUnavailable` if `login.keychain-db` locks under MDM or sleep hardening.
 When `B18/S3` (`#106`) adds a Developer ID provisioning profile, `HostUnlockPasswordStore` uses Data Protection Keychain with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`.
 
+> Amended 2026-12-25: `#106` keeps each Host record in the login Keychain, also in a build with the profile. No entitlement chooses the Keychain, because that lost each Pairing in an update. `#142` moves the records later, with its own ADR. An erase tries both Keychains. The contract is `docs/reference/host-keychain-contract.md`.
+
 Turning off remote unlock or revoking any paired iPhone (`B18 D12`) immediately deletes the Keychain item and sets opt-in to `false`.
 The Host also clears any active challenge and writes an audit entry.
 

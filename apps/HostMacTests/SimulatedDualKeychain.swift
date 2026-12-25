@@ -1,0 +1,181 @@
+import Foundation
+import Security
+import Synchronization
+import Testing
+@testable import VetroHost
+
+struct HostKeychainRecord: Hashable, Sendable, CustomTestStringConvertible {
+    static let identity = Self(HostIdentityStore.defaultService, HostIdentityStore.defaultAccount)
+    static let peers = Self(KeychainPeerStore.defaultService, KeychainPeerStore.defaultAccount)
+    static let revokeMarks = Self(HostRevokeMarks.defaultService, HostRevokeMarks.defaultAccount)
+    static let tailnetKey = Self(HostTailnetStateKeyStore.defaultService, HostTailnetStateKeyStore.defaultAccount)
+    static let unlockPassword = Self(HostUnlockPasswordStore.defaultService, HostUnlockPasswordStore.defaultAccount)
+    static let all = [
+        identity,
+        peers,
+        revokeMarks,
+        tailnetKey,
+        unlockPassword,
+        Self(HostCloudflareConfigStore.defaultService, HostCloudflareConfigStore.configAccount),
+        Self(HostCloudflareConfigStore.defaultService, HostCloudflareConfigStore.tokenAccount),
+        Self(HostCloudflareConfigStore.defaultService, HostCloudflareConfigStore.localCredentialsAccount)
+    ]
+
+    let service: String
+    let account: String
+
+    init(_ service: String, _ account: String) {
+        self.service = service
+        self.account = account
+    }
+
+    var testDescription: String {
+        "\(service) \(account)"
+    }
+}
+
+final class SimulatedDualKeychain: Sendable {
+    enum Partition: CaseIterable {
+        case login
+        case dataProtection
+    }
+
+    private struct State {
+        var items: [Partition: [HostKeychainRecord: Data]] = [.login: [:], .dataProtection: [:]]
+        var deleteStatus: [Partition: OSStatus] = [:]
+        var lookupStatus: [Partition: OSStatus] = [:]
+        var queriesWithNoChoice = 0
+    }
+
+    private let hasEntitlement: Bool
+    private let state = Mutex(State())
+
+    init(hasEntitlement: Bool = true) {
+        self.hasEntitlement = hasEntitlement
+    }
+
+    var queriesWithNoChoice: Int {
+        state.withLock(\.queriesWithNoChoice)
+    }
+
+    func put(_ data: Data, for record: HostKeychainRecord, in partition: Partition) {
+        state.withLock { $0.items[partition]?[record] = data }
+    }
+
+    func data(for record: HostKeychainRecord, in partition: Partition) -> Data? {
+        state.withLock { $0.items[partition]?[record] }
+    }
+
+    func partitions(holding record: HostKeychainRecord) -> [Partition] {
+        Partition.allCases.filter { data(for: record, in: $0) != nil }
+    }
+
+    func setDeleteStatus(_ status: OSStatus?, in partition: Partition) {
+        state.withLock { $0.deleteStatus[partition] = status }
+    }
+
+    func setLookupStatus(_ status: OSStatus, in partition: Partition) {
+        state.withLock { $0.lookupStatus[partition] = status }
+    }
+
+    func makeBackend() -> SystemKeychainRecordBackend {
+        SystemKeychainRecordBackend(environment: [:], processEnvironment: [:], operations: operations)
+    }
+
+    private var operations: SecurityKeychainOperations {
+        SecurityKeychainOperations(
+            copyMatching: { self.copyMatching($0 as NSDictionary, $1) },
+            update: { self.update($0 as NSDictionary, $1 as NSDictionary) },
+            add: { attributes, _ in self.add(attributes as NSDictionary) },
+            delete: { self.delete($0 as NSDictionary) }
+        )
+    }
+
+    private func copyMatching(_ query: NSDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus {
+        withPartitions(of: query) { state, record, partitions in
+            if let partition = partitions.first, let status = state.lookupStatus[partition] {
+                return status
+            }
+            guard partitions != [.dataProtection] || hasEntitlement else {
+                return SecurityKeychainOperations.statusItemNotFound
+            }
+            let found = partitions.compactMap { state.items[$0]?[record] }.first
+            guard let found else {
+                return SecurityKeychainOperations.statusItemNotFound
+            }
+            if query[kSecReturnData as String] as? Bool == true {
+                result?.pointee = NSMutableData(data: found)
+            }
+            return errSecSuccess
+        }
+    }
+
+    private func update(_ query: NSDictionary, _ attributes: NSDictionary) -> OSStatus {
+        write(query, attributes) { $0 != nil ? errSecSuccess : SecurityKeychainOperations.statusItemNotFound }
+    }
+
+    private func add(_ attributes: NSDictionary) -> OSStatus {
+        write(attributes, attributes) { $0 == nil ? errSecSuccess : errSecDuplicateItem }
+    }
+
+    private func write(
+        _ query: NSDictionary,
+        _ attributes: NSDictionary,
+        statusForExisting: (Data?) -> OSStatus
+    ) -> OSStatus {
+        withPartitions(of: query) { state, record, partitions in
+            guard let partition = partitions.first, let data = attributes[kSecValueData as String] as? Data else {
+                return errSecParam
+            }
+            guard partition == .login || hasEntitlement else {
+                return errSecMissingEntitlement
+            }
+            let status = statusForExisting(state.items[partition]?[record])
+            if status == errSecSuccess {
+                state.items[partition]?[record] = data
+            }
+            return status
+        }
+    }
+
+    private func delete(_ query: NSDictionary) -> OSStatus {
+        withPartitions(of: query) { state, record, partitions in
+            var status = SecurityKeychainOperations.statusItemNotFound
+            for partition in partitions {
+                if partition == .dataProtection, !hasEntitlement {
+                    return errSecMissingEntitlement
+                }
+                if let failure = state.deleteStatus[partition] {
+                    return failure
+                }
+                if state.items[partition]?.removeValue(forKey: record) != nil {
+                    status = errSecSuccess
+                }
+            }
+            return status
+        }
+    }
+
+    private func withPartitions(
+        of query: NSDictionary,
+        _ body: (inout State, HostKeychainRecord, [Partition]) -> OSStatus
+    ) -> OSStatus {
+        guard let service = query[kSecAttrService as String] as? String,
+              let account = query[kSecAttrAccount as String] as? String
+        else {
+            return errSecParam
+        }
+        let choice = query[kSecUseDataProtectionKeychain as String] as? Bool
+        return state.withLock { state in
+            if choice == nil {
+                state.queriesWithNoChoice += 1
+            }
+            let partitions: [Partition] = switch choice {
+            case true?: [.dataProtection]
+            case false?: [.login]
+            case nil: hasEntitlement ? [.dataProtection, .login] : [.login]
+            }
+            return body(&state, HostKeychainRecord(service, account), partitions)
+        }
+    }
+}
