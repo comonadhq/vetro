@@ -20,3 +20,4 @@ DerivedData/
 .env.*
 Config/XcodeCloud.xcconfig
 apps/Vetro.xcodeproj
+virtual-hid-report-*.md

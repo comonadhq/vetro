@@ -26,6 +26,7 @@ With no --run it only reads the profile. It makes no device and sends no key.
 The app sends only the letter A, the Globe key, one mouse move and one gamepad button.
 It sends no Return key, reads no password and does not use the Keychain.
 The script deletes the app and each of its permissions after the run.
+It keeps the report in the current folder, also after Control-C.
 USAGE
 }
 
@@ -92,12 +93,24 @@ if [ "$RUN" -eq 0 ]; then
   exit 0
 fi
 
+if [ ! -w "$PWD" ]; then
+  echo "The script keeps the report in the current folder, and you cannot write there" >&2
+  exit 1
+fi
 WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/vetro-hid-probe.XXXXXX")
 APP="$WORK_DIR/VirtualHidProbe.app"
 REPORT="$WORK_DIR/report.md"
+KEPT_REPORT="$PWD/virtual-hid-report-$(date +%Y%m%d-%H%M%S).md"
+keep_report() {
+  [ -f "$REPORT" ] || return 0
+  cp "$REPORT" "$KEPT_REPORT" || true
+  cat "$REPORT" || true
+  echo "The report stays in $KEPT_REPORT" || true
+}
 finish() {
   trap '' INT TERM HUP
   pkill -KILL -f "/$(basename "$WORK_DIR")/" || true
+  keep_report
   tccutil reset All "$BUNDLE_ID" >/dev/null 2>&1 || true
   rm -rf "$WORK_DIR"
 }
@@ -125,10 +138,10 @@ if [ -n "$GAMEPAD_ID" ]; then
 fi
 open -n -W "$APP" --args "$@" &
 OPEN_PID=$!
+echo "The probe app starts now. Quit the app at the end. Control-C also keeps the report."
 wait "$OPEN_PID"
 
 if [ ! -f "$REPORT" ]; then
   echo "The probe app did not start, so there is no report" >&2
   exit 1
 fi
-cat "$REPORT"

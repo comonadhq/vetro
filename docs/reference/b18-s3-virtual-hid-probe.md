@@ -71,7 +71,7 @@ The report also records device creation, removal after close, Keyboard Setup Ass
    The app saves each part at once. A part that did not start says why, and you can start it again. In rows 2, 3, 5 and 7 the app asks what you saw.
    The app waits until the target is there, sends the key and then plays a sound. It waits 60 seconds. With no target it sends no key and plays no sound.
    When Keyboard Setup Assistant opens, close it and go back to the window of the row. The app waits for you.
-7. Quit the app. The script prints the report, deletes the app and removes each of its permissions.
+7. Quit the app. The script prints the report and keeps it as `virtual-hid-report-<date>.md` in the current folder. Then it deletes the app and removes each of its permissions. Control-C in Terminal does the same.
 
 Put the two results of each row into the table above.
 
@@ -95,7 +95,7 @@ Put the two results of each row into the table above.
 
 - Given no profile, a wrong profile or no `--run`, when the script runs, then it makes no device and names the reason [criterion:HID-PROBE-2].
 - Given each row, then the app holds the rules of the last section [criterion:HID-PROBE-3].
-- Given a finished or stopped run, then the script leaves no app, no process and no permission. The app has no Keychain call [criterion:HID-PROBE-4].
+- Given a finished or stopped run, then the script leaves no app, no process and no permission, and it keeps the report. The app has no Keychain call [criterion:HID-PROBE-4].
 - The criterion HID-PROBE-1 of plan B18 stays open until the owner runs the probe.
 
 | Criterion | Control | Test file |

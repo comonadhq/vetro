@@ -58,11 +58,17 @@ def start(name, *arguments, open_text="exit 0"):
     tool(tools, "open", f'#!/bin/sh\necho "open $*" >> "{log}"\nAPP="$3"\nREPORT="$6"\n{open_text}\n')
     folder = work / f"tmp-{name}"
     folder.mkdir()
+    (work / f"cwd-{name}").mkdir()
     environment = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "TMPDIR": str(folder)}
     process = subprocess.Popen(
-        [probe, *map(str, arguments)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment
+        [probe, *map(str, arguments)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment,
+        cwd=work / f"cwd-{name}", preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
     )
     return process, folder, log
+
+
+def kept_reports(name):
+    return [file.read_text() for file in (work / f"cwd-{name}").glob("virtual-hid-report-*.md")]
 
 
 def run(name, *arguments, open_text="exit 0"):
@@ -112,28 +118,39 @@ app = work / "kept.app"
 kept = f'ditto "$APP" "{app}"\necho "the report" > "$REPORT"'
 slow = f'''for name in app second-process; do
   /bin/bash -c 'exec -a "$0" sleep 120' "$APP/Contents/MacOS/$name" >/dev/null 2>&1 &
-  echo $! >> "{work}/pids"
+  echo $! >> pids
 done
-touch "{work}/ready"
+echo "the report of a stopped run" > "$REPORT"
+touch ready
 wait'''
 reset = "tccutil reset All uk.co.comonad.vetro.hid-probe"
 code, out, error, lines, left = run("whole", *signed, "--run", "--gamepad-id", "0x4d:0x5", open_text=kept)
-assert code == 0 and out.endswith("the report\n"), (code, out, error)
+assert code == 0 and "the report\n" in out, (code, out, error)
+assert kept_reports("whole") == ["the report\n"], kept_reports("whole")
+
 assert lines[0].startswith("open -n -W ") and lines[0].endswith("--gamepad-id 0x4d:0x5"), lines
 assert lines[1:] == [reset] and left == [], (lines, left)
 
-process, folder, log = start("stopped", *signed, "--run", open_text=slow)
-deadline = time.monotonic() + 600
-while not (work / "ready").exists() and process.poll() is None and time.monotonic() < deadline:
-    time.sleep(0.1)
-assert (work / "ready").exists(), "the second run did not start its app"
-process.send_signal(signal.SIGTERM)
-process.communicate(timeout=60)
-assert process.returncode == 143 and list(folder.iterdir()) == [], (process.returncode, list(folder.iterdir()))
-assert log.read_text().splitlines()[1:] == [reset]
-for pid in (work / "pids").read_text().split():
-    state = subprocess.run(["ps", "-o", "state=", "-p", pid], capture_output=True, text=True).stdout.strip()
-    assert state in ("", "Z"), f"the process {pid} still runs"
+code, out, error, lines, left = run("no-report", *signed, "--run")
+assert code == 1 and "so there is no report" in error and kept_reports("no-report") == [], (code, out, error)
+
+stops = {"control-c": (signal.SIGINT, 130), "stopped": (signal.SIGTERM, 143)}
+started = {name: start(name, *signed, "--run", open_text=slow) for name in stops}
+for name, (process, folder, log) in started.items():
+    ready = work / f"cwd-{name}" / "ready"
+    deadline = time.monotonic() + 600
+    while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert ready.exists(), "the run did not start its app"
+    process.send_signal(stops[name][0])
+    out, _ = process.communicate(timeout=60)
+    assert process.returncode == stops[name][1] and list(folder.iterdir()) == [], (process.returncode, folder)
+    assert kept_reports(name) == ["the report of a stopped run\n"], kept_reports(name)
+    assert "the report of a stopped run" in out, out
+    assert log.read_text().splitlines()[1:] == [reset]
+    for pid in (work / f"cwd-{name}" / "pids").read_text().split():
+        state = subprocess.run(["ps", "-o", "state=", "-p", pid], capture_output=True, text=True).stdout.strip()
+        assert state in ("", "Z"), f"the process {pid} still runs"
 
 assert (app / "Contents/embedded.provisionprofile").read_bytes() == good.read_bytes()
 symbols = subprocess.run(["nm", "-u", app / "Contents/MacOS/VirtualHidProbe"], check=True, capture_output=True, text=True).stdout
