@@ -135,6 +135,7 @@ extension HostSessionController {
             return await blackScreensBlock(sessionID: sessionID)
         }
         let start = await blackScreens.turnOn(leavingOut: displayID) { [weak self] in
+            self?.surfaceState.blackScreensWish = nil
             Task { await self?.publishBlackScreens(sessionID: sessionID) }
         }
         switch start {

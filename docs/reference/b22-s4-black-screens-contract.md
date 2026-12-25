@@ -50,7 +50,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 ## A person at the Mac
 
 - A key, a click, a scroll or a move of the pointer brings the picture back at once. The Session continues, and the phone says that the picture is back.
-- The screens then stay normal until the phone turns the function on or a new Session starts.
+- The screens then stay normal until the phone turns the function on or a new Session starts. A choice of the phone that still waits ends too.
 - Only an event from process 0 is a person. The events of Vetro have the process ID of Vetro (`apps/HostMac/BlackScreens/PersonAtTheMac.swift`).
 - A move counts after 40 points in one second, so a table that shakes does nothing.
 - Control-Command-Q does not count, because it locks the Mac.
@@ -105,7 +105,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 | DARK-RETURN-1 | `black-hold-end`, `black-hold-kill`, `black-hold-no-start`, `black-hold-dead` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHoldTests.swift` |
 | DARK-RETURN-1 | `host-black-ends` | `apps/HostMacTests/HostBlackScreensTests.swift` |
 | DARK-RETURN-1 | `host-black-crash` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
-| DARK-PERSON-1 | `host-black-person`, `person-at-once`, `person-moves` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
+| DARK-PERSON-1 | `host-black-person`, `host-black-person-wins`, `person-at-once`, `person-moves` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | DARK-START-1 | `host-black-view-only`, `host-black-late-view-only`, `host-black-no-screen`, `host-black-setting`, `host-black-last-choice` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | DARK-OFFER-1 | `black-screens-bytes`, `black-screens-direction` | `Tests/CoreProtocolTests/BlackScreensProtocolTests.swift` |
 | DARK-OFFER-1 | `host-black-gate`, `host-black-older-phone` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
