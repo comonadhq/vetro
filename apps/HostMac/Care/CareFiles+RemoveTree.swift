@@ -204,11 +204,12 @@ extension CareFiles {
             }
         }
         tally.isInterrupted = !didRun
-        guard didRun, let folder = tally.shortenedFolders.last, folder.shortName == path else {
+        guard didRun, let index = tally.shortenedFolders.lastIndex(where: { $0.shortName == path }) else {
             return
         }
+        let folder = tally.shortenedFolders[index]
         if isGone || Self.moveBack(folder, in: tree.folderFD) {
-            tally.shortenedFolders.removeLast()
+            tally.shortenedFolders.remove(at: index)
         }
     }
 

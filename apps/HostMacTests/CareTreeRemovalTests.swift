@@ -179,6 +179,27 @@ struct CareTreeRemovalTests {
         #expect(try remove(String(recovery.dropFirst(fixture.home.path.count + 1)), in: fixture).refusal == nil)
     }
 
+    @Test("When a locked deep folder cannot go back, the report names no folder that is gone")
+    func reportNamesOnlyFoldersThatExist() throws {
+        let fixture = try CleanMacFixture()
+        makeDeepFile(in: fixture, isLocked: true)
+        let removal = try remove(tool, in: fixture) { step in
+            let stage = (try? stages(in: "Library/Caches", of: fixture).first).map { "Library/Caches/" + $0 }
+            if let stage, fixture.exists(stage + "/vetro-folder-2") {
+                try? FileManager.default.removeItem(at: fixture.url(stage + "/vetro-folder-1/" + Self.deepName))
+            }
+            step()
+            return true
+        }
+
+        #expect(removal.refusal == .permissionDenied)
+        #expect(!fixture.exists(tool))
+        #expect(removal.recoveryPaths.count == 1)
+        for path in removal.recoveryPaths {
+            #expect(FileManager.default.fileExists(atPath: path + "/last.bin"), "\(path)")
+        }
+    }
+
     @Test("When a new folder takes the old name, the rest gets a visible name and the report names it")
     func recoveryNameIsVisible() throws {
         let fixture = try CleanMacFixture()
