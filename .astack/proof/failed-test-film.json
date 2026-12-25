@@ -22,6 +22,10 @@
     {
       "path": "apps/ClientAppleUITests/**",
       "obligation": "OWN-KEYS-2"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "VO-1"
     }
   ],
   "domain": {
@@ -52,7 +56,8 @@
       "matrix": ".astack/matrix.json",
       "criteria": [
         "CI-FILM-1",
-        "OWN-KEYS-2"
+        "OWN-KEYS-2",
+        "VO-1"
       ]
     },
     "adrs": [
@@ -145,7 +150,8 @@
     ],
     "omitted": [
       "The model does not hold a job that a person cancels. GitHub then ends the job with no more steps.",
-      "The interface test of the Shortcut Bar has no model. Only the time of its finger changed, and the app did not."
+      "The interface test of the Shortcut Bar has no model. Only the time of its finger changed, and the app did not.",
+      "The View-Only message stays on the sample screen only. For a person, it leaves after the same time as before."
     ]
   },
   "model": {

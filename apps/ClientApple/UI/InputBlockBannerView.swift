@@ -56,6 +56,10 @@ enum LockedMacStep: CaseIterable, Equatable, Sendable {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var previewKeepsMessage = false
+}
+
 struct InputBlockBannerView: View {
     let reason: InputBlockReason
     let nextStep: LocalizedStringResource
@@ -64,6 +68,7 @@ struct InputBlockBannerView: View {
     private static let visibleTime: Duration = .seconds(6)
     private static let spokenTime: Duration = .seconds(20)
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+    @Environment(\.previewKeepsMessage) private var keepsMessage
 
     var body: some View {
         HStack(spacing: 12) {
@@ -99,7 +104,7 @@ struct InputBlockBannerView: View {
         .kitSpeaking([reason.title, nextStep])
         .task(id: reason) {
             try? await Task.sleep(for: isVoiceOverOn ? Self.spokenTime : Self.visibleTime)
-            guard !Task.isCancelled else {
+            guard !Task.isCancelled, !keepsMessage else {
                 return
             }
             onDismiss()
