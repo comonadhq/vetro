@@ -234,6 +234,7 @@ private extension WorkspaceStoreConnectHardeningTests {
                 }
                 return transports[index]
             },
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 1 },
             networkPathMonitor: nil
         )
     }

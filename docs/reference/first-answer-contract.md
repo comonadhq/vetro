@@ -1,0 +1,63 @@
+# The first address that answers
+
+This contract gives the facts of issue #291.
+A phone can know its Mac at more than one address: in local networks, over Tailscale and through a tunnel.
+It finds the best address that answers now, and an old address costs almost no time.
+
+## How the phone asks
+
+- The phone asks its addresses at almost the same time (`OrderedRouteProbe.firstAnswer`). All local addresses start at once. The remote ones start 150 ms later, so a phone at home sends no question over the internet.
+- A question is a short Noise handshake of its own kind (`ClientQuicTransport.probe`). It proves the key of the Mac and the key of the phone. It opens no Session, asks the owner nothing, and carries no one-time key and no pairing code.
+- The order stays: the local network, then Tailscale, then a named tunnel, then a temporary tunnel. A better address holds back the others for 400 ms from its start. After that time, the best address that has answered wins.
+- An address that fails holds back nothing. A better address that answers later still wins while no other one has answered.
+- The only remote address gets no question, because nothing can replace it. The phone connects there directly after the 400 ms.
+- With one saved address, the phone asks nothing and connects.
+- Tailscale on the phone can need some seconds to start. A question and a connection wait up to 3 seconds for it.
+- Each question ends by itself: after 5 seconds for a local address and 15 seconds for a remote one. A quick Lock or Sleep uses 5 seconds for each address, and a reconnect 3 seconds.
+
+## How the phone connects
+
+- The phone opens one connection at a time, at the address that won. So the Mac gets one Session, and the owner sees one question at most.
+- When this connection fails, the phone tries the addresses with no answer yet, one after the other. It skips each address that failed the question.
+- A refusal of the real Mac inside the encrypted channel ends the search. The phone shows the reason and tries no other address. Such a refusal says that the Mac does not know the phone, serves another device, cannot read its devices or has another version. A quick Lock or Sleep then sends its request there and shows the exact reason.
+- An answer outside the encrypted channel proves nothing. It ends only the question at this address.
+- When each address fails, an answer of the Mac counts most, then a reason such as a missing sign-in, then silence (`ConnectionProblem.best`).
+
+## Who uses the rule
+
+- A connection by hand and a change of the Mac (`ClientRouteDialer.dialFirstAnswer`). After a wake, the phone connects directly at the address that answered the wake.
+- A reconnect after a lost Session (`ClientRouteDialer.runFailoverCycle`). It starts each question 150 ms after the one before. When the Mac cannot read its devices, the phone stops this pass and tries again later.
+- A quick Lock and a quick Sleep, also from a widget or Siri (`ShortPowerActionClient.sendPowerAction`). The request itself goes to one address at a time.
+- Pairing does not use the rule. A new phone cannot prove itself before the pairing, and its code goes to one address at a time.
+
+## Limits
+
+- A Mac in the local network that needs more than 400 ms for its answer loses to a remote address that answered before. The Session then runs over Tailscale or the tunnel, although both devices are at home.
+- With two remote addresses, a slow first question also costs the time of this question.
+- Nobody walked this with a real phone in another Wi-Fi yet.
+
+## Formal model
+
+- `formal/FirstAnswer.tla` has one local and two remote addresses. Each one can be the Mac, another device or silent, and the Mac can refuse the phone.
+
+## Acceptance criteria
+
+- Given a silent local address, then another address wins less than 1 second later than with no local address [criterion:FIRST-ANSWER-1].
+- Given a local address that answers, then it wins and the phone opens no second connection. A slow one still gets the connection when the other address fails [criterion:FIRST-ANSWER-2].
+- Given a refusal of the real Mac, then the phone tries no other address and shows the reason [criterion:FIRST-ANSWER-3].
+- Given a quick Lock or Sleep with a silent local address, then the request goes one time to the address that answers [criterion:FIRST-ANSWER-4].
+- Given a pairing code or a one-time key, then no question carries it, and it goes to one address at a time [criterion:FIRST-ANSWER-5].
+
+## Tests
+
+| Criterion | Control | Test file |
+|---|---|---|
+| FIRST-ANSWER-1 | `first-answer-order` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
+| FIRST-ANSWER-1 | `first-answer-connection` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
+| FIRST-ANSWER-1 | `first-answer-tailscale-start` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
+| FIRST-ANSWER-2 | `first-answer-connection`, `first-answer-slow` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
+| FIRST-ANSWER-3 | `first-answer-refusal` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
+| FIRST-ANSWER-3 | `first-answer-refused`, `first-answer-reconnect` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
+| FIRST-ANSWER-4 | `first-answer-quick-action`, `first-answer-quick-slow`, `first-answer-quick-reason` | `Tests/NetworkAdaptersTests/QuickActionRouteTests.swift` |
+| FIRST-ANSWER-5 | `first-answer-few`, `first-answer-code` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
+| FIRST-ANSWER-5 | `first-answer-pairing` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |

@@ -71,6 +71,7 @@
     "docs/reference/b18-s3-virtual-hid-probe.md",
     "docs/reference/accessibility-permission-contract.md",
     "docs/reference/new-address-contract.md",
+    "docs/reference/first-answer-contract.md",
     "docs/reference/b20-s4-typing-contract.md",
     "docs/reference/b20-s4-hand-contract.md",
     "docs/reference/b20-s4-dictation-languages-contract.md",
@@ -387,6 +388,8 @@
     "apps/ClientAppleTests/ClientPairingTests+StrictAddress.swift",
     "Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift",
     "Tests/NetworkAdaptersTests/HeartbeatAnswerTests.swift",
+    "Tests/NetworkAdaptersTests/FirstAnswerTests.swift",
+    "apps/ClientAppleTests/FirstAnswerConnectionTests.swift",
     "apps/HostMacTests/HostUpdateAnswerTests.swift",
     "apps/ClientAppleTests/LockDuringConnectionTests.swift",
     "apps/HostMacTests/HostErrorPlacementTests.swift",
@@ -4118,6 +4121,45 @@
         "new-address-dial-order",
         "new-address-wake",
         "new-address-reason"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-1",
+      "controls": [
+        "first-answer-order",
+        "first-answer-connection",
+        "first-answer-tailscale-start"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-2",
+      "controls": [
+        "first-answer-connection",
+        "first-answer-slow"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-3",
+      "controls": [
+        "first-answer-refusal",
+        "first-answer-refused",
+        "first-answer-reconnect"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-4",
+      "controls": [
+        "first-answer-quick-action",
+        "first-answer-quick-slow",
+        "first-answer-quick-reason"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-5",
+      "controls": [
+        "first-answer-few",
+        "first-answer-code",
+        "first-answer-pairing"
       ]
     }
   ],

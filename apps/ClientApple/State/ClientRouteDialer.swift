@@ -29,7 +29,7 @@ struct ClientRouteDialer: Sendable {
         let unresolvedRoute: TransportRoute?
     }
 
-    private enum CandidateResolutionOutcome: Sendable {
+    enum CandidateResolutionOutcome: Sendable {
         case candidate(RankedCandidate)
         case resolutionFailed
         case unavailable
@@ -45,6 +45,7 @@ struct ClientRouteDialer: Sendable {
     let tailnetDialEndpoint: TailnetDialEndpointResolver
     let cloudflareAuthProvider: ConnectionCheckEngine.CloudflareAuthProvider
     var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
+    var waitForTailscale: @Sendable () async -> Void = {}
 
     func runFailoverCycle(context: FailoverCycleContext) async -> FailoverCycleOutcome {
         guard await context.isValid(), !Task.isCancelled else {
@@ -66,6 +67,10 @@ struct ClientRouteDialer: Sendable {
         return .failed(ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: route)))
     }
 
+    @Sendable private static func endsThePass(_ error: NetworkAdapterError) -> Bool {
+        OrderedRouteProbe.defaultHostWideTerminal(error) || error.isUnreadablePairing
+    }
+
     private func dial(_ candidates: [RankedCandidate], context: FailoverCycleContext) async -> FailoverCycleOutcome {
         let now = ContinuousClock.now
         let timeout = Duration.milliseconds(Int64(context.config.probeTimeoutSeconds * 1000))
@@ -79,12 +84,12 @@ struct ClientRouteDialer: Sendable {
         )
         let probeOutcome = await OrderedRouteProbe.preferred(
             schedule,
-            isHostWideTerminal: OrderedRouteProbe.defaultHostWideTerminal
+            isHostWideTerminal: Self.endsThePass
         ) { scheduled throws(NetworkAdapterError) -> Int in
             guard let candidate = candidateByRoute[scheduled.route] else {
                 throw .connectionFailed("Route candidate missing")
             }
-            return try await probeCandidate(candidate, deadline: scheduled.deadline, context: context)
+            return try await probeCandidate(candidate, deadline: scheduled.deadline, context: context.probe)
         }
         guard await context.isValid(), !Task.isCancelled else {
             return .cancelled
@@ -94,13 +99,13 @@ struct ClientRouteDialer: Sendable {
             if case let .protocolViolation(.unsupportedProtocolVersion(version)) = error {
                 return .incompatibleProtocolVersion(version)
             }
-            return .hostWideRejected(error)
+            return error.isUnreadablePairing ? .failed(error) : .hostWideRejected(error)
         case let .exhausted(lastError):
             return .failed(lastError)
         case .cancelled:
             return .cancelled
-        case let .selected(winningIndex, _, _):
-            return await dialSuffix(Array(candidates[winningIndex...]), context: context)
+        case let .selected(winningIndex, _, remainingIndices):
+            return await dialInOrder(([winningIndex] + remainingIndices).map { candidates[$0] }, context: context)
         }
     }
 
@@ -118,7 +123,7 @@ struct ClientRouteDialer: Sendable {
             guard await context.isValid(), !Task.isCancelled else {
                 return PreparedCandidates(candidates: [], unresolvedRoute: nil)
             }
-            switch await resolveFailoverCandidate(route, context: context) {
+            switch await resolveFailoverCandidate(route, context: context.probe) {
             case let .candidate(candidate):
                 collected.append(candidate)
             case .resolutionFailed:
@@ -130,9 +135,9 @@ struct ClientRouteDialer: Sendable {
         return PreparedCandidates(candidates: ranked(collected), unresolvedRoute: unresolvedRoute)
     }
 
-    private func resolveFailoverCandidate(
+    func resolveFailoverCandidate(
         _ route: TransportRoute,
-        context: FailoverCycleContext
+        context: ProbeContext
     ) async -> CandidateResolutionOutcome {
         if route.isCloudflareTunnel {
             let auth = await cloudflareAuthProvider(route)
@@ -168,10 +173,10 @@ struct ClientRouteDialer: Sendable {
         return sorted.filter { seen.insert($0.route).inserted }
     }
 
-    private func probeCandidate(
+    func probeCandidate(
         _ candidate: RankedCandidate,
         deadline: ContinuousClock.Instant,
-        context: FailoverCycleContext
+        context: ProbeContext
     ) async throws(NetworkAdapterError) -> Int {
         guard !Task.isCancelled, await context.isValid() else {
             throw .connectionClosed
@@ -195,7 +200,7 @@ struct ClientRouteDialer: Sendable {
         _ candidate: RankedCandidate,
         deadline: ContinuousClock.Instant,
         lifetime: CompositeSocketLifetime,
-        context: FailoverCycleContext
+        context: ProbeContext
     ) async throws(NetworkAdapterError) -> Int {
         let remaining = try remainingProbeSeconds(until: deadline)
         switch candidate.target {
@@ -232,7 +237,7 @@ struct ClientRouteDialer: Sendable {
         _ target: ResolvedDialTarget,
         deadline: ContinuousClock.Instant,
         lifetime: CompositeSocketLifetime,
-        context: FailoverCycleContext
+        context: ProbeContext
     ) async throws(NetworkAdapterError) -> Int {
         var lastError: NetworkAdapterError = .connectionFailed("No dial hosts")
         for dialHost in target.dialHosts {
@@ -276,5 +281,11 @@ struct ClientRouteDialer: Sendable {
         }
         return Double(remaining.components.seconds)
             + Double(remaining.components.attoseconds) / 1_000_000_000_000_000_000.0
+    }
+}
+
+private extension NetworkAdapterError {
+    var isUnreadablePairing: Bool {
+        if case .peerPersistenceFailed = self { true } else { false }
     }
 }

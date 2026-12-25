@@ -67,7 +67,7 @@ extension ClientPlanAccessTests {
 
         await gate.release()
         await older.value
-        #expect(harness.effects.entries == ["dial 192.168.1.20"])
+        #expect(harness.effects.entries == ["probe 192.168.1.20", "dial 192.168.1.20"])
         #expect(store.connectionState.isConnected)
         await store.disconnect(reason: "test complete")
     }
@@ -89,7 +89,7 @@ extension ClientPlanAccessTests {
         #expect(!store.isPlanPagePresented)
         await tapGate.release()
         try await tap.value
-        #expect(harness.effects.entries == ["dial 192.168.1.20"])
+        #expect(harness.effects.entries == ["probe 192.168.1.20", "dial 192.168.1.20"])
         await store.disconnect(reason: "test complete")
     }
 
@@ -116,7 +116,7 @@ extension ClientPlanAccessTests {
         }
         await launchGate.release()
         await launch.value
-        #expect(harness.effects.entries == (locks ? [] : ["dial 192.168.1.20"]))
+        #expect(harness.effects.entries == (locks ? [] : ["probe 192.168.1.20", "dial 192.168.1.20"]))
         #expect(store.connectionState.isConnected == !locks)
         await store.disconnect(reason: "test complete")
     }
@@ -186,7 +186,7 @@ extension ClientPlanAccessTests {
         await gate.release()
         await older.value
         #expect(await newer.value == .startedConnect(hostID: studioID))
-        #expect(harness.effects.entries == ["dial 192.168.1.20"])
+        #expect(harness.effects.entries == ["probe 192.168.1.20", "dial 192.168.1.20"])
         await harness.store.disconnect(reason: "test complete")
     }
 

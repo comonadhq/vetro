@@ -148,4 +148,14 @@ struct FailoverCycleContext: Sendable {
     var hasTailscaleSignIn = true
     let isValid: @Sendable () async -> Bool
     let onAttemptingRoute: @Sendable (TransportRoute) async -> Void
+
+    var probe: ProbeContext {
+        ProbeContext(identityKey: identityKey, hostKey: hostKey, isValid: isValid)
+    }
+}
+
+struct ProbeContext: Sendable {
+    let identityKey: NoisePrivateKey
+    let hostKey: NoisePublicKey
+    let isValid: @Sendable () async -> Bool
 }

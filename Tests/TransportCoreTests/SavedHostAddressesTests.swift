@@ -263,7 +263,7 @@ struct SavedHostAddressesTests {
         #expect(try away.routes == networks + [.parse(Self.otherTunnel)])
     }
 
-    @Test("A dial tries one local address before the remote ones [control:new-address-dial-order]")
+    @Test("The first screen asks one local address before the remote ones [control:new-address-dial-order]")
     func dialOrder() throws {
         let routes = try [Self.office, Self.home, Self.node, Self.tunnel].map(TransportRoute.parse)
         let wanted = [Self.office, Self.node, Self.tunnel, Self.home]

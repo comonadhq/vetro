@@ -23,7 +23,7 @@ extension ClientRouteDialer {
         case failed(NetworkAdapterError)
     }
 
-    func dialSuffix(
+    func dialInOrder(
         _ candidates: [RankedCandidate],
         context: FailoverCycleContext
     ) async -> FailoverCycleOutcome {

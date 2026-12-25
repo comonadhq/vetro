@@ -270,9 +270,7 @@ struct ClientTailscaleDialTests {
     @Test("LAN skip applies only on satisfied cellular while Wi-Fi Bonjour, explicit LAN, and 15s Tailscale hold")
     func initialDialSkipsLANOnlyOnSatisfiedCellularAndHonorsBonjourExplicitLANAndTimeouts() async throws {
         let fixture = try await makePathMatrixFixture()
-        let store = fixture.store
-        let transport = fixture.transport
-        let mixedHost = fixture.host
+        let (store, transport, mixedHost) = (fixture.store, fixture.transport, fixture.host)
 
         store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: true, kind: .other)
         try await store.connect(to: mixedHost)
@@ -332,9 +330,10 @@ private extension ClientTailscaleDialTests {
             enableBonjour: false,
             clock: { 1500 },
             transportFactory: { _ in transport },
-            hostAddressResolver: { host in
-                host == "192.168.1.148" ? ["192.168.1.148"] : ["100.80.12.5"]
-            },
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 1 },
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 1 },
+            bonjourCheckProber: { _, _, _ throws(NetworkAdapterError) in 1 },
+            hostAddressResolver: { $0 == "192.168.1.148" ? [$0] : ["100.80.12.5"] },
             tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: 47800) },
             networkPathMonitor: nil
         )

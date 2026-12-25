@@ -79,6 +79,7 @@ extension WorkspaceStore {
         let openRequest = TransportOpenRequest(
             transport: prepared.transport,
             record: record,
+            identityKey: prepared.identityKey,
             hostKey: prepared.hostKey,
             preferredRoute: preferredRoute,
             routeSelection: routeSelection,

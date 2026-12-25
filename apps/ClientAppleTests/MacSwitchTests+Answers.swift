@@ -71,7 +71,11 @@ extension MacSwitchTests {
             #expect(String(localized: studio.state) == (canSwitch ? "Ready" : "Refused"))
         }
         func opensStudio() async throws {
-            try await store.connect(to: phone.studio, replacePendingConnect: true)
+            try await store.connect(
+                to: phone.studio,
+                preferredRoute: phone.studio.localNetworkRoute,
+                replacePendingConnect: true
+            )
             try await phone.wait("the first Mac") { store.macOfSession?.publicKeyHex == phone.studio.publicKeyHex }
         }
         try await opensStudio()

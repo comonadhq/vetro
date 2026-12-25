@@ -91,7 +91,7 @@ public extension TransportRoute {
 }
 
 public extension [TransportRoute] {
-    /// The order for one dial after the other: the newest local address, each remote address, the other local ones.
+    /// The order for one question after the other: the newest local address, the remote ones, the other local ones.
     var inDialOrder: Self {
         let local = filter(\.isLocalNetwork)
         return local.prefix(1) + filter { !$0.isLocalNetwork } + local.dropFirst()

@@ -167,6 +167,7 @@ struct SessionPhone {
                 }
                 return 5
             },
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut },
             clientTailnet: doubles.clientTailnet,
             tailnetSettings: makeIsolatedTailnetSettings(),
             networkPathMonitor: doubles.network,

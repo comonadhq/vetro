@@ -23,7 +23,8 @@ extension WorkspaceStore {
                 }
                 return .none
             },
-            localProtocolFeatures: localProtocolFeatures
+            localProtocolFeatures: localProtocolFeatures,
+            waitForTailscale: { [clientTailnet] in _ = await clientTailnet?.waitUntilRunning() }
         )
     }
 

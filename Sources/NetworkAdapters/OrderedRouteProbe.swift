@@ -46,8 +46,12 @@ public enum OrderedProbeOutcome<Value: Sendable>: Sendable {
 }
 
 public enum OrderedRouteProbe {
+    public static let defaultHoldBack = Duration.milliseconds(400)
+
+    /// Asks each route and selects the best one that answers. A better route holds back the others only for `holdBack`.
     public static func preferred<Value: Sendable>(
         _ schedule: [ScheduledRouteProbe],
+        holdBack: Duration = defaultHoldBack,
         isHostWideTerminal: @escaping @Sendable (NetworkAdapterError) -> Bool = defaultHostWideTerminal,
         probe: @escaping @Sendable (ScheduledRouteProbe) async throws(NetworkAdapterError) -> Value
     ) async -> OrderedProbeOutcome<Value> {
@@ -58,7 +62,7 @@ public enum OrderedRouteProbe {
             return .cancelled
         }
 
-        return await withTaskGroup(of: (Int, ProbeChildOutcome<Value>).self) { group in
+        return await withTaskGroup(of: (Int, ProbeChildOutcome<Value>?).self) { group in
             for (index, item) in schedule.enumerated() {
                 group.addTask {
                     await runScheduledChild(
@@ -68,11 +72,17 @@ public enum OrderedRouteProbe {
                         probe: probe
                     )
                 }
+                group.addTask {
+                    try? await Task.sleep(until: item.startAt + holdBack)
+                    return (index, nil)
+                }
             }
 
             var collector = PriorityProbeCollector<Value>(count: schedule.count)
             while let (index, childOutcome) = await group.next() {
-                if let settled = collector.record(index: index, outcome: childOutcome) {
+                let settled = childOutcome.map { collector.record(index: index, outcome: $0) }
+                    ?? collector.endHoldBack(ofIndex: index)
+                if let settled {
                     group.cancelAll()
                     while await group.next() != nil {}
                     return settled
@@ -130,7 +140,7 @@ private func runScheduledChild<Value: Sendable>(
     item: ScheduledRouteProbe,
     isHostWideTerminal: @Sendable (NetworkAdapterError) -> Bool,
     probe: @Sendable (ScheduledRouteProbe) async throws(NetworkAdapterError) -> Value
-) async -> (Int, ProbeChildOutcome<Value>) {
+) async -> (Int, ProbeChildOutcome<Value>?) {
     let waitDuration = item.startAt - ContinuousClock.now
     if waitDuration > .zero {
         do {
@@ -162,8 +172,7 @@ private func runScheduledChild<Value: Sendable>(
 private struct PriorityProbeCollector<Value: Sendable> {
     let count: Int
     private var outcomes: [Int: ProbeChildOutcome<Value>] = [:]
-    private var nextPriority = 0
-    private var lastError: NetworkAdapterError?
+    private var silentIndices: Set<Int> = []
 
     init(count: Int) {
         self.count = count
@@ -174,34 +183,48 @@ private struct PriorityProbeCollector<Value: Sendable> {
         outcome: ProbeChildOutcome<Value>
     ) -> OrderedProbeOutcome<Value>? {
         outcomes[index] = outcome
-        return advance()
+        return settled
     }
 
-    private mutating func advance() -> OrderedProbeOutcome<Value>? {
-        while nextPriority < count, let current = outcomes[nextPriority] {
-            switch current {
+    mutating func endHoldBack(ofIndex index: Int) -> OrderedProbeOutcome<Value>? {
+        silentIndices.insert(index)
+        return settled
+    }
+
+    private var settled: OrderedProbeOutcome<Value>? {
+        for index in 0 ..< count {
+            switch outcomes[index] {
             case let .succeeded(value):
-                let remaining = Array((nextPriority + 1) ..< count)
-                return .selected(index: nextPriority, value: value, remainingIndices: remaining)
+                let open = (Array((index + 1) ..< count) + Array(0 ..< index)).filter { !hasFailed($0) }
+                return .selected(
+                    index: index,
+                    value: value,
+                    remainingIndices: open
+                )
             case let .terminal(error):
                 return .terminal(error)
-            case let .failed(error):
-                lastError = error
-                nextPriority += 1
-            case .cancelled:
-                nextPriority += 1
+            case .failed, .cancelled:
+                continue
+            case nil:
+                guard silentIndices.contains(index) else {
+                    return nil
+                }
             }
         }
-        if nextPriority >= count {
-            return .exhausted(lastError: lastError)
-        }
-        return nil
+        return outcomes.count == count ? .exhausted(lastError: lastError) : nil
+    }
+
+    private func hasFailed(_ index: Int) -> Bool {
+        if case .failed = outcomes[index] { true } else { false }
+    }
+
+    private var lastError: NetworkAdapterError? {
+        (0 ..< count).reversed().lazy.compactMap { index in
+            if case let .failed(error) = outcomes[index] { error } else { nil }
+        }.first
     }
 
     func finalize(wasCancelled: Bool) -> OrderedProbeOutcome<Value> {
-        if wasCancelled {
-            return .cancelled
-        }
-        return .exhausted(lastError: lastError)
+        wasCancelled ? .cancelled : .exhausted(lastError: lastError)
     }
 }

@@ -1,0 +1,225 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import Synchronization
+import Testing
+import TransportCore
+@testable import VetroClient
+
+@Suite("A connection uses the first address that answers", .serialized, .timeLimit(.minutes(1)))
+@MainActor
+struct FirstAnswerConnectionTests {
+    enum Address: Sendable {
+        case answers
+        case slow
+        case silent
+        case refuses(NetworkAdapterError)
+    }
+
+    struct Case: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let local: Address
+        let tailscale: Address
+        let dialed: [String]
+    }
+
+    private struct Phone {
+        let store: WorkspaceStore
+        let mac: PairedHostRecord
+        let transport: ScriptedFailoverTransport
+    }
+
+    nonisolated static let cases = [
+        Case(testDescription: "at home", local: .answers, tailscale: .answers, dialed: [lan]),
+        Case(testDescription: "on another Wi-Fi", local: .silent, tailscale: .answers, dialed: [node]),
+        Case(testDescription: "at home with no Tailscale", local: .answers, tailscale: .silent, dialed: [lan])
+    ]
+
+    nonisolated static let lan = "192.168.1.42:47800"
+    nonisolated static let node = "100.80.12.5:47800"
+
+    @Test(
+        "The Mac gets one connection at the best address that answers [control:first-answer-connection]",
+        arguments: cases
+    )
+    func bestAddressGetsTheConnection(example: Case) async throws {
+        let phone = try await phone(local: example.local, tailscale: example.tailscale)
+        let begin = ContinuousClock.now
+
+        try await phone.store.connect(to: phone.mac)
+
+        #expect(ContinuousClock.now - begin < .seconds(4))
+        #expect(await phone.transport.dialedTargets == example.dialed)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("A refusal of the real Mac ends the search and shows its reason [control:first-answer-refused]", arguments: [
+        NetworkAdapterError.unauthorizedPeer, .peerPersistenceFailed("devices")
+    ])
+    func refusalEndsTheSearch(refusal: NetworkAdapterError) async throws {
+        let phone = try await phone(local: .refuses(refusal), tailscale: .answers)
+
+        await #expect(throws: refusal) { try await phone.store.connect(to: phone.mac) }
+        #expect(await phone.transport.dialedTargets.isEmpty)
+    }
+
+    @Test("A slow local address gets the connection when Tailscale fails [control:first-answer-slow]")
+    func slowLocalAddressStillCounts() async throws {
+        let phone = try await phone(local: .slow, tailscale: .answers, isTailscaleOn: false, hasTunnel: false)
+
+        try await phone.store.connect(to: phone.mac)
+
+        #expect(await phone.transport.dialedTargets == [Self.node, Self.lan])
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("A connection waits for Tailscale while it starts [control:first-answer-tailscale-start]")
+    func connectionWaitsForTailscale() async throws {
+        let isRunning = Mutex(false)
+        let transport = ScriptedFailoverTransport(behaviorByTarget: [Self.node: .succeed(welcomeHost: "Studio Mac")])
+        let dialer = dialer(
+            transport: transport,
+            local: .silent,
+            tailscale: { isRunning.withLock { $0 } ? QuicDialEndpoint(host: "100.80.12.5", port: 47800) : nil },
+            waitForTailscale: { isRunning.withLock { $0 = true } }
+        )
+        let mac = Self.mac(hasTunnel: false)
+
+        let dialed = try await dialer.dialInitialConnection(context: InitialDialContext(
+            transport: transport,
+            record: mac,
+            identityKey: NoisePrivateKey(),
+            hostKey: mac.noisePublicKey(),
+            preferredRoute: nil,
+            discoveredHosts: [],
+            preferRemoteOverLocalNetwork: false,
+            isActive: { true }
+        ))
+
+        #expect(try dialed.route == studioTailnetRoute())
+    }
+
+    @Test("A Mac that cannot read its devices ends only this pass of a reconnect [control:first-answer-reconnect]")
+    func unreadableDevicesEndThePass() async throws {
+        let transport = ScriptedFailoverTransport(behaviorByTarget: [:])
+        let mac = Self.mac(hasTunnel: false)
+        let refusal = NetworkAdapterError.peerPersistenceFailed("devices")
+
+        let outcome = try await dialer(
+            transport: transport,
+            local: .refuses(refusal),
+            tailscale: { QuicDialEndpoint(host: "100.80.12.5", port: 47800) }
+        ).runFailoverCycle(context: FailoverCycleContext(
+            identityKey: NoisePrivateKey(),
+            record: mac,
+            hostKey: mac.noisePublicKey(),
+            discoveredHosts: [],
+            config: makeFastFailoverConfig(maxCycles: 1),
+            isValid: { true },
+            onAttemptingRoute: { _ in }
+        ))
+
+        guard case let .failed(error) = outcome else {
+            Issue.record("The reconnect did not end its pass: \(outcome)")
+            return
+        }
+        #expect(error as? NetworkAdapterError == refusal)
+        #expect(await transport.dialedTargets.isEmpty)
+    }
+
+    @Test("A pairing code goes to one address at a time [control:first-answer-pairing]")
+    func pairingCodeGoesToOneAddress() async throws {
+        let transport = RecordingRouteTransport()
+        let endpoints = ["lan://\(Self.lan)", studioTailnetEndpoint]
+
+        _ = try await QRScannerAdapter().pairHost(
+            request: .qr(ClientPairingTests.payload(endpoints: endpoints)),
+            context: ClientPairingTests.tailnetPairingContext(transport: transport)
+        )
+
+        #expect(await transport.pairAttempts == [.init(host: "192.168.1.42", port: 47800)])
+    }
+
+    private func phone(
+        local: Address,
+        tailscale: Address,
+        isTailscaleOn: Bool = true,
+        hasTunnel: Bool = true
+    ) async throws -> Phone {
+        let keychain = InMemoryClientKeychainBackend()
+        let mac = Self.mac(hasTunnel: hasTunnel)
+        try await PairedHostStore(backend: keychain).saveHost(mac)
+        let transport = ScriptedFailoverTransport(behaviorByTarget: [
+            Self.lan: .succeed(welcomeHost: "Studio Mac"),
+            Self.node: isTailscaleOn ? .succeed(welcomeHost: "Studio Mac") : .fail(.connectionFailed("closed")),
+            "cf-named": .succeed(welcomeHost: "Studio Mac")
+        ])
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            transportFactory: { _ in transport },
+            connectionCheckProber: { host, _, _, _ throws(NetworkAdapterError) in
+                try await Self.answer(of: host == "192.168.1.42" ? local : tailscale)
+            },
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in try await Self.answer(of: .answers) },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.12.5", port: 47800),
+            networkPathMonitor: nil
+        )
+        await store.refreshEntitlement()
+        await store.loadPairedHosts()
+        return Phone(store: store, mac: mac, transport: transport)
+    }
+
+    private static func mac(hasTunnel: Bool) -> PairedHostRecord {
+        PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://\(lan)", studioTailnetEndpoint] + (hasTunnel ? ["cf://mac.example.com"] : []),
+            pairedAtUnixSeconds: 7,
+            lastConnectedAtUnixSeconds: nil
+        )
+    }
+
+    private func dialer(
+        transport: ScriptedFailoverTransport,
+        local: Address,
+        tailscale: @escaping @Sendable () -> QuicDialEndpoint?,
+        waitForTailscale: @escaping @Sendable () async -> Void = {}
+    ) -> ClientRouteDialer {
+        ClientRouteDialer(
+            clientDeviceName: "iPhone",
+            transportFactory: { _ in transport },
+            connectionCheckProber: { host, _, _, _ throws(NetworkAdapterError) in
+                try await Self.answer(of: host == "192.168.1.42" ? local : .answers)
+            },
+            dualWSSCheckProber: nil,
+            bonjourCheckProber: nil,
+            dualWSSEndpointResolver: { route, auth throws(NetworkAdapterError) in
+                try DualWebSocketEndpoint(route: route, auth: auth)
+            },
+            hostAddressResolver: { [$0] },
+            tailnetDialEndpoint: { _ in tailscale() },
+            cloudflareAuthProvider: { _ in .none },
+            waitForTailscale: waitForTailscale
+        )
+    }
+
+    nonisolated static func answer(of address: Address) async throws(NetworkAdapterError) -> Int {
+        let delay: Duration = switch address {
+        case .answers, .refuses: .zero
+        case .slow: .milliseconds(700)
+        case .silent: .seconds(5)
+        }
+        try? await Task.sleep(for: delay)
+        if case let .refuses(error) = address {
+            throw error
+        }
+        if case .silent = address {
+            throw .requestTimedOut
+        }
+        return 1
+    }
+}

@@ -92,7 +92,7 @@ struct ClientPlanAccessTests {
         await gate.release()
         try await first.value
         await #expect(throws: ClientPairingError.busyWithAnotherConnection) { try await second.value }
-        #expect(harness.effects.entries == ["dial 192.168.1.20"])
+        #expect(harness.effects.entries == ["probe 192.168.1.20", "dial 192.168.1.20"])
         #expect(!harness.store.isPlanPagePresented)
         await harness.store.disconnect(reason: "test complete")
     }

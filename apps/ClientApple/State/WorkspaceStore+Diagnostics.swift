@@ -8,9 +8,16 @@ struct InitialRouteSelectionSnapshot {
     let discoveredHosts: [DiscoveredLocalHost]
 }
 
+struct PendingConnection {
+    let transport: TailnetPathTransportSession
+    let identityKey: NoisePrivateKey
+    let hostKey: NoisePublicKey
+}
+
 struct TransportOpenRequest {
     let transport: TailnetPathTransportSession
     let record: PairedHostRecord
+    let identityKey: NoisePrivateKey
     let hostKey: NoisePublicKey
     let preferredRoute: TransportRoute?
     let routeSelection: InitialRouteSelectionSnapshot
@@ -117,7 +124,7 @@ extension WorkspaceStore {
         )
     }
 
-    private func makeDefaultQUICProber(identityKey: NoisePrivateKey) -> ConnectionCheckEngine.QUICRouteProber {
+    func makeDefaultQUICProber(identityKey: NoisePrivateKey) -> ConnectionCheckEngine.QUICRouteProber {
         { host, port, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: identityKey)
             let result = try await transport.probe(
@@ -130,7 +137,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func makeDefaultDualWSSProber(identityKey: NoisePrivateKey) -> ConnectionCheckEngine.DualWSSRouteProber {
+    func makeDefaultDualWSSProber(identityKey: NoisePrivateKey) -> ConnectionCheckEngine.DualWSSRouteProber {
         let resolver = dualWSSEndpointResolver
         return { route, auth, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
             let endpoint = try resolver(route, auth)
@@ -151,7 +158,7 @@ extension WorkspaceStore {
     func preparePendingConnection(
         for record: PairedHostRecord,
         token: UUID
-    ) throws -> (transport: TailnetPathTransportSession, hostKey: NoisePublicKey) {
+    ) throws -> PendingConnection {
         let identity: ClientIdentityLoadResult
         let hostKey: NoisePublicKey
         do {
@@ -172,7 +179,7 @@ extension WorkspaceStore {
         activeSessionToken = token
         activeTransport = transport
         videoRenderer.resetForNewSession()
-        return (transport, hostKey)
+        return PendingConnection(transport: transport, identityKey: identity.key, hostKey: hostKey)
     }
 
     @discardableResult
@@ -220,6 +227,7 @@ extension WorkspaceStore {
         let context = InitialDialContext(
             transport: request.transport,
             record: request.record,
+            identityKey: request.identityKey,
             hostKey: request.hostKey,
             preferredRoute: request.preferredRoute,
             discoveredHosts: request.routeSelection.discoveredHosts,

@@ -15,6 +15,8 @@ Users need sub-25ms latency on Wi-Fi, seamless remote access on Tailscale, and z
 
 `FailoverPlanner` probes paired routes in priority order (`LAN -> Tailscale -> Cloudflare Named -> Quick`) with capped exponential backoff and immediate reset on network transitions.
 
+> Amended 2026-12-25: `#291` gives a better route only 400 ms before the others. After that time, the best route that has answered wins, so a silent local address no longer blocks Tailscale. A first connection, a quick Lock and a quick Sleep use the same rule. A probe opens no Session, and the Client opens one connection at a time. The contract is `docs/reference/first-answer-contract.md`.
+
 ### D2. Tunnels split control and media across Dual-WSS with origin access checks
 
 Loopback Dual-WSS exposes `/v1/ws/control` for control and input and `/v1/ws/media` for video and audio behind a single-frame drop queue. Configured hosts validate `Cf-Access-Jwt-Assertion` against Cloudflare JWKS and pin Tailscale peers with `/whois`.
