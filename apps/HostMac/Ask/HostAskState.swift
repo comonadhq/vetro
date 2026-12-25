@@ -35,14 +35,24 @@ struct HostAskServices {
     }
 }
 
-struct HostAskTask {
+@MainActor
+final class HostAskTask {
     var state: AskTask
     let stop = StopMark()
     var look: ScreenLook?
     var work: Task<Void, Never>?
     var watch: Task<Void, Never>?
     var isActing = false
-    var wantedEnd: AskEnd?
+    private(set) var wantedEnd: AskEnd?
+
+    init(state: AskTask) {
+        self.state = state
+    }
+
+    func stopPress(for end: AskEnd) {
+        stop.set()
+        wantedEnd = wantedEnd ?? end
+    }
 }
 
 struct HostAskState {

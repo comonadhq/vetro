@@ -59,7 +59,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 - A tap in the first 0.7 seconds of a question does nothing. A question or a choice of buttons that changes under the finger waits again and says so.
 - With no number of the Mac or with no picture, a tap sends nothing, and the panel says that the Mac is not ready.
 - The phone sends one answer at a time. After 5 seconds with no result it says so, and it waits for the result or for the end of the Session.
-- After a good press, the question goes away until the Mac sends it again. After a good press, the Mac sends its state again with the next look that reads the window.
+- After a good press, the question goes away until the Mac sends it again. After a good press, the Mac sends its state again with the next look that reads the window. A look that started before the end of the press does not count.
 - When the Mac gives no state in 5 seconds, the phone ends the job and tells the Mac to stop.
 - After a lost Session, the phone says that Vetro stopped following. A person starts it again.
 
@@ -98,6 +98,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-3 | `job-offered-button`, `job-pressed-question` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-3 | `job-answer-sign` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-3 | `host-job-busy` | `apps/HostMacTests/HostJobTests.swift` |
+| JOB-3 | `host-job-old-look` | `apps/HostMacTests/HostJobAnswerTests.swift` |
 | JOB-3 | `client-job-once`, `client-job-late`, `job-panel-buttons` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-4 | `job-press-changed`, `job-press-below` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-4 | `job-sign-age` | `Tests/CoreProtocolTests/JobBoardTests.swift` |

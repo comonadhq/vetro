@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import Synchronization
 import Testing
 @testable import VetroHost
 
@@ -99,6 +100,25 @@ struct HostJobAnswerTests {
         hold.signal()
     }
 
+    @Test("A look that started before the end of the press brings no question back [control:host-job-old-look]")
+    func oldLookBringsNoQuestionBack() async throws {
+        let mac = try await JobMac.start(showing: [.sheet(JobMac.question)])
+        defer { Task { await mac.harness.stop() } }
+        try await mac.follow()
+        let dialog = try await mac.nextDialog()
+        let look = HeldLook()
+        mac.windows.state.withLock { state in
+            state.afterPress = { look.holdTheNext() }
+            state.beforeWindowPart = { look.readPart() }
+        }
+
+        #expect(try await mac.answer(.press(button: 0), to: dialog.id) == .done)
+        mac.windows.changeFirst([.window("Film.mov", [.bar(70)])])
+        look.release()
+
+        #expect(try await mac.nextPhase() == .running(.percent(70)))
+    }
+
     @Test("Names that a short block took away come back after it [control:host-job-short-block]")
     func namesComeBackAfterAShortBlock() async throws {
         let mac = try await JobMac.start(showing: [.bar(20)])
@@ -113,6 +133,32 @@ struct HostJobAnswerTests {
 
         sharing.setAllowed(true)
         #expect(try await mac.nextState().title == "Film.mov")
+    }
+}
+
+private final class HeldLook: Sendable {
+    private let parts = Mutex<Int?>(nil)
+    private let isHeld = DispatchSemaphore(value: 0)
+    private let goesOn = DispatchSemaphore(value: 0)
+
+    func holdTheNext() {
+        parts.withLock { $0 = 0 }
+        isHeld.wait()
+    }
+
+    func readPart() {
+        let count = parts.withLock { count in
+            count = count.map { $0 + 1 }
+            return count
+        }
+        if count == 2 {
+            isHeld.signal()
+            goesOn.wait()
+        }
+    }
+
+    func release() {
+        goesOn.signal()
     }
 }
 

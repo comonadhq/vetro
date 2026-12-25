@@ -4,7 +4,8 @@ import Foundation
 import InputEngine
 import NetworkAdapters
 
-struct HostFollowedJob {
+@MainActor
+final class HostFollowedJob {
     let window: FollowedWindow
     var tracker: JobTracker
     var signs = JobSigns()
@@ -13,6 +14,11 @@ struct HostFollowedJob {
     var answering: StopMark?
     var watch: Task<Void, Never>?
     var signing: Task<Void, Never>?
+
+    init(window: FollowedWindow, tracker: JobTracker) {
+        self.window = window
+        self.tracker = tracker
+    }
 }
 
 extension HostSessionController {
@@ -71,18 +77,17 @@ extension HostSessionController {
             guard let job = productivity.job, isWatching(id, sessionID: sessionID) else {
                 return
             }
-            let window = job.window
-            let look = await accessibilityReader.look(at: window)
+            let sendsAgainAfterThisLook = job.sendsAgain
+            let look = await accessibilityReader.look(at: job.window)
             guard isWatching(id, sessionID: sessionID) else {
                 return
             }
-            let hasNews = productivity.job?.tracker.take(look) == true
-            if job.sendsAgain, hasNews {
-                productivity.job?.sent = nil
-                productivity.job?.sendsAgain = false
+            if job.tracker.take(look), sendsAgainAfterThisLook {
+                job.sent = nil
+                job.sendsAgain = false
             }
             await sendJobState(sessionID: sessionID, on: host)
-            if productivity.job?.tracker.id == id, productivity.job?.tracker.isOver == true {
+            if productivity.job === job, job.tracker.isOver {
                 stopFollowing()
             }
         }
@@ -172,12 +177,8 @@ extension HostSessionController {
             return .notReady
         }
         let stop = StopMark()
-        productivity.job?.answering = stop
-        defer {
-            if productivity.job?.tracker.id == answer.jobID {
-                productivity.job?.answering = nil
-            }
-        }
+        job.answering = stop
+        defer { job.answering = nil }
         let (now, live) = (approvalDesk.monotonicNow, makeLiveMenuSendAuthorization())
         let isStillRight: @Sendable () -> Bool = { !stop.isSet && live.isAuthorized() && now() <= endsAt }
         switch answer.action {
@@ -207,8 +208,8 @@ extension HostSessionController {
                         press.perform
                     )
                 }
-                if result == .done, productivity.job?.tracker.id == answer.jobID {
-                    productivity.job?.sendsAgain = true
+                if result == .done {
+                    job.sendsAgain = true
                 }
                 return result
             }

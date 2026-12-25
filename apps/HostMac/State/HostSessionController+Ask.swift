@@ -55,13 +55,11 @@ extension HostSessionController {
     }
 
     func stopAsk(_ end: AskEnd, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard ask.task?.isActing == true else {
+        guard let task = ask.task, task.isActing else {
             await endAsk(end, sessionID: sessionID, on: host)
             return
         }
-        ask.task?.stop.set()
-        let wanted = ask.task?.wantedEnd ?? end
-        ask.task?.wantedEnd = wanted
+        task.stopPress(for: end)
     }
 
     private func endAsk(_ end: AskEnd, sessionID: UUID, on host: HostSessionArbiter) async {
