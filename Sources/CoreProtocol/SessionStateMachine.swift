@@ -158,7 +158,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard, .blackScreens:
+             .windows, .clipboard, .blackScreens, .touch:
             return .acceptControl(message)
         }
     }
@@ -205,6 +205,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
              .setOnlyThisDisplay:
             true
+        case let .touch(message):
+            !message.isSentByHost
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
@@ -236,6 +238,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
              .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses:
             true
+        case let .touch(message):
+            message.isSentByHost
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
@@ -274,7 +278,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard, .blackScreens:
+             .windows, .clipboard, .blackScreens, .touch:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -318,7 +322,7 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.textEntry, "textEntry")
         case .hostAddresses:
             (.newAddresses, "newAddresses")
-        case .cleanup, .openApps, .windows, .clipboard, .fileTransfer, .clipboardPushResult, .blackScreens:
+        case .cleanup, .openApps, .windows, .clipboard, .fileTransfer, .clipboardPushResult, .blackScreens, .touch:
             requiredMacToolFeature(for: message)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
@@ -347,6 +351,7 @@ private extension SessionStateMachine {
         ):
             (.largeFiles, "largeFiles")
         case .blackScreens: (.blackScreens, "blackScreens")
+        case .touch: (.touchContent, "touchContent")
         default: nil
         }
     }

@@ -98,6 +98,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `B22/S4` (`#167`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 20 (`blackScreens`) inside `v1Baseline`. The Host removes the bit from its offer while the function is off. `ControlMessage` allocates tag 65 (`blackScreens`), and the next byte gives the kind. Kind 1 (`set`) carries a request ID and one Bool from the Client. Kind 2 (`state`) carries one Bool from the Host. Kind 3 (`refused`) carries the request ID and a reason from the Host. The reason bytes 1 to 4 are `noControl`, `sharingStopped`, `noScreen` and `screensStillShow`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` checks the direction of each kind, the negotiation and bit 20.
 
+> Amended 2026-12-25: `#260` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 38 (`touchContent`). `ControlMessage` allocates tags 160 to 162 in `TouchMessage.swift`. Tag 160 (`kindQuestion`) carries a number, a surface revision and one point from the Client. Tag 161 (`kindAnswer`) carries the number and 1 byte of `PointKind` from the Host. Tag 162 (`newClick`) carries nothing and makes the next press a first click. A number 0, a surface 0, a point outside 0 to 1 or a kind above 5 fails with `valueOutOfRange`. Tag 163 stays reserved. `SessionStateMachine` checks the direction, the negotiation and bit 38.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

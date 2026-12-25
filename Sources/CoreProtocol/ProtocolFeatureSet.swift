@@ -32,6 +32,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let clipboardImages = Self(rawValue: 1 << 18)
     public static let largeFiles = Self(rawValue: 1 << 19)
     public static let blackScreens = Self(rawValue: 1 << 20)
+    public static let touchContent = Self(rawValue: 1 << 38)
 
     public static let v1Baseline: Self = [
         .virtualDisplay,
@@ -53,7 +54,8 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .quitReason,
         .macCursorChoice,
         .newAddresses,
-        .onlyThisDisplay, .groupedCleanup, .windowArrangement, .clipboardImages, .largeFiles, .blackScreens
+        .onlyThisDisplay, .groupedCleanup, .windowArrangement, .clipboardImages, .largeFiles, .blackScreens,
+        .touchContent
     ]
 
     public static func negotiateFeatures(_ local: Self, _ remote: Self) -> Self {

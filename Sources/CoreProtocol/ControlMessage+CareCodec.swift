@@ -42,7 +42,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .hostStatus, .windows,
-             .clipboard, .blackScreens:
+             .clipboard, .blackScreens, .touch:
             return false
         }
         let encodedBytes = writer.data.count - startCount

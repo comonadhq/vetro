@@ -35,7 +35,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .windows,
-             .clipboard, .blackScreens:
+             .clipboard, .blackScreens, .touch:
             return false
         }
         return true

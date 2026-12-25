@@ -36,7 +36,7 @@ extension ControlMessage {
             || encodeBlackScreensMessage(&writer) {
             return
         }
-        if try encodeHostAddressMessage(&writer) {
+        if try encodeHostAddressMessage(&writer) || encodeTouchMessage(&writer) {
             return
         }
         try encodeSurfaceMessage(&writer)
@@ -80,7 +80,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard, .blackScreens:
+             .windows, .clipboard, .blackScreens, .touch:
             return false
         }
         return true
@@ -134,7 +134,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard, .blackScreens:
+             .windows, .clipboard, .blackScreens, .touch:
             break
         }
     }
