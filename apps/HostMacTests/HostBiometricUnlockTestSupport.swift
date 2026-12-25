@@ -79,6 +79,7 @@ private struct HarnessControllerDeps {
     let productivityServices: HostProductivityServices
     let virtualDisplays: StubVirtualDisplayProvider
     let sleepObserver: any HostSystemSleepObserving
+    let sleepNoticeLife: Duration
     let updateDriver: (any HostRemoteUpdateDriving)?
     let onlyThisDisplay: OnlyThisDisplayDriver?
 }
@@ -145,6 +146,7 @@ final class BiometricUnlockTestHarness {
         sendHello: Bool = true,
         productivityServices: HostProductivityServices = HostProductivityServices(),
         sleepObserver: any HostSystemSleepObserving = InertSystemSleepObserver(),
+        sleepNoticeLife: Duration = .seconds(30),
         updateDriver: (any HostRemoteUpdateDriving)? = nil,
         onlyThisDisplay: OnlyThisDisplayDriver? = nil
     ) async throws -> BiometricUnlockTestHarness {
@@ -176,6 +178,7 @@ final class BiometricUnlockTestHarness {
                 productivityServices: productivityServices,
                 virtualDisplays: virtualDisplays,
                 sleepObserver: sleepObserver,
+                sleepNoticeLife: sleepNoticeLife,
                 updateDriver: updateDriver,
                 onlyThisDisplay: onlyThisDisplay
             )
@@ -260,7 +263,8 @@ final class BiometricUnlockTestHarness {
             productivityServices: parts.productivityServices,
             powerServices: HostPowerServices(
                 powerControlPort: parts.powerPort,
-                sleepObserver: parts.sleepObserver
+                sleepObserver: parts.sleepObserver,
+                sleepNoticeLife: parts.sleepNoticeLife
             ),
             careServices: HostCareServices(auditLog: parts.auditLog),
             unlockServices: HostUnlockServices(

@@ -73,6 +73,25 @@ struct ClientSessionEndCardTests {
         #expect(store.start.openMac == nil)
     }
 
+    @Test("A Mac that refuses a tap before its sleep says Asleep in the row too [control:client-end-refused-tap]")
+    func refusedTapSaysAsleep() async throws {
+        let harness = try await SessionEndHarness.make()
+        let store = harness.store
+        await harness.disconnect()
+        await store.checkMacsAgain()
+        #expect(store.macState(of: harness.host) == .known(.awake, battery: nil))
+        store.firstScreen.sessionEnds = [:]
+        try harness.framesBeforeWelcome.set([.control(.revokeSession(reason: .hostSleeping))])
+
+        store.openMac(harness.host)
+        try await waitUntilFailoverCondition { store.endedSession != nil }
+        await store.checkMacs()
+
+        #expect(store.endedSession?.end == .macSlept)
+        #expect(store.firstScreen.facts[harness.host.publicKeyHex]?.condition == .asleep)
+        #expect(store.firstScreen.sessionEnds.isEmpty)
+    }
+
     @Test("A Session that returns while Vetro is not active counts as left open [control:start-returns-while-away]")
     func sessionThatReturnsWhileAwayCounts() async throws {
         let harness = try await exhaustedHarness()

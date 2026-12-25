@@ -10,10 +10,14 @@ This contract gives the facts of issue #238. The Client names the reason when th
 - `SystemSleepObserver` asks macOS for the notice before each sleep, also when a closed lid or the Apple menu starts it (`apps/HostMac/Power/HostSystemSleep.swift`). macOS waits until the Host allows the sleep.
 - The Host allows the sleep after the message is out, and after 2 seconds at the latest (`SystemSleepObserver.messageLimit`). It never refuses a sleep.
 - The limit does not run on the main thread. A notice that the main thread gets after the limit ends no Session, because the Mac is awake again.
+- From the notice on, the Host refuses each new Session with `hostSleeping`. It also ends a Session that only `HostSessionArbiter` knows. While the reason goes to the active device, another device can get the answer that the Mac is busy.
+- The Host accepts Sessions again at the wake, and after 30 seconds when no sleep follows (`HostPowerServices.sleepNoticeLife`).
+- A wake with a closed lid can give no message. Then two clocks show that the Mac slept, because only one of them runs during a sleep (`SleepNotice`).
+- A pairing that ends after the notice still shows as done in Pair Device.
 - The Host asks for this notice only while it shares.
 - A quit first refuses each new power request. Then it sends the reason, and after that the tunnel stops. So a Client on a Cloudflare address gets the reason.
 - `hostQuit` needs feature bit 22. An older Client gets `hostStopped`.
-- A crash, a power loss and a lost network send nothing. A tunnel that stops, a Session with no first message, a connection that a new one replaces and a device that a new Tailscale rule refuses also get no reason. The Client then tries its other routes.
+- A crash, a power loss and a lost network send nothing. A tunnel that stops and a Session with no first message also get no reason. The same is true for a connection that a new one replaces, and for a device that a new Tailscale rule refuses. The Client then tries its other routes.
 
 ## What the Client says
 
@@ -32,6 +36,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 - When a Session ends, `SessionEnd.lastWordOfTheMac` gives the state of the Mac. The row of the Mac and the widget show this state (`docs/reference/b20-s10-first-screen-macs-contract.md`).
 - A connection that fails counts as a check of the Mac, with the same rules. So the card and the row agree. A state that arrives during the attempt stays.
 - A refusal by Tailscale has no signature of the Mac. The card gives its text, but it changes no known state of the Mac. At a local address, the refusal counts as no answer. A refusal by a Quick Tunnel also counts as no answer.
+- A Mac that goes to sleep can refuse a tap. Then the card and the row both say so, and the order of the rows stays.
 - When the phone knows that the Mac sleeps, a connection that fails keeps the card of the sleep. A device with no network blames the network.
 - The Client shows no internal error for an ended Session.
 
@@ -66,14 +71,15 @@ This contract gives the facts of issue #238. The Client names the reason when th
 
 | Criterion | Control | Test file |
 |---|---|---|
-| END-HOST-1 | `host-end-reason`, `host-quit-older-phone`, `host-quit-before-welcome`, `host-quit-power` | `apps/HostMacTests/HostSessionEndTests.swift` |
+| END-HOST-1 | `host-end-reason`, `host-sleep-new-session`, `host-sleep-held-session`, `host-sleep-pairing`, `host-quit-older-phone`, `host-quit-before-welcome`, `host-quit-power` | `apps/HostMacTests/HostSessionEndTests.swift` |
 | END-HOST-1 | `host-cf-quit-reason` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
 | END-HOST-1 | `quit-reason-wire` | `Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift` |
-| END-HOST-2 | `host-sleep-order`, `host-sleep-limit`, `host-sleep-late`, `host-sleep-observer-life` | `apps/HostMacTests/HostSessionEndTests.swift` |
+| END-HOST-2 | `host-sleep-order`, `host-sleep-limit`, `host-sleep-late`, `host-sleep-accepts-again`, `host-sleep-quiet-wake`, `host-sleep-observer-life` | `apps/HostMacTests/HostSessionEndTests.swift` |
 | END-CLIENT-1 | `client-end-reasons`, `client-end-unreadable`, `client-end-card` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-1 | `client-end-own-causes`, `client-end-retry`, `client-end-connect-again`, `client-end-app-lock`, `client-end-update`, `client-end-largest-text`, `client-end-card-closes`, `client-end-newer-state` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
 | END-CLIENT-2 | `client-end-widget`, `client-end-own-sleep` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-2 | `client-end-wake`, `client-end-wake-live`, `client-end-wake-run`, `client-end-asleep-tap` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
+| END-CLIENT-2 | `client-end-refused-tap` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
 | END-CLIENT-2 | `client-end-quick-sleep` | `apps/ClientAppleTests/QuickSleepReconnectTests.swift` |
 | END-CLIENT-3 | `client-end-network`, `client-end-offline` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-3 | `client-end-network-rows` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |

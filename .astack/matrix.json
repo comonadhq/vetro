@@ -2462,6 +2462,9 @@
       "criterion": "END-HOST-1",
       "controls": [
         "host-end-reason",
+        "host-sleep-new-session",
+        "host-sleep-held-session",
+        "host-sleep-pairing",
         "host-quit-older-phone",
         "quit-reason-wire",
         "host-quit-before-welcome",
@@ -2475,7 +2478,9 @@
         "host-sleep-order",
         "host-sleep-limit",
         "host-sleep-observer-life",
-        "host-sleep-late"
+        "host-sleep-late",
+        "host-sleep-accepts-again",
+        "host-sleep-quiet-wake"
       ]
     },
     {
@@ -2500,6 +2505,7 @@
         "client-end-wake",
         "client-end-widget",
         "client-end-own-sleep",
+        "client-end-refused-tap",
         "client-end-wake-live",
         "client-end-wake-run",
         "client-end-asleep-tap",

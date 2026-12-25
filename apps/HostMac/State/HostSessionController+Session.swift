@@ -136,6 +136,14 @@ extension HostSessionController {
             await captureCoordinator.stop(ownerID: session.sessionID)
             return
         }
+        guard !refusesNewSessions else {
+            if session.wasNewlyPaired {
+                finishPairingOffer(after: session)
+            }
+            await sessionArbiter?.endActiveSession(sessionID: session.sessionID, reason: .hostSleeping)
+            await virtualDisplayManager.invalidateOwner(session.sessionID)
+            return
+        }
         let (previousSessionID, previousGrant) = activateIncomingSessionState(session)
         if let previousSessionID, previousSessionID != session.sessionID {
             releaseSessionHold(for: previousSessionID)
@@ -340,6 +348,11 @@ extension HostSessionController {
         surfaceState.resetForNewSession()
         activePeerPublicKey = session.peerPublicKey
         activeShortAuthenticationString = session.shortAuthenticationString
+        finishPairingOffer(after: session)
+        return (previousSessionID, previousGrant)
+    }
+
+    private func finishPairingOffer(after session: AuthenticatedPeerSession) {
         if session.wasNewlyPaired {
             sharing.settings.setReturnsToPairDevice(false)
         }
@@ -349,7 +362,6 @@ extension HostSessionController {
             hasPairedNewDevice = session.wasNewlyPaired
             pairingOfferRenewalCount &+= 1
         }
-        return (previousSessionID, previousGrant)
     }
 
     func handleWelcomeFailure(_ error: Error, for sessionID: UUID, on host: HostSessionArbiter) async {

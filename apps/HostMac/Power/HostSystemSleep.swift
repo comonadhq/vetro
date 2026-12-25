@@ -5,20 +5,23 @@ import Synchronization
 import VirtualDisplayRuntime
 
 typealias BeforeSystemSleep = @Sendable (_ deadline: ContinuousClock.Instant) async -> Void
+typealias AfterSystemWake = @Sendable () async -> Void
 
 protocol HostSystemSleepObserving: Sendable {
-    func startObserving(beforeSleep: @escaping BeforeSystemSleep)
+    func startObserving(beforeSleep: @escaping BeforeSystemSleep, afterWake: @escaping AfterSystemWake)
     func stopObserving()
 }
 
 struct InertSystemSleepObserver: HostSystemSleepObserving {
-    func startObserving(beforeSleep _: @escaping BeforeSystemSleep) {}
+    func startObserving(beforeSleep _: @escaping BeforeSystemSleep, afterWake _: @escaping AfterSystemWake) {}
     func stopObserving() {}
 }
 
 enum SystemSleepNotice: UInt32 {
     case mayMacSleep = 0xE000_0270
     case macWillSleep = 0xE000_0280
+    case macStaysAwake = 0xE000_0290
+    case macIsAwake = 0xE000_0300
 }
 
 final class SystemSleepRelay: Sendable {
@@ -26,11 +29,17 @@ final class SystemSleepRelay: Sendable {
 
     private let limit: Duration
     private let beforeSleep: BeforeSystemSleep
+    private let afterWake: AfterSystemWake
     private let permission = Mutex<Permission?>(nil)
 
-    init(limit: Duration, beforeSleep: @escaping BeforeSystemSleep) {
+    init(
+        limit: Duration,
+        beforeSleep: @escaping BeforeSystemSleep,
+        afterWake: @escaping AfterSystemWake = {}
+    ) {
         self.limit = limit
         self.beforeSleep = beforeSleep
+        self.afterWake = afterWake
     }
 
     func setPermission(_ allow: @escaping Permission) {
@@ -50,6 +59,8 @@ final class SystemSleepRelay: Sendable {
                 _ = await TeardownDeadline.wait(for: ending, until: deadline)
                 allowSleep(noticeID)
             }
+        case .macStaysAwake, .macIsAwake:
+            return Task { await afterWake() }
         case nil:
             return nil
         }
@@ -65,10 +76,11 @@ final class SystemSleepObserver: HostSystemSleepObserving {
 
     private let registration = Mutex<SystemSleepRegistration?>(nil)
 
-    func startObserving(beforeSleep: @escaping BeforeSystemSleep) {
+    func startObserving(beforeSleep: @escaping BeforeSystemSleep, afterWake: @escaping AfterSystemWake) {
         let next = SystemSleepRegistration(relay: SystemSleepRelay(
             limit: Self.messageLimit,
-            beforeSleep: beforeSleep
+            beforeSleep: beforeSleep,
+            afterWake: afterWake
         ))
         registration.withLock { $0 = next }
     }

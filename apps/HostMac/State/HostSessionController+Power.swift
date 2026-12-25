@@ -3,6 +3,23 @@ import Foundation
 import NetworkAdapters
 import VirtualDisplayRuntime
 
+struct SleepNotice: Equatable {
+    static let longestPauseOfAnAwakeMac = Duration.seconds(1)
+
+    let id = UUID()
+    let atContinuousTime: ContinuousClock.Instant
+    let atAwakeTime: SuspendingClock.Instant
+
+    init(atContinuousTime: ContinuousClock.Instant = .now, atAwakeTime: SuspendingClock.Instant = .now) {
+        self.atContinuousTime = atContinuousTime
+        self.atAwakeTime = atAwakeTime
+    }
+
+    var isOver: Bool {
+        atContinuousTime.duration(to: .now) - atAwakeTime.duration(to: .now) > Self.longestPauseOfAnAwakeMac
+    }
+}
+
 struct HostPowerState {
     let services: HostPowerServices
     let sessionHold: HostSessionHold
@@ -12,6 +29,7 @@ struct HostPowerState {
     let callGate = HostPowerCallGate()
     var sleepInFlightSessionID: UUID?
     var isQuickSleepInFlight = false
+    var sleepNotice: SleepNotice?
     var quickLock: Task<PowerActionStatus?, Never>?
     var resourceWatchSessionID: UUID?
 
@@ -77,7 +95,28 @@ extension HostSessionController {
         guard hostingEpoch == expectedEpoch, ContinuousClock.now < deadline else {
             return
         }
+        refuseNewSessions()
         await endActiveSessionForSleep()
+    }
+
+    var refusesNewSessions: Bool {
+        power.sleepNotice?.isOver == false
+    }
+
+    private func refuseNewSessions() {
+        let notice = SleepNotice()
+        power.sleepNotice = notice
+        let services = power.services
+        Task { [weak self] in
+            try? await sleepPowerClock(on: services.powerClock, duration: services.sleepNoticeLife)
+            if self?.power.sleepNotice == notice {
+                self?.acceptNewSessions()
+            }
+        }
+    }
+
+    func acceptNewSessions() {
+        power.sleepNotice = nil
     }
 
     func endConnection(
@@ -93,15 +132,20 @@ extension HostSessionController {
     }
 
     func endActiveSessionForSleep() async {
-        guard let sessionID = activeSessionID, let arbiter = sessionArbiter else {
+        guard let arbiter = sessionArbiter else {
             return
         }
-        stopResourceWatch(for: sessionID)
-        stopTunnelCongestionSampler()
-        await arbiter.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
-        if activeSessionID == sessionID {
-            let revokedGrant = clearActiveSessionState()
-            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+        if let sessionID = activeSessionID {
+            stopResourceWatch(for: sessionID)
+            stopTunnelCongestionSampler()
+            await arbiter.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
+            if activeSessionID == sessionID {
+                let revokedGrant = clearActiveSessionState()
+                await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+            }
+        }
+        if let heldID = await arbiter.activeSessionID {
+            await arbiter.endActiveSession(sessionID: heldID, reason: .hostSleeping)
         }
     }
 

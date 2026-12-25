@@ -1,4 +1,5 @@
 import CoreProtocol
+import CryptoNoise
 import Foundation
 import Synchronization
 import Testing
@@ -140,6 +141,120 @@ struct HostSessionEndTests {
         #expect(await receivedReason(on: harness) == .hostQuit)
     }
 
+    @Test("A phone that connects after the sleep notice gets the reason [control:host-sleep-new-session]")
+    func newSessionAfterTheNoticeGetsTheReason() async throws {
+        let sleep = ScriptedSystemSleep()
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sleepObserver: sleep
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        await sleep.macWillSleep()
+
+        #expect(try await firstAnswer(toANewPhoneOf: harness) == .revokeSession(reason: .hostSleeping))
+        #expect(harness.controller.activeSessionID == nil)
+    }
+
+    @Test(
+        "The Mac accepts Sessions again at the wake, and when no sleep follows [control:host-sleep-accepts-again]",
+        arguments: [true, false]
+    )
+    func macAcceptsSessionsAgain(wakes: Bool) async throws {
+        let sleep = ScriptedSystemSleep()
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sleepObserver: sleep,
+            sleepNoticeLife: wakes ? .seconds(30) : .milliseconds(50)
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        await sleep.macWillSleep()
+
+        if wakes {
+            await sleep.macWakes()
+        }
+        try await waitUntilMain { harness.controller.power.sleepNotice == nil }
+
+        guard case .welcome = try await firstAnswer(toANewPhoneOf: harness) else {
+            Issue.record("The Mac refused a Session")
+            return
+        }
+        #expect(HostPowerServices().sleepNoticeLife == .seconds(30))
+    }
+
+    @Test("A Mac that slept accepts Sessions with no message of macOS [control:host-sleep-quiet-wake]", arguments: [
+        (Duration.seconds(12), Duration.seconds(3), true),
+        (.seconds(12), .seconds(12), false),
+        (.milliseconds(3900), .seconds(3), false)
+    ])
+    func sleptMacAcceptsSessions(realTime: Duration, awakeTime: Duration, accepts: Bool) async throws {
+        let sleep = ScriptedSystemSleep()
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sleepObserver: sleep
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        await sleep.macWillSleep()
+        harness.controller.power.sleepNotice = SleepNotice(
+            atContinuousTime: .now - realTime,
+            atAwakeTime: .now - awakeTime
+        )
+
+        let answer = try await firstAnswer(toANewPhoneOf: harness)
+
+        #expect((answer == .revokeSession(reason: .hostSleeping)) == !accepts)
+        #expect((harness.controller.activeSessionID != nil) == accepts)
+    }
+
+    @Test("A pairing that ends after the notice still shows as done [control:host-sleep-pairing]")
+    func pairingAfterTheNoticeIsDone() async throws {
+        let sleep = ScriptedSystemSleep()
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sleepObserver: sleep
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        _ = try await harness.controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        await sleep.macWillSleep()
+
+        await harness.controller.handleSessionEvent(.connected(AuthenticatedPeerSession(
+            sessionID: UUID(),
+            peerID: "peer-new",
+            peerPublicKey: NoisePrivateKey().publicKey,
+            shortAuthenticationString: "1234",
+            wasNewlyPaired: true,
+            sessionState: SessionStateMachine()
+        )))
+
+        #expect(harness.controller.hasPairedNewDevice)
+        #expect(harness.controller.activePairingOffer == nil)
+        #expect(harness.controller.activeSessionID == nil)
+    }
+
+    @Test("A Session that only the connection knows also gets the reason [control:host-sleep-held-session]")
+    func heldSessionGetsTheReason() async throws {
+        let sleep = ScriptedSystemSleep()
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sleepObserver: sleep
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        harness.controller.activeSessionID = nil
+
+        await sleep.macWillSleep()
+
+        #expect(await receivedReason(on: harness) == .hostSleeping)
+    }
+
     @Test("A sleep notice that comes too late ends no Session [control:host-sleep-late]")
     func lateNoticeEndsNoSession() async throws {
         let sleep = ScriptedSystemSleep()
@@ -160,19 +275,24 @@ struct HostSessionEndTests {
     @Test("The Mac sleeps only after the message, and an idle question waits for nothing [control:host-sleep-order]")
     func macSleepsAfterTheMessage() async {
         let log = Mutex<[String]>([])
-        let relay = SystemSleepRelay(limit: .seconds(5)) { _ in
-            await Task.yield()
-            log.withLock { $0.append("message") }
-        }
+        let relay = SystemSleepRelay(
+            limit: .seconds(5),
+            beforeSleep: { _ in
+                await Task.yield()
+                log.withLock { $0.append("message") }
+            },
+            afterWake: { log.withLock { $0.append("wake") } }
+        )
         relay.setPermission { noticeID in log.withLock { $0.append("allow \(noticeID)") } }
 
         #expect(relay.receive(messageType: 0xE000_0270, noticeID: 5) == nil)
         let afterTheQuestion = log.withLock(\.self)
         await relay.receive(messageType: 0xE000_0280, noticeID: 7)?.value
-        #expect(relay.receive(messageType: 0xE000_0300, noticeID: 9) == nil)
+        await relay.receive(messageType: 0xE000_0290, noticeID: 8)?.value
+        await relay.receive(messageType: 0xE000_0300, noticeID: 9)?.value
 
         #expect(afterTheQuestion == ["allow 5"])
-        #expect(log.withLock(\.self) == ["allow 5", "message", "allow 7"])
+        #expect(log.withLock(\.self) == ["allow 5", "message", "allow 7", "wake", "wake"])
     }
 
     @Test("A Session end that hangs holds the sleep only for the limit [control:host-sleep-limit]")
@@ -194,6 +314,23 @@ struct HostSessionEndTests {
         #expect(HostPowerState(enableBonjour: true).sleepObserver is SystemSleepObserver)
     }
 
+    private func firstAnswer(toANewPhoneOf harness: BiometricUnlockTestHarness) async throws -> ControlMessage? {
+        let port = try #require(harness.controller.listeningPort)
+        let phone = ClientQuicTransport(clientStaticKey: harness.clientKey)
+        _ = try await phone.connect(host: "127.0.0.1", port: port, hostPublicKey: harness.hostPublicKey)
+        let hello = HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
+        try? await phone.sendFrame(WireFrame(channel: .control, payload: ControlMessage.hello(hello).encode()))
+        defer { Task { await phone.close() } }
+        while let frame = try? await phone.receiveFrame() {
+            let message = frame.channel == .control ? try ControlMessage.decode(frame.payload) : nil
+            switch message {
+            case .revokeSession, .welcome: return message
+            default: continue
+            }
+        }
+        return nil
+    }
+
     private func receivedReason(on harness: BiometricUnlockTestHarness) async -> RevokeSessionReason? {
         try? await harness.send(.ping(timestampMs: 77))
         while let message = try? await harness.nextControlMessage() {
@@ -209,13 +346,15 @@ struct HostSessionEndTests {
 
 final class ScriptedSystemSleep: HostSystemSleepObserving {
     private let handler = Mutex<BeforeSystemSleep?>(nil)
+    private let wakeHandler = Mutex<AfterSystemWake?>(nil)
 
     var isObserved: Bool {
         handler.withLock { $0 != nil }
     }
 
-    func startObserving(beforeSleep: @escaping BeforeSystemSleep) {
+    func startObserving(beforeSleep: @escaping BeforeSystemSleep, afterWake: @escaping AfterSystemWake) {
         handler.withLock { $0 = beforeSleep }
+        wakeHandler.withLock { $0 = afterWake }
     }
 
     func stopObserving() {
@@ -224,5 +363,9 @@ final class ScriptedSystemSleep: HostSystemSleepObserving {
 
     func macWillSleep(deadline: ContinuousClock.Instant = .now + .seconds(2)) async {
         await handler.withLock(\.self)?(deadline)
+    }
+
+    func macWakes() async {
+        await wakeHandler.withLock(\.self)?()
     }
 }

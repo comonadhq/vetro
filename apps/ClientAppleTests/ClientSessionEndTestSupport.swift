@@ -21,6 +21,7 @@ struct SessionEndHarness {
     let lock: FaceIDLockController
     let probeFailure: AtomicBox<NetworkAdapterError?>
     let connectFailure: AtomicBox<NetworkAdapterError?>
+    let framesBeforeWelcome: AtomicBox<[WireFrame]>
     let transports: AtomicBox<[ScriptedFailoverTransport]>
 
     var widgetPowerState: WidgetHostPowerState? {
@@ -40,6 +41,7 @@ struct SessionEndHarness {
         let widgets = WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
         let probeFailure = AtomicBox<NetworkAdapterError?>(nil)
         let connectFailure = AtomicBox<NetworkAdapterError?>(nil)
+        let framesBeforeWelcome = AtomicBox<[WireFrame]>([])
         let transports = AtomicBox<[ScriptedFailoverTransport]>([])
         let lock = FaceIDLockController(
             authPort: CareAvailableBiometricPort(),
@@ -55,6 +57,7 @@ struct SessionEndHarness {
                 let behavior = connectFailure.get().map(ScriptedFailoverTransport.ConnectBehavior.fail)
                 let transport = ScriptedFailoverTransport(
                     behaviorByTarget: ["192.168.1.40:54321": behavior ?? .succeed(welcomeHost: "Studio Mac")],
+                    inboundFrames: framesBeforeWelcome.get(),
                     closeGate: transports.get().isEmpty ? closeGate : nil
                 )
                 transports.modify { $0.append(transport) }
@@ -83,6 +86,7 @@ struct SessionEndHarness {
             lock: lock,
             probeFailure: probeFailure,
             connectFailure: connectFailure,
+            framesBeforeWelcome: framesBeforeWelcome,
             transports: transports
         )
     }

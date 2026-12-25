@@ -245,6 +245,9 @@ extension WorkspaceStore {
 
     func noteSessionEnd(_ end: MacLastWord) {
         dropWantedPlace(of: activeSessionToken)
+        if !connectionState.isConnected, end == .macSleeps, let key = activeConnectedHostPublicKeyHex {
+            recordWidgetHostPowerState(forHostPublicKeyHex: key, powerState: .asleep)
+        }
         guard connectionState.isConnected,
               firstScreen.endedSessionToken != activeSessionToken,
               let key = activeConnectedHostPublicKeyHex
