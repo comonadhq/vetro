@@ -6,7 +6,7 @@ extension VetroFunction {
     ]
     static let settings = [
         remoteAccess, tailscaleAccount, deviceName, deviceGroups, appearance, startOpen, startFinger, startView,
-        arrangeKeys, gestures,
+        arrangeKeys, gestures, automaticKeyboard,
         appLock, vetroPlan, restorePurchases, legalTexts, inputCheck, recordTiming, licenses
     ]
 
@@ -161,6 +161,14 @@ extension VetroFunction {
         sentence: "Lists what each finger gesture does.",
         glyph: KitRowGlyph(systemImage: "hand.draw", tint: .blue),
         words: ["Trackpad", "Scroll"]
+    )
+    static let automaticKeyboard = VetroFunction(
+        id: "automaticKeyboard",
+        place: .settings(.keyboardTrackpad),
+        title: "Automatic Keyboard",
+        sentence: "Opens your last keyboard when you select a text field on the Mac.",
+        glyph: KitRowGlyph(systemImage: "keyboard.badge.eye", tint: .teal),
+        words: ["Typing"]
     )
     static let appLock = VetroFunction(
         id: "appLock",

@@ -10,6 +10,10 @@ struct KeyboardTrackpadSettingsView: View {
             KitCard {
                 FunctionRow(.arrangeKeys) { showingToolbarEditor = true }
                 FunctionRow(.gestures) { showingGestureList = true }
+                FunctionSwitch(
+                    .automaticKeyboard,
+                    isOn: Binding(get: { store.isAutomaticKeyboardOn }, set: { store.setAutomaticKeyboard($0) })
+                )
             }
         }
         .sheet(isPresented: $showingGestureList) {

@@ -2,7 +2,7 @@ import Foundation
 
 extension VetroFunction {
     static let controls = [
-        pointer, touch, splitView, keyboard, commands, keepAsKey, dictation, unlockMac
+        pointer, touch, splitView, keyboard, deviceKeyboard, commands, keepAsKey, dictation, unlockMac
     ]
     static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
     static let thisMac = [
@@ -37,8 +37,17 @@ extension VetroFunction {
         id: "keyboard",
         place: .controls,
         title: "Keyboard",
-        sentence: "Shows or hides the Mac keyboard.",
+        sentence: "Shows or hides your keyboard.",
         glyph: KitRowGlyph(systemImage: "keyboard.fill", tint: .indigo)
+    )
+    static let deviceKeyboard = VetroFunction(
+        id: "deviceKeyboard",
+        place: .macKeyboard,
+        title: "Device Keyboard",
+        sentence: "Types with the keyboard of this device, with emoji and your languages.",
+        glyph: KitRowGlyph(systemImage: "globe", tint: .indigo),
+        words: ["Emoji", "Mac Keyboard", "iPhone Keyboard", "iPad Keyboard"],
+        need: .deviceKeyboard
     )
     static let commands = VetroFunction(
         id: "commands",

@@ -375,6 +375,7 @@ targets:
     sources:
       - path: apps/HostMacTests
       - path: Tests/AccessibilityReaderTests/FakeMenus.swift
+      - path: Tests/AccessibilityReaderTests/FakeFocus.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

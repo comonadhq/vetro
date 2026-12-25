@@ -2,6 +2,20 @@ import CoreProtocol
 import Foundation
 
 extension WorkspaceStore {
+    var isEffectiveInputEnabled: Bool {
+        isInputPermitted && !faceIDLockController.shouldBlockVideoFrames
+    }
+
+    var isInputPermitted: Bool {
+        guard connectionState.isHostInputEnabled, planAccess == .open else {
+            return false
+        }
+        guard let activeHostKey = activeConnectedHostPublicKeyHex else {
+            return true
+        }
+        return pairedHosts.contains { $0.publicKeyHex == activeHostKey }
+    }
+
     var inputBlockReason: InputBlockReason? {
         guard connectionState.isConnected else {
             return nil

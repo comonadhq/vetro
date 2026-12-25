@@ -269,7 +269,7 @@ extension HostSessionController {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult, .setMacCursorShown,
-             .setOnlyThisDisplay, .onlyThisDisplayState:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
             break
         }
     }

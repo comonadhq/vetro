@@ -21,6 +21,8 @@
         case workspacePractice = "workspace-practice"
         case workspacePracticeTouch = "workspace-practice-touch"
         case workspaceHint = "workspace-hint"
+        case workspacePhoneKeyboard = "workspace-phone-keyboard"
+        case workspacePhoneKeyboardFull = "workspace-phone-keyboard-full"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
@@ -153,6 +155,8 @@
             case .workspacePractice: WorkspaceFixture.practice
             case .workspacePracticeTouch: WorkspaceFixture.practiceTouch
             case .workspaceHint: WorkspaceFixture.hint
+            case .workspacePhoneKeyboard: WorkspaceFixture.phoneKeyboard
+            case .workspacePhoneKeyboardFull: WorkspaceFixture.phoneKeyboardFull
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn

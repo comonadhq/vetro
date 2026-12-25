@@ -20,10 +20,12 @@ extension HostSessionController {
             frontmostAppObserver.startObserving { [weak self] rawBundleID in
                 Task { @MainActor [weak self] in
                     await self?.publishFrontmostApp(rawBundleID, sessionID: sessionID, on: host)
+                    await self?.followTextFocus(sessionID: sessionID, on: host)
                 }
             }
         }
         await publishFrontmostApp(frontmostAppObserver.frontmostBundleID, sessionID: sessionID, on: host)
+        await followTextFocus(sessionID: sessionID, on: host)
     }
 
     func stopFrontmostAppObservation(forSession sessionID: UUID?) {
@@ -34,6 +36,7 @@ extension HostSessionController {
         productivity.frontmostAppSessionID = nil
         productivity.hasSentFrontmostApp = false
         productivity.lastSentFrontmostBundleID = nil
+        productivity.textFocus.stop()
     }
 
     private var canPermissionDependOnFrontApp: Bool {

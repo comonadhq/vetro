@@ -35,7 +35,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
             return false
         }
         let encodedBytes = writer.data.count - startCount
@@ -86,7 +86,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
             return nil
         }
     }

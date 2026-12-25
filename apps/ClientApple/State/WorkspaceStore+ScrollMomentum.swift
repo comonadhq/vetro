@@ -152,7 +152,7 @@ extension WorkspaceStore {
         case let .pointerButton(_, _, normalizedX, normalizedY),
              let .pointerMove(normalizedX, normalizedY):
             lastDispatchedPointerPosition = (normalizedX, normalizedY)
-        case .key, .scroll, .dictatedText, .systemAction, .contentZoom:
+        case .key, .scroll, .dictatedText, .typedText, .systemAction, .contentZoom:
             break
         }
         return frame

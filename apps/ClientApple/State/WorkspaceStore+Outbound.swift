@@ -17,6 +17,7 @@ enum OutboundFrameEntry {
     case controlWhile(WireFrame, isWanted: @MainActor () -> Bool, onResult: @MainActor (Bool) -> Void)
     case ordinaryInput(OutboundOrdinaryInput)
     case dictatedInput(InputEvent, WireFrame, surfaceRevision: UInt64, dictationEpoch: UInt64)
+    case typedInput(InputEvent, WireFrame, surfaceRevision: UInt64)
     case releaseInput(InputEvent, surfaceRevision: UInt64)
 }
 
@@ -144,6 +145,9 @@ extension WorkspaceStore {
             return nil
         }
         let isCleanupBatch = allowWhileViewOnly || allowWhileUnfocused
+        if !isCleanupBatch, events.contains(where: \.isAction) {
+            finishPhoneText()
+        }
         let surfaceRevision: UInt64
         if isCleanupBatch {
             surfaceRevision = preferredSurfaceRevision ?? cleanupInputSurfaceRevision
@@ -168,6 +172,9 @@ extension WorkspaceStore {
                   let frame = try? WireFrame(channel: .input, payload: payload)
             else {
                 return nil
+            }
+            if phoneTyping.isTyping {
+                return .typedInput(event, frame, surfaceRevision: surfaceRevision)
             }
             return .ordinaryInput(OutboundOrdinaryInput(
                 event: event,
@@ -249,6 +256,8 @@ extension WorkspaceStore {
             recordDispatchedInput(event, scrollSource: nil)
             lastDispatchedSurfaceRevision = surfaceRevision
             await deliver(event, in: frame, over: transport)
+        case let .typedInput(event, frame, surfaceRevision):
+            await sendTypedInput(event, in: frame, surfaceRevision: surfaceRevision, over: transport)
         case let .releaseInput(event, surfaceRevision):
             guard shouldForwardRelease(event),
                   let frame = resolvedReleaseFrame(for: event, surfaceRevision: surfaceRevision)
@@ -277,6 +286,22 @@ extension WorkspaceStore {
         if await deliver(frame, over: transport) {
             notePractice(event)
         }
+    }
+
+    private func sendTypedInput(
+        _ event: InputEvent,
+        in frame: WireFrame,
+        surfaceRevision: UInt64,
+        over transport: any ClientTransportSession
+    ) async {
+        guard isInputPermitted, displayFocusState.pendingRequestID == nil,
+              displayFocusState.activeOutcome?.surfaceRevision == surfaceRevision
+        else {
+            return
+        }
+        recordDispatchedInput(event, scrollSource: nil)
+        lastDispatchedSurfaceRevision = surfaceRevision
+        await deliver(event, in: frame, over: transport)
     }
 
     private func sendOrdinaryInput(

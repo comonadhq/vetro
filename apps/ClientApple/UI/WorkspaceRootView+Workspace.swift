@@ -48,6 +48,7 @@ extension WorkspaceRootView {
             .onChange(of: store.canRequestDeviceDisplay) {
                 store.settleDeviceDisplay()
             }
+            .background { keyboardCapture(layout: layout) }
         }
         .ignoresSafeArea(.keyboard)
         .sensoryFeedback(.success, trigger: store.menus.pressCount)
@@ -65,22 +66,22 @@ extension WorkspaceRootView {
                 store.hardwareChanged(hasInput: isConnected, hasKeyboard: hasKeyboard, isPad: isPadIdiom)
             }
         )
-        .background(
-            PhysicalKeyboardCaptureView(
-                store: store,
-                shouldCaptureFocus: store.isSceneActive
-                    && !isAnyModalPresented
-                    && !store.faceIDLockController.shouldBlockVideoFrames
-            )
-            .frame(width: 0, height: 0)
-        )
+        .onChange(of: isToolFanOpen, initial: true) { _, isOpen in
+            store.toolFanChanged(isOpen: isOpen)
+        }
+        .modifier(PhoneKeyboardObserverModifier(
+            onCover: store.phoneKeyboardCovers,
+            onHide: { isFloating, isLandscape in
+                store.phoneKeyboardHidden(isFloating: isFloating || !isPadIdiom, isLandscape: isLandscape)
+            }
+        ))
         .onChange(of: store.inputBlockReason, initial: true) {
             store.showInputBlockNotice()
         }
         .defersSystemGestures(on: .all)
     }
 
-    private var isPadIdiom: Bool {
+    var isPadIdiom: Bool {
         isPadOverride ?? (UIDevice.current.userInterfaceIdiom == .pad)
     }
 
@@ -92,19 +93,23 @@ extension WorkspaceRootView {
             hingeAngleDegrees: observedHingeAngleDegrees,
             divisionRegion: FoldGeometryAdapter.activeDivisionRegion(in: proxy)
         )
+        let screen = CGSize(
+            width: proxy.size.width + insets.leading + insets.trailing,
+            height: proxy.size.height + insets.top + insets.bottom
+        )
         return FoldGeometrySnapshot(
-            containerSize: CGSize(
-                width: proxy.size.width + insets.leading + insets.trailing,
-                height: proxy.size.height + insets.top + insets.bottom
-            ),
+            containerSize: screen,
             safeArea: insets,
             observation: (foldObservationOverride ?? live).inScreenSpace(insets),
             view: store.screenSetup.view,
-            isKeyboardShown: store.screenSetup.isKeyboardShown,
+            isKeyboardShown: store.shownKeyboard == .mac,
             isPad: isPadIdiom,
             pictureAspect: videoSize.height > 0 ? videoSize.width / videoSize.height : 16.0 / 10.0,
             pictureShare: pictureShare,
-            showsShortcutBar: store.isShortcutBarVisible
+            showsShortcutBar: store.isShortcutBarVisible,
+            phoneKeyboardHeight: store.shownKeyboard == .phone
+                ? store.screenState.phoneKeyboardHeights[screen.isLandscape]
+                : nil
         )
     }
 
@@ -126,7 +131,7 @@ extension WorkspaceRootView {
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
                 .placed(in: layout.videoFrame)
                 if !isPrivacyLocked {
-                    controls(layout: layout)
+                    controls(layout: layout, snapshot: snapshot)
                     if let divider = layout.dividerFrame {
                         SplitDividerView(
                             share: $pictureShare,
@@ -151,7 +156,7 @@ extension WorkspaceRootView {
     }
 
     @ViewBuilder
-    private func controls(layout: WorkspaceLayoutRects) -> some View {
+    private func controls(layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> some View {
         let isFloating = layout.keyboard?.arrangement == .halves && layout.pose == .full
         if let trackpad = layout.trackpadFrame {
             TrackpadSurfaceView(
@@ -164,13 +169,16 @@ extension WorkspaceRootView {
             .transition(slideFromBottom)
             if let card = store.visibleGuideCard {
                 WorkspaceGuideCard(store: store, card: card)
-                    .padding(.trailing, FoldGeometryAdapter.toolButtonSpaceAbove(layout))
+                    .padding(FoldGeometryAdapter.guideCardInsets(
+                        in: layout, snapshot: snapshot, hasSwapButton: store.canSwapKeyboard
+                    ))
                     .placed(in: trackpad, alignment: .top)
             }
         }
         if let bar = layout.shortcutBarFrame {
             ShortcutBarView(store: store, height: 36)
                 .padding(6)
+                .padding(snapshot.coveredSides(of: bar))
                 .background(layout.pose == .full ? .clear : DeckPalette.keyboardPanel.color)
                 .placed(in: bar)
                 .transition(.opacity)
@@ -184,11 +192,9 @@ extension WorkspaceRootView {
     }
 
     private func bannerRegion(layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> some View {
-        let top = layout.pose == .full ? max(snapshot.safeArea.top, 8) : 0
-        return WorkspaceStatusBannersOverlay(store: store, showsGuide: layout.trackpadFrame == nil)
+        WorkspaceStatusBannersOverlay(store: store, showsGuide: layout.trackpadFrame == nil)
             .frame(maxWidth: 560)
-            .frame(width: layout.videoFrame.width, height: max(0, layout.videoFrame.height - top), alignment: .top)
-            .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY + top)
+            .placed(in: FoldGeometryAdapter.bannerArea(in: layout, snapshot: snapshot), alignment: .top)
     }
 
     @ViewBuilder
@@ -207,7 +213,7 @@ extension WorkspaceRootView {
         }
         let buttonCenter = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
         ToolFanView(
-            setup: store.screenSetup,
+            setup: store.shownScreenSetup,
             isOverPicture: layout.pose == .full,
             facts: functionFacts(in: snapshot),
             blockedReason: store.inputBlockReason?.title,
@@ -219,6 +225,7 @@ extension WorkspaceRootView {
         )
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
         .position(buttonCenter)
+        .background { phoneKeyboardLayer(layout: layout, buttonCenter: buttonCenter) }
         .sheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {
             MacPanelView(
                 store: store,
@@ -245,6 +252,7 @@ extension WorkspaceRootView {
     }
 
     func selectTool(_ tool: ScreenTool) {
+        store.finishPhoneText()
         switch tool {
         case .mac:
             isMacPanelPresented = true

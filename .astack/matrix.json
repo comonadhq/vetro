@@ -68,7 +68,8 @@
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
     "docs/reference/b18-s3-virtual-hid-probe.md",
-    "docs/reference/accessibility-permission-contract.md"
+    "docs/reference/accessibility-permission-contract.md",
+    "docs/reference/b20-s4-typing-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -378,7 +379,23 @@
     "scripts/verify-host-profile.sh",
     "scripts/verify-virtual-hid-probe.sh",
     "Tests/InputEngineTests/AccessibilityPerAppTests.swift",
-    "apps/HostMacTests/HostSomeAppsTests.swift"
+    "apps/HostMacTests/HostSomeAppsTests.swift",
+    "Tests/CoreProtocolTests/TextEntryProtocolTests.swift",
+    "Tests/CoreProtocolTests/TypedTextTests.swift",
+    "apps/HostMacTests/HostTypedTextTests.swift",
+    "apps/ClientAppleTests/PhoneKeyboardTextTests.swift",
+    "apps/ClientAppleTests/PhoneKeyboardInputTests.swift",
+    "apps/ClientAppleTests/FoldablePoseLayoutTests+PhoneKeyboard.swift",
+    "Tests/AccessibilityReaderTests/TextFocusTests.swift",
+    "apps/HostMacTests/HostTextFocusTests.swift",
+    "apps/ClientAppleTests/KeyboardFollowTests.swift",
+    "apps/ClientAppleTests/AutomaticKeyboardTests.swift",
+    "Tests/InputEngineTests/CursorPlaceTests.swift",
+    "apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift",
+    "apps/ClientAppleTests/PhoneKeyboardMountedTests.swift",
+    "apps/ClientAppleTests/PictureLiftTests+TextCursor.swift",
+    "apps/ClientAppleTests/FunctionSearchKeyboardTests.swift",
+    "apps/ClientAppleTests/FoldablePoseLayoutTests+CoveredSides.swift"
   ],
   "links": [
     {
@@ -2824,6 +2841,155 @@
       "controls": [
         "sheet-title-fits",
         "switch-words-whole"
+      ]
+    },
+    {
+      "criterion": "TYPE-TEXT-1",
+      "controls": [
+        "typed-text-wire",
+        "typed-text-clean",
+        "host-typed-text-exact",
+        "host-delete-units",
+        "phone-text-change",
+        "phone-text-marks",
+        "phone-keyboard-exact-text",
+        "phone-keyboard-correction",
+        "phone-keyboard-two-spaces",
+        "phone-keyboard-completion",
+        "phone-keyboard-whole-correction"
+      ]
+    },
+    {
+      "criterion": "TYPE-MARKED-1",
+      "controls": [
+        "phone-text-korean",
+        "phone-text-korean-delete",
+        "phone-keyboard-marked-text",
+        "phone-keyboard-commit-before-click",
+        "phone-keyboard-new-field",
+        "phone-keyboard-old-text",
+        "phone-keyboard-commit-on-leave",
+        "phone-keyboard-old-text-click",
+        "phone-keyboard-old-text-shift",
+        "phone-keyboard-shift-composition",
+        "phone-keyboard-app-lock",
+        "phone-keyboard-composition-place"
+      ]
+    },
+    {
+      "criterion": "TYPE-REFUSED-1",
+      "controls": [
+        "phone-keyboard-refused",
+        "phone-keyboard-fallback"
+      ]
+    },
+    {
+      "criterion": "TYPE-SWAP-1",
+      "controls": [
+        "phone-keyboard-swap-back",
+        "phone-keyboard-hide-key",
+        "phone-keyboard-floating",
+        "hardware-keyboard-tool",
+        "search-dictation-keys",
+        "keyboard-choice-with-mouse"
+      ]
+    },
+    {
+      "criterion": "TYPE-LONG-1",
+      "controls": [
+        "typed-text-pieces",
+        "typed-text-blank-line",
+        "phone-keyboard-long-text",
+        "host-typed-text-no-return"
+      ]
+    },
+    {
+      "criterion": "TYPE-KEYS-1",
+      "controls": [
+        "phone-text-delete-start",
+        "phone-keyboard-key-presses",
+        "phone-keyboard-shortcut",
+        "phone-keyboard-shortcut-space",
+        "phone-keyboard-word-delete",
+        "phone-keyboard-click",
+        "phone-keyboard-fn"
+      ]
+    },
+    {
+      "criterion": "FOCUS-REPORT-1",
+      "controls": [
+        "text-focus-wire",
+        "text-focus-negotiation",
+        "text-focus-rules",
+        "text-focus-watch-limit",
+        "text-focus-same-field",
+        "text-focus-other-window",
+        "host-text-focus",
+        "host-text-focus-hidden-field",
+        "host-text-focus-watch",
+        "host-text-focus-after-input",
+        "host-text-focus-own-window",
+        "host-text-focus-hidden-cursor",
+        "host-text-focus-window",
+        "host-text-focus-silent-app",
+        "host-text-focus-new-window",
+        "text-cursor-place",
+        "text-cursor-place-window",
+        "text-field-shown"
+      ]
+    },
+    {
+      "criterion": "FOCUS-KEYBOARD-1",
+      "controls": [
+        "keyboard-follow-field",
+        "keyboard-follow-person",
+        "auto-keyboard-open",
+        "auto-keyboard-finger",
+        "auto-keyboard-not-saved",
+        "auto-keyboard-busy-hand",
+        "auto-keyboard-second-tap"
+      ]
+    },
+    {
+      "criterion": "FOCUS-KEYBOARD-2",
+      "controls": [
+        "keyboard-follow-closed",
+        "auto-keyboard-closed-by-hand"
+      ]
+    },
+    {
+      "criterion": "FOCUS-KEYBOARD-3",
+      "controls": [
+        "host-text-focus-password",
+        "host-text-focus-after-block",
+        "host-text-focus-late-end",
+        "auto-keyboard-off",
+        "auto-keyboard-refused",
+        "auto-keyboard-after-hardware",
+        "auto-keyboard-old-field"
+      ]
+    },
+    {
+      "criterion": "TYPE-PLACE-1",
+      "controls": [
+        "phone-keyboard-split-place",
+        "phone-keyboard-ipad-sides",
+        "phone-keyboard-full-place",
+        "phone-keyboard-display-size",
+        "phone-keyboard-book",
+        "phone-keyboard-side-inset",
+        "phone-keyboard-shortcut-bar",
+        "phone-keyboard-card-place",
+        "text-cursor-visible",
+        "phone-keyboard-banner-place",
+        "phone-keyboard-square-window",
+        "picture-lift-text-cursor",
+        "picture-zoom-text-cursor",
+        "phone-keyboard-voiceover",
+        "keyboard-focus-after-update",
+        "mac-keys-covered-side",
+        "banner-covered-side",
+        "phone-keyboard-laptop-bar"
       ]
     },
     {

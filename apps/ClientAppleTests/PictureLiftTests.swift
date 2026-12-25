@@ -6,10 +6,10 @@ import UIKit
 
 @Suite("The picture moves so that the keys do not cover the pointer")
 struct PictureLiftTests {
-    private static let screen = CGSize(width: 874, height: 402)
+    static let screen = CGSize(width: 874, height: 402)
     private static let mac = CGSize(width: 2560, height: 1600)
-    private static let band: ClosedRange<CGFloat> = 48 ... 149
-    private static let shortMotionSeconds: TimeInterval = 0.05
+    static let band: ClosedRange<CGFloat> = 48 ... 149
+    static let shortMotionSeconds: TimeInterval = 0.05
     private static let interruptedMotionSeconds: TimeInterval = 5
 
     private func pointerY(_ cursor: PredictedCursorState) -> CGFloat {
@@ -87,7 +87,7 @@ struct PictureLiftTests {
     }
 
     @MainActor
-    private struct Region {
+    struct Region {
         let store: WorkspaceStore
         let window: UIWindow
 
@@ -132,13 +132,22 @@ struct PictureLiftTests {
         store.applyScreenSetup(ScreenSetup(model: model, view: .full, isKeyboardShown: true))
         store.cursorState = cursor
         store.screenState.pictureMotionSeconds = Self.shortMotionSeconds
+        try await mount(store, band: Self.band, body)
+    }
+
+    @MainActor
+    func mount(
+        _ store: WorkspaceStore,
+        band: ClosedRange<CGFloat>?,
+        _ body: @MainActor (Region) async throws -> Void
+    ) async throws {
         try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: Self.screen)) { window in
             let host = UIHostingController(rootView: WorkspaceVideoRegionView(
                 store: store,
                 hostName: "Studio Mac",
                 isPrivacyLocked: false,
                 showsPointer: true,
-                uncoveredBand: Self.band
+                uncoveredBand: band
             ).frame(width: Self.screen.width, height: Self.screen.height))
             host.safeAreaRegions = []
             window.rootViewController = host

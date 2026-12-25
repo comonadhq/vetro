@@ -7,14 +7,23 @@ final class KeyboardTouchController {
     let store: WorkspaceStore
     private(set) var engine = KeyTouchEngine()
     @ObservationIgnored private var deadlineTask: Task<Void, Never>?
-    @ObservationIgnored private var buttonDownsAtStart: [Int: Int] = [:]
+    @ObservationIgnored private var buttonDownsAtStart: [Int: Int] = [:] {
+        didSet {
+            store.macKeysChanged(isDown: !buttonDownsAtStart.isEmpty)
+        }
+    }
 
     init(store: WorkspaceStore) {
         self.store = store
     }
 
-    func plan(for placement: KeyboardPlacement) -> KeyboardPlan {
-        KeyboardPlan(placement: placement, layer: engine.layer, toolbar: store.toolbarConfiguration)
+    func plan(for placement: KeyboardPlacement, layer: MacKeyboardView.Layer? = nil) -> KeyboardPlan {
+        KeyboardPlan(
+            placement: placement,
+            layer: layer ?? engine.layer,
+            toolbar: store.toolbarConfiguration,
+            arrowsClick: store.isSpaceTheMouseButton
+        )
     }
 
     func began(id: Int, at point: CGPoint, on placement: KeyboardPlacement, at time: TimeInterval) -> CGRect? {

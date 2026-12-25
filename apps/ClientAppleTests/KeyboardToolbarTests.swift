@@ -122,7 +122,8 @@ struct KeyboardToolbarTests {
     @MainActor
     func makeConnectedToolbarStore(
         defaults: UserDefaults,
-        pauseFirstInput: Bool = false
+        pauseFirstInput: Bool = false,
+        lockController: FaceIDLockController? = nil
     ) async throws -> ConnectedToolbarFixture {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
@@ -132,6 +133,7 @@ struct KeyboardToolbarTests {
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             videoRenderer: HardwareVideoRenderer(sink: TrackingDisplaySink()),
+            faceIDLockController: lockController,
             enableBonjour: false,
             transportFactory: { _ in transport },
             productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults)

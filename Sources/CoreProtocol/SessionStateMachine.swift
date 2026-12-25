@@ -153,7 +153,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
             return .acceptControl(message)
         }
     }
@@ -205,7 +205,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
-             .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState:
+             .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus:
             false
         }
     }
@@ -218,7 +218,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
-             .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState:
+             .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
@@ -247,7 +247,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -287,6 +287,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.macCursorChoice, "macCursorChoice")
         case .setOnlyThisDisplay, .onlyThisDisplayState:
             (.onlyThisDisplay, "onlyThisDisplay")
+        case .textFocus:
+            (.textEntry, "textEntry")
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,

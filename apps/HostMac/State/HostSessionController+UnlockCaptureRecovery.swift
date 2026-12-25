@@ -227,6 +227,9 @@ extension HostSessionController {
             return
         }
         await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
+        if surfaceInput.event.canMoveTextFocus {
+            textFocusMayHaveChanged(sessionID: sessionID, on: host)
+        }
     }
 
     func acceptedInputPhase(sessionID: UUID, on host: HostSessionArbiter) async -> SessionPhase? {

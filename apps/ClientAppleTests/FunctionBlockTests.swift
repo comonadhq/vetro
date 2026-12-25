@@ -92,7 +92,17 @@ struct FunctionBlockTests {
         BlockCase(.deviceGroupOfMac, FunctionFacts(hasGroups: false), .noGroups),
         BlockCase(.appLock, FunctionFacts(canUseBiometry: false), .noBiometry),
         BlockCase(.restorePurchases, FunctionFacts(hasFullPlan: true), .hasFullPlan),
-        BlockCase(.restorePurchases, FunctionFacts(), nil)
+        BlockCase(.restorePurchases, FunctionFacts(), nil),
+        BlockCase(.deviceKeyboard, session, nil),
+        BlockCase(.deviceKeyboard, password, .macRefuses(.passwordField)),
+        BlockCase(.deviceKeyboard, stopped, .macRefuses(.sharingStopped)),
+        BlockCase(
+            .deviceKeyboard,
+            facts { ($0.macBlock, $0.hasHardwareKeyboard) = (.screenLocked, true) },
+            .macRefuses(.screenLocked)
+        ),
+        BlockCase(.deviceKeyboard, facts { $0.isDeviceKeyboardKnown = false }, .olderMacApp),
+        BlockCase(.deviceKeyboard, facts { $0.hasHardwareKeyboard = true }, .hardwareKeyboardIsOn)
     ])
     private func deviceFunctionHasItsExactReason(row: BlockCase) {
         #expect(row.function.block(row.facts) == row.block)

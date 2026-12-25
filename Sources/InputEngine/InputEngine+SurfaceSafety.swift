@@ -168,7 +168,7 @@ public extension InputEngine {
                 mappedPoint = nil
                 validationTarget = .frontmostApplication
             }
-        case .key, .dictatedText, .systemAction, .contentZoom:
+        case .key, .dictatedText, .typedText, .systemAction, .contentZoom:
             mappedPoint = nil
             validationTarget = .frontmostApplication
         }

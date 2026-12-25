@@ -177,16 +177,18 @@ struct PredictedCursorState: Equatable, Sendable {
         keepingPointerIn band: ClosedRange<CGFloat>?,
         videoSize: CGSize,
         containerSize: CGSize,
-        startsFresh: Bool = false
+        startsFresh: Bool = false,
+        anchor: CGPoint? = nil
     ) -> CGFloat {
-        guard let band, !isMousePointer else {
+        guard let band, anchor != nil || !isMousePointer else {
             return 0
         }
         var start = self
+        start.normalizedPosition = anchor ?? normalizedPosition
         if startsFresh {
             start.pictureLift = 0
         }
-        guard isCursorVisibleInViewport else {
+        guard start.isCursorVisibleInViewport else {
             return start.pictureLift
         }
         let pointerY = start.cursorPoint(in: containerSize, videoSize: videoSize).y
@@ -194,6 +196,13 @@ struct PredictedCursorState: Equatable, Sendable {
             return start.pictureLift + pointerY - band.upperBound
         }
         return max(0, start.pictureLift - max(0, band.lowerBound - pointerY))
+    }
+
+    mutating func show(_ point: CGPoint) {
+        var shown = self
+        shown.normalizedPosition = Self.clampedUnitPoint(point)
+        shown.followPointerWithinViewport()
+        viewportOffset = shown.viewportOffset
     }
 
     var isCursorVisibleInViewport: Bool {

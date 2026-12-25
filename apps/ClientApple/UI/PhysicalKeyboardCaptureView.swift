@@ -5,6 +5,8 @@ import UIKit
 struct PhysicalKeyboardCaptureView: UIViewRepresentable {
     let store: WorkspaceStore
     let shouldCaptureFocus: Bool
+    var phoneTextPlace = CGRect.zero
+    var isTextReachable = false
 
     func makeUIView(context _: Context) -> PhysicalKeyboardResponderView {
         PhysicalKeyboardResponderView(store: store)
@@ -12,19 +14,30 @@ struct PhysicalKeyboardCaptureView: UIViewRepresentable {
 
     func updateUIView(_ uiView: PhysicalKeyboardResponderView, context _: Context) {
         uiView.store = store
-        uiView.syncFirstResponder(shouldCaptureFocus: shouldCaptureFocus)
+        uiView.phoneInput.sync(
+            store: store,
+            place: uiView.convert(phoneTextPlace, from: nil),
+            isReachable: isTextReachable
+        )
+        uiView.syncFirstResponderAfterUpdate(
+            shouldCaptureFocus: shouldCaptureFocus,
+            usesPhoneKeyboard: store.isPhoneKeyboardOpen
+        )
     }
 }
 
 @MainActor
 final class PhysicalKeyboardResponderView: UIView {
     var store: WorkspaceStore
+    let phoneInput: PhoneKeyboardInputView
+    private var focusTask: Task<Void, Never>?
 
     init(store: WorkspaceStore) {
         self.store = store
+        phoneInput = PhoneKeyboardInputView(store: store)
         super.init(frame: .zero)
-        isUserInteractionEnabled = false
         backgroundColor = .clear
+        addSubview(phoneInput)
     }
 
     @available(*, unavailable)
@@ -46,22 +59,35 @@ final class PhysicalKeyboardResponderView: UIView {
             shouldCaptureFocus: window != nil
                 && store.isSceneActive
                 && !store.isModalPresented
-                && !store.faceIDLockController.shouldBlockVideoFrames
+                && !store.faceIDLockController.shouldBlockVideoFrames,
+            usesPhoneKeyboard: store.isPhoneKeyboardOpen
         )
     }
 
-    func syncFirstResponder(shouldCaptureFocus: Bool) {
+    func syncFirstResponderAfterUpdate(shouldCaptureFocus: Bool, usesPhoneKeyboard: Bool) {
+        focusTask?.cancel()
+        focusTask = Task { [weak self] in
+            if !Task.isCancelled {
+                self?.syncFirstResponder(shouldCaptureFocus: shouldCaptureFocus, usesPhoneKeyboard: usesPhoneKeyboard)
+            }
+        }
+    }
+
+    func syncFirstResponder(shouldCaptureFocus: Bool, usesPhoneKeyboard: Bool = false) {
         guard window != nil else {
             return
         }
+        let wanted: UIView = usesPhoneKeyboard ? phoneInput : self
         if shouldCaptureFocus {
-            if !isFirstResponder {
-                _ = becomeFirstResponder()
+            if !wanted.isFirstResponder {
+                phoneInput.leave(wanted.becomeFirstResponder)
             }
         } else if isFirstResponder {
             _ = resignFirstResponder()
+        } else if phoneInput.isFirstResponder {
+            phoneInput.leave(phoneInput.resignFirstResponder)
         }
-        let actualFocused = isFirstResponder
+        let actualFocused = isFirstResponder || phoneInput.isFirstResponder
         if store.isResponderFocused != actualFocused {
             store.updateWorkspaceFocus(actualFocused, reason: .workspaceBlurred)
         }
@@ -84,52 +110,19 @@ final class PhysicalKeyboardResponderView: UIView {
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        var handled = false
-        for press in presses {
-            guard let key = press.key else {
-                continue
-            }
-            handled = true
-            let usage = UInt16(truncatingIfNeeded: key.keyCode.rawValue)
-            store.enqueuePhysicalKeyDown(hidUsageCode: usage, modifiers: Self.mapModifiers(key.modifierFlags))
-        }
-        if !handled {
+        if !store.forwardPresses(presses, isDown: true) {
             super.pressesBegan(presses, with: event)
         }
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        var handled = false
-        for press in presses {
-            guard let key = press.key else {
-                continue
-            }
-            handled = true
-            let usage = UInt16(truncatingIfNeeded: key.keyCode.rawValue)
-            store.enqueuePhysicalKeyUp(hidUsageCode: usage, modifiers: Self.mapModifiers(key.modifierFlags))
-        }
-        if !handled {
+        if !store.forwardPresses(presses, isDown: false) {
             super.pressesEnded(presses, with: event)
         }
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        let cancelledKeys = presses.compactMap { press -> (hidUsageCode: UInt16, modifierFlags: UIKeyModifierFlags)? in
-            guard let key = press.key else {
-                return nil
-            }
-            return (UInt16(truncatingIfNeeded: key.keyCode.rawValue), key.modifierFlags)
-        }
-        if cancelledKeys.isEmpty {
-            store.enqueueReleaseHeldPhysicalKeysWithoutPausing()
-        } else {
-            for key in cancelledKeys {
-                store.enqueuePhysicalKeyUp(
-                    hidUsageCode: key.hidUsageCode,
-                    modifiers: Self.mapModifiers(key.modifierFlags)
-                )
-            }
-        }
+        store.cancelPresses(presses)
         super.pressesCancelled(presses, with: event)
     }
 
@@ -160,5 +153,27 @@ final class PhysicalKeyboardResponderView: UIView {
             result.insert(.capsLock)
         }
         return result
+    }
+}
+
+extension WorkspaceStore {
+    func forwardPresses(_ presses: Set<UIPress>, isDown: Bool) -> Bool {
+        let keys = presses.compactMap(\.key)
+        for key in keys {
+            let usage = UInt16(truncatingIfNeeded: key.keyCode.rawValue)
+            let modifiers = PhysicalKeyboardResponderView.mapModifiers(key.modifierFlags)
+            if isDown {
+                enqueuePhysicalKeyDown(hidUsageCode: usage, modifiers: modifiers)
+            } else {
+                enqueuePhysicalKeyUp(hidUsageCode: usage, modifiers: modifiers)
+            }
+        }
+        return !keys.isEmpty
+    }
+
+    func cancelPresses(_ presses: Set<UIPress>) {
+        if !forwardPresses(presses, isDown: false) {
+            enqueueReleaseHeldPhysicalKeysWithoutPausing()
+        }
     }
 }

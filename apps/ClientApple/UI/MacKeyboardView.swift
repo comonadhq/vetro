@@ -39,7 +39,7 @@ struct MacKeyboardView: View {
 
     var body: some View {
         let layer = previewLayer ?? touches.engine.layer
-        let plan = KeyboardPlan(placement: placement, layer: layer, toolbar: store.toolbarConfiguration)
+        let plan = touches.plan(for: placement, layer: layer)
         ZStack(alignment: .topLeading) {
             if !isFloating {
                 ForEach(plan.panels, id: \.minX) { panel in
@@ -47,6 +47,9 @@ struct MacKeyboardView: View {
                         .frame(width: panel.width, height: panel.height)
                         .offset(x: panel.minX, y: panel.minY)
                 }
+                DeckPalette.keyboardPanel.color
+                    .frame(width: placement.frame.width, height: placement.bottomInset)
+                    .offset(y: placement.frame.height - placement.bottomInset)
             }
             KeyboardTouchView(controller: touches, placement: placement)
             ForEach(plan.keys) { placed in

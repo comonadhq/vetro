@@ -97,7 +97,7 @@ extension WorkspaceStore {
             await sendControlMessage(.pong(timestampMs: timestampMs))
         case let .hostWakeInfo(info):
             await handleIncomingHostWakeInfo(info, token: token)
-        case .hostLockState, .inputBlock, .unlockChallenge, .unlockResult:
+        case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult:
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult:
             applyMenuControl(message)
@@ -140,6 +140,8 @@ extension WorkspaceStore {
         case let .inputBlock(reason):
             handleIncomingInputBlock(reason)
             await askAgainForWantedWindow()
+        case let .textFocus(focus):
+            handleIncomingTextFocus(focus)
         case let .unlockChallenge(challenge):
             await handleIncomingUnlockChallenge(challenge, token: token)
         case let .unlockResult(result):

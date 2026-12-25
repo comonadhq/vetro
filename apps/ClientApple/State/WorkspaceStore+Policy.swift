@@ -221,6 +221,7 @@ extension WorkspaceStore {
         }
         if connectionState.isConnected {
             keyboardForwarder.resumeForwarding()
+            settleKeyboard()
         }
         return nil
     }
@@ -414,7 +415,7 @@ extension WorkspaceStore {
             lastDispatchedPointerPosition = (normalizedX, normalizedY)
         case let .scroll(_, _, _, phase):
             recordDispatchedScrollPhase(phase, source: scrollSource)
-        case .dictatedText, .systemAction, .contentZoom:
+        case .dictatedText, .typedText, .systemAction, .contentZoom:
             break
         }
     }

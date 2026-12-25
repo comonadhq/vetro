@@ -43,7 +43,7 @@ extension ControlMessage {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
             return false
         }
     }
@@ -101,7 +101,7 @@ extension ControlMessage {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
             return nil
         }
     }

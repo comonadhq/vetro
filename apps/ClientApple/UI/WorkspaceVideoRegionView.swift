@@ -14,6 +14,7 @@ struct WorkspaceVideoRegionView: View {
         let size: CGSize
         let videoSize: CGSize
         let isHeld: Bool
+        let anchor: CGPoint?
 
         func hasOnlyMoved(since other: Self) -> Bool {
             settledZoomCount == other.settledZoomCount
@@ -34,7 +35,8 @@ struct WorkspaceVideoRegionView: View {
             band: followsPointer || store.screenState.typingView != .idle ? uncoveredBand : nil,
             size: size,
             videoSize: store.videoRenderer.videoSize,
-            isHeld: store.isPictureHeld
+            isHeld: store.isPictureHeld,
+            anchor: store.pictureAnchor
         )
     }
 
@@ -49,7 +51,8 @@ struct WorkspaceVideoRegionView: View {
                     guard !(previous.isHeld && hasOnlyMoved) || store.isPicturePaused else {
                         return
                     }
-                    let isAnimated = appliedView != nil && (!hasOnlyMoved || store.isPicturePaused)
+                    let followsText = next.anchor != nil && next.anchor != appliedView?.anchor
+                    let isAnimated = appliedView != nil && (!hasOnlyMoved || followsText || store.isPicturePaused)
                     appliedView = next
                     store.keepPointer(
                         in: next.band,

@@ -113,6 +113,7 @@ public enum InputEvent: Equatable, Sendable {
     case dictatedText(String)
     case systemAction(SystemAction)
     case contentZoom(phase: ContentZoomPhase, magnificationDelta: Float)
+    case typedText(String)
 
     private enum Tag: UInt8 {
         case pointerMove = 1
@@ -122,6 +123,7 @@ public enum InputEvent: Equatable, Sendable {
         case dictatedText = 5
         case systemAction = 6
         case contentZoom = 7
+        case typedText = 8
     }
 
     public func encode() throws(ProtocolError) -> Data {
@@ -169,6 +171,9 @@ public enum InputEvent: Equatable, Sendable {
             writer.writeUInt8(Tag.contentZoom.rawValue)
             writer.writeUInt8(phase.rawValue)
             writer.writeFloat(magnificationDelta)
+        case let .typedText(text):
+            writer.writeUInt8(Tag.typedText.rawValue)
+            try writer.writeString(text, maxBytes: Self.maxDictatedBytes)
         }
         return writer.data
     }
@@ -231,6 +236,8 @@ public enum InputEvent: Equatable, Sendable {
             }
             let delta = try reader.readFloat()
             return .contentZoom(phase: phase, magnificationDelta: delta)
+        case .typedText:
+            return try .typedText(reader.readString(maxBytes: maxDictatedBytes))
         }
     }
 

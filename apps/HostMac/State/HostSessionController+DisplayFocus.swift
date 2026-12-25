@@ -480,6 +480,8 @@ extension HostSessionController {
         }
         await publishAdvertisedInputPolicyIfChanged(forSession: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
+        productivity.textFocus.silentReads = 0
+        textFocusMayHaveChanged(sessionID: sessionID, on: host)
     }
 
     func sendControl(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {

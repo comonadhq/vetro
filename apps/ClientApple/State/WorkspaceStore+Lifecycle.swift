@@ -64,6 +64,7 @@ extension WorkspaceStore {
         targetWindows: [UIWindow]?
     ) -> Task<Void, Never>? {
         rememberOpenMac()
+        finishPhoneText()
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
         if didEnterBackground {
             saveLeftOpenMac()

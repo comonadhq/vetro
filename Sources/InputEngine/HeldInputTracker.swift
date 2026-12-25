@@ -28,7 +28,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .pointerButton(button, isDown, normalizedX, normalizedY):
             let coords = bounds.point(normalizedX: normalizedX, normalizedY: normalizedY)
             return translatePointerButton(button: button, isDown: isDown, x: coords.x, y: coords.y)
-        case .scroll, .key, .dictatedText, .systemAction, .contentZoom:
+        case .scroll, .key, .dictatedText, .typedText, .systemAction, .contentZoom:
             return translateNonPointer(event)
         }
     }
@@ -52,7 +52,7 @@ public struct HeldInputTracker: Equatable, Sendable {
                 location: mappedPoint,
                 phase: phase
             ))]
-        case .key, .dictatedText, .systemAction, .contentZoom:
+        case .key, .dictatedText, .typedText, .systemAction, .contentZoom:
             return translateNonPointer(event)
         }
     }
@@ -102,6 +102,9 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .dictatedText(rawText):
             let sanitized = Self.stripLineBreaks(rawText)
             return sanitized.isEmpty ? [] : [.unicodeText(sanitized)]
+        case let .typedText(rawText):
+            let text = TypedText.clean(rawText)
+            return text.isEmpty ? [] : [.unicodeText(text)]
         case .systemAction(.showApps):
             return [.openAppsView]
         case let .systemAction(action):

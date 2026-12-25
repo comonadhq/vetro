@@ -27,6 +27,10 @@ nonisolated extension MacKeyboardView {
         case block
         case joined
         case halves
+        case row
+        case sides
+
+        static let macKeyboards: [Self] = [.block, .joined, .halves]
     }
 
     enum Layer: CaseIterable, Sendable {
@@ -98,7 +102,8 @@ nonisolated extension MacKeyboardView {
     static func layout(
         _ arrangement: Arrangement,
         layer: Layer,
-        toolbar: KeyboardToolbarConfiguration = .default
+        toolbar: KeyboardToolbarConfiguration = .default,
+        arrowsClick: Bool = false
     ) -> [Section] {
         let slots = LayerSlots(layer: layer, isBlock: arrangement == .block, toolbar: toolbar.normalized())
         switch arrangement {
@@ -112,6 +117,18 @@ nonisolated extension MacKeyboardView {
         case .joined:
             let rows = zip(leftRows(slots, space: 5), rightRows(slots, space: 0)).map { $0 + $1 }
             return [Section(columns: 12, rows: rows)]
+        case .row:
+            let arrows = arrowsClick ? [typing(space, span: 4)] : typing(arrowKeys)
+            return [Section(columns: 10, rows: [writingKeys + slots.modifiers + arrows])]
+        case .sides:
+            let arrows = typing(arrowKeys)
+            let lastRows = arrowsClick
+                ? [[typing(space, span: 3)]]
+                : [[arrows[2]], [arrows[0], arrows[1], arrows[3]]]
+            return [
+                Section(columns: 3, rows: [writingKeys, slots.modifiers]),
+                Section(columns: 3, rows: lastRows)
+            ]
         }
     }
 }
@@ -166,6 +183,10 @@ nonisolated extension MacKeyboardView {
 
     private static func typing(_ cap: KeyCap, span: CGFloat = 1, idSuffix: String = "") -> Key {
         Key(role: .type(cap), span: span, idSuffix: idSuffix)
+    }
+
+    private static var writingKeys: [Key] {
+        [typing(escape), typing(tab), Key(role: .modifier(.shift))]
     }
 
     private static func blockRows(_ slots: LayerSlots) -> [[Key]] {
@@ -236,11 +257,33 @@ nonisolated extension MacKeyboardView {
         (arrowKeys + pageKeys + [deleteBackward, deleteForward]).map(\.scancode)
     )
 
+    static func cap(typing character: Character) -> KeyCap? {
+        switch character {
+        case "\n": return returnKey
+        case " ": return space
+        default: break
+        }
+        let label = character.uppercased()
+        return (digitRow + topLetters + middleLetters + bottomLetters + marks).lazy.compactMap { cap in
+            if cap.label == label {
+                return cap
+            }
+            guard KeyCap.shiftedLabels[cap.label] == label else {
+                return nil
+            }
+            return KeyCap(id: label, label: label, scancode: cap.scancode, extraModifiers: [.shift])
+        }.first
+    }
+
+    private static let marks = [
+        comma, period, slash, minus, apostrophe, equals, leftBracket, rightBracket, backslash, semicolon, backtick
+    ]
+
     private static let escape = KeyCap(id: "esc", label: "Esc", scancode: MacKeycodeMap.escape)
     private static let tab = KeyCap(id: "tab", label: "⇥", scancode: MacKeycodeMap.tab)
-    private static let deleteBackward = KeyCap(id: "delete", label: "⌫", scancode: MacKeycodeMap.deleteBackward)
+    static let deleteBackward = KeyCap(id: "delete", label: "⌫", scancode: MacKeycodeMap.deleteBackward)
     private static let deleteForward = KeyCap(id: "forward-delete", label: "⌦", scancode: MacKeycodeMap.forwardDelete)
-    private static let returnKey = KeyCap(id: "return", label: "⏎", scancode: MacKeycodeMap.returnKey)
+    static let returnKey = KeyCap(id: "return", label: "⏎", scancode: MacKeycodeMap.returnKey)
     private static let space = KeyCap(id: "space", label: "Space", scancode: MacKeycodeMap.space)
 
     private static let comma = KeyCap(id: ",", label: ",", scancode: 0x2B)
@@ -265,7 +308,7 @@ nonisolated extension MacKeyboardView {
     private static let wideMarks = [equals, leftBracket, rightBracket, backslash, semicolon, colon, question, backtick]
     private static let wideExtraMarks = [leftParenthesis, rightParenthesis, quote]
 
-    private static let arrowKeys: [KeyCap] = [
+    static let arrowKeys: [KeyCap] = [
         KeyCap(id: "left", label: "←", scancode: MacKeycodeMap.leftArrow),
         KeyCap(id: "down", label: "↓", scancode: MacKeycodeMap.downArrow),
         KeyCap(id: "up", label: "↑", scancode: MacKeycodeMap.upArrow),

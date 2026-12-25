@@ -11,6 +11,7 @@ struct HostProductivityServices {
     let frontmostAppObserver: (any FrontmostApplicationObserving)?
     let gestureShortcutReader: (any SymbolicHotKeyReading)?
     let accessibilityPort: (any AccessibilityPort)?
+    let textFocusPort: (any TextFocusPort)?
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
@@ -18,7 +19,8 @@ struct HostProductivityServices {
         clipboardClock: any Clock<Duration> = ContinuousClock(),
         frontmostAppObserver: (any FrontmostApplicationObserving)? = nil,
         gestureShortcutReader: (any SymbolicHotKeyReading)? = nil,
-        accessibilityPort: (any AccessibilityPort)? = nil
+        accessibilityPort: (any AccessibilityPort)? = nil,
+        textFocusPort: (any TextFocusPort)? = nil
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
@@ -26,6 +28,7 @@ struct HostProductivityServices {
         self.frontmostAppObserver = frontmostAppObserver
         self.gestureShortcutReader = gestureShortcutReader
         self.accessibilityPort = accessibilityPort
+        self.textFocusPort = textFocusPort
     }
 }
 
@@ -62,6 +65,7 @@ struct HostProductivityState {
     var lastSentFrontmostBundleID: FrontmostAppBundleID?
     var hasSentFrontmostApp = false
     var menuSearchTask: Task<Void, Never>?
+    var textFocus = HostTextFocusState()
 }
 
 private func sleepAudioLease<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {

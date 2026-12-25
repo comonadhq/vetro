@@ -104,6 +104,7 @@ struct FunctionStart {
             of: ["pointer", "touch", "splitView", "keyboard", "commands"]
         ),
         Self("MacKeyboardView(", in: "WorkspaceRootView+Workspace.swift", of: ["dictation"]),
+        Self("store.swapKeyboard(", in: "WorkspaceRootView+PhoneKeyboard.swift", of: ["deviceKeyboard"]),
         Self("requestBiometricMacUnlock(", in: "WorkspaceMacUnlockBannerView.swift", of: ["unlockMac"]),
         Self("setVetroDisplay(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
         Self("chooseMacTextSize(", in: "DisplayFocusSheetView.swift", of: ["textSize"]),
@@ -158,6 +159,7 @@ struct FunctionStart {
         Self("$0.setup.finger = finger", in: "StartSettingsView.swift", of: ["startFinger"]),
         Self("$0.setup.view = view", in: "StartSettingsView.swift", of: ["startView"]),
         Self("GestureGuideSheetView", in: "KeyboardTrackpadSettingsView.swift", of: ["gestures"]),
+        Self("store.setAutomaticKeyboard(", in: "KeyboardTrackpadSettingsView.swift", of: ["automaticKeyboard"]),
         Self("enableLock(", in: "SecuritySettingsView.swift", of: ["appLock"]),
         Self("store.purchasePersonal(", in: "PersonalUpgradeSheetView.swift", of: ["vetroPlan"]),
         Self("store.restorePurchases(", in: "PersonalUpgradeSheetView.swift", of: ["restorePurchases"]),
@@ -176,7 +178,7 @@ private extension FunctionPlace {
         case .commands: ["CommandsSheetView.swift"]
         case .windows: ["DisplayFocusSheetView.swift", "MacTextSizePicker.swift"]
         case .thisMac: ["MacPanelView.swift", "VetroAction.swift"]
-        case .macKeyboard: ["MacKeyboardView.swift"]
+        case .macKeyboard: ["MacKeyboardView.swift", "WorkspaceRootView+PhoneKeyboard.swift"]
         case .macPicture: ["WorkspaceMacUnlockBannerView.swift"]
         case .firstScreen: ["WorkspaceLobbyView.swift"]
         case .macDetails: ["MacDetailsSheetView.swift", "MacStartSection.swift"]

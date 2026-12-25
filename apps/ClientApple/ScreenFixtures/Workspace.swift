@@ -23,6 +23,8 @@
         case practice
         case practiceTouch
         case hint
+        case phoneKeyboard
+        case phoneKeyboardFull
 
         var body: some View {
             WorkspaceFixtureScreen(fixture: self)
@@ -41,6 +43,10 @@
             case .fullTouch, .practiceTouch, .hint: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
             case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
+            case .phoneKeyboard:
+                ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true, keyboard: .phone)
+            case .phoneKeyboardFull:
+                ScreenSetup(model: .touch, view: .full, isKeyboardShown: true, keyboard: .phone)
             }
         }
     }
@@ -120,6 +126,10 @@
             .task {
                 _ = try? await hostStore.saveHost(studioHost)
                 await store.loadPairedHosts()
+                if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
+                    try? await Task.sleep(for: .seconds(1))
+                    store.showComposition("にほんご")
+                }
             }
         }
 
@@ -178,6 +188,9 @@
             if flags.showShortcutBar {
                 store.setShortcutBarVisible(true)
             }
+            if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+            }
             store.applyScreenSetup(fixture.setup)
             if fixture == .spaceClick {
                 movePointer(in: store)
@@ -189,18 +202,7 @@
                 store.touchAndToolbar.hasEndedPractice = true
                 store.noteToolUse(.touch)
             }
-            if fixture == .blocked {
-                store.handleIncomingInputBlock(.passwordField)
-            }
-            if fixture == .locked {
-                store.handleIncomingInputBlock(.screenLocked)
-                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
-                store.macUnlockState.hostLockState = HostLockStatePayload(
-                    isScreenLocked: true,
-                    isRemoteUnlockEnabled: false,
-                    isRemoteUnlockConfigured: false
-                )
-            }
+            showBlock(for: fixture, in: store)
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
             if fixture == .commands || fixture == .commandsStart || flags.showsKeptCommands {
                 store.setShortcutBarVisible(true)
@@ -217,6 +219,21 @@
                 """
             }
             return store
+        }
+
+        private static func showBlock(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
+            if fixture == .blocked {
+                store.handleIncomingInputBlock(.passwordField)
+            }
+            if fixture == .locked {
+                store.handleIncomingInputBlock(.screenLocked)
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+                store.macUnlockState.hostLockState = HostLockStatePayload(
+                    isScreenLocked: true,
+                    isRemoteUnlockEnabled: false,
+                    isRemoteUnlockConfigured: false
+                )
+            }
         }
     }
 

@@ -40,6 +40,7 @@ private final class FakeHostPasteboard: HostPasteboardAccessing {
 final class FakeFrontmostAppObserver: FrontmostApplicationObserving {
     var frontmostBundleID: String?
     var front: FrontApp?
+    var frontmostProcessID: Int32?
     private(set) var isObserving = false
     private var onChange: (@MainActor (String?) -> Void)?
 

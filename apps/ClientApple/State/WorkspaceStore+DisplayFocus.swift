@@ -131,6 +131,7 @@ extension WorkspaceStore {
         lastDispatchedSurfaceRevision = nil
         displayFocusState = ClientDisplayFocusState()
         resetDeviceDisplayForSessionEnd()
+        resetTextFocus()
     }
 
     func applyDisplaysUpdated(_ displays: [DisplayDescriptor]) {

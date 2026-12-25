@@ -4,9 +4,20 @@ struct KeyboardPlacement: Equatable, Sendable {
     let arrangement: MacKeyboardView.Arrangement
     let panels: [CGRect]
     var bottomInset: CGFloat = 0
+    var leftInset: CGFloat = 0
+    var rightInset: CGFloat = 0
 
     var frame: CGRect {
         panels.reduce(.null) { $0.union($1) }
+    }
+
+    func free(in panel: CGRect) -> CGRect {
+        CGRect(
+            x: panel.minX + leftInset,
+            y: panel.minY,
+            width: panel.width - leftInset - rightInset,
+            height: panel.height
+        )
     }
 }
 
@@ -28,14 +39,28 @@ struct KeyboardPlan: Equatable, Sendable {
     let panels: [CGRect]
     let keys: [PlacedKey]
 
-    init(placement: KeyboardPlacement, layer: MacKeyboardView.Layer, toolbar: KeyboardToolbarConfiguration) {
+    init(
+        placement: KeyboardPlacement,
+        layer: MacKeyboardView.Layer,
+        toolbar: KeyboardToolbarConfiguration,
+        arrowsClick: Bool = false
+    ) {
         let origin = placement.frame.origin
         let localPanels = placement.panels.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
         panels = localPanels
-        keys = zip(MacKeyboardView.layout(placement.arrangement, layer: layer, toolbar: toolbar), localPanels)
-            .flatMap { section, panel in
-                Self.place(section, in: panel, bottomInset: placement.bottomInset)
-            }
+        let sections = MacKeyboardView.layout(
+            placement.arrangement,
+            layer: layer,
+            toolbar: toolbar,
+            arrowsClick: arrowsClick
+        )
+        keys = zip(sections, localPanels).flatMap { section, panel in
+            Self.place(
+                section,
+                in: placement.free(in: panel),
+                bottomInset: placement.bottomInset
+            )
+        }
     }
 
     func key(at point: CGPoint) -> PlacedKey? {

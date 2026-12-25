@@ -2,7 +2,7 @@ import CoreProtocol
 import Foundation
 
 extension WorkspaceStore {
-    private var canUseOnScreenKeys: Bool {
+    var canUseOnScreenKeys: Bool {
         connectionState.isConnected
             && activeTransport != nil
             && isWorkspaceFocused
@@ -24,10 +24,7 @@ extension WorkspaceStore {
     func press(_ role: MacKeyboardView.Role) {
         switch role {
         case let .type(cap):
-            trackpadEngine.keyTyped()
-            if screenState.typingView != .typing {
-                screenState.typingView = .typing
-            }
+            noteTyping()
             tapOnScreenKey(scancode: cap.scancode, extraModifiers: cap.extraModifiers)
         case let .modifier(modifier):
             toggleOnScreenModifier(modifier)
@@ -63,6 +60,7 @@ extension WorkspaceStore {
         guard canUseOnScreenKeys else {
             return
         }
+        finishPhoneText()
         keyboardForwarder.toggleOnScreenModifier(modifier)
     }
 
@@ -107,6 +105,7 @@ extension WorkspaceStore {
         guard canUseOnScreenKeys else {
             return nil
         }
+        finishPhoneText()
         return enqueueInputEvents(keyboardForwarder.beginHeldOnScreenModifier(modifier))
     }
 

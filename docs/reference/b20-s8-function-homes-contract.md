@@ -15,6 +15,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Function | Home |
 |---|---|
 | Pointer, Touch, Split View, Keyboard, Commands | Controls |
+| Device Keyboard | The round button above the V button, while a keyboard is open |
 | Keep as Key, Remove Key | Commands |
 | Vetro Display, Text Size, Only This Display, Displays, Focus Window | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
@@ -31,7 +32,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Device Groups | Settings, Device Groups |
 | Appearance | Settings, General |
 | What Opens First, Pointer or Touch, View | Settings, When Vetro Opens |
-| Arrange Keys, Gestures | Settings, Keyboard & Trackpad |
+| Arrange Keys, Gestures, Automatic Keyboard | Settings, Keyboard & Trackpad |
 | App Lock | Settings, Security |
 | Vetro Plan, Legal | Settings, Plan |
 | Restore Purchases | The payment page, which Settings, Plan opens |

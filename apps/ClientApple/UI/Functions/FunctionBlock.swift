@@ -21,6 +21,7 @@ enum FunctionBlock: Equatable, Sendable {
     case noRoomToSplit
     case fileIsOnItsWay
     case hasFullPlan
+    case hardwareKeyboardIsOn
 
     var reason: LocalizedStringResource {
         switch self {
@@ -43,6 +44,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .noRoomToSplit: "The screen is too low for this."
         case .fileIsOnItsWay: "Another file is on its way."
         case .hasFullPlan: "You already have the full plan."
+        case .hardwareKeyboardIsOn: "A hardware keyboard is connected."
         }
     }
 
@@ -67,6 +69,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .noRoomToSplit: "Turn the device upright."
         case .fileIsOnItsWay: "Wait for it, or cancel it in This Mac."
         case .hasFullPlan: "Open Settings, then Plan, to see it."
+        case .hardwareKeyboardIsOn: "Disconnect it to use this keyboard."
         }
     }
 }
@@ -97,6 +100,10 @@ struct FunctionNeed: Sendable {
     static let nothing = Self { _, _ in nil }
     static let control = Self { facts, _ in facts.controlBlock }
     static let typing = Self { facts, _ in facts.controlBlock ?? facts.macBlock.map(facts.refusal) }
+    static let deviceKeyboard = Self { facts, mac in
+        typing.block(facts, mac) ?? facts.deviceKeyboardBlock
+    }
+
     static let roomToSplit = Self { facts, _ in facts.canSplit ? nil : .noRoomToSplit }
     static let noOtherFile = Self { facts, _ in facts.controlBlock ?? (facts.isSendingFile ? .fileIsOnItsWay : nil) }
     static let sharing = Self { facts, _ in facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) }
@@ -143,6 +150,8 @@ struct FunctionFacts: Equatable, Sendable {
     var macBlock: InputBlockReason?
     var lockedMacStep = LockedMacStep.unlockHere
     var isMacUpdateKnown = true
+    var isDeviceKeyboardKnown = true
+    var hasHardwareKeyboard = false
     var canWake = true
     var hasGroups = true
     var textSizes = MacTextSizes.many
@@ -192,6 +201,13 @@ private extension FunctionFacts {
         .macRefuses(reason, lockedMac: lockedMacStep)
     }
 
+    var deviceKeyboardBlock: FunctionBlock? {
+        guard isDeviceKeyboardKnown else {
+            return .olderMacApp
+        }
+        return hasHardwareKeyboard ? .hardwareKeyboardIsOn : nil
+    }
+
     var unlockBlock: FunctionBlock? {
         guard isIPhone else {
             return .onlyOnIPhone
@@ -228,6 +244,8 @@ extension WorkspaceStore {
             macBlock: inputBlockReason,
             lockedMacStep: lockedMacStep,
             isMacUpdateKnown: supportsHostRemoteUpdate,
+            isDeviceKeyboardKnown: canKeepTypedLines,
+            hasHardwareKeyboard: screenState.hasHardwareKeyboard,
             canWake: (wakeEntitlementStatusProvider?() ?? WakeOnLANEntitlementChecker.appStatus) == .granted,
             hasGroups: !deviceGroups.isEmpty,
             textSizes: macTextSizes,

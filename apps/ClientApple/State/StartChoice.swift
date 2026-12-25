@@ -68,7 +68,8 @@ struct StartSetup: Equatable, Codable, Sendable {
         return ScreenSetup(
             model: finger.model ?? last.model,
             view: view,
-            isKeyboardShown: view == last.view ? last.isKeyboardShown : view == .split && !isPad
+            isKeyboardShown: view == last.view ? last.isKeyboardShown : view == .split && !isPad,
+            keyboard: last.keyboard
         )
     }
 }

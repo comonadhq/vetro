@@ -152,6 +152,7 @@ extension WorkspaceStore {
             return
         }
         closeMenuSearch()
+        finishPhoneText()
         guard canUseMenuCommands, let revision = readyInputSurfaceRevision else {
             showMenuRefusal()
             return

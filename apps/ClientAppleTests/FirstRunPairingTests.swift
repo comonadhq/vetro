@@ -78,7 +78,9 @@ struct FirstRunPairingTests {
         arguments: [("Pair Device", 6), ("Unlock With iPhone", 3), ("Mac Key", 2), ("One-Time Key", 4)]
     )
     func eachLanguageNamesTheControlOfTheMac(name: String, count: Int) throws {
-        let entries = try Self.loadTexts().strings.filter { $0.key.contains(name) }
+        let entries = try Self.loadTexts().strings.filter {
+            $0.key.range(of: "\(name)\\b", options: .regularExpression) != nil
+        }
         #expect(entries.count == count)
         for (key, entry) in entries {
             for language in StringCatalogTests.expectedLanguages {

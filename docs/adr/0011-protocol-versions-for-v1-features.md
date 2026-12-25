@@ -74,6 +74,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-24: `B20/S5` (`#242`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 32 (`onlyThisDisplay`) inside `v1Baseline`. The Host removes the bit from its offer while the function is off. `ControlMessage` allocates tags 89 and 90 in `ControlMessage+OnlyThisDisplayCodec.swift`. Tag 89 (`setOnlyThisDisplay`) carries a request ID and one Bool from the Client. Tag 90 (`onlyThisDisplayState`) carries one Bool from the Host. `SessionStateMachine` checks the direction, the negotiation and bit 32.
 
+> Amended 2026-12-24: `B20/S4` (`#160`, `#253`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 15 (`textEntry`) inside `v1Baseline`. `InputEvent` adds tag 8 (`typedText`) with at most 4096 bytes. It keeps line breaks, and the Host removes each other control character. `dictatedText` still has no line breaks. `ControlMessage` allocates tag 56 (`textFocus(TextFocus?)`) in `ControlMessage+TextFocusCodec.swift`. It carries a field number and one bit for a field with one line. An optional place of the text cursor has 4 edges from 0 to 1 and the surface revision. The message holds no text, no name and no length. `SessionStateMachine` checks Host-to-Client direction, the negotiation and bit 15 on tag 56. The Client sends tag 8 only when the Host agreed on bit 15.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

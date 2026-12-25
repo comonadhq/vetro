@@ -241,9 +241,7 @@ final class HostSessionController {
         clipboardPollInterval = productivityServices.clipboardPollInterval
         clipboardClock = productivityServices.clipboardClock
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
-        accessibilityReader = AccessibilityReader(
-            port: productivityServices.accessibilityPort ?? SystemAccessibilityPort()
-        )
+        accessibilityReader = Self.makeAccessibilityReader(productivityServices, enableBonjour)
         gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
         let resolvedPower = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
         power = resolvedPower

@@ -17,7 +17,7 @@ extension WorkspaceRootView {
     private var sessionActions: [VetroAction] {
         let tools = ScreenTool.allCases.compactMap { tool in
             tool.function.map { function in
-                VetroAction(function, isOn: store.screenSetup.isActive(tool)) { selectTool(tool) }
+                VetroAction(function, isOn: store.shownScreenSetup.isActive(tool)) { selectTool(tool) }
             }
         }
         let sendFile = VetroAction(.sendFile) { showingFileImporter = true }
@@ -34,6 +34,15 @@ extension WorkspaceRootView {
         ) { action in
             afterMacPanel = action
             store.closeMenuSearch()
+        }
+    }
+
+    private func showKeyboard(with function: VetroFunction) {
+        if function == .dictation {
+            store.swapKeyboard(to: .mac)
+        }
+        if !store.screenSetup.isKeyboardShown {
+            selectTool(.keyboard)
         }
     }
 
@@ -57,9 +66,7 @@ extension WorkspaceRootView {
         case .controls:
             isToolFanOpen = true
         case .macKeyboard:
-            if !store.screenSetup.isKeyboardShown {
-                selectTool(.keyboard)
-            }
+            showKeyboard(with: hit.function)
         case .macPicture:
             Task { await store.showMacLock() }
         case .commands:

@@ -86,19 +86,6 @@ final class WorkspaceStore {
             && !faceIDLockController.shouldBlockVideoFrames
     }
 
-    var isEffectiveInputEnabled: Bool {
-        guard connectionState.isHostInputEnabled,
-              planAccess == .open,
-              !faceIDLockController.shouldBlockVideoFrames
-        else {
-            return false
-        }
-        guard let activeHostKey = activeConnectedHostPublicKeyHex else {
-            return true
-        }
-        return pairedHosts.contains { $0.publicKeyHex == activeHostKey }
-    }
-
     var activeShortAuthenticationString: String?
     var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
 
@@ -109,12 +96,26 @@ final class WorkspaceStore {
             if isSpaceTheMouseButton != trackpadEngine.isSpaceTheMouseButton {
                 isSpaceTheMouseButton = trackpadEngine.isSpaceTheMouseButton
             }
+            handChanged()
         }
     }
 
-    var pictureTouchEngine = DirectPictureTouchEngine()
+    var pictureTouchEngine = DirectPictureTouchEngine() {
+        didSet {
+            handChanged()
+        }
+    }
+
+    var textFocus: TextFocus?
+    @ObservationIgnored var keyboardFollow = KeyboardFollowRuntime()
+    @ObservationIgnored var phoneTyping = PhoneTypingRuntime()
     @ObservationIgnored var lastTouchID = 0
-    var physicalPointerTracker = PhysicalPointerButtonTracker()
+    var physicalPointerTracker = PhysicalPointerButtonTracker() {
+        didSet {
+            handChanged()
+        }
+    }
+
     private(set) var shownKeyModifiers: KeyModifiers = []
     var keyboardForwarder = PhysicalKeyboardForwarder() {
         didSet {
@@ -330,6 +331,7 @@ final class WorkspaceStore {
         )
         productivity = ClientProductivityState(from: resolvedProductivity)
         touchAndToolbar = ClientTouchAndToolbarState.initial(from: resolvedProductivity)
+        screenState.isAutomaticKeyboardOn = AutomaticKeyboardPreference.load(from: resolvedProductivity.toolbarDefaults)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
         start.choices = StartPreference.load(from: resolvedProductivity.toolbarDefaults)
         installInitialObservers()
