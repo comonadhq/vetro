@@ -1697,6 +1697,7 @@
         "windows-bring-ending",
         "windows-final-check",
         "windows-follow-check",
+        "windows-follow-moved",
         "windows-display-gone",
         "windows-return-smaller",
         "windows-return-title-bar",

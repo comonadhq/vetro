@@ -84,6 +84,21 @@ struct WindowReachTests {
         #expect(port.frame(1) == Self.low)
     }
 
+    @Test("A window that a person moved on the phone display follows a new shape [control:windows-follow-moved]")
+    func newShapeLooksAtTheMovedWindow() async throws {
+        let (port, arranger) = WindowSample.start([1, 2])
+        #expect(try await arranger.arrange(request(.bringHere(1))) == .done)
+        #expect(try await arranger.arrange(request(.bringHere(2))) == .done)
+        let edge = CGRect(x: -300, y: 300, width: 600, height: 450)
+        port.change(1) { $0.frame = Self.lowOnPhone }
+        port.change(2) { $0.frame = edge }
+        #expect(arranger.keepForNewShape(of: session, on: 9) == nil)
+        port.displays = [WindowSample.main, WindowSample.wide]
+        await arranger.followDisplay(session) { true }
+        #expect(port.frame(1) == Self.insideWide)
+        #expect(port.frame(2) == edge)
+    }
+
     @Test("A display that goes away between two windows puts both back [control:windows-display-gone]")
     func displayGoesDuringTheMove() async throws {
         let (port, arranger) = WindowSample.start([1, 2])

@@ -202,8 +202,10 @@ final class WindowLedger: Sendable {
                     return window
                 }
                 var window = window
-                let frame = sightings.first { $0.windowID == windowID }?.frame
-                window.followsDisplay = window.followsDisplay || frame.map(window.isInPlace) == true
+                if let frame = sightings.first(where: { $0.windowID == windowID })?.frame,
+                   window.isInPlace(frame) || window.visited.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) {
+                    window.followsDisplay = true
+                }
                 return window
             }
             if let open = state.open[sessionID], open.displayID == displayID {

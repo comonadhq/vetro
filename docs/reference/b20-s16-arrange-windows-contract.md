@@ -51,7 +51,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 - The Host finds all windows before it moves the first one. It writes the size, the place and, when necessary, the size again. Then it reads the frame.
 - After 0.6 seconds, it reads the frame again and writes one more time when macOS moved the window.
 - Before and after each write, the Host reads the displays again. A new shape gets a new place. When the display is gone, the windows go back.
-- After a move and after a new shape, the Host looks at each window that it moved. A title bar outside of all displays brings the window into the nearest display.
+- After a move and after a new shape, the Host looks at each window that it moved. This includes a window that a person moved on the Vetro Display. A title bar outside of all displays brings the window into the nearest display.
 - That check is `WindowPlacement.reachable`. A return uses `WindowPlacement.returned`. Both use one function to put a window inside a visible area. After a new shape, this check needs only an unlocked Mac, like the return.
 - A window that cannot fill its place goes to the center of it. When the first window needs more than its half, the second one gets the rest.
 - One is active while its window is the front one on the shown display. Two is active while its windows are the front two. A sheet of these windows does not count.
@@ -122,7 +122,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 | WIN-RETURN-1 | `windows-return-slow`, `windows-return-shape`, `windows-return-refused`, `windows-return-person`, `windows-return-inside`, `windows-return-later`, `windows-return-late-display`, `windows-return-restored`, `windows-return-lost-display`, `windows-shape-race` | `Tests/AccessibilityReaderTests/WindowReturnTests.swift` |
 | WIN-RETURN-1 | `host-windows-return`, `host-windows-display-off`, `host-windows-unlock`, `host-windows-moved-inside`, `host-windows-forget`, `host-windows-late-display` | `apps/HostMacTests/HostWindowsTests.swift` |
 | WIN-RETURN-1 | `host-windows-locked-move`, `host-windows-restart` | `apps/HostMacTests/HostWindowsReturnTests.swift` |
-| WIN-REACH-1 | `windows-reachable`, `windows-live-area`, `windows-bring-shape`, `windows-bring-ending`, `windows-final-check`, `windows-follow-check`, `windows-display-gone`, `windows-return-smaller`, `windows-return-title-bar`, `windows-return-check`, `windows-put-back-smaller`, `windows-put-back-race` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |
+| WIN-REACH-1 | `windows-reachable`, `windows-live-area`, `windows-bring-shape`, `windows-bring-ending`, `windows-final-check`, `windows-follow-check`, `windows-follow-moved`, `windows-display-gone`, `windows-return-smaller`, `windows-return-title-bar`, `windows-return-check`, `windows-put-back-smaller`, `windows-put-back-race` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |
 | WIN-SAFE-1 | `windows-direction` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | WIN-SAFE-1 | `windows-lost-control` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-SAFE-1 | `host-windows-blocked`, `host-windows-view-only`, `host-windows-send` | `apps/HostMacTests/HostWindowsTests.swift` |
