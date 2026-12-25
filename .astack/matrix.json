@@ -4240,8 +4240,8 @@
       "controls": [
         "message-voice",
         "client-message-ask-voice",
-        "client-message-answered",
-        "client-message-events"
+        "client-message-events",
+        "client-message-answered"
       ]
     },
     {

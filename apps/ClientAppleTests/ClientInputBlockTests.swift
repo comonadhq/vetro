@@ -54,7 +54,7 @@ struct ClientInputBlockTests {
         await store.disconnect(reason: "test complete")
         #expect(store.visibleMacPrompt == nil)
         for prompt in MacPrompt.allCases {
-            #expect(prompt.message.key.contains("on the Mac"))
+            #expect(prompt.message.key.contains(prompt == .question ? "The Mac shows" : "on the Mac"))
         }
     }
 

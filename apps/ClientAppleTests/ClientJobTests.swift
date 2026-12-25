@@ -106,8 +106,75 @@ extension DirectPictureTouchTests {
         for number in [UInt64(5), 6] {
             phone.store.applyJobControl(.jobSign(dialogID: dialog.id, number: number))
         }
+        phone.store.jobPanelAppeared(at: .now - .seconds(1))
         await phone.store.answerJob(.press(button: 0), to: dialog.id)
         #expect(await phone.answers().map(\.sign) == [6])
+    }
+
+    @Test("A request that arrives over an open question starts its rest again [control:client-message-panel-rest]")
+    func arrivalRestsTheOpenQuestion() async throws {
+        let phone = try await JobPhone(makeConnectedStore())
+        defer { Task { await phone.store.disconnect(reason: "test complete") } }
+        let dialog = try await phone.openQuestion()
+        let request = try ApprovalRequest.sample()
+
+        for change in [ControlMessage.approvalRequest(request), .approvalEnded(id: request.id, .withdrawn)] {
+            phone.store.jobPanelAppeared(at: .now - .seconds(1))
+            let content = phone.store.panelContent
+            phone.store.applyApprovalControl(change)
+            await phone.store.answerJob(.press(button: 0), to: dialog.id)
+            #expect(await phone.answers().isEmpty)
+            #expect(phone.store.panelContent != content)
+        }
+        phone.store.jobPanelAppeared(at: .now - .seconds(1))
+        await phone.store.answerJob(.press(button: 0), to: dialog.id)
+        #expect(await phone.answers().count == 1)
+    }
+
+    @Test("A new line above the answers starts their rest again and says why [control:client-message-panel-line]")
+    func newLineRestsTheAnswers() async throws {
+        let phone = try await JobPhone(makeConnectedStore())
+        defer { Task { await phone.store.disconnect(reason: "test complete") } }
+        let store = phone.store
+        let dialog = try await phone.openQuestion()
+        store.jobs.hasChanged = true
+
+        store.displayFocusState.pendingRequestID = UUID()
+        store.jobPanelAppeared(at: .now - .seconds(1))
+        let content = store.panelContent
+        await store.answerJob(.press(button: 0), to: dialog.id)
+        #expect(store.jobs.board.result == .notReady && !store.jobs.hasChanged)
+        #expect(store.panelContent != content)
+        store.displayFocusState.pendingRequestID = nil
+        await store.answerJob(.press(button: 0), to: dialog.id)
+        #expect(await phone.answers().isEmpty)
+
+        store.jobPanelAppeared(at: .now - .seconds(1))
+        await store.answerJob(.press(button: 0), to: dialog.id)
+        #expect(await phone.answers().count == 1)
+        store.applyJobControl(.jobAnswerResult(dialogID: dialog.id, .notReady))
+        await store.answerJob(.press(button: 0), to: dialog.id)
+        #expect(await phone.answers().count == 1)
+    }
+
+    @Test("An answered question is over for the eye and for VoiceOver [control:client-message-answered]")
+    func answeredQuestionIsNotSpokenAgain() async throws {
+        let phone = try await JobPhone(makeConnectedStore())
+        defer { Task { await phone.store.disconnect(reason: "test complete") } }
+        let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
+        let id = try await phone.follow()
+        let dialog = try JobDialog.sample()
+        try phone.receive(id, .asks(dialog))
+        #expect(phone.store.takeWords(in: place)?.contains("Film asks") == true)
+        phone.store.openJobQuestion()
+        phone.store.jobPanelAppeared(at: .now - .seconds(1))
+        await phone.store.answerJob(.press(button: 0), to: dialog.id)
+        phone.store.applyJobControl(.jobAnswerResult(dialogID: dialog.id, .done))
+
+        #expect(phone.store.shownKinds == [.jobRuns])
+        #expect(phone.store.takeWords(in: place) == nil)
+        #expect(String(localized: phone.store.jobs.board.headline) == "Following Film")
+        #expect(phone.store.jobs.board.detail(on: "Mac") == "Garden")
     }
 
     @Test("With no reply, the phone sends no second answer and says so [control:client-job-late]")
@@ -285,6 +352,13 @@ private struct JobPhone {
     func follow() async throws -> UUID {
         await store.followFrontWindow()
         return try #require(await requests().compactMap(\.followedID).last)
+    }
+
+    func openQuestion() async throws -> JobDialog {
+        let dialog = try JobDialog.sample()
+        try await receive(follow(), .asks(dialog))
+        store.openJobQuestion()
+        return dialog
     }
 
     func receive(_ id: UUID, _ phase: JobPhase, sign: UInt64? = 1) throws {

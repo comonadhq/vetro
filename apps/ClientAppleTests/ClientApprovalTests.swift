@@ -121,7 +121,7 @@ extension ClientBiometricUnlockTests {
         await phone.store.sendControlMessage(.ping(timestampMs: 1))
 
         #expect(await phone.answers().isEmpty)
-        #expect(phone.store.approvalCard?.phase == .asking)
+        #expect(phone.store.approvals.inbox.shown?.phase == .asking)
         await phone.store.disconnect(reason: "test complete")
     }
 

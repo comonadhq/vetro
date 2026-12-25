@@ -82,7 +82,8 @@ The first screen has its own card for a lost connection, and that card speaks. S
 |---|---|---|
 | MESSAGE-1 | `message-pairs` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-2 | `message-rules`, `client-message-old-result`, `client-message-unlock`, `client-message-unlock-result`, `client-message-life`, `client-message-timer`, `client-message-old-lock`, `client-message-waiting-step` | `apps/ClientAppleTests/MessagePlanTests.swift` |
-| MESSAGE-3 | `client-message-panel-rest`, `client-message-panel-line` | `apps/ClientAppleTests/MessagePlanTests.swift` |
+| MESSAGE-3 | `client-message-panel-rest`, `client-message-panel-line` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | MESSAGE-3 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |
-| MESSAGE-4 | `message-voice`, `client-message-ask-voice`, `client-message-answered`, `client-message-events` | `apps/ClientAppleTests/MessagePlanTests.swift` |
+| MESSAGE-4 | `message-voice`, `client-message-ask-voice`, `client-message-events` | `apps/ClientAppleTests/MessagePlanTests.swift` |
+| MESSAGE-4 | `client-message-answered` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | MESSAGE-5 | `message-places` | `apps/ClientAppleTests/MessagePlanTests.swift` |

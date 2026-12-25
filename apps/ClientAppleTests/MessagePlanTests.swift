@@ -287,64 +287,6 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A request that arrives over an open question starts its rest again [control:client-message-panel-rest]")
-    func arrivalRestsTheOpenQuestion() async throws {
-        let phone = try await approvalPhone()
-        let job = UUID()
-        phone.store.jobs.board.follow(job)
-        let buttons = try DialogChoices.buttons([DialogButton(title: "Delete", isEnabled: true)])
-        let dialog = try JobDialog(id: UUID(), title: "Delete?", message: "", choices: buttons)
-        try phone.store.applyJobControl(.jobState(JobState(id: job, app: "Film", title: "", phase: .asks(dialog))))
-        phone.store.applyJobControl(.jobSign(dialogID: dialog.id, number: 1))
-        phone.store.openJobQuestion()
-        let request = try ApprovalRequest.sample()
-
-        for change in [ControlMessage.approvalRequest(request), .approvalEnded(id: request.id, .withdrawn)] {
-            phone.store.jobPanelAppeared(at: .now - .seconds(1))
-            let content = phone.store.panelContent
-            phone.store.applyApprovalControl(change)
-            await phone.store.answerJob(.press(button: 0), to: dialog.id)
-            #expect(phone.store.jobs.board.waitingFor == nil)
-            #expect(phone.store.panelContent != content)
-        }
-        await phone.store.disconnect(reason: "test complete")
-    }
-
-    @Test(
-        "A new line above the answers starts their rest again and says the reason [control:client-message-panel-line]"
-    )
-    func newLineRestsTheAnswers() async throws {
-        let phone = try await approvalPhone()
-        let store = phone.store
-        let job = UUID()
-        store.jobs.board.follow(job)
-        let buttons = try DialogChoices.buttons([DialogButton(title: "Delete", isEnabled: true)])
-        let dialog = try JobDialog(id: UUID(), title: "Delete?", message: "", choices: buttons)
-        try store.applyJobControl(.jobState(JobState(id: job, app: "Film", title: "", phase: .asks(dialog))))
-        store.applyJobControl(.jobSign(dialogID: dialog.id, number: 1))
-        store.openJobQuestion()
-        store.jobs.hasChanged = true
-        let sent = await phone.transport.sentControlMessages.count
-
-        store.displayFocusState.pendingRequestID = UUID()
-        store.jobPanelAppeared(at: .now - .seconds(1))
-        let content = store.panelContent
-        await store.answerJob(.press(button: 0), to: dialog.id)
-        #expect(store.jobs.board.result == .notReady && !store.jobs.hasChanged)
-        #expect(store.panelContent != content)
-        store.displayFocusState.pendingRequestID = nil
-        await store.answerJob(.press(button: 0), to: dialog.id)
-        #expect(await phone.transport.sentControlMessages.count == sent)
-
-        store.jobPanelAppeared(at: .now - .seconds(1))
-        await store.answerJob(.press(button: 0), to: dialog.id)
-        #expect(await phone.transport.sentControlMessages.count == sent + 1)
-        store.applyJobControl(.jobAnswerResult(dialogID: dialog.id, .notReady))
-        await store.answerJob(.press(button: 0), to: dialog.id)
-        #expect(await phone.transport.sentControlMessages.count == sent + 1)
-        await store.disconnect(reason: "test complete")
-    }
-
     @Test("VoiceOver says why Ask did not start and how it ended behind its panel [control:client-message-ask-voice]")
     func askSpeaksItsEnd() async throws {
         let phone = try await askPhone()
@@ -362,29 +304,6 @@ extension ClientBiometricUnlockTests {
         let words = try #require(phone.store.takeWords(in: place))
         #expect(words.contains(String(localized: InputBlockReason.passwordField.nextStep(lockedMac: .unlockHere))))
         #expect(phone.store.takeWords(in: place) == nil)
-        await phone.store.disconnect(reason: "test complete")
-    }
-
-    @Test("An answered question is over for the eye and for VoiceOver [control:client-message-answered]")
-    func answeredQuestionIsNotSpokenAgain() async throws {
-        let phone = try await approvalPhone()
-        let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
-        let job = UUID()
-        phone.store.jobs.board.follow(job)
-        let buttons = try DialogChoices.buttons([DialogButton(title: "Keep Both", isEnabled: true)])
-        let dialog = try JobDialog(id: UUID(), title: "Replace?", message: "", choices: buttons)
-        try phone.store.applyJobControl(.jobState(JobState(id: job, app: "Film", title: "", phase: .asks(dialog))))
-        phone.store.applyJobControl(.jobSign(dialogID: dialog.id, number: 1))
-        #expect(phone.store.takeWords(in: place)?.contains("Film asks") == true)
-        phone.store.openJobQuestion()
-        phone.store.jobPanelAppeared(at: .now - .seconds(1))
-        await phone.store.answerJob(.press(button: 0), to: dialog.id)
-        phone.store.applyJobControl(.jobAnswerResult(dialogID: dialog.id, .done))
-
-        #expect(phone.store.shownKinds == [.jobRuns])
-        #expect(phone.store.takeWords(in: place) == nil)
-        #expect(String(localized: phone.store.jobs.board.headline) == "Following Film")
-        #expect(phone.store.jobs.board.detail(on: "Mac").isEmpty)
         await phone.store.disconnect(reason: "test complete")
     }
 

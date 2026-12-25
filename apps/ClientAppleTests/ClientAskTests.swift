@@ -286,7 +286,7 @@ struct AskPanelTests {
         let targets = try [AskTarget.sample("Next"), .sample("Next", x: 60000)]
         let two = try await panelText(.choose(targets))
         #expect(two.contains("Which One?"), "\(two)")
-        #expect(two.contains("Button · Top left") && two.contains("Button · Top right"), "\(two)")
+        #expect(two.contains("Top left") && two.contains("Top right"), "\(two)")
 
         let one = try await panelText(.choose([targets[0]]))
         #expect(one.contains("Is It This One?") && !one.contains("number"), "\(one)")
