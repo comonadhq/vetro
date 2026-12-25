@@ -2982,7 +2982,9 @@
         "auto-keyboard-not-saved",
         "auto-keyboard-busy-hand",
         "auto-keyboard-second-tap",
-        "auto-keyboard-dictation"
+        "auto-keyboard-dictation",
+        "auto-keyboard-late-picture",
+        "auto-keyboard-late-answer"
       ]
     },
     {

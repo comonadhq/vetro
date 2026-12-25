@@ -34,6 +34,48 @@ struct AutomaticKeyboardWaitTests {
         }
     }
 
+    @Test("A field that comes before its picture opens the keyboard later [control:auto-keyboard-late-picture]")
+    func keyboardWaitsForThePicture() async throws {
+        try await withPhone { phone in
+            let transport = try #require(phone.shelf.last)
+            let display = try makeDisplayInfo(id: 1, width: 640, height: 360)
+            try await transport.enqueueInbound(
+                TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(info: display, surfaceRevision: 2)
+            )
+            try await report(1, to: phone)
+            #expect(phone.store.readyInputSurfaceRevision == nil)
+            #expect(!phone.store.screenSetup.isKeyboardShown)
+
+            try await transport.enqueueInbound(
+                TestVideoEncoderHelper.makeVideoWireFrame(surfaceRevision: 2, sequence: 1)
+            )
+            try await phone.wait("the keyboard") { phone.store.screenSetup.isKeyboardShown }
+        }
+    }
+
+    @Test("A field that comes during a display request opens the keyboard later [control:auto-keyboard-late-answer]")
+    func keyboardWaitsForTheAnswer() async throws {
+        try await withPhone { phone in
+            let transport = try #require(phone.shelf.last)
+            await phone.store.selectDisplay(1)
+            let requestID = try #require(phone.store.displayFocusState.pendingRequestID)
+            try await transport.enqueueInbound(
+                TestVideoEncoderHelper.makeVideoWireFrame(surfaceRevision: 2, sequence: 1)
+            )
+            try await report(1, to: phone)
+            #expect(phone.store.videoRenderer.presentedSurfaceRevision == 2)
+            #expect(phone.store.readyInputSurfaceRevision == nil)
+            #expect(!phone.store.screenSetup.isKeyboardShown)
+
+            try await transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
+                info: makeDisplayInfo(id: 1, width: 320, height: 180),
+                surfaceRevision: 2,
+                requestID: requestID
+            ))
+            try await phone.wait("the keyboard") { phone.store.screenSetup.isKeyboardShown }
+        }
+    }
+
     private func openKeyboard(on phone: SessionPhone) async throws {
         try await report(1, to: phone)
         try await phone.wait("the keyboard") { phone.store.screenSetup.isKeyboardShown }

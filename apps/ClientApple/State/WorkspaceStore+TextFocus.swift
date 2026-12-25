@@ -143,7 +143,11 @@ extension WorkspaceStore {
     }
 
     private var mustKeyboardWait: Bool {
-        isHandBusy || isDictationActive
+        isHandBusy || isDictationActive || isFieldWithoutPicture
+    }
+
+    private var isFieldWithoutPicture: Bool {
+        textFocus != nil && readyInputSurfaceRevision == nil
     }
 
     private var canOpenKeyboardByItself: Bool {

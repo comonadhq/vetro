@@ -70,6 +70,9 @@ extension WorkspaceRootView {
         .onChange(of: store.isDictationActive) {
             store.settleWaitingKeyboard()
         }
+        .onChange(of: store.readyInputSurfaceRevision, initial: true) {
+            store.settleWaitingKeyboard()
+        }
         .modifier(PhoneKeyboardObserverModifier(
             onCover: store.phoneKeyboardCovers,
             onHide: { isFloating, isLandscape in
