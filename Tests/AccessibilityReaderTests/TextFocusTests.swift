@@ -187,4 +187,18 @@ extension TextFocusTests {
     func selectionOutOfRangeGivesNoCursor(selection: CFRange, end: Int?) {
         #expect(SystemAccessibilityPort.end(of: selection)?.location == end)
     }
+
+    @Test(
+        "Only a selection that is in range and not empty is selected text [control:text-focus-selected-text]",
+        arguments: [
+            (CFRange(location: 3, length: 1), true),
+            (CFRange(location: 3, length: 0), false),
+            (CFRange(location: NSNotFound, length: 1), false),
+            (CFRange(location: -1, length: 1), false),
+            (CFRange(location: 5, length: -1), false)
+        ] as [(CFRange, Bool)]
+    )
+    func onlyARealSelectionIsText(selection: CFRange, isText: Bool) {
+        #expect(SystemAccessibilityPort.isText(selection) == isText)
+    }
 }

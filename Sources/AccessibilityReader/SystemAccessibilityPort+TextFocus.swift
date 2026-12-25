@@ -60,7 +60,7 @@ extension SystemAccessibilityPort: TextFocusPort {
             isEditable: isSettable(kAXValueAttribute, of: element),
             frame: Self.frame(origin: values[2], size: values[3]),
             cursor: selection.flatMap { cursor(after: $0, in: element) },
-            hasSelection: selection.map { $0.length > 0 } ?? false,
+            hasSelection: selection.map(Self.isText) ?? false,
             window: Self.element(values[5]).map { FocusedWindow(element: $0, frame: frame(of: $0)) }
         )
     }
@@ -106,6 +106,10 @@ extension SystemAccessibilityPort: TextFocusPort {
             &bounds
         )
         return error == .success ? bounds.flatMap { Self.value($0, .cgRect, CGRect.zero) } : nil
+    }
+
+    static func isText(_ selection: CFRange) -> Bool {
+        selection.length > 0 && end(of: selection) != nil
     }
 
     static func end(of selection: CFRange) -> CFRange? {
