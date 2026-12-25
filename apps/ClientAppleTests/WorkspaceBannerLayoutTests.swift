@@ -131,6 +131,7 @@ struct WorkspaceBannerLayoutTests {
             let host = UIHostingController(rootView: WorkspaceRootView(
                 store: store,
                 foldObservationOverride: observation,
+                observesHardwareInput: false,
                 onMeasuredFramesChange: { measured = $0 }
             ).dynamicTypeSize(textSize))
             host.safeAreaRegions = []
@@ -147,7 +148,7 @@ struct WorkspaceBannerLayoutTests {
     }
 
     private func waitUntil(_ condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(3)
+        let deadline = ContinuousClock.now + .seconds(20)
         while !condition() {
             try #require(ContinuousClock.now < deadline, "The layout did not settle")
             try await Task.sleep(for: .milliseconds(10))

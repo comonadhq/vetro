@@ -70,10 +70,7 @@ struct AskPhone {
     @MainActor
     func receive(_ id: UUID, _ state: AskState) async throws {
         try await transport.enqueueControl(.askState(id: id, state))
-        for _ in 0 ..< 200 where store.ask.state != state {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(store.ask.state == state)
+        try await waitForClientCondition { store.ask.state == state }
     }
 
     @MainActor

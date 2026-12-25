@@ -73,7 +73,7 @@ struct TouchRestTests {
                 foldObservationOverride: .unavailable,
                 observesHardwareInput: false,
                 onMeasuredFramesChange: { measured = $0 }
-            ))
+            ).environment(\.touchRestTime, .seconds(5)))
             host.safeAreaRegions = []
             window.rootViewController = host
             window.makeKeyAndVisible()

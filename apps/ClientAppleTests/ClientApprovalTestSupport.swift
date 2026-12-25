@@ -97,10 +97,7 @@ struct ApprovalPhone {
     func receiveRequest() async throws -> ApprovalRequest {
         let request = try ApprovalRequest.sample()
         try await transport.enqueueControl(.approvalRequest(request))
-        for _ in 0 ..< 100 where store.approvals.inbox.shown?.id != request.id {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(store.approvalCard?.id == request.id)
+        try await waitForClientCondition { store.approvalCard?.id == request.id }
         store.openApproval(request.id)
         store.approvalPanelAppeared(at: .now - .seconds(1))
         return request

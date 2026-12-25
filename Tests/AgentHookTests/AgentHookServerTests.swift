@@ -129,9 +129,13 @@ struct AgentHookServerTests {
         defer { server.stop() }
         let waiting = try (0 ..< AgentHookServer.mostConnections).map { _ in try #require(Self.connect(to: path)) }
         defer { waiting.forEach { close($0) } }
-        try await Task.sleep(for: .milliseconds(200))
+        let end = ContinuousClock.now + .seconds(3)
+        var answer = AgentHookAnswer.allow
+        while answer == .allow, end > .now {
+            answer = await Self.ask(request, at: path)
+        }
 
-        #expect(await Self.ask(request, at: path) == .noDecision)
+        #expect(answer == .noDecision)
     }
 
     private static func path() -> String {

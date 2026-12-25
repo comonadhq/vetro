@@ -169,6 +169,7 @@ struct ApprovalPanelTests {
             try await withLivePanel(showing: command, at: size) { store, window in
                 try await waitForClientCondition(timeout: .seconds(20)) { window.firstScrollView != nil }
                 let scroll = try #require(window.firstScrollView)
+                try await waitForClientCondition { scroll.contentSize.height > scroll.bounds.height }
                 try await Task.sleep(for: .milliseconds(500))
                 #expect(store.approvalCard?.isRead == false)
                 let end = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom

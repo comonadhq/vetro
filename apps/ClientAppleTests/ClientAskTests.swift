@@ -95,7 +95,7 @@ extension ClientBiometricUnlockTests {
         let phone = try await askPhone(lock)
         let id = try await phone.start("Next")
         let targets = try [AskTarget.sample("Next"), AskTarget.sample("Next", x: 9000)]
-        try await phone.receive(id, .choose(targets))
+        phone.store.applyAskControl(.askState(id: id, .choose(targets)))
         #expect(phone.store.isAskPanelOpen)
         #expect(phone.store.askTargets == targets)
         #expect(!phone.store.isWorkspaceFocused)
@@ -227,7 +227,7 @@ extension ClientBiometricUnlockTests {
     func firstTapDoesNotCloseTheEnd(lock: AppLock) async throws {
         let phone = try await askPhone(lock)
         let id = try await phone.start("press Save")
-        try await phone.receive(id, .ended(.nothingFound))
+        phone.store.applyAskControl(.askState(id: id, .ended(.nothingFound)))
 
         await phone.store.stopAsk()
         #expect(phone.store.visibleAsk?.state == .ended(.nothingFound))

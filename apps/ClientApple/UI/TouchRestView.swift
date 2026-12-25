@@ -4,6 +4,7 @@ struct TouchRestView<Content: Equatable>: View {
     let content: Content
     let frame: CGRect?
 
+    @Environment(\.touchRestTime) private var restTime
     @State private var resting: CGRect?
     @State private var turns = 0
 
@@ -32,12 +33,16 @@ struct TouchRestView<Content: Equatable>: View {
             }
         }
         .task(id: turns) {
-            guard resting != nil, await (try? Task.sleep(for: TapRest.time)) != nil else {
+            guard resting != nil, await (try? Task.sleep(for: restTime)) != nil else {
                 return
             }
             resting = nil
         }
     }
+}
+
+extension EnvironmentValues {
+    @Entry var touchRestTime = TapRest.time
 }
 
 enum TouchRest {

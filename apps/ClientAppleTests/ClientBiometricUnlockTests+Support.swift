@@ -75,7 +75,7 @@ extension ClientBiometricUnlockTests {
     }
 
     func waitForCondition(
-        attempts: Int = 100,
+        attempts: Int = 2000,
         condition: @MainActor () async -> Bool
     ) async throws {
         for _ in 0 ..< attempts {

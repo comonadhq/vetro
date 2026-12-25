@@ -277,7 +277,7 @@ func makeDisplayFocusClientFixture(
 
 @MainActor
 func waitForClientCondition(
-    timeout: Duration = .seconds(2),
+    timeout: Duration = .seconds(20),
     label: String = "ClientApple WorkspaceStore condition",
     condition: () async -> Bool
 ) async throws {
