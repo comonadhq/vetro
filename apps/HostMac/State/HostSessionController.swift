@@ -275,7 +275,7 @@ extension HostSessionController {
         _ features: ProtocolFeatureSet,
         _ onlyThisDisplay: OnlyThisDisplayDriver?
     ) -> ProtocolFeatureSet {
-        onlyThisDisplay == nil ? features.subtracting(.onlyThisDisplay) : features
+        features.subtracting(onlyThisDisplay == nil ? [.onlyThisDisplay, .blackScreens] : .blackScreens)
     }
 
     private static func makeUnlock(

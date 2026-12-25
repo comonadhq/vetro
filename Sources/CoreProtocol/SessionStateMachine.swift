@@ -158,7 +158,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard:
+             .windows, .clipboard, .blackScreens:
             return .acceptControl(message)
         }
     }
@@ -221,6 +221,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             message.isFromClient
         case let .clipboard(message):
             message.isFromClient
+        case let .blackScreens(message):
+            message.isFromClient
         }
     }
 
@@ -251,6 +253,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             !message.isFromClient
         case let .clipboard(message):
             !message.isFromClient
+        case let .blackScreens(message):
+            !message.isFromClient
         }
     }
 
@@ -270,7 +274,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard:
+             .windows, .clipboard, .blackScreens:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -288,22 +292,6 @@ public struct SessionStateMachine: Equatable, Sendable {
         }
         guard negotiatedFeatures?.contains(required.feature) == true else {
             throw .invalidState(expected: required.name, actual: "featureNotNegotiated")
-        }
-    }
-
-    private func requiredMacToolFeature(
-        for message: ControlMessage
-    ) -> (feature: ProtocolFeatureSet, name: String)? {
-        switch message {
-        case .cleanup, .openApps: (.groupedCleanup, "groupedCleanup")
-        case .windows: (.windowArrangement, "windowArrangement")
-        case .clipboard: (.clipboardImages, "clipboardImages")
-        case .fileTransfer(.needsSpace), .fileTransfer(.failed(_, .screenLocked)), .clipboardPushResult(
-            _,
-            .screenLocked
-        ):
-            (.largeFiles, "largeFiles")
-        default: nil
         }
     }
 
@@ -330,7 +318,7 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.textEntry, "textEntry")
         case .hostAddresses:
             (.newAddresses, "newAddresses")
-        case .cleanup, .openApps, .windows, .clipboard, .fileTransfer, .clipboardPushResult:
+        case .cleanup, .openApps, .windows, .clipboard, .fileTransfer, .clipboardPushResult, .blackScreens:
             requiredMacToolFeature(for: message)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
@@ -346,6 +334,23 @@ public struct SessionStateMachine: Equatable, Sendable {
 }
 
 private extension SessionStateMachine {
+    func requiredMacToolFeature(
+        for message: ControlMessage
+    ) -> (feature: ProtocolFeatureSet, name: String)? {
+        switch message {
+        case .cleanup, .openApps: (.groupedCleanup, "groupedCleanup")
+        case .windows: (.windowArrangement, "windowArrangement")
+        case .clipboard: (.clipboardImages, "clipboardImages")
+        case .fileTransfer(.needsSpace), .fileTransfer(.failed(_, .screenLocked)), .clipboardPushResult(
+            _,
+            .screenLocked
+        ):
+            (.largeFiles, "largeFiles")
+        case .blackScreens: (.blackScreens, "blackScreens")
+        default: nil
+        }
+    }
+
     func validateBulkFeature(_ frame: BulkFrame) throws(ProtocolError) {
         var needsImages = role == .client
         if case .imageOffer = frame {

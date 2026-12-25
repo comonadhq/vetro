@@ -293,7 +293,7 @@ extension ClientRouteDialer {
                  .submitUnlockApproval, .unlockResult, .inputBlock,
                  .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
                  .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps,
-                 .hostStatus, .windows, .clipboard:
+                 .hostStatus, .windows, .clipboard, .blackScreens:
                 break
             }
         }

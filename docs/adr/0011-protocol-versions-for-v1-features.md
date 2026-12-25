@@ -96,6 +96,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `B21/S3` (`#244`) stays on protocol version 11. In `ControlMessage` tag 60, each item of a `scanEvent` has 8 more bytes after its change date. They hold a fingerprint of the size, the change date and the file number. A Client keeps a choice of a personal item only while the fingerprint is the same. No release has the older form.
 
+> Amended 2026-12-25: `B22/S4` (`#167`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 20 (`blackScreens`) inside `v1Baseline`. The Host removes the bit from its offer while the function is off. `ControlMessage` allocates tag 65 (`blackScreens`), and the next byte gives the kind. Kind 1 (`set`) carries a request ID and one Bool from the Client. Kind 2 (`state`) carries one Bool from the Host. Kind 3 (`refused`) carries the request ID and a reason from the Host. The reason bytes 1 to 4 are `noControl`, `sharingStopped`, `noScreen` and `screensStillShow`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` checks the direction of each kind, the negotiation and bit 20.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

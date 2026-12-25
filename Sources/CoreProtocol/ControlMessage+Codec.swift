@@ -32,7 +32,8 @@ extension ControlMessage {
         if encodeUnlockMessage(&writer) {
             return
         }
-        if try encodeMenuMessage(&writer) || encodeOnlyThisDisplayMessage(&writer) || encodeTextFocus(&writer) {
+        if try encodeMenuMessage(&writer) || encodeOnlyThisDisplayMessage(&writer) || encodeTextFocus(&writer)
+            || encodeBlackScreensMessage(&writer) {
             return
         }
         if try encodeHostAddressMessage(&writer) {
@@ -79,7 +80,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard:
+             .windows, .clipboard, .blackScreens:
             return false
         }
         return true
@@ -133,7 +134,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard:
+             .windows, .clipboard, .blackScreens:
             break
         }
     }
@@ -182,6 +183,7 @@ extension ControlMessage {
         switch tag {
         case .windows: try .windows(decodeWindows(&reader))
         case .clipboard: try .clipboard(decodeClipboard(&reader))
+        case .blackScreens: try .blackScreens(decodeBlackScreens(&reader))
         default: try decodeHostAddressBody(tag: tag, reader: &reader)
         }
     }
@@ -237,7 +239,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard:
+             .windows, .clipboard, .blackScreens:
             return nil
         }
     }
@@ -274,7 +276,7 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard:
+             .windows, .clipboard, .blackScreens:
             throw .unknownMessageTag(tag.rawValue)
         }
     }
