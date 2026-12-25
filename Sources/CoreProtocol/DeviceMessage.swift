@@ -10,17 +10,21 @@ public enum DeviceMessage: Equatable, Sendable {
     case simulatorState(SimulatorState)
     case microphoneListeners(MicrophoneListeners)
     case microphone(isOn: Bool, revision: UInt32)
+    case holding(Bool)
+    case letGo
 
     enum Tag: UInt8 {
         case simulatorState = 140
         case microphoneListeners = 141
         case microphone = 142
+        case holding = 143
+        case letGo = 144
     }
 
     var isSentByHost: Bool {
         switch self {
-        case .simulatorState, .microphoneListeners: true
-        case .microphone: false
+        case .simulatorState, .microphoneListeners, .letGo: true
+        case .microphone, .holding: false
         }
     }
 
@@ -28,6 +32,7 @@ public enum DeviceMessage: Equatable, Sendable {
         switch self {
         case .simulatorState: (.simulatorFingers, "simulatorFingers")
         case .microphoneListeners, .microphone: (.microphone, "microphone")
+        case .holding, .letGo: (.gamepad, "gamepad")
         }
     }
 
@@ -43,6 +48,11 @@ public enum DeviceMessage: Equatable, Sendable {
             writer.writeUInt8(Tag.microphone.rawValue)
             writer.writeBool(isOn)
             writer.writeUInt32(revision)
+        case let .holding(isHolding):
+            writer.writeUInt8(Tag.holding.rawValue)
+            writer.writeBool(isHolding)
+        case .letGo:
+            writer.writeUInt8(Tag.letGo.rawValue)
         }
     }
 
@@ -58,6 +68,10 @@ public enum DeviceMessage: Equatable, Sendable {
             return try .microphoneListeners(MicrophoneListeners.decode(&reader))
         case .microphone:
             return try .microphone(isOn: reader.readBool(), revision: reader.readUInt32())
+        case .holding:
+            return try .holding(reader.readBool())
+        case .letGo:
+            return .letGo
         }
     }
 }

@@ -126,10 +126,8 @@ extension WorkspaceStore {
     }
 
     func resetDispatchedInputTracking() {
-        dispatchedHeldScancodes.removeAll()
-        dispatchedHeldButtons.removeAll()
-        productivity.deviceTouches.hasFingersOnTheMac = false
-        productivity.deviceTouches.pencil.onTheMac = .away
+        forgetHeldInputs()
+        endHoldSign()
         lastDispatchedPointerPosition = nil
     }
 

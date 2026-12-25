@@ -112,6 +112,8 @@ extension HostSessionController {
             markPairingOfferUsed(offerID)
         case let .pairingFailed(offerID):
             replaceUsedPairingOffer(offerID)
+        case let .phoneWentSilent(sessionID):
+            await letGo(of: sessionID)
         case let .disconnected(sessionID, _, _):
             disarmSessionSubsystems(forSession: sessionID)
             let wasActive = activeSessionID == sessionID

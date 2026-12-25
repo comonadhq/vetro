@@ -65,6 +65,15 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         stallNextWrite = true
     }
 
+    var isWriteStalled: Bool {
+        stalledWriteContinuation != nil
+    }
+
+    func finishStalledWrite() {
+        stalledWriteContinuation?.resume()
+        stalledWriteContinuation = nil
+    }
+
     func enqueueInbound(_ frame: WireFrame) {
         if let continuation = receiveContinuation {
             receiveContinuation = nil

@@ -71,6 +71,7 @@
     "docs/reference/gamepad-contract.md",
     "docs/reference/phone-microphone-contract.md",
     "docs/reference/touch-owner-contract.md",
+    "docs/reference/held-input-contract.md",
     "docs/reference/b20-s15-ipad-first-screen-contract.md",
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
@@ -370,6 +371,10 @@
     "Tests/NetworkAdaptersTests/PhoneVoiceDispatchTests.swift",
     "apps/ClientAppleTests/TouchOwnersTests.swift",
     "apps/ClientAppleTests/TouchRuleTests.swift",
+    "Tests/NetworkAdaptersTests/SilentPhoneTests.swift",
+    "apps/HostMacTests/HostSilentPhoneTests.swift",
+    "apps/ClientAppleTests/HoldSignTests.swift",
+    "Tests/CoreProtocolTests/HoldProtocolTests.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
@@ -4305,6 +4310,35 @@
       "controls": [
         "client-touch-records",
         "client-touch-gone"
+      ]
+    },
+    {
+      "criterion": "SILENT-1",
+      "controls": [
+        "hold-silent",
+        "host-hold-silent"
+      ]
+    },
+    {
+      "criterion": "SILENT-2",
+      "controls": [
+        "client-hold-sign",
+        "client-hold-older",
+        "client-hold-again",
+        "client-hold-surface",
+        "hold-wire"
+      ]
+    },
+    {
+      "criterion": "SILENT-3",
+      "controls": [
+        "hold-ended"
+      ]
+    },
+    {
+      "criterion": "SILENT-4",
+      "controls": [
+        "client-hold-let-go"
       ]
     },
     {

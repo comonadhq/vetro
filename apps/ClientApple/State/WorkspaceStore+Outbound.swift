@@ -334,6 +334,7 @@ extension WorkspaceStore {
         }
         recordDispatchedInput(ordinary.event, scrollSource: ordinary.scrollTag.activeSource)
         lastDispatchedSurfaceRevision = ordinary.surfaceRevision
+        await signHold(over: transport)
         await deliver(ordinary.event, in: ordinary.frame, over: transport)
     }
 }

@@ -16,6 +16,7 @@ struct DeviceTouches {
     var pencil = PencilTouches()
     var gamepad = GamepadTouches()
     var hasOfferedController = false
+    var holdSign = HoldSign()
 }
 
 extension InputEvent {
@@ -64,7 +65,9 @@ extension WorkspaceStore {
             productivity.devices.simulator = state
         case let .microphoneListeners(listeners):
             microphoneListenersChanged(to: listeners)
-        case .microphone:
+        case .letGo:
+            Task { await releaseHeldInputsWithoutPause() }
+        case .microphone, .holding:
             break
         }
     }

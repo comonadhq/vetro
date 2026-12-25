@@ -330,6 +330,7 @@ extension HostSessionArbiter {
     func stopHeartbeatLoop(for sessionID: UUID) {
         heartbeatTasks.removeValue(forKey: sessionID)?.cancel()
         sessionHeartbeats.removeValue(forKey: sessionID)
+        watchHold(false, sessionID: sessionID)
     }
 
     func startFrameDispatchLoop(for sessionID: UUID) {
@@ -362,6 +363,10 @@ extension HostSessionArbiter {
         sessionID: UUID,
         active: ActiveConnection
     ) async -> Bool {
+        if case let .acceptControl(.device(.holding(isHolding))) = action {
+            watchHold(isHolding, sessionID: sessionID)
+            return true
+        }
         if case .acceptMedia(.acceptAudio) = action {
             await frameHandler?(sessionID, action, self)
             return true
@@ -397,6 +402,7 @@ extension HostSessionArbiter {
         else {
             return false
         }
+        holdWatches[sessionID]?.lastHeard = .now
         guard var heartbeat = sessionHeartbeats[sessionID] else {
             if case let .ping(timestampMs) = message {
                 sendHeartbeatPong(timestampMs: timestampMs, forSession: sessionID)

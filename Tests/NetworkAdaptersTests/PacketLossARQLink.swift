@@ -103,7 +103,7 @@ final class LoopbackUDPSocket: @unchecked Sendable {
     private var readSource: DispatchSourceRead?
     private var isClosed = false
 
-    init(queue: DispatchQueue, onDatagram: @escaping @Sendable (Data) -> Void) throws {
+    init(queue: DispatchQueue, onDatagram: @escaping @Sendable (Data, UInt16) -> Void) throws {
         let sock = Darwin.socket(AF_INET, SOCK_DGRAM, 0)
         guard sock >= 0 else {
             throw NetworkAdapterError.listenerFailed("Failed to open UDP socket")
@@ -141,11 +141,17 @@ final class LoopbackUDPSocket: @unchecked Sendable {
         source.setEventHandler {
             var buffer = [UInt8](repeating: 0, count: 4096)
             while true {
-                let count = Darwin.recvfrom(sock, &buffer, buffer.count, 0, nil, nil)
+                var sender = sockaddr_in()
+                var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+                let count = withUnsafeMutablePointer(to: &sender) { pointer in
+                    pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                        Darwin.recvfrom(sock, &buffer, buffer.count, 0, $0, &length)
+                    }
+                }
                 if count <= 0 {
                     break
                 }
-                onDatagram(Data(buffer[0 ..< count]))
+                onDatagram(Data(buffer[0 ..< count]), UInt16(bigEndian: sender.sin_port))
             }
         }
         source.setCancelHandler {

@@ -54,6 +54,10 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 - The Home button of a controller stays with iOS. A mouse or a trackpad of the iPad still moves the Mac pointer.
 - With `Tilt to Steer`, a turn of the phone moves the left stick to the left and right. The first 3 degrees do nothing, and 35 degrees are the full lock. The iPhone does not turn its screen while the tilt steers.
 
+## A phone that disappears
+
+- When the phone goes away with a held stick or button, the Mac lifts all inputs after 2 seconds. `docs/reference/held-input-contract.md` has the rule.
+
 ## Real controller
 
 - `GamepadReport` has the report descriptor and the 13 bytes of a report (`Sources/InputEngine/GamepadReport.swift`). Each report has the full state.

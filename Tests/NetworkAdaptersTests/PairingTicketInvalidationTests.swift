@@ -182,7 +182,7 @@ struct PairingTicketInvalidationTests {
             case .connected: events.withLock { $0.append("connected") }
             case let .pairingStarted(offerID): events.withLock { $0.append("started \(offerID)") }
             case let .pairingFailed(offerID): events.withLock { $0.append("failed \(offerID)") }
-            case .disconnected: break
+            case .phoneWentSilent, .disconnected: break
             }
         }
         let (owner, guest, late) = (ClientQuicTransport(), ClientQuicTransport(), ClientQuicTransport())
