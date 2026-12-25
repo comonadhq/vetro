@@ -14,16 +14,16 @@ enum CleanupFit: Equatable, Sendable {
 }
 
 struct CleanupGroupContext: Sendable {
-    let openApps: Set<String>
+    let activity: CleanupActivity
     private let kind: CleanupGroupKind
     private let system: any CleanupSystemPort
     private let installedApps: Set<String>
     private let simulators: [UUID: CleanupSimulator]
 
-    init(kind: CleanupGroupKind, system: any CleanupSystemPort) {
+    init(kind: CleanupGroupKind, activity: CleanupActivity, system: any CleanupSystemPort) {
         self.kind = kind
         self.system = system
-        openApps = kind == .cachesAndLogs || kind == .appLeftovers ? system.openAppIdentifiers() : []
+        self.activity = activity
         installedApps = kind == .appLeftovers ? system.installedAppIdentifiers() : []
         let list = kind == .simulators ? system.simulators() ?? [] : []
         simulators = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -68,7 +68,8 @@ struct CleanupGroupContext: Sendable {
         }
         let parts = identifier.split(separator: ".").map(String.init)
         let maker = parts.prefix(2).joined(separator: ".")
-        let isMakerPresent = installedApps.union(openApps).contains { $0 == maker || $0.hasPrefix(maker + ".") }
+        let present = installedApps.union(activity.openApps)
+        let isMakerPresent = present.contains { $0 == maker || $0.hasPrefix(maker + ".") }
         let prefixes = (2 ... parts.count).map { parts.prefix($0).joined(separator: ".") }
         return !isMakerPresent && !prefixes.contains(where: system.hasApp(withIdentifier:))
     }

@@ -13,7 +13,6 @@ struct CleanupCandidate: Equatable, Sendable {
     let hasSymlinkAncestor: Bool
     let isRestricted: Bool
     let isParentWritable: Bool
-    let isAppOpen: Bool
 }
 
 enum CleanupPolicy {
@@ -145,9 +144,6 @@ enum CleanupPolicy {
         }
         guard candidate.isParentWritable else {
             return .deny(.permissionDenied)
-        }
-        guard !candidate.isAppOpen else {
-            return .deny(.runningApp)
         }
         return switch candidate.kind.ending {
         case .deleted: .allow(.deleteCleanupItem)

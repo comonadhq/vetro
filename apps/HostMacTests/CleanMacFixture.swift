@@ -14,6 +14,7 @@ final class FakeCleanupSystem: CleanupSystemPort {
         var cloudPaths: Set<String> = []
         var packages: Set<String> = []
         var openApps: Set<String> = ["org.sample.open"]
+        var programs: [String]? = []
         var installedApps: Set<String> = ["com.example.tool", "org.sample.open"]
         var simulators: [CleanupSimulator] = []
         var deletedSimulators: [UUID] = []
@@ -52,6 +53,10 @@ final class FakeCleanupSystem: CleanupSystemPort {
 
     func openAppIdentifiers() -> Set<String> {
         state.withLock { $0.openApps }
+    }
+
+    func programPaths() -> [String]? {
+        state.withLock { $0.programs }
     }
 
     func installedAppIdentifiers() -> Set<String> {
@@ -199,12 +204,14 @@ final class CleanMacFixture: Sendable {
 
     func scanner(
         files: any CareFilePort = CareFiles(),
+        hostBundlePath: String = "/Applications/VetroHost.app",
         limits: CleanupScanLimits = CleanMacFixture.limits,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) -> CleanupScanner {
         CleanupScanner(
             homeDirectoryPath: home.path,
             auditLogDirectoryPath: auditDirectory.path,
+            hostBundlePath: hostBundlePath,
             files: files,
             system: system,
             limits: limits,

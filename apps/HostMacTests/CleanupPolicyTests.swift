@@ -71,7 +71,6 @@ struct CleanupPolicyTests {
         #expect(verdict(path, resolved: "Documents") == .deny(.symlink))
         #expect(verdict(path, isRestricted: true) == .deny(.systemProtected))
         #expect(verdict(path, isParentWritable: false) == .deny(.permissionDenied))
-        #expect(verdict(path, isAppOpen: true) == .deny(.runningApp))
         #expect(verdict("Library/Logs/audit", audit: "Library/Logs/audit/care") == .deny(.auditLogProtected))
         #expect(verdict("../other/Library/Caches/x") == .deny(.outsideAllowlist))
     }
@@ -99,8 +98,7 @@ struct CleanupPolicyTests {
         audit: String = "Library/Application Support/audit",
         isSymlink: Bool = false,
         isRestricted: Bool = false,
-        isParentWritable: Bool = true,
-        isAppOpen: Bool = false
+        isParentWritable: Bool = true
     ) -> CareVerdict {
         CleanupPolicy.verdict(CleanupCandidate(
             kind: .cachesAndLogs,
@@ -113,8 +111,7 @@ struct CleanupPolicyTests {
             isSymlink: isSymlink,
             hasSymlinkAncestor: false,
             isRestricted: isRestricted,
-            isParentWritable: isParentWritable,
-            isAppOpen: isAppOpen
+            isParentWritable: isParentWritable
         ))
     }
 
@@ -131,8 +128,7 @@ struct CleanupPolicyTests {
             isSymlink: false,
             hasSymlinkAncestor: false,
             isRestricted: false,
-            isParentWritable: true,
-            isAppOpen: false
+            isParentWritable: true
         )
     }
 }

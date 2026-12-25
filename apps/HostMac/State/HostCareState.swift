@@ -247,6 +247,7 @@ struct HostCareState {
         let resolvedRunningApps: any RunningApplicationsPort = services.runningAppsPort ?? (
             enableBonjour ? WorkspaceRunningApplicationsPort() : StubRunningApplicationsPort()
         )
+        let hostBundlePath = CareFiles.canonicalRealPath(services.hostBundlePath ?? Bundle.main.bundlePath)
         now = services.clock
         openApps = HostOpenAppsState(
             port: services.openAppsPort ?? (enableBonjour ? SystemOpenAppsPort() : InertOpenAppsPort()),
@@ -258,6 +259,7 @@ struct HostCareState {
         cleanupScanner = CleanupScanner(
             homeDirectoryPath: CareFiles.canonicalRealPath(resolvedHome),
             auditLogDirectoryPath: CareFiles.canonicalRealPath(resolvedAuditLog.protectedDirectoryPath),
+            hostBundlePath: hostBundlePath,
             files: resolvedFilePort,
             system: services.cleanupSystem ?? (enableBonjour ? SystemCleanupPort() : InertCleanupPort()),
             limits: services.cleanupLimits,
@@ -268,7 +270,7 @@ struct HostCareState {
             homeDirectoryPath: resolvedHome,
             allowedApplicationRoots: services.allowedApplicationRoots,
             hostBundleID: services.hostBundleID ?? Bundle.main.bundleIdentifier ?? "uk.co.comonad.vetro.host",
-            hostBundlePath: services.hostBundlePath ?? Bundle.main.bundlePath,
+            hostBundlePath: hostBundlePath,
             files: resolvedFilePort,
             runningApps: resolvedRunningApps,
             walkTimeLimit: services.walkTimeLimit,

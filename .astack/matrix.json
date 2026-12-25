@@ -337,6 +337,7 @@
     "apps/HostMacTests/CleanupPolicyTests.swift",
     "apps/HostMacTests/HostCleanMacTests.swift",
     "apps/HostMacTests/CareTreeRemovalTests.swift",
+    "apps/HostMacTests/CleanupInUseTests.swift",
     "apps/HostMacTests/SimulatorControlTests.swift",
     "apps/HostMacTests/HostOpenAppsTests.swift",
     "apps/ClientAppleTests/CleanupModelTests.swift",
@@ -2959,6 +2960,14 @@
         "clean-stop",
         "clean-stop-scan",
         "clean-in-use"
+      ]
+    },
+    {
+      "criterion": "CLEAN-PROGRAM-1",
+      "controls": [
+        "clean-running-program",
+        "clean-program-after-scan",
+        "clean-own-app"
       ]
     },
     {

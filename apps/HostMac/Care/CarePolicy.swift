@@ -153,6 +153,14 @@ struct CarePreviewLedger: Equatable, Sendable {
 }
 
 enum CarePathNormalizer {
+    private static let dataVolume = "/System/Volumes/Data"
+    private static let linksToPrivate = ["/var/", "/tmp/", "/etc/"]
+
+    static func withoutSystemLinks(_ path: String) -> String {
+        let local = path.hasPrefix(dataVolume + "/") ? String(path.dropFirst(dataVolume.count)) : path
+        return linksToPrivate.contains(where: local.hasPrefix) ? "/private" + local : local
+    }
+
     static func join(_ base: String, _ component: String) -> String {
         let trimmed = base.hasSuffix("/") ? String(base.dropLast()) : base
         return "\(trimmed)/\(component)"

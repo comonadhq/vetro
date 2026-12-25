@@ -24,6 +24,9 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - The caches of JetBrains and Android Studio also hold the history of local changes, so they stay.
 - The store of pnpm, the shared cache of Yarn, and the caches of uv, Poetry, Playwright and Cypress stay, because programs run from them.
 - A folder of Apple or of Vetro stays. A cache of an open app stays, also when the folder has the name of the maker or the product.
+- An item stays while a program runs from it. The Mac compares the path of each running program with the item. `CleanupActivity` does this in each group, at the scan and directly before the removal (`apps/HostMac/Care/CleanupActivity.swift`).
+- When the Mac cannot list its programs, each item stays.
+- The item that holds the running Vetro for Mac stays, with a reason of its own.
 - A cache, build or package folder that changed in the last 10 minutes stays, because a tool can use it. The Mac reads the full folder for this rule, at the scan and again before the removal.
 - App Leftovers needs an ID with 3 parts or more, and no change at any depth in 90 days. When another app of the same maker is on the Mac, the item does not show.
 
@@ -103,6 +106,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given installers, leftovers or large files, then the Mac moves them to the Trash [criterion:CLEAN-TRASH-1].
 - Given no Full Disk Access, then five groups work, the list names the rest, and the scan opens no protected folder [criterion:CLEAN-ACCESS-1].
 - Given View-Only, a lost permission, Stop or an open app, then nothing more goes [criterion:CLEAN-RIGHTS-1].
+- Given a program that runs from an item, then the item stays in each group, at the scan and at the removal [criterion:CLEAN-PROGRAM-1].
 - Given a link, a replaced folder, a locked file or a stop, then only the item goes, and the rest stays [criterion:CLEAN-TREE-1].
 - Given a simulator, then only a closed one goes, through the signed program of Apple [criterion:CLEAN-SIM-1].
 - Given a scan or a clean, then the log has the device, the paths, the result and no file content [criterion:CLEAN-LOG-1].
@@ -126,6 +130,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-ACCESS-1 | `clean-no-access` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-view-only`, `clean-lost-control`, `clean-stop` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-stop-scan`, `clean-in-use` | `apps/HostMacTests/CleanupScannerTests.swift` |
+| CLEAN-PROGRAM-1 | `clean-running-program`, `clean-program-after-scan`, `clean-own-app` | `apps/HostMacTests/CleanupInUseTests.swift` |
 | CLEAN-TREE-1 | `clean-tree-link`, `clean-tree-swap`, `clean-tree-interrupt`, `clean-tree-locked` | `apps/HostMacTests/CareTreeRemovalTests.swift` |
 | CLEAN-SIM-1 | `clean-simulators` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-SIM-1 | `clean-simulator-program` | `apps/HostMacTests/SimulatorControlTests.swift` |

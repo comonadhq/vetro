@@ -27,6 +27,7 @@ struct CleanupScanLimits: Equatable, Sendable {
 struct CleanupScanner: Sendable {
     let homeDirectoryPath: String
     let auditLogDirectoryPath: String
+    let hostBundlePath: String
     let files: any CareFilePort
     let system: any CleanupSystemPort
     var limits = CleanupScanLimits()
@@ -76,11 +77,11 @@ struct CleanupScanner: Sendable {
         relativeParts.reduce(homeDirectoryPath, CarePathNormalizer.join)
     }
 
-    func verdict(
-        kind: CleanupGroupKind,
-        attributes: CareFileAttributes,
-        openApps: Set<String>
-    ) -> CareVerdict {
+    func activity() -> CleanupActivity {
+        CleanupActivity(system: system, homeDirectoryPath: homeDirectoryPath, hostBundlePath: hostBundlePath)
+    }
+
+    func verdict(kind: CleanupGroupKind, attributes: CareFileAttributes) -> CareVerdict {
         CleanupPolicy.verdict(CleanupCandidate(
             kind: kind,
             homeDirectoryPath: homeDirectoryPath,
@@ -92,8 +93,7 @@ struct CleanupScanner: Sendable {
             isSymlink: attributes.isSymlink,
             hasSymlinkAncestor: attributes.hasSymlinkAncestor,
             isRestricted: attributes.isRestricted,
-            isParentWritable: attributes.isParentWritable,
-            isAppOpen: CleanupPolicy.isAppOpen(path: attributes.candidatePath, kind: kind, openApps: openApps)
+            isParentWritable: attributes.isParentWritable
         ))
     }
 }
@@ -114,7 +114,7 @@ private struct CleanupGroupSearch {
     var didStopEarly = false
 
     mutating func run(progress: (UInt64) -> Void) -> Findings {
-        let context = CleanupGroupContext(kind: kind, system: scanner.system)
+        let context = CleanupGroupContext(kind: kind, activity: scanner.activity(), system: scanner.system)
         var lastReport = clock()
         for path in paths() {
             guard clock() < deadline else {
@@ -202,8 +202,7 @@ private struct CleanupGroupSearch {
         case let .failure(reason): return skip(path, reason)
         case let .success(read): attributes = read
         }
-        let verdict = scanner.verdict(kind: kind, attributes: attributes, openApps: context.openApps)
-        if case let .deny(reason) = verdict {
+        if case let .deny(reason) = scanner.verdict(kind: kind, attributes: attributes) {
             return reason == .outsideAllowlist ? () : skip(path, reason)
         }
         guard !attributes.isOnlyInCloud, !(kind.ending == .movedToTrash && scanner.system.isInCloud(path)) else {
@@ -213,6 +212,9 @@ private struct CleanupGroupSearch {
         case .doesNotBelong: return
         case let .skipped(reason): return skip(path, reason)
         case let .belongs(identity):
+            if let refusal = context.activity.refusal(for: attributes.resolvedPath, kind: kind) {
+                return skip(path, refusal)
+            }
             measure(attributes, as: identity)
         }
     }

@@ -3,8 +3,8 @@ import Foundation
 
 enum CleanupItemEnd: Equatable, Sendable {
     case removed(bytes: UInt64)
-    case kept(CareDenialReason, removedBytes: UInt64, recoveryPath: String?)
-    case interrupted(removedBytes: UInt64, recoveryPath: String?)
+    case kept(CareDenialReason, removedBytes: UInt64 = 0, recoveryPath: String? = nil)
+    case interrupted(removedBytes: UInt64 = 0, recoveryPath: String? = nil)
 }
 
 struct CleanupRemover: Sendable {
@@ -42,38 +42,32 @@ struct CleanupRemover: Sendable {
         let attributes: CareFileAttributes
         switch scanner.files.attributes(at: target.path, withinRoot: target.rootPath) {
         case let .success(read): attributes = read
-        case let .failure(reason): return .kept(reason, removedBytes: 0, recoveryPath: nil)
+        case let .failure(reason): return .kept(reason)
         }
-        let openApps = scanner.system.openAppIdentifiers()
-        switch scanner.verdict(kind: target.kind, attributes: attributes, openApps: openApps) {
-        case let .deny(reason):
-            return .kept(reason, removedBytes: 0, recoveryPath: nil)
-        case .allow(.trashAppBundle):
-            return .kept(.outsideAllowlist, removedBytes: 0, recoveryPath: nil)
-        case .allow(.trashCleanupItem):
-            if let end = endByMeasure(of: target, attributes: attributes) {
-                return end
-            }
-            return moveToTrash(target, inStep: inStep)
-        case .allow(.deleteCleanupItem):
-            if let end = endByMeasure(of: target, attributes: attributes) {
-                return end
-            }
-            return target.simulatorID.map { deleteSimulator($0, target: target, inStep: inStep) }
+        let action: CareAllowedAction
+        switch scanner.verdict(kind: target.kind, attributes: attributes) {
+        case let .allow(allowed): action = allowed
+        case let .deny(reason): return .kept(reason)
+        }
+        let size = target.kind == .trash ? nil : measure(target)
+        guard !shouldStop() else {
+            return .interrupted()
+        }
+        let refusal = size.flatMap { scanner.quietRefusal(kind: target.kind, attributes: attributes, size: $0) }
+            ?? scanner.activity().refusal(for: attributes.resolvedPath, kind: target.kind)
+        if let refusal {
+            return .kept(refusal)
+        }
+        let bytes = size?.allocatedBytes ?? 0
+        switch action {
+        case .trashAppBundle:
+            return .kept(.outsideAllowlist)
+        case .trashCleanupItem:
+            return moveToTrash(target, bytes: bytes, inStep: inStep)
+        case .deleteCleanupItem:
+            return target.simulatorID.map { deleteSimulator($0, bytes: bytes, inStep: inStep) }
                 ?? deleteTree(target, inStep: inStep, freed: freed)
         }
-    }
-
-    private func endByMeasure(of target: CleanupTarget, attributes: CareFileAttributes) -> CleanupItemEnd? {
-        guard scanner.limits.quietSeconds(for: target.kind) != nil else {
-            return nil
-        }
-        let size = measure(target)
-        guard !shouldStop() else {
-            return .interrupted(removedBytes: 0, recoveryPath: nil)
-        }
-        return scanner.quietRefusal(kind: target.kind, attributes: attributes, size: size)
-            .map { .kept($0, removedBytes: 0, recoveryPath: nil) }
     }
 
     private func deleteTree(
@@ -98,8 +92,7 @@ struct CleanupRemover: Sendable {
         }
     }
 
-    private func moveToTrash(_ target: CleanupTarget, inStep: CareStepGate) -> CleanupItemEnd {
-        let size = measure(target).allocatedBytes
+    private func moveToTrash(_ target: CleanupTarget, bytes: UInt64, inStep: CareStepGate) -> CleanupItemEnd {
         var moved: Result<URL, CareFileMutationError> = .failure(CareFileMutationError(.interrupted))
         let didRun = inStep {
             moved = scanner.files.trash(
@@ -111,23 +104,22 @@ struct CleanupRemover: Sendable {
             )
         }
         guard didRun else {
-            return .interrupted(removedBytes: 0, recoveryPath: nil)
+            return .interrupted()
         }
         switch moved {
-        case .success: return .removed(bytes: size)
-        case let .failure(error): return .kept(error.reason, removedBytes: 0, recoveryPath: error.recoveryPath)
+        case .success: return .removed(bytes: bytes)
+        case let .failure(error): return .kept(error.reason, recoveryPath: error.recoveryPath)
         }
     }
 
-    private func deleteSimulator(_ id: UUID, target: CleanupTarget, inStep: CareStepGate) -> CleanupItemEnd {
-        let size = measure(target).allocatedBytes
+    private func deleteSimulator(_ id: UUID, bytes: UInt64, inStep: CareStepGate) -> CleanupItemEnd {
         guard scanner.system.simulators()?.first(where: { $0.id == id })?.isShutDown == true else {
-            return .kept(.inUse, removedBytes: 0, recoveryPath: nil)
+            return .kept(.inUse)
         }
         return switch scanner.system.deleteSimulator(id, inStep: inStep) {
-        case .deleted: .removed(bytes: size)
-        case .notAllowed: .interrupted(removedBytes: 0, recoveryPath: nil)
-        case .failed: .kept(.removalFailed, removedBytes: 0, recoveryPath: nil)
+        case .deleted: .removed(bytes: bytes)
+        case .notAllowed: .interrupted()
+        case .failed: .kept(.removalFailed)
         }
     }
 

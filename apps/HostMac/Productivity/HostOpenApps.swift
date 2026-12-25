@@ -111,13 +111,7 @@ struct SystemOpenAppsPort: OpenAppsPort {
     }
 
     nonisolated func processes() -> [ProcessSample] {
-        let capacity = proc_listallpids(nil, 0)
-        guard capacity > 0 else {
-            return []
-        }
-        var ids = [pid_t](repeating: 0, count: Int(capacity) + 64)
-        let count = proc_listallpids(&ids, Int32(ids.count * MemoryLayout<pid_t>.stride))
-        return ids.prefix(Int(max(0, count))).compactMap(sampleProcess)
+        (RunningProcesses.identifiers() ?? []).compactMap(sampleProcess)
     }
 }
 
@@ -154,13 +148,10 @@ private func sampleProcess(_ processID: pid_t) -> ProcessSample? {
     guard proc_pidinfo(processID, PROC_PIDT_SHORTBSDINFO, 0, &info, infoSize) == infoSize else {
         return nil
     }
-    var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
-    let length = proc_pidpath(processID, &buffer, UInt32(buffer.count))
-    let path = String(bytes: buffer.prefix(Int(max(0, length))).map(UInt8.init(bitPattern:)), encoding: .utf8)
     return ProcessSample(
         processID: processID,
         parentID: pid_t(info.pbsi_ppid),
-        path: path ?? "",
+        path: RunningProcesses.path(of: processID) ?? "",
         memoryBytes: usage.ri_phys_footprint
     )
 }
