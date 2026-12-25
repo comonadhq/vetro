@@ -120,6 +120,10 @@ final class LiveMac: ProbeMac {
         var options = allApplications()
         options["AXTrustedCheckOptionPrompt"] = true
         _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+        guard let page = URL(
+            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        ) else { return }
+        NSWorkspace.shared.open(page)
     }
 
     var layout: String {

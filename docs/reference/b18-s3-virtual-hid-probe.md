@@ -74,20 +74,20 @@ Do steps 1 to 4 before the evening of the probe, because they use the Apple port
 2. In Xcode, open Settings, Accounts, and select your team. Click `Manage Certificates`. When the list has no `Apple Development` certificate of this Mac, click `+` and add one.
 3. Open `https://developer.apple.com/account/resources`. The portal calls this page `Certificates, Identifiers & Profiles`.
    - In `Devices`, look for this Mac. When it is not there, click `+`, select macOS and give a name and the ID of step 1.
-   - In `Identifiers`, click `+` and select `App IDs`. Give a description and the explicit bundle ID `uk.co.comonad.vetro.hid-probe`. Select HID Virtual Device below `Capabilities` or in the tab `Capability Requests`. Click `Continue` and `Register`.
-   - In `Profiles`, click `+` and select `Mac App Development`. Select this App ID, your certificate and this Mac. Give a name, click `Generate` and then `Download`.
-4. Type `scripts/probe-virtual-hid.sh --profile ` in Terminal, drag the file from Downloads into the window and press Return. The script only reads the profile. It names what is wrong, or it prints the full line for step 5.
-5. Copy that line and run it. The script builds, signs and starts the app. When macOS asks if `codesign` can use your key, type your login password and click `Always Allow`.
+   - In `Identifiers`, click `+` and select `App IDs`. Give a description and the explicit bundle ID `uk.co.comonad.vetro.hid-probe`. Select HID Virtual Device (development) below `Capabilities` or in the tab `Capability Requests`. Click `Continue` and `Register`. When the portal does not show this row, stop and ask the person who maintains plan B18.
+   - In `Profiles`, click `+` and select `Mac App Development`. Select this App ID, each certificate with your name and this Mac. Give a name, click `Generate` and then `Download`.
+4. Type `scripts/probe-virtual-hid.sh --profile ` in Terminal, drag the file from Downloads into the window and press Return. The script only reads the profile. It names what is wrong, or it prints the full line for step 5. Keep the file in Downloads until the end of the probe.
+5. Copy that line and run it. When you do not see the line any more, do step 4 again. The script builds, signs and starts the app. When macOS asks if `codesign` can use your key, type your login password and click `Always Allow`.
    The line has `--gamepad-id` with an ID for row 12, for example `0x1:0x3`. It comes from the system file in Sources, where the numbers are decimal. The repository holds no such ID, and the report shows the ID that you used.
-6. In the probe window, click `Permit this app to control all applications`. In System Settings, find `Virtual HID Probe` below `Recently Requested` and choose `Override System Protections`. The window then says that the permission is on. Click `Play the sound` and turn the volume up until you hear it.
+6. In the probe window, click `Permit this app to control all applications`. System Settings opens at the page `System & App Protection Override`. The page `Accessibility` is another one, and the probe is never there. macOS shows no question. Click the add button of the list, choose `Virtual HID Probe` below `Recently Requested` and choose `Override System Protections`. The window then says that the permission is on. Click `Play the sound` and turn the volume up until you hear it.
 7. Do row 1, then each other row. Each part has its own start button and its own text, and the large text says what to do now.
-   - The app waits until the target is there, sends the key and then plays a sound. After 60 seconds with no target it sends no key, and the reason is next to the start button. You can start the part again.
+   - The app waits until the target is there, sends the key, counts for 2 seconds and then plays a sound. Touch nothing before the sound. After 60 seconds with no target it sends no key, and the reason is next to the start button. You can start the part again.
    - The app saves each part at once. In rows 2, 3, 5 and 7 it asks what you saw.
    - When Keyboard Setup Assistant opens, close it and click the probe window. The app waits for you.
    - When row 1 does not type 1 character in each part, also not in a second try, continue with step 8. The report then says what is wrong.
    - For row 10 you change the password delay of the Lock Screen. The script prints the old value at the start and puts it into the report.
 8. Quit the app. The script prints the report and keeps it as `virtual-hid-report-<date>.md` in the current folder. Then it deletes the app and removes each of its permissions. Control-C in Terminal does the same.
-   When you changed the password delay, the script tells you to set it back. When `Virtual HID Probe` is still in the list of step 6, remove it there.
+   When you changed the password delay, the script and the report tell you to set it back. When `Virtual HID Probe` is still in the list of step 6, remove it there.
 
 A second start of the app needs the permission and row 1 again. The report of the first start stays.
 Give the report to the person who maintains plan B18. That person puts the two results of each row into the table above.
@@ -106,6 +106,8 @@ Give the report to the person who maintains plan B18. That person puts the two r
 - It sends an all-zero report before it closes a device. Row 9 is the exception, because it stops the process while the key is down.
 - In row 9 a second process connects its keyboard first. It gets the permission for the key only after the last look of the app. When macOS refuses the key, the report says that no key was down.
 - Row 12 sends no report. The driver of such a gamepad needs the report layout of its maker, so this row shows the connection only.
+- It counts only from the last look to the sound. The sound of a part comes one time, after the count.
+- Only row 6 uses the second keyboard layout. Each other row needs the layout of row 1.
 - A part that does not start never deletes a result of another part or an earlier result.
 - `formal/HidProbe.tla` holds these rules for one part at a time.
 

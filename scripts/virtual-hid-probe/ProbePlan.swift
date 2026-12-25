@@ -162,7 +162,7 @@ enum ProbeRow: Int, CaseIterable, Sendable {
             "Open the password manager and click in its password field. "
                 + "Wait for the sound, count the dots and delete them. Then write the number in this window."
         case .globeKey:
-            "Wait for the sound and look at what macOS does. "
+            "Look at what macOS does until you hear the sound. "
                 + "Close each window that macOS opened, then write what you saw in this window."
         case .darkDisplay:
             "The app turns the display off. Touch nothing until you hear the sound. "

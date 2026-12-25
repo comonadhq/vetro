@@ -120,8 +120,8 @@ struct ProbeView: View {
     }
 
     private var permissionSteps: String {
-        "The permission is off. Click the button. In System Settings, find Virtual HID Probe below Recently Requested "
-            + "and choose Override System Protections."
+        "The permission is off. Click this button, and System Settings opens. In the list System & App Protection "
+            + "Override, click the add button, choose Virtual HID Probe and choose Override System Protections."
     }
 
     private func line(_ row: ProbeRow) -> some View {
