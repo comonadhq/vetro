@@ -50,7 +50,7 @@ struct JobReaderTests {
         ownMain.focus(\.isModal)
         ownMain.makeMain(\.isModal)
         let (ownReader, ownWindow) = try await follow(ownMain)
-        guard case .asks(title: "Film.mov", _) = await ownReader.look(at: ownWindow) else {
+        guard case .asks(title: "Film.mov", _, _) = await ownReader.look(at: ownWindow) else {
             Issue.record("The Mac followed the question and not the window behind it")
             return
         }
@@ -90,6 +90,19 @@ struct JobReaderTests {
         }
         app.moveToAnotherSpace(false)
         #expect(await question(reader, window) == dialog)
+
+        var tracker = try JobTracker(id: UUID(), app: front("com.example.film").app)
+        for inside in [Self.save, [.text("Save as"), .sheet(Self.save)]] {
+            app.changeFirst([.window("Film.mov"), .window("", isModal: true, inside)])
+            await tracker.take(reader.look(at: window))
+            let id = try #require(tracker.dialogID)
+            app.moveToAnotherSpace(true)
+            #expect(await !tracker.take(reader.look(at: window)))
+            #expect(tracker.dialogID == id)
+            app.moveToAnotherSpace(false)
+            await tracker.take(reader.look(at: window))
+            #expect(tracker.dialogID == id)
+        }
         app.changeFirst([.window("Film.mov"), .window("", isModal: true, [.bar(30)])])
         #expect(await reader.look(at: window) == .running(
             title: "Film.mov", .percent(30), isInAnotherWindow: true
@@ -281,7 +294,7 @@ struct JobReaderTests {
     }
 
     private func question(_ reader: AccessibilityReader, _ window: FollowedWindow) async -> DialogLook? {
-        if case let .asks(_, dialog) = await reader.look(at: window) { dialog } else { nil }
+        if case let .asks(_, dialog, _) = await reader.look(at: window) { dialog } else { nil }
     }
 
     private func ready(

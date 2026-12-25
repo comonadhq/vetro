@@ -141,7 +141,7 @@ public struct DialogLook: Equatable, Sendable {
 public enum JobLook: Equatable, Sendable {
     case running(title: String, JobProgress?, isInAnotherWindow: Bool = false)
     case notVisible(title: String, JobProgress?)
-    case asks(title: String, DialogLook)
+    case asks(title: String, DialogLook, isInAnotherWindow: Bool = false)
     case windowClosed
     case appQuit
     case notResponding

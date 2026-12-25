@@ -13,7 +13,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 - The job ends when its progress went away, or stayed at 100 percent, for 3 looks in a row. The Mac does not know if the work was good, so the phone says only "The Progress Ended".
 - A window that showed no progress since its last question ends only when it closes.
 - A slow app changes nothing on the phone. The Mac looks again. A slow first look gives a state with no progress.
-- On another Space, the Mac cannot see a modal window of its own. Such a question and such a progress bar stay on the phone. A bar or a sheet of the followed window can still end.
+- On another Space, the Mac cannot see a modal window of its own. Such a question and such a progress bar stay on the phone. This holds also for a sheet of that modal window. A bar or a sheet of the followed window can still end.
 - When the text of one question changes two times with less than 3 equal looks between, its number and its text stay. The phone then offers only Open.
 - After 3 equal looks, the question gets a new number, its text and its buttons.
 - The Mac never presses a button by itself.

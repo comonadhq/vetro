@@ -56,9 +56,10 @@ struct JobTrackerTests {
             #expect(tracker.isOver == !isInAnotherWindow)
             #expect((tracker.state?.phase == .running(.percent(45))) == isInAnotherWindow)
         }
-        for (role, staysOpen) in [("AXWindow", true), ("AXSheet", false)] {
+        for (role, staysOpen) in [("AXWindow", true), ("AXSheet", true), ("AXSheet", false)] {
             var tracker = try tracker()
-            tracker.take(.asks(title: "A", look("Replace the file?", role: role)))
+            let question = look("Replace the file?", role: role)
+            tracker.take(.asks(title: "A", question, isInAnotherWindow: staysOpen))
             let id = try #require(dialogID(tracker))
             #expect(tracker.take(.notVisible(title: "A", .notShown)) == !staysOpen)
             #expect((dialogID(tracker) == id) == staysOpen)

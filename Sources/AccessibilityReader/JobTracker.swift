@@ -51,6 +51,7 @@ public struct JobTracker: Sendable {
     private var hasShownProgress = false
     private var looksWithNoProgress = 0
     private var isBarInAnotherWindow = false
+    private var isQuestionInAnotherWindow = false
     public private(set) var state: JobState?
 
     public init(id: UUID, app: MenuApp) {
@@ -99,13 +100,14 @@ public struct JobTracker: Sendable {
             return running(shown)
         case let .notVisible(name, shown):
             title = name
-            guard dialog.map({ $0.look.root.role == WindowRules.sheet }) ?? true else {
+            guard dialog == nil || !isQuestionInAnotherWindow else {
                 return nil
             }
             dialog = nil
             return running(shown == .notShown && isBarInAnotherWindow ? nil : shown)
-        case let .asks(name, question):
+        case let .asks(name, question, isInAnotherWindow):
             title = name
+            isQuestionInAnotherWindow = isInAnotherWindow
             looksWithNoProgress = 0
             hasShownProgress = false
             return ask(question)

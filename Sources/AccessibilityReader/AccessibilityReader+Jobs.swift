@@ -106,7 +106,7 @@ public extension AccessibilityReader {
             return .refused(.dialogChanged)
         }
         return switch look(at: window) {
-        case let .asks(_, now) where now == dialog:
+        case let .asks(_, now, _) where now == dialog:
             .ready(PreparedDialogPress(dialog: dialog, button: dialog.buttons[index], port: port))
         case .notVisible, .notResponding:
             .refused(.notReady)
@@ -166,7 +166,7 @@ public extension AccessibilityReader {
                 )
             }
             let dialog = WindowRules.dialog(question, parts: inside, isProtected: window.isProtected)
-            return .asks(title: title, dialog)
+            return .asks(title: title, dialog, isInAnotherWindow: open.window != root.element)
         }
         let inside = try allParts(under: root, isQuestion: false, until: deadline)
         let bar = inside?.first { $0.role == WindowRules.progress }
